@@ -277,6 +277,8 @@ export interface JudgeConcedeAnswer {
   override_ground_checks?: OverrideGroundCheckRecord[];
   /** Who entered the concede that is overridden, by name. */
   override_entered_by?: string;
+  /** No time was left in the step: its check, or its send-back, is asked in the next one. */
+  override_waits?: { for: 'CHECK' | 'SEND_BACK'; sent_back?: boolean; send_line?: string };
 }
 
 export interface EnteredConcededLinkRef {

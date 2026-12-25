@@ -20,13 +20,14 @@ import {
   type JudgeConcedeAnswer,
   type VerdictLedger,
 } from '../core/verdict_ledger.ts';
-import { callSendBack, checkOverrides, overridesUnanswered, withFacts } from '../orchestrator/override_check.ts';
+import { callSendBack, checkOverrides, overrideChecksWait, overridesNotReached, overridesUnanswered, withFacts } from '../orchestrator/override_check.ts';
 import { withFourLayers } from '../orchestrator/four_layers_request.ts';
 import { buildFinalOversightMessages, buildPhase2B3RuleText, KEYSTONE_OVERRIDE_WORDS } from '../prompts/panel_prompts.ts';
 import {
   parseAndValidateWaveBjPass1,
   runWaveBjStep2RetryInFreshStep,
   stageEnforcers,
+  stagePanelOverrideCheck,
   stageSendbackRereadGate,
 } from '../orchestrator/stages_panel.ts';
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
@@ -451,7 +452,7 @@ const check = (
   d: ReturnType<typeof debate>,
   answers: JudgeConcedeAnswer[],
   t: OrchestratorTransports,
-  more: { before?: JudgeConcedeAnswer[]; model?: string; costs?: CallCostEntry[] } = {},
+  more: { before?: JudgeConcedeAnswer[]; model?: string; costs?: CallCostEntry[]; stepDeadlineMs?: number } = {},
 ) =>
   checkOverrides({
     cp: d.cp, dash: d.dash, answers, role: 'judge', model: 'openai/gpt-6.2-sol', stage: 'PANEL_JUDGING_CALL2', transports: t, costs: [], ...more,
@@ -687,4 +688,128 @@ test('OC-14: with the check not working nothing is asked, marked or changed', ()
     assert.deepEqual(r, { answers: [override()], defects: [] });
     assert.equal(asked.length, 0);
     assert.equal(withFacts(d.dash.phase2_entered_conceded!, d.dash), d.dash.phase2_entered_conceded);
+  }));
+
+const NO_TIME = { stepDeadlineMs: 1 };
+for (const side of ['CHALLENGER', 'DEFENDER'] as const) {
+  test(`OC-15: ${side}: a check with no time left in its step waits, and the next step asks it`, () =>
+    withEnv(ON, async () => {
+      for (const [a, back, status] of [['SHOWN', 0, 'GROUND SHOWN'], ['NOT SHOWN', 1, 'GROUND NOT SHOWN']] as const) {
+        const d = debate(side);
+        const answer = override({ id: d.id });
+        const asked: LlmCallRequest[] = [];
+        const reply = JSON.stringify({ concede_answers: [answer] });
+        const t = transports(checkers(finding(a), finding(a), () => reply), asked);
+        const first = await check(d, [answer], t, NO_TIME);
+        assert.equal(asked.length, 0);
+        assert.equal(first.defects.length, 0);
+        assert.equal(first.answers[0].override_ground_status, 'NOT CHECKED');
+        assert.equal(first.answers[0].override_waits?.for, 'CHECK');
+        judge(d.cp, makeCleanLedger(first.answers), []);
+        assert.equal(overrideChecksWait(d.cp), true);
+        d.cp.override_check_resume = 'ENFORCERS';
+        d.cp.stage_cursor = 'PANEL_OVERRIDE_CHECK';
+        const next = await stagePanelOverrideCheck(d.cp, t);
+        const ca = next.panel_judgments[0].verdict_ledger!.concede_answers![0];
+        assert.equal(ca.override_ground_status, status);
+        assert.equal(asked.filter(q => q.stage === 'PANEL_WAITED_SENDBACK').length, back, 'a refusal goes back once');
+        assert.equal(next.stage_cursor, 'ENFORCERS');
+        assert.equal(next.override_check_resume, undefined);
+        assert.equal(overrideChecksWait(next), false, 'nothing waits twice');
+        const key = side === 'CHALLENGER' ? 'chal_keystone' : 'keystone';
+        assert.equal((next.panel_judgments[0].derived_outcome as unknown as Record<string, string>)[key], status === 'GROUND SHOWN' ? 'STANDS' : 'BROKEN');
+        assert.ok(next.call_costs.length > d.cp.call_costs.length);
+      }
+    }));
+}
+
+test('OC-16: a check cut off by the end of the step waits; one already sent back is not sent back again', () =>
+  withEnv(ON, async () => {
+    const d = debate();
+    const cut = transports(checkers(new Error('Provider x step_deadline_exceeded'), new Error('Provider x step_deadline_exceeded')));
+    const before = [override({ ground: 'ROWS', override_ground_status: 'GROUND NOT SHOWN' })];
+    const second = await check(d, [override()], cut, { before });
+    assert.deepEqual(second.answers[0].override_waits, { for: 'CHECK', sent_back: true });
+    const other = await check(d, [override()], transports(checkers(new Error('refused'), new Error('refused'))), {});
+    assert.equal(other.answers[0].override_waits, undefined, 'asked twice and failed: NOT CHECKED');
+    judge(d.cp, makeCleanLedger(second.answers), []);
+    const asked: LlmCallRequest[] = [];
+    const next = await stagePanelOverrideCheck(d.cp, transports(checkers(finding('NOT SHOWN'), finding('NOT SHOWN')), asked));
+    assert.equal(asked.some(q => q.stage.endsWith('_SENDBACK')), false);
+    assert.equal(next.panel_judgments[0].verdict_ledger!.concede_answers![0].override_ground_status, 'GROUND NOT SHOWN');
+  }));
+
+test('OC-17: with the seat\'s own send-back still to come, the override goes with it', () =>
+  withEnv(ON, async () => {
+    const d = debate();
+    const first = await check(d, [override()], transports(() => ''), NO_TIME);
+    judge(d.cp, makeCleanLedger(first.answers), [{ item_id: 'D1', code: 'MISSING_FOUR_PARTS', reason: 'x' }]);
+    const asked: LlmCallRequest[] = [];
+    const next = await stagePanelOverrideCheck(d.cp, transports(checkers(finding('NOT SHOWN'), finding('NOT SHOWN')), asked));
+    assert.equal(asked.some(q => q.stage.endsWith('_SENDBACK')), false);
+    assert.deepEqual(next.panel_judgments[0].step2_pending_defects!.map(x => x.item_id), ['D1', 'CK']);
+  }));
+
+test('OC-18: an enforcer\'s send-back that found no time is sent in the next step', () =>
+  withEnv(ON, async () => {
+    const d = debate();
+    const refused = await check(d, [override()], transports(checkers(finding('NOT SHOWN'), finding('NOT SHOWN'))));
+    const waits = overridesNotReached(refused.answers, refused.defects, 'no time was left in the step');
+    assert.equal(waits[0].override_waits?.for, 'SEND_BACK');
+    assert.equal(overridesNotReached(refused.answers, refused.defects, 'timed out')[0].override_ground_status, 'NO ANSWER TO THE SEND-BACK');
+    const seat = { seat: 'enforcer', api_model: 'openai/gpt-6.2-sol', fam: 'openai', max_tokens: 16384 };
+    d.cp.seats = { enforcer: seat, enforcer2: { ...seat, seat: 'enforcer2' }, panel: [], alternates: [] } as unknown as DebateCheckpoint['seats'];
+    const thread = [{ role: 'user', content: 'the sheet' }, { role: 'assistant', content: 'the reply' }];
+    d.cp.bad_testimony_dashboard = {
+      ...d.dash, phase2_central_concede_answers: waits, phase2_oversight_concede_answers: waits,
+      override_threads: { central_enforcer: thread, final_oversight: thread },
+    };
+    assert.equal(overrideChecksWait(d.cp), true);
+    const asked: LlmCallRequest[] = [];
+    const agree = JSON.stringify({ concede_answers: [{ id: 'CK', answer: 'AGREE', layers: VALID_LAYERS }] });
+    const next = await stagePanelOverrideCheck(d.cp, transports(checkers(finding('SHOWN'), finding('SHOWN'), () => agree), asked));
+    const sent = asked.filter(q => q.stage === 'PANEL_WAITED_SENDBACK');
+    assert.equal(sent.length, 2);
+    for (const q of sent) assert.ok(q.messages.length === 3 && q.messages[2].content.includes(String(refused.defects[0].send_line)));
+    assert.equal(next.bad_testimony_dashboard!.phase2_central_concede_answers![0].answer, 'AGREE');
+    assert.equal(next.bad_testimony_dashboard!.phase2_oversight_concede_answers![0].answer, 'AGREE');
+    assert.equal(next.bad_testimony_dashboard!.override_threads, undefined);
+    assert.equal(overrideChecksWait(next), false);
+  }));
+
+test('OC-19: an alternate judge\'s check waits and is asked as well', () =>
+  withEnv(ON, async () => {
+    const d = debate();
+    const first = await check(d, [override()], transports(() => ''), NO_TIME);
+    judge(d.cp, makeCleanLedger(first.answers), []);
+    d.cp.alt1_judgments = d.cp.panel_judgments as never;
+    d.cp.panel_judgments = [];
+    assert.equal(overrideChecksWait(d.cp), true);
+    const next = await stagePanelOverrideCheck(d.cp, transports(checkers(finding('SHOWN'), finding('SHOWN'))));
+    assert.equal(next.alt1_judgments![0].verdict_ledger!.concede_answers![0].override_ground_status, 'GROUND SHOWN');
+    assert.equal(overrideChecksWait(next), false);
+  }));
+
+test('OC-20: with the layers asked for, an answer that Final Oversight corrects on its send-back is kept', () =>
+  withEnv({ ...ON, FOUR_LAYERS_REQUIRED_ENABLED: 'true', READERS_ENFORCERS_LAYERS_RULE_ENABLED: 'true', LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED: 'true' }, async () => {
+    const { cp } = debate();
+    const seat = (s: string, m: string, fam: string) => ({ seat: s, api_model: m, fam, max_tokens: 16384 });
+    cp.seats = {
+      defender: seat('defender', 'anthropic/claude-sonnet-5.6', 'anthropic'), challenger: seat('challenger', 'anthropic/claude-opus-5.6', 'anthropic'),
+      synthesis: seat('synthesis', 'anthropic/claude-sonnet-5.6', 'anthropic'), enforcer: seat('enforcer', 'openai/gpt-6.2-sol', 'openai'),
+      enforcer2: seat('enforcer2', 'meta/muse-ember-1.1', 'meta'), panel: [], alternates: [],
+    } as unknown as DebateCheckpoint['seats'];
+    judge(cp, makeCleanLedger([]), []);
+    cp.stage_cursor = 'SENDBACK_REREAD_GATE' as never;
+    cp.central_enforcer_ref = { items: [], model: 'gpt-6.2-sol', at: '2026-12-24T00:00:00.000Z' } as never;
+    const asked: LlmCallRequest[] = [];
+    const links = { l1: 'The verse names the matter.', l2: 'The word names the matter.', l3: 'The second row names the matter.' };
+    const say = (answer: string) => {
+      const o = override({ answer }) as any;
+      return JSON.stringify({ concede_answers: [{ ...o, layers: { ...o.layers, links } }], decisions: [] });
+    };
+    const reply = () => say(asked.at(-1)!.stage === 'WAVE_BJ_OVERSIGHT_FINAL_PHASE2_SENDBACK' ? 'AGREE' : 'OVERRIDE');
+    const fo = await stageSendbackRereadGate(cp, transports(checkers(finding('NOT SHOWN'), finding('NOT SHOWN'), reply), asked));
+    assert.equal(asked.filter(q => q.stage === 'WAVE_BJ_OVERSIGHT_FINAL_PHASE2_SENDBACK').length, 1);
+    assert.equal(fo.bad_testimony_dashboard!.phase2_oversight_concede_answers![0].answer, 'AGREE');
   }));

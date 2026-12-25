@@ -1,3 +1,4 @@
+import { LAYERS_FORM, checkAt, checksWithoutLayers } from './circular_checks.ts';
 import { givesWordOf } from './original_words.ts';
 import { extractNormalizedVerseRefs } from './panel_artifacts.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from './prompt_rules.ts';
@@ -48,7 +49,7 @@ export const CLOSE_ENFORCER_LINKS_APPENDIX_ADD =
 export const CLOSE_ENFORCER_LINKS_RETRY_CLAUSE =
   ' | [LINKS] L1: L2: L3: the link from each lower layer shown to the inference, one sentence for each';
 
-const LY_OBJ = '{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}';
+const LY_OBJ = LAYERS_FORM;
 const LY = `"layers":${LY_OBJ}`;
 
 export const READERS_LAYERS_ENDING_RECORD_ONLY =
@@ -604,7 +605,8 @@ export function blankLayersLine(obj: unknown, ids: string[]): string {
   for (const id of ids) {
     const m = id.match(/^([a-z0-9_]+)\[(\d+)\]$/i);
     const arr = m ? o[m[1]] : null;
-    const ly = m ? (Array.isArray(arr) ? (arr[Number(m[2])] as Record<string, unknown> | undefined)?.layers : undefined) : o[`${id}_layers`] ?? o[id];
+    const check = m ? null : checkAt(structuredClone(o), id);
+    const ly = check ? check.layers : m ? (Array.isArray(arr) ? (arr[Number(m[2])] as Record<string, unknown> | undefined)?.layers : undefined) : o[`${id}_layers`] ?? o[id];
     const blank = layersNotGivenText(ly);
     if (blank) parts.push(`${id}: ${blank}`);
   }
@@ -760,6 +762,7 @@ export function listDecisionsWithoutLayers(
         !isClass1ByNum &&
         key !== 'missed_class1_decisions';
       if (!hasValidDecisionLayers(r.layers, noVerseAllowed)) missing.push(`${key}[${i}]`);
+      missing.push(...checksWithoutLayers(`${key}[${i}]`, r, l => hasValidDecisionLayers(l, false)));
     });
   }
   // W4 WALL-17484 D(i): P6 top-level YES/NO decisions (`unequal`, `outside`, `taken_as_given`) each carry layers.
@@ -908,6 +911,14 @@ export function mergeLayersSendBackReply(
   for (const id of missingIds) {
     const cand = candById.get(id);
     if (!cand) continue;
+    const check = checkAt(mergedObj, id);
+    if (check) {
+      if (hasValidDecisionLayers(cand, false)) {
+        check.layers = cand;
+        filledIds.push(id);
+      }
+      continue;
+    }
     const m = id.match(/^([a-z0-9_]+)\[(\d+)\]$/i);
     if (m) {
       const key = m[1];

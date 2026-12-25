@@ -183,7 +183,7 @@ export function circularReasonLack(reason: string, rounds: Rounds, link: Canonic
 }
 
 /** "The step is not circular" names no circular step. */
-const NOT_CIRCULAR = /(?:\b(?:not|nor|neither|never|no|without|cannot)|n['\u2019]t)\s+(?:(?:a|an|any|be|in|itself|because|it|is|the|this|that|step|link)\s+)*circular\w*/gi;
+const NOT_CIRCULAR = /(?:(?:\b(?:not|nor|neither|never|cannot)|n['\u2019]t)\s+(?:because\s+)?(?:(?:a|an|any|be|in|itself|it|is|the|this|that|step|link)\s+)*|\b(?:no|without)\s+(?:(?:a|an|any|be|being)\s+)*)circular\w*/gi;
 
 export function validateCircularGrounds(
   entries: LedgerLinkEntry[],

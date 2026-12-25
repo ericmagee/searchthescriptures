@@ -84,6 +84,7 @@ export type StageId =
   | 'PANEL_STATEMENT_RETRY'
   | 'PANEL_DASHBOARD_SIGNOFF_RETRY'
   | 'PANEL_UNFINISHED_SHEET'
+  | 'PANEL_OVERRIDE_CHECK'
   | 'PANEL_LAYERS_SENDBACK'
   | 'PANEL_LAYERS_SECOND_JUDGING'
   | 'PANEL_TEMP_LAYER_STATEMENTS'
@@ -712,6 +713,8 @@ export interface DebateCheckpoint {
   bad_testimony_dashboard?: BadTestimonyDashboardState | null;
   /** Wave BJ Hotfix 1 (`v0.73.1`): single-LLM-phase checkpointing inside `stageSendbackRereadGate` (`RECON_DONE`). */
   wave_bj_phase?: 'RECON_DONE' | null;
+  /** The step that follows `PANEL_OVERRIDE_CHECK`. */
+  override_check_resume?: StageId;
   /** Draft 11 Slice (b): Call 1 send-back pass counter (`1` = A4 pass, `2` = V2 violation pass). */
   phase2_call1_pass?: 1 | 2 | null;
   wave_bj_recon_replies?: Record<string, ReconsiderationReply[]>;

@@ -1,5 +1,21 @@
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
 import { JUDGE_ENFORCER_OPERATOR_MANTRA } from '../prompts/intake_prompts.ts';
+import {
+  CHECK_NAMES,
+  circularCheckLines,
+  circularChecksEnabled,
+  changedBecauseStands,
+  checkNamed,
+  earlierEntriesBlock,
+  numberOf,
+  oneStepCountsOnceEnabled,
+  parseCircularChecks,
+  readerPromptWithChecks,
+  responsePromptWithChecks,
+  whyChecksRefuse,
+  onlyTheFinalAnswer,
+} from './circular_checks.ts';
+import type { CircularChecks } from './circular_checks.ts';
 import { bindsNoGrade } from './circular_ground.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
 import { buildGrantsLists, extractNormalizedVerseRefs } from './panel_artifacts.ts';
@@ -842,6 +858,11 @@ export interface BadTestimonyEntry {
   step1_idx?: number;
   orig_step1_idx?: number | null;
   from_missed_class1_flag_id?: string | null;
+  /** The three checks of a CLASS 1 entry (Wall 18570 C 1). */
+  circular_checks?: CircularChecks;
+  /** The reader's own number of the entry, and the number of the earlier entry whose step this is (Wall 18570 C 4). */
+  entry_num?: number;
+  repeats?: number;
 }
 
 export interface BadTestimonyLayerAudit {
@@ -1011,6 +1032,9 @@ export interface BadTestimonyMissedClass1Decision {
   rationale: string;
   accepted_entry: Record<string, unknown> | null;
   layers?: FourLayers | null;
+  changed_because?: string;
+  /** Set by code where it takes an ACCEPT as REJECT, with why. */
+  refused_by_code?: string;
 }
 
 export interface BadTestimonyAttemptRecord {
@@ -1384,6 +1408,8 @@ export interface BadTestimonyDashboardState {
   phase2_oversight_sendback_not_reached?: boolean;
   phase2_oversight_violation_reviews?: Phase2OversightViolationReview[];
   phase2_central_concede_answers?: JudgeConcedeAnswer[];
+  /** While an override check or its send-back waits for the next step: the conversation of the enforcer it belongs to. */
+  override_threads?: Partial<Record<'central_enforcer' | 'final_oversight', Array<{ role: string; content: string }>>>;
   phase2_central_concede_missing?: string[];
   phase2_central_sendback_not_reached?: boolean;
   phase2_oversight_pending_findings?: Record<string, OversightPendingFinding[]>;
@@ -1733,9 +1759,19 @@ export function resolveBadTestimonyPrompts(
         adminSendBackSystemPrompt: applyCircularStepDraft5ToPrompt(basePrompts.adminSendBackSystemPrompt, 'P3'),
       }
     : basePrompts;
-  const effectivePrompts: BadTestimonyDashboardPrompts = class2LinkQuestionEnabled()
+  const linkQuestionPrompts: BadTestimonyDashboardPrompts = class2LinkQuestionEnabled()
     ? { ...circularPrompts, responseP5Prompt: getEffectiveResponseP5Prompt(circularPrompts.responseP5Prompt) }
     : circularPrompts;
+  // The three checks stand in the rule of CIRCULAR_STEP_DRAFT5; without that rule there is no place for them.
+  const effectivePrompts: BadTestimonyDashboardPrompts = circularStepDraft5Enabled()
+    ? {
+        ...linkQuestionPrompts,
+        step1SystemPrompt: readerPromptWithChecks(linkQuestionPrompts.step1SystemPrompt, 'P1'),
+        backupAuditSystemPrompt: readerPromptWithChecks(linkQuestionPrompts.backupAuditSystemPrompt, 'P2'),
+        adminSendBackSystemPrompt: readerPromptWithChecks(linkQuestionPrompts.adminSendBackSystemPrompt, 'P3'),
+        responseP5Prompt: responsePromptWithChecks(String(linkQuestionPrompts.responseP5Prompt || ''), CIRCULAR_STEP_D5_CLASS1_RULE),
+      }
+    : linkQuestionPrompts;
   return {
     prompts: effectivePrompts,
     promptsStatus: hasPartA ? 'PART_A_APPROVED_PART_B_PENDING' : 'EMPTY_SLOTS_PENDING_APPROVAL',
@@ -3668,7 +3704,7 @@ export function unwrapCheckpointLike(raw: unknown): DashboardCheckpointLike {
 
 export function buildUserPromptStep1(
   rawCp: unknown,
-  opts?: { maxRound?: 2 | 3 | 4; factsMarkedNotStated?: string[] },
+  opts?: { maxRound?: 2 | 3 | 4; factsMarkedNotStated?: string[]; ledger?: Phase2LedgerEntry[] },
 ): string {
   const cp = unwrapCheckpointLike(rawCp);
   const lex = buildDashboardLexiconSheet(cp);
@@ -3683,6 +3719,9 @@ export function buildUserPromptStep1(
     parts.push(PHASE2_D4_READERS_HEADER);
     notStated.forEach((line, i) => parts.push(`${i + 1}. ${line}`));
     parts.push('');
+  }
+  if (opts?.ledger) {
+    parts.push(...earlierEntriesBlock(opts.ledger.filter(enteredByBoth), Math.max(0, ...opts.ledger.map(e => e.num))));
   }
   parts.push(
     '==================== SERVED LEXICON SHEET (DEDUPLICATED) ====================',
@@ -3837,7 +3876,7 @@ export function parseP4KeystoneReply(
 
 export function parseP5ResponseReply(parsedObj: Record<string, unknown> | null): Phase2P5ResponseItem[] {
   if (!parsedObj || !Array.isArray(parsedObj.items)) return [];
-  const allowedResp = new Set(['ANSWERED', 'LAYERS SHOWN', 'WITHDRAWN', 'NARROWED', 'NONE']);
+  const allowedResp = new Set(['ANSWERED', 'LAYERS SHOWN', 'WITHDRAWN', 'NARROWED', 'NONE', ...(circularChecksEnabled() ? ['NOT CIRCULAR'] : [])]);
   const out: Phase2P5ResponseItem[] = [];
   for (const raw of parsedObj.items) {
     if (!raw || typeof raw !== 'object') continue;
@@ -3855,6 +3894,7 @@ export function parseP5ResponseReply(parsedObj: Record<string, unknown> | null):
       response_quote: typeof r.response_quote === 'string' && r.response_quote.trim() ? r.response_quote.trim() : null,
       carries: typeof r.carries === 'string' && r.carries.trim() ? r.carries.trim() : null,
       why: typeof r.why === 'string' ? r.why.trim() : '',
+      ...(resp === 'NOT CIRCULAR' ? { check: checkNamed(r.check) } : {}),
       ...(parseLayersRecord(r.layers) ? { layers: parseLayersRecord(r.layers) } : {}),
     });
   }
@@ -3905,13 +3945,19 @@ export function buildBackupAuditUserPrompt(
   return parts.join('\n').replace(/\r\n/g, '\n');
 }
 
+/** The checks of the flag are left out of what the admin is shown: they are never copied from it (Wall 18570 C 2). */
+const withoutChecks = (c: BadTestimonyMissedClass1Candidate): BadTestimonyMissedClass1Candidate => {
+  const { circular_checks: _checks, entry_num: _num, repeats: _repeats, ...entry } = c.backup_entry;
+  return { ...c, backup_entry: entry };
+};
+
 export function buildAdminSendBackUserPrompt(
   rawCp: unknown,
   step1Validated: BadTestimonyValidatedEntry[],
   validatorDiagnostics: BadTestimonyDiagnostic[],
   backupFlags: BadTestimonyBackupAuditFlag[],
   missedClass1Candidates: BadTestimonyMissedClass1Candidate[],
-  opts?: { maxRound?: 2 | 3 | 4 },
+  opts?: { maxRound?: 2 | 3 | 4; ownLinkSteps?: Phase2LinkStepItem[] },
 ): string {
   const cp = unwrapCheckpointLike(rawCp);
   const lex = buildDashboardLexiconSheet(cp);
@@ -3929,8 +3975,11 @@ export function buildAdminSendBackUserPrompt(
     JSON.stringify(backupFlags, null, 2),
     '',
     '==================== BACKUP STEP 1 MISSED CLASS 1 CANDIDATES (ADVISORY) ====================',
-    JSON.stringify(missedClass1Candidates, null, 2),
+    JSON.stringify(circularChecksEnabled() ? missedClass1Candidates.map(withoutChecks) : missedClass1Candidates, null, 2),
     '',
+    ...(circularChecksEnabled() && opts?.ownLinkSteps?.length
+      ? ['==================== ADMIN STEP 1 LINK STEPS ====================', JSON.stringify(opts.ownLinkSteps, null, 2), '']
+      : []),
     '==================== SERVED LEXICON SHEET (DEDUPLICATED) ====================',
     lex.text,
   ];
@@ -4456,6 +4505,13 @@ export function validateCardsDeterministic(
         reject(c1Check.reject_code || 'CLASS1_DISPUTED_GROUND_INVALID', layerAudit);
         return;
       }
+      if (circularChecksEnabled()) {
+        const refused = whyChecksRefuse(e.circular_checks, effectiveQuote, [blk, ...namedLinkBlocks], l => hasValidDecisionLayers(l, false));
+        if (refused) {
+          reject(refused, layerAudit);
+          return;
+        }
+      }
     }
 
     if (layerAudit.lower_layers_mismatch) {
@@ -4504,6 +4560,11 @@ export function validateCardsDeterministic(
       },
       reason: effectiveReason,
       ...(parseLayersRecord(e.layers) ? { layers: parseLayersRecord(e.layers) } : {}),
+      ...(circularChecksEnabled() && cls === 'CLASS 1' && parseCircularChecks(e.circular_checks)
+        ? { circular_checks: parseCircularChecks(e.circular_checks)! }
+        : {}),
+      ...(oneStepCountsOnceEnabled() && numberOf(e.entry_num ?? e.num) !== null ? { entry_num: numberOf(e.entry_num ?? e.num)! } : {}),
+      ...(oneStepCountsOnceEnabled() && numberOf(e.repeats) !== null ? { repeats: numberOf(e.repeats)! } : {}),
       step1_idx: idx,
       orig_step1_idx: origStep1Idx,
       ...(typeof e.from_missed_class1_flag_id === 'string'
@@ -4659,6 +4720,26 @@ export function verifyBackupFlagEvidence(
   return false;
 }
 
+/**
+ * An ACCEPT of a missed CLASS 1 flag needs, where the admin's own reading went over that side's links and entered no
+ * such line, the words it now reads otherwise (Wall 18570 C 2). Without them it is taken as REJECT, and the flag stays
+ * one reader's.
+ */
+export function refuseUnfoundedAccepts(
+  decisions: BadTestimonyMissedClass1Decision[],
+  ownLinkSteps: Phase2LinkStepItem[] | undefined,
+  rounds: Record<string, string | null | undefined>,
+): BadTestimonyMissedClass1Decision[] {
+  if (!circularChecksEnabled()) return decisions;
+  return decisions.map(d => {
+    const side = String(d.accepted_entry?.side || '').toUpperCase().trim() as BadTestimonySide;
+    if (d.action !== 'ACCEPT' || !SIDE_ROUNDS[side]) return d;
+    if (!(ownLinkSteps || []).some(s => s.side === side)) return d;
+    if (changedBecauseStands(d.changed_because, SIDE_ROUNDS[side].map(rk => String(rounds[rk] || '')))) return d;
+    return { ...d, action: 'REJECT', accepted_entry: null, refused_by_code: 'CHANGED_BECAUSE_MISSING' };
+  });
+}
+
 export function mergeStep2Decisions(
   adminStep1Kept: BadTestimonyValidatedEntry[],
   decisions: BadTestimonySendBackDecision[],
@@ -4686,6 +4767,8 @@ export function mergeStep2Decisions(
       candidateList.push({
         ...dec.updated_entry,
         ...(updLayers ? { layers: updLayers } : {}),
+        ...(entry.circular_checks && !dec.updated_entry.circular_checks ? { circular_checks: entry.circular_checks } : {}),
+        ...(oneStepCountsOnceEnabled() ? { entry_num: entry.entry_num, repeats: entry.repeats } : {}),
         orig_step1_idx: entry.step1_idx,
       });
     } else {
@@ -4702,6 +4785,8 @@ export function mergeStep2Decisions(
       candidateList.push({
         ...mc.accepted_entry,
         ...(accLayers ? { layers: accLayers } : {}),
+        // Its numbers would be those of the flag's own list; the backup's entry carries them.
+        ...(oneStepCountsOnceEnabled() ? { num: undefined, entry_num: undefined, repeats: undefined } : {}),
         orig_step1_idx: null,
         from_missed_class1_flag_id: mc.flag_id,
       });
@@ -6262,7 +6347,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
     lines.push('');
     for (const e of state.phase2_ledger) {
       const ly =
-        e.status === 'ANSWERED'
+        e.status === 'ANSWERED' && !e.not_circular
           ? formatAnsweredEntryLayers(e, kjvMap, lexiconMap, rounds)
           : formatEntryLayersFromCard(e.card, kjvMap, lexiconMap);
       lines.push(
@@ -6284,7 +6369,15 @@ export function renderBadTestimonyDashboardTranscriptSection(
       if (e.stood_no_layers_objection === true) {
         lines.push('  - **STANDS: OBJECTION HAD NO LAYERS**');
       }
-      if (e.status === 'DISPUTED') {
+      for (const [who, checks] of [['GLM', e.glm_circular_checks], ['Luna', e.luna_circular_checks]] as const) {
+        if (checks) lines.push(...circularCheckLines(checks).map(x => `  - **${who}, three checks:** ${x}`));
+      }
+      if (e.not_circular) {
+        lines.push(`  - **${notCircularText(e.not_circular)}** (asked after [${e.not_circular.round}])`);
+        for (const ly of [e.not_circular.glm_layers, e.not_circular.luna_layers]) {
+          if (ly) lines.push(`  - ${formatReaderFourLayersOneLine(ly)}`);
+        }
+      } else if (e.status === 'DISPUTED') {
         if (e.dispute_note) lines.push(`  - **Dispute:** ${e.dispute_note}`);
         if (e.glm_reading) lines.push(`  - **GLM reading:** ${e.glm_reading}`);
         if (e.luna_reading) lines.push(`  - **Luna reading:** ${e.luna_reading}`);
@@ -6633,9 +6726,17 @@ export interface Phase2LedgerEntry {
   luna_layers?: FourLayers | null;
   /** Commit 10 (WALL-17550 #3(b)): true when a P2 objection against this entry lacked valid layers. */
   stood_no_layers_objection?: boolean;
+  /** Both readers, asked again after the entry was shown, found it not circular: it counts nothing (Wall 18570 C 3). */
+  not_circular?: { check: string; round: BadTestimonyRoundKey; glm_layers?: FourLayers | null; luna_layers?: FourLayers | null };
+  /** The three checks of the entry, as the admin and the backup filled them in. */
+  glm_circular_checks?: CircularChecks;
+  luna_circular_checks?: CircularChecks;
   /** WALL-17985 7(b) (`2fb8771a2`): set to 'LINK_QUESTION' when entered via standalone backup NO LINK SHOWN. */
   entry_source?: 'LINK_QUESTION';
 }
+
+/** Words of W1, Wall 18570 C 3. */
+const notCircularText = (n: { check: string }): string => `NOT CIRCULAR: the charge was wrong when it was made (${n.check})`;
 
 function formatReaderFourLayersOneLine(ly: FourLayers): string {
   const parts = [
@@ -6889,7 +6990,9 @@ export interface Phase2P5ResponseItem {
   num: number;
   laid_again: 'YES' | 'NO';
   laid_quote: string | null;
-  response: 'ANSWERED' | 'LAYERS SHOWN' | 'WITHDRAWN' | 'NARROWED' | 'NONE';
+  response: 'ANSWERED' | 'LAYERS SHOWN' | 'WITHDRAWN' | 'NARROWED' | 'NOT CIRCULAR' | 'NONE';
+  /** With NOT CIRCULAR: the check that is NO. */
+  check?: string | null;
   layers_round: string | null;
   response_quote: string | null;
   carries: string | null;
@@ -8617,7 +8720,60 @@ export function matchDualReaderEntries(
     });
   }
 
-  return ledger;
+  return withOneStepCountedOnce(ledger, existingLedger, [...glmStanding, ...(glmBlindStep1 || [])], lunaFirstReading);
+}
+
+/** An entry both readers made, whatever its side did about it since; not one that only one reader made. */
+function enteredByBoth(e: Phase2LedgerEntry): boolean {
+  return e.status !== 'CORRECTED_BY_SIDE' && !(e.status === 'DISPUTED' && e.dispute_kind !== 'ANSWER_DISPUTED');
+}
+
+/**
+ * One step laid in several rounds before its side was shown the entry counts once (Wall 18570 C 4): the later line goes
+ * into the entry of the earlier one. A line of an entry its side was already shown is counted by the question that reads
+ * that side's answers, never here a second time. One reader's `repeats` is enough: a doubt counts for the side charged.
+ */
+function withOneStepCountedOnce(
+  after: Phase2LedgerEntry[],
+  before: Phase2LedgerEntry[],
+  glm: BadTestimonyEntry[],
+  luna: BadTestimonyEntry[],
+): Phase2LedgerEntry[] {
+  const sameLine = (a: { side: string; quote: string }, e: Phase2LedgerEntry): boolean =>
+    a.side === e.side && entriesOverlapSameLine(a.quote, [e.quote, ...e.laid_quotes]);
+  const wasEntered = new Set(before.filter(enteredByBoth).map(e => e.num));
+  const ledger = after.map(e => {
+    if (!circularChecksEnabled() || e.class !== 'CLASS 1' || wasEntered.has(e.num)) return e;
+    const g = glm.find(x => x.circular_checks && sameLine(x, e))?.circular_checks;
+    const l = luna.find(x => x.circular_checks && sameLine(x, e))?.circular_checks;
+    return { ...e, ...(g ? { glm_circular_checks: g } : {}), ...(l ? { luna_circular_checks: l } : {}) };
+  });
+  if (!oneStepCountsOnceEnabled()) return ledger;
+  const place = (e: Phase2LedgerEntry): number => (PHASE2_ROUND_ORDER[e.round] || 99) * 1e6 + e.line_pos_in_round;
+  const gone = new Set<number>();
+  // Each pair a reader names as one step; its two lines are looked up in the ledger, whichever it listed first.
+  for (const list of [glm, luna]) {
+    for (const x of list) {
+      if (!x.repeats || x.repeats === x.entry_num) continue;
+      const same = list.filter(y => y.entry_num === x.repeats && y.side === x.side);
+      const find = (a: { side: string; quote: string } | undefined) =>
+        a && ledger.find(e => !gone.has(e.num) && enteredByBoth(e) && sameLine(a, e));
+      const one = find(x);
+      const two = same.length > 0 ? find(same[0]) : ledger.find(e => e.num === x.repeats && e.side === x.side && wasEntered.has(e.num));
+      if (!one || !two || one === two || one.class !== two.class) continue;
+      const oldFirst = Number(wasEntered.has(two.num)) - Number(wasEntered.has(one.num)) || place(one) - place(two);
+      const [stays, goes] = oldFirst >= 0 ? [two, one] : [one, two];
+      if (wasEntered.has(goes.num)) continue;
+      const lines = goes.laid_sightings?.length ? goes.laid_sightings : [{ round: goes.round, quote: goes.quote }];
+      lines.forEach((s, i) => {
+        const laid = mergeLaidSightings(stays.laid_in_rounds, stays.laid_quotes, stays.laid_line_positions, s.round, s.quote,
+          goes.laid_line_positions?.[i] ?? goes.line_pos_in_round, stays.laid_sightings);
+        Object.assign(stays, laid);
+      });
+      gone.add(goes.num);
+    }
+  }
+  return ledger.filter(e => !gone.has(e.num));
 }
 
 /**
@@ -8764,7 +8920,8 @@ export function applyP5ResponseUpdates(
     return null;
   };
 
-  const effectiveResponse = (r: Phase2P5ResponseItem): Phase2P5ResponseItem['response'] => {
+  const effectiveResponse = (r: Phase2P5ResponseItem, e: Phase2LedgerEntry): Phase2P5ResponseItem['response'] => {
+    if (r.response === 'NOT CIRCULAR' && (e.class !== 'CLASS 1' || !r.check)) return 'NONE';
     const carriesUp = String(r.carries || '').trim().toUpperCase();
     if (r.response === 'ANSWERED' || r.response === 'LAYERS SHOWN') {
       if (
@@ -8820,15 +8977,32 @@ export function applyP5ResponseUpdates(
       }
       return eff;
     };
-    const gEff = checkLinkQuestionCure(g, effectiveResponse(g));
-    const lEff = checkLinkQuestionCure(l, effectiveResponse(l));
+    const gEff = checkLinkQuestionCure(g, effectiveResponse(g, e));
+    const lEff = checkLinkQuestionCure(l, effectiveResponse(l, e));
+    const gNot = gEff === 'NOT CIRCULAR';
+    const lNot = lEff === 'NOT CIRCULAR';
 
     const gVerifiedRk =
       gEff === 'ANSWERED' ? verifyLayersInPriorRound(e, g.layers_round, g.response_quote, roundTag) : null;
     const lVerifiedRk =
       lEff === 'ANSWERED' ? verifyLayersInPriorRound(e, l.layers_round, l.response_quote, roundTag) : null;
-    const gAns = Boolean(gVerifiedRk);
-    const lAns = Boolean(lVerifiedRk);
+    const gAns = Boolean(gVerifiedRk) || gNot;
+    const lAns = Boolean(lVerifiedRk) || lNot;
+
+    if (gAns && lAns && (gNot || lNot)) {
+      e.status = 'ANSWERED';
+      e.dispute_kind = null;
+      e.dispute_note = null;
+      e.count = 0;
+      e.response_round = roundTag;
+      e.not_circular = {
+        check: (gNot ? g.check : l.check) as string,
+        round: roundTag,
+        ...(gNot && g.layers ? { glm_layers: g.layers } : {}),
+        ...(lNot && l.layers ? { luna_layers: l.layers } : {}),
+      };
+      return e;
+    }
 
     if (gAns && lAns && gVerifiedRk && lVerifiedRk) {
       e.status = 'ANSWERED';
@@ -8846,7 +9020,9 @@ export function applyP5ResponseUpdates(
       e.status = 'DISPUTED';
       e.dispute_kind = 'ANSWER_DISPUTED';
       e.count = 0;
-      e.dispute_note = 'One reader verified ANSWERED in a prior round and the other did not.';
+      e.dispute_note = gNot || lNot
+        ? 'One reader answered NOT CIRCULAR and the other did not.'
+        : 'One reader verified ANSWERED in a prior round and the other did not.';
       e.glm_reading = `${g.response} (verified=${gAns ? 'YES' : 'NO'}, layers_round=${g.layers_round || 'null'}, carries=${g.carries || 'null'}): ${g.why || g.response_quote || ''}`.trim();
       e.luna_reading = `${l.response} (verified=${lAns ? 'YES' : 'NO'}, layers_round=${l.layers_round || 'null'}, carries=${l.carries || 'null'}): ${l.why || l.response_quote || ''}`.trim();
       return e;
@@ -8854,7 +9030,7 @@ export function applyP5ResponseUpdates(
     // Item 19 (`WALL-16901` #19): restore DISPUTED to prior count ONLY when BOTH readers explicitly
     // say it was NOT answered (`gEff !== 'ANSWERED' && lEff !== 'ANSWERED'`), NOT when both said
     // ANSWERED and code could not verify the layers.
-    if (e.status === 'DISPUTED' && e.prior_count_before_dispute && gEff !== 'ANSWERED' && lEff !== 'ANSWERED') {
+    if (e.status === 'DISPUTED' && e.prior_count_before_dispute && gEff !== 'ANSWERED' && lEff !== 'ANSWERED' && !gNot && !lNot) {
       // Restored after next round when both confirm NOT answered (`Part Two P5`)
       e.status = 'OPEN';
       e.dispute_kind = null;
@@ -8862,9 +9038,12 @@ export function applyP5ResponseUpdates(
       e.dispute_note = null;
     }
 
+    const round1 = rounds[e.side === 'DEFENDER' ? 'CR1' : 'DR1'];
     const bothLaidAgainNone =
       g.laid_again === 'YES' &&
       l.laid_again === 'YES' &&
+      !onlyTheFinalAnswer(g.laid_quote, round1) &&
+      !onlyTheFinalAnswer(l.laid_quote, round1) &&
       gEff === 'NONE' &&
       lEff === 'NONE';
 
@@ -8992,8 +9171,13 @@ export function computePhase2ConcedeCounts(
     const events: CountEvent[] = [];
     for (const e of countable) {
       const n = Math.max(0, Math.floor(e.count));
-      for (let k = 0; k < n; k++) {
-        const rk = (e.laid_in_rounds && e.laid_in_rounds[k]) || e.round;
+      for (let k0 = 0; k0 < n; k0++) {
+        // With one step counted once, its lines stand together: the first count is its first line, the later counts are
+        // the last lines, which its side laid after it was shown the entry.
+        const at = (list: readonly unknown[] | undefined): number =>
+          oneStepCountsOnceEnabled() && k0 > 0 && (list?.length ?? 0) > n ? list!.length - n + k0 : k0;
+        const k = at(e.laid_line_positions);
+        const rk = (e.laid_in_rounds && e.laid_in_rounds[at(e.laid_in_rounds)]) || e.round;
         const round_num = PHASE2_ROUND_ORDER[rk] || 99;
         let pos: number;
         if (Array.isArray(e.laid_line_positions) && typeof e.laid_line_positions[k] === 'number') {
@@ -11397,6 +11581,7 @@ function formatStudentSideAction(entry: Phase2LedgerEntry): string {
     case 'CORRECTED_BY_SIDE':
       return `CORRECTED BY THE SIDE ITSELF${rq}`;
     case 'ANSWERED':
+      if (entry.not_circular) return notCircularText(entry.not_circular);
       return entry.response_layers_round
         ? `answered it from earlier rounds (${entry.response_layers_round})`
         : 'answered it from earlier rounds';
@@ -11656,7 +11841,7 @@ export function buildStudentBadTestimonyReportJson(
   const items: StudentBadTestimonyReportItem[] = ledger.map(entry => {
     const sideLabel: 'Defender' | 'Challenger' = entry.side === 'DEFENDER' ? 'Defender' : 'Challenger';
     const roundNum = roundKeyToRoundNum(entry.round);
-    const answered = entry.status === 'ANSWERED';
+    const answered = entry.status === 'ANSWERED' && !entry.not_circular;
     const ly = answered
       ? formatAnsweredEntryLayers(entry, kjvMap, lexiconMap, rounds)
       : formatEntryLayersFromCard(entry.card, kjvMap, lexiconMap);
@@ -11728,6 +11913,9 @@ export function buildStudentBadTestimonyReportJson(
     let faultLine: string | null;
     if (answered) {
       secondLine = `This line was questioned. It stands, on these layers: ${layersStr}`;
+      faultLine = null;
+    } else if (entry.not_circular) {
+      secondLine = `This line was questioned. The charge was wrong, and nothing is counted for that charge. ${notCircularText(entry.not_circular)}`;
       faultLine = null;
     } else if (disputed) {
       secondLine = 'DISPUTED';

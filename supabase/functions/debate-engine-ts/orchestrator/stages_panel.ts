@@ -11,6 +11,7 @@ import {
   readersLayersRuleEnabled,
   enforcerLinksForm,
   enforcerLinksRetryClause,
+  hasValidDecisionLayers,
 } from '../core/readers_layers_rule.ts';
 import {
   buildLastWordsSendBackPrompt,
@@ -68,6 +69,7 @@ import {
   type Phase2P6ReaderAuditRecord,
   type Phase2P6SeatAuditRecord,
   type Phase2ViolationStatement,
+  type ConcedeAnswerDefect,
 } from '../core/bad_testimony_dashboard.ts';
 import { CURE_CALL_TIMEOUT_MS, DIRECT_CALL_TIMEOUT_MS } from '../core/contracts.ts';
 import {
@@ -316,7 +318,17 @@ import {
   JUDGE_ENFORCER_OPERATOR_MANTRA,
 } from '../prompts/panel_prompts.ts';
 import { acceptPostureForSeat, BACKUP_ENFORCER_ROSTER } from './stages_intake.ts';
-import { callSendBack, checkOverrides, overridesSentBack, overridesUnanswered, withFacts } from './override_check.ts';
+import { callInParts, inParts } from './parts_call.ts';
+import {
+  anOverrideWaits,
+  callSendBack,
+  checkOverrides,
+  overridesNotReached,
+  overridesSentBack,
+  overridesUnanswered,
+  settleWaitingOverrides,
+  withFacts,
+} from './override_check.ts';
 import { toCallCostEntry, toFailedCallCostEntry } from './transports.ts';
 import type {
   ActiveAlternatePassState,
@@ -4640,6 +4652,137 @@ export async function stagePanelUnfinishedSheet(
   };
 }
 
+/**
+ * `PANEL_OVERRIDE_CHECK`: the override checks and send-backs for which their own step had no time. The runner puts it
+ * between two steps, and `override_check_resume` holds the step that then follows.
+ */
+export async function stagePanelOverrideCheck(cp: DebateCheckpoint, transports: OrchestratorTransports): Promise<DebateCheckpoint> {
+  const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  const phase2Active = isPhase2JudgesActive(dashCfg);
+  const n5Active = dashCfg.violationStatementsEnabled && dashCfg.statementHeldAgainstGradesEnabled;
+  const costs: CallCostEntry[] = [];
+  const dash = cp.bad_testimony_dashboard;
+  const base = { cp, dash, transports, costs, stepDeadlineMs: Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS };
+  const readAnswers = (text: string): JudgeConcedeAnswer[] =>
+    (parseConcedeAnswersArray(parseWaveBjJsonObject(text)?.concede_answers) || []).filter(
+      ca => !(readersLayersRuleEnabled() && leftOutLayersConsequenceEnabled()) || hasValidDecisionLayers(ca.layers, true),
+    );
+
+  const judgesOf = <T extends JudgeSeatOutcome>(list: T[]): Promise<T[]> => Promise.all(
+    list.map(async (j): Promise<T> => {
+      if (j.removed || !j.verdict_ledger || !anOverrideWaits(j.verdict_ledger.concede_answers)) return j;
+      const pending = j.step2_pending_defects || [];
+      const toLedgerDefect = (d: ConcedeAnswerDefect): LedgerDefect => ({
+        item_id: d.link_id,
+        code: 'OVERRIDE_GROUND_NOT_SHOWN',
+        phase2_part: 'B3',
+        reason: d.reason,
+        send_line: formatPhase2ConcedeDefectLine(d),
+      });
+      const convKey = `${cp.run_token}:${j.second_judging_used ? 'judge2' : 'judge'}:${j.seat}`;
+      const res = await settleWaitingOverrides(
+        base,
+        {
+          answers: j.verdict_ledger.concede_answers!,
+          role: 'judge',
+          seat: j.seat,
+          fam: j.fam,
+          model: j.api_model,
+          max_tokens: seatMaxTokens(findSeatConfig(cp, j.seat) || null),
+          conv_id: convKey,
+          thread: j.conversation_messages || [],
+          promptOf: defects =>
+            buildVerdictLedgerRetryUserPrompt(defects.map(toLedgerDefect), phase2Active, { n5Active, onlyItemsAtFault: true }),
+          readAnswers,
+        },
+        // The seat's own send-back is still to come: the override goes with it.
+        pending.length === 0,
+      );
+      const ledger: VerdictLedger = { ...j.verdict_ledger, concede_answers: res.answers };
+      if (pending.length > 0) {
+        return { ...j, verdict_ledger: ledger, step2_pending_defects: [...pending, ...res.defects.map(toLedgerDefect)] };
+      }
+      const derived = deriveSeatOutcome(ledger, buildWaveBjDeriveSeatOptions(cp, ledger));
+      return {
+        ...j,
+        verdict_ledger: ledger,
+        derived_outcome: derived,
+        raw_text: renderSeatLedgerWithPhase2Extras(
+          cp,
+          j.seat,
+          ledger,
+          derived,
+          j.phase2_judge_record ?? undefined,
+          undefined,
+          j.phase2_call1_sendback_pass,
+          j.temp_layer_statements ?? null,
+          j.layers_sendback ?? null,
+        ),
+        verdict_tag: derived.verdict_tag,
+        framework_verdict: derived.verdict_tag,
+        defense_standing: derived.defense_standing,
+        challenge_standing: derived.challenge_standing,
+        conceded_links: derived.conceded_links,
+        challenger_conceded_links: derived.challenger_conceded_links,
+        engine_result_word: derived.result_word,
+        conversation_messages: res.thread,
+      };
+    }),
+  );
+
+  const enforcer = async (role: 'central_enforcer' | 'final_oversight', seat: ModelSeatConfig | null | undefined, answers: JudgeConcedeAnswer[] | undefined) => {
+    const thread = dash?.override_threads?.[role];
+    if (!answers || !anOverrideWaits(answers) || !seat || !thread) return answers;
+    const name = role === 'central_enforcer' ? 'central_enforcer' : 'oversight_final';
+    return (
+      await settleWaitingOverrides(base, {
+        answers,
+        role,
+        seat: seat.seat,
+        fam: seat.fam,
+        model: seat.api_model,
+        max_tokens: seatMaxTokens(seat),
+        conv_id: `${cp.run_token}:${name}:${seat.seat}`,
+        thread,
+        promptOf: defects =>
+          buildPhase2ReviewerSendBackPrompt(defects.map(d => formatPhase2ConcedeDefectLine(d, role)), '{"concede_answers":[...]}'),
+        readAnswers,
+      })
+    ).answers;
+  };
+  const alt = cp.active_alt_pass;
+  const [panel_judgments, altNow, alt1, alt2, alt3, central, oversight] = await Promise.all([
+    judgesOf(cp.panel_judgments),
+    judgesOf(alt?.outcomes || []),
+    judgesOf(cp.alt1_judgments || []),
+    judgesOf(cp.alt2_judgments || []),
+    judgesOf(cp.alt3_judgments || []),
+    enforcer('central_enforcer', resolveEnforcerFailoverChain(cp)[0] || cp.seats?.enforcer || cp.seats?.enforcer2, dash?.phase2_central_concede_answers),
+    enforcer('final_oversight', cp.seats?.enforcer2 || cp.seats?.enforcer, dash?.phase2_oversight_concede_answers),
+  ]);
+  return {
+    ...cp,
+    panel_judgments,
+    ...(alt?.outcomes ? { active_alt_pass: { ...alt, outcomes: altNow } } : {}),
+    ...(cp.alt1_judgments ? { alt1_judgments: alt1 } : {}),
+    ...(cp.alt2_judgments ? { alt2_judgments: alt2 } : {}),
+    ...(cp.alt3_judgments ? { alt3_judgments: alt3 } : {}),
+    ...(dash
+      ? {
+          bad_testimony_dashboard: {
+            ...dash,
+            ...(central ? { phase2_central_concede_answers: central } : {}),
+            ...(oversight ? { phase2_oversight_concede_answers: oversight } : {}),
+            override_threads: undefined,
+          },
+        }
+      : {}),
+    call_costs: [...cp.call_costs, ...costs],
+    stage_cursor: cp.override_check_resume || cp.stage_cursor,
+    override_check_resume: undefined,
+  };
+}
+
 function resolveNextAfterPanelLayers(cp: DebateCheckpoint, outcomes: JudgeSeatOutcome[]): StageId {
   return needsTempLayerStatementsStage(cp, outcomes)
     ? 'PANEL_TEMP_LAYER_STATEMENTS'
@@ -5271,12 +5414,15 @@ async function runWaveBjCentralEnforcer(
               );
             }
           }
-          if (!ceSendbackReached) centralConcede = overridesUnanswered(centralConcede, ceBack, ceNoAnswer)!;
+          if (!ceSendbackReached) centralConcede = overridesNotReached(centralConcede, ceFirst.defects, ceNoAnswer);
         }
         if (centralConcede.length > 0 || ceConcedeMissing.length > 0) {
           updatedDashboard = {
             ...updatedDashboard,
             ...(centralConcede.length > 0 ? { phase2_central_concede_answers: centralConcede } : {}),
+            ...(anOverrideWaits(centralConcede)
+              ? { override_threads: { ...updatedDashboard.override_threads, central_enforcer: [...msgs, { role: 'assistant', content: res.text }] } }
+              : {}),
             ...(ceConcedeMissing.length > 0 ? { phase2_central_concede_missing: ceConcedeMissing } : {}),
             ...(ceConcedeMissing.length > 0 && !ceSendbackReached ? { phase2_central_sendback_not_reached: true } : {}),
           };
@@ -6996,7 +7142,7 @@ async function runWaveBjOversightPhaseForOutcomes(
               );
             }
           }
-          if (!ovSendbackReached) ovConcede = overridesUnanswered(ovConcede, ovBack, ovNoAnswer)!;
+          if (!ovSendbackReached) ovConcede = overridesNotReached(ovConcede, ovFirst.defects, ovNoAnswer);
         }
 
         if ((ovAckMissing.length > 0 || ovConcedeMissing.length > 0) && !ovSendbackReached) {
@@ -7010,6 +7156,9 @@ async function runWaveBjOversightPhaseForOutcomes(
         // B-8a: parse and store Final Oversight `concede_answers` when requested under B3.
         if (dashCfg.concedeByCountEnabled && (ovConcede.length > 0 || ovConcedeMissing.length > 0)) {
           nextDash.phase2_oversight_concede_answers = ovConcede;
+          if (anOverrideWaits(ovConcede)) {
+            nextDash.override_threads = { ...nextDash.override_threads, final_oversight: [...ovMsgs, { role: 'assistant', content: finalReplyText }] };
+          }
           if (ovConcedeMissing.length > 0) nextDash.phase2_oversight_concede_missing = ovConcedeMissing;
           dashMutated = true;
         }
@@ -10480,30 +10629,57 @@ export async function stagePanelCall1SendBack(
         }
         prompt = buildPhase2ViolationSendBackPrompt(pass2IssuedViols, 1, n5Active, dashCfg);
       }
-      const msgs = [...baseThread, { role: 'user', content: prompt }];
       const t0 = Date.now();
       let replyText = '';
       let callFailed = false;
       let callErrMsg = '';
+      let threadAfter = baseThread;
+      let answeredViols: Phase2ViolationStatement[] = [];
       let mergedAck: JudgeAcknowledgmentItem[] = [...(j.phase2_call1_ack || [])];
       let mergedStmt: JudgeStatementEntry[] = [...(j.judge_statement || [])];
 
       try {
         const stageName = seatPass === 1 ? 'PANEL_CALL1_SENDBACK_A4' : 'PANEL_CALL1_SENDBACK_V2';
-        const res = await transports.llm.call({
-          stage: stageName,
-          seat: j.seat,
-          fam: j.fam,
-          model: j.api_model,
-          max_tokens: seatMaxTokens(seatCfg),
-          timeout_ms: PANEL_CALL_TIMEOUT_MS,
-          stepDeadlineMs,
-          cache_key: `${cp.run_token}:judge:${j.seat}`,
-          conv_id: `${cp.run_token}:judge:${j.seat}`,
-          messages: msgs,
-        });
-        addedCosts.push(toCallCostEntry(stageName, j.seat, j.api_model, res));
-        replyText = res.text;
+        const call = {
+          llm: transports.llm,
+          req: {
+            stage: stageName,
+            seat: j.seat,
+            fam: j.fam,
+            model: j.api_model,
+            max_tokens: seatMaxTokens(seatCfg),
+            timeout_ms: PANEL_CALL_TIMEOUT_MS,
+            stepDeadlineMs,
+            cache_key: `${cp.run_token}:judge:${j.seat}`,
+            conv_id: `${cp.run_token}:judge:${j.seat}`,
+          },
+          base: baseThread,
+          parse: parseWaveBjJsonObject,
+          costs: addedCosts,
+        };
+        let got: Awaited<ReturnType<typeof callInParts>>;
+        if (seatPass === 1) {
+          got = await callInParts({
+            ...call,
+            parts: inParts(j.phase2_call1_pending_faults, j.api_model, f => f.split(':')[0]),
+            promptOf: faults => buildPhase2Call1SendBackPrompt(faults, n5Active, dashCfg),
+          });
+        } else {
+          const inTurn = await callInParts({
+            ...call,
+            parts: inParts(pass2IssuedViols, j.api_model, v => String(v.num)),
+            promptOf: viols => buildPhase2ViolationSendBackPrompt(viols, 1, n5Active, dashCfg),
+          });
+          got = inTurn;
+          // A violation whose part did not come back stays open; it is not charged as silence.
+          answeredViols = inTurn.answered;
+        }
+        replyText = got.text;
+        threadAfter = [...baseThread, ...got.turns];
+        if (got.error) {
+          callFailed = true;
+          callErrMsg = got.error;
+        }
         const parsed = parseCall1AckAndStatementJson(replyText);
         if (parsed) {
           if (parsed.dashboard_acknowledgment.length > 0) {
@@ -10589,7 +10765,7 @@ export async function stagePanelCall1SendBack(
       // B-6b + Rev 2 Item 5(c): persist Call 1 Pass 2 (V2) `violation_answers` & V1 violations into
       // `phase2_judge_violations` ONLY when the LLM call did NOT fail with a transport error!
       let persistedCall1Viols: Phase2ViolationStatement[] | undefined = j.phase2_violations;
-      if (seatPass === 2 && pass2IssuedViols.length > 0 && !callFailed) {
+      if (seatPass === 2 && answeredViols.length > 0) {
         const parsedC1V2 = parseJudgeViolationAnswersJson(
           replyText,
           cp.canonical_checklist,
@@ -10598,7 +10774,7 @@ export async function stagePanelCall1SendBack(
         const ansByNum = new Map((parsedC1V2?.violation_answers || []).map(a => [a.num, a]));
         const stillAckDefectNums = new Set(ackVal.defects.map(d => d.num));
         const stillFaultySlots = new Set(stmtVal.defects.map(d => d.slot));
-        const resolvedViols: Phase2ViolationStatement[] = pass2IssuedViols.map(v => {
+        const resolvedViols: Phase2ViolationStatement[] = answeredViols.map(v => {
           const a = ansByNum.get(v.num);
           const itemResolved =
             v.item_id?.startsWith('LINE_')
@@ -10657,9 +10833,7 @@ export async function stagePanelCall1SendBack(
         ...cutEnforcerLogReply(replyText),
         at: new Date().toISOString(),
       });
-      const finalThread = replyText.trim()
-        ? [...msgs, { role: 'assistant', content: replyText }]
-        : baseThread;
+      const finalThread = threadAfter;
       return {
         ...j,
         conversation_messages: finalThread,
@@ -11451,6 +11625,7 @@ async function applyV2ViolationReplyToSeat(
   threadAfter: Array<{ role: string; content: string }>,
   transports: OrchestratorTransports,
   costs: CallCostEntry[],
+  stepDeadlineMs?: number,
 ): Promise<{
   updatedLedger: VerdictLedger;
   updatedViols: Phase2ViolationStatement[];
@@ -11592,6 +11767,7 @@ async function applyV2ViolationReplyToSeat(
     stage: 'PANEL_V2_VIOLATION_REPLY',
     transports,
     costs,
+    stepDeadlineMs,
   });
   const chargedStmtAns = (parsedV2?.statement_answers || []).filter(sa => {
     const sk = `${sa.side}|${sa.point}`;
@@ -11928,30 +12104,40 @@ export async function stagePanelV2ViolationReply(
       const n5Active = dashCfg.violationStatementsEnabled && dashCfg.statementHeldAgainstGradesEnabled;
       const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
       const prompt = buildPhase2ViolationSendBackPrompt(activeCall2Viols, 2, n5Active, dashCfg);
-      const msgs = [...baseThread, { role: 'user', content: prompt }];
       const t0 = Date.now();
       let rawReply = '';
       let threadAfter = baseThread;
       let callFailed = false;
+      let notReached: Phase2ViolationStatement[] = [];
       let callErrMsg = '';
 
       try {
-        const res = await transports.llm.call({
-          stage: 'PANEL_V2_VIOLATION_REPLY',
-          seat: j.seat,
-          fam: j.fam,
-          model: j.api_model,
-          max_tokens: seatMaxTokens(seatCfg),
-          timeout_ms: PANEL_CALL_TIMEOUT_MS,
-          stepDeadlineMs,
-          cache_key: `${cp.run_token}:judge:${j.seat}`,
-          conv_id: `${cp.run_token}:judge:${j.seat}`,
-          messages: msgs,
+        const got = await callInParts({
+          llm: transports.llm,
+          req: {
+            stage: 'PANEL_V2_VIOLATION_REPLY',
+            seat: j.seat,
+            fam: j.fam,
+            model: j.api_model,
+            max_tokens: seatMaxTokens(seatCfg),
+            timeout_ms: PANEL_CALL_TIMEOUT_MS,
+            stepDeadlineMs,
+            cache_key: `${cp.run_token}:judge:${j.seat}`,
+            conv_id: `${cp.run_token}:judge:${j.seat}`,
+          },
+          base: baseThread,
+          parts: inParts(activeCall2Viols, j.api_model, v => String(v.num)),
+          promptOf: viols => buildPhase2ViolationSendBackPrompt(viols, 2, n5Active, dashCfg),
+          parse: parseWaveBjJsonObject,
+          costs: addedCosts,
         });
-        addedCosts.push(toCallCostEntry('PANEL_V2_VIOLATION_REPLY', j.seat, j.api_model, res));
-        rawReply = res.text;
-        if (rawReply.trim()) {
-          threadAfter = [...msgs, { role: 'assistant', content: rawReply }];
+        rawReply = got.text;
+        threadAfter = [...baseThread, ...got.turns];
+        // The violations of a part that did not come back were never seen by the judge: they are not charged as silence.
+        notReached = activeCall2Viols.filter(v => got.error && !got.answered.includes(v));
+        if (got.error && got.answered.length === 0) {
+          callFailed = true;
+          callErrMsg = got.error;
         }
       } catch (err) {
         callFailed = true;
@@ -11985,12 +12171,13 @@ export async function stagePanelV2ViolationReply(
       const appliedV2 = await applyV2ViolationReplyToSeat(
         cp,
         j,
-        activeCall2Viols,
-        settledCall1Viols,
+        activeCall2Viols.filter(v => !notReached.includes(v)),
+        [...settledCall1Viols, ...notReached.map(v => ({ ...v, judge_action: 'NOT REACHED (TRANSPORT ERROR)' as const }))],
         rawReply,
         threadAfter,
         transports,
         addedCosts,
+        stepDeadlineMs,
       );
       violMap[j.seat] = appliedV2.updatedViols;
 
@@ -18065,29 +18252,56 @@ export async function stageAltCure(
             }
             prompt = buildPhase2ViolationSendBackPrompt(pass2IssuedViols, 1, n5ActiveAlt, altDashCfg);
           }
-          const msgs = [...baseThread, { role: 'user', content: prompt }];
           const t0 = Date.now();
           let replyText = '';
           let callFailed = false;
           let callErrMsg = '';
+          let threadAfter = baseThread;
+          let answeredViols: Phase2ViolationStatement[] = [];
           let mergedAck: JudgeAcknowledgmentItem[] = [...(j.phase2_call1_ack || [])];
           let mergedStmt: JudgeStatementEntry[] = [...(j.judge_statement || [])];
           const stageName = seatPass === 1 ? `${active.stage_name}_CALL1_A4` : `${active.stage_name}_CALL1_V2`;
           try {
-            const res = await transports.llm.call({
-              stage: stageName,
-              seat: j.seat,
-              fam: j.fam,
-              model: j.api_model,
-              max_tokens: seatMaxTokens(seatCfg),
-              timeout_ms: PANEL_CALL_TIMEOUT_MS,
-              stepDeadlineMs: altStepDeadlineMs,
-              cache_key: `${cp.run_token}:judge:${j.seat}`,
-              conv_id: `${cp.run_token}:judge:${j.seat}`,
-              messages: msgs,
-            });
-            addedCosts.push(toCallCostEntry(stageName, j.seat, j.api_model, res));
-            replyText = res.text;
+            const call = {
+              llm: transports.llm,
+              req: {
+                stage: stageName,
+                seat: j.seat,
+                fam: j.fam,
+                model: j.api_model,
+                max_tokens: seatMaxTokens(seatCfg),
+                timeout_ms: PANEL_CALL_TIMEOUT_MS,
+                stepDeadlineMs: altStepDeadlineMs,
+                cache_key: `${cp.run_token}:judge:${j.seat}`,
+                conv_id: `${cp.run_token}:judge:${j.seat}`,
+              },
+              base: baseThread,
+              parse: parseWaveBjJsonObject,
+              costs: addedCosts,
+            };
+            let got: Awaited<ReturnType<typeof callInParts>>;
+            if (seatPass === 1) {
+              got = await callInParts({
+                ...call,
+                parts: inParts(j.phase2_call1_pending_faults, j.api_model, f => f.split(':')[0]),
+                promptOf: faults => buildPhase2Call1SendBackPrompt(faults, n5ActiveAlt, altDashCfg),
+              });
+            } else {
+              const inTurn = await callInParts({
+                ...call,
+                parts: inParts(pass2IssuedViols, j.api_model, v => String(v.num)),
+                promptOf: viols => buildPhase2ViolationSendBackPrompt(viols, 1, n5ActiveAlt, altDashCfg),
+              });
+              got = inTurn;
+              // A violation whose part did not come back stays open; it is not charged as silence.
+              answeredViols = inTurn.answered;
+            }
+            replyText = got.text;
+            threadAfter = [...baseThread, ...got.turns];
+            if (got.error) {
+              callFailed = true;
+              callErrMsg = got.error;
+            }
             const parsed = parseCall1AckAndStatementJson(replyText);
             if (parsed) {
               if (parsed.dashboard_acknowledgment.length > 0) {
@@ -18132,7 +18346,7 @@ export async function stageAltCure(
             ...stmtVal.defects.map(sd => formatPhase2Call1StmtDefectLine(sd)),
           ];
           let persistedViols: Phase2ViolationStatement[] | undefined = j.phase2_violations;
-          if (seatPass === 2 && pass2IssuedViols.length > 0 && !callFailed) {
+          if (seatPass === 2 && answeredViols.length > 0) {
             const parsedC1V2 = parseJudgeViolationAnswersJson(
               replyText,
               cp.canonical_checklist,
@@ -18141,7 +18355,7 @@ export async function stageAltCure(
             const ansByNum = new Map((parsedC1V2?.violation_answers || []).map(a => [a.num, a]));
             const stillAckNums = new Set(ackVal.defects.map(d => d.num));
             const stillSlots = new Set(stmtVal.defects.map(d => d.slot));
-            const resolved = pass2IssuedViols.map(v => {
+            const resolved = answeredViols.map(v => {
               const a = ansByNum.get(v.num);
               const itemResolved = v.item_id?.startsWith('LINE_')
                 ? !stillAckNums.has(Number(v.item_id.replace('LINE_', '')))
@@ -18170,7 +18384,7 @@ export async function stageAltCure(
               : `Alt Call 1 pass ${seatPass} remaining=${remainingFaults.length}`,
             at: new Date().toISOString(),
           });
-          const finalThread = replyText.trim() ? [...msgs, { role: 'assistant', content: replyText }] : baseThread;
+          const finalThread = threadAfter;
           return {
             ...j,
             conversation_messages: finalThread,
@@ -18564,28 +18778,40 @@ export async function stageAltCure(
           const seatCfg = findSeatConfig(cp, j.seat) || { seat: j.seat, fam: j.fam, api_model: j.api_model };
           const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
           const prompt = buildPhase2ViolationSendBackPrompt(activeCall2Viols, 2, n5ActiveAlt, altDashCfg);
-          const msgs = [...baseThread, { role: 'user', content: prompt }];
           const t0 = Date.now();
           let rawReply = '';
           let threadAfter = baseThread;
           let callFailed = false;
+          let notReached: Phase2ViolationStatement[] = [];
           let callErrMsg = '';
           try {
-            const res = await transports.llm.call({
-              stage: `${active.stage_name}_V2`,
-              seat: j.seat,
-              fam: j.fam,
-              model: j.api_model,
-              max_tokens: seatMaxTokens(seatCfg),
-              timeout_ms: PANEL_CALL_TIMEOUT_MS,
-              stepDeadlineMs: altStepDeadlineMs,
-              cache_key: `${cp.run_token}:judge:${j.seat}`,
-              conv_id: `${cp.run_token}:judge:${j.seat}`,
-              messages: msgs,
+            const got = await callInParts({
+              llm: transports.llm,
+              req: {
+                stage: `${active.stage_name}_V2`,
+                seat: j.seat,
+                fam: j.fam,
+                model: j.api_model,
+                max_tokens: seatMaxTokens(seatCfg),
+                timeout_ms: PANEL_CALL_TIMEOUT_MS,
+                stepDeadlineMs: altStepDeadlineMs,
+                cache_key: `${cp.run_token}:judge:${j.seat}`,
+                conv_id: `${cp.run_token}:judge:${j.seat}`,
+              },
+              base: baseThread,
+              parts: inParts(activeCall2Viols, j.api_model, v => String(v.num)),
+              promptOf: viols => buildPhase2ViolationSendBackPrompt(viols, 2, n5ActiveAlt, altDashCfg),
+              parse: parseWaveBjJsonObject,
+              costs: addedCosts,
             });
-            addedCosts.push(toCallCostEntry(`${active.stage_name}_V2`, j.seat, j.api_model, res));
-            rawReply = res.text;
-            if (rawReply.trim()) threadAfter = [...msgs, { role: 'assistant', content: rawReply }];
+            rawReply = got.text;
+            threadAfter = [...baseThread, ...got.turns];
+            // The violations of a part that did not come back were never seen by the judge: they are not charged as silence.
+            notReached = activeCall2Viols.filter(v => got.error && !got.answered.includes(v));
+            if (got.error && got.answered.length === 0) {
+              callFailed = true;
+              callErrMsg = got.error;
+            }
           } catch (err) {
             callFailed = true;
             callErrMsg = err instanceof Error ? err.message : String(err);
@@ -18614,12 +18840,13 @@ export async function stageAltCure(
           const appliedV2 = await applyV2ViolationReplyToSeat(
             cp,
             j,
-            activeCall2Viols,
-            settledCall1Viols,
+            activeCall2Viols.filter(v => !notReached.includes(v)),
+            [...settledCall1Viols, ...notReached.map(v => ({ ...v, judge_action: 'NOT REACHED (TRANSPORT ERROR)' as const }))],
             rawReply,
             threadAfter,
             transports,
             addedCosts,
+            altStepDeadlineMs,
           );
           violMapAlt[j.seat] = appliedV2.updatedViols;
           addedLogs.push({

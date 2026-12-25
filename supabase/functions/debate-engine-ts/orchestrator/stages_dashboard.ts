@@ -1,3 +1,4 @@
+import { circularChecksEnabled } from '../core/circular_checks.ts';
 import {
   applyBackupReaderSystemAdditions,
   applyClass2LinkQuestionDecisionsToLedger,
@@ -65,6 +66,7 @@ import {
   parseOrder7SortReply,
   parseP4KeystoneReply,
   parseP5ResponseReply,
+  refuseUnfoundedAccepts,
   parsePhase2LinkSteps,
   PHASE2_ADMIN_STANDS_ENABLED,
   PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE,
@@ -992,6 +994,7 @@ function parseSendBackDecisions(obj: Record<string, unknown> | null): {
           ? (rec.accepted_entry as Record<string, unknown>)
           : null,
       ...(parsedMcLayers ? { layers: parsedMcLayers } : {}),
+      ...(circularChecksEnabled() && typeof rec.changed_because === 'string' ? { changed_because: rec.changed_because.trim() } : {}),
     });
   }
 
@@ -1764,6 +1767,7 @@ export async function stageBadTestimonyDashboardStep2(
       adminStep1Validation.diagnostics,
       verifiedBackupFlags,
       missedClass1Candidates,
+      { ownLinkSteps: prev.admin_step1_link_steps },
     );
     const sbRes = await callDashboardModelWithRetry(
       cp,
@@ -1788,7 +1792,7 @@ export async function stageBadTestimonyDashboardStep2(
     if (sbRes.record.attempt_status === 'OK' && sbRes.parsedObj) {
       const parsed = parseSendBackDecisions(sbRes.parsedObj);
       adminSendBackDecisions = parsed.decisions;
-      adminSendBackMissedC1Decisions = parsed.missedClass1Decisions;
+      adminSendBackMissedC1Decisions = refuseUnfoundedAccepts(parsed.missedClass1Decisions, prev.admin_step1_link_steps, roundsRec);
       const candidateStep2List = mergeStep2Decisions(
         adminStep1Validation.kept,
         adminSendBackDecisions,
@@ -2735,6 +2739,7 @@ export async function stagePhase2ReadingsStep1(
   const p1UserPrompt = buildUserPromptStep1(cappedCpWithAdded, {
     maxRound: afterRound,
     factsMarkedNotStated,
+    ledger,
   });
   const [glmP1Call, lunaP1Call] = await Promise.all([
     adminAlreadyOk
@@ -3597,13 +3602,14 @@ export async function stagePhase2ReadingsStep2(
     const backupAuditFlags = pending.p2_flags ?? prevDash.backup_audit_flags ?? [];
     const verifiedFlags = backupAuditFlags.filter(f => f.evidence_verified);
 
+    const ownLinkSteps = prevDash.phase2_readings_by_round?.[`R${afterRound}`]?.p1_admin_link_steps;
     const p3UserPrompt = buildAdminSendBackUserPrompt(
       cappedCpWithAdded,
       adminStep1Validation.kept,
       adminStep1Validation.diagnostics,
       verifiedFlags,
       missedClass1,
-      { maxRound: afterRound },
+      { maxRound: afterRound, ownLinkSteps },
     );
     recordAdminReaderPostureFallbackWarning(
       cp.reader_posture_exchanges?.btd_admin,
@@ -3652,7 +3658,7 @@ export async function stagePhase2ReadingsStep2(
 
     const parsed = parseSendBackDecisions(p3Res.parsedObj);
     let adminSendBackDecisions = parsed.decisions;
-    let adminSendBackMissedC1Decisions = parsed.missedClass1Decisions;
+    let adminSendBackMissedC1Decisions = refuseUnfoundedAccepts(parsed.missedClass1Decisions, ownLinkSteps, cappedRounds);
     if (layersConseqOn) {
       const p3Conseq = applyP3DecisionsLayersConsequence(
         adminSendBackDecisions,

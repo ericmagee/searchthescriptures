@@ -81,7 +81,14 @@ export interface OverrideCheckParams {
   transports: OrchestratorTransports;
   costs: CallCostEntry[];
   stepDeadlineMs?: number;
+  /** The step made for the checks that waited: they are asked now, and none waits again. */
+  waited?: boolean;
 }
+
+/** A check starts only with this much of the step left; else it waits for the next one. */
+const CHECK_TIME_MS = 120_000;
+const NO_TIME = 'no time was left in the step';
+const ranOut = (why: string | undefined): boolean => why === NO_TIME || /step_deadline_exceeded/i.test(why || '');
 
 /** Checks each OVERRIDE that has no status yet. A defect is an answer that goes back to its seat. */
 export async function checkOverrides(p: OverrideCheckParams): Promise<{ answers: JudgeConcedeAnswer[]; defects: ConcedeAnswerDefect[] }> {
@@ -93,7 +100,10 @@ export async function checkOverrides(p: OverrideCheckParams): Promise<{ answers:
   const out = await Promise.all(
     answers.map(async (ca): Promise<JudgeConcedeAnswer> => {
       const ec = entered.get(idOf(ca.id));
-      if (ca.answer !== 'OVERRIDE' || ca.override_ground_status || !ec) return ca;
+      const asksNow = p.waited === true && ca.override_waits?.for === 'CHECK';
+      if (ca.answer !== 'OVERRIDE' || (ca.override_ground_status && !asksNow) || !ec) return ca;
+      const sentBefore = Boolean(p.before) || ca.override_waits?.sent_back === true;
+      ca = { ...ca, override_waits: undefined, override_ground_note: undefined };
       const { withFact, withoutFact } = enteredLinesOf(ec, p.dash);
       const facts = factsOf(ec, p.dash);
       if (facts.length === 0) return { ...ca, override_ground_status: OVERRIDE_KIND_UNCHECKED_LABEL };
@@ -141,6 +151,15 @@ export async function checkOverrides(p: OverrideCheckParams): Promise<{ answers:
         return { ...ca, ...by, override_ground_status: OVERRIDE_GROUND_NOT_SHOWN_LABEL, override_ground_note: lacks.join(' ') };
       }
 
+      const waits: JudgeConcedeAnswer = {
+        ...ca,
+        ...by,
+        override_ground_status: OVERRIDE_GROUND_NOT_CHECKED_LABEL,
+        override_ground_note: NO_TIME,
+        override_waits: { for: 'CHECK', sent_back: sentBefore },
+      };
+      if (!p.waited && p.stepDeadlineMs && Date.now() > p.stepDeadlineMs - CHECK_TIME_MS) return waits;
+
       const ground = normalizeOverrideGround(ca.ground)!;
       const shown = (ca.shown || []).map(s => {
         const names = extractAllCanonicalKjvRefs(s.row);
@@ -174,6 +193,7 @@ export async function checkOverrides(p: OverrideCheckParams): Promise<{ answers:
         },
         db,
       );
+      if (!p.waited && status === OVERRIDE_GROUND_NOT_CHECKED_LABEL && checks.some(c => ranOut(c.reason))) return waits;
       if (status === OVERRIDE_GROUND_NOT_SHOWN_LABEL) {
         sendBack(
           checks.map(c => c.layers?.l4).filter(Boolean).join(' '),
@@ -198,6 +218,33 @@ export async function checkOverrides(p: OverrideCheckParams): Promise<{ answers:
 /** The links whose OVERRIDE went back to the seat. */
 export const overridesSentBack = (defects: Array<ConcedeAnswerDefect | LedgerDefect> | undefined): string[] =>
   (defects || []).filter(d => d.code === 'OVERRIDE_GROUND_NOT_SHOWN').map(d => idOf('link_id' in d ? d.link_id : d.item_id));
+
+/** The send-back that found no time waits with its line for the next step; one that failed otherwise has no answer. */
+export function overridesNotReached(
+  answers: JudgeConcedeAnswer[],
+  defects: ConcedeAnswerDefect[],
+  why: string,
+): JudgeConcedeAnswer[] {
+  const lines = new Map(defects.map(d => [idOf(d.link_id), d.send_line]));
+  if (!ranOut(why)) return overridesUnanswered(answers, [...lines.keys()], why)!;
+  return answers.map(ca =>
+    lines.has(idOf(ca.id)) && ca.override_ground_status === OVERRIDE_GROUND_NOT_SHOWN_LABEL
+      ? { ...ca, override_waits: { for: 'SEND_BACK', send_line: lines.get(idOf(ca.id)) } }
+      : ca,
+  );
+}
+
+export const anOverrideWaits = (answers: JudgeConcedeAnswer[] | null | undefined): boolean =>
+  (answers || []).some(ca => Boolean(ca.override_waits));
+
+/** Whether a check or a send-back waits, on a counted seat's sheet or on an enforcer's. */
+export const overrideChecksWait = (cp: DebateCheckpoint): boolean =>
+  overrideKeystoneFactEnabled() &&
+  ([cp.panel_judgments, cp.active_alt_pass?.outcomes, cp.alt1_judgments, cp.alt2_judgments, cp.alt3_judgments].some(list =>
+    (list || []).some(j => !j.removed && anOverrideWaits(j.verdict_ledger?.concede_answers)),
+  ) ||
+    anOverrideWaits(cp.bad_testimony_dashboard?.phase2_central_concede_answers) ||
+    anOverrideWaits(cp.bad_testimony_dashboard?.phase2_oversight_concede_answers));
 
 /** An OVERRIDE sent back and not answered: the concede stands, and the page says that no answer came. */
 export function overridesUnanswered(
@@ -240,5 +287,83 @@ export async function callSendBack(
     if (!first) throw err;
     costs.push(toFailedCallCostEntry(`${req.stage}_AGAIN`, req.seat, req.model, Date.now() - at, err instanceof Error ? err.message : String(err)));
     return first;
+  }
+}
+
+export interface WaitingSeat {
+  answers: JudgeConcedeAnswer[];
+  role: OverrideRole;
+  seat: string;
+  fam: LlmCallRequest['fam'];
+  model: string;
+  max_tokens: number;
+  conv_id: string;
+  thread: Array<{ role: string; content: string }>;
+  /** The request that carries the send-back lines, in the seat's own form. */
+  promptOf: (defects: ConcedeAnswerDefect[]) => string;
+  readAnswers: (text: string) => JudgeConcedeAnswer[];
+}
+
+/** The checks and send-backs that waited, for one seat, in a step of their own. `defects` is what the seat was sent. */
+export async function settleWaitingOverrides(
+  p: Pick<OverrideCheckParams, 'cp' | 'dash' | 'transports' | 'costs' | 'stepDeadlineMs'>,
+  s: WaitingSeat,
+  sendBack = true,
+): Promise<{ answers: JudgeConcedeAnswer[]; thread: WaitingSeat['thread']; defects: ConcedeAnswerDefect[] }> {
+  const stage = 'PANEL_WAITED';
+  const check = { ...p, role: s.role, model: s.model, stage, waited: true };
+  const asked = new Set(s.answers.filter(ca => ca.override_waits?.sent_back).map(ca => idOf(ca.id)));
+  const waitedLines = s.answers
+    .filter(ca => ca.override_waits?.for === 'SEND_BACK')
+    .map((ca): ConcedeAnswerDefect => ({
+      link_id: idOf(ca.id),
+      code: 'OVERRIDE_GROUND_NOT_SHOWN',
+      reason: ca.override_ground_note || '',
+      send_line: ca.override_waits!.send_line,
+    }));
+  const first = await checkOverrides({ ...check, answers: s.answers });
+  const settled = first.answers.map(ca => (ca.override_waits ? { ...ca, override_waits: undefined } : ca));
+  const defects = [...waitedLines, ...first.defects.filter(d => !asked.has(idOf(d.link_id)))];
+  if (defects.length === 0 || !sendBack) return { answers: settled, thread: s.thread, defects };
+
+  const ids = defects.map(d => idOf(d.link_id));
+  const messages = [...s.thread, { role: 'user', content: s.promptOf(defects) }] as LlmCallRequest['messages'];
+  const at = Date.now();
+  try {
+    const res = await callSendBack(
+      p.transports.llm,
+      {
+        stage: `${stage}_SENDBACK`,
+        seat: s.seat,
+        fam: s.fam,
+        model: s.model,
+        max_tokens: s.max_tokens,
+        timeout_ms: 420_000,
+        stepDeadlineMs: p.stepDeadlineMs ? p.stepDeadlineMs - CHECK_TIME_MS : undefined,
+        cache_key: s.conv_id,
+        conv_id: s.conv_id,
+        messages,
+      },
+      p.costs,
+      ids,
+      s.readAnswers,
+    );
+    p.costs.push(toCallCostEntry(`${stage}_SENDBACK`, s.seat, s.model, res));
+    const given = new Map(s.readAnswers(res.text).map(ca => [idOf(ca.id), ca]));
+    const answers = settled.map(ca => {
+      const g = ids.includes(idOf(ca.id)) ? given.get(idOf(ca.id)) : undefined;
+      return g ? { ...g, id: ca.id } : ca;
+    });
+    const second = await checkOverrides({
+      ...check,
+      stage: `${stage}_SECOND`,
+      answers: overridesUnanswered(answers, ids, 'the reply gives no answer for this link'),
+      before: settled,
+    });
+    return { answers: second.answers, thread: [...(messages as WaitingSeat['thread']), { role: 'assistant', content: res.text }], defects };
+  } catch (err) {
+    const why = err instanceof Error ? err.message : String(err);
+    p.costs.push(toFailedCallCostEntry(`${stage}_SENDBACK`, s.seat, s.model, Date.now() - at, why));
+    return { answers: overridesUnanswered(settled, ids, why)!, thread: s.thread, defects };
   }
 }

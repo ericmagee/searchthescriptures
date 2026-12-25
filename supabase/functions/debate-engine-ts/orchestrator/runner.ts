@@ -37,6 +37,7 @@ import {
   stagePanelJudgingCall2,
   stagePanelLayersSecondJudging,
   stagePanelLayersSendBack,
+  stagePanelOverrideCheck,
   stagePanelUnfinishedSheet,
   stagePanelOversightAnswers,
   stagePanelP6Audit,
@@ -66,6 +67,7 @@ import {
   stageSingleRoundRetry,
   stageSynthesis,
 } from './stages_rounds.ts';
+import { overrideChecksWait } from './override_check.ts';
 import {
   ORCHESTRATOR_SCHEMA_VERSION,
   type DebateCheckpoint,
@@ -122,6 +124,7 @@ const POST_ROUND_STAGES = new Set<StageId>([
   'PANEL_STATEMENT_RETRY',
   'PANEL_DASHBOARD_SIGNOFF_RETRY',
   'PANEL_UNFINISHED_SHEET',
+  'PANEL_OVERRIDE_CHECK',
   'PANEL_LAYERS_SENDBACK',
   'PANEL_LAYERS_SECOND_JUDGING',
   'PANEL_TEMP_LAYER_STATEMENTS',
@@ -433,6 +436,9 @@ export async function stepDebate(
         case 'PANEL_DASHBOARD_SIGNOFF_RETRY':
           next = await stagePanelDashboardSignOffRetry(cp, transports);
           break;
+        case 'PANEL_OVERRIDE_CHECK':
+          next = await stagePanelOverrideCheck(cp, transports);
+          break;
         case 'PANEL_UNFINISHED_SHEET':
           next = await stagePanelUnfinishedSheet(cp, transports);
           break;
@@ -636,6 +642,9 @@ export async function stepDebate(
       ...enfStepTiming,
       ...srgStepTiming,
     },
+    ...(current !== 'PANEL_OVERRIDE_CHECK' && !next.done && next.stage_cursor !== 'FAILED' && overrideChecksWait(next)
+      ? { override_check_resume: next.stage_cursor, stage_cursor: 'PANEL_OVERRIDE_CHECK' as const }
+      : {}),
   };
   if (next.cancelled || (await isRunCancelled(cp, transports))) {
     return {

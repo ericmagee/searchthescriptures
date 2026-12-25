@@ -214,10 +214,10 @@ test('CG-6: the words of a verse are no ground, quoted in marks or not; what a s
 test('CG-7: a reason that denies a circular step names none', () => {
   for (const { side, p } of SIDES) {
     const lacks = (reason: string) => validateCircularGrounds([{ id: `${p}1`, side, status: 'UNFOOTED_L4', reason } as any], ROUNDS, CHECKLIST);
-    for (const no of ['the step is not circular', "it isn't circular", 'this is not a circular step', 'no circular step', 'not because it is circular', 'it cannot be circular']) {
+    for (const no of ['the step is not circular', "it isn't circular", 'this is not a circular step', 'no circular step', 'not because it is circular', 'it cannot be circular', 'nor is it circular', 'not a circular step']) {
       assert.deepEqual(lacks(`Its [L2] does not support the [L4]; ${no}.`), [], no);
     }
-    for (const yes of ['not only circular', 'not footed, circular', 'the [L4] is not shown and circular', 'the step is not circular in [L2], and it is circular in [L4]']) {
+    for (const yes of ['not only circular', 'not footed, circular', 'the [L4] is not shown and circular', 'the step is not circular in [L2], and it is circular in [L4]', 'this is not a link because it is circular', 'without this step it is circular']) {
       assert.match(lacks(`Its [L2] does not support the [L4]; ${yes}.`)[0].reason, /says that a step is circular/, yes);
     }
   }

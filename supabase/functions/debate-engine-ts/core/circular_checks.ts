@@ -1,0 +1,236 @@
+/**
+ * Three checks before a step is entered as circular, the answer NOT CIRCULAR, and one step counted once until its side
+ * has been shown the entry. Words: W1, Wall 18570 part C, the end of check (2) as in Wall 18575 part C. The same for
+ * both sides and both readers. Operator, 00:47 CST 12-25: "Yes, this once, then run".
+ */
+const on = (name: string, env?: Record<string, string | undefined>): boolean => {
+  const e = env ?? ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {});
+  return /^(?:1|true|yes|on)$/i.test(String(e[name] ?? '').trim());
+};
+export const circularChecksEnabled = (env?: Record<string, string | undefined>): boolean => on('CIRCULAR_THREE_CHECKS_ENABLED', env);
+export const oneStepCountsOnceEnabled = (env?: Record<string, string | undefined>): boolean => on('ONE_STEP_COUNTS_ONCE_ENABLED', env);
+
+/** C 1, first and second question, and the send-back: stands before "A CLASS 1 entry gives". */
+export const THREE_CHECKS_RULE =
+  'THREE CHECKS, filled in before any CLASS 1 entry. The step is circular only where all three are YES. One NO, and there is no entry. Each answer shows its four layers.\n' +
+  '(1) REASON QUOTED. The words that the side gives as the reason for the step are copied, with the round tag.\n' +
+  "(2) KIND OF STEP. ANSWER is that side's yes or no to the topic. ACT is an act by which that yes or no is true; who did it, with whom and when belong to the act. FURTHER FACT is any other fact. For a FURTHER FACT, YES. For an ANSWER or an ACT, YES only where the quoted reason is that yes or no itself, and `answer_words` copies those words from the reason. Where the reason is a row, or a reading of a row, NO. Where the reason gives a row, or a reading of a row, as well, set the answer's words aside and judge by the row: NO.\n" +
+  "(3) THE ROWS FALL SHORT. With the topic left open, the rows laid, read together, do not show the step, and with that side's yes or no settled it follows. That no row states the step in so many words is no reason for YES.";
+
+/** C 2, the send-back. */
+export const MISSED_CLASS1_RULE =
+  'A FLAG_MISSED_CLASS1 item is ACCEPTED only with the three checks filled in by you from the round, never copied from the flag. Where your own reading had cleared the step, `changed_because` copies the words of the round that you now read otherwise. Without them, REJECT.';
+
+/** C 3, the question after the entry was shown. */
+export const NOT_CIRCULAR_RESPONSE =
+  'NOT CIRCULAR, for a circular line only: put the three checks to the line again, with what the side wrote in the round after the entry. Where one is NO, the charge was wrong when it was made. Name the check and show its four layers.';
+export const LAID_AGAIN_ADD = 'Words written to answer the entry are not the line laid again. Nor is that side\'s final yes or no to the topic, said again as its conclusion.';
+
+const SMALL_WORDS = new Set('a an and as by did do for from had has have he her him his i in is it its my of on or she so that the their then this through to was were which who whom with'.split(' '));
+
+/**
+ * Code for the last sentence (Wall 18592 C): the quote is one sentence that opens with that side's yes or no and adds no
+ * word that its own declared conclusion in Round 1 does not hold. With any other word the reader's answer stands, so
+ * that a sentence which opens with the answer and then lays the charged step again counts.
+ */
+export function onlyTheFinalAnswer(quote: string | null | undefined, sideRound1: string | null | undefined): boolean {
+  if (!oneStepCountsOnceEnabled()) return false;
+  const words = (t: string): string[] => t.toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').split(/\s+/).filter(Boolean);
+  const said = String(quote || '').replace(/\[L4\]/gi, ' ').replace(/^[\s*#>-]*(?:link\s+)?[cd]?\d+\s*[.:]\s*/i, '').trim();
+  const q = words(said);
+  if (!/^(?:yes|no)$/.test(q[0] ?? '') || q.length < 6 || /[.!?]["*\s]+[^"*\s]/.test(said)) return false;
+  const opening = ` ${q.slice(0, 6).join(' ')} `;
+  // The conclusion is the last line of Round 1 that opens so; its layers, from [L1] on, are no part of it.
+  const conclusion = String(sideRound1 || '').split('\n').map(l => words(l.split('[L1]')[0])).filter(l => ` ${l.join(' ')} `.includes(opening)).pop();
+  return Boolean(conclusion) && q.every(w => SMALL_WORDS.has(w) || conclusion!.includes(w));
+}
+
+/** C 4. */
+export const REPEATS_FIELD = 'the number of the earlier entry of that side whose step this is, or NONE';
+
+export const LAYERS_FORM = '{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}';
+const CHECKS_FORM =
+  '"circular_checks":<null, or for CLASS 1 ' +
+  `{"reason_quoted":{"answer":"YES|NO","words":"<verbatim with round tag>","layers":${LAYERS_FORM}},` +
+  `"kind_of_step":{"kind":"ANSWER|ACT|FURTHER FACT","answer":"YES|NO","answer_words":"<verbatim, or null>","layers":${LAYERS_FORM}},` +
+  `"rows_fall_short":{"answer":"YES|NO","layers":${LAYERS_FORM}}}>`;
+
+export const CHECK_KEYS = ['reason_quoted', 'kind_of_step', 'rows_fall_short'] as const;
+export type CheckKey = (typeof CHECK_KEYS)[number];
+export const CHECK_NAMES: Record<CheckKey, string> = {
+  reason_quoted: 'REASON QUOTED',
+  kind_of_step: 'KIND OF STEP',
+  rows_fall_short: 'THE ROWS FALL SHORT',
+};
+
+const put = (text: string, from: string, to: string): string => {
+  const parts = text.split(from);
+  if (parts.length === 2) return parts[0] + to + parts[1];
+  console.warn(`[debate-engine-ts] CIRCULAR CHECKS: a place was not found once (${parts.length - 1}): ${from.slice(0, 60)}`);
+  return text;
+};
+
+const RULE_PLACE = '\nA CLASS 1 entry gives `disputed_ground_used`';
+
+/** The rule for a circular line with the three checks before its last paragraph. */
+export const withThreeChecks = (rule: string): string => put(rule, RULE_PLACE, `\n${THREE_CHECKS_RULE}${RULE_PLACE}`);
+
+export function readerPromptWithChecks(prompt: string, role: 'P1' | 'P2' | 'P3'): string {
+  if (!prompt) return prompt;
+  let out = prompt;
+  const checks = circularChecksEnabled();
+  if (checks) out = withThreeChecks(out);
+  if (role === 'P1') {
+    const add = [...(checks ? [CHECKS_FORM] : []), ...(oneStepCountsOnceEnabled() ? [`"num":<n>,"repeats":"<${REPEATS_FIELD}>"`] : [])];
+    if (add.length > 0) out = put(out, '"reason":"<brief 1-sentence summary>"', `"reason":"<brief 1-sentence summary>",${add.join(',')}`);
+  }
+  if (role === 'P3' && checks) {
+    out = put(out, '"reason":"<...>"}}],"missed_class1_decisions"', `"reason":"<...>",${CHECKS_FORM}}}],"missed_class1_decisions"`);
+    out = put(out, '\n- Copy every "quote" and non-null "curing_quote" VERBATIM from the rounds below.', `\n- ${MISSED_CLASS1_RULE}\n- Copy every "quote" and non-null "curing_quote" VERBATIM from the rounds below.`);
+    out = put(out, '"rationale":"<1-2 factual sentences>","accepted_entry"', '"rationale":"<1-2 factual sentences>","changed_because":"<verbatim with round tag, or null>","accepted_entry"');
+  }
+  return out;
+}
+
+export function responsePromptWithChecks(prompt: string, class1Rule: string): string {
+  if (!prompt) return prompt;
+  let out = prompt;
+  // Part of the count, so it stands also where the three checks do not work.
+  if (oneStepCountsOnceEnabled()) {
+    out = put(out, '\n`response`, from the words of the round after the entry:', ` ${LAID_AGAIN_ADD}\n\`response\`, from the words of the round after the entry:`);
+  }
+  if (!circularChecksEnabled()) return out;
+  out = put(out, '\nNONE: none of these.', `\n${NOT_CIRCULAR_RESPONSE}\n${withThreeChecks(class1Rule)}\nNONE: none of these.`);
+  out = put(out, 'WITHDRAWN|NARROWED|NONE"', 'WITHDRAWN|NARROWED|NOT CIRCULAR|NONE"');
+  return put(out, '"why":"<one sentence from the words of the round>"', `"check":"<${Object.values(CHECK_NAMES).join('|')}, or null>","why":"<one sentence from the words of the round>"`);
+}
+
+export interface CircularChecks {
+  reason_quoted: { answer: string; words: string; layers?: unknown };
+  kind_of_step: { kind: string; answer: string; answer_words: string | null; layers?: unknown };
+  rows_fall_short: { answer: string; layers?: unknown };
+}
+
+const rec = (v: unknown): Record<string, unknown> | null =>
+  v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+const text = (v: unknown): string => {
+  const s = String(v ?? '').trim();
+  return /^(?:null|none|n\/a)$/i.test(s) ? '' : s;
+};
+const upper = (v: unknown): string => String(v ?? '').trim().toUpperCase();
+
+export function parseCircularChecks(raw: unknown): CircularChecks | null {
+  const r = rec(raw);
+  const a = rec(r?.reason_quoted);
+  const b = rec(r?.kind_of_step);
+  const c = rec(r?.rows_fall_short);
+  if (!a || !b || !c) return null;
+  return {
+    reason_quoted: { answer: upper(a.answer), words: text(a.words), ...(a.layers ? { layers: a.layers } : {}) },
+    kind_of_step: { kind: upper(b.kind).replace(/[_-]/g, ' '), answer: upper(b.answer), answer_words: text(b.answer_words) || null, ...(b.layers ? { layers: b.layers } : {}) },
+    rows_fall_short: { answer: upper(c.answer), ...(c.layers ? { layers: c.layers } : {}) },
+  };
+}
+
+/** The checks of the CLASS 1 entries of a reply whose layers are missing, by place, e.g. "entries[2].kind_of_step". */
+export function checksWithoutLayers(place: string, item: Record<string, unknown>, layersAreValid: (layers: unknown) => boolean): string[] {
+  if (!circularChecksEnabled()) return [];
+  const entry = entryOf(item);
+  const checks = rec(entry.circular_checks);
+  if (!checks || upper(entry.class) !== 'CLASS 1') return [];
+  return CHECK_KEYS.filter(k => rec(checks[k]) && !layersAreValid(rec(checks[k])!.layers)).map(k => `${place}.${k}`);
+}
+
+/** The object that carries the entry of a decision: the decision itself, its changed entry or its accepted one. */
+const entryOf = (item: Record<string, unknown>): Record<string, unknown> => rec(item.updated_entry) ?? rec(item.accepted_entry) ?? item;
+
+const CHECK_PLACE = /^([a-z0-9_]+)\[(\d+)\]\.(reason_quoted|kind_of_step|rows_fall_short)$/;
+
+/** The check that a place of `checksWithoutLayers` names, in a copy whose parts are its own, so that it may be written to. */
+export function checkAt(obj: Record<string, unknown>, place: string): Record<string, unknown> | null {
+  const m = place.match(CHECK_PLACE);
+  const arr = m ? obj[m[1]] : null;
+  const item = m && Array.isArray(arr) ? rec(arr[Number(m[2])]) : null;
+  if (!m || !item) return null;
+  const holder = rec(item.updated_entry) ? 'updated_entry' : rec(item.accepted_entry) ? 'accepted_entry' : null;
+  if (holder) item[holder] = { ...rec(item[holder])! };
+  const entry = holder ? rec(item[holder])! : item;
+  const checks = rec(entry.circular_checks);
+  if (!checks || !rec(checks[m[3]])) return null;
+  const own = { ...rec(checks[m[3]])! };
+  entry.circular_checks = { ...checks, [m[3]]: own };
+  return own;
+}
+
+const plain = (s: string): string =>
+  String(s || '').toLowerCase().replace(/["'\u2018\u2019\u201C\u201D`*_~()[\]{}.,;:!?]/g, ' ').replace(/\s+/g, ' ').trim();
+const untagged = (s: string): string => plain(String(s || '').replace(/\[?\b(?:CR|DR)[1-4]\b\]?\s*:?/g, ' '));
+
+/**
+ * Null where the three checks carry the entry, else why the entry is refused. `where` holds the block of the charged
+ * line and the links that block names: a reason borrowed from elsewhere is not the reason for this step.
+ */
+export function whyChecksRefuse(raw: unknown, quote: string, where: string[], layersAreValid: (layers: unknown) => boolean): string | null {
+  const c = parseCircularChecks(raw);
+  if (!c) return 'CLASS1_CHECK_MISSING';
+  for (const k of CHECK_KEYS) {
+    if (c[k].answer === 'NO') return `CLASS1_CHECK_NO: ${CHECK_NAMES[k]}`;
+    if (c[k].answer !== 'YES') return 'CLASS1_CHECK_MISSING';
+  }
+  if (!['ANSWER', 'ACT', 'FURTHER FACT'].includes(c.kind_of_step.kind)) return 'CLASS1_CHECK_MISSING';
+  if (CHECK_KEYS.some(k => !layersAreValid(c[k].layers))) return 'CLASS1_CHECK_WITHOUT_LAYERS';
+  const reason = untagged(c.reason_quoted.words);
+  if (!reason || !where.some(w => plain(w).includes(reason))) return 'CLASS1_REASON_NOT_FOUND';
+  if (reason === plain(quote)) return 'CLASS1_REASON_IS_THE_LINE';
+  if (c.kind_of_step.kind !== 'FURTHER FACT') {
+    const words = untagged(c.kind_of_step.answer_words || '');
+    if (!words || !` ${reason} `.includes(` ${words} `)) return 'CLASS1_ANSWER_WORDS_NOT_IN_REASON';
+  }
+  return null;
+}
+
+/** C 2 in code: the words now read otherwise stand in a round of the side charged. Asked where the reader had read that side's links. */
+export function changedBecauseStands(words: unknown, sideRounds: string[]): boolean {
+  const w = untagged(text(words));
+  return w.length >= 12 && sideRounds.some(r => plain(r).includes(w));
+}
+
+export function checkNamed(raw: unknown): string | null {
+  const s = upper(raw).replace(/^\(?[123]\)?[.:]?\s*/, '');
+  return Object.values(CHECK_NAMES).find(n => s.startsWith(n)) ?? null;
+}
+
+const formOf = (l: unknown): string => {
+  const r = rec(l);
+  if (!r) return 'MISSING';
+  const links = rec(r.links);
+  return (['l1', 'l2', 'l3'] as const).map(k => `[${k.toUpperCase()}] ${text(r[k]) || 'MISSING'}`).join(' ') +
+    (links ? ` [LINKS] ${Object.entries(links).map(([k, v]) => `${k.toUpperCase()}: ${String(v)}`).join(' ')}` : '') +
+    ` [L4] ${text(r.l4) || 'MISSING'}`;
+};
+
+/** The three checks of an entry, one line each, for the record. */
+export function circularCheckLines(c: CircularChecks): string[] {
+  return CHECK_KEYS.map((k, i) => {
+    const said = k === 'reason_quoted' ? `"${c.reason_quoted.words}"`
+      : k === 'kind_of_step' ? `${c.kind_of_step.kind}${c.kind_of_step.answer_words ? `, "${c.kind_of_step.answer_words}"` : ''}` : '';
+    return `(${i + 1}) ${CHECK_NAMES[k]}: ${c[k].answer}${said ? ` ${said}` : ''} | ${formOf(c[k].layers)}`;
+  });
+}
+
+/** The entry number of a reader's reply; anything else is NONE. */
+export function numberOf(raw: unknown): number | null {
+  const m = String(raw ?? '').trim().match(/^#?(\d{1,3})$/);
+  return m ? Number(m[1]) : null;
+}
+
+/** What the readers are shown before the rounds, so that `repeats` can name an entry of an earlier reading. */
+export function earlierEntriesBlock(entries: Array<{ num: number; side: string; round: string; class: string; quote: string }>, lastNum: number): string[] {
+  if (!oneStepCountsOnceEnabled()) return [];
+  return [
+    ...(entries.length > 0 ? ['ENTRIES OF EARLIER READINGS'] : []),
+    ...entries.map(e => `${e.num}. ${e.side} [${e.round}] ${e.class}: "${e.quote}"`),
+    `The first new entry is number ${lastNum + 1}.`,
+    '',
+  ];
+}

@@ -12,6 +12,10 @@ export const WORKING_BUILDS: readonly string[] = [
   // 1. Bad testimony concedes.
   'KEYSTONE_OWN_WORDS_CONCEDE_ENABLED',
   'CIRCULAR_STEP_DRAFT5_ENABLED',
+  // Three checks before a step is entered as circular, and the answer NOT CIRCULAR to such an entry.
+  'CIRCULAR_THREE_CHECKS_ENABLED',
+  // One step counts once until its side has been shown the entry.
+  'ONE_STEP_COUNTS_ONCE_ENABLED',
   // An OVERRIDE of such a concede counts only where two fresh readers find its ground shown.
   'OVERRIDE_KEYSTONE_FACT_ENABLED',
   'DUAL_READER_CROSS_ROUND_AGREEMENT_ENABLED',
