@@ -635,7 +635,7 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
         '\n\n' +
         REV50_TEXTCORR +
         gt +
-        guardHoldText +
+        guardHoldText + (e15Text && '\n\n' + ORACLE_LEVITICUS_19_19_LINE) +
         e15Text +
         (e15Text && '\n\n' + ORACLE_MATTHEW_1_20_LINE) + textProofText +
         winPanel +
@@ -1567,6 +1567,10 @@ export function formatL2Sheet(
 // ============================================================================
 // 4. VERBATIM REV 50 SYNTHESIS & CLOSE ENFORCER PROMPTS
 // ============================================================================
+
+/** Wall 18962 C 4. The Oracle's seat only. */
+export const ORACLE_LEVITICUS_19_19_LINE =
+  'Lay Leviticus 19:19 inside an answer, where the order of the served sight puts it, with Hebrews 2:16-17 and Genesis 1:11-12. Do not declare it as a link of its own.';
 
 export const REV50_SYNTHESIS_G3 = '';
 
