@@ -4,7 +4,7 @@ import sys,json,re,glob,os
 A="the judges' signed agreement (panel_prompts.ts 263) and the enforcers' copy of it (477)"
 P='prompts/panel_prompts.ts'; B='core/bad_testimony_dashboard.ts'
 C=[
-("E1 a judge's own inference (Commitment 2)",P,"Any inference of your own shows two lower layers, as a debater's must.","Any inference of your own gives all three lower layers and is argued from at least two of them, as a debater's must.",2),
+("E1 a judge's own inference (Commitment 2)",P,"Any inference of your own shows two lower layers, as a debater's must.","Any inference of your own gives all three lower layers and is argued from at least two of them.",2),
 ("E2 the signed close (Commitment 7)",P,"My rulings show two lower layers, as Commitment 2 requires.","My rulings give all three lower layers and are argued from at least two of them, as Commitment 2 requires.",2),
 ("E3 the word in a break (Commitment 13)",P,"[L2] when the break turns on a word's meaning, the Hebrew or Greek word standing in that single [L1] verse with its Strong's number and gloss;","[L2] the Hebrew or Greek word standing in that single [L1] verse that bears on the break, with its Strong's number and gloss;",2),
 ("E4 what the deciding step comes from",P,"FROM: <the [L1], [L2] or [L3] on the line it rests on, by tag and reference>","FROM: <its [L1], [L2] and [L3], each by tag and reference, the two or more that lead to the inference named first>",4),
@@ -18,6 +18,9 @@ C=[
 ("F1 the enforcers' proof of an adverse grade",P,"[L2] full original-language lexicon range and grammar of that single [L1] verse where a word's meaning is at issue","[L2] full original-language lexicon range and grammar of that single [L1] verse",1),
 ("F2 the enforcers' form",P,"from the record, REQUIRED whenever a Hebrew/Greek or Strong's word is at issue>","from the record or the word sheet served, REQUIRED>",1),
 ("F3 what the enforcers must give",P,"[L2] is REQUIRED whenever a word's meaning or Strong's number is at issue and is validated whenever given.","[L2] is REQUIRED on each of them as well, and is validated.",1),
+("F6 what a judge is told when an answer goes back, the ledger",'core/verdict_ledger.ts',"(Layers 1 to 4 with at least two lower layers","(Layers 1 to 4, none left blank, Layer 4 argued from at least two of the lower layers",1),
+("F6 the same, the dashboard's answers",B,"(Layers 1 to 4 with at least two lower layers","(Layers 1 to 4, none left blank, Layer 4 argued from at least two of the lower layers",2),
+("F6 the same, a judge's own statement",'orchestrator/stages_panel.ts',"Layers 1 to 4 with at least two lower layers and Layer 4 at most","Layers 1 to 4, none left blank, Layer 4 argued from at least two of the lower layers and at most",2),
 ("H1 the open entries, both sides",B,"If the line already stood on two lower layers (for a circular line, layers that carry it with your own answer to the topic set aside), quote them from your round:","If all three lower layers were already given for the line and at least two of them support it (for a circular line, with your own answer to the topic set aside), quote them from your round:",2),
 ("H2 the Oracle's line on them",B,"Where a line you hold stood on two lower layers, quote them,","Where a line you hold had its three lower layers, with at least two of them supporting it, quote them,",1),
 ("H3 the same",B,"The two lower layers are [L1], [L2] or [L3] of the record, quoted whole,","Give its [L1], [L2] and [L3] of the record, quoted whole, and argue it from at least two of them,",1),

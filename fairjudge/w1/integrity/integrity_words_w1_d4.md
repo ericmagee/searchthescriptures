@@ -1,7 +1,7 @@
 # Data integrity of the layers, draft 4 (W1)
 
 His words, 19:13 and 19:15 CST 12-24: each layer is a step and none is skipped; and four layers that are there are not real until at least two of them support the [L4]. 19:21 CST, on a page that asked for fewer: "that prompt is a critical gap". Chapter 2 holds the rule since 19:26 CST.
-Nothing here is live. All texts were found in 18f161d08 by the two scripts beside this file, the stated number of times.
+Nothing here is live. All texts were found in 18f161d08 and in 3ea3a8252 by the two scripts beside this file, the stated number of times.
 
 ## A. WHAT IS NEW SINCE DRAFT 3
 1. D 5b as W4 repaired it; D 5c, the press form itself, which set [L2], [L3] and PROVEN IN beside each other as a choice; D 30, the Defender's links (W3).
@@ -179,7 +179,7 @@ IN: [L2] <word of that [L1] verse (Strong's)>
 ## E. THE SIGNED AGREEMENT: the judges (panel_prompts.ts 263) and the enforcers' copy (477). First version
 ### E1 a judge's own inference (Commitment 2) (prompts/panel_prompts.ts, 2 places)
 OUT: Any inference of your own shows two lower layers, as a debater's must.
-IN: Any inference of your own gives all three lower layers and is argued from at least two of them, as a debater's must.
+IN: Any inference of your own gives all three lower layers and is argued from at least two of them.
 
 ### E2 the signed close (Commitment 7) (prompts/panel_prompts.ts, 2 places)
 OUT: My rulings show two lower layers, as Commitment 2 requires.
@@ -222,6 +222,9 @@ OUT: A break with no counted [L1], or a break on a word's meaning with no counte
 IN: A break with no counted [L1], no counted [L2] or no counted [L3] is sent back to me;
 
 
+NOTE ON E1: the old clause "as a debater's must" comes OUT. In the first version the debaters' page still asks for two layers, and with that clause a judge could strike a link for a third layer its side was never told to lay.
+HOW: as rows of W2's table, so that the signing request and every later request of the same judge read alike; the signing stage (ACCEPT_ of judges and enforcers) must then pass through the table, for these rows alone.
+
 ## F. THE ENFORCERS' OWN PROOF. First version
 ### F1 the enforcers' proof of an adverse grade (prompts/panel_prompts.ts, 1 place)
 OUT: [L2] full original-language lexicon range and grammar of that single [L1] verse where a word's meaning is at issue
@@ -237,6 +240,7 @@ IN: [L2] is REQUIRED on each of them as well, and is validated.
 
 
 ### F4 one family of words
+ALREADY IN 3ea3a8252: W2's table (core/original_words.ts) takes these words out of every request as it goes. By my walk of the eleven prompt files nothing of this family is left but F1 to F3. No more work here.
 OUT, wherever it stands behind an [L2]: "when at issue", "when a word is at issue", "where a word's meaning is at issue". IN: nothing; the [L2] is given always. "[L2 when a word is at issue]" becomes "[L2]".
 43 places by the script:
 - core/cure.ts: lines 5347
@@ -250,6 +254,19 @@ Texts that code compares by string (the replacers at panel_prompts.ts 125 and 12
 ### F5 a judge's break in the ledger (panel_prompts.ts 1304)
 OUT: (`l1`..`l4` with at least two lower layers `[L1]-[L3]` plus `[L4]`)
 IN: (`l1`..`l4`, all four given, `l4` argued from at least two of the lower layers)
+
+### F6 what a judge is told when an answer goes back, the ledger (core/verdict_ledger.ts, 1 place)
+OUT: (Layers 1 to 4 with at least two lower layers
+IN: (Layers 1 to 4, none left blank, Layer 4 argued from at least two of the lower layers
+
+### F6 the same, the dashboard's answers (core/bad_testimony_dashboard.ts, 2 places)
+OUT: (Layers 1 to 4 with at least two lower layers
+IN: (Layers 1 to 4, none left blank, Layer 4 argued from at least two of the lower layers
+
+### F6 the same, a judge's own statement (orchestrator/stages_panel.ts, 2 places)
+OUT: Layers 1 to 4 with at least two lower layers and Layer 4 at most
+IN: Layers 1 to 4, none left blank, Layer 4 argued from at least two of the lower layers and at most
+
 
 ## G. SECOND VERSION, beside C 1
 1. The rule sentence served to judges, enforcers and readers (core/prompt_rules.ts 16, CHAPTER2_LAYER4_RULE_VERBATIM) gets the book's new sentence in front of it: "Each lower layer is a step, and no layer can be skipped or omitted: there is no Layer 2 without Layer 1, no Layer 3 without Layers 1 and 2, and no Layer 4 without all three." NOT in the first version: ground (a) of UNFOOTED_L4 quotes this constant, so the judges would strike a debater's link by it before the debaters' page asks for it. In the first version a decision-maker's own form quotes the sentence itself, by a text of its own.
