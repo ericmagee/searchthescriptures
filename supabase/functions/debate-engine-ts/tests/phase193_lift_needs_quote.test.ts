@@ -24,6 +24,7 @@ const ROWS = [
   { layer: '[L1]', words: '"seeing I know not a man?"', link: 'NO LINK' },
   { layer: '[L3]', words: '"she hath also conceived a son"', link: 'NO LINK' },
 ];
+const LINKED = ROWS.map(x => ({ ...x, link: '"The seed rows require seed out of a body."' }));
 const own = (words: string) => ({ layer: 'OWN WORDS', words });
 
 test('the words are those he read, and the second sentence is the signed one', () => {
@@ -58,10 +59,16 @@ for (const [side, p, q, id] of SIDES) {
   test(`what is asked at the lift, and nothing where the grade is held: ${side}`, async () => {
     const x = await on(() => print('UNFOOTED_L4', 'STANDS'));
     const missing = ["the side's own words are not quoted"];
-    assert.deepEqual(reconShownFaults(x, 'STANDS', ROWS, rounds), missing);
-    assert.deepEqual(reconShownFaults(x, 'STANDS', [...ROWS, own('')], rounds), missing);
-    assert.deepEqual(reconShownFaults(x, 'STANDS', [...ROWS, own(`[${q}3] "${OTHER}"`)], rounds), missing, 'words of the other side');
-    assert.deepEqual(reconShownFaults(x, 'STANDS', [...ROWS, own(`[${p}3] "${OWN}"`)], rounds), []);
+    assert.deepEqual(reconShownFaults(x, 'STANDS', LINKED, rounds), missing);
+    assert.deepEqual(reconShownFaults(x, 'STANDS', [...LINKED, own('')], rounds), missing);
+    assert.deepEqual(reconShownFaults(x, 'STANDS', [...LINKED, own(`[${q}3] "${OTHER}"`)], rounds), missing, 'words of the other side');
+    assert.deepEqual(reconShownFaults(x, 'STANDS', [...LINKED, own(`[${p}3] "${OWN}"`)], rounds), []);
+    const fewer = ['STANDS is given, and fewer than two of the lower layers are quoted, each with its link to the step'];
+    const words = own(`[${p}3] "${OWN}"`);
+    for (const rows of [ROWS, [LINKED[0], ROWS[1]], [LINKED[0], LINKED[0], ROWS[1]]]) assert.deepEqual(reconShownFaults(x, 'STANDS', [...rows, words], rounds), fewer);
+    const circular = { layer: 'CIRCULAR STEP', words: `"${OWN}"` };
+    assert.deepEqual(reconShownFaults(x, 'STANDS', [circular, words], rounds), [], 'circular footing keeps its own test');
+    assert.deepEqual(reconShownFaults(await on(() => print('CONCEDED', 'STANDS')), 'STANDS', [words], rounds), [], 'the links are asked only of a lift from UNFOOTED_L4');
     assert.deepEqual(reconShownFaults(x, 'UNFOOTED_L4', ROWS, rounds), [], 'the grade is held');
     assert.deepEqual(reconShownFaults(await on(() => print('UNFOOTED_L4', 'STANDS'), 'false'), 'STANDS', ROWS, rounds), []);
   });
@@ -84,14 +91,14 @@ for (const [side, p, q, id] of SIDES) {
     return { sent, status: out.ledger.links[0].status, log: res.logs.filter(l => l.rule === 'E-RECON-SHOWN').map(l => l.cure_status) };
   };
   const accept = (shown: any[]) => ({ replies: [{ item_id: id, action: 'ACCEPT', new_grade: 'STANDS', shown, layers: LAYERS, reason: 'new' }] });
-  const full = [...ROWS, own(`[${p}3] "${OWN}"`)];
+  const full = [...LINKED, own(`[${p}3] "${OWN}"`)];
 
   for (const from of ['UNFOOTED_L4', 'CONCEDED']) {
     test(`${from} to STANDS: with the words at once, after one return, or not at all: ${side}`, async () => {
       const first = await run(from, [accept(full)]);
       assert.deepEqual([first.sent.length, first.status, first.log], [1, 'STANDS', ['SHOWN']]);
       assert.ok(first.sent[0].includes(`${RECON_SHOWN_WORDS}\n${LIFT_WORDS}\n`));
-      const back = await run(from, [accept(ROWS), accept(full)]);
+      const back = await run(from, [accept(LINKED), accept(full)]);
       assert.deepEqual([back.sent.length, back.status, back.log], [2, 'STANDS', ['SHOWN']]);
       assert.match(back.sent[1], /the side's own words are not quoted/);
       const never = await run(from, [accept(ROWS), accept(ROWS)]);

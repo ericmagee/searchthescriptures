@@ -237,6 +237,12 @@ export function reconShownFaults(p: ReconPrint, finalGrade: string, shown: Recon
         if (!given.some(s => stands(s.words || '', own))) faults.add(`the [${layer}] of the block is not quoted`);
         else if (!given.some(s => NO_LINK.test(s.link || '') || stands(s.link || '', own))) faults.add(`the link from [${layer}] to the step is not quoted, and NO LINK is not written`);
       }
+      // Ground (a) falls only where two or more are shown, each with its link (Wall 19167 C).
+      if (p.lift && grade === 'STANDS' && upper(p.judge_grade) === 'UNFOOTED_L4' && circular.length === 0) {
+        const linked = ['L1', 'L2', 'L3'].filter(l =>
+          at(new RegExp(`\\b${l}\\b`, 'i')).some(s => stands(s.words || '', own) && !NO_LINK.test(s.link || '') && stands(s.link || '', own)));
+        if (linked.length < 2) faults.add('STANDS is given, and fewer than two of the lower layers are quoted, each with its link to the step');
+      }
     }
     if (grades.includes('CONCEDED') || (p.lift && grade === 'STANDS')) {
       const said = [1, 2, 3, 4].map(n => String(rounds[`${prefix(p.sides[0])}${n}`] || ''));
