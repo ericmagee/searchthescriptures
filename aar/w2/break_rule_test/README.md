@@ -1,7 +1,8 @@
-# The break rule in the signed words (Draft 2): paid test on one stored debate
+# The break rule in the signed words (Draft 2): paid test on three stored debates
 
-Terra 6.1 (its sheet in parts) and Spark 1.3 (whole) stand where they stood in the debate of 12-25 00:04 CST (the Oracle as
-Defender): their stored thread up to the request for the sheet, checked message by message. Then the sheet is asked for,
+`--debate second` (the default): 12-25 00:04 CST, the Oracle as Defender. `--debate first`: 12-24 22:20 CST, and
+`--debate third`: 12-25 02:33 CST, the Oracle as Challenger, a plain Defender. Terra 6.1 (its sheet in parts) and Spark 1.3
+(whole; it did not judge the third debate, so there Terra 6.1 stands alone) stand where they stood in that debate: their stored thread up to the request for the sheet, checked message by message. Then the sheet is asked for,
 with the one send-back for faults of form. `--text new` is Draft 2, `--text live` the words of today.
 
 The second half of a trial, `--judge panel`: the Central Enforcer (Sol 6.2; it reads the debate and never a judge's sheet),
@@ -27,7 +28,18 @@ Price, from the tokens stored for that debate and the table model_prices, the se
 Second half, for each trial: Central Enforcer $0.45, its one send-back on a concede $0.08, Reconsideration $0.05 (Terra 6.1)
 and $0.09 (Spark 1.3): $0.67, three trials $2.00. The readings of the ground of an OVERRIDE are a guess of at most $0.30 in all.
 
-Together about $3.80, at most about $4.10. With nothing served from the cache it would be about $6.30, and the stop comes
+The same reckoning for each debate, both halves:
+
+| | one trial | three trials |
+|---|---|---|
+| second | $1.47 | $3.76 |
+| first | $1.60 | $4.12 |
+| third (Terra 6.1 alone) | $1.08 | $2.97 |
+| all three | $4.15 | $10.85 |
+
+One trial of each of the three debates stays below the stop. The readings of the ground of an OVERRIDE come on top.
+
+For the second debate alone: together about $3.80, at most about $4.10. With nothing served from the cache it would be about $6.30, and the stop comes
 first. Stop: $5.50 in all (`--cap`, never above), reckoned before each call with the largest answer it may give.
 
 What it does not test: Sol 6.1 and Final Oversight. Two judges sit and not three, so a break or a MISSES of the enforcer

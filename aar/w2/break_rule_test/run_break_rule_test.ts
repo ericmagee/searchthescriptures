@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * PAID TEST: DOES THE BREAK RULE IN THE SIGNED WORDS (Draft 2) MAKE A JUDGE RULE AT A COLLISION AND SHOW THE ROW?
- * The second debate of 12-25 00:04 CST (the Oracle as Defender). Terra 6.1 (its sheet in parts) and Spark 1.3 (whole)
+ * --debate second (default): 12-25 00:04 CST, the Oracle as Defender. first: 12-24 22:20 CST and third: 12-25 02:33 CST, the
+ * Oracle as Challenger. Terra 6.1 (its sheet in parts) and Spark 1.3 (whole; it did not judge the third debate)
  * stand where they stood in that debate: their stored thread up to the request for the sheet, not one word changed.
  * Then the sheet is asked for, with the send-back that the engine makes for faults of form. Text: --text new | live.
  * --judge panel is the second half of a trial: the Central Enforcer (Sol 6.2, blind to the sheets) and then the Reconsideration of
@@ -27,7 +28,12 @@ const arg = (flag: string): string | null => {
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 assert(arg('--wt'), '--wt <engine worktree> is needed.');
 const WT = path.resolve(arg('--wt')!);
-const SEATS: Record<string, string> = { terra: 'chatgpt', spark: 'spark' };
+const DEBATE = arg('--debate') || 'second';
+assert(['first', 'second', 'third'].includes(DEBATE), '--debate first|second|third');
+/** Spark 1.3 did not judge the third debate. */
+const SEATS: Record<string, string> = DEBATE === 'third' ? { terra: 'chatgpt' } : { terra: 'chatgpt', spark: 'spark' };
+/** The files of the second debate keep the names they had. */
+const NAME = (judge: string) => `${DEBATE === 'second' ? '' : `${DEBATE}_`}${judge}_${TEXT}_t${TRIAL}`;
 const JUDGE = arg('--judge') || '';
 const TEXT = arg('--text') || 'new';
 const TRIAL = Number(arg('--trial') || 1);
@@ -72,11 +78,11 @@ const priceOf = (model: string) => {
 };
 const OUT = WALK ? fs.mkdtempSync(path.join(os.tmpdir(), 'break_rule_walk_')) : path.join(HERE, 'reports/raw');
 const readJson = (f: string) => JSON.parse(fs.readFileSync(f, 'utf8'));
-const input = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(HERE, 'inputs/second_debate.json.gz'))).toString('utf8'));
-const after = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(HERE, 'inputs/second_debate_enforcer.json.gz'))).toString('utf8'));
+const input = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(HERE, `inputs/${DEBATE}_debate.json.gz`))).toString('utf8'));
+const after = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(HERE, `inputs/${DEBATE}_debate_enforcer.json.gz`))).toString('utf8'));
 /** Where the first half has left its sheets; a walk names the folder. */
 const STATES = path.resolve(arg('--states') || OUT);
-const stateFile = (judge: string) => path.join(STATES, `state_${judge}_${TEXT}_t${TRIAL}.json`);
+const stateFile = (judge: string) => path.join(STATES, `state_${NAME(judge)}.json`);
 const stored = PANEL ? { messages: [] } : input.judges[SEATS[JUDGE]];
 const SHEET_ASKED = 'YOUR SIGNED STATEMENT. You wrote this before any grade.';
 const cut = stored.messages.findIndex((m: any) => m.role === 'user' && m.content.startsWith(SHEET_ASKED));
@@ -185,7 +191,7 @@ async function main() {
         const asked = req.messages.slice(Math.max(0, cut)).filter((m: any) => m.role !== 'assistant').map((m: any) => m.content).join('\n');
         assert(COLLECT || override || text.includes('THE SERVED SHEET: THE HEBREW AND GREEK'), 'no served sheet of the Hebrew and Greek words');
         if (!override) assert.equal(asked.includes("COLLISIONS are graded by Commitment 7 of the Judges' Agreement"), TEXT === 'new', 'the text of the rule is not the one under test');
-        const tag = `${JUDGE}_${TEXT}_t${TRIAL}_${String(++seq).padStart(2, '0')}_${String(req.stage).replace(/[^\w.-]/g, '_')}`;
+        const tag = `${NAME(JUDGE)}_${String(++seq).padStart(2, '0')}_${String(req.stage).replace(/[^\w.-]/g, '_')}`;
         const file = path.join(OUT, `${tag}.raw.json`);
         const maxOut = Number(req.max_tokens || 64000);
         const most = ((text.length / 3) * PRICE.input + maxOut * PRICE.output) / 1e6;
@@ -273,7 +279,7 @@ async function main() {
   // Of the enforcer's request the debate stored the first 24,000 characters.
   const parts = (PANEL ? firstRequest.slice(0, after.central_enforcer.prompt_sent.length) : firstRequest).split('\n');
   const was = PANEL ? after.central_enforcer.prompt_sent.split('\n') : stored.messages[cut].content.split('\n');
-  if (!PANEL && (LIVE || WALK)) fs.writeFileSync(path.join(OUT, `state_${JUDGE}_${TEXT}_t${TRIAL}.json`), JSON.stringify({ engine_sha: SHA, live: LIVE, judgment: j }));
+  if (!PANEL && (LIVE || WALK)) fs.writeFileSync(path.join(OUT, `state_${NAME(JUDGE)}.json`), JSON.stringify({ engine_sha: SHA, live: LIVE, judgment: j }));
   const gradeOf = (x: any, id: string) => [...(x.verdict_ledger?.links || []), ...(x.verdict_ledger?.answer_checks || []), ...(x.verdict_ledger?.collisions || [])].find((e: any) => e.id === id);
   const second = PANEL && {
     central_enforcer: cp.central_enforcer_ref?.items, enforcer_log: cp.enforcer_log.map((l: any) => ({ rule: l.rule, seat: l.seat, item: l.item, status: l.cure_status, note: l.cure_reason })),
@@ -282,14 +288,14 @@ async function main() {
     }))])),
   };
   const report = {
-    mode: LIVE ? 'LIVE' : WALK ? 'WALK' : 'BUILD ONLY', judge: JUDGE, text: TEXT, trial: TRIAL, engine_sha: SHA, trace, next: cp.stage_cursor, stopped, removed: j.removed, removed_reason: j.removed_reason,
+    mode: LIVE ? 'LIVE' : WALK ? 'WALK' : 'BUILD ONLY', debate: DEBATE, judge: JUDGE, text: TEXT, trial: TRIAL, engine_sha: SHA, trace, next: cp.stage_cursor, stopped, removed: j.removed, removed_reason: j.removed_reason,
     first_request_md5: crypto.createHash('md5').update(firstRequest).digest('hex'),
     /** Lines of the first request that the debate's own request did not hold, and the other way round. */
     ...(PANEL ? { second_half: second } : {}),
     lines_not_in_the_debate: parts.filter(l => !was.includes(l)), lines_of_the_debate_gone: was.filter((l: string) => !parts.includes(l)),
     not_in_words_file: { verses: [...notInFile.verses], numbers: [...notInFile.numbers] }, booked_usd: booked(), calls, sent_back: sentBack, first_sheet: firstSheet, sheet_after_send_back: sheet(j),
   };
-  if (LIVE || WALK) fs.writeFileSync(path.join(OUT, `report_${JUDGE}_${TEXT}_t${TRIAL}.json`), JSON.stringify(report, null, 1));
+  if (LIVE || WALK) fs.writeFileSync(path.join(OUT, `report_${NAME(JUDGE)}.json`), JSON.stringify(report, null, 1));
   console.log(JSON.stringify({ ...report, second_half: undefined, first_sheet: undefined, sheet_after_send_back: undefined }, null, 1));
   if (LIVE || WALK) console.log(`Written: ${OUT}`);
 }
