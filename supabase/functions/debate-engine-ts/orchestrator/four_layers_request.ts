@@ -18,10 +18,10 @@ import { expandVerseRangesInText } from '../core/verdict_ledger.ts';
 import type { OrchestratorTransports, VerseRef } from './types.ts';
 
 /**
- * Not touched: the debaters' rounds and what debaters, readers and the writer sign, the synthesis, and the two keystone
+ * Not touched: the check of an OVERRIDE, which goes out as it was tested; the debaters' rounds and what debaters, readers and the writer sign, the synthesis, and the two keystone
  * questions, whose form passed its paid test with its own marks (Wall 18393 B 10).
  */
-const NOT_TOUCHED = /^(?:ROUND_|ACCEPT_|SYNTHESIS$|ORDER7_)/;
+const NOT_TOUCHED = /^(?:ROUND_|ACCEPT_|SYNTHESIS$|ORDER7_|.*_OVERRIDE_CHECK_)/;
 /** The agreement of the judges and of the enforcers: the words are put in, and no sheet. */
 const SIGNED_BY_JUDGES = /^ACCEPT_(?:ENFORCER_)?POSTURE(?:_RETURN)?$/;
 const ASKS_LAYERS = /`l2`|"l2"|\[L2\] (?:<|the Hebrew|Hebrew\/Greek)/;

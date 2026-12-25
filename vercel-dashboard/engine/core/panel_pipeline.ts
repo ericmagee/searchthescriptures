@@ -9862,6 +9862,12 @@ export function judgesWeighFirstOverrideEnabled(
   }
 }
 
+/** An OVERRIDE of a concede that names a fact is checked, and counts only with its ground shown (Wall 18545 B). */
+export function overrideKeystoneFactEnabled(env?: Record<string, string | undefined>): boolean {
+  const e = env ?? (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  return /^(?:1|true|yes|on)$/i.test(String(e?.OVERRIDE_KEYSTONE_FACT_ENABLED ?? '').trim());
+}
+
 export interface LaidRowsAtVerseResult {
   pressed_refs: string[];
   laid: string[];

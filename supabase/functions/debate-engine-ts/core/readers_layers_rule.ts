@@ -206,9 +206,19 @@ const OVERSIGHT_REVIEW_EDIT: [string, string] = [
   '"violation_reviews":[{"seat":"...","num":1,"verdict"',
   `"violation_reviews":[{"seat":"...","num":1,${LY},"verdict"`,
 ];
+const OVERRIDE_V2_FIELDS =
+  '"fact":"<copied exactly>","ground":"ROW|ROWS|LINE","shown":[{"row":"Book Ch:V or the round tag of the entered line","words":"<words quoted>","link":"<how these words lead to the fact>"}]';
 const OVERSIGHT_CONCEDE_EDIT: [string, string] = [
   '"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}]',
   `"concede_answers":[{"id":"D2",${LY},"answer":"AGREE|OVERRIDE","lines":["[CR2] ..."]}]`,
+];
+const OVERSIGHT_CONCEDE_V2_EDIT: [string, string] = [
+  `"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE",${OVERRIDE_V2_FIELDS},"lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}]`,
+  `"concede_answers":[{"id":"D2",${LY},"answer":"AGREE|OVERRIDE",${OVERRIDE_V2_FIELDS},"lines":["[CR2] ..."]}]`,
+];
+const OVERSIGHT_CONCEDE_V2_SIMPLE_EDIT: [string, string] = [
+  `"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE",${OVERRIDE_V2_FIELDS},"lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}]`,
+  `"concede_answers":[{"id":"D2",${LY},"answer":"AGREE|OVERRIDE",${OVERRIDE_V2_FIELDS},"lines":["[CR2] ..."]}]`,
 ];
 
 const CENTRAL_ENFORCER_EDITS: Array<[string, string]> = [
@@ -236,6 +246,10 @@ const CENTRAL_ENFORCER_EDITS: Array<[string, string]> = [
 const CENTRAL_ENFORCER_CONCEDE_EDIT: [string, string] = [
   '{"id":"D2","answer":"AGREE|OVERRIDE","lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}',
   `{"id":"D2",${LY},"answer":"AGREE|OVERRIDE","lines":["[CR2] ..."]}`,
+];
+const CENTRAL_ENFORCER_CONCEDE_V2_EDIT: [string, string] = [
+  `{"id":"D2","answer":"AGREE|OVERRIDE",${OVERRIDE_V2_FIELDS},"lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}`,
+  `{"id":"D2",${LY},"answer":"AGREE|OVERRIDE",${OVERRIDE_V2_FIELDS},"lines":["[CR2] ..."]}`,
 ];
 
 const GRANTS_EDITS: Array<[string, string]> = [
@@ -292,9 +306,14 @@ export function applyReadersLayersRule(
   let out = prompt;
   const edits = [...EDITS[place]];
   if (place === 'OVERSIGHT' && prompt.includes(OVERSIGHT_REVIEW_EDIT[0])) edits.push(OVERSIGHT_REVIEW_EDIT);
-  if (place === 'OVERSIGHT' && prompt.includes(OVERSIGHT_CONCEDE_EDIT[0])) edits.push(OVERSIGHT_CONCEDE_EDIT);
-  if (place === 'CENTRAL_ENFORCER' && prompt.includes(CENTRAL_ENFORCER_CONCEDE_EDIT[0])) {
-    edits.push(CENTRAL_ENFORCER_CONCEDE_EDIT);
+  if (place === 'OVERSIGHT') {
+    if (prompt.includes(OVERSIGHT_CONCEDE_EDIT[0])) edits.push(OVERSIGHT_CONCEDE_EDIT);
+    else if (prompt.includes(OVERSIGHT_CONCEDE_V2_EDIT[0])) edits.push(OVERSIGHT_CONCEDE_V2_EDIT);
+    else if (prompt.includes(OVERSIGHT_CONCEDE_V2_SIMPLE_EDIT[0])) edits.push(OVERSIGHT_CONCEDE_V2_SIMPLE_EDIT);
+  }
+  if (place === 'CENTRAL_ENFORCER') {
+    if (prompt.includes(CENTRAL_ENFORCER_CONCEDE_EDIT[0])) edits.push(CENTRAL_ENFORCER_CONCEDE_EDIT);
+    else if (prompt.includes(CENTRAL_ENFORCER_CONCEDE_V2_EDIT[0])) edits.push(CENTRAL_ENFORCER_CONCEDE_V2_EDIT);
   }
   for (const [from, to] of edits) {
     const parts = out.split(from);

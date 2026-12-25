@@ -21,6 +21,8 @@ import {
   L4_LAYER_DEFINITION_RULE,
   L4_MAX_CHARS_RULE,
 } from '../core/cure.ts';
+import { OVERRIDE_V2_DRAFT2_RULE, OVERRIDE_V2_REPLY_FORM_FIELDS } from '../core/override_ground_checker.ts';
+import { overrideKeystoneFactEnabled } from '../core/panel_pipeline.ts';
 import { answersWordsWithGround, CIRCULAR_GROUND_STATEMENT_RULE, circularGroundQuoted, gradeWordsWithGround, statementWordsWithGround } from '../core/circular_ground.ts';
 import { BARRED_L4_PHRASES_TEXT } from '../core/panel_cure_audit.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
@@ -1695,13 +1697,20 @@ export function buildPhase2A1RuleText(role: 'judge' | 'final_oversight'): string
     );
 }
 
+/** The words of an OVERRIDE of the keystone, for an entry that names a fact and one that names none (Wall 18552 A 3). */
+export const KEYSTONE_OVERRIDE_WORDS = [
+  `Where the entry names a fact: ${OVERRIDE_V2_DRAFT2_RULE}`,
+  `Where the entry names no fact, the three fields are not asked: ${PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE}`,
+  'Where lines of both kinds are entered on one keystone, the OVERRIDE stands only where it stands for every line.',
+].join('\n');
+
 export function buildPhase2B3RuleText(role: 'judge' | 'central_enforcer' | 'final_oversight'): string {
-  const effectiveRule = judgesWeighFirstOverrideEnabled()
-    ? PHASE2_B3_CONCEDE_ANSWERS_RULE.replace(
-        PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE,
-        () => OVERRIDE_KEYSTONE_DRAFT2_RULE,
-      )
-    : PHASE2_B3_CONCEDE_ANSWERS_RULE;
+  const keystoneWords = overrideKeystoneFactEnabled()
+    ? KEYSTONE_OVERRIDE_WORDS
+    : judgesWeighFirstOverrideEnabled()
+      ? OVERRIDE_KEYSTONE_DRAFT2_RULE
+      : PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE;
+  const effectiveRule = PHASE2_B3_CONCEDE_ANSWERS_RULE.replace(PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE, () => keystoneWords);
   const [para1, para2] = effectiveRule.split('\n\n');
   const ceSkipNote = ' (This sentence is left out for the Central Enforcer.)';
   const ackAgreementSentence =
@@ -1728,11 +1737,13 @@ const B3_ACK_PART =
 const B3_COUNT_PART =
   'OVERRIDE of a concede by count stands where, without the lines that the rows show are not bad testimony, the count is two or fewer.';
 const B3_KEYSTONE_OVERRIDE_PART = OVERRIDE_KEYSTONE_DRAFT2_RULE;
+const overrideFields = (): string => (overrideKeystoneFactEnabled() ? `${OVERRIDE_V2_REPLY_FORM_FIELDS},` : '');
 
 export function formatPhase2ConcedeDefectLine(
   d: ConcedeAnswerDefect,
   role: 'judge' | 'central_enforcer' | 'final_oversight' = 'judge',
 ): string {
+  if (d.send_line) return d.send_line;
   const maxRule = role === 'judge' ? JUDGE_L4_MAX_CHARS_RULE : L4_MAX_CHARS_RULE;
   const effectiveB3Layers = judgesLeftOutLayersConsequenceEnabled()
     ? `${B3_LAYERS_PART} ${VERBATIM_LINKS_RULE_LINE}`
@@ -1740,6 +1751,10 @@ export function formatPhase2ConcedeDefectLine(
   const effectiveB3Entry = judgesLeftOutLayersConsequenceEnabled()
     ? `${B3_ENTRY_PART} ${VERBATIM_LINKS_RULE_LINE}`
     : B3_ENTRY_PART;
+  // An answer that is missing goes back with the rule of the OVERRIDE (draft 4 of its words, section 2).
+  if (d.code === 'MISSING_CONCEDE_ANSWER' && overrideKeystoneFactEnabled()) {
+    return `LINK ${d.link_id}: ${effectiveB3Entry}\n${KEYSTONE_OVERRIDE_WORDS}`;
+  }
   const clause =
     d.code === 'MISSING_CONCEDE_ANSWER'
       ? effectiveB3Entry
@@ -1927,7 +1942,7 @@ export function buildPhase2JudgeCall2UserPrompt(
   const call2JsonParts: string[] = [];
   if (cfg.concedeByCountEnabled) {
     call2JsonParts.push(
-      `"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","lines":["[CR2] ..."],${c2Layers}}]`,
+      `"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE",${overrideFields()}"lines":["[CR2] ..."],${c2Layers}}]`,
     );
   }
   if (cfg.statementHeldAgainstGradesEnabled) {
@@ -2181,7 +2196,7 @@ export function buildCentralEnforcerMessages(
   const p2Concede = phase2Opts?.concedeByCountEnabled === true;
   const lastWordsOn = lastWordsCheckEnabled();
   const baseSchemaLine = p2Concede
-    ? '{"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}],"items":[{"id":"D1","kind":"link","grade":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"V1","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"P1","kind":"collision","grade":"STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}'
+    ? '{"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE",' + overrideFields() + '"lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}],"items":[{"id":"D1","kind":"link","grade":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"V1","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"P1","kind":"collision","grade":"STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}'
     : '{"items":[{"id":"D1","kind":"link","grade":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"V1","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"P1","kind":"collision","grade":"STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}';
   const schemaLine = lastWordsOn
     ? baseSchemaLine.replace('"items":[', () => `${LAST_WORDS_REPLY_FORM},"items":[`)
@@ -2433,8 +2448,10 @@ export function buildFinalOversightMessages(
         (p2Ack ? '"dashboard_acknowledgment":[...],' : '') +
         (p2Concede
           ? judgesLeftOutLayersConsequenceEnabled()
-            ? '"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}],'
-            : '"concede_answers":[...],'
+            ? '"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE",' + overrideFields() + '"lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}],'
+            : overrideKeystoneFactEnabled()
+              ? '"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE",' + overrideFields() + '"lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}],'
+              : '"concede_answers":[...],'
           : '') +
         (p2Viol ? '"violation_reviews":[{"seat":"...","num":1,"verdict":"UPHELD|NOT UPHELD","reason":"..."}],' : '') +
         '"decisions":[{"seat":"...","item_id":"...","verdict":"APPROVE|VETO|ENFORCE_CONCEDED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}'
@@ -2467,7 +2484,12 @@ export function buildFinalOversightMessages(
     userLines.push(
       '',
       "JUDGES' CONCEDE ANSWERS (answer every ENTERED CONCEDED link in concede_answers):",
-      JSON.stringify(phase2Opts.judgeConcedeAnswersBySeat, null, 2),
+      // What a check came to stays off this page: Final Oversight answers from the rounds.
+      JSON.stringify(
+        phase2Opts.judgeConcedeAnswersBySeat,
+        (k, v) => (/^override_(?:ground_|entered_by)/.test(k) ? undefined : v),
+        2,
+      ),
     );
   }
   if (p2Viol && (phase2Opts?.readingViolationsToReview?.length || 0) > 0) {

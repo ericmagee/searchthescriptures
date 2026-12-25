@@ -41,6 +41,7 @@ import {
   extractWordFormTargets,
   formatDeterministicRefusalNote,
   extractOrder7KeystoneRefs,
+  versesOfOrder7Entry,
   getEffectiveOrder7KeystoneSystemPrompt,
   getEffectiveOrder7SortSystemPrompt,
   hasApprovedPartAPrompts,
@@ -4890,7 +4891,7 @@ export async function runOrder7AfterRound4(params: {
         const missingL1Refs: Array<{ book: string; chapter: number; verse: number; key: string }> = [];
         const seenMissing = new Set<string>();
         for (const jl of enteredLines) {
-          for (const src of [jl.terra_c_layers?.l1, jl.terra_d_layers?.l1]) {
+          for (const src of versesOfOrder7Entry(jl)) {
             for (const r of extractOrder7KeystoneRefs(src)) {
               if (!otherKjvMap.has(r.key) && !seenMissing.has(r.key)) {
                 seenMissing.add(r.key);
@@ -4923,7 +4924,7 @@ export async function runOrder7AfterRound4(params: {
           const seenL1 = new Set<string>();
           const l1Entries: Array<{ ref: string; text: string }> = [];
           const l1FailedKeys: string[] = [];
-          for (const src of [jl.terra_c_layers?.l1, jl.terra_d_layers?.l1]) {
+          for (const src of versesOfOrder7Entry(jl)) {
             for (const r of extractOrder7KeystoneRefs(src)) {
               if (seenL1.has(r.key)) continue;
               seenL1.add(r.key);

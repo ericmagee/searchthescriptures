@@ -346,7 +346,7 @@ function withEnv(vars: Record<string, string | undefined>, fn: () => void | Prom
 test('JLL-1: default-OFF 0-byte diff + exact verbatim Place 1/Place 2 Draft 2 + all 6 forms + B3 + Final Oversight', () => {
   // Default OFF checks
   withEnv(
-    { JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED: undefined, READERS_ENFORCERS_LAYERS_RULE_ENABLED: 'false' },
+    { JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED: undefined, READERS_ENFORCERS_LAYERS_RULE_ENABLED: 'false', OVERRIDE_KEYSTONE_FACT_ENABLED: 'false' },
     () => {
       assert.equal(judgesLeftOutLayersConsequenceEnabled(), false);
       const md5 = createHash('md5').update(JUDGES_LAYERS_RULE_240, 'utf8').digest('hex');
@@ -387,7 +387,7 @@ test('JLL-1: default-OFF 0-byte diff + exact verbatim Place 1/Place 2 Draft 2 + 
 
   // Switch ON checks: Place 1, Place 2 (1st & 2nd), and ALL 6 judge forms + B3 + Final Oversight concede_answers
   withEnv(
-    { JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED: 'true', READERS_ENFORCERS_LAYERS_RULE_ENABLED: 'false' },
+    { JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED: 'true', READERS_ENFORCERS_LAYERS_RULE_ENABLED: 'false', OVERRIDE_KEYSTONE_FACT_ENABLED: 'false' },
     () => {
       assert.equal(judgesLeftOutLayersConsequenceEnabled(), true);
       assert.equal(

@@ -9,6 +9,7 @@ import {
   e4lCanonDbBook,
   extractAllCanonicalKjvRefs,
   judgesWeighFirstOverrideEnabled,
+  overrideKeystoneFactEnabled,
   ROWS_NOT_ANSWERED_LABEL,
   RULING_AND_GRADE_DIFFER_LABEL,
 } from './panel_pipeline.ts';
@@ -42,8 +43,10 @@ import {
 import {
   extractCanonicalChecklist,
   extractComparableChargeLines,
+  formatOverrideOutcome,
   hasFourValidLayers,
   judgesLeftOutLayersConsequenceEnabled,
+  overrideStands,
   parseLayersRecord,
   layerLinksText,
   reportAnswerLayersInspector,
@@ -6495,7 +6498,8 @@ export function renderBadTestimonyDashboardTranscriptSection(
         const ly = ca.layers
           ? ` | [L1] ${ca.layers.l1 || missingLayerMark()} | [L2] ${ca.layers.l2 || missingLayerMark()} | [L3] ${ca.layers.l3 || missingLayerMark()} | [L4] ${ca.layers.l4 || missingLayerMark()}`
           : '';
-        outLines.push(`- LINK ${ca.id}: ${ca.answer}${quotedLines}${ly}`);
+        const came = formatOverrideOutcome(ca);
+        outLines.push(`- LINK ${ca.id}: ${ca.answer}${came ? ` | ${came}` : ''}${quotedLines}${ly}`);
       }
       return outLines;
     };
@@ -10048,8 +10052,11 @@ export interface ConcedeAnswerDefect {
     | 'MISSING_CONCEDE_LAYERS'
     | 'OVERRIDE_CONFLICTS_WITH_ACK_YES'
     | 'OVERRIDE_QUOTES_NONE_OF_THREE'
+    | 'OVERRIDE_GROUND_NOT_SHOWN'
     | 'AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2';
   reason: string;
+  /** The whole line that goes to the seat, where it is not made from the code. */
+  send_line?: string;
 }
 
 /**
@@ -10172,6 +10179,7 @@ export function validateConcedeAnswersVsAcknowledgment(
 
     if (
       judgesWeighFirstOverrideEnabled() &&
+      !overrideKeystoneFactEnabled() &&
       ec.source === 'KEYSTONE_SELF_CONCEDE' &&
       ans.answer === 'OVERRIDE'
     ) {
@@ -10588,6 +10596,8 @@ export function toPlainEnglishV3Fault(code: string, rawReason?: string): string 
       return 'missing an AGREE or OVERRIDE answer';
     case 'OVERRIDE_QUOTES_NONE_OF_THREE':
       return 'an OVERRIDE of a keystone concede that quotes none of the three required grounds in its layers';
+    case 'OVERRIDE_GROUND_NOT_SHOWN':
+      return 'an OVERRIDE of a keystone concede whose ground is not shown';
     case 'MISSING_CONCEDE_LAYERS':
       return 'missing four layers in its AGREE or OVERRIDE answer';
     case 'MISSING_LAYERS':
@@ -11699,7 +11709,7 @@ export function buildStudentBadTestimonyReportJson(
         );
         if (ca && (ca.answer === 'AGREE' || ca.answer === 'OVERRIDE')) {
           concedeVal = ca.answer;
-          if (concedeVal === 'AGREE') agreeCount++;
+          if (concedeVal === 'AGREE' || !overrideStands(ca)) agreeCount++;
           else overrideCount++;
         }
       }
@@ -11973,6 +11983,17 @@ export const ORDER7_KEYSTONE_ROWS_HEADING =
   'ROWS NAMED IN THAT KEYSTONE, WHOLE, FROM THE KING JAMES TEXT (the text itself, not words that side wrote):';
 export const ORDER7_KEYSTONE_ROW_NOT_FOUND = 'NOT FOUND IN THE KING JAMES TEXT';
 export const ORDER7_L1_VERSE_CODE_PREFIX = 'KJV [L1] verse (added by code from the King James text):';
+/** The same line for a verse that no reader gave at [L1]: the row, or an [L3] verse. */
+export const ORDER7_VERSE_CODE_PREFIX = 'KJV verse (added by code from the King James text):';
+
+/** The texts of one entered line whose verses the entry prints whole; with the override check, the row and [L3] too. */
+export const versesOfOrder7Entry = (
+  jl: Pick<Order7JoinedLineRecord, 'terra_c_layers' | 'terra_d_layers'> & { row_ref?: string },
+): Array<string | undefined> => [
+  jl.terra_c_layers?.l1,
+  jl.terra_d_layers?.l1,
+  ...(overrideKeystoneFactEnabled() ? [jl.row_ref, jl.terra_c_layers?.l3, jl.terra_d_layers?.l3] : []),
+];
 
 /**
  * Formats whole KJV [L1] verse line(s) added by code under a joined line's two readings
@@ -11983,12 +12004,13 @@ export function buildOrder7L1WholeVerseLines(
   jl: Pick<
     Order7JoinedLineRecord,
     'terra_c_layers' | 'terra_d_layers' | 'l1_kjv_verses' | 'l1_kjv_lookup_failed_keys'
-  >,
+  > & { row_ref?: string },
   kjvMap?: Map<string, string> | Record<string, string> | null,
 ): string[] {
   const seen = new Set<string>();
   const orderedRefs: Array<{ ref: string; key: string }> = [];
-  for (const src of [jl.terra_c_layers?.l1, jl.terra_d_layers?.l1]) {
+  const atL1 = new Set([jl.terra_c_layers?.l1, jl.terra_d_layers?.l1].flatMap(src => extractOrder7KeystoneRefs(src).map(r => r.key)));
+  for (const src of versesOfOrder7Entry(jl)) {
     for (const r of extractOrder7KeystoneRefs(src)) {
       if (!seen.has(r.key)) {
         seen.add(r.key);
@@ -12030,8 +12052,8 @@ export function buildOrder7L1WholeVerseLines(
   for (const r of orderedRefs) {
     const text = lookup.get(r.key) || lookup.get(r.ref.toLowerCase());
     if (text) {
-      outLines.push(`${ORDER7_L1_VERSE_CODE_PREFIX} ${r.ref} "${text}"`);
-    } else if (!failedKeys.has(r.key) && !failedKeys.has(r.ref.toLowerCase())) {
+      outLines.push(`${atL1.has(r.key) ? ORDER7_L1_VERSE_CODE_PREFIX : ORDER7_VERSE_CODE_PREFIX} ${r.ref} "${text}"`);
+    } else if (atL1.has(r.key) && !failedKeys.has(r.key) && !failedKeys.has(r.ref.toLowerCase())) {
       outLines.push(`${ORDER7_L1_VERSE_CODE_PREFIX} ${r.ref} "${ORDER7_KEYSTONE_ROW_NOT_FOUND}"`);
     }
   }

@@ -12,6 +12,8 @@ export const WORKING_BUILDS: readonly string[] = [
   // 1. Bad testimony concedes.
   'KEYSTONE_OWN_WORDS_CONCEDE_ENABLED',
   'CIRCULAR_STEP_DRAFT5_ENABLED',
+  // An OVERRIDE of such a concede counts only where two fresh readers find its ground shown.
+  'OVERRIDE_KEYSTONE_FACT_ENABLED',
   'DUAL_READER_CROSS_ROUND_AGREEMENT_ENABLED',
   // 2. Layers at every decision: sent back once, and a decision still without its layers is not entered.
   'FOUR_LAYERS_REQUIRED_ENABLED',

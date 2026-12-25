@@ -17,6 +17,7 @@ import {
   ORDER7_KEYSTONE_ROW_NOT_FOUND,
   ORDER7_KEYSTONE_ROWS_HEADING,
   ORDER7_L1_VERSE_CODE_PREFIX,
+  ORDER7_VERSE_CODE_PREFIX,
   ORDER7_V2_KEYSTONE_SYSTEM_PROMPT,
   ORDER7_V2_SORT_SYSTEM_PROMPT,
   order7KeystoneRowsLaid,
@@ -2261,4 +2262,54 @@ test('O7-20 (WALL-17354 F7): lost Order 7 reading emits exact M1 keystone notice
     );
   }
   assert.ok(entries.length >= 2 && cfgReadingsOn.order7KeystoneConcedeEnabled);
+});
+
+test('O7-21: with the override check, the row and the [L3] verses of an entered line are looked up and printed whole; a failed lookup prints nothing', async () => {
+  const { lines } = getDefenderCandidateLines();
+  const lineRom = lines.find(l => l.quote.includes('Romans 1:3'))!;
+  const l3Whole = 'To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin\'s name [was] Mary.';
+  const run = async (fails: boolean) => {
+    const t = makeMockTransports(async req => {
+      if (req.stage.startsWith('ACCEPT_READER_POSTURE_ORDER7_')) return { text: READER_POSTURE_ACCEPT_LINE };
+      if (req.stage.startsWith('ORDER7_SORT_')) {
+        return { text: JSON.stringify({ items: [{ num: 1, sort: 'LINE', person: 'Mary', layers: { l1: 'Romans 1:3', l2: 'NOT LAID', l3: 'NOT LAID', l4: 'LINE' } }] }) };
+      }
+      return {
+        text: JSON.stringify({
+          items: lines.map(l => ({
+            num: l.num,
+            answer: 'NO',
+            grants: l.num === lineRom.num ? 'YES' : 'NO',
+            fact: l.num === lineRom.num ? 1 : null,
+            line: `[${l.round}] "${l.quote}"`,
+            layers: { l1: 'Romans 1:3', l2: 'NOT LAID', l3: l.num === lineRom.num ? 'Luke 1:27' : 'NOT LAID', l4: 'Reader L4.' },
+          })),
+        }),
+      };
+    });
+    t.db = {
+      readVersesByRefs: async refs => {
+        const asksL3 = refs.some(r => r.book === 'Luke' && r.chapter === 1 && r.verse === 27);
+        if (asksL3 && fails) throw new Error('DB unreachable');
+        return refs.map(r => ({ ...r, text: r.book === 'Luke' && r.chapter === 1 && r.verse === 27 ? l3Whole : `Whole text of ${r.book} ${r.chapter}:${r.verse}.` }));
+      },
+    } as unknown as OrchestratorTransports['db'];
+    const out = await stageBadTestimonyDashboard(makeOrder7Cp({ order7Enabled: true, assumeFacts: [SAMPLE_ASSUME_FACTS[0]] }), t);
+    return formatDashboardPartABlock(out.bad_testimony_dashboard!, 'judge');
+  };
+  const before = process.env.OVERRIDE_KEYSTONE_FACT_ENABLED;
+  try {
+    process.env.OVERRIDE_KEYSTONE_FACT_ENABLED = 'true';
+    const page = await run(false);
+    assert.ok(page.includes(`${ORDER7_VERSE_CODE_PREFIX} Luke 1:27 "${l3Whole}"`));
+    assert.ok(!page.includes(ORDER7_KEYSTONE_ROW_NOT_FOUND));
+    const failed = await run(true);
+    assert.ok(failed.includes('KEYSTONE ENTERED CONCEDED'));
+    assert.ok(!failed.includes(`${ORDER7_VERSE_CODE_PREFIX} Luke 1:27`));
+    assert.ok(!failed.includes(ORDER7_KEYSTONE_ROW_NOT_FOUND));
+    process.env.OVERRIDE_KEYSTONE_FACT_ENABLED = 'false';
+    assert.ok(!(await run(false)).includes(`${ORDER7_VERSE_CODE_PREFIX} Luke 1:27`));
+  } finally {
+    before === undefined ? delete process.env.OVERRIDE_KEYSTONE_FACT_ENABLED : (process.env.OVERRIDE_KEYSTONE_FACT_ENABLED = before);
+  }
 });

@@ -232,13 +232,51 @@ export interface OversightPendingFinding {
   unanswered_reason?: string;
 }
 
+export interface OverrideShownEntry {
+  row: string;
+  words: string;
+  link: string;
+}
+
+export interface OverrideGroundCheckRecord {
+  checker_seat: string;
+  checker_model: string;
+  /** The checker by name, and whether it is the model that wrote the override. */
+  checker_name?: string;
+  answer: 'SHOWN' | 'NOT SHOWN' | 'NOT CHECKED';
+  needs?: string;
+  part?: string;
+  /** ROWS only: the second reading of the rows, and the names by which two rows are joined. */
+  other?: string;
+  names?: string;
+  layers?: FourLayers;
+  reason?: string;
+}
+
 export interface JudgeConcedeAnswer {
   id: string;
   answer: 'AGREE' | 'OVERRIDE';
+  fact?: string | string[];
+  /** Override Words Draft 2 (`7cbe224f1` s1): ROW | ROWS | LINE (raw string preserved if invalid for s2 check). */
+  ground?: string;
+  /** Override Words Draft 2 (`7cbe224f1` s1): verses or entered-line words & link showing the ground. */
+  shown?: OverrideShownEntry[];
   lines?: string[];
   layers?: FourLayers;
   not_entered_no_layers?: boolean;
   not_entered_reason?: string;
+  /** An OVERRIDE of a keystone entry that names a fact undoes the concede only where this reads GROUND SHOWN. */
+  override_ground_status?:
+    | 'GROUND SHOWN'
+    | 'GROUND NOT SHOWN'
+    | 'NOT CHECKED'
+    | 'NO ANSWER TO THE SEND-BACK'
+    | 'NO CHECK IS BUILT FOR THIS KIND OF OVERRIDE. It stands or falls by its layers.';
+  /** Why the form is not complete, or why the send-back has no answer. */
+  override_ground_note?: string;
+  override_ground_checks?: OverrideGroundCheckRecord[];
+  /** Who entered the concede that is overridden, by name. */
+  override_entered_by?: string;
 }
 
 export interface EnteredConcededLinkRef {
@@ -249,6 +287,131 @@ export interface EnteredConcededLinkRef {
   line_nums?: number[];
   /** Part A page line numbers (for KEYSTONE_SELF_CONCEDE concedes). Kept strictly separate from ledger entry numbers. */
   page_line_nums?: number[];
+  /** The facts that the entry names, where its overrides are checked: an OVERRIDE counts only with GROUND SHOWN. */
+  facts?: string[];
+}
+
+/** Whether an OVERRIDE undoes the concede, by what its check came to. One with no status is of a time before the check. */
+export function overrideStands(ca: Pick<JudgeConcedeAnswer, 'override_ground_status'>): boolean {
+  const s = ca.override_ground_status;
+  return !s || s === 'GROUND SHOWN' || s.startsWith('NO CHECK IS BUILT');
+}
+
+/** What the page prints of an override: what came of it, who entered the concede, and each checker's answer and why. */
+export function formatOverrideOutcome(ca: JudgeConcedeAnswer): string {
+  if (ca.answer !== 'OVERRIDE' || !ca.override_ground_status) return '';
+  const quoted = (v: string): string => `"${v.trim().replace(/^["\u201C]+|["\u201D]+$/g, '')}"`;
+  return [
+    `${ca.override_ground_status}${overrideStands(ca) ? '' : ': THE CONCEDE STANDS'}`,
+    ca.override_ground_note,
+    ca.override_entered_by ? `concede entered by ${ca.override_entered_by}` : '',
+    ca.fact ? `fact: ${[ca.fact].flat().map(quoted).join(' and ')}` : '',
+    ca.ground ? `ground: ${ca.ground}` : '',
+    ...(ca.shown || []).map(s => `shown: ${s.row} ${quoted(s.words)}: ${s.link}`),
+    ...(ca.override_ground_checks || []).map(
+      c => `checked by ${c.checker_name || c.checker_seat}: ${c.answer}${c.layers?.l4 ? `, [L4] ${c.layers.l4}` : c.reason ? `, ${c.reason}` : ''}`,
+    ),
+  ]
+    .filter(Boolean)
+    .join(' | ');
+}
+
+function stripMatchingOuterQuotes(s: string): string {
+  let out = s
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .trim();
+  while (true) {
+    const trimmedDot = out.replace(/\.+$/, '').trim();
+    if (
+      (trimmedDot.startsWith('"') && trimmedDot.endsWith('"') && trimmedDot.length >= 2) ||
+      (trimmedDot.startsWith("'") && trimmedDot.endsWith("'") && trimmedDot.length >= 2)
+    ) {
+      out = trimmedDot.slice(1, -1).trim();
+      continue;
+    }
+    break;
+  }
+  return out;
+}
+
+/**
+ * Normalizes a keystone-concede `fact` string for exact-copy comparison (`WALL-17973`, `WALL-17979 A #1`):
+ * trims ends, normalizes curly/straight quotes, collapses internal whitespace, strips trailing period(s),
+ * and lowercases.
+ */
+export function normalizeOverrideFact(raw: string | null | undefined): string {
+  return String(raw ?? '')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/\.+$/, '')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Checks whether a reply's `fact` field matches the expected fact(s) named on a keystone-concede entry
+ * (`WALL-17972 #1`, `WALL-17973`, `WALL-17978`, `WALL-17979 A #1`).
+ */
+export function overrideFactMatchesEntryFacts(
+  givenFact: string | string[] | null | undefined,
+  expectedFacts: string[] | null | undefined,
+): boolean {
+  const expected: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of expectedFacts || []) {
+    const n = normalizeOverrideFact(stripMatchingOuterQuotes(String(raw ?? '')));
+    if (n && !seen.has(n)) {
+      seen.add(n);
+      expected.push(n);
+    }
+  }
+  if (expected.length === 0) return true;
+  if (givenFact === null || givenFact === undefined) return false;
+
+  if (Array.isArray(givenFact)) {
+    const parts = givenFact
+      .map(x => normalizeOverrideFact(stripMatchingOuterQuotes(String(x ?? ''))))
+      .filter(Boolean);
+    if (expected.length === 1) {
+      return parts.length === 1 && parts[0] === expected[0];
+    }
+    return expected.every(ef => parts.includes(ef));
+  }
+
+  const normSingle = normalizeOverrideFact(stripMatchingOuterQuotes(String(givenFact)));
+  if (!normSingle) return false;
+  if (expected.length === 1) {
+    return normSingle === expected[0];
+  }
+
+  const normRaw = normalizeOverrideFact(String(givenFact));
+  const candidateSegments = new Set<string>();
+  const addSplit = (re: RegExp) => {
+    for (const part of normRaw.split(re)) {
+      const cleaned = normalizeOverrideFact(stripMatchingOuterQuotes(part));
+      if (cleaned) candidateSegments.add(cleaned);
+    }
+  };
+  addSplit(/[\n;|]+/);
+  addSplit(/\s*"\s+and\s+"\s*/i);
+  addSplit(/\s+and\s+/i);
+  addSplit(/\.\s+/);
+  if (expected.every(ef => candidateSegments.has(ef))) return true;
+
+  let remainder = normRaw;
+  for (const ef of expected) {
+    const idx = remainder.indexOf(ef);
+    if (idx < 0) return false;
+    remainder = `${remainder.slice(0, idx)} ${remainder.slice(idx + ef.length)}`;
+  }
+  const leftover = remainder
+    .replace(/["'.,;:|()[\]\-]+/g, ' ')
+    .replace(/\b(?:and|both)\b/gi, ' ')
+    .trim();
+  return leftover.length === 0;
 }
 
 export interface StatementDefect {
@@ -384,6 +547,7 @@ export interface LedgerDefect {
     | 'WEIGH_FIRST_ROWS_NOT_ANSWERED'
     | 'WEIGH_FIRST_RULING_GRADE_DIFFER'
     | 'CIRCULAR_GROUND_NOT_QUOTED'
+    | 'OVERRIDE_GROUND_NOT_SHOWN'
     | 'INTERNAL_CONTRADICTION'
     | 'NARROWED_BROKEN_CONTRADICTION'
     | 'UNREPORTED_NARROWING'
@@ -1415,10 +1579,39 @@ export function parseConcedeAnswersArray(
     const linesArr = Array.isArray(it.lines)
       ? it.lines.map(l => String(l ?? '').trim()).filter(Boolean)
       : undefined;
+    let factVal: string | string[] | undefined;
+    if (typeof it.fact === 'string' && it.fact.trim()) {
+      factVal = it.fact.trim();
+    } else if (Array.isArray(it.fact)) {
+      const fArr = it.fact.map(x => String(x ?? '').trim()).filter(Boolean);
+      if (fArr.length > 0) factVal = fArr;
+    }
+    let groundVal: string | undefined;
+    if (typeof it.ground === 'string' && it.ground.trim()) {
+      const gRaw = it.ground.trim();
+      const gUp = gRaw.toUpperCase();
+      groundVal = gUp === 'ROW' || gUp === 'ROWS' || gUp === 'LINE' ? gUp : gRaw;
+    }
+    let shownVal: OverrideShownEntry[] | undefined;
+    if (Array.isArray(it.shown)) {
+      shownVal = [];
+      for (const sItem of it.shown) {
+        if (!sItem || typeof sItem !== 'object' || Array.isArray(sItem)) continue;
+        const sr = sItem as Record<string, unknown>;
+        shownVal.push({
+          row: typeof sr.row === 'string' ? sr.row.trim() : '',
+          words: typeof sr.words === 'string' ? sr.words.trim() : '',
+          link: typeof sr.link === 'string' ? sr.link.trim() : '',
+        });
+      }
+    }
     const ly = parseLayersRecord(it.layers);
     out.push({
       id,
       answer: ansRaw,
+      ...(factVal !== undefined ? { fact: factVal } : {}),
+      ...(groundVal !== undefined ? { ground: groundVal } : {}),
+      ...(shownVal !== undefined ? { shown: shownVal } : {}),
       ...(linesArr && linesArr.length > 0 ? { lines: linesArr } : {}),
       ...(ly ? { layers: ly } : {}),
     });
@@ -2576,7 +2769,12 @@ export interface ValidateLedgerOptions {
 
 export function isWeighFirstFormDefect(d: { code?: string } | null | undefined): boolean {
   const c = d?.code;
-  return c === 'WEIGH_FIRST_ROWS_NOT_ANSWERED' || c === 'WEIGH_FIRST_RULING_GRADE_DIFFER' || c === 'CIRCULAR_GROUND_NOT_QUOTED';
+  return (
+    c === 'WEIGH_FIRST_ROWS_NOT_ANSWERED' ||
+    c === 'WEIGH_FIRST_RULING_GRADE_DIFFER' ||
+    c === 'CIRCULAR_GROUND_NOT_QUOTED' ||
+    c === 'OVERRIDE_GROUND_NOT_SHOWN'
+  );
 }
 
 export function parseMeaningsField(raw: unknown): LedgerMeaningEntry[] | undefined {
@@ -3755,11 +3953,17 @@ export function deriveSeatOutcome(
   // Draft 11 Part Three #8 + WALL-17676 B.1: links headed ENTERED CONCEDED stand CONCEDED on this judge's
   // sheet unless the judge wrote an OVERRIDE backed by valid four layers (`hasFourValidLayers`);
   // an OVERRIDE marked `not_entered_no_layers` overrides nothing, so the concede stands.
+  // Where the entry names a fact, the OVERRIDE counts only with its ground shown (Wall 18545 B).
   const overriddenLinkIds = new Set<string>();
+  const factLinkIds = new Set(
+    (opts?.entered_conceded_links || []).filter(ec => (ec.facts || []).length > 0).map(ec => String(ec.id).trim().toUpperCase()),
+  );
   const allConcedeAnswers = opts?.concede_answers ?? ledger.concede_answers ?? [];
   for (const ca of allConcedeAnswers) {
     if (ca && !ca.not_entered_no_layers && ca.answer === 'OVERRIDE' && hasFourValidLayers(ca.layers) && ca.id) {
-      overriddenLinkIds.add(String(ca.id).trim().toUpperCase());
+      const id = String(ca.id).trim().toUpperCase();
+      if (factLinkIds.has(id) && ca.override_ground_status !== 'GROUND SHOWN') continue;
+      overriddenLinkIds.add(id);
     }
   }
   const enteredConcededDef = new Set<string>();
@@ -4315,6 +4519,19 @@ export function renderLedgerMarkdown(
         ]
       : [];
 
+  const checkedOverrides = (ledger.concede_answers || []).filter(ca => ca.override_ground_status);
+  const concedeAnsLines =
+    checkedOverrides.length > 0
+      ? [
+          '',
+          'OVERRIDES OF A CONCEDE',
+          ...checkedOverrides.map(ca => {
+            const lay = fmtLayers(ca.layers);
+            return `- LINK ${ca.id}, OVERRIDE by ${seat}: ${formatOverrideOutcome(ca)}${lay ? ` -- ${lay}` : ''}`;
+          }),
+        ]
+      : [];
+
   const phase2AckLines =
     phase2Extras?.acknowledgmentBlock && phase2Extras.acknowledgmentBlock.trim()
       ? ['', 'THE ACKNOWLEDGMENT', phase2Extras.acknowledgmentBlock.trim()]
@@ -4381,6 +4598,7 @@ export function renderLedgerMarkdown(
     '',
     'COLLISIONS',
     ...(colLines.length ? colLines : ['- none']),
+    ...concedeAnsLines,
     ...layersSendBackLines,
     ...tempLayerStmtLines,
     ...phase2OversightAnsLines,

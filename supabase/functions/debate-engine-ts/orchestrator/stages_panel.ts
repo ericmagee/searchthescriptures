@@ -316,6 +316,7 @@ import {
   JUDGE_ENFORCER_OPERATOR_MANTRA,
 } from '../prompts/panel_prompts.ts';
 import { acceptPostureForSeat, BACKUP_ENFORCER_ROSTER } from './stages_intake.ts';
+import { callSendBack, checkOverrides, overridesSentBack, overridesUnanswered, withFacts } from './override_check.ts';
 import { toCallCostEntry, toFailedCallCostEntry } from './transports.ts';
 import type {
   ActiveAlternatePassState,
@@ -1752,7 +1753,7 @@ function buildWaveBjDeriveSeatOptions(
   }
   return {
     cfo_sides,
-    entered_conceded_links: entered,
+    entered_conceded_links: withFacts(entered, cp.bad_testimony_dashboard),
     concede_answers: ledger?.concede_answers || [],
   };
 }
@@ -1826,6 +1827,8 @@ export async function parseAndValidateWaveBjPass1(
   transports: OrchestratorTransports,
   stageLabel: string,
   finishReason?: string | null,
+  costs: CallCostEntry[] = [],
+  stepDeadlineMs?: number,
 ): Promise<
   | { mode: 'legacy' }
   | { mode: 'wave_bj'; ok: true; outcome: JudgeSeatOutcome; logs: EnforcerLogEntry[] }
@@ -2006,12 +2009,25 @@ export async function parseAndValidateWaveBjPass1(
       cp.bad_testimony_dashboard,
       'judge',
     );
-    if (!concedeVal.valid) {
+    const overrides = await checkOverrides({
+      cp,
+      dash: cp.bad_testimony_dashboard,
+      answers: ledger.concede_answers,
+      role: 'judge',
+      model: seatCfg.api_model,
+      stage: stageLabel,
+      transports,
+      costs,
+      stepDeadlineMs,
+    });
+    if (overrides.answers.length > 0) ledger.concede_answers = overrides.answers;
+    const concedeDefects = [...concedeVal.defects, ...overrides.defects];
+    if (concedeDefects.length > 0) {
       validation.valid = false;
-      for (const cd of concedeVal.defects) {
+      for (const cd of concedeDefects) {
         validation.defects.push({
           item_id: cd.link_id,
-          code: 'MISSING_FOUR_PARTS',
+          code: cd.code === 'OVERRIDE_GROUND_NOT_SHOWN' ? cd.code : 'MISSING_FOUR_PARTS',
           phase2_part: 'B3',
           reason: cd.reason,
           send_line: formatPhase2ConcedeDefectLine(cd),
@@ -2354,7 +2370,7 @@ async function runSheetPartsStep(
     return goOn({ ...next, index: next.index + 1, ask: 'PART' });
   }
 
-  const evaluated = await parseAndValidateWaveBjPass1(cp, seatCfg, j.role, joined, thread, transports, opts.stage, 'stop');
+  const evaluated = await parseAndValidateWaveBjPass1(cp, seatCfg, j.role, joined, thread, transports, opts.stage, 'stop', costs, opts.stepDeadlineMs);
   if (evaluated.mode !== 'wave_bj') return { ...goOn(next), failed: 'the joined sheet could not be read' };
   logs.push(...evaluated.logs);
   if (!evaluated.ok) return { ...goOn(next), failed: evaluated.reason };
@@ -2363,7 +2379,9 @@ async function runSheetPartsStep(
     const ledger = withChanges(outcome.verdict_ledger);
     const pending = outcome.step2_pending_defects || [];
     const isAsked = (d: LedgerDefect) =>
-      isWeighFirstFormDefect(d) && next.rulings_asked_ids.includes(String(d.item_id).trim().toUpperCase());
+      isWeighFirstFormDefect(d) &&
+      d.code !== 'OVERRIDE_GROUND_NOT_SHOWN' &&
+      next.rulings_asked_ids.includes(String(d.item_id).trim().toUpperCase());
     const alreadyAsked = pending.filter(isAsked);
     if (alreadyAsked.length > 0) stampUnresolvedWeighFirstLacks(ledger, alreadyAsked);
     // A grade and a ruling at one verse that differ stand in two parts: the fault names both, and either may be corrected.
@@ -2479,6 +2497,7 @@ export async function runWaveBjStep2RetryInFreshStep(
             ...(j.sheet_given_in_parts ? { onlyItemsAtFault: true } : {}),
           });
       const retryMsgs = [...baseThread, { role: 'user', content: retryPrompt }];
+      const overridesBack = overridesSentBack(j.step2_pending_defects);
       const rT0 = Date.now();
       let retryRaw = '';
       let retryFinishReason: string | null = null;
@@ -2490,7 +2509,7 @@ export async function runWaveBjStep2RetryInFreshStep(
 
       try {
         const step2ConvKey = `${cp.run_token}:${j.second_judging_used ? 'judge2' : 'judge'}:${seatCfg.seat}`;
-        const retryRes = await transports.llm.call({
+        const retryRes = await callSendBack(transports.llm, {
           stage: `${stageLabel}_STEP2_RETRY`,
           seat: seatCfg.seat,
           fam: seatCfg.fam,
@@ -2501,7 +2520,7 @@ export async function runWaveBjStep2RetryInFreshStep(
           cache_key: step2ConvKey,
           conv_id: step2ConvKey,
           messages: retryMsgs,
-        });
+        }, costs, overridesBack, text => parseConcedeAnswersArray(extractDashboardJsonObject(text)?.concede_answers) || []);
         costs.push(toCallCostEntry(`${stageLabel}_STEP2_RETRY`, seatCfg.seat, seatCfg.api_model, retryRes));
         retryRaw = retryRes.text;
         retryFinishReason = retryRes.finish_reason ?? null;
@@ -2604,10 +2623,23 @@ export async function runWaveBjStep2RetryInFreshStep(
             cp.bad_testimony_dashboard,
             'judge',
           );
-          for (const cd of concedeVal.defects) {
+          const overrides = await checkOverrides({
+            cp,
+            dash: cp.bad_testimony_dashboard,
+            answers: overridesUnanswered(ledger.concede_answers, overridesBack, 'the reply gives no answer for this link'),
+            before: j.verdict_ledger?.concede_answers,
+            role: 'judge',
+            model: seatCfg.api_model,
+            stage: `${stageLabel}_STEP2_RETRY`,
+            transports,
+            costs,
+            stepDeadlineMs,
+          });
+          if (overrides.answers.length > 0) ledger.concede_answers = overrides.answers;
+          for (const cd of [...concedeVal.defects, ...overrides.defects]) {
             defects.push({
               item_id: cd.link_id,
-              code: 'MISSING_FOUR_PARTS',
+              code: cd.code === 'OVERRIDE_GROUND_NOT_SHOWN' ? cd.code : 'MISSING_FOUR_PARTS',
               phase2_part: 'B3',
               reason: cd.reason,
               send_line: formatPhase2ConcedeDefectLine(cd),
@@ -2841,8 +2873,12 @@ export async function runWaveBjStep2RetryInFreshStep(
         (unfinishedSheetOn && findUngradedChecklistItems(mergedLedger, checklist).length > 0)
           ? mergedLedger
           : null;
+      const noAnswer = retryCallFailed ? defects[0].reason : retryTruncatedReason || 'the reply could not be read';
       if (readableLedger) {
         stampUnresolvedWeighFirstLacks(readableLedger, effectiveWeighFirstDefects);
+        if (!ledger && readableLedger.concede_answers) {
+          readableLedger.concede_answers = overridesUnanswered(readableLedger.concede_answers, overridesBack, noAnswer);
+        }
         const reason = retryTruncatedReason
           ? `STEP2_UNRESOLVED_RECORDED: ${retryTruncatedReason}`
           : `STEP2_UNRESOLVED_RECORDED: ${defects.map(d => `${d.item_id}[${d.code}]`).join(', ')}`;
@@ -2893,6 +2929,9 @@ export async function runWaveBjStep2RetryInFreshStep(
           ...j.verdict_ledger,
           answer_checks: (j.verdict_ledger.answer_checks || []).map(a => ({ ...a })),
           collisions: (j.verdict_ledger.collisions || []).map(c => ({ ...c })),
+          ...(j.verdict_ledger.concede_answers
+            ? { concede_answers: overridesUnanswered(j.verdict_ledger.concede_answers, overridesBack, noAnswer) }
+            : {}),
         };
         stampUnresolvedWeighFirstLacks(preservedLedger, priorWeighFirstDefects);
         logSlotProgress(stageLabel, seatCfg.seat, 'step2_retry', Date.now() - rT0, false, 'weigh_first_lacks');
@@ -4120,6 +4159,8 @@ export async function runSecondJudgingForUnlayeredOutcomes(
             transports,
             `${stagePrefix}_SECOND`,
             gradeFinishReason,
+            addedCosts,
+            stepDeadlineMs,
           );
       for (const l of eval2?.logs ?? []) addedLogs.push(l);
       let secondOutcome: JudgeSeatOutcome | null =
@@ -4158,6 +4199,8 @@ export async function runSecondJudgingForUnlayeredOutcomes(
               transports,
               retryStage,
               retryRes.finish_reason ?? null,
+              addedCosts,
+              stepDeadlineMs,
             );
             for (const l of evalRetry.logs) addedLogs.push(l);
             if (evalRetry.mode === 'wave_bj' && evalRetry.ok) {
@@ -5113,6 +5156,24 @@ async function runWaveBjCentralEnforcer(
             updatedDashboard,
             'central_enforcer',
           );
+          const ceOverrides = (answers: JudgeConcedeAnswer[] | undefined, before?: JudgeConcedeAnswer[]) =>
+            checkOverrides({
+              cp,
+              dash: updatedDashboard,
+              answers,
+              before,
+              role: 'central_enforcer',
+              model: enfSeat.api_model,
+              stage: `WAVE_BJ_CENTRAL_ENFORCER${before ? '_SENDBACK' : ''}`,
+              transports,
+              costs: newCosts,
+              stepDeadlineMs,
+            });
+          const ceFirst = await ceOverrides(centralConcede);
+          centralConcede = ceFirst.answers;
+          if (ceFirst.defects.length > 0) ceChk = { valid: false, defects: [...ceChk.defects, ...ceFirst.defects] };
+          const ceBack = overridesSentBack(ceFirst.defects);
+          let ceNoAnswer = 'no time was left in the step';
           // Draft 11 B1 (A4 / B3): validate Central Enforcer concede answers and send back ONCE in
           // its own JSON form if any required ENTERED CONCEDED link is missing or defective.
           // Until a send-back arrives, a missing answer is recorded as NOT REACHED, never dropped.
@@ -5132,7 +5193,7 @@ async function runWaveBjCentralEnforcer(
               '{"concede_answers":[...],"items":[...]}',
             );
             try {
-              const sbRes = await transports.llm.call({
+              const sbRes = await callSendBack(transports.llm, {
                 stage: 'WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK',
                 seat: enfSeat.seat,
                 fam: enfSeat.fam,
@@ -5147,7 +5208,7 @@ async function runWaveBjCentralEnforcer(
                   { role: 'assistant', content: res.text },
                   { role: 'user', content: sbUserPrompt },
                 ],
-              });
+              }, newCosts, ceBack, text => parseConcedeAnswersArray(parseWaveBjJsonObject(text)?.concede_answers) || []);
               newCosts.push(
                 toCallCostEntry('WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK', enfSeat.seat, enfSeat.api_model, sbRes),
               );
@@ -5183,6 +5244,8 @@ async function runWaveBjCentralEnforcer(
                   obj.concede_answers = Array.from(rawMap.values());
                 }
               }
+              centralConcede = overridesUnanswered(centralConcede, ceBack, 'the reply gives no answer for this link')!;
+              centralConcede = (await ceOverrides(centralConcede, ceFirst.answers)).answers;
               ceChk = validateConcedeAnswersVsAcknowledgment(
                 centralConcede,
                 null,
@@ -5196,6 +5259,7 @@ async function runWaveBjCentralEnforcer(
                 .map(d => d.link_id);
             } catch (sbErr) {
               const sbMsg = sbErr instanceof Error ? sbErr.message : String(sbErr);
+              ceNoAnswer = sbMsg;
               newCosts.push(
                 toFailedCallCostEntry(
                   'WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK',
@@ -5207,6 +5271,7 @@ async function runWaveBjCentralEnforcer(
               );
             }
           }
+          if (!ceSendbackReached) centralConcede = overridesUnanswered(centralConcede, ceBack, ceNoAnswer)!;
         }
         if (centralConcede.length > 0 || ceConcedeMissing.length > 0) {
           updatedDashboard = {
@@ -6810,6 +6875,24 @@ async function runWaveBjOversightPhaseForOutcomes(
                 'final_oversight',
               )
             : { valid: true, defects: [] };
+          const ovOverrides = (answers: JudgeConcedeAnswer[] | undefined, before?: JudgeConcedeAnswer[]) =>
+            checkOverrides({
+              cp,
+              dash: nextDash,
+              answers,
+              before,
+              role: 'final_oversight',
+              model: oversightSeat.api_model,
+              stage: `WAVE_BJ_OVERSIGHT_FINAL${before ? '_SENDBACK' : ''}`,
+              transports,
+              costs: addedCosts,
+              stepDeadlineMs,
+            });
+          const ovFirst = await ovOverrides(ovConcede);
+          ovConcede = ovFirst.answers;
+          if (ovFirst.defects.length > 0) ovConcedeChk = { valid: false, defects: [...ovConcedeChk.defects, ...ovFirst.defects] };
+          const ovBack = overridesSentBack(ovFirst.defects);
+          let ovNoAnswer = 'no time was left in the step';
 
           if (!ovAckChk.valid || !ovConcedeChk.valid) {
             ovSendbackReached = false;
@@ -6835,7 +6918,7 @@ async function runWaveBjOversightPhaseForOutcomes(
               '{"dashboard_acknowledgment":[...],"concede_answers":[...],"decisions":[...]}',
             );
             try {
-              const ovSbRes = await transports.llm.call({
+              const ovSbRes = await callSendBack(transports.llm, {
                 stage: 'WAVE_BJ_OVERSIGHT_FINAL_PHASE2_SENDBACK',
                 seat: oversightSeat.seat,
                 fam: oversightSeat.fam,
@@ -6850,7 +6933,7 @@ async function runWaveBjOversightPhaseForOutcomes(
                   { role: 'assistant', content: finalReplyText },
                   { role: 'user', content: ovSbPrompt },
                 ],
-              });
+              }, addedCosts, ovBack, text => parseConcedeAnswersArray(parseWaveBjJsonObject(text)?.concede_answers) || []);
               addedCosts.push(
                 toCallCostEntry(
                   'WAVE_BJ_OVERSIGHT_FINAL_PHASE2_SENDBACK',
@@ -6880,6 +6963,8 @@ async function runWaveBjOversightPhaseForOutcomes(
                 }
                 ovConcede = Array.from(byId.values());
               }
+              ovConcede = overridesUnanswered(ovConcede, ovBack, 'the reply gives no answer for this link')!;
+              ovConcede = (await ovOverrides(ovConcede, ovFirst.answers)).answers;
               ovAckChk = needOvAckCheck
                 ? validateJudgeAcknowledgment(ovAck, nextDash, undefined, differingAckNums, cp.rounds, 'final_oversight')
                 : ovAckChk;
@@ -6899,6 +6984,7 @@ async function runWaveBjOversightPhaseForOutcomes(
                 .map(d => d.link_id);
             } catch (ovSbErr) {
               const ovSbMsg = ovSbErr instanceof Error ? ovSbErr.message : String(ovSbErr);
+              ovNoAnswer = ovSbMsg;
               addedCosts.push(
                 toFailedCallCostEntry(
                   'WAVE_BJ_OVERSIGHT_FINAL_PHASE2_SENDBACK',
@@ -6910,6 +6996,7 @@ async function runWaveBjOversightPhaseForOutcomes(
               );
             }
           }
+          if (!ovSendbackReached) ovConcede = overridesUnanswered(ovConcede, ovBack, ovNoAnswer)!;
         }
 
         if ((ovAckMissing.length > 0 || ovConcedeMissing.length > 0) && !ovSendbackReached) {
@@ -10004,6 +10091,8 @@ export async function stagePanelJudging(
           transports,
           'PANEL_JUDGING',
           res.finish_reason,
+          newCosts,
+          stageDeadlineMs,
         );
         if (bjEval.mode === 'wave_bj') {
           for (const l of bjEval.logs) newLogs.push(l);
@@ -10723,6 +10812,8 @@ export async function stagePanelJudgingCall2(
           transports,
           'PANEL_JUDGING_CALL2',
           res.finish_reason,
+          newCosts,
+          stageDeadlineMs,
         );
         // W1 #24(a) (Draft 11 V3(1)): allow 1 retry on an unreadable Call 2 reply before removing the judge.
         if (bjEval.mode === 'wave_bj' && !bjEval.ok && Date.now() < stageDeadlineMs - 15_000) {
@@ -10754,6 +10845,8 @@ export async function stagePanelJudgingCall2(
               transports,
               'PANEL_JUDGING_CALL2_UNREADABLE_RETRY',
               retryRes.finish_reason,
+              newCosts,
+              stageDeadlineMs,
             );
           } catch (retryErr) {
             collectPartialCosts(retryErr, newCosts);
@@ -11357,6 +11450,7 @@ async function applyV2ViolationReplyToSeat(
   rawReply: string,
   threadAfter: Array<{ role: string; content: string }>,
   transports: OrchestratorTransports,
+  costs: CallCostEntry[],
 ): Promise<{
   updatedLedger: VerdictLedger;
   updatedViols: Phase2ViolationStatement[];
@@ -11485,9 +11579,19 @@ async function applyV2ViolationReplyToSeat(
     const idUp = normLinkTargetId(item.id);
     return Boolean(idUp && item.grade !== 'UNREADABLE' && allChargedIds.has(idUp));
   });
-  const chargedConcedes = (parsedV2?.concede_answers || []).filter(ca => {
-    const idUp = normLinkTargetId(ca?.id);
-    return Boolean(idUp && allChargedIds.has(idUp));
+  const { answers: chargedConcedes } = await checkOverrides({
+    cp,
+    dash: cp.bad_testimony_dashboard,
+    answers: (parsedV2?.concede_answers || []).filter(ca => {
+      const idUp = normLinkTargetId(ca?.id);
+      return Boolean(idUp && allChargedIds.has(idUp));
+    }),
+    before: j.verdict_ledger?.concede_answers,
+    role: 'judge',
+    model: j.api_model,
+    stage: 'PANEL_V2_VIOLATION_REPLY',
+    transports,
+    costs,
   });
   const chargedStmtAns = (parsedV2?.statement_answers || []).filter(sa => {
     const sk = `${sa.side}|${sa.point}`;
@@ -11886,6 +11990,7 @@ export async function stagePanelV2ViolationReply(
         rawReply,
         threadAfter,
         transports,
+        addedCosts,
       );
       violMap[j.seat] = appliedV2.updatedViols;
 
@@ -12380,6 +12485,8 @@ export async function stagePanelReserveSub(
       transports,
       'PANEL_RESERVE_SUB',
       res.finish_reason,
+      newCosts,
+      stepDeadlineMs,
     );
     if (bjSubEval.mode === 'wave_bj') {
       for (const l of bjSubEval.logs) newLogs.push(l);
@@ -17833,6 +17940,8 @@ export async function stageAltJudge(
         transports,
         active.stage_name,
         finishReason,
+        newCosts,
+        stepDeadlineMs,
       );
       if (bjAltEval.mode === 'wave_bj') {
         for (const l of bjAltEval.logs) newLogs.push(l);
@@ -18184,6 +18293,8 @@ export async function stageAltCure(
               transports,
               `${active.stage_name}_CALL2`,
               res.finish_reason,
+              addedCosts,
+              altStepDeadlineMs,
             );
             if (bjEval.mode === 'wave_bj' && !bjEval.ok && Date.now() < altStepDeadlineMs - 15_000) {
               for (const l of bjEval.logs) addedLogs.push(l);
@@ -18213,6 +18324,8 @@ export async function stageAltCure(
                   transports,
                   `${active.stage_name}_CALL2_UNREADABLE_RETRY`,
                   retryRes.finish_reason,
+                  addedCosts,
+                  altStepDeadlineMs,
                 );
               } catch (retryErr) {
                 collectPartialCosts(retryErr, addedCosts);
@@ -18506,6 +18619,7 @@ export async function stageAltCure(
             rawReply,
             threadAfter,
             transports,
+            addedCosts,
           );
           violMapAlt[j.seat] = appliedV2.updatedViols;
           addedLogs.push({

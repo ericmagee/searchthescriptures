@@ -78,6 +78,9 @@ const EXPECTED_ROWS_ANSWERED_SPEC =
 const EXPECTED_OVERRIDE_VERBATIM =
   'OVERRIDE of a concede of the keystone quotes in its layers one of these: the row that states the fact the entry names; two or more rows that together show that fact with that side\'s own answer to the topic set aside; or the words of that side\'s line that show it does not affirm the row. An OVERRIDE that quotes none of these is sent back once. Your vote stays your own.';
 
+// These tests hold the older check of the three grounds, which runs only while the override check (phase157) does not.
+process.env.OVERRIDE_KEYSTONE_FACT_ENABLED = 'false';
+
 function withSwitches<T>(wfVal: string | undefined, jlVal: string | undefined, fn: () => T): T {
   const prevWf = process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
   const prevJl = process.env.JUDGES_LAYERS_RULE_ENABLED;
