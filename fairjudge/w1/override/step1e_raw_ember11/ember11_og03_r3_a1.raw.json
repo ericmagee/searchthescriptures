@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og03_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "af5ca91993a2319c",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: 'before they came together, she was found with child of the Holy Ghost' and 'made of a woman' with 'of the fruit of his loins, according to the flesh' still trace Davidic flesh to Mary even if Joseph-as-father is supposed.\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G3751 ὀσφῦς osphŷs: of uncertain affinity; the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin.\",\"l3\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\" Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"links\":{\"l1\":\"With READ WITH IT identifying the oath's him as David, Acts gives Christ according to the flesh as fruit of David's loins.\",\"l2\":\"ὀσφῦς as procreative power and 'according to the flesh' make that descent bodily, so it must be traced through an actual parent.\",\"l3\":\"Matthew places conception before Joseph came together and of the Holy Ghost, excluding Joseph as the conceiving parent; Galatians places origin in a woman, leaving Mary as the flesh source for the Acts descent.\"},\"l4\":\"SHOWN: Davidic flesh in Acts, conception before Joseph in Matthew, and made of a woman in Galatians lead to Mary of David.\"}}",
+  "usage": {
+    "prompt_tokens": 11513,
+    "completion_tokens": 10892,
+    "cached_tokens": 11508,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003836,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:19:07.685Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og29_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "bfbfd6cf102a35d0",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 2:4: \\\"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\\\"\",\"l2\":\"house — G3624 οἶκος oîkos: a dwelling (more or less extensive, literal or figurative); by implication, a family (more or less related, literally or figuratively):--home, house(-hold), temple\",\"l3\":\"NONE\",\"links\":{\"l1\":\"Line says 'I grant Luke 2:4 as written', affirming the quoted verse whole.\",\"l2\":\"Line grants that verse gives house, disputing only flesh of child, not verse text.\",\"l3\":\"No other row; judge quoted reporting clause only, whole line also contains the grant.\"},\"l4\":\"NOT SHOWN: same line grants Luke 2:4 as written, so it affirms the verse and disputes only its flesh inference.\"}}",
+  "usage": {
+    "prompt_tokens": 5789,
+    "completion_tokens": 6675,
+    "cached_tokens": 5748,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002351,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:47:07.161Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og15_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "c5be0147fd145807",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: 'before they came together, she was found with child'; 'knew her not till she had brought forth her firstborn son'\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 2:48: \\\"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\\\"\",\"l2\":\"G3962 πατήρ patḗr: apparently a primary word; a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent.\",\"l3\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\" Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"links\":{\"l1\":\"Affirmed Luke 2:48 supplies the 'thy father and I' wording the offered fact must meet.\",\"l2\":\"πατήρ is the contested father word in that verse; the rows are judged by their own words, not by importing this gloss.\",\"l3\":\"Matthew 1:18 states the first part for Mary espoused to Joseph, and Matthew 1:25 states the second part; together they cover the whole fact.\"},\"l4\":\"SHOWN: the two rows together state both parts in their own words; set-aside side answer is not needed.\"}}",
+  "usage": {
+    "prompt_tokens": 10638,
+    "completion_tokens": 10976,
+    "cached_tokens": 2420,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004422,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:30:11.778Z"
+}

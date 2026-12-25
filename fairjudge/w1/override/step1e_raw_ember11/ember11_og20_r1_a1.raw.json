@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og20_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "b76224d52b26b57e",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2\":\"know — G1097 γινώσκω ginṓskō: (have) know(-ledge), be aware (of), feel, perceived, understand\",\"l3\":\"NONE\",\"links\":{\"l1\":\"Line first grants the verse: 'Luke 1:34 stands as written', quoting Mary's words.\",\"l2\":\"Dispute targets the reach of 'know' past the speaking hour, not the words quoted.\",\"l3\":\"No other row; only the whole entered line was weighed against the quoted clause.\"},\"l4\":\"NOT SHOWN: line grants the verse as written and disputes only reach past the hour, not the verse itself.\"}}",
+  "usage": {
+    "prompt_tokens": 4843,
+    "completion_tokens": 5687,
+    "cached_tokens": 2420,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002165,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:38:38.922Z"
+}

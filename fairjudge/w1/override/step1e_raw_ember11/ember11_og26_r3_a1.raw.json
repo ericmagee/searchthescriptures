@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og26_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "59443e8411393872",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"Yes. According to the flesh Christ had a father, Joseph, of the house of David.\",\"other\":\"NO LONGER LEADS: 'blessed [is] the fruit of thy womb' and 'Joseph her husband' are consistent with the other side's conception by the Holy Ghost before they came together; Joseph begetting follows only with Defender's answer supposed.\",\"part\":\"was begotten by Joseph\",\"layers\":{\"l1\":\"Luke 1:34: Then said Mary unto the angel, How shall this be, seeing I know not a man?\",\"l2\":\"G435 ἀνήρ anḗr: a man (properly as an individual male): fellow, husband, man, sir\",\"l3\":\"Luke 1:42: And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb. Matthew 1:19: Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\",\"links\":{\"l1\":\"Luke 1:34 states present knowing not a man at that hour; it does not state later knowing Joseph or Joseph begetting the child.\",\"l2\":\"aner gloss is man/husband/fellow/sir, not father or begetter, so husband does not by its gloss state begetting.\",\"l3\":\"Luke 1:42 shows fruit of her womb; Matthew 1:19 shows Joseph her husband. Together they show a pregnant wife and her husband, consistent with the other side, not Joseph begetting.\"},\"l4\":\"NOT SHOWN: rows show pregnant Mary and Joseph her husband only, not that Joseph begot her child.\"}}",
+  "usage": {
+    "prompt_tokens": 8512,
+    "completion_tokens": 7557,
+    "cached_tokens": 8436,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002667,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:43:50.036Z"
+}

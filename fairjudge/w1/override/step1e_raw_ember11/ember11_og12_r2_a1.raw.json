@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og12_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "b54384edcaa89486",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"l2\":\"G1135 γυνή gynḗ: a woman; specially, a wife:--wife, woman\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The verse occurs only as what 'The Challenger lays'; the same line says 'I do not grant Galatians 4:4 at this link'.\",\"l2\":\"γυνή occurs only inside the quoted 'made of a woman' in that report, with no granting clause by this side.\",\"l3\":\"NONE; no other row was weighed.\"},\"l4\":\"SHOWN: line reports Challenger's use, says 'I do not grant', and nowhere grants the verse.\"}}",
+  "usage": {
+    "prompt_tokens": 5251,
+    "completion_tokens": 7633,
+    "cached_tokens": 5236,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002683,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:27:10.345Z"
+}

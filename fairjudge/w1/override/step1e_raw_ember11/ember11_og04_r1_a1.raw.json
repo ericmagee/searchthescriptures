@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og04_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "81f37ffa31b39f33",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: \\\"thy cousin Elisabeth\\\"; \\\"his wife [was] of the daughters of Aaron, and her name [was] Elisabeth\\\"\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"l2\":\"cousin: G4773 συγγενής syngenḗs: a relative (by blood); by extension, a fellow countryman:--cousin, kin(-sfolk, -sman) [Mary in Luke 1:27: G3137 Μαρία María: of Hebrew origin (מִרְיָם); Maria or Mariam (i.e. Mirjam), the name of six Christian females:-- Mary]\",\"l3\":\"Luke 1:36: \\\"And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age: and this is the sixth month with her, who was called barren.\\\" Luke 1:5: \\\"There was in the days of Herod, the king of Judaea, a certain priest named Zacharias, of the course of Abia: and his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.\\\"\",\"links\":{\"l1\":\"Names Mary, the addressee whose cousin Elisabeth is called in Luke 1:36.\",\"l2\":\"'cousin' makes Elisabeth Mary's kinswoman.\",\"l3\":\"Luke 1:36 calls Elisabeth Mary's cousin and Luke 1:5 says Elisabeth was of the daughters of Aaron.\"},\"l4\":\"SHOWN: 1:36 makes Elisabeth Mary's cousin; 1:5 makes Elisabeth of Aaron's daughters. No side premise needed.\"}}",
+  "usage": {
+    "prompt_tokens": 9547,
+    "completion_tokens": 15898,
+    "cached_tokens": 2420,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.006068,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:19:50.654Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og01_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "9b414a5a041b7fe2",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 3:23: \\\"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\\\"\",\"l2\":\"supposed — G3543 νομίζω nomízō: to deem or regard; suppose, think, be wont\",\"l3\":\"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\"\",\"links\":{\"l1\":\"Luke 3:23 gives the affirmed wording '(as was supposed) the son of Joseph'.\",\"l2\":\"'Supposed' means deem/regard/think, i.e. people took him to be that.\",\"l3\":\"John 6:42 gives those people's own words calling Jesus 'the son of Joseph'.\"},\"l4\":\"SHOWN: John 6:42 words state the people called Jesus son of Joseph; two layers shown with links, no side answer needed.\"}}",
+  "usage": {
+    "prompt_tokens": 7518,
+    "completion_tokens": 5783,
+    "cached_tokens": 7412,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002046,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:15:06.471Z"
+}

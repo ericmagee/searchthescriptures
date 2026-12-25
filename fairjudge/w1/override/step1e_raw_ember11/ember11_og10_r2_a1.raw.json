@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og10_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "5802d540825d8ff8",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: 'before they came together, she was found with child of the Holy Ghost'; 'a virgin shall be with child'; 'made of a woman'\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G3751 ὀσφῦς osphŷs: the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin\",\"l3\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\" Matthew 1:23: \\\"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\\\" Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"links\":{\"l1\":\"Oath to him (David, Acts 2 context) requires Christ according to the flesh to be fruit of his loins.\",\"l2\":\"Loins as procreative power makes the descent bodily through the flesh-supplying parent.\",\"l3\":\"Mary is mother; conception of Holy Ghost before Joseph came together, virgin with child, Son made of a woman, so flesh descent passes through Mary, not Joseph.\"},\"l4\":\"SHOWN: Davidic flesh descent in Acts plus Mary's virgin conception before Joseph leads to Mary Davidic.\"}}",
+  "usage": {
+    "prompt_tokens": 13489,
+    "completion_tokens": 10346,
+    "cached_tokens": 13428,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003652,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:25:47.919Z"
+}

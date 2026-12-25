@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og25_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "153e6229a03d522e",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Hebrews 7:14: \\\"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\\\"\",\"l2\":\"G5443 φυλή phylḗ: an offshoot, i.e. race or clan:--kindred, tribe.\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The whole line names Hebrews 7:14 as the Defender's row and says 'I do not grant' it.\",\"l2\":\"φυλή is tribe in 'of which tribe Moses spake nothing concerning priesthood'; the refusal covers that whole statement.\",\"l3\":\"No other row is laid; the whole entered line has no sentence also granting Hebrews 7:14.\"},\"l4\":\"SHOWN: whole line says 'I do not grant' Hebrews 7:14, never also grants it, and stands on other verses.\"}}",
+  "usage": {
+    "prompt_tokens": 5412,
+    "completion_tokens": 7237,
+    "cached_tokens": 2420,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002747,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:42:30.180Z"
+}

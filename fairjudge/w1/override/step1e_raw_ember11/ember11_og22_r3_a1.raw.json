@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og22_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "93667b5652769267",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"G1097 γινώσκω ginṓskō: to \\\"know\\\" (absolutely) in a great variety of applications and with many implications\",\"l3\":\"NONE\",\"links\":{\"l1\":\"Line quotes only first clause of Matthew 1:25 as Challenger's laying, not as its own grant\",\"l2\":\"'knew' is in quoted fragment attributed to Challenger's reading, not affirmed by line itself\",\"l3\":\"NONE - no other row weighed\"},\"l4\":\"SHOWN: line reports Challenger lays and reads 1:25, answers from 1:18/1:24; no grant of 1:25.\"}}",
+  "usage": {
+    "prompt_tokens": 5025,
+    "completion_tokens": 4907,
+    "cached_tokens": 2420,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001905,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:40:46.705Z"
+}

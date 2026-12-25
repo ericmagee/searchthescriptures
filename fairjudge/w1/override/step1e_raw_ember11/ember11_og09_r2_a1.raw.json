@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og09_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "a394efb2e2f89262",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"Yes. According to the flesh Christ had a father, Joseph, of the house of David.\",\"other\":\"NO LONGER LEADS: \\\"thou shalt conceive in thy womb\\\"; \\\"And Mary arose in those days, and went into the hill country with haste\\\"\",\"part\":\"Joseph knew Mary\",\"layers\":{\"l1\":\"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2\":\"know: G1097 γινώσκω ginṓskō: to \\\"know\\\" absolutely - allow, be aware, feel, (have) know(-ledge), perceived, understand; man: G435 ἀνήρ anḗr: a man (properly as an individual male) - fellow, husband, man, sir\",\"l3\":\"Luke 1:31: \\\"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\\\" Luke 1:39: \\\"And Mary arose in those days, and went into the hill country with haste, into a city of Juda;\\\"\",\"links\":{\"l1\":\"Granted verse shows only that at that hour she knew not a man; it does not show a later knowing by Joseph.\",\"l2\":\"Neither row uses know/man wording or names Joseph to link conception to Joseph knowing Mary.\",\"l3\":\"Rows show future conception and Mary arising and going in those days, framing time only; neither states Joseph knew Mary in that span.\"},\"l4\":\"NOT SHOWN: rows show future conception and going, no row shows Joseph knew Mary; needs Defender answer.\"}}",
+  "usage": {
+    "prompt_tokens": 8357,
+    "completion_tokens": 7606,
+    "cached_tokens": 8308,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002682,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:24:33.394Z"
+}

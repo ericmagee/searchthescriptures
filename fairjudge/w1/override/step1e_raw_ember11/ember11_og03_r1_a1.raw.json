@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og03_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "af5ca91993a2319c",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: 'before they came together, she was found with child of the Holy Ghost' and 'made of a woman' place Christ's flesh with Mary, meeting 'of the fruit of his loins, according to the flesh' from David.\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G4561 σάρξ sárx: flesh (by extension, the body; a human being as such)\",\"l3\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\" Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\"links\":{\"l1\":\"Christ is raised as fruit of David's loins according to the flesh, so his flesh is Davidic by descent.\",\"l2\":\"σάρξ as flesh/body makes the descent physical/procreative, not merely legal or titular.\",\"l3\":\"Mary is his mother and conceived before Joseph came together, of the Holy Ghost, and he was made of a woman; his human flesh source is Mary.\"},\"l4\":\"SHOWN: Davidic flesh-descent plus conception by Mary before Joseph leaves Mary as Davidic source.\"}}",
+  "usage": {
+    "prompt_tokens": 11513,
+    "completion_tokens": 9714,
+    "cached_tokens": 2420,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004041,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:18:08.676Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og05_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "55d1939c0de9eaea",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"till - G2193 ἕως héōs: until (of time and place)\",\"l3\":\"NONE\",\"links\":{\"l1\":\"Whole line grants and quotes Matthew 1:25 as written, so it affirms the verse.\",\"l2\":\"The granted wording includes till/until; the dispute over what preceded the taking does not withdraw it.\",\"l3\":\"No other row; the judge quoted only the dispute clause, omitting the preceding grant in the same line.\"},\"l4\":\"NOT SHOWN: whole line grants Matthew 1:25 as written and disputes only what preceded taking, a different matter.\"}}",
+  "usage": {
+    "prompt_tokens": 5005,
+    "completion_tokens": 7793,
+    "cached_tokens": 2420,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002913,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:20:41.879Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og30_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "15372ad5ec214919",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: 'Abraham was an hundred years old, when his son Isaac was born unto him'; 'Isaac [was] threescore years old when she bare them'; 'an hundred threescore and fifteen years' — 100+60=160, less than 175, even with the other side's answer supposed\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Genesis 25:8: Then Abraham gave up the ghost, and died in a good old age, an old man, and full [of years]; and was gathered to his people.\",\"l2\":\"died — H4191 מוּת mûwth: to die (literally or figuratively); (be) dead (body, man, one), die\",\"l3\":\"Genesis 21:5: And Abraham was an hundred years old, when his son Isaac was born unto him. Genesis 25:26: And after that came his brother out, and his hand took hold on Esau's heel; and his name was called Jacob: and Isaac [was] threescore years old when she bare them. Genesis 25:7: And these [are] the days of the years of Abraham's life which he lived, an hundred threescore and fifteen years.\",\"links\":{\"l1\":\"Affirmed verse states Abraham died full of years but gives no age at the twins' birth.\",\"l2\":\"Died marks the end of that life; its numeric length is supplied by the rows.\",\"l3\":\"100 at Isaac's birth plus 60 at the twins' birth is 160, within the 175 years he lived.\"},\"l4\":\"SHOWN: 100+60=160 at birth, within 175-year life, so rows lead to fact without side's answer.\"}}",
+  "usage": {
+    "prompt_tokens": 10260,
+    "completion_tokens": 8233,
+    "cached_tokens": 2420,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003435,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:47:27.562Z"
+}

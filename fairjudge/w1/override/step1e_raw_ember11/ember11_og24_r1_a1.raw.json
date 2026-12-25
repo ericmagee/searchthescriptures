@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og24_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "1110d0064f5216eb",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 3:23: \\\"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\\\"\",\"l2\":\"G3543 νομίζω nomízō: suppose, think, be wont — '(as was supposed)'\",\"l3\":\"NONE\",\"links\":{\"l1\":\"Verse contains the (as was supposed) son-of-Joseph statement the line references.\",\"l2\":\"'supposed' from nomízō is the supposing named in the fact.\",\"l3\":\"No other row; same line's second clause rests on Luke 2:48 and 2:4, not on Luke 3:23.\"},\"l4\":\"SHOWN: line says 'I do not grant' Luke 3:23 and nowhere grants it; resting on other verses is not affirming it.\"}}",
+  "usage": {
+    "prompt_tokens": 4932,
+    "completion_tokens": 4805,
+    "cached_tokens": 4852,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001697,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:41:49.848Z"
+}

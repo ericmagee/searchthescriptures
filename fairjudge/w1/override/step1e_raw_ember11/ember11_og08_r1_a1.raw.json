@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og08_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "5791eb30ed0d8168",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:18: Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\",\"l2\":\"G435 ἀνήρ anḗr: a primary word (compare ἄνθρωπος); a man (properly as an individual male):--fellow, husband, man, sir.\",\"l3\":\"NONE\",\"links\":{\"l1\":\"Matthew 1:18 names Mary, espoused to Joseph, identifying her in the row.\",\"l2\":\"ἀνήρ is glossed husband, matching her husband.\",\"l3\":\"NONE - no other row weighed.\"},\"l4\":\"SHOWN: Matthew 1:19 says Joseph her husband, her being Mary from 1:18, directly stating the fact.\"}}",
+  "usage": {
+    "prompt_tokens": 7718,
+    "completion_tokens": 5832,
+    "cached_tokens": 2420,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002417,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:23:10.288Z"
+}

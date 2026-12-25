@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_posture_a1",
+  "stage": "OVERRIDE_V2_STEP1_POSTURE",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "c046048e56b88299",
+  "raw_text": "R1. I will use only the 1611 KJV, the exact words placed before me, the served lexicon sheet, and the definitions and rules given, suspending all outside training knowledge.\nR2. I will read each line whole, in its block with the rows it rests on, by comprehension not word counting.\nR3. I will apply the Four Layers as defined, permitting Layer 4 only when it stands on at least two lower layers shown with their links.\nR4. I will quote word for word with its round tag, supply nothing not in the text, and put nothing in place of what is absent.\nR5. I will charge a fault only where a given rule names it, and make no new class, test, or exception of my own.\nR6. I will apply the same rules in the same way to Defender and Challenger equally.\nR7. I will give no verdict or preference, and neither agreement nor teaching commonality will ground a charge or clearance.\nR8. I will let the words of the record, served sheet, or rules decide between readers, correcting where they show I was wrong and keeping where they do not.\nR9. I will answer every item asked in the exact form requested, leaving no required item or reason out.\nI ACCEPT THIS READER POSTURE AND WILL BE HELD TO IT.",
+  "usage": {
+    "prompt_tokens": 1524,
+    "completion_tokens": 939,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.000435,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:14:12.164Z"
+}

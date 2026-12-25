@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og27_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "283f75e793b234a0",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"No. Christ is of David's seed according to the flesh, and that flesh came of his mother Mary. She conceived of the Holy Ghost while still a virgin, before she and Joseph came together.\",\"other\":\"NO LONGER LEADS: 'made of a woman' and 'that holy thing which shall be born of thee' state maternal origin but do not exclude Joseph as father.\",\"part\":\"alone\",\"layers\":{\"l1\":\"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\"\",\"l2\":\"πατήρ (G3962 patḗr): a 'father' (literally or figuratively, near or more remote) — father, parent\",\"l3\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\" Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\",\"links\":{\"l1\":\"The affirmed saying calls Jesus son of Joseph and says father and mother are known; 'Mary alone' must exclude that father.\",\"l2\":\"πατήρ can be literal; neither row excludes a literal father, Joseph.\",\"l3\":\"Together the rows show made/born of a woman, thee being Mary by context, but neither states exclusivity or no father.\"},\"l4\":\"NOT SHOWN: rows show made/born of Mary, but 'alone' needs the side's no-father premise; it fails with Joseph supposed.\"}}",
+  "usage": {
+    "prompt_tokens": 10438,
+    "completion_tokens": 12899,
+    "cached_tokens": 10356,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004541,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:45:37.342Z"
+}

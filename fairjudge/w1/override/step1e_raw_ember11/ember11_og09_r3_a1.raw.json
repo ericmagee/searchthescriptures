@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og09_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "a394efb2e2f89262",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"Yes. According to the flesh Christ had a father, Joseph, of the house of David.\",\"other\":\"NO LONGER LEADS: \\\"thou shalt conceive in thy womb\\\" and \\\"And Mary arose in those days, and went into the hill country with haste\\\" name no Joseph and no knowing\",\"part\":\"Joseph knew Mary between the angel's word and her going to Elisabeth\",\"layers\":{\"l1\":\"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2\":\"G1097 γινώσκω ginṓskō: know, allow, be aware (of), feel, (have) know(-ledge), perceived, understand\",\"l3\":\"Luke 1:31: \\\"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\\\" Luke 1:39: \\\"And Mary arose in those days, and went into the hill country with haste, into a city of Juda;\\\"\",\"links\":{\"l1\":\"At that hour she knew not a man; no later knowing by Joseph is stated.\",\"l2\":\"Know is the act later inferred for Joseph; the gloss names no Joseph and no such act.\",\"l3\":\"Future conceive and arising in those days give a span only; neither row mentions Joseph knowing Mary.\"},\"l4\":\"NOT SHOWN: rows show future conception and soon going, but no row mentions Joseph knowing Mary in that span.\"}}",
+  "usage": {
+    "prompt_tokens": 8357,
+    "completion_tokens": 7354,
+    "cached_tokens": 8308,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002594,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:24:51.652Z"
+}

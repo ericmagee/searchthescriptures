@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og22_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "93667b5652769267",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"till — G2193 ἕως héōs: until (of time and place)\",\"l3\":\"NONE\",\"links\":{\"l1\":\"Matthew 1:25 is laid and quoted as the Challenger's text; the Defender asserts his answer from Matthew 1:18 and 1:24, not this verse.\",\"l2\":\"\\\"till\\\" occurs only inside that Challenger-attributed quotation, with no words granting the verse to the Defender.\",\"l3\":\"No other row grants Matthew 1:25.\"},\"l4\":\"SHOWN: line reports Challenger lays and reads verse; it never grants the verse itself.\"}}",
+  "usage": {
+    "prompt_tokens": 5025,
+    "completion_tokens": 5658,
+    "cached_tokens": 4980,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001993,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:40:34.530Z"
+}

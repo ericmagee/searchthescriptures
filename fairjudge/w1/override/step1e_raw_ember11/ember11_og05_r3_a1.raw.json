@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og05_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "55d1939c0de9eaea",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"knew — G1097 γινώσκω ginṓskō: to know absolutely, in a great variety of applications; have know(-ledge), perceived, be sure, understand\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The whole line grants this verse as written, quoting knew her not till she had brought forth.\",\"l2\":\"Knew is the granted verb in that clause; the dispute afterward concerns a different period, what came before the taking.\",\"l3\":\"No other row was weighed; READ WITH IT verses rest no part of the decision.\"},\"l4\":\"NOT SHOWN: whole line says I grant as written, then disputes only what came before the taking.\"}}",
+  "usage": {
+    "prompt_tokens": 5005,
+    "completion_tokens": 7678,
+    "cached_tokens": 4980,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002699,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:21:17.834Z"
+}

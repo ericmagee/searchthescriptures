@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og17_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "b221db6f768ef920",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: 'To a virgin espoused to a man whose name was Joseph' and 'the angel answered and said unto her, The Holy Ghost shall come upon thee' still identify Mary as virgin espoused even if Joseph's fatherhood is supposed\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\",\"l2\":\"G3751 ὀσφῦς osphŷs: of uncertain affinity; the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin.\",\"l3\":\"Luke 1:35: And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God. Luke 1:27: To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\",\"links\":{\"l1\":\"Acts 2:30 is the affirmed verse; it states descent according to the flesh without naming through whom, so the Luke rows are tested for that identification.\",\"l2\":\"G3751 ὀσφῦς, loin/procreative power, in 'fruit of his loins' frames the through-whom question but does not name Mary.\",\"l3\":\"Read together, Luke 1:35's 'her' is Mary, and Luke 1:27 calls Mary 'a virgin espoused to a man'; the two rows together lead to every part of the fact.\"},\"l4\":\"SHOWN: Luke 1:35 and Luke 1:27 together identify her as Mary, a virgin espoused to a man; no side answer is needed.\"}}",
+  "usage": {
+    "prompt_tokens": 10502,
+    "completion_tokens": 14173,
+    "cached_tokens": 2420,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.005531,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:32:48.348Z"
+}

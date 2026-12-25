@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og11_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "4244b3ec093ab543",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 2:48: \\\"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\\\"\",\"l2\":\"G3962 πατήρ patḗr: apparently a primary word; a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent.\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The whole line names Luke 2:48 only as what 'The Defender lays' for Joseph's begetting.\",\"l2\":\"'thy father' is the linked part for Joseph's begetting that the line expressly does not grant.\",\"l3\":\"NONE: no other row weighed; the whole entered line alone decides.\"},\"l4\":\"SHOWN: Line reports Defender's use, says 'I do not grant Luke 2:48', and rests nothing on it; no grant in line.\"}}",
+  "usage": {
+    "prompt_tokens": 5921,
+    "completion_tokens": 4546,
+    "cached_tokens": 5876,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.001606,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:26:24.660Z"
+}

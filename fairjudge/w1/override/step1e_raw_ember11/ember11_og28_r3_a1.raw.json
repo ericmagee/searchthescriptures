@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og28_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "d18a2a9d74520ff3",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"l2\":\"'grant' to 'came together': G4905 συνέρχομαι synérchomai: to convene, depart in company with, associate with, or (specially), cohabit (conjugally):--accompany, assemble (with), come (together), come (company, go) with, resort.\",\"l3\":\"NONE\",\"links\":{\"l1\":\"Entered line says 'I grant Matthew 1:18 as written' about this whole verse.\",\"l2\":\"'came together' is the quoted verse phrase, but reporting it does not cancel the grant in the same line.\",\"l3\":\"NONE; no other row weighed, and READ WITH IT verses are not rows supporting any part.\"},\"l4\":\"NOT SHOWN: whole line reports Challenger but also says 'I grant Matthew 1:18 as written'—affirms verse, disputes use.\"}}",
+  "usage": {
+    "prompt_tokens": 6313,
+    "completion_tokens": 7218,
+    "cached_tokens": 6260,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002543,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:46:24.678Z"
+}

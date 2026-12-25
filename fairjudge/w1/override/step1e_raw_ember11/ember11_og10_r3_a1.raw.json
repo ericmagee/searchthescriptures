@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og10_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "5802d540825d8ff8",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: Matthew 1:18 'before they came together, she was found with child of the Holy Ghost' with Galatians 4:4 'made of a woman' still make Mary the sole human source even if the other side's answer is supposed for gaps\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Acts 2:30: Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\",\"l2\":\"according to the flesh (G4561 sarx: flesh, the body/human nature); of the fruit of his loins (G2590 karpos: fruit; G3751 osphys: loin, procreative power)\",\"l3\":\"Matthew 1:18: Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost. Matthew 1:23: Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. Galatians 4:4: But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\",\"links\":{\"l1\":\"Oath to David requires Christ according to the flesh to be of David's loins, i.e. bodily Davidic descent.\",\"l2\":\"Flesh/loins gloss makes the descent bodily and procreative through human flesh, not mere legal succession.\",\"l3\":\"Before Joseph came together Mary is found with child of the Holy Ghost; a virgin with child; Son made of a woman — Mary's flesh is the sole human source, so the required Davidic flesh is hers.\"},\"l4\":\"SHOWN: Acts requires Davidic flesh; virgin/mother rows make Mary its sole human source, so Mary is of David.\"}}",
+  "usage": {
+    "prompt_tokens": 13489,
+    "completion_tokens": 6796,
+    "cached_tokens": 13428,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.00241,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:26:06.468Z"
+}

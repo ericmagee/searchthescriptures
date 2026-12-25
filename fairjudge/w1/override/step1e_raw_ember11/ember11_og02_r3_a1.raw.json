@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og02_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "e1cd3e65eb9da7cb",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"words stating that Joseph had known Mary before he took her\",\"other\":\"NOT ASKED\",\"part\":\"Joseph knew Mary before he took her\",\"layers\":{\"l1\":\"Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\",\"l2\":\"G1135 γυνή gynḗ: a woman; specially, a wife:--wife, woman.\",\"l3\":\"NONE\",\"links\":{\"l1\":\"The verse places 'Mary thy wife' inside the future command 'fear not to take unto thee,' but states no prior knowing by Joseph.\",\"l2\":\"The noun for wife/woman carries no sense of Joseph having known Mary before the taking.\",\"l3\":\"No other row was laid under ROW, and the context verses do not supply the fact.\"},\"l4\":\"NOT SHOWN: 'thy wife' in a future take command does not state Joseph had known Mary before taking her.\"}}",
+  "usage": {
+    "prompt_tokens": 7242,
+    "completion_tokens": 15679,
+    "cached_tokens": 7156,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.005508,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:17:43.192Z"
+}

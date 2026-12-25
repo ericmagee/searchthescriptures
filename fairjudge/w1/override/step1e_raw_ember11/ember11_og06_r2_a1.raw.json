@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og06_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "10edf9e20ccfd4d6",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: \\\"To a virgin espoused to a man whose name was Joseph\\\"; \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"G1097 γινώσκω ginṓskō: to \\\"know\\\" (absolutely) in a great variety of applications and with many implications\",\"l3\":\"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\" Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"links\":{\"l1\":\"Matthew 1:25 is affirmed; the fact rests on the laid rows, not on this verse alone.\",\"l2\":\"'knew' in Matthew 1:25 is the same know-word Mary uses in Luke 1:34, 'I know not a man.'\",\"l3\":\"Luke 1:27 states Mary espoused to Joseph; Luke 1:34 states Mary said she knows not a man; together both parts are shown.\"},\"l4\":\"SHOWN: Luke 1:27 states espoused to Joseph; Luke 1:34 states Mary's own 'I know not a man'; both parts shown.\"}}",
+  "usage": {
+    "prompt_tokens": 8140,
+    "completion_tokens": 6173,
+    "cached_tokens": 8052,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002183,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:21:51.043Z"
+}

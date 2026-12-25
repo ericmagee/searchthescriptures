@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og16_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "73d736269e63c924",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: \\\"Is not this Jesus, the son of Joseph, whose father and mother we know?\\\" and \\\"(because he was of the house and lineage of David:)\\\"\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"l2\":\"G2501 Ἰωσήφ Iōsḗph: of Hebrew origin (יוֹסֵף); Joseph, the name of seven Israelites:--Joseph.\",\"l3\":\"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\" Luke 2:4: \\\"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\\\"\",\"links\":{\"l1\":\"Names Joseph espoused to Mary, the Joseph identified in the rows.\",\"l2\":\"Joseph links the father named in John 6:42 to the Joseph in Luke 2:4.\",\"l3\":\"John gives people calling Joseph father; Luke gives Joseph of David's house and lineage.\"},\"l4\":\"SHOWN: John calls Joseph father known; Luke gives Joseph David's house; together all parts stand.\"}}",
+  "usage": {
+    "prompt_tokens": 11019,
+    "completion_tokens": 8867,
+    "cached_tokens": 10996,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003127,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:31:39.882Z"
+}

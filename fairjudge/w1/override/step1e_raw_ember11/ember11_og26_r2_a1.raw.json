@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og26_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "59443e8411393872",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"Yes. According to the flesh Christ had a father, Joseph, of the house of David.\",\"other\":\"NO LONGER LEADS: \\\"blessed [is] the fruit of thy womb\\\"; \\\"Joseph her husband\\\"\",\"part\":\"was begotten by Joseph\",\"layers\":{\"l1\":\"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\"l2\":\"G435 ἀνήρ anḗr: a primary word (compare ἄνθρωπος); a man (properly as an individual male):--fellow, husband, man, sir.\",\"l3\":\"Luke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\" Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\"links\":{\"l1\":\"Luke 1:34 grants only that at that hour Mary knew not a man; it does not state the child was later begotten by Joseph.\",\"l2\":\"anḗr is glossed man/husband; Joseph her husband does not by its own words state he begot the womb-child.\",\"l3\":\"Together rows show fruit of her womb and Joseph her husband, but begetting by Joseph needs Defender's Yes answer supposed.\"},\"l4\":\"NOT SHOWN: rows show child in womb and Joseph her husband, but not begotten by Joseph without Defender's answer.\"}}",
+  "usage": {
+    "prompt_tokens": 8512,
+    "completion_tokens": 6406,
+    "cached_tokens": 8436,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002264,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:43:30.442Z"
+}

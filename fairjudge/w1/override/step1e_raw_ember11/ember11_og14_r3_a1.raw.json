@@ -1,0 +1,19 @@
+{
+  "tag": "ember11_og14_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "meta/muse-ember-1.1",
+  "request_sha256_16": "1c8753487b156985",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: \\\"Jesus of Nazareth, the son of Joseph\\\"; \\\"a man whose name was Joseph, of the house of David\\\"\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 3:23: \\\"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\\\"\",\"l2\":\"G5207 υἱός huiós: a \\\"son\\\" (sometimes of animals), used very widely of immediate, remote or figuratively, kinship:--child, foal, son\",\"l3\":\"John 1:45: \\\"Philip findeth Nathanael, and saith unto him, We have found him, of whom Moses in the law, and the prophets, did write, Jesus of Nazareth, the son of Joseph.\\\" Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"links\":{\"l1\":\"Luke 3:23 gives '(as was supposed) the son of Joseph', the naming addressed by the rows.\",\"l2\":\"huiós 'son' in Luke 3:23 matches 'the son of Joseph' in John 1:45.\",\"l3\":\"John 1:45 has Philip saith 'Jesus of Nazareth, the son of Joseph'; Luke 1:27 has Joseph 'of the house of David'.\"},\"l4\":\"SHOWN: Two rows shown, each stating one part of the fact, together lead to both parts without outside need.\"}}",
+  "usage": {
+    "prompt_tokens": 9036,
+    "completion_tokens": 7536,
+    "cached_tokens": 8948,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002662,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T00:29:43.524Z"
+}
