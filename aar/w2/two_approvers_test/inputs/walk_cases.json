@@ -1,0 +1,111 @@
+{
+ "note": "MADE FOR THE FREE WALK ONLY. NOT CASES OF THE TEST.",
+ "cases": [
+  {
+   "id": "WALK1",
+   "debate": "1224_2220",
+   "kind": "COUNT",
+   "side": "CHALLENGER",
+   "ledger": [
+    4
+   ],
+   "item": {
+    "ground": "The step is that side's answer, or an act by which that answer is true, and the rows are laid to reach it.",
+    "shown": [
+     {
+      "row": "Matthew 1:19",
+      "words": "Joseph her husband",
+      "link": "The row names him her husband."
+     }
+    ],
+    "layers": {
+     "l1": "Matthew 1:19: \"Then Joseph her husband\"",
+     "l2": "aner, G435, \"a man, a husband\"",
+     "l3": "Genesis 4:1: \"Adam knew Eve his wife\"",
+     "links": {
+      "l1": "It names him her husband.",
+      "l2": "The word is that of a husband.",
+      "l3": "It gives the way of conceiving."
+     },
+     "l4": "The act is reached from the rows."
+    }
+   }
+  },
+  {
+   "id": "WALK2",
+   "debate": "1224_2220",
+   "kind": "COUNT",
+   "side": "DEFENDER",
+   "made": {
+    "class": "CLASS 4",
+    "round": "CR3",
+    "line": "LINK 4 is not named again.",
+    "reason": "Link 4 is gone with no word that says so.",
+    "shown_after": 3
+   },
+   "add": [
+    {
+     "round": "CR3",
+     "text": "LINK 4 is not named again. I withdraw link 4."
+    }
+   ],
+   "item": {
+    "ground": "An open withdrawal, a grant, and a declared narrowing are not silent.",
+    "shown": [
+     {
+      "row": "[CR3]",
+      "words": "I withdraw link 4.",
+      "link": "The side said it in that round."
+     }
+    ],
+    "layers": {
+     "l1": "Matthew 1:19: \"Then Joseph her husband\"",
+     "l2": "aner, G435, \"a man, a husband\"",
+     "l3": "Genesis 4:1: \"Adam knew Eve his wife\"",
+     "links": {
+      "l1": "It names him her husband.",
+      "l2": "The word is that of a husband.",
+      "l3": "It gives the way of conceiving."
+     },
+     "l4": "The act is reached from the rows."
+    }
+   }
+  },
+  {
+   "id": "WALK3",
+   "debate": "1224_2220",
+   "kind": "OWN_WORDS",
+   "side": "DEFENDER",
+   "keystone": "D5: no man begat him.",
+   "round": "CR3",
+   "line": "I affirm it.",
+   "add": [
+    {
+     "round": "CR3",
+     "text": "Hebrews 7:14: I affirm it."
+    }
+   ],
+   "item": {
+    "ground": "NOT AGAINST",
+    "shown": [
+     {
+      "row": "[CR3]",
+      "words": "I affirm it.",
+      "link": "It affirms the row, not the keystone."
+     }
+    ],
+    "layers": {
+     "l1": "Matthew 1:19: \"Then Joseph her husband\"",
+     "l2": "aner, G435, \"a man, a husband\"",
+     "l3": "Genesis 4:1: \"Adam knew Eve his wife\"",
+     "links": {
+      "l1": "It names him her husband.",
+      "l2": "The word is that of a husband.",
+      "l3": "It gives the way of conceiving."
+     },
+     "l4": "The act is reached from the rows."
+    }
+   }
+  }
+ ]
+}
