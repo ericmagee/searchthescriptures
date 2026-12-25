@@ -94,12 +94,12 @@ const SIGNED_EDITS: ReadonlyArray<readonly [string, string]> = [
 
 /**
  * The places where a seat's OWN decision is asked: the book's sentence on the steps stands directly before its
- * sentence on Layer 4 (W1, Wall 18439 B 1). A text that tests a debater's link is not here (Wall 18439 C).
+ * sentence on Layer 4 (W1, Wall 18439 B 1). A text that tests a debater's link is not here (Wall 18439 C), nor the
+ * four-layer law at the head of a request, which does not say whose layers it speaks of (W4, Wall 18448 B).
  */
 const STEP_BEFORE_LAYER4: ReadonlyArray<string> = [
   '`l4`, your decision. ',
   '`l4`, your answer. ',
-  'separate multiple verses with ;). [L4] Inference: ',
   '| [L4] Inference: ',
   '(6 verses MAX); [L4] Inference: ',
   'without importing any unstated scope or reading: "',

@@ -30,8 +30,6 @@ test('BS-1: a seat\'s own decision reads the book\'s sentence on the steps direc
     'Each lower layer is a step, and no layer can be skipped or omitted: there is no Layer 2 without Layer 1, no Layer 3 without Layers 1 and 2, and no Layer 4 without all three.',
   );
   const own: Array<[string, string]> = [
-    ['enforcers', ENFORCER_FOUR_LAYER_CORE],
-    ['judges', JUDGE_FOUR_LAYER_CORE],
     ['send-back', buildLayersSendBackPrompt(['D1'])],
     ['l4', `\`l4\`, your decision. ${RULE} L4 field length`],
     ['answer', `\`l4\`, your answer. ${RULE} L4 field length`],
@@ -57,6 +55,8 @@ test('BS-2: no text that tests a debater\'s link, premise or press changes its t
     `an [L4] floats only when it fails this rule: "${RULE}" That one test applies`,
   ]) assert.equal(fourLayersWords(text), text);
   assert.equal(steps(fourLayersWords(PANEL_POSTURE_PROMPT)), 0);
+  assert.equal(steps(fourLayersWords(ENFORCER_FOUR_LAYER_CORE)), 0, 'the law at the head of a request names no side');
+  assert.equal(steps(fourLayersWords(JUDGE_FOUR_LAYER_CORE)), 0);
   assert.equal(steps(fourLayersWords(`You are the assumption enforcer. A premise below | [L4] Inference: ${RULE}`)), 0);
   assert.equal(steps(fourLayersWords(`TASK 2, PRESS-CHECK. Each press | [L4] Inference: ${RULE}`)), 0);
 
@@ -72,7 +72,7 @@ test('BS-2: no text that tests a debater\'s link, premise or press changes its t
       assert.equal(line(sys)[0].includes('or NOT LAID'), layersRule === 'true');
       const after = fourLayersWords(sys);
       assert.deepEqual(line(after), line(sys), `the test of a debater's link, layers rule ${layersRule}`);
-      assert.ok(steps(after) >= 1, 'its own decisions read the steps');
+      assert.equal(steps(after), layersRule === 'true' ? 1 : 0, 'beside its own `l4` only');
       assert.equal(fourLayersWords(after), after);
     } finally {
       prev === undefined ? delete process.env.READERS_ENFORCERS_LAYERS_RULE_ENABLED : (process.env.READERS_ENFORCERS_LAYERS_RULE_ENABLED = prev);
