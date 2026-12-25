@@ -54,16 +54,26 @@ export async function fourLayersMessages(messages: Msg[], db: OrchestratorTransp
     }
     return refs;
   });
-  const wanted = byMessage.flatMap(r => r || []).filter(r => !verseIsKnown(r.key));
+  await learnWords(byMessage.flatMap(r => r || []), byMessage.map((refs, i) => (refs ? messages[i].content : '')).join('\n'), db);
+  const wordsGiven = new Set<string>();
+  return out.map((m, i) => {
+    const refs = byMessage[i];
+    const sheet = refs ? servedSheet(refs.map(r => r.label), messages[i].content, wordsGiven) : '';
+    return sheet ? { ...m, content: `${m.content}\n\n${sheet}` } : m;
+  });
+}
+
+type KeyedRef = VerseRef & { key: string };
+
+/** Reads the Hebrew and Greek words of the verses and of the numbers a text names, each once in a process. */
+async function learnWords(refs: KeyedRef[], text: string, db: OrchestratorTransports['db']): Promise<void> {
+  const wanted = refs.filter(r => !verseIsKnown(r.key));
   if (wanted.length > 0 && db?.readOriginalWords) {
     const rows = await db.readOriginalWords(wanted.map(({ book, chapter, verse }) => ({ book, chapter, verse })));
     rememberVerseWords(wanted.map(r => r.key.toLowerCase()), rows);
   }
   const numbers = new Set<string>();
-  byMessage.forEach((refs, i) => {
-    if (!refs) return;
-    for (const n of [...refs.flatMap(r => numbersOfVerse(r.key)), ...numbersNamed(messages[i].content)]) if (!wordIsKnown(n)) numbers.add(n);
-  });
+  for (const n of [...refs.flatMap(r => numbersOfVerse(r.key)), ...numbersNamed(text)]) if (!wordIsKnown(n)) numbers.add(n);
   if (numbers.size > 0) {
     const list = [...numbers];
     const [lx, rend] = await Promise.all([
@@ -77,12 +87,17 @@ export async function fourLayersMessages(messages: Msg[], db: OrchestratorTransp
     ]);
     rememberWords(lx, rend);
   }
-  const wordsGiven = new Set<string>();
-  return out.map((m, i) => {
-    const refs = byMessage[i];
-    const sheet = refs ? servedSheet(refs.map(r => r.label), messages[i].content, wordsGiven) : '';
-    return sheet ? { ...m, content: `${m.content}\n\n${sheet}` } : m;
-  });
+}
+
+/** Before the layers of a side are read: the words of its verses, where an [L2] of it gives a word without its number. */
+export async function learnWordsOfRounds(texts: string[], db: OrchestratorTransports['db']): Promise<void> {
+  const text = texts.join('\n');
+  if (![...text.matchAll(/\[L2\]([^[]*)/g)].some(m => numbersNamed(m[1]).length === 0)) return;
+  try {
+    await learnWords(extractAllCanonicalKjvRefs(expandVerseRangesInText(text)), text, db);
+  } catch (err) {
+    console.warn(`[debate-engine-ts] WORDS OF THE ROUND NOT READ: ${err instanceof Error ? err.message : String(err)}`);
+  }
 }
 
 const wrapped = new WeakMap<object, OrchestratorTransports>();

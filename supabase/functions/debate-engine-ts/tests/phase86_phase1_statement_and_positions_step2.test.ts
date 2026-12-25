@@ -66,6 +66,9 @@ import type {
   OrchestratorTransports,
 } from '../orchestrator/types.ts';
 
+// The rounds of this file lay no layers under their tags, so its sheets cannot answer for data integrity: phase152 does.
+process.env.LAYERS_DATA_INTEGRITY_ENABLED = 'false';
+
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..', '..');
 
 function loadStoredCheckpoint(
@@ -182,19 +185,6 @@ function buildValidStatementForCheckpoint(cp: DebateCheckpoint, variant = 0): Ju
   ];
 }
 
-/** Two layers of the side's own words, as a judge names them since data integrity is asked for. */
-const restsOn = (l1: string, l3: string) => [
-  { tag: 'L1', words: l1, leads_to: 'These words lead to the claim of the link.' },
-  { tag: 'L3', words: l3, leads_to: 'These words bear the same claim out.' },
-];
-
-/** The claim of a link in two halves, for its two layers. */
-const halves = (claim: string): ReturnType<typeof restsOn> => {
-  const words = claim.replace(/["\u201c\u201d]/g, '').split(/\s+/);
-  const mid = Math.ceil(words.length / 2);
-  return restsOn(words.slice(0, mid).join(' '), words.slice(mid).join(' '));
-};
-
 function buildCleanLedgerPayload(cp: DebateCheckpoint, statement?: JudgeStatementEntry[]): Record<string, unknown> {
   const cl = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
   const base: Record<string, unknown> = {
@@ -203,14 +193,12 @@ function buildCleanLedgerPayload(cp: DebateCheckpoint, statement?: JudgeStatemen
         id: l.id,
         side: 'DEFENDER',
         status: 'STANDS',
-        rests_on: halves(l.claim),
         ...(l.is_keystone ? { reason: 'Evaluated all laid lines and charges on the page.' } : {}),
       })),
       ...cl.challenger_links.map(l => ({
         id: l.id,
         side: 'CHALLENGER',
         status: 'STANDS',
-        rests_on: halves(l.claim),
         ...(l.is_keystone ? { reason: 'Evaluated all laid lines and charges on the page.' } : {}),
       })),
     ],
@@ -2210,15 +2198,8 @@ test('P86-12: #5249 DEFECT-PART2-1 (reserve-seated sign-off) and DEFECT-PART2-2 
     .map(c => `CHARGE ${c.num}`);
   assert.ok(reqCharges.length >= 1, 'ts76 must have at least 1 Part A CHARGE for sign-off tests');
 
-  // The stored sheets are older than `rests_on`: each kept link is given it from its own claim.
-  const lists = ts76.canonical_checklist || extractCanonicalChecklist(ts76.rounds);
-  const claims = new Map([...lists.defender_links, ...lists.challenger_links].map(l => [l.id, l.claim]));
   const panel3 = (ts76.panel_judgments || []).slice(0, 3).map(j => ({
     ...j,
-    verdict_ledger: j.verdict_ledger && {
-      ...j.verdict_ledger,
-      links: j.verdict_ledger.links.map(l => (claims.has(l.id) && l.status !== 'CONCEDED' ? { ...l, rests_on: halves(claims.get(l.id)!) } : l)),
-    },
     removed: false,
     step2_pending_defects: [],
     statement_retry_used: true,

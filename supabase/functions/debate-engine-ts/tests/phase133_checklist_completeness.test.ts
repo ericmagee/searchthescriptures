@@ -14,6 +14,9 @@ import { stagePanelJudging } from '../orchestrator/stages_panel.ts';
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import type { DebateCheckpoint, LlmCallResponse, OrchestratorTransports } from '../orchestrator/types.ts';
 
+// The rounds of this file lay no layers under their tags, so its sheets cannot answer for data integrity: phase152 does.
+process.env.LAYERS_DATA_INTEGRITY_ENABLED = 'false';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ENGINE_ROOT = path.resolve(__dirname, '..');
@@ -24,12 +27,6 @@ const VALID_LAYERS: FourLayers = {
   l3: 'Romans 1:3 "made of the seed of David according to the flesh;"',
   l4: 'Both rows place the flesh seed in David\'s loins.',
 };
-
-/** Two layers of the side's own words, as a judge names them since data integrity is asked for. */
-const restsOn = (l1: string, l3: string) => [
-  { tag: 'L1', words: l1, leads_to: 'These words lead to the claim of the link.' },
-  { tag: 'L3', words: l3, leads_to: 'These words bear the same claim out.' },
-];
 
 function makeSmallChecklist(): CanonicalChecklist {
   return {
@@ -90,8 +87,8 @@ test('CC-2 (WALL-18049 #4C / WALL-18053 #3C): Incomplete ledger with dashboard O
   const incompleteReply = JSON.stringify({
     limitation: 'This is an incomplete atomic ledger.',
     links: [
-      { id: 'D1', side: 'DEFENDER', status: 'STANDS', is_keystone: false, rests_on: restsOn('Seed of David', 'according to the flesh'), layers: VALID_LAYERS },
-      { id: 'D2', side: 'DEFENDER', status: 'STANDS', is_keystone: true, rests_on: restsOn('Joseph', 'Davidic father'), layers: VALID_LAYERS },
+      { id: 'D1', side: 'DEFENDER', status: 'STANDS', is_keystone: false, layers: VALID_LAYERS },
+      { id: 'D2', side: 'DEFENDER', status: 'STANDS', is_keystone: true, layers: VALID_LAYERS },
     ],
     answer_checks: [
       { id: 'V1', side: 'DEFENDER', verse: 'Matthew 1:25', grade: 'MEETS', layers: VALID_LAYERS },
@@ -103,10 +100,10 @@ test('CC-2 (WALL-18049 #4C / WALL-18053 #3C): Incomplete ledger with dashboard O
 
   const completeReply = JSON.stringify({
     links: [
-      { id: 'D1', side: 'DEFENDER', status: 'STANDS', is_keystone: false, rests_on: restsOn('Seed of David', 'according to the flesh'), layers: VALID_LAYERS },
-      { id: 'D2', side: 'DEFENDER', status: 'STANDS', is_keystone: true, rests_on: restsOn('Joseph', 'Davidic father'), layers: VALID_LAYERS },
-      { id: 'C1', side: 'CHALLENGER', status: 'STANDS', is_keystone: false, rests_on: restsOn('Conceived', 'of the Holy Ghost'), layers: VALID_LAYERS },
-      { id: 'CK', side: 'CHALLENGER', status: 'STANDS', is_keystone: true, rests_on: restsOn('no human', 'biological father'), layers: VALID_LAYERS },
+      { id: 'D1', side: 'DEFENDER', status: 'STANDS', is_keystone: false, layers: VALID_LAYERS },
+      { id: 'D2', side: 'DEFENDER', status: 'STANDS', is_keystone: true, layers: VALID_LAYERS },
+      { id: 'C1', side: 'CHALLENGER', status: 'STANDS', is_keystone: false, layers: VALID_LAYERS },
+      { id: 'CK', side: 'CHALLENGER', status: 'STANDS', is_keystone: true, layers: VALID_LAYERS },
     ],
     answer_checks: [
       { id: 'V1', side: 'DEFENDER', verse: 'Matthew 1:25', grade: 'MEETS', layers: VALID_LAYERS },

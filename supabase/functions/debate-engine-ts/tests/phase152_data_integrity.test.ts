@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { INTEGRITY_GROUND_A, RESTS_ON_SPEC, blocksOfLink, integrityWords, wordsStandIn } from '../core/data_integrity.ts';
+import { GIVEN_AND_SUPPORT, INTEGRITY_GROUND_A, INTEGRITY_ROWS, NO_L2_FOR_APOCRYPHA, RESTS_ON_SPEC, blocksOfLink, integrityWords, standsUnder, wordStandsIn } from '../core/data_integrity.ts';
 import { LAYERS_STRUCTURE_RULE } from '../core/original_words.ts';
 import { buildPressedWitnessLedger } from '../core/panel_artifacts.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
@@ -21,7 +21,14 @@ import {
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import { stageSingleRound } from '../orchestrator/stages_rounds.ts';
 import { withFourLayers } from '../orchestrator/four_layers_request.ts';
-import { buildWaveBjLedgerRules1To4Lines } from '../prompts/panel_prompts.ts';
+import {
+  buildCentralEnforcerMessages,
+  buildPhase2A1RuleText,
+  buildPhase2JudgeCall1Messages,
+  buildWaveBjLedgerRules1To4Lines,
+} from '../prompts/panel_prompts.ts';
+import { PHASE2_P6_AUDIT_PROMPT } from '../core/bad_testimony_dashboard.ts';
+import { applyReadersLayersRule, applyReadersLayersRuleToSystemMessage } from '../core/readers_layers_rule.ts';
 
 const BUILD = 'LAYERS_DATA_INTEGRITY_ENABLED';
 const LAYERS = 'FOUR_LAYERS_REQUIRED_ENABLED';
@@ -76,8 +83,8 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
       assert.equal(faults({ status: 'STANDS', rests_on: [rests[0]] }).length, 1);
       assert.equal(faults({ status: 'NARROWED_SPARED', reason: 'x', rests_on: [rests[0], { ...rests[0], words: L3 }] }).length, 1);
       const same = faults({ status: 'STANDS', rests_on: [rests[0], { ...rests[0], tag: 'L3' }] });
-      assert.equal(same.length, 1);
-      assert.match(same[0].reason, /the same words for every layer/);
+      assert.ok(same.some(d => /the same words for every layer/.test(d.reason)));
+      assert.ok(same.some(d => /under no \[L3\]/.test(d.reason)));
     }));
 
   test(`DI-2 ${side}: words of the other side, words of another link and invented words go back`, () =>
@@ -113,7 +120,7 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
       const unfooted = (reason: string) => faults({ status: 'UNFOOTED_L4', reason });
       assert.deepEqual(unfooted('INTEGRITY fails: "that which is born of the Spirit is spirit" speaks of the new birth.'), []);
       assert.equal(unfooted('INTEGRITY fails: the rows do not bear on it.').length, 1);
-      assert.deepEqual(unfooted('The step is circular: "the child is of the Spirit" takes the answer as given.'), []);
+      assert.deepEqual(unfooted(`The step is circular: "${L1.split('"')[1]}" takes the answer as given.`), []);
       assert.equal(unfooted('No verse states it.').length, 1);
     }));
 
@@ -162,12 +169,15 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
   });
 }
 
-test('DI-10: a word is known by its number or by its letters without accents', () => {
-  assert.ok(wordsStandIn('L2', 'gennaō', 'the word gennao is used'));
-  assert.ok(wordsStandIn('L2', 'G1080', 'gennao (G1080)'));
-  assert.ok(!wordsStandIn('L1', 'G1080', 'gennao (G1081)'));
-  assert.ok(wordsStandIn('L1', '"found with child ... of the Holy Ghost"', 'she was found with child of the Holy Ghost.'));
-  assert.ok(!wordsStandIn('L1', '"found with child ... of Joseph"', 'she was found with child of the Holy Ghost.'));
+test('DI-10: a word is known by its number or by its letters without accents, a quotation by three words or more', () => {
+  assert.ok(wordStandsIn('gennaō', 'the word gennao is used'));
+  assert.ok(wordStandsIn('G1080', 'gennao (G1080)'));
+  assert.ok(!wordStandsIn('G1080', 'gennao (G1081)'));
+  const block = [{ text: '[L1] Matthew 1:18 "she was found with child of the Holy Ghost."' }];
+  assert.ok(standsUnder('L1', '"found with child ... of the Holy Ghost"', block));
+  assert.ok(!standsUnder('L1', '"found with child ... of Joseph"', block));
+  assert.ok(!standsUnder('L1', '"with child"', block));
+  assert.ok(!standsUnder('L3', '"found with child of the Holy Ghost"', block));
 });
 
 test('DI-11: the judges are asked for the field before the grade, and the ground is the one of the words', () =>
@@ -213,12 +223,9 @@ test('DI-15: CK is asked for its layers like any link, goes back once and keeps 
   }));
 
 test('DI-12: every row of the table finds its text in the prompts', () => {
-  const read = (f: string) => fs.readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\\(["'])/g, '$1');
-  const prompts = ['../prompts/intake_prompts.ts', '../prompts/panel_prompts.ts', '../core/bad_testimony_dashboard.ts', '../orchestrator/stages_panel.ts', '../orchestrator/stages_rounds.ts', '../orchestrator/stages_persist.ts'].map(read).join('\n');
-  const table = read('../core/data_integrity.ts').split('const DEBATERS_WORDS')[1].split('export function integrityWords')[0];
-  const rows = [...table.matchAll(/^  \[\n    (["'])(.*)\1,\n    (["'])(.*)\3,\n  \],/gm)].map(m => m[2].replace(/\\n/g, '\n'));
-  assert.equal(rows.length, 36);
-  for (const out of rows) assert.ok(prompts.includes(out), out);
+  const read = (f: string) => fs.readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\\(["'`])/g, '$1').replace(/\\n/g, '\n');
+  const prompts = ['../prompts/intake_prompts.ts', '../prompts/panel_prompts.ts', '../core/bad_testimony_dashboard.ts', '../orchestrator/stages_panel.ts', '../orchestrator/stages_rounds.ts', '../orchestrator/stages_persist.ts', '../core/readers_layers_rule.ts'].map(read).join('\n');
+  for (const [from] of INTEGRITY_ROWS) assert.ok(prompts.includes(from), from);
 });
 
 test('DI-13: the words go to the debaters and to the judges, and not to the keystone questions', () =>
@@ -264,4 +271,97 @@ test('DI-14: the first round of each side is served the Hebrew and Greek of its 
     await on(async () => assert.match(await first(key), /G1080/, key));
     await on(async () => assert.doesNotMatch(await first(key), /G1080/, key), {});
   }
+});
+
+for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
+  const { id, head, own } = SIDES[side];
+  const link = { id, side, num: 2, claim: 'The child is of the Spirit.', is_keystone: false };
+  const list: CanonicalChecklist = { defender_links: side === 'DEFENDER' ? [link] : [], challenger_links: side === 'CHALLENGER' ? [link] : [], pressed_verses: [], collisions: [] };
+  const read = (body: string, entry: Record<string, unknown>) => {
+    const ledger = parseJudgeLedgerJson(JSON.stringify({ links: [{ id, side, ...entry }], answer_checks: [], collisions: [] }), list)!;
+    const found = validateJudgeLedger(ledger, { [own]: `${head}\n\n${body}\n` }, undefined, list).defects.filter(d => isWeighFirstFormDefect(d));
+    assert.equal(ledger.links[0].status, entry.status, 'the grade stays');
+    return found.map(d => d.reason);
+  };
+  const ALL = `[L1] ${L1}\n[L2] ${L2}\n[L3] ${L3}\n[L4] The child is of the Spirit, not of a man.`;
+  const good = [{ tag: 'L1', words: L1, leads_to: 'It names the Spirit.' }, { tag: 'L3', words: L3, leads_to: 'Spirit is born of Spirit.' }];
+  const stands = (body: string, rests_on: unknown = good) => read(body, { status: 'STANDS', rests_on });
+
+  test(`DI-17 ${side}: words count only under the tag they are given for, and three words make a quotation`, () =>
+    on(() => {
+      assert.deepEqual(stands(ALL), []);
+      const l2 = { tag: 'L2', words: 'gennao', leads_to: 'So.' };
+      assert.deepEqual(stands(ALL, [good[0], l2]), []);
+      const wrong = (tag: string, words: string) => stands(ALL, [good[tag === 'L1' ? 1 : 0], { tag, words, leads_to: 'So.' }]).length;
+      assert.equal(wrong('L3', '"that which is conceived in her"'), 1, 'the [L1] verse under [L3]');
+      assert.equal(wrong('L2', '"that which is born of the Spirit"'), 1, 'the [L3] verse under [L2]');
+      assert.equal(wrong('L3', '"The child is of the Spirit, not of a man"'), 1, 'its own [L4]');
+      assert.equal(wrong('L1', '"is"'), 1, 'one word');
+    }));
+
+  test(`DI-18 ${side}: a circular step quotes its words; the tests are read in capitals`, () =>
+    on(() => {
+      const two = ALL.replace('The child is of the Spirit, not of a man.', 'She knew no man at all. So the child is of the Spirit, not of a man.');
+      const unfooted = (reason: string) => read(two, { status: 'UNFOOTED_L4', reason }).length;
+      assert.equal(unfooted('It is circular.'), 1);
+      assert.equal(unfooted('It is not circular but weak.'), 1);
+      assert.equal(unfooted('Circular: "these words stand nowhere in it".'), 1);
+      assert.equal(unfooted('Circular: "She knew no man at all" is the matter in dispute.'), 0);
+      assert.equal(unfooted('The structure of the step is circular: "She knew no man at all" is the matter in dispute.'), 0);
+      assert.equal(unfooted('Circular: "So the child is of the Spirit, not of a man."'), 1, 'the conclusion is not its ground');
+      assert.equal(unfooted('Circular: "She knew no man at all. So the child is of the Spirit"'), 0, 'ground and conclusion');
+      assert.equal(unfooted('Circular: "The child is of the Spirit"'), 1, 'the declared claim');
+      assert.equal(unfooted('"She knew no man at all" is assumed.'), 1, 'the ground of the strike has no name');
+    }));
+
+  test(`DI-19 ${side}: a link that stands without a layer goes back with the layer named, and keeps its grade`, () =>
+    on(() => {
+      const found = stands(ALL.replace(`[L2] ${L2}\n`, ''));
+      assert.equal(found.length, 1);
+      assert.match(found[0], /gives \[L2\]: there is no Layer 4 without all three/);
+      assert.equal(stands(ALL.replace(L2, 'not at issue here')).length, 1);
+    }));
+
+  test(`DI-20 ${side}: one Apocrypha verse does not free a canon verse from its [L2]`, () =>
+    on(() => {
+      const sirach = 'Sirach 23:22 "Thus shall it go also with the wife that leaveth her husband"';
+      assert.equal(stands(`[L1] ${sirach}\n[L1] ${L1}\n[L3] ${L3}\n[L4] So.`).length, 1);
+      assert.equal(stands(`[L1] ${L1}\n[L1] ${sirach}\n[L3] ${L3}\n[L4] So.`).length, 1);
+    }));
+}
+
+test('DI-21: the built requests, every working build in: the Central Enforcer, the first request of a judge, Final Oversight, the check of the signed points', () => {
+  const builds = [...fs.readFileSync(new URL('../../../../vercel-dashboard/lib/working_builds.ts', import.meta.url), 'utf8').matchAll(/'([A-Z0-9_]+_ENABLED)'/g)].map(m => m[1]);
+  assert.ok(builds.includes(BUILD) && builds.includes(LAYERS));
+  return on(async () => {
+    const rounds = { CR1: '[L1] Matthew 1:20', DR1: '[L1] Luke 1:35' };
+    const list = { defender_links: [], challenger_links: [], pressed_verses: [], collisions: [] } as any;
+    const flags = { acknowledgmentEnabled: true, statementHeldAgainstGradesEnabled: true, concedeByCountEnabled: true, noticeEnabled: true };
+    const requests: Record<string, any[]> = {
+      WAVE_BJ_CENTRAL_ENFORCER: applyReadersLayersRuleToSystemMessage(buildCentralEnforcerMessages(rounds, list, null, flags), 'CENTRAL_ENFORCER', true),
+      PANEL_JUDGING: buildPhase2JudgeCall1Messages({ topic: 'T', rounds }, list, flags),
+      PANEL_JUDGE_AUDIT: [{ role: 'user', content: applyReadersLayersRule(PHASE2_P6_AUDIT_PROMPT, 'P6', true) }],
+      OVERSIGHT_RULE: [{ role: 'user', content: `${INTEGRITY_GROUND_A} ${buildPhase2A1RuleText('final_oversight')}` }],
+    };
+    const sent: Record<string, string> = {};
+    const t = withFourLayers({ db: {}, llm: { call: async (q: any) => ((sent[q.stage] = q.messages.map((m: any) => m.content).join('\n')), { text: '' }) } } as any);
+    for (const [stage, messages] of Object.entries(requests)) await t.llm.call({ stage, seat: 's', messages } as any);
+    const times = (stage: string, words: string) => sent[stage].split(words).length - 1;
+
+    assert.doesNotMatch(sent.WAVE_BJ_CENTRAL_ENFORCER, /or NOT LAID|when at issue/);
+    assert.equal(times('WAVE_BJ_CENTRAL_ENFORCER', '`[L2]` the Hebrew or Greek of that verse, as laid in the record or on the served sheet'), 1);
+
+    assert.equal(times('PANEL_JUDGING', GIVEN_AND_SUPPORT), 1);
+    assert.ok(sent.PANEL_JUDGING.includes(`${GIVEN_AND_SUPPORT} THE ACKNOWLEDGMENT (`));
+    assert.equal(times('PANEL_JUDGING', 'UNFOOTED, a lower layer is not given for its [L4], or fewer than two of them support it;'), 1);
+    assert.equal(times('PANEL_JUDGING', 'names the lower layers given for it and says which two or more support it;'), 1);
+    assert.equal(times('PANEL_JUDGING', NO_L2_FOR_APOCRYPHA), 3);
+    assert.doesNotMatch(sent.PANEL_JUDGING, /it shows fewer than two/);
+
+    assert.equal(times('OVERSIGHT_RULE', GIVEN_AND_SUPPORT), 0, 'ground (a) says it there');
+    assert.equal(times('OVERSIGHT_RULE', 'where a lower layer is not given for it, or fewer than two support it, `l4` reads UNFOOTED'), 1);
+    assert.equal(times('PANEL_JUDGE_AUDIT', 'a lower layer not given, fewer than two that support it, a changed step'), 1);
+    assert.equal(times('PANEL_JUDGE_AUDIT', NO_L2_FOR_APOCRYPHA), 1);
+    for (const stage of Object.keys(sent)) assert.equal(integrityWords(sent[stage]), sent[stage], stage);
+  }, Object.fromEntries(builds.map(b => [b, 'true'])));
 });

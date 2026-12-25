@@ -38,6 +38,13 @@ for (const [side, R, P] of SIDES) {
     assert.deepEqual(lacks(L2, L4), ['L1,L3']);
     assert.deepEqual(lacks(L4), ['L1,L2,L3']);
     assert.deepEqual(lacks(L1, L2), [], 'no [L4], no claim');
+    for (const blank of ['not applicable', 'not at issue here', 'no word is laid', 'see above']) {
+      assert.deepEqual(lacks(`[L1] ${blank}`, L2, L3, L4), ['L1'], blank);
+      assert.deepEqual(lacks(L1, `[L2] ${blank}`, L3, L4), ['L2'], blank);
+      assert.deepEqual(lacks(L1, L2, `[L3] ${blank}`, L4), ['L3'], blank);
+    }
+    assert.deepEqual(lacks(L1, '[L2] παρέλαβεν, he took', L3, L4), []);
+    assert.deepEqual(lacks(L1, '[L2] gynaika (a wife)', L3, L4), []);
   });
 
   test(`CB-2 ${side}: the layer may stand in another block for the same link, not in a block of another link`, () => {

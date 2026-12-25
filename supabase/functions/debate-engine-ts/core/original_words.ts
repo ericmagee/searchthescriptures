@@ -215,6 +215,7 @@ export function renderingsLine(counts: Record<string, unknown>): string {
 type VerseWord = { sn: string; form: string; small: boolean };
 const verses = new Map<string, VerseWord[]>();
 const names = new Map<string, string>();
+const spellings = new Set<string>();
 const renderings = new Map<string, string>();
 
 /** What the database gave is kept for this process: the text of the KJV and its words do not change. */
@@ -231,7 +232,10 @@ export function rememberVerseWords(refs: string[], owRows: Array<Record<string, 
 export function rememberWords(lxRows: Array<Record<string, unknown>>, rendRows: Array<Record<string, unknown>>): void {
   for (const l of lxRows) {
     const sn = strongNo(l.strongs_number);
-    if (sn && !names.get(sn)) names.set(sn, String(l.transliteration || l.original_script || '').replace(/\s+/g, ' ').trim());
+    if (sn && !names.get(sn)) {
+      names.set(sn, String(l.transliteration || l.original_script || '').replace(/\s+/g, ' ').trim());
+      spellings.add(plain(names.get(sn) || '').replace(/[^a-z]/g, ''));
+    }
   }
   for (const r of rendRows) renderings.set(strongNo(r.strongs_number), renderingsLine((r.renderings || {}) as Record<string, unknown>));
 }
@@ -252,6 +256,27 @@ function isNamed(sn: string, numbers: Set<string>, plainText: string): boolean {
   if (numbers.has(sn)) return true;
   const name = plain(names.get(sn) || '').replace(/[^a-z]/g, '');
   return name.length > 1 && new RegExp(`[("'*_\u2018\u201c]${name}[)"'*_,;\u2019\u201d]`).test(plainText);
+}
+
+/** English words that a Hebrew or Greek word of two or three letters can be taken for. */
+const ENGLISH_SHORT = new Set('at in on of to by as no nor not or so if and but for see say same here one all any out own'.split(' '));
+
+/**
+ * Whether a text names a Hebrew or Greek word at all: by its number, in its own letters, or by the spelling of a word
+ * that stands in one of the verses. Null where the words of none of these verses have been read.
+ */
+export function namesOriginalWord(text: string, keys: string[]): boolean | null {
+  // Its own letters, or a spelling that marks a long vowel or an accent, as "teleiōsis".
+  if (numbersNamed(text).length > 0 || /[\u0370-\u03ff\u1f00-\u1fff\u0590-\u05ff\u00e0-\u00ff\u0100-\u017f]/.test(text)) return true;
+  // A word of another verse is still a word: whether it is the right one is for the judge.
+  // So is a changed form that is given with its meaning, as "patros (a father)".
+  const [, first, meaning] = plain(text).match(/^\W*([a-z]{2,})( \(['"]?[a-z])?/) || [];
+  if (first && !SMALL_WORDS.has(first) && !ENGLISH_SHORT.has(first) && (spellings.has(first) || (meaning && !/^[^(]*\([^)]*\d+:\d/.test(text)))) return true;
+  const known = keys.filter(k => (verses.get(k.toLowerCase()) || []).length > 0);
+  if (known.length === 0) return null;
+  if (givesWordOf(text, known)) return true;
+  const tokens = new Set(plain(text).split(/[^a-z]+/).filter(t => t.length >= 2 && !SMALL_WORDS.has(t) && !ENGLISH_SHORT.has(t)));
+  return known.some(k => numbersOfVerse(k).some(sn => tokens.has(plain(names.get(sn) || '').replace(/[^a-z]/g, '')) && /^\W*\p{Ll}/u.test(names.get(sn) || '')));
 }
 
 /**

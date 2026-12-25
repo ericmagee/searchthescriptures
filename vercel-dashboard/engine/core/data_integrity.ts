@@ -4,7 +4,7 @@
  * Second version: it works only together with `FOUR_LAYERS_REQUIRED_ENABLED`, and on the operator's own yes.
  */
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from './prompt_rules.ts';
-import { LAYERS_STRUCTURE_RULE, numbersNamed } from './original_words.ts';
+import { LAYERS_STRUCTURE_RULE, namesOriginalWord, numbersNamed } from './original_words.ts';
 import { normalizeForVerbatimMatch } from './factual_appeal.ts';
 import { fourLayersRequired, isSubstantiveLinkValue } from './readers_layers_rule.ts';
 import { buildPressedWitnessLedger, extractNormalizedVerseRefs } from './panel_artifacts.ts';
@@ -28,6 +28,11 @@ export const INTEGRITY_GROUND_A =
 /** C 2: the field `rests_on`. */
 export const RESTS_ON_SPEC =
   "`rests_on`: two or more lower layers of THAT SIDE for this link. For each: `tag` (L1, L2 or L3), `words` (copied letter for letter from a block of that side for that link, or from the block its PROVEN IN names) and `leads_to` (one sentence: how those words lead to the [L4]). A link for which you cannot name two is graded UNFOOTED_L4; on CK, write NOT SHOWN in `rests_on` and keep the grade the CK rules give. A link that is CONCEDED or dropped has no `rests_on`.";
+
+/** Wall 18518 d: what "given" and "support" mean, for the judges' first request, which does not hold ground (a). */
+export const GIVEN_AND_SUPPORT =
+  'A lower layer is given for an [L4] when it stands in the block that states it, in another block of the same side for that link (its section, or an ANSWER that names the link), or in the block its PROVEN IN names. A layer supports the [L4] when its quoted words, by the link that side shows from them, lead to it. ' +
+  NO_L2_FOR_APOCRYPHA;
 
 /** Its place in the reply form, before the grade. */
 export const RESTS_ON_FORM = '"rests_on":[{"tag":"L1","words":"...","leads_to":"..."},{"tag":"L3","words":"...","leads_to":"..."}]';
@@ -223,15 +228,49 @@ const JUDGES_WORDS: ReadonlyArray<readonly [string, string]> = [
   ],
   // The Central Enforcer's test of a debater's link, left as it was until the debaters' page asks for the same.
   ['`[L2]` Hebrew/Greek when at issue', '`[L2]` Hebrew/Greek'],
+  [
+    '`[L2]` the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID',
+    '`[L2]` the Hebrew or Greek of that verse, as laid in the record or on the served sheet',
+  ],
+  // The statement, the answer to a CHARGE and the check of the signed points (Wall 18517 item 2 a, b, c, e)
+  [
+    'UNFOOTED, it shows fewer than two lower layers;',
+    'UNFOOTED, a lower layer is not given for its [L4], or fewer than two of them support it;',
+  ],
+  [
+    "OWN WORDS, that side's own words grant, withdraw or speak against it; or NONE.",
+    `OWN WORDS, that side's own words grant, withdraw or speak against it; or NONE. ${NO_L2_FOR_APOCRYPHA}`,
+  ],
+  [
+    'names that step as inference and names the two lower layers it stands on; where it shows fewer than two, `l4` reads UNFOOTED',
+    'names that step as inference, names the lower layers given for it and says which two or more support it; where a lower layer is not given for it, or fewer than two support it, `l4` reads UNFOOTED',
+  ],
+  [
+    'and the link that holds the step, other than CK, is graded UNFOOTED_L4.',
+    `and the link that holds the step, other than CK, is graded UNFOOTED_L4. ${NO_L2_FOR_APOCRYPHA}`,
+  ],
+  [
+    'does its [L4] describe a circular step, fewer than two lower layers, a changed step',
+    'does its [L4] describe a circular step, a lower layer not given, fewer than two that support it, a changed step',
+  ],
+  [
+    "or that side's own words against the link, while `fault` reads NONE or another fault?",
+    `or that side's own words against the link, while \`fault\` reads NONE or another fault? ${NO_L2_FOR_APOCRYPHA}`,
+  ],
 ];
+export const INTEGRITY_ROWS = [...DEBATERS_WORDS, ...JUDGES_WORDS];
+const ACKNOWLEDGMENT_START = 'THE ACKNOWLEDGMENT (`dashboard_acknowledgment`), written before the statement and before any grade.';
 
 /** The words of a request while data integrity is asked for. G 1: the book's sentence on the steps before its rule. */
 export function integrityWords(text: string): string {
   let out = String(text ?? '');
   for (const a of GROUND_A_NOW) out = out.split(a).join(INTEGRITY_GROUND_A);
-  for (const [from, to] of [...DEBATERS_WORDS, ...JUDGES_WORDS]) {
+  for (const [from, to] of INTEGRITY_ROWS) {
     // Where the new words hold the old ones, what is already changed stays as it is.
     if (out.includes(from)) out = out.split(to).map(p => p.split(from).join(to)).join(to);
+  }
+  if (!out.includes(INTEGRITY_GROUND_A) && !out.includes(GIVEN_AND_SUPPORT)) {
+    out = out.replace(ACKNOWLEDGMENT_START, () => `${GIVEN_AND_SUPPORT} ${ACKNOWLEDGMENT_START}`);
   }
   const both = `${LAYERS_STRUCTURE_RULE} ${CHAPTER2_LAYER4_RULE_VERBATIM}`;
   return out.split(both).join(CHAPTER2_LAYER4_RULE_VERBATIM).split(CHAPTER2_LAYER4_RULE_VERBATIM).join(both);
@@ -241,18 +280,25 @@ export function integrityWords(text: string): string {
 const APOCRYPHA =
   /^(?:[12] (?:esd|macc)|baruch|bar |bel and the dragon|judith|jdt|letter of jeremiah|prayer of (?:azariah|manass)|rest of esther|sirach|susanna|tob|wisdom)/;
 
-/** Whether the first verse that a text names is of the Apocrypha. */
-export const isApocryphaVerse = (text: string): boolean => APOCRYPHA.test(extractNormalizedVerseRefs(text)[0]?.keys[0] ?? '');
+/** Whether every verse that a text names is of the Apocrypha. */
+export function isApocryphaVerse(text: string): boolean {
+  const refs = extractNormalizedVerseRefs(text);
+  return refs.length > 0 && refs.every(r => APOCRYPHA.test(r.keys[0]));
+}
 
-/** The lower layers asked for where the text of the [L1] is this. */
+/** The lower layers asked for where the verses of the [L1] are these. */
 const layersAsked = (l1: string): string[] => (isApocryphaVerse(l1) ? ['L1', 'L3'] : ['L1', 'L2', 'L3']);
 
 /** Whether some block of a round holds the verse with all its lower layers, for a press PROVEN IN that round. */
 export function blockHoldsThreeLayers(roundText: string, ref: string, citesVerse: (block: string) => boolean): boolean {
   return roundText
     .split(/\n(?=\s*(?:#{1,6}\s|[*_]*(?:[-\u2022]\s*)?ANSWER\s*:|\d+\.\s))/)
-    .some(b => layersAsked(ref).every(t => b.includes(`[${t}]`)) && citesVerse(b));
+    .some(b => layersAsked(ref).every(t => filledLayer([{ round: '', text: b }], t)) && citesVerse(b));
 }
+
+/** The layers that a pressed verse still needs on its own line. */
+export const pressLacks = (line: string, ref: string): string[] =>
+  layersAsked(ref).filter(t => t !== 'L1' && !filledLayer([{ round: '', text: line }], t));
 
 export interface RestsOnEntry {
   tag: string;
@@ -376,33 +422,94 @@ function quotedPieces(words: string): string[] {
     .filter(p => p.trim().length > 1);
 }
 
-/** An [L2] word is known by its number, or by its letters without accents; every other quotation by its words. */
-export function wordsStandIn(tag: string, words: string, text: string): boolean {
-  const hay = loose(text);
+/** What stands under each [L..] tag of a text, up to the next tag or heading, with the words before the tag on its line. */
+function underTags(text: string): Array<{ tag: string; before: string; content: string }> {
+  const plainText = text.split('\n').map(plainLine).join('\n');
+  const tags = [...plainText.matchAll(/\[(L[1-4])\]/g)];
+  return tags.map((m, i) => ({
+    tag: m[1],
+    before: plainText.slice(plainText.lastIndexOf('\n', m.index) + 1, m.index),
+    content: plainText.slice(m.index! + 4, tags[i + 1]?.index).split(/\n(?=#{1,6}\s)/)[0].replace(/^[\s:.,;|-]+|[\s;|]+$/g, ''),
+  }));
+}
+const layerText = (blocks: Array<Pick<Block, 'text'>>, tag: string): string =>
+  blocks.flatMap(b => underTags(b.text)).filter(x => x.tag === tag).map(x => x.content).join('\n');
+
+const wordCount = (t: string): number => t.trim().split(/\s+/).filter(Boolean).length;
+
+/** Whether words stand in a text, a quotation by at least three words running. */
+function quotationStandsIn(words: string, text: string): boolean {
   const pieces = quotedPieces(words);
-  if (pieces.length > 0 && pieces.every(p => hay.includes(p))) return true;
-  if (tag !== 'L2') return false;
-  const numbers = numbersNamed(words);
-  if (numbers.length > 0) return numbers.some(n => numbersNamed(text).includes(n));
-  const word = loose(words.replace(/^\s*\[?L2\]?\s*:?\s*/i, '')).trim().split(' ')[0];
-  return word.length >= 3 && hay.includes(` ${word} `);
+  const hay = loose(text);
+  return pieces.some(p => wordCount(p) >= 3) && pieces.every(p => hay.includes(p));
 }
 
-/** The first line of the blocks on which a layer is filled in; a tag that stands alone takes the next line. */
+const quotationsOf = (t: string): string[] => [...normalizeForVerbatimMatch(t).matchAll(/"([^"]{3,})"/g)].map(m => m[1]);
+
+/** What a link concludes: its declared claim, the last sentence of each of its [L4] texts, and one that opens with "So" or "Therefore". */
+const conclusionsOf = (blocks: Block[]): string[] =>
+  blocks.flatMap(b =>
+    b.round === 'DECLARED'
+      ? [loose(b.text)]
+      : underTags(b.text)
+          .filter(x => x.tag === 'L4')
+          .flatMap(x => {
+            const sentences = x.content.split(/\n\s*\n/)[0].split(/(?<=[.?!]["\u201d]?)\s+(?=["\u201c]?\p{Lu})/u);
+            return sentences.filter((t, i) => i === sentences.length - 1 || /^(?:so|therefore|thus|hence|wherefore)\b/i.test(t));
+          })
+          .map(loose),
+  );
+
+/** An [L2] word is known by its number, or by its spelling without accents. */
+export function wordStandsIn(words: string, text: string): boolean {
+  const numbers = numbersNamed(words);
+  if (numbers.length > 0) return numbers.some(n => numbersNamed(text).includes(n));
+  if (namesOriginalWord(words, [...versesOf(text)]) === false) return false;
+  const word = loose(words.replace(/^\s*\[?L2\]?\s*:?\s*/i, '')).trim().split(' ')[0];
+  return word.length >= 2 && loose(text).includes(` ${word} `);
+}
+
+/**
+ * Whether the words of a layer stand under that same tag in the blocks. Where the tag gives the verse and the verse is
+ * quoted elsewhere in the blocks, the words may stand there, but never in an [L4] alone.
+ */
+export function standsUnder(tag: string, words: string, blocks: Array<Pick<Block, 'text'>>): boolean {
+  const layer = layerText(blocks, tag);
+  if (tag === 'L2') return wordStandsIn(words, `${layer}`);
+  if (quotationStandsIn(words, layer)) return true;
+  const named = versesOf(words);
+  const given = versesOf(layer);
+  return named.size > 0 && [...named].every(v => given.has(v)) && quotationStandsIn(words, ['L1', 'L3'].map(t => layerText(blocks, t)).join('\n'));
+}
+
+/**
+ * The first line of the blocks on which a layer is filled in. The text under the tag names a verse for [L1] and [L3], and
+ * a Hebrew or Greek word for [L2]; an [L1] may quote the verse that its own line names before the tag.
+ */
 function filledLayer(blocks: Array<Pick<Block, 'round' | 'text'>>, tag: string): { round: string; line: string } | null {
   for (const b of blocks) {
-    const lines = b.text.split('\n').map(plainLine).filter(Boolean);
-    for (let i = 0; i < lines.length; i++) {
-      const at = lines[i].indexOf(`[${tag}]`);
-      if (at < 0) continue;
-      const clean = (t: string): string => t.split(/\[L[1-4]\]/)[0].replace(/^[\s:.,;|-]+|[\s;|]+$/g, '');
-      const content = clean(lines[i].slice(at + 4)) || clean(lines[i + 1] || '');
-      if (content.length < 3 || /^(?:NOT\s+LAID|NONE|NO\s+VERSE|N\/A)\b/i.test(content)) continue;
-      return { round: b.round, line: `[${tag}] ${content}`.slice(0, 300) };
+    const keys = tag === 'L2' ? [...versesOf(plainLine(b.text))] : [];
+    for (const x of underTags(b.text)) {
+      if (x.tag !== tag) continue;
+      const parts = x.content.split(/\n\s*\n/);
+      const content = /:\s*$/.test(parts[0]) ? parts.slice(0, 2).join('\n') : parts[0];
+      if (content.length < 2 || /^(?:NOT\s+LAID|NONE|NO\s+VERSE|N\/A)\b/i.test(content)) continue;
+      const filled =
+        tag === 'L2'
+          ? (namesOriginalWord(content, keys) ?? !SAYS_NO_WORD.test(content))
+          : versesOf(content).size > 0 || (tag === 'L1' && versesOf(x.before).size > 0 && /"[^"]*"/.test(normalizeForVerbatimMatch(content)));
+      if (filled) return { round: b.round, line: `[${tag}] ${content.split('\n')[0]}`.slice(0, 300) };
     }
   }
   return null;
 }
+
+/** The lower layers for which none of the blocks gives anything; no [L2] where every [L1] is of the Apocrypha. */
+const layersMissing = (blocks: Array<Pick<Block, 'round' | 'text'>>, l1Of = blocks): string[] =>
+  layersAsked(layerText(l1Of, 'L1')).filter(t => !filledLayer(blocks, t));
+
+/** An [L2] in plain English that gives no word, read only where the words of the verse could not be fetched. */
+const SAYS_NO_WORD = /^(?:\W*)(?:not|no|none|nothing|see|same|as)\b/i;
 
 const NOT_GIVEN = /\b(?:no|not|never|none|without|missing|lacks?|lacking|absent|omits?|omitted|blank|empty)\b/i;
 
@@ -419,14 +526,20 @@ export function integrityLacks(entry: LedgerLinkEntry, rounds: Rounds, link: Can
     if (new Set(rests.map(e => e.tag).filter(t => /^L[123]$/.test(t))).size < 2) {
       return [lack(`\`rests_on\` must name two or more different lower layers of the ${entry.side} for this link; it names ${rests.length === 0 ? 'none' : rests.map(e => `[${e.tag || '?'}]`).join(', ')}`)];
     }
-    const other = roundsOf(entry.side === 'DEFENDER' ? 'CHALLENGER' : 'DEFENDER').map(r => rounds[r] || '').join('\n');
+    const other = blocksOfSide(rounds, entry.side === 'DEFENDER' ? 'CHALLENGER' : 'DEFENDER');
     const out: Array<ReturnType<typeof lack>> = [];
+    const missing = layersMissing(blocks);
+    if (missing.length > 0) {
+      out.push(lack(`no block of the ${entry.side} for this link gives ${missing.map(t => `[${t}]`).join(' or ')}: there is no Layer 4 without all three`));
+    }
     const words = rests.map(e => loose(e.words)).filter(w => w.trim());
     if (words.length > 1 && new Set(words).size === 1) out.push(lack('`rests_on` gives the same words for every layer it names'));
     for (const e of rests) {
       if (!e.words) out.push(lack(`\`rests_on\` [${e.tag}] has no \`words\``));
-      else if (!wordsStandIn(e.tag, e.words, text)) {
-        out.push(lack(`the \`words\` given for [${e.tag}], "${e.words.replace(/"/g, "'").slice(0, 160)}", stand in no block of the ${entry.side} for this link${wordsStandIn(e.tag, e.words, other) ? '; they stand in a block of the other side' : ''}`));
+      else if (/^L[123]$/.test(e.tag) && !standsUnder(e.tag, e.words, blocks)) {
+        const elsewhere = ['L1', 'L2', 'L3', 'L4'].find(t => t !== e.tag && quotationStandsIn(e.words, layerText(blocks, t)));
+        const where = elsewhere ? `; they stand there under [${elsewhere}]` : ['L1', 'L2', 'L3', 'L4'].some(t => standsUnder(t, e.words, other)) ? '; they stand in a block of the other side' : '';
+        out.push(lack(`the \`words\` given for [${e.tag}], "${e.words.replace(/"/g, "'").slice(0, 160)}", stand under no [${e.tag}] of the ${entry.side} for this link${where}`));
       }
       if (!isSubstantiveLinkValue(e.leads_to)) out.push(lack(`\`rests_on\` [${e.tag}] has no \`leads_to\``));
     }
@@ -435,19 +548,30 @@ export function integrityLacks(entry: LedgerLinkEntry, rounds: Rounds, link: Can
 
   const reason = entry.reason || '';
   const lack = (r: string) => ({ code: 'UNFOOTED_REASON_NOT_SHOWN' as const, reason: `${id}: ${r}` });
-  const structure = /\bSTRUCTURE\b/i.test(reason);
-  const integrity = /\bINTEGRITY\b/i.test(reason);
+  // The two tests are named in capitals; "the structure of the step is circular" names neither.
+  const structure = /\bSTRUCTURE\b/.test(reason);
+  const integrity = /\bINTEGRITY\b/.test(reason);
+  const quotes = (part: string): boolean =>
+    quotationsOf(part).some(q => quotationStandsIn(q, text) || (wordCount(q) < 3 && wordStandsIn(q, layerText(blocks, 'L2')))) ||
+    numbersNamed(part).some(n => numbersNamed(text).includes(n));
   if (!structure && !integrity) {
-    return /\bcircular/i.test(reason) ? [] : [lack('the `reason` for UNFOOTED_L4 names neither STRUCTURE, nor INTEGRITY, nor a circular step')];
+    if (/\bcircular/i.test(reason)) {
+      if (!quotes(reason)) return [lack(`the \`reason\` says that a step is circular and quotes no words of a block of the ${entry.side} for this link`)];
+      const conclusions = conclusionsOf(blocks);
+      return quotationsOf(reason).every(q => quotedPieces(q).every(p => conclusions.some(c => c.includes(p))))
+        ? [lack(`the \`reason\` says that a step is circular and quotes only the conclusion of the link, not the ground that takes the matter in dispute as given`)]
+        : [];
+    }
+    return [lack('the `reason` for UNFOOTED_L4 names neither STRUCTURE, nor INTEGRITY, nor a circular step')];
   }
   const out: Array<ReturnType<typeof lack>> = [];
   if (structure) {
-    const part = reason.slice(reason.search(/\bSTRUCTURE\b/i)).split(/\bINTEGRITY\b/i)[0];
+    const part = reason.slice(reason.search(/\bSTRUCTURE\b/)).split(/\bINTEGRITY\b/)[0];
     const tagsIn = (t: string): string[] => [...new Set([...t.matchAll(/\[?\bL(?:ayer\s*)?([123])\b\]?/gi)].map(m => `L${m[1]}`))];
     const missing = [...new Set(part.split(/[.;,]/).filter(c => NOT_GIVEN.test(c)).flatMap(tagsIn))];
     const tags = missing.length > 0 ? missing : tagsIn(part);
     const own = blocks.filter(b => b.links.has(id.trim().toUpperCase()));
-    const asked = layersAsked((filledLayer(own, 'L1') || filledLayer(blocks, 'L1'))?.line ?? '');
+    const asked = layersAsked(layerText(own, 'L1') || layerText(blocks, 'L1'));
     if (tags.length === 0) out.push(lack('the `reason` says that STRUCTURE fails and names no layer that is missing'));
     for (const t of tags) {
       const found = filledLayer(own, t);
@@ -456,9 +580,7 @@ export function integrityLacks(entry: LedgerLinkEntry, rounds: Rounds, link: Can
     }
   }
   if (integrity) {
-    const part = reason.slice(reason.search(/\bINTEGRITY\b/i));
-    const quotes = [...normalizeForVerbatimMatch(part).matchAll(/"([^"]{3,})"/g)].map(m => m[1]);
-    if (!quotes.some(q => wordsStandIn('L1', q, text)) && !numbersNamed(part).some(n => numbersNamed(text).includes(n))) {
+    if (!quotes(reason.slice(reason.search(/\bINTEGRITY\b/)))) {
       out.push(lack(`the \`reason\` says that INTEGRITY fails and quotes no words of a layer of the ${entry.side} for this link`));
     }
   }
@@ -485,6 +607,10 @@ export interface ShortClaim {
 }
 
 const CLAIM_LINE = /^(?:[-\u2022>|]\s*)?(?:\d+[.)]\s*)?(?:\[L[1-3]\].*)?\[L4\]/;
+
+/** The rounds of the side that wrote this one. */
+export const ownRounds = (rounds: Rounds, round: string): string[] =>
+  roundsOf(round.startsWith('CR') ? 'DEFENDER' : 'CHALLENGER').map(k => String(rounds[k] || ''));
 
 /** The text of a round in the pieces that a claim is laid out in: a heading opens one, and so does an [L1] after an [L4]. */
 function layoutsOf(text: string): string[] {
@@ -525,7 +651,7 @@ export function claimsLeftShort(rounds: Rounds, round: string): ShortClaim[] {
     const named = new Set([...text.matchAll(/\[((?:CR|DR)[1-4])\]/g)].map(m => m[1]));
     const verses = versesOf(plainLine(text));
     const more = own.filter(b => [...b.links].some(id => links.has(id)) || (named.has(b.round) && [...b.verses].some(v => verses.has(v))));
-    const missing = layersAsked(filledLayer([...here, ...more], 'L1')?.line ?? '').filter(t => !filledLayer([...here, ...more], t));
+    const missing = layersMissing([...here, ...more], underTags(text).some(x => x.tag === 'L1') ? here : more);
     if (missing.length > 0) for (const l of claims) out.push({ kind: 'CLAIM', where: l.slice(l.indexOf('[L4]')), missing });
   }
   const pressed: LedgerSide | null = round === 'DR2' ? 'DEFENDER' : round === 'CR3' ? 'CHALLENGER' : null;
@@ -533,7 +659,7 @@ export function claimsLeftShort(rounds: Rounds, round: string): ShortClaim[] {
     for (const e of buildPressedWitnessLedger(rounds, {}).entries) {
       if (e.side !== pressed || e.status !== 'UNPROVEN') continue;
       const line = plainLine(e.line);
-      out.push({ kind: 'PRESS', where: line, missing: layersAsked(e.ref).filter(t => t !== 'L1' && !line.includes(`[${t}]`)) });
+      out.push({ kind: 'PRESS', where: line, missing: pressLacks(line, e.ref) });
     }
   }
   return out;

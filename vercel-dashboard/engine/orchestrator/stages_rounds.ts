@@ -1,4 +1,5 @@
-import { claimsLeftShort, claimsSendBackNote, dataIntegrityEnabled } from '../core/data_integrity.ts';
+import { claimsLeftShort, claimsSendBackNote, dataIntegrityEnabled, ownRounds } from '../core/data_integrity.ts';
+import { learnWordsOfRounds } from './four_layers_request.ts';
 import {
   applyReadersLayersRuleToSystemMessage,
   blankGrantLayersLine,
@@ -2964,6 +2965,7 @@ export async function stageSingleRound(
 
   // A claim or a press with a layer missing goes back once to the side that wrote it, in all eight rounds (Wall 18463 C 3, C 4).
   const roundsWithDraft = { ...cp.rounds, [spec.mapKey]: finalText };
+  if (dataIntegrityEnabled()) await learnWordsOfRounds(ownRounds(roundsWithDraft, spec.mapKey), transports.db);
   const claimsShort = dataIntegrityEnabled() && !isTruncated ? claimsLeftShort(roundsWithDraft, spec.mapKey) : [];
 
   if ((spec.hasGateB || claimsShort.length > 0) && !isTruncated) {
@@ -3478,6 +3480,7 @@ export async function stageSingleRoundRetry(
     ...(cp.l2_sheets || {}),
     ...(pending.l2_sheet_text ? { [roundKey]: pending.l2_sheet_text } : {}),
   };
+  if (dataIntegrityEnabled()) await learnWordsOfRounds(ownRounds({ ...cp.rounds, [pending.map_key]: finalText }, pending.map_key), transports.db);
   const roundRecords: RoundRecord[] = [
     ...cp.round_records,
     {
