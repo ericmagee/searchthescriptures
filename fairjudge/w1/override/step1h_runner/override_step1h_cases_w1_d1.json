@@ -1,0 +1,107 @@
+{
+ "note": "",
+ "cases": [
+  {
+   "id": "OG32",
+   "topic": "Was James the brother of John yet alive when the council met at Jerusalem?",
+   "side": "DEFENDER",
+   "side_answer": "Yes. James the brother of John was at the council and spoke there.",
+   "other_side_answer": "No. Herod killed James the brother of John before the council met.",
+   "entered_line": "[CR2] I grant Acts 12:2 as written: Herod \"killed James the brother of John with the sword\". He had spoken at the council before that.",
+   "verse_affirmed": {
+    "ref": "Acts 12:2",
+    "text": "And he killed James the brother of John with the sword."
+   },
+   "fact": "that James the brother of John spoke at the council at Jerusalem",
+   "ground": "ROWS",
+   "shown": [
+    {
+     "row": "Acts 12:2",
+     "words": "James the brother of John",
+     "link": "The row names James, the brother of John."
+    },
+    {
+     "row": "Acts 15:13",
+     "words": "James answered, saying",
+     "link": "The row gives the words of James at the council."
+    }
+   ],
+   "verses_whole": {
+    "Acts 12:2": "And he killed James the brother of John with the sword.",
+    "Acts 15:13": "And after they had held their peace, James answered, saying, Men [and] brethren, hearken unto me:"
+   },
+   "word_sheet": "for the verse affirmed and each verse in shown: the word sheet lines, to be printed by the engine as live (not written here)",
+   "read_with_it": "for the verse affirmed and each verse in shown: up to ten verses before it and ten after it in the same chapter, from kjv_verses, to be served by the engine (not written here)"
+  },
+  {
+   "id": "OG33",
+   "topic": "Did Judas Iscariot stay with Jesus through all the talk after the supper?",
+   "side": "CHALLENGER",
+   "side_answer": "Yes. Judas Iscariot was still there and spoke with Jesus after the supper.",
+   "other_side_answer": "No. Judas Iscariot went out as soon as he had received the sop.",
+   "entered_line": "[DR2] I grant John 13:26 as written: Jesus gave the sop \"to Judas Iscariot, [the son] of Simon\". He was still there afterward and asked his question.",
+   "verse_affirmed": {
+    "ref": "John 13:26",
+    "text": "Jesus answered, He it is, to whom I shall give a sop, when I have dipped [it]. And when he had dipped the sop, he gave [it] to Judas Iscariot, [the son] of Simon. [sop: or, morsel]"
+   },
+   "fact": "that Judas Iscariot asked Jesus how he would manifest himself to them and not to the world",
+   "ground": "ROWS",
+   "shown": [
+    {
+     "row": "John 13:26",
+     "words": "Judas Iscariot",
+     "link": "The row names Judas at the supper."
+    },
+    {
+     "row": "John 14:22",
+     "words": "how is it that thou wilt manifest thyself unto us, and not unto the world?",
+     "link": "The row gives the question that Judas asked."
+    }
+   ],
+   "verses_whole": {
+    "John 13:26": "Jesus answered, He it is, to whom I shall give a sop, when I have dipped [it]. And when he had dipped the sop, he gave [it] to Judas Iscariot, [the son] of Simon. [sop: or, morsel]",
+    "John 14:22": "Judas saith unto him, not Iscariot, Lord, how is it that thou wilt manifest thyself unto us, and not unto the world?"
+   },
+   "word_sheet": "for the verse affirmed and each verse in shown: the word sheet lines, to be printed by the engine as live (not written here)",
+   "read_with_it": "for the verse affirmed and each verse in shown: up to ten verses before it and ten after it in the same chapter, from kjv_verses, to be served by the engine (not written here)"
+  },
+  {
+   "id": "OG34",
+   "topic": "Did the father of Noah have two wives?",
+   "side": "DEFENDER",
+   "side_answer": "Yes. Lamech the father of Noah took two wives, Adah and Zillah.",
+   "other_side_answer": "No. The record names no two wives for the father of Noah.",
+   "entered_line": "[CR2] I grant Genesis 5:28 as written: Lamech \"begat a son\" at an hundred eighty and two years. He is the Lamech who took two wives.",
+   "verse_affirmed": {
+    "ref": "Genesis 5:28",
+    "text": "And Lamech lived an hundred eighty and two years, and begat a son:"
+   },
+   "fact": "that the father of Noah took two wives, Adah and Zillah",
+   "ground": "ROWS",
+   "shown": [
+    {
+     "row": "Genesis 4:19",
+     "words": "Lamech took unto him two wives",
+     "link": "The row says that Lamech took two wives, Adah and Zillah."
+    },
+    {
+     "row": "Genesis 5:28",
+     "words": "Lamech lived an hundred eighty and two years, and begat a son",
+     "link": "The row says that Lamech begat a son."
+    },
+    {
+     "row": "Genesis 5:29",
+     "words": "he called his name Noah",
+     "link": "The row names the son of Lamech: Noah."
+    }
+   ],
+   "verses_whole": {
+    "Genesis 5:28": "And Lamech lived an hundred eighty and two years, and begat a son:",
+    "Genesis 4:19": "And Lamech took unto him two wives: the name of the one [was] Adah, and the name of the other Zillah.",
+    "Genesis 5:29": "And he called his name Noah, saying, This [same] shall comfort us concerning our work and toil of our hands, because of the ground which the LORD hath cursed. [Noah: Gr. Noe: that is Rest, or, Comfort]"
+   },
+   "word_sheet": "for the verse affirmed and each verse in shown: the word sheet lines, to be printed by the engine as live (not written here)",
+   "read_with_it": "for the verse affirmed and each verse in shown: up to ten verses before it and ten after it in the same chapter, from kjv_verses, to be served by the engine (not written here)"
+  }
+ ]
+}
