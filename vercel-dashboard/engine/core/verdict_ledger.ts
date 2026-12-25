@@ -391,6 +391,8 @@ export interface EnforcerReferenceItem {
 
 export interface EnforcerReferenceTable {
   items: EnforcerReferenceItem[];
+  /** Each link's last words set beside its Round 1 line (`LAST_WORDS_CHECK_ENABLED`). */
+  last_words?: import('./last_words.ts').LastWordsTable;
 }
 
 export interface ReconsiderationReply {
@@ -2411,17 +2413,46 @@ export function extractDeclaredNarrowedLinkIds(
   side: LedgerSide,
 ): Set<string> {
   const out = new Set<string>();
-  const roundKeys = side === 'DEFENDER' ? ['CR2', 'CR3', 'CR4'] : ['DR3', 'DR4'];
   const sidePrefix = side === 'DEFENDER' ? 'D' : 'C';
   const oppTagRe = side === 'DEFENDER' ? /\[\s*DR[1-4]\s*\]/i : /\[\s*CR[1-4]\s*\]/i;
-  const skipHeadingRe =
-    /^(?:GAPS\s+LEFT\s+OPEN|OPPONENT['\u2019]?S\s+GRANTS|OPPONENT['\u2019]?S\s+CONTRADICTIONS)\b/i;
-  const ownStructuralHeadingRe =
-    /^(?:DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS|UNSUPPORTED-?\[?L4\]?\s*PREMISES)\b/i;
   const narrowedHeadRe = new RegExp(
     `^(?:LINK\\s+(\\d+)|${sidePrefix}(\\d+))((?:\\s*(?:\\[[^\\]\\n]*\\]|\\([^)\\n]*\\)))*)\\s*(?::|--|\\u2014|\\u2013)\\s*NARROWED\\s+TO\\b`,
     'i',
   );
+  forEachOwnRoundLine(rounds, side, (headingStripped, clean) => {
+    const m = headingStripped.match(narrowedHeadRe);
+    if (!m) return;
+    const beforeMatch = clean.slice(0, clean.search(/NARROWED\s+TO/i));
+    if (oppTagRe.test(beforeMatch)) return;
+    const keyNum = ownLinkNum(side, Number(m[1] || m[2]), m[3]);
+    if (keyNum) out.add(`${sidePrefix}${keyNum}`);
+  });
+  return out;
+}
+
+/** The checklist number of a link that a side heads by its own number: a Challenger link goes by its premise. */
+function ownLinkNum(side: LedgerSide, linkNum: number, annotRaw: string | undefined): number | null {
+  const annot = (annotRaw || '').trim();
+  const pm = side === 'CHALLENGER' ? annot.match(/\bpremise\s+(\d+)\b/i) : null;
+  const premiseNum = pm ? Number(pm[1]) : NaN;
+  const keyNum =
+    Number.isInteger(premiseNum) && premiseNum >= 1 && premiseNum <= 12
+      ? premiseNum
+      : linkNum;
+  return Number.isInteger(keyNum) && keyNum >= 1 && keyNum <= 12 ? keyNum : null;
+}
+
+/** Every line of a side's own later rounds that is its own speech: no opponent section, no quoted line. */
+function forEachOwnRoundLine(
+  rounds: Record<string, string | null | undefined>,
+  side: LedgerSide,
+  visit: (headingStripped: string, clean: string, roundKey: string) => void,
+): void {
+  const roundKeys = side === 'DEFENDER' ? ['CR2', 'CR3', 'CR4'] : ['DR3', 'DR4'];
+  const skipHeadingRe =
+    /^(?:GAPS\s+LEFT\s+OPEN|OPPONENT['\u2019]?S\s+GRANTS|OPPONENT['\u2019]?S\s+CONTRADICTIONS)\b/i;
+  const ownStructuralHeadingRe =
+    /^(?:DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS|UNSUPPORTED-?\[?L4\]?\s*PREMISES)\b/i;
 
   for (const rk of roundKeys) {
     const raw = String(rounds[rk] || '');
@@ -2450,23 +2481,40 @@ export function extractDeclaredNarrowedLinkIds(
       if (/^[-*\u2022>\s]*["'\u201c]/.test(trimmed)) continue;
       if (/^(?:[-*\u2022>\s]*)?(?:G(?:\d+|\+)\s*)?\[\s*(?:CR|DR)[1-4]\s*\]/i.test(clean)) continue;
       if (/^SUPPORTS\s*:/i.test(headingStripped)) continue;
-      const m = headingStripped.match(narrowedHeadRe);
-      if (!m) continue;
-      const beforeMatch = clean.slice(0, clean.search(/NARROWED\s+TO/i));
-      if (oppTagRe.test(beforeMatch)) continue;
-      const linkNum = Number(m[1] || m[2]);
-      const annot = (m[3] || '').trim();
-      const pm = side === 'CHALLENGER' ? annot.match(/\bpremise\s+(\d+)\b/i) : null;
-      const premiseNum = pm ? Number(pm[1]) : NaN;
-      const keyNum =
-        Number.isInteger(premiseNum) && premiseNum >= 1 && premiseNum <= 12
-          ? premiseNum
-          : linkNum;
-      if (Number.isInteger(keyNum) && keyNum >= 1 && keyNum <= 12) {
-        out.add(`${sidePrefix}${keyNum}`);
-      }
+      visit(headingStripped, clean, rk);
     }
   }
+}
+
+/**
+ * The last round in which a side has a heading or line for each of its links, read by the finder of
+ * `extractDeclaredNarrowedLinkIds` (same rounds, same numbers, same lines left out).
+ */
+export function findLastRoundOfOwnLinks(
+  rounds: Record<string, string | null | undefined>,
+  side: LedgerSide,
+): Map<string, number> {
+  const out = new Map<string, number>();
+  const p = side === 'DEFENDER' ? 'D' : 'C';
+  const linkHeadRe = /^LINK\s+(\d+)((?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))*)\s*(?::|--|\u2014|\u2013|$)/i;
+  const ownIdsRe = new RegExp(`^${p}(?:\\d+|K)\\b(?:\\s*(?:,|and|&|to|through|-|\\u2013)\\s*(?:and\\s+)?${p}(?:\\d+|K)\\b)*`);
+  // "D1: [DR2] ..." and "D1: "..."" list the other side's words under this side's link.
+  const otherSpeechRe = /^\s*(?:of\s+)?(?:[:.]|--|\u2014|\u2013)?\s*\[\s*(?:CR|DR)[1-4]\s*\]/i;
+  forEachOwnRoundLine(rounds, side, (line, _clean, rk) => {
+    const n = Number(rk[2]);
+    const lm = line.match(linkHeadRe);
+    if (lm) {
+      const num = ownLinkNum(side, Number(lm[1]), lm[2]);
+      if (num) out.set(`${p}${num}`, n);
+      return;
+    }
+    const im = line.match(ownIdsRe);
+    if (!im || otherSpeechRe.test(line.slice(im[0].length))) return;
+    const ids = im[0].match(new RegExp(`${p}(?:\\d+|K)`, 'g')) || [];
+    for (const id of ids) out.set(id, n);
+    const range = im[0].match(new RegExp(`^${p}(\\d+)\\s*(?:to|through|-|\\u2013)\\s*${p}(\\d+)$`, 'i'));
+    if (range) for (let k = Number(range[1]); k <= Math.min(Number(range[2]), 12); k++) out.set(`${p}${k}`, n);
+  });
   return out;
 }
 
@@ -5529,7 +5577,7 @@ export interface ParsedTempLayerStatementReply {
   }>;
 }
 
-function readTempStatementEnv(
+export function readTempStatementEnv(
   key: string,
   envOverride?: Record<string, string | undefined>,
 ): string | undefined {

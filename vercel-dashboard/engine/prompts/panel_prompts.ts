@@ -8,6 +8,14 @@
  */
 
 import {
+  LAST_WORDS_REPLY_FORM,
+  LAST_WORDS_RULE,
+  LAST_WORDS_SENTENCE,
+  formatLastWordsLine,
+  lastWordsCheckEnabled,
+  type LastWordsTable,
+} from '../core/last_words.ts';
+import {
   JUDGE_L4_MAX_CHARS_RULE,
   L3_MAX_VERSES_RULE,
   L4_LAYER_DEFINITION_RULE,
@@ -2088,9 +2096,13 @@ export function buildCentralEnforcerMessages(
 ): Array<{ role: string; content: string }> {
   const p2Notice = phase2Opts?.noticeEnabled === true;
   const p2Concede = phase2Opts?.concedeByCountEnabled === true;
-  const schemaLine = p2Concede
+  const lastWordsOn = lastWordsCheckEnabled();
+  const baseSchemaLine = p2Concede
     ? '{"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE","lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}],"items":[{"id":"D1","kind":"link","grade":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"V1","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"P1","kind":"collision","grade":"STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}'
     : '{"items":[{"id":"D1","kind":"link","grade":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"V1","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"P1","kind":"collision","grade":"STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}';
+  const schemaLine = lastWordsOn
+    ? baseSchemaLine.replace('"items":[', () => `${LAST_WORDS_REPLY_FORM},"items":[`)
+    : baseSchemaLine;
   const sysText = applyReadersLayersRule(
     [
       ...(p2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(false), ''] : []),
@@ -2108,6 +2120,7 @@ export function buildCentralEnforcerMessages(
       '5. Enforce FOOTING NON-CONTRADICTION: never break a link on a verse graded `MEETS`, and never break a link whose deciding `[L1]` verse you graded `MEETS` or `UNDERDETERMINED` for that side unless backed by a distinct `MISSES` verse, `UNFOOTED_L4`, or confirmed closing contradiction.',
       '5b. Enforce the KEPT-LIMB RULE (both sides): a narrowing touches at most one Round 1 position sentence of a link; a dropped Round 1 step counts as a changed sentence; count each once. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is "CONCEDED". A narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries the touched sentence of that side\'s Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side\'s own grant of a fact a Round 1 position sentence of that link needs, and no kept words of that side carry the sentence without that fact. ROUND 1 POSITION DEFINITION (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (premise number k from [CR3] CHALLENGER\'S UNSUPPORTED-L4 PREMISES, not a [DR1] chain index), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by premise k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence).',
       '5c. Enforce the KEYSTONE CONCEDE RULE (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic); the checklist marks it `is_keystone: true`. Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED" (on the Challenger\'s keystone, ID CK, the only grades are "STANDS" and "CONCEDED"); no kept words spare it, and the kept-limb test does not apply. Words quoted from the other side are not that side\'s own words. `reason` MUST quote the keystone line and those words, each whole and with its round tag, and `layers` MUST show the rows that set the two apart.',
+      ...(lastWordsOn ? [LAST_WORDS_RULE] : []),
       ...(p2Concede
         ? [
             '5d. ' + getEffectivePhase2BadTestimonyRule() + '\n\n' + PHASE2_B2_KEYSTONE_CONCEDE_RULE,
@@ -2160,6 +2173,7 @@ export function buildReconsiderationUserPrompt(
   phase2Notice = false,
   n5Active?: boolean,
   alarmStandings?: { defense?: string | null; challenge?: string | null } | null,
+  lastWords?: LastWordsTable | null,
 ): string {
   const conseqOn = judgesLeftOutLayersConsequenceEnabled();
   const diffLines = diffs
@@ -2169,10 +2183,12 @@ export function buildReconsiderationUserPrompt(
           ? ` -- ${[d.side, d.verse].filter(Boolean).join(' ')}`
           : '';
       const linksStr = conseqOn ? formatLayerLinksInline(d.ref.layers.links) : '';
+      const lastWordsLine = d.kind === 'link' ? formatLastWordsLine(lastWords, d.item_id) : null;
       return (
         `${i + 1}. ITEM ${d.item_id} (${d.kind}${scopeTag}): YOUR GRADE = ${d.judge_grade} | CENTRAL ENFORCER = ${d.enforcer_grade}\n` +
         `   ENFORCER LAYERS: [L1] ${d.ref.layers.l1 || ''} | [L2] ${d.ref.layers.l2 || ''} | [L3] ${d.ref.layers.l3 || ''}${linksStr ? ` | [LINKS] ${linksStr}` : ''} | [L4] ${d.ref.layers.l4 || ''}\n` +
-        `   ENFORCER REASON: ${d.ref.reason}`
+        `   ENFORCER REASON: ${d.ref.reason}` +
+        (lastWordsLine ? `\n   ${lastWordsLine}` : '')
       );
     })
     .join('\n\n');
@@ -2207,6 +2223,7 @@ export function buildReconsiderationUserPrompt(
     '- Any layerless, malformed, contradictory, or mismatched-grade reply is automatically refused and your prior grade stands unchanged.',
     alarmNote,
     'DISAGREEING ITEMS:',
+    ...(diffs.some(d => d.kind === 'link' && formatLastWordsLine(lastWords, d.item_id)) ? [LAST_WORDS_SENTENCE] : []),
     diffLines || '(none -- 0 vs 0 Alarm review only)',
     '',
     'RETURN STRICT JSON AND NOTHING ELSE:',
@@ -2288,6 +2305,7 @@ export function buildFinalOversightMessages(
   grantsListsBlock?: string | null,
   phase2Opts?: FinalOversightPhase2Options,
   warningsOut?: string[],
+  lastWords?: LastWordsTable | null,
 ): Array<{ role: string; content: string }> {
   const p2Notice = phase2Opts?.noticeEnabled === true;
   const p2Ack = phase2Opts?.acknowledgmentEnabled === true;
@@ -2350,6 +2368,10 @@ export function buildFinalOversightMessages(
     'FINAL ITEMS FOR OVERSIGHT REVIEW:',
     JSON.stringify(itemsToReview, null, 2),
   ];
+  const lastWordsLines = [...new Set(itemsToReview.filter(i => i.kind === 'link').map(i => i.item_id.trim().toUpperCase()))]
+    .map(id => formatLastWordsLine(lastWords, id))
+    .filter((l): l is string => Boolean(l));
+  if (lastWordsLines.length > 0) userLines.push('', LAST_WORDS_SENTENCE, ...lastWordsLines);
   if (p2Ack) {
     const diffNums = phase2Opts?.differingAckNums || [];
     userLines.push(
