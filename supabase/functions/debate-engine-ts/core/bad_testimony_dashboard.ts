@@ -12109,6 +12109,10 @@ export function buildStudentBadTestimonyReportJson(
   const readingNotes = (state.phase2_reading_notes || [])
     .map(n => String(n || '').trim())
     .filter(Boolean);
+  for (const [side, label] of [['DEFENDER', 'Defender'], ['CHALLENGER', 'Challenger']] as const) {
+    const late = ledger.filter(e => e.side === side && e.status === 'NOT_SHOWN').length;
+    if (late > 0) readingNotes.push(`${label}, lines questioned after the last round and not shown to the judges: ${late}`);
+  }
   const unnumberedAdded = Array.isArray(state.unnumbered_l2_added)
     ? state.unnumbered_l2_added.filter(x => x && String(x.strongs_number || '').trim())
     : [];
