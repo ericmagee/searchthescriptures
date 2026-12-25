@@ -456,7 +456,7 @@ test('WAT-1: Option 1 shared evaluateOption1ChainSurvival (G1/G2/C1(a)/R2/R3/N1)
   );
   assert.ok(
     ORACLE_CHAL_PHASE_OBJECTIVE_CORE.includes(
-      "(an unbroken defender chain awards DEFENDER WINS by default; you win by collapsing the defender's chain to 2 or more conceded/unexhibited premises OR breaking/withdrawing keystone Dn on [L1]-[L4], while keeping your own chain intact)",
+      "(an unbroken defender chain awards DEFENDER WINS by default; you win by collapsing the defender's chain to 2 or more failed links (broken, conceded or unexhibited) OR breaking/withdrawing keystone Dn on [L1]-[L4], while keeping your own chain intact)",
     ),
     'Spot 1D verbatim wording required in ORACLE_CHAL_PHASE_OBJECTIVE_CORE',
   );

@@ -475,8 +475,8 @@ test('WZ-6 (WALL-15443 K2/K3/K4): Oracle Challenger C1..C3 carry full D1..Dn cov
   };
   const c1O = buildRoundUserPrompt({ ...args, roundKey: 'C1', isOracle: true });
   assert.ok(c1O.includes('AGGRESSIVE ROUND 1 OFFENSIVE STRIKE.'));
-  assert.ok(c1O.includes('the sooner even one foundational link breaks or concedes, the sooner the defender\'s chain breaks'));
-  assert.ok(c1O.includes('collision on the keystone link or on a link it rests on'));
+  assert.ok(c1O.includes('the defender stands until 2 or more of its links fail or its keystone Dn fails.'));
+  assert.ok(!c1O.includes('collision on the keystone link or on a link it rests on'));
   assert.ok(c1O.includes('false factual claim, trimmed or selective original-language lexicon gloss'));
   assert.ok(c1O.includes('Inspect EVERY link D1..Dn in the defender\'s DECLARED CHAIN'));
   assert.ok(c1O.includes('virgin-sign link'));
@@ -484,7 +484,7 @@ test('WZ-6 (WALL-15443 K2/K3/K4): Oracle Challenger C1..C3 carry full D1..Dn cov
   const c2O = buildRoundUserPrompt({ ...args, roundKey: 'C2', isOracle: true });
   assert.ok(c2O.includes('DECISIVE ROUND 2 OFFENSIVE STRIKE.'));
   assert.ok(c2O.includes('Commitment 7 rules a meaning shown by cutting a lexicon line fails'));
-  assert.ok(c2O.includes('breaking even one foundational link (k >= 1) breaks the defender\'s chain (giving CHALLENGER WINS when your own chain is SELF-SUPPORTED) and breaks the keystone Dn when it rests on that link'));
+  assert.ok(c2O.includes('one failed link that is not the keystone leaves the defender standing: break 2 or more links, or the keystone Dn.'));
   assert.ok(c2O.includes('FULL DECLARED-CHAIN COVERAGE & MATERNAL-LINEAGE CHECK.'));
   assert.ok(c2O.includes('unproven maternal-lineage assumption'));
   assert.ok(c2O.includes('"apart from any man", "prove no relations", or "without seed"'));

@@ -783,7 +783,7 @@ test('WAA-9 (OP-ENF-ACK): Prompt wording removes NO ANSWER escape hatch, parser 
 test('WAA-10 (Part B + #3016): Oracle-Challenger coaching includes N6 fix, K5, A1/A2, CR3 withdrawals, R4 closing synthesis & weaving; 0 bleed to Plain/Oracle Defender', () => {
   // WALL-15462 N6: doubled verb fixed
   assert.ok(!/which falls by a collision on the keystone link or on a link it rests on\)\s+falls/.test(ORACLE_CHAL_C1_COACHING));
-  assert.ok(ORACLE_CHAL_C1_COACHING.includes('keystone Dn falls (broken by a collision'));
+  assert.ok(ORACLE_CHAL_C1_COACHING.includes('or its keystone Dn fails.'));
   assert.ok(ORACLE_CHAL_C1_COACHING.includes('NO untagged summary line between [L1] and [L2]'));
   assert.ok(ORACLE_CHAL_C1_COACHING.includes('THE LAST NUMBERED LINE (Cn) IS YOUR EXPLICIT DIRECT ANSWER TO THE TOPIC QUESTION'));
 
