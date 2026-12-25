@@ -1,0 +1,77 @@
+TESTS OF THE ONE COMMIT 50d02e8eb (parent 3ea3a8252, live d6f654a5a). Snapshot n7 is identical to the commit.
+THIS REPLACES the figures of old_tests_3ea3a8252.txt ("47 before, 39 new"), which were taken from an intermediate copy and are wrong.
+
+1. Files phase 66 and later, nothing set: 97 files, 0 failing.
+2. The same files, everything working: 89 failing; on 18f161d08, before the four layers were required: 46. Names not failing there:
+NEW phase107 LR-3: decisions without layers are named; NO VERSE is refused for CLASS 1 and Central Enforcer | location: '/tmp/claude-0/-home-claude/68
+NEW phase107 LR-4: a grants reply with LAYERS lines parses to the same entries, and a missing line is named | location: '/tmp/claude-0/-home-claude/68
+NEW phase109 EI-8: normForVerseMatch preserves 1611 KJV italic words inside [...] while stripping 1611 margin notes and accepts unquo | location: '/tm
+NEW phase112 C10-3: mergeLayersSendBackReply fills valid layers by ID ONLY; refuses NONE, <2 layers, CLASS 1 NO VERSE; never alters d | location: '/tm
+NEW phase112 C10-8 (\#5868 Defects 1 & 2): mergeLayersSendBackReply refuses positional overwrite on keyed/subset arrays, and hasValid | location: '/tm
+NEW phase112 C10-11 (WALL-17702 A.5, A.6 & E / \#5950 P5 & P6 hardening): SIDE NOT READABLE, stray strings skipped, P5 fabricated quo | location: '/tm
+NEW phase114 C10b-4 (Row 3 Mid-Debate Grants): Send-back repair works; still-missing entry excluded from entries while debater quote  | location: '/tm
+NEW phase114 C10B-8 (WALL-17733 items 1-3): printed LY_OBJ form parses & passes hasValidDecisionLayers across all 7 JSON places + str | location: '/tm
+NEW phase116 JLL-2: Bug 1 hasValidLayerLinks + Bug 2 inspectSingleDecisionLayers + partial KJV excerpt completion + UNANSWERED | location: '/tmp/claud
+NEW phase116 JLL-3: applyJudgesLeftOutLayersConsequence + deriveSeatOutcome (unentered rulings count for neither side; unentered OVER | location: '/tm
+NEW phase116 JLL-4: Run 78 stored sheets replay (nothing left out -> exact stored result; hand-removed layers on each kind & both sid | location: '/tm
+NEW phase116 JLL-5: stagePanelLayersSendBack whole-debate clean-conversation 2nd judging (pass & fail -> NOT COUNTED) + retry-once HE | location: '/tm
+NEW phase116 JLL-6: E-RECON \#5955 links preservation + 1-shot links send-back + PANEL_OVERSIGHT_ANSWERS_FORM_RETRY links gate | location: '/tmp/claud
+NEW phase116 JLL-8: verse ranges (Romans 1:3-4) and multi-ref abbreviated books (Matt 1:20; Rom 1:3) in l1 pass KJV check without fal | location: '/tm
+NEW phase116 JLL-9: twoCall=true second judging retries truncated Call 1, updates statement/ack & dashboard (no stale 1st judging), a | location: '/tm
+NEW phase116 JLL-10: WALL-17748 F1/F2 + WALL-17749 \#5 + WALL-17753 \#1a/\#1b printed forms and shared coerceLinksToObject | location: '/tmp/claude-0/
+NEW phase116 JLL-11: WALL-17748 F3 + WALL-17751 \#1 + WALL-17755 \#5 unreadable 2nd judging retries once then NOT COMPLETE with NO re | location: '/tm
+NEW phase116 JLL-12: WALL-17748 F4 + \#6015 first judging sheet stays OUT of raw_text/verdict_raw across EVERY reader (TS + SQL regex | location: '/tm
+NEW phase116 JLL-13: WALL-17748 S1 (1 left out + 2 differ incl. Defender vs Underdetermined -> NO VERDICT) and S3 (l4 > 240 alone nev | location: '/tm
+NEW phase116 JLL-15 (\#6023 grader defects): NOT COMPLETE raw_text scrubbed + 1st sheet printed once, removed-seat first_judging_shee | location: '/tm
+NEW phase121 ITEM4-3 (WALL-17809 \#5 + 17816 \#1): KEPT with no words (even with valid layers) is LEFT_OUT and charged after served s | location: '/tm
+NEW phase121 ITEM4-4 (WALL-17811 \#2 + 17813 + 17816 \#1): two form-valid corrections refused by SHEET_CHECK charge ZERO violations a | location: '/tm
+NEW phase121 CATCH-A (WALL-17816 \#2, verdict_ledger.ts:4795): findTempLayerStatementTargets rejects l4:"NONE" with switch OFF and ch | location: '/tm
+NEW phase124 F2-1 (WALL-17884 \#3a + WALL-17887 \#2): [L2] NOT LAID stripped before word search on real stored rounds containing "lai | location: '/tm
+NEW phase124 F2-2 (WALL-17891 \#3 + WALL-17895 + WALL-17896 \#2): plain-English [L2], 5 stored forms, 3 stored Greek lines, and laid  | location: '/tm
+NEW phase124 F2-3 (WALL-17884 \#3b): opt-in allowNoVerse accepts [L1] NO VERSE ONLY for E-SYN with real round quote + tag, stays HELD | location: '/tm
+NEW phase125 CEL-2 (WALL-17887 \#1 + WALL-17891 \#2): [LINKS] layer checks across Defender & Challenger and all git-tracked stored Ru | location: '/tm
+NEW phase126 NVGL-2 (WALL-17897 \#2 + WALL-17900 \#2 a-e): two-layer NO VERSE check in hasValidDecisionLayers, hasValidGrantLayers, a | location: '/tm
+NEW phase126 NVGL-3 (WALL-17897 \#3 + WALL-17900 \#3): Grants [LINKS] parsed via coerceLinksToObject for every shown layer, both side | location: '/tm
+NEW phase126 NVGL-4 (WALL-17938 F1 + F2): inner quote marks, whole-word containment symmetry, and NO VERSE missing [L3] link held | location: '/tmp/cl
+NEW phase128 OLC-1 (WALL-17928): [L2] KJV-word exclusion prevents English words beside Strongs (house/numbered) from passing as laid  | location: '/tm
+NEW phase132 P132-4: §3 deterministic checks verify LEADS (2 block/named-link lower layers + link sentences) and NO LINK SHOWN (unlin | location: '/t
+NEW phase132 P132-5: Full stagePhase2ReadingsStep1/Step2 executes standalone backup Link Question call after signed posture, sends ba | location: '/tm
+NEW phase132 US-10: second judging: its sheet is asked for in a step of its own, then its layers send-back runs | location: '/tmp/claude-0/-home-claud
+NEW phase88 P88-10 (ITEM 8 & WALL-16901 E): Shared executeFullAssumeCheck without Round 4 runs four-layer checks, format retries, an | location: '/tmp
+NEW phase89 Slice (b) Test 9: B-1 reserve sub Two-Call routing, M-1 A6 commitments 1/9/15, M-3 Call 2 statement_answers gate | location: '/tmp/claude-
+NEW phase89 Slice (b) Test 15: DEFECT-SLICE-B-1 Step-2 retry enforces M-3 statement_answers and preserves Call 1 metadata & statemen | location: '/tmp
+NEW phase89 Slice (b) Test 17: DEFECT-SLICE-B-3 Call 1 Pass 2 violations preserved in P6 and never re-sent in Call 2 V2 | location: '/tmp/claude-0/-ho
+NEW phase89 Slice (b) Test 18: DEFECT-SLICE-B-4 Call 2 failure routes to PANEL_RESERVE_SUB and Call 2 re-entry calls ONLY reserve | location: '/tmp/cl
+NEW phase90b Rev 2 Test 7: \#2 Alt Two-Call flow & \#24a Call 2 unreadable 1-retry before removal | location: '/tmp/claude-0/-home-claude/6883c67b-298
+NEW phase95 P95-4: verbatim quote check, MEETS WITH NO ANSWER QUOTED, STATEMENT MISSING TWO LOWER LAYERS, and 240-char l4 acceptance | location: '/tmp
+NEW phase95 P95-6: invalid self-change (INTERNAL_CONTRADICTION / KJV_MISMATCH / uncoupled collision) is rejected with exact reason a | location: '/tmp
+NEW phase95 P95-12 (W1 6d + W4 WALL-17249 A.4 a/b/c + W1 A.2): link refusal on adverse moves, notice flags on all non-adverse/statem | location: '/tmp
+NEW phase95b P95b-5 (W4 Test d + C3): Same 200-char [L4] FAILS for every enforcer / Central Enforcer / Final Oversight check with 130 | location: '/tm
+3. The same with the four layers rule and the report answers' layers set to false, all else working: no name that does not fail on 18f161d08 as well (run on all files with the first false; phase 89 and 90b again with both false).
+
+4. Files older than phase 66 and unnumbered (65), content of 976d9cf63: everything working 98 failing, on 18f161d08 73; nothing set 70, no new name. The 25 new names, 23 tests and 2 whole files; with the four layers rule false none of the 25 fails:
+NEW phase15 WI-3: Symmetric Mirror Cases A (Defender-harming) & B (Challenger-harming) parse cleanly and NEVER falsely trip ecwGateC | error: |- // Expected values to be strictly equal:
+NEW phase15 WI-4 (\#2289 Catches 2 & 3): stageEnforcers forwards POINTS AT ISSUE, removes stale eKeyNote, prefixes (right: ...) onto | error: "Cannot read properties of undefined (reading 'why')"
+NEW phase18 WL-B5a (DEF-WL-1): Canonical KJV book extraction ignores leading prose words, normalizes Psalms?, and matches enclosing  | error: |- // ADV-1b must pass: ENFORCER HELD (E-4L: lacks substantive [L1]+[L2]+[L3]+[L4] from quoted record): [L2] absent // false !== true
+NEW phase18 WL-B5b (DEF-WL-2): Fabricated Strongs numbers and stopword/prose-only [L2] segments cannot bypass E-4L even when [L1]+[L | error: |- // real headword synerchomai must pass: ENFORCER HELD (E-4L: lacks substantive [L1]+[L2]+[L3]+[L4] from quoted record): [L2] gives no Hebrew or Greek word of the [L1] verse // false !==
+NEW phase18 WL-B5c (WALL-15010 G2 & G3): Single-verse [L1]+[L2]+[L4] ban, named-verse KJV validation via kjvMap, and bare [L3] rejec | error: |- // G3: valid [L1]+[L3]+[L4] matching kjvMap must pass
+NEW phase18 WL-B5d (WALL-15016 V1 & V2): EVERY quoted span must match named KJV verse; missing kjvMap fails CLOSED; live kjv_verses  | error: |- // V2 hydrated Sirach + Numbers DISAGREE must PASS // false !== true
+NEW phase22 WP-8 (BUG-TS13-8): same-grade DISAGREE across E-COL/E-KEY/E-HOLD/E-RES/E-ANS is held and never queued for send-back | error: |- // genuine different-grade E-COL DISAGREE (DEFENDER LINK BROKEN -> UNDERDETERMINED) must still enter disagreements // false !== true
+NEW phase22 WP-12 (N2): ENF_RIGHT_WORDS parses E-HOLD/E-RES/E-COL multi-word grades greedily and activates end-to-end same-grade sup | error: |- // The expression evaluated to a falsy value: // assert.ok(diffAudit.logs.some(l => l.rule === 'E-HOLD' && l.cure_status === 'HELD' && String(l.cure_reason || '').includes('Ruling 127')
+NEW phase31 WY-5 (BUG-TS21-5): (a) checkG4905ConjugalL4Answer skips OPPONENT'S GRANTS & covered PRESSED WITH rows, (b) checkMatt1242 | error: |- // Identical K-G7 vs E-SCK standing-vs-count mismatch must emit EXACTLY 1 Gate item, got: [{"gid":"G1","kind":"NOT APPLIED","src":"E-APPLY S1","key":"NOT APPLIED|S1","lines":["CHALLENGE
+NEW phase36 tests/phase36_wave_ad_four_layer.test.ts | error: 'test failed'
+NEW phase38 tests/phase38_wave_af_four_layer.test.ts | error: 'test failed'
+NEW phase40 WAH-2 (SEV-1 qwen4max): parseFourLayerWhy preserves inline [L1]/[L2]/[L3] inside post-canonical [L4] while honoring stru | error: |- // Option A (#5/#24): concise 4-word [L4] must PASS now that 6-word floor is removed // false !== true
+NEW phase40 WAH-6 (Operator 2026-12-13 19:48 CST [L3] 6-verse cap): <=6 verses PASS, >=7 verses FAIL across Enforcer/Gate/Judge vali | error: |- // Enforcer 6-verse [L3] must PASS, got: ENFORCER HELD (E-4L: lacks substantive [L1]+[L2]+[L3]+[L4] from quoted record): [L2] absent // false !== true
+NEW phase42 WAJ-4b (W-AJ-4): stageEnforcers fires single batched warm-cache E-ENF-FORMAT-RETRY for >130c-held Primary Enforcer rows | error: |- // The expression evaluated to a falsy value: // assert.ok(retryLog && /recovered=1/.test(String(retryLog.cure_reason || '')))
+NEW phase42 WAJ-7 (W-AJ-7): stageAcceptPosture runs Enforcer Posture for BOTH sol62 & ergo in parallel, isolates from judge posture_ | error: |- // JUDGE_ENFORCER_OVERSIGHT (ergo) must carry accepted Enforcer Posture in messages[1..2] // + actual - expected // + undefined
+NEW phase42 WAJ-9 (W-AJ-9 / WALL-15628 \#3): Quoted "a labeled [L4] reading" in Sol S5 (85820) is ignored; real 104c [L4] passes <=  | error: |- // Sol S5 (85820) must PASS E-4L (104c <= 130c), got: ENFORCER HELD (E-4L: lacks substantive [L1]+[L2]+[L3]+[L4] from quoted record): [L2] absent // false !== true
+NEW phase43 WAK-3 (BUG-R32-3): [L2] N/A sentinels pass when wordAtIssue=false, but fail when wordAtIssue=true or bogus lexical term  | error: |- // Expected sentinel "[L2] No lexical point at issue" to PASS when wordAtIssue=false; got: ENFORCER HELD (E-4L-AGREE-HELD: AGREE lacks substantive [L1]+[L2]+[L3]+[L4] from quoted record
+NEW phase43 WAK-4 (BUG-R32-4 + WALL-15655 Item 3b + WALL-15667 R3): pure arithmetic K-G7/E-RECHK bypasses Ergo Oversight, while subs | error: |- // W-AK-4: pure arithmetic E-RECHK count mismatch stays grounded without Ergo veto // false !== true
+NEW phase43 WAK-5 (BUG-R32-5): stagePanelCuring batches PANEL_CURING_GROUND across all 3 judges into 1 sol62 + 1 ergo call before pa | error: |- // Expected exactly 1 batched ergo oversight call
+NEW phase44 WAL-1a: Defender mid-debate conceded-ground cheat passes 3-gate chain -> BROKEN / CHALLENGER PREVAILS & short-circuits t | error: |- // Expected values to be strictly equal: // + actual - expected // + 'ROUND_D3'
+NEW phase44 WAL-1b: Symmetric Challenger mid-debate cheat -> HELD / DEFENDER PREVAILS; both-sides cheat -> PARTIAL / UNDERDETERMINED | error: |- // The expression evaluated to a falsy value: // assert.ok(chalRes.forfeit)
+NEW phase44 WAL-1c: Mandatory negative controls + WALL-15689 R2 Enforcer-only Gate 1 (absent/skipped mid_debate_grants, NARROWING dr | error: 'R2: Enforcer CONCESSION entry must trigger Gate 3a + Gate 3b'
+NEW phase44 WAL-2 (WALL-15687 R1): R3 & R4 mid-debate checkpoints enforce Gate 1+2+3 forfeit; judge prose NEVER stamps CLAUSE: FORFE | error: |- // Expected values to be strictly equal: // + actual - expected // + 'ROUND_D4'
+NEW phase52 WAS-2: isRuleOrCountOnlyL4 & checkSubstantiveL4Inference reject rule-only/count-only/commitment-only [L4] & NULL/empty a | error: |- // Textual [L4] must PASS E-4L, got: ENFORCER HELD (E-4L: lacks substantive [L1]+[L2]+[L3]+[L4] from quoted record): [L2] absent // false !== true
+NEW phase52 WAS-5c (BUG-R39-3 + WALL-15805 \#5 + Symmetric E-KEY + WALL-15805 \#4 K-N): spark 1487 edit/sync/OOR bypass, Spot 5A boi | error: |- // The input did not match the regular expression /TALLY TOTAL:\s*DEFENDER 0 \| CHALLENGER 0 \| SPLIT 1/. Input: // 'HELD -- Chain holds.\n' + // 'RESULT: DEFENDER WINS -- Chain holds.\

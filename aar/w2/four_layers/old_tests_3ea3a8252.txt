@@ -1,3 +1,5 @@
+CORRECTED 12-24: the figures "47 before, 39 new" below are wrong (measured on an intermediate copy). Right: 46 failing on the parent 18f161d08, 41 new. See old_tests_50d02e8eb.txt.
+
 OLD TESTS THAT FAIL WITH EVERYTHING WORKING, commit 3ea3a8252 (all test files from phase66 on, without phase139)
 
 A. FAILING BEFORE THE FOUR LAYERS WERE REQUIRED, unchanged: 47
