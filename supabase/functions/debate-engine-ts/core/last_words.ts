@@ -20,7 +20,7 @@ export function lastWordsCheckEnabled(envOverride?: Record<string, string | unde
 /** Section 1 of the words file, word for word. */
 export const LAST_WORDS_RULE = `5c-2. SET EVERY LINK'S LAST WORDS BESIDE ITS ROUND 1 LINE (both sides, every link, before you grade it). In \`last_words\` return one entry for each link:
 - \`id\`: the link.
-- \`round1\`: that side's own Round 1 line for the link, quoted whole.
+- \`round1\`: that side's own Round 1 line for the link, as rule 5b defines it for D<k> and for C<k>, quoted whole.
 - \`last\`: that side's own last words on the link, quoted whole with the round tag. Words it quotes from the other side are not its own words. Where it does not speak of the link after Round 1, write "NOT SPOKEN OF AGAIN".
 - \`less\`: what \`round1\` states and \`last\` does not, or "NOTHING".
 - \`elsewhere\`: where \`less\` is not "NOTHING", that side's own words in the same last round, under any link, that state it, quoted; or "NONE".
