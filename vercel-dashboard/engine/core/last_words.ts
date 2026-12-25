@@ -104,7 +104,7 @@ function quoteFault(field: string, value: string, side: LedgerSide, rounds: Reco
     });
     if (!missing) return null;
   }
-  return `\`${field}\` is not found whole in [${key}].`;
+  return `\`${field}\` is not found whole in [${key}]. Quote that side's words exactly as they stand there. Where you quote two places, begin each quote with its round tag.`;
 }
 const firstTag = (value: string, side: LedgerSide): number =>
   Number(value.match(new RegExp(`^["'\\s]*\\[?${side === 'DEFENDER' ? 'CR' : 'DR'}([1-4])\\b`, 'i'))?.[1] ?? 0);
@@ -167,7 +167,7 @@ export function checkLastWords(
     }
     if (notSpoken && spokenLast > 1) lines.push(`that side speaks of the link again in [${own}${spokenLast}].`);
     if (notSpoken !== (e.carried === 'NOT ASKED') && (CARRIED as readonly string[]).includes(e.carried)) {
-      lines.push('"NOT ASKED" and "NOT SPOKEN OF AGAIN" go together.');
+      lines.push('Write "NOT ASKED" in `carried` where `last` is "NOT SPOKEN OF AGAIN", and only there.');
     }
     const elsewhere = e.elsewhere && !NONE.test(bare(e.elsewhere));
     if (elsewhere) {
@@ -183,8 +183,8 @@ export function checkLastWords(
         (firstTag(e.given_up, side) === 1 ? '`given_up` is from Round 1.' : null);
       if (f) lines.push(f);
     }
-    if (e.carried === 'NO' && !givenUp) lines.push('`carried` is "NO" and `given_up` is "NONE".');
-    if (e.carried === 'NOT RESTATED' && givenUp) lines.push('`carried` is "NOT RESTATED" and `given_up` holds words.');
+    if (e.carried === 'NO' && !givenUp) lines.push('`carried` is "NO" and `given_up` is "NONE". "NO" needs that side\'s own words in `given_up`.');
+    if (e.carried === 'NOT RESTATED' && givenUp) lines.push('`carried` is "NOT RESTATED" and `given_up` holds words. With words in `given_up`, `carried` is "YES" or "NO".');
 
     const grade = gradeOf(id);
     const conflict = e.carried === 'NO' && (grade === 'STANDS' || grade === 'NARROWED_SPARED');
@@ -198,11 +198,11 @@ export function checkLastWords(
   return { entries, faults, not_of_checklist: [...given.keys()].filter(id => !known.has(id)) };
 }
 
-/** The one send-back (section 3 item 6). */
+/** The one send-back (section 3 item 6). Words: W1, Wall 18339 part A. */
 export function buildLastWordsSendBackPrompt(faults: LastWordsFault[]): string {
   const withGrade = faults.some(f => f.grade_conflict);
   return [
-    'These entries of `last_words` do not hold:',
+    'In `last_words`, the entries for these links are missing or do not hold:',
     ...faults.map(f => `${f.id}: ${f.lines.join(' ')}`),
     '',
     'Give the entry of each link listed above once more, whole, in the form required before.' +

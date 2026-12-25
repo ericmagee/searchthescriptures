@@ -141,7 +141,7 @@ for (const s of SIDES) {
     }
   });
   test(`P140-7 ${s.id}: NO needs the side's own words, and beside a sparing grade goes back with the grade`, () => {
-    assert.ok(one({ carried: 'NO' }, () => 'CONCEDED')[0].lines.includes('`carried` is "NO" and `given_up` is "NONE".'));
+    assert.ok(one({ carried: 'NO' }, () => 'CONCEDED')[0].lines.includes('`carried` is "NO" and `given_up` is "NONE". "NO" needs that side\'s own words in `given_up`.'));
     for (const g of ['STANDS', 'NARROWED_SPARED']) {
       const f = one({ carried: 'NO', given_up: s.grant }, () => g);
       assert.deepEqual(f[0].lines, [
