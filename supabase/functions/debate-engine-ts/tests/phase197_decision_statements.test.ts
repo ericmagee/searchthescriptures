@@ -10,7 +10,7 @@ import {
   applyJudgeLayersSendBackReply, applyJudgeOversightAnswers, applyJudgesLeftOutLayersConsequence, applyReconsiderationAndOversight,
   deriveSeatOutcome, findJudgeDecisionsMissingLayers, parseJudgeLedgerJson, renderLedgerMarkdown,
 } from '../core/verdict_ledger.ts';
-import { runWaveBjReconPhaseForOutcomes, stageEnforcers } from '../orchestrator/stages_panel.ts';
+import { runWaveBjReconPhaseForOutcomes, stageEnforcers, stagePanelOversightAnswers } from '../orchestrator/stages_panel.ts';
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import { buildFinalOversightMessages, buildJudgeLayersSendBackPrompt, buildPhase2JudgeCall2UserPrompt, buildVerdictLedgerJudgeMessages } from '../prompts/panel_prompts.ts';
 
@@ -86,11 +86,17 @@ for (const [side, id] of SIDES) {
     for (const q of ['"only the other side wrote these words"', '"the seed"', 'the seed of David is shown', '"the seed ... of Solomon himself"']) assert.equal(quoteStandsInRounds(`It says ${q}.`, side, r), false, q);
   });
 
-  test(`P197-5 ${side}: at Reconsideration the grade that a judge ends on decides what it brings`, async () => {
+  // The second time with the live page that prints the whole answer and asks `shown`.
+  for (const page of ['false', 'true']) test(`P197-5 ${side}, answers shown ${page}: at Reconsideration the grade that a judge ends on decides what it brings`, async t0 => {
+    const before = process.env.RECON_ANSWERS_SHOWN_ENABLED;
+    process.env.RECON_ANSWERS_SHOWN_ENABLED = page;
+    t0.after(() => (before === undefined ? delete process.env.RECON_ANSWERS_SHOWN_ENABLED : (process.env.RECON_ANSWERS_SHOWN_ENABLED = before)));
+    const round = side === 'DEFENDER' ? 'CR4' : 'DR4';
+    const rounds = { ...ROUNDS, [round]: `ANSWER: Romans 1:3\n${ROUNDS[round]}` };
     const run = async (was: string, enforcer: string, answers: object[]) => {
       const items = [{ id: 'V1', kind: 'answer_check', side, verse: 'Romans 1:3', grade: enforcer, layers: LAYERS, reason: 'x' }];
       const cl: any = { defender_links: [{ id: 'D1', side: 'DEFENDER', num: 1, claim: 'a' }], challenger_links: [{ id: 'C1', side: 'CHALLENGER', num: 1, claim: 'b' }], pressed_verses: [{ id: 'V1', side, verse: 'Romans 1:3', target_link: id }], collisions: [] };
-      const cp: any = { run_token: 't', rounds: ROUNDS, canonical_checklist: cl, central_enforcer_ref: { items }, request: {}, seats: { judges: [], enforcer: null, reserve: null, alternates: [] }, call_costs: [], enforcer_log: [] };
+      const cp: any = { run_token: 't', rounds, canonical_checklist: cl, central_enforcer_ref: { items }, request: {}, seats: { judges: [], enforcer: null, reserve: null, alternates: [] }, call_costs: [], enforcer_log: [] };
       const seat = (name: string, grade: string): any => ({ seat: name, role: 'panel', fam: 'openai', api_model: 'm', removed: false, conversation_messages: [], verdict_ledger: { links: [], answer_checks: [{ id: 'V1', side, verse: 'Romans 1:3', grade, layers: grade === 'MEETS' ? { statement: 'first' } : { ...LAYERS, statement: 'first' } }], collisions: [] } });
       const me = seat('sol', was);
       const sent: string[] = [];
@@ -99,14 +105,15 @@ for (const [side, id] of SIDES) {
         return { text: JSON.stringify({ replies: [answers[Math.min(sent.length, answers.length) - 1]] }), usage: {}, elapsed_ms: 1, finish_reason: 'stop' };
       } } };
       const res = await on(() => runWaveBjReconPhaseForOutcomes(cp, [me, seat('other', enforcer)], t, Date.now() + 600_000));
-      const out = await on(() => applyReconsiderationAndOversight(me.verdict_ledger, 'sol', { items } as any, res.repliesBySeat.sol, [], undefined, { rounds: ROUNDS, checklist: cl } as any, { oversightFindingsToJudgeOnly: true }));
+      const out = await on(() => applyReconsiderationAndOversight(me.verdict_ledger, 'sol', { items } as any, res.repliesBySeat.sol, [], undefined, { rounds, checklist: cl } as any, { oversightFindingsToJudgeOnly: true }));
       return { sent, check: out.ledger.answer_checks[0] };
     };
-    const reply = (over: object) => ({ item_id: 'V1', action: 'ACCEPT', ...over });
+    const reply = (over: object) => ({ item_id: 'V1', action: 'ACCEPT', shown: [{ words: `[${round}] "${ANSWER}"`, verse: 'Romans 1:3 "made of the seed of David"' }], ...over });
     // MISSES to MEETS brings the sentence and no layers.
     let r = await run('MISSES', 'MEETS', [reply({ new_grade: 'MEETS', reason: MEETS })]);
     assert.deepEqual([r.sent.length, r.check.grade, r.check.layers?.statement, r.check.layers?.l1], [1, 'MEETS', MEETS, undefined]);
     assert.ok(r.sent[0].includes(ANSWER_CHECK_CONDITION));
+    assert.equal(r.sent[0].includes('`shown`') || r.sent[0].includes('"shown"'), page === 'true');
     // A sentence left blank, or a quote that stands nowhere, is asked for once more.
     r = await run('MISSES', 'MEETS', [reply({ new_grade: 'MEETS' }), reply({ new_grade: 'MEETS', reason: MEETS })]);
     assert.deepEqual([r.sent.length, r.check.grade], [2, 'MEETS']);
@@ -128,6 +135,10 @@ for (const [side, id] of SIDES) {
     const r = applyReconsiderationAndOversight(l, 'sol', { items: [] } as any, [], veto as any, undefined, ctx, { oversightFindingsToJudgeOnly: true });
     assert.equal(r.ledger.answer_checks[0].grade, 'MEETS');
     assert.deepEqual(r.pending_oversight_findings?.map(f => f.item_id), ['V1']);
+    for (const bare of [{ layers: undefined }, { reason: '' }]) {
+      const none = applyReconsiderationAndOversight(l, 'sol', { items: [] } as any, [], [{ ...veto[0], ...bare }] as any, undefined, ctx, { oversightFindingsToJudgeOnly: true });
+      assert.deepEqual(none.pending_oversight_findings, [], 'a VETO without its layers or its statement is no finding');
+    }
     const good = parseJudgeLedgerJson(sheet(check({ grade: 'MEETS', statement: MEETS })));
     assert.equal(applyReconsiderationAndOversight(good, 'sol', { items: [] } as any, [], veto as any, undefined, ctx, { oversightFindingsToJudgeOnly: true }).pending_oversight_findings?.length ?? 0, 0);
     const answer = (a: object) => applyJudgeOversightAnswers(r.ledger, r.pending_oversight_findings!, [{ item_id: 'V1', ...a } as any], ctx);
@@ -137,6 +148,36 @@ for (const [side, id] of SIDES) {
     assert.deepEqual(seen({ answer: 'CORRECTED', grade: 'MISSES', words: SAID, layers: LAYERS, quoted_answer: ANSWER, missed_half: 'The other half of the press.' }), [['V1'], [], 0, 'MISSES']);
     assert.equal(seen({ answer: 'CORRECTED', grade: 'MISSES', words: SAID, quoted_answer: ANSWER, missed_half: 'x' })[3], 'MEETS', 'without layers it is not taken');
   }));
+
+  test(`P197-12 ${side}: the finding reaches the judge, and its answer stands in the sheet before the votes are counted`, async () => {
+    const link = (x: string, s: string) => ({ id: x, side: s, status: 'STANDS', is_keystone: true, layers: { ...LAYERS, statement: SAID } });
+    const run = async (answers: object[]) => {
+      const ledger: any = { links: [link('D1', 'DEFENDER'), link('C1', 'CHALLENGER')], answer_checks: [{ id: 'V1', side, verse: 'Romans 1:3', grade: 'MEETS', layers: { statement: FALSE_QUOTE }, quote_not_found: true }], collisions: [] };
+      const config = { enabled: true, partAEnabled: true, phase2Enabled: true, violationStatementsEnabled: true };
+      const cp: any = {
+        run_token: 'T197', stage_cursor: 'PANEL_OVERSIGHT_ANSWERS', request: { topic: 'T', bad_testimony_dashboard: config }, flags: {}, rounds: ROUNDS, call_costs: [], enforcer_log: [], stage_times: {},
+        canonical_checklist: { defender_links: [{ id: 'D1', side: 'DEFENDER', num: 1, claim: 'a', is_keystone: true }], challenger_links: [{ id: 'C1', side: 'CHALLENGER', num: 1, claim: 'b', is_keystone: true }], pressed_verses: [{ id: 'V1', side, verse: 'Romans 1:3' }], collisions: [] },
+        panel_judgments: [{ seat: 'sol', role: 'panel', fam: 'openai', api_model: 'm', raw_text: '', removed: false, verdict_ledger: ledger, derived_outcome: deriveSeatOutcome(ledger), conversation_messages: [] }],
+        bad_testimony_dashboard: { enabled: true, config, phase2_oversight_pending_findings: { sol: [{ seat: 'sol', item_id: 'V1', kind: 'answer_check', current_grade: 'MEETS', verdict: 'VETO', reason: 'It does not meet it.', layers: LAYERS }] } },
+        seats: { judges: [{ seat: 'sol', fam: 'openai', api_model: 'm', active: true }], alternates: [], enforcer: null, enforcer2: null },
+      };
+      const sent: string[] = [];
+      const llm = { async call(r: any) {
+        sent.push(r.messages.at(-1).content);
+        return { text: JSON.stringify({ oversight_answers: [{ item_id: 'V1', ...answers[Math.min(sent.length, answers.length) - 1] }], result_statement: 'Both keystones stand.' }), finish_reason: 'stop' };
+      } };
+      const out = await on(() => stagePanelOversightAnswers(cp, { llm, db: { readVersesByRefs: async () => [] } } as any));
+      return { sent, check: out.panel_judgments[0].verdict_ledger!.answer_checks[0] };
+    };
+    const kept = await run([{ answer: 'KEPT', words: MEETS }]);
+    assert.deepEqual([kept.sent.length, kept.check.grade], [1, 'MEETS']);
+    assert.ok(kept.sent[0].includes(ANSWER_CHECK_CONDITION));
+    const changed = await run([{ answer: 'CORRECTED', grade: 'MISSES', words: SAID, quoted_answer: ANSWER, missed_half: 'Whose seed he is.', layers: LAYERS }]);
+    assert.deepEqual([changed.sent.length, changed.check.grade, changed.check.layers?.l4, changed.check.quote_not_found], [1, 'MISSES', LAYERS.l4, undefined]);
+    const asked = await run([{ answer: 'KEPT', words: '' }, { answer: 'KEPT', words: MEETS }]);
+    assert.deepEqual([asked.sent.length, asked.check.grade], [2, 'MEETS']);
+    assert.ok(asked.sent[1].includes(ANSWER_CHECK_CONDITION));
+  });
 }
 
 test('P197-7: the pages hold the words once each; with the condition off its words are nowhere, with both off nothing is new', async () => {

@@ -84,7 +84,7 @@ export function markQuotesNotFound(checks: CheckLike[] | undefined, rounds: Roun
   if (!answerCheckConditionEnabled()) return;
   for (const c of checks || []) {
     const said = statementText(c.layers?.statement);
-    if (needsNoLayers('answer_check', c.grade) && said && !quoteStandsInRounds(said, c.side, rounds)) c.quote_not_found = true;
+    if (needsNoLayers('answer_check', c.grade) && said && !quoteStandsInRounds(said, c.side, rounds)) Object.assign(c, { quote_not_found: true });
     else delete c.quote_not_found;
   }
 }

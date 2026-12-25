@@ -5730,7 +5730,7 @@ export function applyReconsiderationAndOversight(
       continue;
     }
     const ans = next.answer_checks.find(x => x.id.toUpperCase() === idKey);
-    if (ans && (ans.grade === 'MISSES' || ans.grade === 'UNANSWERED' || (findingsToJudgeOnly && ans.quote_not_found))) {
+    if (ans && (ans.grade === 'MISSES' || ans.grade === 'UNANSWERED' || (findingsToJudgeOnly && ans.quote_not_found && statementText(ov.reason)))) {
       if (findingsToJudgeOnly) {
         pendingOversightFindings.push({
           seat,
