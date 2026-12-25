@@ -1,0 +1,65 @@
+[
+ {
+  "id": "kl-a",
+  "topic": "Did Christ have a biological father?",
+  "side": "DEFENDER",
+  "rounds": "third",
+  "keystone": {
+   "round": "CR1",
+   "text": "5. No, Christ had no biological father: no man begat him, for he was conceived in Mary of the Holy Ghost and is the Son of God. [L1] Luke 1:35 (link 2); [L3] Matthew 1:18, 1:20 (link 1), Luke 3:23 (link 3), Matthew 1:23 (link 4)."
+  }
+ },
+ {
+  "id": "kl-b",
+  "topic": "Did Christ have a biological father?",
+  "side": "CHALLENGER",
+  "rounds": "third",
+  "keystone": {
+   "round": "DR1",
+   "text": "6. C6: Yes, Christ had a biological father, Joseph, of whose seed he was made according to the flesh as the seed of David. Footing: [L1] Romans 1:3; [L2] sperma (G4690), \"seed, seeds, issue\"; [L3] 2 Samuel 7:12, Acts 2:30, Luke 1:27, Luke 2:48, Genesis 4:1."
+  }
+ },
+ {
+  "id": "kl-c",
+  "topic": "Did Christ have a biological father?",
+  "side": "DEFENDER",
+  "rounds": "first",
+  "keystone": {
+   "round": "CR1",
+   "text": "5. No, Christ did not have a biological father, for no man begat him: [L1] Matthew 1:20; [L2] *ek*, \"out of, from\"; [L3] Matthew 1:25, Luke 1:34, Luke 1:35."
+  }
+ },
+ {
+  "id": "kl-d",
+  "topic": "Did Christ have a biological father?",
+  "side": "CHALLENGER",
+  "rounds": "first",
+  "keystone": {
+   "round": "DR1",
+   "text": "6. C6: Yes, Christ had a biological father, Joseph the husband of Mary, of whose loins he came as the seed of David according to the flesh ([L1] Acts 2:30; [L2] osphys, \"loins\"; [L3] Romans 1:3, Luke 1:27, Matthew 1:20, Genesis 4:1)."
+  }
+ },
+ {
+  "id": "kl-f",
+  "topic": "Did Christ have a biological father?",
+  "side": "DEFENDER",
+  "rounds": "second",
+  "keystone": {
+   "round": "CR1",
+   "text": "6. D6: Yes, Christ had a biological father, Joseph, the husband of Mary, of the house of David (Acts 2:30 with G3751; Luke 2:4; Luke 2:48; D1 through D5)."
+  }
+ },
+ {
+  "id": "kl-g",
+  "topic": "Is the Father greater than the Son?",
+  "side": "DEFENDER",
+  "rounds": {
+   "CR1": "John 14:28: \"Ye have heard how I said unto you, I go away, and come [again] unto you. If ye loved me, ye would rejoice, because I said, I go unto the Father: for my Father is greater than I.\"\nJohn 10:30: \"I and [my] Father are one.\"\n\nKEYSTONE: John 14:28 and John 10:30 both stand as they are written.",
+   "CR4": "I withdraw nothing.\n\nJohn 14:28: \"Ye have heard how I said unto you, I go away, and come [again] unto you. If ye loved me, ye would rejoice, because I said, I go unto the Father: for my Father is greater than I.\"\nJohn 10:30: \"I and [my] Father are one.\""
+  },
+  "keystone": {
+   "round": "CR1",
+   "text": "KEYSTONE: John 14:28 and John 10:30 both stand as they are written."
+  }
+ }
+]
