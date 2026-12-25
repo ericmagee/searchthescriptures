@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og26_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "ba64b2b0cb24a115",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"The Defender's answer to the topic: Joseph was Christ's father according to the flesh.\",\"other\":\"NO LONGER LEADS. Luke 1:42 says “blessed [is] the fruit of thy womb”; Matthew 1:19 says “Joseph her husband.” Neither says Joseph begat the child.\",\"part\":\"was begotten by Joseph\",\"layers\":{\"l1\":\"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\"l2\":\"“husband” — G435 ἀνήρ anḗr: a primary word (compare ἄνθρωπος); a man (properly as an individual male):--fellow, husband, man, sir. Noun, nominative, singular, masculine (N-NSM).\",\"l3\":\"Luke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\",\"links\":{\"l1\":\"Joseph is called her husband, but the row does not say he begat her child.\",\"l2\":\"The word includes “husband”; its gloss does not establish that the husband begat the child.\",\"l3\":\"The row speaks of the fruit of her womb, but does not identify its father.\"},\"l4\":\"NOT SHOWN: the rows identify her husband and the fruit of her womb, but do not establish that he begat the child.\"}}",
+  "usage": {
+    "prompt_tokens": 9094,
+    "completion_tokens": 664,
+    "cached_tokens": 9091,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003778,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T02:06:18.269Z"
+}

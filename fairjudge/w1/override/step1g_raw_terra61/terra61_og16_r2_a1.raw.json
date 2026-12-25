@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og16_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "f2deec2960b396af",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: John 6:42 says, \\\"Is not this Jesus, the son of Joseph, whose father and mother we know?\\\" Luke 2:4 says Joseph \\\"was of the house and lineage of David.\\\" These words do not require Joseph to be Jesus's biological father.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\"\",\n    \"l2\": \"G3962 πατήρ patḗr: apparently a primary word; a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent. Noun, accusative, singular, masculine (N-ASM).\",\n    \"l3\": \"Luke 2:4: \\\"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\\\"\",\n    \"links\": {\n      \"l1\": \"The speakers call Jesus Joseph's son and refer to Jesus's father as known to them.\",\n      \"l2\": \"The gloss permits father to be understood literally or figuratively; the finding concerns what the speakers called him.\",\n      \"l3\": \"Joseph is of David's house and lineage. For identity, Luke 2:5 gives Mary as Joseph's espoused wife, and Matthew 1:16 identifies Mary as the mother of Jesus and wife of Joseph.\"\n    },\n    \"l4\": \"SHOWN: John identifies the man called Jesus's father; Luke gives that Joseph's house and lineage.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 12006,
+    "completion_tokens": 1214,
+    "cached_tokens": 12003,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.006673,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T02:01:43.858Z"
+}

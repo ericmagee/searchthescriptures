@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og12_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "9bed4803a264c7d1",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\n    \"l2\": \"G1135 γυνή gynḗ: probably from the base of γίνομαι; a woman; specially, a wife:--wife, woman. Galatians 4:4 G1135: noun, genitive, singular, feminine (N-GSF) [γυνή gunaikov]\",\n    \"l3\": \"Galatians 4:5: \\\"To redeem them that were under the law, that we might receive the adoption of sons.\\\"\",\n    \"links\": {\n      \"l1\": \"This is the verse identified in the entered line.\",\n      \"l2\": \"The word is part of the quoted phrase; its gloss does not decide whether the line grants the verse.\",\n      \"l3\": \"The following verse gives the stated purpose in context; it does not show that the entered line grants the verse.\"\n    },\n    \"l4\": \"SHOWN: The line reports the Challenger's use and expressly says it does not grant the verse at this link.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 5617,
+    "completion_tokens": 397,
+    "cached_tokens": 5614,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002269,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:59:05.658Z"
+}

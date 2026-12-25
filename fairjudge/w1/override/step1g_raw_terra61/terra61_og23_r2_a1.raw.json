@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og23_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "84926a8c15f959fb",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"seed — G4690 σπέρμα sperma: from σπείρω; something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring; specially, a remnant (figuratively, as if kept over for planting):--issue, seed.\",\"l3\":\"Romans 1:2: \\\"(Which he had promised afore by his prophets in the holy scriptures,)\\\"\",\"links\":{\"l1\":\"The verse states that Christ was made of David's seed; the line attributes the citation and the descent built on it to the Defender.\",\"l2\":\"The gloss describes seed and offspring but does not establish that the Challenger grants the verse in this line.\",\"l3\":\"The preceding verse is part of the passage, not a statement by the Challenger granting Romans 1:3.\"},\"l4\":\"SHOWN: The line reports the Defender's citation and gives a different basis for the reply; it does not grant the verse.\"}}",
+  "usage": {
+    "prompt_tokens": 5091,
+    "completion_tokens": 458,
+    "cached_tokens": 5088,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002547,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T02:05:14.637Z"
+}

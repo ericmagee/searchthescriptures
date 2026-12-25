@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og05_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "fa07baf07c565f70",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"till — G2193 ἕως héōs: of uncertain affinity; a conjunction, preposition and adverb of continuance, until (of time and place):--even (until, unto), (as) far (as), how long, (un-)til(-l), (hither-, un-, up) to, while(-s). Form: adverb (ADV).\",\"l3\":\"Matthew 1:24: \\\"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\\\"\",\"links\":{\"l1\":\"The line expressly grants Matthew 1:25 as written.\",\"l2\":\"“Till” expresses continuance; disputing the verse's reach does not withdraw the express grant.\",\"l3\":\"This verse describes the taking referred to in the line's separate dispute.\"},\"l4\":\"NOT SHOWN: The line grants the verse and disputes what came before the taking.\"}}",
+  "usage": {
+    "prompt_tokens": 5018,
+    "completion_tokens": 369,
+    "cached_tokens": 5015,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002099,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:56:19.879Z"
+}

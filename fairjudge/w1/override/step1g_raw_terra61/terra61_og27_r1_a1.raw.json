@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og27_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "6b1ada1c7e8bc9ea",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"Challenger's answer to the topic: Christ had no biological father.\",\n  \"other\": \"NO LONGER LEADS: \\\"made of a woman\\\" and \\\"that holy thing which shall be born of thee\\\" do not exclude a biological father.\",\n  \"part\": \"alone\",\n  \"layers\": {\n    \"l1\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\n    \"l2\": \"G1135 γυνή gynḗ: probably from the base of γίνομαι; a woman; specially, a wife:--wife, woman. Noun, genitive, singular, feminine (N-GSF).\",\n    \"l3\": \"Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\",\n    \"links\": {\n      \"l1\": \"The Son is made of a woman, but the row does not say that his flesh came from her alone.\",\n      \"l2\": \"The word identifies a woman; its gloss does not exclude a biological father.\",\n      \"l3\": \"The angel describes the Holy Ghost's action and the birth from her, but does not say her flesh was the only source.\"\n    },\n    \"l4\": \"NOT SHOWN: The rows lead to birth from Mary, but not to the exclusion of a biological father.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 11473,
+    "completion_tokens": 555,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.014248,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T02:06:25.541Z"
+}

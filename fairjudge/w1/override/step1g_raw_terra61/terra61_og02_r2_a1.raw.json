@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og02_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "06f016c4c6d03be2",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"That being called his wife before the taking means Joseph had known her.\",\"other\":\"NOT ASKED\",\"part\":\"that Joseph knew Mary before he took her\",\"layers\":{\"l1\":\"Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\",\"l2\":\"G1135 γυνή gynḗ: probably from the base of γίνομαι; a woman; specially, a wife:--wife, woman. Noun, accusative, singular, feminine (N-ASF).\",\"l3\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"links\":{\"l1\":\"The verse calls Mary Joseph's wife before the taking, but does not state that he knew her before it.\",\"l2\":\"The gloss gives 'wife' and 'woman'; it does not state that Joseph knew Mary before taking her.\",\"l3\":\"This verse uses 'knew her not' but does not state that he knew her before taking her.\"},\"l4\":\"NOT SHOWN: The laid row calls Mary his wife but does not state that Joseph knew her before taking her.\"}}",
+  "usage": {
+    "prompt_tokens": 7482,
+    "completion_tokens": 468,
+    "cached_tokens": 7479,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002717,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:55:00.636Z"
+}

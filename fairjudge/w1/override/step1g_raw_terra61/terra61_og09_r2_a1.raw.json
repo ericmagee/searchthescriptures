@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og09_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "b6b5f1c7067685de",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"The Defender's answer that Joseph was Christ's biological father, and a basis for placing Joseph's knowing Mary before her departure.\",\n  \"other\": \"NO LONGER LEADS: Luke 1:31 says \\\"thou shalt conceive in thy womb\\\"; Luke 1:39 says Mary \\\"went into the hill country with haste\\\". Neither says Joseph knew her.\",\n  \"part\": \"that Joseph knew Mary between the angel's word and her going to Elisabeth\",\n  \"layers\": {\n    \"l1\": \"Luke 1:31: \\\"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\\\"\",\n    \"l2\": \"G4815 συλλαμβάνω syllambánō: from σύν and λαμβάνω; to clasp, i.e. seize (arrest, capture); specially, to conceive (literally or figuratively); by implication, to aid:--catch, conceive, help, take. Form: verb, future, middle deponent, indicative, second person, singular (V-FDI-2S).\",\n    \"l3\": \"Luke 1:39: \\\"And Mary arose in those days, and went into the hill country with haste, into a city of Juda;\\\"\",\n    \"links\": {\n      \"l1\": \"The angel speaks of a future conception, but does not say Joseph knew Mary.\",\n      \"l2\": \"The word and its future form support the announced conception, not an act by Joseph.\",\n      \"l3\": \"Mary's departure is described, but no knowing by Joseph is placed before it.\"\n    },\n    \"l4\": \"NOT SHOWN: The rows do not establish Joseph's act or place it in the stated interval.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 8691,
+    "completion_tokens": 714,
+    "cached_tokens": 8688,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.004007,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:57:51.563Z"
+}

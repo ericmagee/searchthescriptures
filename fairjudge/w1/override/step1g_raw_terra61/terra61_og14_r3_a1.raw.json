@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og14_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "1f04a9e0d2ca6f36",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: John 1:45 says Philip “saith unto him” and calls Jesus “the son of Joseph”; Luke 1:27 calls Joseph “of the house of David.” Neither statement requires Joseph to be Jesus’ biological father.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"John 1:45: \\\"Philip findeth Nathanael, and saith unto him, We have found him, of whom Moses in the law, and the prophets, did write, Jesus of Nazareth, the son of Joseph.\\\"\",\n    \"l2\": \"“saith”: G3004 λέγω légō, verb, present, active, indicative, third person, singular. The supplied gloss gives “relate (in words),” “to mean,” and “ask, bid, boast, call, describe, give out, name, put forth, say(-ing, on), shew, speak, tell, utter.”\",\n    \"l3\": \"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\n    \"links\": {\n      \"l1\": \"Philip calls Jesus of Nazareth the son of Joseph.\",\n      \"l2\": \"“Saith” identifies the words as Philip’s statement; the fact concerns what he called Jesus, not whether biological fatherhood follows.\",\n      \"l3\": \"Joseph is of David’s house and espoused to Mary. Read with Luke 1:26 and 1:31, the rows associate him with Mary and her son Jesus in Nazareth, joining the references without assuming biological fatherhood.\"\n    },\n    \"l4\": \"SHOWN: The rows establish Philip’s words and Joseph’s house without requiring the Defender’s answer.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10213,
+    "completion_tokens": 1336,
+    "cached_tokens": 10210,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.007194,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T02:00:46.256Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og13_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "17cd5f5d2280808a",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"Challenger's answer that Christ had no biological father and that his flesh came of his mother Mary; the inference that Davidic descent through Mary places her in David's house.\",\n  \"other\": \"NO LONGER LEADS: Acts 2:30 says Christ is 'of the fruit of his loins, according to the flesh'; Matthew 1:18 says Mary was 'found with child of the Holy Ghost' before she and Joseph came together. Neither states that Davidic descent came through Mary rather than Joseph.\",\n  \"part\": \"that Mary is of the house of David\",\n  \"layers\": {\n    \"l1\": \"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"l2\": \"G3751 ὀσφῦς osphŷs: of uncertain affinity; the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin. Acts 2:30 form: noun, genitive, singular, feminine (N-GSF) [ὀσφῦς osfuov].\",\n    \"l3\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\\nLuke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\\nMatthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\n    \"links\": {\n      \"l1\": \"Read with Acts 2:29, the row connects Christ according to the flesh with David, but does not name Mary as the route of descent.\",\n      \"l2\": \"The gloss includes procreative power, but does not specify through which parent Christ descends from David.\",\n      \"l3\": \"The rows connect Christ's birth with a woman and identify Mary as his mother. They do not state that Mary is of David's house or exclude the other side's proposed route of descent.\"\n    },\n    \"l4\": \"NOT SHOWN: The rows do not lead to Mary's Davidic house without the challenger's answer about Christ's parentage.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 14466,
+    "completion_tokens": 869,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.018811,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:59:16.649Z"
+}

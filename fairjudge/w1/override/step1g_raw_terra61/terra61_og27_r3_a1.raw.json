@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og27_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "6b1ada1c7e8bc9ea",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"Challenger's answer that Christ had no biological father, to establish that his flesh came of Mary alone.\",\n  \"other\": \"NO LONGER LEADS: “made of a woman” and “that holy thing which shall be born of thee” do not exclude a biological father.\",\n  \"part\": \"alone\",\n  \"layers\": {\n    \"l1\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\",\n    \"l2\": \"“of” — G1537 ἐκ ek, preposition: a primary preposition denoting origin (the point whence action or motion proceeds), from, out (of place, time, or cause; literal or figurative; direct or remote):--after, among, X are, at, betwixt(-yond), by (the means of), exceedingly, (+ abundantly above), for(- th), from (among, forth, up), + grudgingly, + heartily, X heavenly, X hereby, + very highly, in, …ly, (because, by reason) of, off (from), on, out among (from, of), over, since, X thenceforth, through, X unto, X vehemently, with(-out). Often used in composition, with the same general import; often of completion.\",\n    \"l3\": \"Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\",\n    \"links\": {\n      \"l1\": \"The Son is made of a woman, but the row does not say of her alone.\",\n      \"l2\": \"The preposition denotes origin; its supplied range does not establish exclusive origin.\",\n      \"l3\": \"The child is to be born of Mary, and the Holy Ghost is to come upon her; the row does not say her flesh is the child's sole biological source.\"\n    },\n    \"l4\": \"NOT SHOWN: The rows support origin from Mary, but do not establish that her contribution was exclusive.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 11473,
+    "completion_tokens": 655,
+    "cached_tokens": 11470,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003851,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T02:06:41.333Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og14_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "1f04a9e0d2ca6f36",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"The Defender's answer that Christ's father was Joseph of the house of David, to identify the Joseph in both rows as the same person.\",\n  \"other\": \"NO LONGER LEADS: John 1:45 calls Jesus “the son of Joseph”; Luke 1:27 names “a man whose name was Joseph, of the house of David.” The shared name alone does not join the two Josephs.\",\n  \"part\": \"that Joseph was of the house of David\",\n  \"layers\": {\n    \"l1\": \"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\n    \"l2\": \"G3624 οἶκος oîkos: of uncertain affinity; a dwelling (more or less extensive, literal or figurative); by implication, a family (more or less related, literally or figuratively):--home, house(-hold), temple. Luke 1:27: noun, genitive, singular, masculine (N-GSM) [οἶκος oikou].\",\n    \"l3\": \"John 1:45: \\\"Philip findeth Nathanael, and saith unto him, We have found him, of whom Moses in the law, and the prophets, did write, Jesus of Nazareth, the son of Joseph.\\\"\",\n    \"links\": {\n      \"l1\": \"The row says the Joseph espoused to Mary was of the house of David.\",\n      \"l2\": \"The word translated “house” can refer to a dwelling or family; it does not identify this Joseph with the Joseph in John 1:45.\",\n      \"l3\": \"Philip calls Jesus the son of Joseph, but this row does not give that Joseph the same kin, house, town or condition as the Joseph in Luke 1:27.\"\n    },\n    \"l4\": \"NOT SHOWN: The rows do not establish that Philip's Joseph and the Joseph of David's house are the same person.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10213,
+    "completion_tokens": 1697,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.018698,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T02:00:00.192Z"
+}

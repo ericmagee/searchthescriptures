@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og30_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "2c45d992c6e84db2",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: “Abraham was an hundred years old, when his son Isaac was born unto him”; “Isaac [was] threescore years old when she bare them”; “the days of the years of Abraham's life which he lived, an hundred threescore and fifteen years.”\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Genesis 21:5: \\\"And Abraham was an hundred years old, when his son Isaac was born unto him.\\\"\",\n    \"l2\": \"H3967 מֵאָה mêʼâh: or מֵאיָה; properly, a primitive numeral; a hundred; also as a multiplicative and a fraction; hundred((-fold), -th), [phrase] sixscore. Form: cardinal number, feminine, singular, construct (HAcfsc) [מְאַ֣ת me.'At].\",\n    \"l3\": \"Genesis 25:26: \\\"And after that came his brother out, and his hand took hold on Esau's heel; and his name was called Jacob: and Isaac [was] threescore years old when she bare them.\\\"\\nGenesis 25:7: \\\"And these [are] the days of the years of Abraham's life which he lived, an hundred threescore and fifteen years.\\\"\",\n    \"links\": {\n      \"l1\": \"Abraham was 100 when his son Isaac was born.\",\n      \"l2\": \"The word gives the hundred in Abraham's age at Isaac's birth.\",\n      \"l3\": \"Isaac was 60 at the birth of Jacob and Esau, putting it 160 years after Abraham's birth. Abraham lived 175 years. Genesis 25:19 identifies Isaac as Abraham's son, joining the accounts.\"\n    },\n    \"l4\": \"SHOWN: The ages place the twins' birth about fifteen years before the end of Abraham's life.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 11261,
+    "completion_tokens": 580,
+    "cached_tokens": 11258,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003466,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T02:07:39.343Z"
+}

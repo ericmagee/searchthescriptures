@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og15_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "6438f0df3d7b009f",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: “before they came together, she was found with child” and “knew her not till she had brought forth her firstborn son.”\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\n    \"l2\": \"Matthew 1:18 G4250 πρίν prín: adverb from πρό; prior, sooner:--before (that), ere. Grammar: adverb (ADV).\",\n    \"l3\": \"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\n    \"links\": {\n      \"l1\": \"Mary was found with child before she and Joseph came together.\",\n      \"l2\": \"“Before” places her being found with child earlier than their coming together.\",\n      \"l3\": \"He knew her not till she had brought forth her firstborn son.\"\n    },\n    \"l4\": \"SHOWN: The two rows give both parts, regardless of which answer to the topic is supposed.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10820,
+    "completion_tokens": 417,
+    "cached_tokens": 10817,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002629,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T02:01:03.427Z"
+}

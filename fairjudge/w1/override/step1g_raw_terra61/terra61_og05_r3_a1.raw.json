@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og05_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "fa07baf07c565f70",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"G2193 ἕως héōs: of uncertain affinity; a conjunction, preposition and adverb of continuance, until (of time and place):--even (until, unto), (as) far (as), how long, (un-)til(-l), (hither-, un-, up) to, while(-s). Matthew 1:25 G2193: adverb (ADV) [ἕως ewv]\",\"l3\":\"Matthew 1:24: \\\"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\\\"\",\"links\":{\"l1\":\"The line explicitly grants Matthew 1:25 as written, while disputing what came before the taking.\",\"l2\":\"“Till” concerns continuance; the line's dispute about the earlier period does not withdraw its explicit grant of the verse.\",\"l3\":\"The preceding verse describes Joseph taking his wife, the event used to locate the period disputed in the line.\"},\"l4\":\"NOT SHOWN: The line grants the verse and disputes what came before the taking.\"}}",
+  "usage": {
+    "prompt_tokens": 5018,
+    "completion_tokens": 381,
+    "cached_tokens": 5015,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002159,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:56:25.344Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og08_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "30f249a1a6878182",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"l2\":\"G3423 μνηστεύω mnēsteúō: from a derivative of μνάομαι; to give a souvenir (engagement present), i.e. betroth:--espouse. Verb, aorist, passive, participle, genitive, singular, feminine (V-APP-GSF).\",\"l3\":\"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\"links\":{\"l1\":\"Mary is the woman espoused to Joseph and found with child.\",\"l2\":\"The word glosses the relationship described as espoused; it does not replace the English words.\",\"l3\":\"The row calls Joseph her husband, referring to Mary in the preceding verse.\"},\"l4\":\"SHOWN: Matthew 1:19 calls Joseph Mary's husband.\"}}",
+  "usage": {
+    "prompt_tokens": 8024,
+    "completion_tokens": 431,
+    "cached_tokens": 8021,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002559,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:57:26.767Z"
+}

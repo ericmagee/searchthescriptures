@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og21_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "f2d098823d32abfe",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\"\",\n    \"l2\": \"said — G3004 λέγω légō: to relate in words; say, speak, tell, utter. Here: verb, imperfect, active, indicative, third person, plural.\",\n    \"l3\": \"John 6:41: \\\"The Jews then murmured at him, because he said, I am the bread which came down from heaven.\\\"\",\n    \"links\": {\n      \"l1\": \"The verse reports what the people said. The line accepts the verse and contests whether their word settles who begat him.\",\n      \"l2\": \"“Said” identifies the verse as reporting their speech; the line accepts that report.\",\n      \"l3\": \"The preceding verse identifies the people murmuring.\"\n    },\n    \"l4\": \"NOT SHOWN: The line accepts the verse and disputes what the people's word settles.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 6206,
+    "completion_tokens": 408,
+    "cached_tokens": 6203,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002353,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T02:04:40.564Z"
+}

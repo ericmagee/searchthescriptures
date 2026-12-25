@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og13_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "17cd5f5d2280808a",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"The Challenger's answer that Christ had no biological father and that his flesh came from Mary, plus a link from descent according to the flesh to membership in David's house.\",\n  \"other\": \"NO LONGER LEADS: Acts 2:30 says Christ is ‘of the fruit of his loins, according to the flesh’; Matthew 1:18 calls Mary ‘his mother’ and says she was found with child ‘before they came together’. Those words do not assign Davidic descent to Mary rather than Joseph.\",\n  \"part\": \"of the house of David\",\n  \"layers\": {\n    \"l1\": \"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\n    \"l2\": \"G4561 σάρξ sárx: probably from the base of σαρόω; flesh (as stripped of the skin), i.e. (strictly) the meat of an animal (as food), or (by extension) the body (as opposed to the soul (or spirit), or as the symbol of what is external, or as the means of kindred), or (by implication) human nature (with its frailties (physically or morally) and passions), or (specially), a human being (as such):--carnal(-ly, + -ly minded), flesh(-ly). Form: noun, accusative, singular, feminine (N-ASF) [σάρξ sarka].\",\n    \"l3\": \"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"\\nLuke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\\nMatthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\n    \"links\": {\n      \"l1\": \"The verse speaks of Christ as David's fruit according to the flesh, but does not identify Mary as the route of that descent.\",\n      \"l2\": \"The gloss includes flesh as a means of kindred, but does not identify which parent supplies the Davidic connection.\",\n      \"l3\": \"The rows connect Christ with his mother and her womb, and describe her condition before she and Joseph came together; they do not state her Davidic house.\"\n    },\n    \"l4\": \"NOT SHOWN: The rows need the Challenger's answer to assign Christ's Davidic descent to Mary.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 14466,
+    "completion_tokens": 877,
+    "cached_tokens": 14463,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.005111,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:59:37.823Z"
+}
