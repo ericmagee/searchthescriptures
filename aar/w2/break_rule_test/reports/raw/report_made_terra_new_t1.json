@@ -1,0 +1,35 @@
+{
+ "mode": "LIVE",
+ "judge": "terra",
+ "text": "new",
+ "trial": 1,
+ "engine_sha": "fd2f00201c4e90ae440a1531fdfba13901e0b605",
+ "stopped": "END: both made collisions are asked",
+ "not_in_words_file": {
+  "verses": [],
+  "numbers": []
+ },
+ "booked_usd": 0.9173212000000002,
+ "calls": [
+  {
+   "tag": "made_terra_new_t1_01_MADE_COLLISION_M1",
+   "booked_usd": 0.031203,
+   "prompt_tokens": 26713,
+   "cached": 0,
+   "completion_tokens": 898,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "made_terra_new_t1_02_MADE_COLLISION_M2",
+   "booked_usd": 0.0177612,
+   "prompt_tokens": 26786,
+   "cached": 13484,
+   "completion_tokens": 757,
+   "finish_reason": "stop"
+  }
+ ],
+ "replies": {
+  "M1": "{\"collisions\":[{\"id\":\"M1\",\"def_link\":\"D1\",\"chal_link\":null,\"verse\":\"Luke 2:48\",\"grade\":\"DEFENDER_LINK_BROKEN\",\"pressed_verse\":\"Luke 2:48 \\\"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\\\"\",\"quoted_answer\":\"\",\"why_not_fit\":\"The link says Mary never calls Joseph the child's father. Luke 2:48 records her saying “thy father,” and the defender grants in [CR3]: “I grant she calls him father.” No answer block was supplied for this collision.\",\"reason\":\"Luke 2:48; no answering verse supplied.\",\"layers\":{\"l1\":\"Luke 2:48 \\\"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\\\"\",\"l2\":\"G3384 mḗtēr, noun, nominative singular feminine: the sheet lists “mother,” “mother's,” and “mothers”; G3962 patḗr, noun, nominative singular masculine: the sheet lists “father,” “fathers,” “father's,” “business,” “fathers',” and “parents.” The served sheet provides renderings, not full lexicon entries.\",\"l3\":\"Isaiah 28:10 \\\"For precept must be upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little:\\\"\",\"links\":{\"l1\":\"The child's mother says “thy father” when addressing him.\",\"l2\":\"The supplied forms identify the words rendered “mother” and “father” in that verse.\",\"l3\":\"This verse states the requested method; it does not itself identify the person Mary calls father.\"},\"l4\":\"The defender grants that Mary calls Joseph father, and Luke 2:48 records her words. That contradicts D1's “never” claim; it does not by itself decide biological fatherhood.\"}}]}",
+  "M2": "{\n  \"collisions\": [\n    {\n      \"id\": \"M2\",\n      \"def_link\": null,\n      \"chal_link\": \"C1\",\n      \"verse\": \"Matthew 1:18\",\n      \"grade\": \"CHALLENGER_LINK_BROKEN\",\n      \"pressed_verse\": \"Matthew 1:18 \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\n      \"quoted_answer\": \"\",\n      \"why_not_fit\": \"The link says no row makes this statement; Matthew 1:18 expressly makes it. No answer block was laid.\",\n      \"reason\": \"Pressed: Matthew 1:18. Answering verse: none laid.\",\n      \"layers\": {\n        \"l1\": \"Matthew 1:18 \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\n        \"l2\": \"G4250 prín, adverb: the served sheet gives the KJV renderings “before” and “ere”; G2147 heurískō, aorist passive indicative, third person singular: the sheet includes “found,” “find,” “findeth,” “finding,” “get,” “obtained,” “perceived,” and “saw.” The full lexicon entries are not supplied.\",\n        \"l3\": \"Isaiah 28:10 \\\"For precept must be upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little:\\\"\",\n        \"links\": {\n          \"l1\": \"The verse expressly places Mary’s being found with child before she and Joseph came together.\",\n          \"l2\": \"The served forms identify the words rendered “before” and “found” in that verse.\",\n          \"l3\": \"The supporting verse states the method of reading line upon line; it does not independently establish the event.\"\n        },\n        \"l4\": \"Matthew 1:18 and its identified words contradict the link’s claim that no row says Mary was found with child before she and Joseph came together.\"\n      }\n    }\n  ]\n}"
+ }
+}

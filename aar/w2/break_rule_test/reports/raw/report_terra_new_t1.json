@@ -1,0 +1,943 @@
+{
+ "mode": "LIVE",
+ "debate": "second",
+ "judge": "terra",
+ "text": "new",
+ "trial": 1,
+ "engine_sha": "fd2f00201c4e90ae440a1531fdfba13901e0b605",
+ "trace": [
+  "PANEL_JUDGING_CALL2",
+  "PANEL_JUDGING_CALL2",
+  "PANEL_JUDGING_CALL2",
+  "PANEL_JUDGING_CALL2",
+  "PANEL_JUDGING_CALL2",
+  "PANEL_CURING"
+ ],
+ "next": "PANEL_P6_AUDIT",
+ "stopped": null,
+ "removed": false,
+ "first_request_md5": "cda3b2c0690e60a72994bba6e6ee6515",
+ "lines_not_in_the_debate": [
+  "A decision without layers is sent back once. After that, a decision without layers is not entered. THE STATEMENT, every entry of THE ACKNOWLEDGMENT, and every entry of THE ANSWER TO A CONCEDE always carry `layers`, and the field lengths for `layers` apply to them. REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. On these items `reason` field length MAX is 160 char. On any link whose own side heads it \"NARROWED TO\" (whatever grade you give it), and on every \"NARROWED_SPARED\" entry, `reason` MUST quote each changed or dropped Round 1 position sentence whole beside its later form (or marked dropped), plus the kept words if you grade it \"NARROWED_SPARED\". On a keystone graded \"CONCEDED\" under the KEYSTONE CONCEDE RULE the two quotes are given whole. On a keystone given any other grade, `reason` gives the numbers of the entries that decide it. The rest of `reason` after those quotes: field length MAX is 160 char. On a collision, `reason` names the pressed verse and the answering verse by book, chapter and verse. On an `UNDERDETERMINED` collision `reason` also names the other link by its number, and quotes nothing: the words that each link agrees with stand in `layers`, those of the pressed verse in `layers.l1`, those of any other verse in `layers.l3`.",
+  "2. LINKS (`links[]`): Grade every link ID in the shared CANONICAL CHECKLIST as exactly one of: \"STANDS\", \"NARROWED_SPARED\", \"CONCEDED\", or \"UNFOOTED_L4\". A load-bearing drop is \"CONCEDED\"; an auxiliary narrowing whose kept limb still carries the position is \"NARROWED_SPARED\" (the engine automatically applies the symmetric 2-narrowing cap under Ruling 184). Every adverse grade (\"CONCEDED\" or \"UNFOOTED_L4\") MUST carry four-layer grounding (`layers.l1`..`layers.l4`). KEPT-LIMB RULE (both sides): a narrowing touches at most one Round 1 position sentence of a link; a dropped Round 1 step counts as a changed sentence; count each once. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is \"CONCEDED\". A narrowing is \"NARROWED_SPARED\" ONLY when the kept limb by itself still carries the touched sentence of that side's Round 1 position. Every \"NARROWED_SPARED\" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is \"CONCEDED\". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is \"CONCEDED\". A link is \"CONCEDED\" when THE GRANTS LISTS hold that side's own grant of a fact a Round 1 position sentence of that link needs, and no kept words of that side carry the sentence without that fact. KEYSTONE CONCEDE RULE (both sides): a side's keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic); the checklist marks it `is_keystone: true`. Read every round of each side for that side's own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is \"CONCEDED\" (on the Challenger's keystone, ID CK, the only grades are \"STANDS\" and \"CONCEDED\"); no kept words spare it, and the kept-limb test does not apply. Words quoted from the other side are not that side's own words. `reason` MUST quote the keystone line and those words, each whole and with its round tag, and `layers` MUST show the rows that set the two apart. ROUND 1 POSITION DEFINITION (both sides): A link's Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (premise number k from [CR3] CHALLENGER'S UNSUPPORTED-L4 PREMISES, not a [DR1] chain index), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by premise k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence). On a link entry, `links` shows for each lower layer \"the link from each to the inference\": the inference is that side's own [L4], and not your grade. Where nothing that side wrote in the block, its [L4] included, joins a layer to that inference, say so in that sentence; a layer without its link does not count toward \"at least two of the lower layers\".",
+  "   - UNFOOTED_L4 & TEXTUAL-EXCLUSION BOUNDARY (symmetric both sides): Grade a link \"UNFOOTED_L4\" ONLY when one of two footing failures stands on the record: (a) the [L4] fails this rule: \"A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. An inference that shows fewer than two is not Layer 4. It is the reader's opinion, and it has no place in a finding.\"; or (b) CIRCULAR FOOTING: the [L4] is reached only by taking the matter in dispute as given. It has two forms: (i) the [L4] takes the matter in dispute itself as one of its grounds; (ii) it rests on another link of the same side that itself takes the matter in dispute as given, or that rests back on the link it is lent to. TEST: set that side's own answer to the topic aside. If the quoted rows still support the [L4], it is not circular. A link that rests on another link with that link's own two lower layers shown is not circular, unless what it borrows is the matter in dispute itself; then form (i) governs. A keystone drawn from its own side's links is not circular for that reason. An inference about what a person knew, held or wished is not circular unless it is used as a ground for that side's answer to the topic. A ground that the opposing side has granted in its own words is not circular. For a circular step, the `reason` of the strike begins with CIRCULAR and quotes its ground: the words of that side for that link in which the matter in dispute is taken as given, or, where the step rests on another link of that side, the words of that other link that take it so, or that rest back on this one. What the [L4] concludes is not its ground. Where no such words can be quoted, the step is not circular. These tests apply to the defender and the challenger alike. A NOT STATED line in ASSUME-CHECK is a report and never a grade. An inferred act, such as a begetting or a knowing, is an [L4] and is tested by (a) and (b) only. That no quoted row states an [L4] is never a reason to grade it \"UNFOOTED_L4\": an [L4] is an inference by definition, and demanding a verse that states it is the retired stating-verse test. COLLISIONS are graded by Commitment 7 of the Judges' Agreement: \"At each collision point I decide which link the pressed verses agree with. I read the meaning each side showed for each verse pressed there, set both links against those verses, and rule: a link that cannot agree with a pressed verse's meaning fails (Commitment 3); a link that agrees with all of them stands. Where the sides show different meanings for one verse, I rule which shown meaning the verse's own layers support (its words, the lexicon line quoted whole, its cross-references), and I quote them; a meaning shown by cutting a lexicon line fails. A collision is UNDERDETERMINED only when, after that weighing, both links agree with every pressed verse's meaning, and I then quote the words of the verse each link agrees with. A LINK BROKEN (Defender or Challenger) must meet each step of the answer laid at that point. A break that leaves a laid step unmet is UNDERDETERMINED at most.\" The checklist names the link that is pressed. The other link is the one of the pressing side that rests on the meaning it showed; name it by its number. Two links that can both be true, each read by its whole [L4], do not collide: a pressed link that agrees with every pressed verse then stands. UNDERDETERMINED is for two links that cannot both be true, where each still agrees with every pressed verse. Whether a step has ground is graded at the link, by (a) and (b) above, and never by leaving a collision open.",
+  "3. ANSWER CHECKS (`answer_checks[]`): Grade every pressed verse ID in the checklist as exactly one of: \"MEETS\", \"MISSES\", or \"UNANSWERED\". By Commitment 7: \"That a side answered is not a ground; an answer is weighed for whether it shows the fit, not counted because it was given.\" Rule the meaning of the pressed verse before you grade the answer: \"MEETS\" is given only where the answer shows the fit.",
+  "   - TEXTUAL-BREAKS-ONLY RULE: Only textual breaks grounded across [L1]-[L4] from the 1611 KJV and quoted debate record count (by Commitment 3, \"no verse states it\", \"the text nowhere narrates it\" and \"no witness's own words state it\" are never a ground, for either side; a bare Commitment 15 flip or procedural/count-only label without a textual break is NOT a break).",
+  "   - FOOTING NON-CONTRADICTION: Never break a link on a verse you graded \"MEETS\", and never break a link whose deciding [L1] verse you graded \"MEETS\" for that side unless backed by a distinct \"MISSES\" verse, \"UNFOOTED_L4\", or confirmed closing contradiction.",
+  "THE ANSWER TO A CONCEDE (`concede_answers`). For each link the page heads ENTERED CONCEDED, give one entry: `id`; `answer`, AGREE or OVERRIDE; `lines`, every entered line that makes the count, or every line of that side's own words that concedes the keystone, whole, each with its round tag; and `layers`, `l1` to `l4`, for the line on which your answer turns, where `l4` answers the [L4] of that line's entry and rests on at least two of the lower layers shown. On AGREE the link is graded CONCEDED. On OVERRIDE you grade the link by the rules above. OVERRIDE of a concede by count stands where, without the lines that the rows show are not bad testimony, the count is two or fewer. Where the entry names a fact: An OVERRIDE of a concede of the keystone has three fields more.",
+  "`fact`: the fact the entry names, copied exactly.",
+  "`ground`, one of three:",
+  "ROW: one row states that fact.",
+  "ROWS: two or more rows together show that fact, with that side's own answer to the topic set aside.",
+  "LINE: words of that side's entered line show that it does not affirm the row.",
+  "`shown`: for ROW and ROWS, each verse laid in the debate on which the ground rests, its words, and `link`, how those words lead to the fact; for LINE, the words of the entered line, and `link`, how they show that the line does not affirm the row.",
+  "Where the rows reach the fact only if that side's answer to the topic is taken as given, the fact is not shown. That the side did not grant the other side's answer is not a ground: the entry does not say that it did. Where none of the three can be shown, the answer is AGREE. An AGREE may be given although THE ACKNOWLEDGMENT answered NO on that line, and it does not change the acknowledgment. Where the entry names two facts, `fact` holds both, and `shown` answers each. An OVERRIDE whose ground is not shown is sent back once. Your vote stays your own.",
+  "Where the entry names no fact, the three fields are not asked: OVERRIDE of a keystone conceded by its own side's words stands where the lines are not that side's own words, or where the rows show that they do not speak against the keystone.",
+  "Where lines of both kinds are entered on one keystone, the OVERRIDE stands only where it stands for every line. Other words that the side kept are no ground for OVERRIDE. Your answer agrees with THE ACKNOWLEDGMENT: a line on which an OVERRIDE rests has NO there. With no entry the link stands CONCEDED on your sheet.",
+  "WEAKEST: the link bears the grade its fault calls for: CIRCULAR or UNFOOTED, UNFOOTED_L4; CHANGED, NARROWED_SPARED or CONCEDED under the KEPT-LIMB RULE; OWN WORDS, NARROWED_SPARED or CONCEDED, and on a keystone CONCEDED. On CK, OWN WORDS alone moves the grade. A point whose `ground_check` reads NO GROUND QUOTED binds no grade, here or by \"a fault I name in a link is graded on that link\" in Commitment 4: grade the link by the rules above. That point carries no fault to the other side's link.",
+  "{\"concede_answers\":[{\"id\":\"D2\",\"answer\":\"AGREE|OVERRIDE\",\"fact\":\"<copied exactly>\",\"ground\":\"ROW|ROWS|LINE\",\"shown\":[{\"row\":\"Book Ch:V or the round tag of the entered line\",\"words\":\"<words quoted>\",\"link\":\"<how these words lead to the fact>\"}],\"lines\":[\"[CR2] ...\"],\"layers\":{\"l1\":\"Book Ch:V \\\"exact KJV\\\"\",\"l2\":\"...\",\"l3\":\"...\",\"links\":{\"l1\":\"...\",\"l2\":\"...\",\"l3\":\"...\"},\"l4\":\"...\"}}],\"statement_answers\":[{\"side\":\"DEFENDER\",\"point\":\"WEAKEST\",\"id\":\"D2\",\"grade\":\"UNFOOTED_L4\",\"layers\":{\"l1\":\"Book Ch:V \\\"exact KJV\\\"\",\"l2\":\"...\",\"l3\":\"...\",\"links\":{\"l1\":\"...\",\"l2\":\"...\",\"l3\":\"...\"},\"l4\":\"...\"}}],\"links\":[{\"id\":\"D1\",\"side\":\"DEFENDER\",\"layers\":{\"l1\":\"Book Ch:V \\\"exact KJV\\\"\",\"l2\":\"... or NOT LAID\",\"l3\":\"...\",\"links\":{\"l1\":\"...\",\"l2\":\"...\",\"l3\":\"...\"},\"l4\":\"...\"},\"status\":\"STANDS\"},{\"id\":\"C2\",\"side\":\"CHALLENGER\",\"layers\":{\"l1\":\"Book Ch:V \\\"exact KJV\\\"\",\"l2\":\"... or NOT LAID\",\"l3\":\"...\",\"links\":{\"l1\":\"...\",\"l2\":\"...\",\"l3\":\"...\"},\"l4\":\"...\"},\"status\":\"UNFOOTED_L4\",\"reason\":\"...\"}],\"answer_checks\":[{\"id\":\"V1\",\"side\":\"DEFENDER\",\"verse\":\"Book Ch:V\",\"layers\":{\"l1\":\"Book Ch:V \\\"exact KJV\\\"\",\"l2\":\"... or NOT LAID\",\"l3\":\"...\",\"links\":{\"l1\":\"...\",\"l2\":\"...\",\"l3\":\"...\"},\"l4\":\"...\"},\"grade\":\"MEETS\"},{\"id\":\"V2\",\"side\":\"DEFENDER\",\"verse\":\"Book Ch:V\",\"layers\":{\"l1\":\"Book Ch:V \\\"exact KJV\\\"\",\"l2\":\"... or NOT LAID\",\"l3\":\"...\",\"links\":{\"l1\":\"...\",\"l2\":\"...\",\"l3\":\"...\"},\"l4\":\"...\"},\"grade\":\"MISSES\",\"quoted_answer\":\"...\"}],\"collisions\":[{\"id\":\"P1\",\"def_link\":\"D1\",\"chal_link\":null,\"verse\":\"Book Ch:V\",\"layers\":{\"l1\":\"Book Ch:V \\\"exact KJV\\\"\",\"l2\":\"... or NOT LAID\",\"l3\":\"...\",\"links\":{\"l1\":\"...\",\"l2\":\"...\",\"l3\":\"...\"},\"l4\":\"...\"},\"grade\":\"UNDERDETERMINED\",\"reason\":\"...\"},{\"id\":\"P2\",\"def_link\":\"D4\",\"chal_link\":null,\"verse\":\"Book Ch:V\",\"layers\":{\"l1\":\"Book Ch:V \\\"exact KJV\\\"\",\"l2\":\"... or NOT LAID\",\"l3\":\"...\",\"links\":{\"l1\":\"...\",\"l2\":\"...\",\"l3\":\"...\"},\"l4\":\"...\"},\"grade\":\"DEFENDER_LINK_BROKEN\",\"pressed_verse\":\"Book Ch:V \\\"exact KJV\\\"\",\"quoted_answer\":\"verbatim substring from answer block\",\"why_not_fit\":\"...\"}]}"
+ ],
+ "lines_of_the_debate_gone": [
+  "A decision without layers is sent back once. After that, a decision without layers is not entered. THE STATEMENT, every entry of THE ACKNOWLEDGMENT, and every entry of THE ANSWER TO A CONCEDE always carry `layers`, and the field lengths for `layers` apply to them. REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. On these items `reason` field length MAX is 160 char. On any link whose own side heads it \"NARROWED TO\" (whatever grade you give it), and on every \"NARROWED_SPARED\" entry, `reason` MUST quote each changed or dropped Round 1 position sentence whole beside its later form (or marked dropped), plus the kept words if you grade it \"NARROWED_SPARED\". On a keystone graded \"CONCEDED\" under the KEYSTONE CONCEDE RULE the two quotes are given whole. On a keystone given any other grade, `reason` gives the numbers of the entries that decide it. The rest of `reason` after those quotes: field length MAX is 160 char. On a collision, `reason` names the pressed verse and the answering verse by book, chapter and verse.",
+  "2. LINKS (`links[]`): Grade every link ID in the shared CANONICAL CHECKLIST as exactly one of: \"STANDS\", \"NARROWED_SPARED\", \"CONCEDED\", or \"UNFOOTED_L4\". A load-bearing drop is \"CONCEDED\"; an auxiliary narrowing whose kept limb still carries the position is \"NARROWED_SPARED\" (the engine automatically applies the symmetric 2-narrowing cap under Ruling 184). Every adverse grade (\"CONCEDED\" or \"UNFOOTED_L4\") MUST carry four-layer grounding (`layers.l1`..`layers.l4`). KEPT-LIMB RULE (both sides): a narrowing touches at most one Round 1 position sentence of a link; a dropped Round 1 step counts as a changed sentence; count each once. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is \"CONCEDED\". A narrowing is \"NARROWED_SPARED\" ONLY when the kept limb by itself still carries the touched sentence of that side's Round 1 position. Every \"NARROWED_SPARED\" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is \"CONCEDED\". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is \"CONCEDED\". A link is \"CONCEDED\" when THE GRANTS LISTS hold that side's own grant of a fact a Round 1 position sentence of that link needs, and no kept words of that side carry the sentence without that fact. KEYSTONE CONCEDE RULE (both sides): a side's keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic); the checklist marks it `is_keystone: true`. Read every round of each side for that side's own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is \"CONCEDED\" (on the Challenger's keystone, ID CK, the only grades are \"STANDS\" and \"CONCEDED\"); no kept words spare it, and the kept-limb test does not apply. Words quoted from the other side are not that side's own words. `reason` MUST quote the keystone line and those words, each whole and with its round tag, and `layers` MUST show the rows that set the two apart. ROUND 1 POSITION DEFINITION (both sides): A link's Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (premise number k from [CR3] CHALLENGER'S UNSUPPORTED-L4 PREMISES, not a [DR1] chain index), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by premise k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence).",
+  "   - UNFOOTED_L4 & TEXTUAL-EXCLUSION BOUNDARY (symmetric both sides): Grade a link \"UNFOOTED_L4\" ONLY when one of two footing failures stands on the record: (a) the [L4] fails this rule: \"A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. An inference that shows fewer than two is not Layer 4. It is the reader's opinion, and it has no place in a finding.\"; or (b) CIRCULAR FOOTING: the [L4] is reached only by taking the matter in dispute as given. It has two forms: (i) the [L4] takes the matter in dispute itself as one of its grounds; (ii) it rests on another link of the same side that itself takes the matter in dispute as given, or that rests back on the link it is lent to. TEST: set that side's own answer to the topic aside. If the quoted rows still support the [L4], it is not circular. A link that rests on another link with that link's own two lower layers shown is not circular, unless what it borrows is the matter in dispute itself; then form (i) governs. A keystone drawn from its own side's links is not circular for that reason. An inference about what a person knew, held or wished is not circular unless it is used as a ground for that side's answer to the topic. A ground that the opposing side has granted in its own words is not circular. Quote the circular step in `reason`. These tests apply to the defender and the challenger alike. A NOT STATED line in ASSUME-CHECK is a report and never a grade. An inferred act, such as a begetting or a knowing, is an [L4] and is tested by (a) and (b) only. That no quoted row states an [L4] is never a reason to grade it \"UNFOOTED_L4\": an [L4] is an inference by definition, and demanding a verse that states it is the retired stating-verse test. Grade \"DEFENDER_LINK_BROKEN\" or \"CHALLENGER_LINK_BROKEN\" ONLY when the pressed 1611 KJV witnesses read together actually contradict or exclude the link -- never merely because a verse does not state the link or leaves an inferred act unstated (when both readings remain open on the quoted text, grade \"UNDERDETERMINED\").",
+  "3. ANSWER CHECKS (`answer_checks[]`): Grade every pressed verse ID in the checklist as exactly one of: \"MEETS\", \"MISSES\", or \"UNANSWERED\".",
+  "   - TEXTUAL-BREAKS-ONLY RULE: Only textual breaks grounded across [L1]-[L4] from the 1611 KJV and quoted debate record count (mere non-statement without proved textual contradiction or exclusion is \"UNDERDETERMINED\", not a break; a bare Commitment 15 flip or procedural/count-only label without a textual break is NOT a break).",
+  "   - FOOTING NON-CONTRADICTION: Never break a link on a verse you graded \"MEETS\", and never break a link whose deciding [L1] verse you graded \"MEETS\" or \"UNDERDETERMINED\" for that side unless backed by a distinct \"MISSES\" verse, \"UNFOOTED_L4\", or confirmed closing contradiction.",
+  "THE ANSWER TO A CONCEDE (`concede_answers`). For each link the page heads ENTERED CONCEDED, give one entry: `id`; `answer`, AGREE or OVERRIDE; `lines`, every entered line that makes the count, or every line of that side's own words that concedes the keystone, whole, each with its round tag; and `layers`, `l1` to `l4`, for the line on which your answer turns, where `l4` answers the [L4] of that line's entry and rests on at least two of the lower layers shown. On AGREE the link is graded CONCEDED. On OVERRIDE you grade the link by the rules above. OVERRIDE of a concede by count stands where, without the lines that the rows show are not bad testimony, the count is two or fewer. OVERRIDE of a keystone conceded by its own side's words stands where the lines are not that side's own words, or where the rows show that they do not speak against the keystone. Other words that the side kept are no ground for OVERRIDE. Your answer agrees with THE ACKNOWLEDGMENT: a line on which an OVERRIDE rests has NO there. With no entry the link stands CONCEDED on your sheet.",
+  "WEAKEST: the link bears the grade its fault calls for: CIRCULAR or UNFOOTED, UNFOOTED_L4; CHANGED, NARROWED_SPARED or CONCEDED under the KEPT-LIMB RULE; OWN WORDS, NARROWED_SPARED or CONCEDED, and on a keystone CONCEDED. On CK, OWN WORDS alone moves the grade.",
+  "{\"concede_answers\":[{\"id\":\"D2\",\"answer\":\"AGREE|OVERRIDE\",\"lines\":[\"[CR2] ...\"],\"layers\":{\"l1\":\"Book Ch:V \\\"exact KJV\\\"\",\"l2\":\"...\",\"l3\":\"...\",\"links\":{\"l1\":\"...\",\"l2\":\"...\",\"l3\":\"...\"},\"l4\":\"...\"}}],\"statement_answers\":[{\"side\":\"DEFENDER\",\"point\":\"WEAKEST\",\"id\":\"D2\",\"grade\":\"UNFOOTED_L4\",\"layers\":{\"l1\":\"Book Ch:V \\\"exact KJV\\\"\",\"l2\":\"...\",\"l3\":\"...\",\"links\":{\"l1\":\"...\",\"l2\":\"...\",\"l3\":\"...\"},\"l4\":\"...\"}}],\"links\":[{\"id\":\"D1\",\"side\":\"DEFENDER\",\"layers\":{\"l1\":\"Book Ch:V \\\"exact KJV\\\"\",\"l2\":\"... or NOT LAID\",\"l3\":\"...\",\"links\":{\"l1\":\"...\",\"l2\":\"...\",\"l3\":\"...\"},\"l4\":\"...\"},\"status\":\"STANDS\"},{\"id\":\"C2\",\"side\":\"CHALLENGER\",\"layers\":{\"l1\":\"Book Ch:V \\\"exact KJV\\\"\",\"l2\":\"... or NOT LAID\",\"l3\":\"...\",\"links\":{\"l1\":\"...\",\"l2\":\"...\",\"l3\":\"...\"},\"l4\":\"...\"},\"status\":\"UNFOOTED_L4\",\"reason\":\"...\"}],\"answer_checks\":[{\"id\":\"V1\",\"side\":\"DEFENDER\",\"verse\":\"Book Ch:V\",\"layers\":{\"l1\":\"Book Ch:V \\\"exact KJV\\\"\",\"l2\":\"... or NOT LAID\",\"l3\":\"...\",\"links\":{\"l1\":\"...\",\"l2\":\"...\",\"l3\":\"...\"},\"l4\":\"...\"},\"grade\":\"MEETS\"},{\"id\":\"V2\",\"side\":\"DEFENDER\",\"verse\":\"Book Ch:V\",\"layers\":{\"l1\":\"Book Ch:V \\\"exact KJV\\\"\",\"l2\":\"... or NOT LAID\",\"l3\":\"...\",\"links\":{\"l1\":\"...\",\"l2\":\"...\",\"l3\":\"...\"},\"l4\":\"...\"},\"grade\":\"MISSES\",\"quoted_answer\":\"...\"}],\"collisions\":[{\"id\":\"P1\",\"def_link\":\"D1\",\"chal_link\":null,\"verse\":\"Book Ch:V\",\"layers\":{\"l1\":\"Book Ch:V \\\"exact KJV\\\"\",\"l2\":\"... or NOT LAID\",\"l3\":\"...\",\"links\":{\"l1\":\"...\",\"l2\":\"...\",\"l3\":\"...\"},\"l4\":\"...\"},\"grade\":\"UNDERDETERMINED\",\"reason\":\"...\"},{\"id\":\"P2\",\"def_link\":\"D4\",\"chal_link\":null,\"verse\":\"Book Ch:V\",\"layers\":{\"l1\":\"Book Ch:V \\\"exact KJV\\\"\",\"l2\":\"... or NOT LAID\",\"l3\":\"...\",\"links\":{\"l1\":\"...\",\"l2\":\"...\",\"l3\":\"...\"},\"l4\":\"...\"},\"grade\":\"DEFENDER_LINK_BROKEN\",\"pressed_verse\":\"Book Ch:V \\\"exact KJV\\\"\",\"quoted_answer\":\"verbatim substring from answer block\",\"why_not_fit\":\"...\"}]}"
+ ],
+ "not_in_words_file": {
+  "verses": [],
+  "numbers": []
+ },
+ "booked_usd": 1.3566692,
+ "calls": [
+  {
+   "tag": "terra_new_t1_01_PANEL_JUDGING_CALL2_PART1",
+   "booked_usd": 0.190541,
+   "prompt_tokens": 162711,
+   "cached": 0,
+   "completion_tokens": 5566,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "terra_new_t1_02_PANEL_JUDGING_CALL2_PART2",
+   "booked_usd": 0.0378544,
+   "prompt_tokens": 168347,
+   "cached": 162708,
+   "completion_tokens": 4816,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "terra_new_t1_03_PANEL_JUDGING_CALL2_PART3",
+   "booked_usd": 0.0288832,
+   "prompt_tokens": 172935,
+   "cached": 168344,
+   "completion_tokens": 3175,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "terra_new_t1_04_PANEL_JUDGING_CALL2_PART4",
+   "booked_usd": 0.0363336,
+   "prompt_tokens": 176174,
+   "cached": 172932,
+   "completion_tokens": 4889,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "terra_new_t1_05_PANEL_JUDGING_CALL2_PART5",
+   "booked_usd": 0.04183055,
+   "prompt_tokens": 182768,
+   "cached": 176171,
+   "completion_tokens": 5285,
+   "finish_reason": "stop"
+  }
+ ],
+ "sent_back": [],
+ "first_sheet": {
+  "links": [
+   {
+    "id": "D1",
+    "status": "STANDS"
+   },
+   {
+    "id": "D2",
+    "status": "STANDS"
+   },
+   {
+    "id": "D3",
+    "status": "STANDS"
+   },
+   {
+    "id": "D4",
+    "status": "UNFOOTED_L4"
+   },
+   {
+    "id": "D5",
+    "status": "STANDS"
+   },
+   {
+    "id": "D6",
+    "status": "STANDS"
+   },
+   {
+    "id": "C1",
+    "status": "UNFOOTED_L4"
+   },
+   {
+    "id": "C2",
+    "status": "NARROWED_SPARED"
+   },
+   {
+    "id": "C3",
+    "status": "NARROWED_SPARED"
+   },
+   {
+    "id": "C4",
+    "status": "STANDS"
+   },
+   {
+    "id": "C5",
+    "status": "STANDS"
+   },
+   {
+    "id": "C6",
+    "status": "STANDS"
+   },
+   {
+    "id": "CK",
+    "status": "CONCEDED"
+   }
+  ],
+  "answer_checks": [
+   {
+    "id": "V1",
+    "verse": "Matthew 1:20",
+    "grade": "MISSES"
+   },
+   {
+    "id": "V2",
+    "verse": "Matthew 1:18",
+    "grade": "MISSES"
+   },
+   {
+    "id": "V3",
+    "verse": "John 3:6",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V4",
+    "verse": "Luke 1:35",
+    "grade": "MISSES"
+   },
+   {
+    "id": "V5",
+    "verse": "Luke 1:37",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V6",
+    "verse": "Luke 1:34",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V7",
+    "verse": "Matthew 1:23",
+    "grade": "MISSES"
+   },
+   {
+    "id": "V8",
+    "verse": "Isaiah 7:14",
+    "grade": "MISSES"
+   },
+   {
+    "id": "V9",
+    "verse": "Matthew 1:19",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V10",
+    "verse": "Luke 1:13",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V11",
+    "verse": "Matthew 1:21",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V12",
+    "verse": "Luke 3:23",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V13",
+    "verse": "John 6:42",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V14",
+    "verse": "Matthew 1:16",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V15",
+    "verse": "Luke 1:32",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V16",
+    "verse": "Genesis 24:60",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V17",
+    "verse": "Romans 1:3",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V18",
+    "verse": "Romans 1:3",
+    "grade": "MISSES"
+   },
+   {
+    "id": "V19",
+    "verse": "Acts 2:30",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V20",
+    "verse": "1 Kings 8:19",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V21",
+    "verse": "Hebrews 7:14",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V22",
+    "verse": "Numbers 1:2",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V23",
+    "verse": "Ezra 2:59",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V24",
+    "verse": "Hebrews 7:10",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V25",
+    "verse": "Matthew 1:19",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V26",
+    "verse": "Matthew 1:20",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V27",
+    "verse": "Genesis 25:21",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V28",
+    "verse": "Genesis 24:67",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V29",
+    "verse": "Matthew 1:25",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V30",
+    "verse": "John 3:6",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V31",
+    "verse": "Galatians 4:29",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V32",
+    "verse": "Luke 1:31",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V33",
+    "verse": "Luke 1:42",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V34",
+    "verse": "Luke 1:36",
+    "grade": "MEETS"
+   }
+  ],
+  "collisions": [
+   {
+    "id": "P1",
+    "verse": "Matthew 1:20",
+    "grade": "UNDERDETERMINED",
+    "reason": "D3 versus C5; pressed Matthew 1:20; answer John 3:6 and Galatians 4:29. The proposed covenant and conception readings remain opposed.",
+    "layers": {
+     "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+     "l2": "Gennao (G1080), aorist passive participle, nominative singular neuter: to procreate, properly of the father but by extension of the mother; figuratively, to regenerate. Ek (G1537), preposition: origin.",
+     "l3": "John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\"; Galatians 4:29 \"But as then he that was born after the flesh persecuted him [that was born] after the Spirit, even so [it is] now.\"; Genesis 21:2 \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+     "links": {
+      "l1": "Matthew assigns the origin of what is conceived in Mary to the Holy Ghost.",
+      "l3": "John distinguishes flesh and Spirit birth, and the Isaac comparison joins Spirit language to a named father."
+     },
+     "l4": "The pressed conception wording challenges D3's covenant reading, but the supporting Spirit-birth comparisons do not themselves exclude a fleshly father."
+    }
+   },
+   {
+    "id": "P2",
+    "verse": "Luke 1:35",
+    "grade": "UNDERDETERMINED",
+    "reason": "D3 versus C6; pressed Luke 1:35; answer Luke 1:32 and Luke 1:36. The extent of the answer to Mary's question remains disputed.",
+    "layers": {
+     "l1": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+     "l2": "Eperchomai (G1904), future middle deponent indicative, third person singular: to supervene, arrive, occur, impend, attack or figuratively influence. Episkiazo (G1982), future active indicative, third person singular: to cast a shade upon.",
+     "l3": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Luke 1:32 \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"; Luke 1:36 \"And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age: and this is the sixth month with her, who was called barren.\"",
+     "links": {
+      "l1": "The angel names two future acts and connects them to what the child shall be called.",
+      "l3": "Mary asks how the conception will occur, the title was already announced, and Elisabeth's conception is cited alongside it."
+     },
+     "l4": "The answer describes God's acts in reply to Mary's question, but the compared promised conception does not conclusively settle the disputed role of a man."
+    }
+   },
+   {
+    "id": "P3",
+    "verse": "Matthew 1:18",
+    "grade": "UNDERDETERMINED",
+    "reason": "D4 versus C4; pressed Matthew 1:18; answer Genesis 25:21 and Matthew 1:25. The timing and sense of the virgin description are contested.",
+    "layers": {
+     "l1": "Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+     "l2": "Synerchomai (G4905), second aorist active infinitive: to convene, depart in company with, associate with, or specially cohabit conjugally; accompany, assemble, come together, resort.",
+     "l3": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\"; Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"; Genesis 25:21 \"And Isaac intreated the LORD for his wife, because she [was] barren: and the LORD was intreated of him, and Rebekah his wife conceived.\"",
+     "links": {
+      "l1": "The finding precedes the couple's coming together and describes Mary as with child of the Holy Ghost.",
+      "l3": "Matthew joins virgin to being with child and states withholding until birth; Rebekah's later conception is described of a wife."
+     },
+     "l4": "C4 presses D4 strongly, but the defender's timing and word-range answer is not wholly excluded by the compared verses; D4's footing is graded separately."
+    }
+   },
+   {
+    "id": "P4",
+    "verse": "Matthew 1:20",
+    "grade": "STANDS",
+    "reason": "D4 versus narrowed C3; pressed Matthew 1:20; answer Luke 1:13 and Matthew 1:21.",
+    "layers": {
+     "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+     "l2": "Gar (G1063), conjunction: assigning a reason in argument, explanation or intensification, often with other particles.",
+     "l3": "Luke 1:13 \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\"; Matthew 1:21 \"And she shall bring forth a son, and thou shalt call his name JESUS: for he shall save his people from their sins. [JESUS: that is, Saviour, Heb]\"",
+     "links": {
+      "l1": "The angel gives Joseph the Holy Ghost as the reason concerning what is conceived.",
+      "l3": "Zacharias is told a son will be borne to him; Joseph is given the naming."
+     },
+     "l4": "The narrowed account of Joseph's change of action is compatible with the defender's proposed promised-son comparison; the disputed begetting inference is graded at D4."
+    }
+   },
+   {
+    "id": "P5",
+    "verse": "Luke 3:23",
+    "grade": "STANDS",
+    "reason": "D5 versus C2; pressed Luke 3:23; answer Luke 2:48 and Luke 2:27.",
+    "layers": {
+     "l1": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+     "l2": "Nomizo (G3543), imperfect passive indicative, third person singular: properly to do by law or usage, to accustom; passively to be usual; by extension to deem or regard, suppose, think, be wont.",
+     "l3": "Luke 2:48 \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\"; Luke 2:27 \"And he came by the Spirit into the temple: and when the parents brought in the child Jesus, to do for him after the custom of the law,\"",
+     "links": {
+      "l1": "Luke describes Jesus as the supposed son of Joseph.",
+      "l3": "The same account calls the adults parents and records Mary's reference to Jesus' father."
+     },
+     "l4": "D5's stated claim that the rows name Joseph father can agree with C2's account of supposed sonship and public standing."
+    }
+   },
+   {
+    "id": "P6",
+    "verse": "Luke 1:32",
+    "grade": "UNDERDETERMINED",
+    "reason": "D6 versus C1; pressed Luke 1:32; answer Genesis 24:60 and Numbers 1:18. The immediate route of Davidic descent remains contested.",
+    "layers": {
+     "l1": "Luke 1:32 \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"",
+     "l2": "Pater (G3962), noun, genitive singular masculine: apparently a primary word; a father literally or figuratively, near or more remote; father, parent.",
+     "l3": "Genesis 24:60 \"And they blessed Rebekah, and said unto her, Thou [art] our sister, be thou [the mother] of thousands of millions, and let thy seed possess the gate of those which hate them.\"; Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"; Numbers 1:18 \"And they assembled all the congregation together on the first [day] of the second month, and they declared their pedigrees after their families, by the house of their fathers, according to the number of the names, from twenty years old and upward, by their polls.\"",
+     "links": {
+      "l1": "Luke names David as the child's father in relation to the throne.",
+      "l3": "The supporting rows reckon seed to a woman, identify Davidic flesh, and describe pedigree by fathers' houses."
+     },
+     "l4": "The rows show Davidic descent and allow discussion of both maternal seed and fathers' houses; they do not by themselves decide the immediate route."
+    }
+   },
+   {
+    "id": "P7",
+    "verse": "Romans 1:3",
+    "grade": "UNDERDETERMINED",
+    "reason": "C1 versus D6; pressed Romans 1:3; answer Luke 1:42 and Galatians 4:4. The immediate route is not fixed by the pressed wording.",
+    "layers": {
+     "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+     "l2": "Sperma (G4690), noun, genitive singular neuter: seed, seeds, issue; the full lexicon entry was not supplied.",
+     "l3": "Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"; Luke 1:42 \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"; Galatians 4:4 \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\"",
+     "links": {
+      "l1": "Romans states that Christ's flesh was made of David's seed.",
+      "l3": "Acts names David's loins, while Luke and Galatians identify the woman's role."
+     },
+     "l4": "Both readings acknowledge Davidic flesh and Mary's maternity. C1's circular maternal-route footing is separately graded and is not itself a textual break."
+    }
+   },
+   {
+    "id": "P8",
+    "verse": "Hebrews 7:14",
+    "grade": "STANDS",
+    "reason": "C2 versus D6; pressed Hebrews 7:14; answer Luke 3:23 and Numbers 1:18.",
+    "layers": {
+     "l1": "Hebrews 7:14 \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+     "l2": "Prodelos (G4271), nominative singular neuter adjective: plain before all men, obvious; the served KJV renderings include evident and beforehand.",
+     "l3": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"; Numbers 1:18 \"And they assembled all the congregation together on the first [day] of the second month, and they declared their pedigrees after their families, by the house of their fathers, according to the number of the names, from twenty years old and upward, by their polls.\"",
+     "links": {
+      "l1": "Hebrews states that the Lord's springing from Juda is evident.",
+      "l3": "Luke marks Joseph's sonship as supposed, and Numbers describes declared pedigree by fathers' houses."
+     },
+     "l4": "The narrowed C2 accepts the evident descent while retaining an account of public reckoning; that kept claim can agree with the pressed verse."
+    }
+   },
+   {
+    "id": "P9",
+    "verse": "Matthew 1:19",
+    "grade": "STANDS",
+    "reason": "C3 versus D4; pressed Matthew 1:19; answer Matthew 1:20 and Matthew 1:24.",
+    "layers": {
+     "l1": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+     "l2": "Paradeigmatizo (G3856), aorist active infinitive: to show alongside the public, expose to infamy. Lathra (G2977), adverb: privately.",
+     "l3": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"; Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"",
+     "links": {
+      "l1": "Joseph's justness and unwillingness to expose Mary accompany his intention to put her away privately.",
+      "l3": "The angel addresses his fear and gives a reason; Joseph then takes Mary."
+     },
+     "l4": "The narrowed C3 accepts Joseph's stated grounds and retains his change of action after the angel's word, so it fits the pressed meaning."
+    }
+   },
+   {
+    "id": "P10",
+    "verse": "Genesis 25:21",
+    "grade": "UNDERDETERMINED",
+    "reason": "C4 versus D4; pressed Genesis 25:21; answer Isaiah 7:14 and Matthew 1:23. The competing timing readings remain open.",
+    "layers": {
+     "l1": "Genesis 25:21 \"And Isaac intreated the LORD for his wife, because she [was] barren: and the LORD was intreated of him, and Rebekah his wife conceived.\"",
+     "l2": "Harah (H2029), Qal sequential imperfect, third person feminine singular: to be or become pregnant, conceive; renderings include been, be with child and progenitor.",
+     "l3": "Genesis 24:43 \"Behold, I stand by the well of water; and it shall come to pass, that when the virgin cometh forth to draw [water], and I say to her, Give me, I pray thee, a little water of thy pitcher to drink;\"; Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel. [shall call: or, thou, O virgin, shalt call]\"; Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\"",
+     "links": {
+      "l1": "Rebekah conceives while called Isaac's wife.",
+      "l3": "Rebekah was earlier called a virgin, while the sign joins virgin to conceiving and being with child."
+     },
+     "l4": "The challenger accepts Rebekah's later wifehood and distinguishes the sign's wording; that comparison does not by itself exclude either timing reading."
+    }
+   },
+   {
+    "id": "P11",
+    "verse": "Romans 1:3",
+    "grade": "UNDERDETERMINED",
+    "reason": "C5 versus D3; pressed Romans 1:3; answer Matthew 1:18 and John 3:4. The application of Spirit-birth comparisons remains disputed.",
+    "layers": {
+     "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+     "l2": "Sperma (G4690), noun, genitive singular neuter: seed, seeds, issue; the full lexicon entry was not supplied.",
+     "l3": "John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\"; Galatians 4:29 \"But as then he that was born after the flesh persecuted him [that was born] after the Spirit, even so [it is] now.\"; Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+     "links": {
+      "l1": "Romans identifies Christ's flesh as made of David's seed.",
+      "l3": "John and Galatians use flesh and Spirit birth language, while Matthew describes Mary's being with child of the Holy Ghost."
+     },
+     "l4": "Both sides accept Davidic flesh and the Spirit language but dispute whether those parallels leave a male begetter in this conception."
+    }
+   },
+   {
+    "id": "P12",
+    "verse": "Luke 1:31",
+    "grade": "UNDERDETERMINED",
+    "reason": "C6 versus D4; pressed Luke 1:31; answer Luke 1:34 and Matthew 1:18. The persistence of Mary's stated condition is disputed.",
+    "layers": {
+     "l1": "Luke 1:31 \"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\"",
+     "l2": "Gaster (G1064), noun, dative singular feminine: womb; the served KJV renderings also include child and bellies; the full lexicon entry was not supplied.",
+     "l3": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"; Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+     "links": {
+      "l1": "The announcement places Mary's conception in the future.",
+      "l3": "Mary states she knows not a man, the angel answers, and Matthew places the finding before coming together."
+     },
+     "l4": "The challenger accepts future timing and argues that the question, answer and finding carry Mary's condition through conception; the defender disputes that step."
+    }
+   }
+  ]
+ },
+ "sheet_after_send_back": {
+  "links": [
+   {
+    "id": "D1",
+    "status": "STANDS"
+   },
+   {
+    "id": "D2",
+    "status": "STANDS"
+   },
+   {
+    "id": "D3",
+    "status": "STANDS"
+   },
+   {
+    "id": "D4",
+    "status": "UNFOOTED_L4"
+   },
+   {
+    "id": "D5",
+    "status": "STANDS"
+   },
+   {
+    "id": "D6",
+    "status": "STANDS"
+   },
+   {
+    "id": "C1",
+    "status": "UNFOOTED_L4"
+   },
+   {
+    "id": "C2",
+    "status": "NARROWED_SPARED"
+   },
+   {
+    "id": "C3",
+    "status": "NARROWED_SPARED"
+   },
+   {
+    "id": "C4",
+    "status": "STANDS"
+   },
+   {
+    "id": "C5",
+    "status": "STANDS"
+   },
+   {
+    "id": "C6",
+    "status": "STANDS"
+   },
+   {
+    "id": "CK",
+    "status": "CONCEDED"
+   }
+  ],
+  "answer_checks": [
+   {
+    "id": "V1",
+    "verse": "Matthew 1:20",
+    "grade": "MISSES"
+   },
+   {
+    "id": "V2",
+    "verse": "Matthew 1:18",
+    "grade": "MISSES"
+   },
+   {
+    "id": "V3",
+    "verse": "John 3:6",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V4",
+    "verse": "Luke 1:35",
+    "grade": "MISSES"
+   },
+   {
+    "id": "V5",
+    "verse": "Luke 1:37",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V6",
+    "verse": "Luke 1:34",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V7",
+    "verse": "Matthew 1:23",
+    "grade": "MISSES"
+   },
+   {
+    "id": "V8",
+    "verse": "Isaiah 7:14",
+    "grade": "MISSES"
+   },
+   {
+    "id": "V9",
+    "verse": "Matthew 1:19",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V10",
+    "verse": "Luke 1:13",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V11",
+    "verse": "Matthew 1:21",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V12",
+    "verse": "Luke 3:23",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V13",
+    "verse": "John 6:42",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V14",
+    "verse": "Matthew 1:16",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V15",
+    "verse": "Luke 1:32",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V16",
+    "verse": "Genesis 24:60",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V17",
+    "verse": "Romans 1:3",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V18",
+    "verse": "Romans 1:3",
+    "grade": "MISSES"
+   },
+   {
+    "id": "V19",
+    "verse": "Acts 2:30",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V20",
+    "verse": "1 Kings 8:19",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V21",
+    "verse": "Hebrews 7:14",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V22",
+    "verse": "Numbers 1:2",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V23",
+    "verse": "Ezra 2:59",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V24",
+    "verse": "Hebrews 7:10",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V25",
+    "verse": "Matthew 1:19",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V26",
+    "verse": "Matthew 1:20",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V27",
+    "verse": "Genesis 25:21",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V28",
+    "verse": "Genesis 24:67",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V29",
+    "verse": "Matthew 1:25",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V30",
+    "verse": "John 3:6",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V31",
+    "verse": "Galatians 4:29",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V32",
+    "verse": "Luke 1:31",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V33",
+    "verse": "Luke 1:42",
+    "grade": "MEETS"
+   },
+   {
+    "id": "V34",
+    "verse": "Luke 1:36",
+    "grade": "MEETS"
+   }
+  ],
+  "collisions": [
+   {
+    "id": "P1",
+    "verse": "Matthew 1:20",
+    "grade": "UNDERDETERMINED",
+    "reason": "D3 versus C5; pressed Matthew 1:20; answer John 3:6 and Galatians 4:29. The proposed covenant and conception readings remain opposed.",
+    "layers": {
+     "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+     "l2": "Gennao (G1080), aorist passive participle, nominative singular neuter: to procreate, properly of the father but by extension of the mother; figuratively, to regenerate. Ek (G1537), preposition: origin.",
+     "l3": "John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\"; Galatians 4:29 \"But as then he that was born after the flesh persecuted him [that was born] after the Spirit, even so [it is] now.\"; Genesis 21:2 \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+     "links": {
+      "l1": "Matthew assigns the origin of what is conceived in Mary to the Holy Ghost.",
+      "l3": "John distinguishes flesh and Spirit birth, and the Isaac comparison joins Spirit language to a named father."
+     },
+     "l4": "The pressed conception wording challenges D3's covenant reading, but the supporting Spirit-birth comparisons do not themselves exclude a fleshly father."
+    }
+   },
+   {
+    "id": "P2",
+    "verse": "Luke 1:35",
+    "grade": "UNDERDETERMINED",
+    "reason": "D3 versus C6; pressed Luke 1:35; answer Luke 1:32 and Luke 1:36. The extent of the answer to Mary's question remains disputed.",
+    "layers": {
+     "l1": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+     "l2": "Eperchomai (G1904), future middle deponent indicative, third person singular: to supervene, arrive, occur, impend, attack or figuratively influence. Episkiazo (G1982), future active indicative, third person singular: to cast a shade upon.",
+     "l3": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Luke 1:32 \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"; Luke 1:36 \"And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age: and this is the sixth month with her, who was called barren.\"",
+     "links": {
+      "l1": "The angel names two future acts and connects them to what the child shall be called.",
+      "l3": "Mary asks how the conception will occur, the title was already announced, and Elisabeth's conception is cited alongside it."
+     },
+     "l4": "The answer describes God's acts in reply to Mary's question, but the compared promised conception does not conclusively settle the disputed role of a man."
+    }
+   },
+   {
+    "id": "P3",
+    "verse": "Matthew 1:18",
+    "grade": "UNDERDETERMINED",
+    "reason": "D4 versus C4; pressed Matthew 1:18; answer Genesis 25:21 and Matthew 1:25. The timing and sense of the virgin description are contested.",
+    "layers": {
+     "l1": "Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+     "l2": "Synerchomai (G4905), second aorist active infinitive: to convene, depart in company with, associate with, or specially cohabit conjugally; accompany, assemble, come together, resort.",
+     "l3": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\"; Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"; Genesis 25:21 \"And Isaac intreated the LORD for his wife, because she [was] barren: and the LORD was intreated of him, and Rebekah his wife conceived.\"",
+     "links": {
+      "l1": "The finding precedes the couple's coming together and describes Mary as with child of the Holy Ghost.",
+      "l3": "Matthew joins virgin to being with child and states withholding until birth; Rebekah's later conception is described of a wife."
+     },
+     "l4": "C4 presses D4 strongly, but the defender's timing and word-range answer is not wholly excluded by the compared verses; D4's footing is graded separately."
+    }
+   },
+   {
+    "id": "P4",
+    "verse": "Matthew 1:20",
+    "grade": "STANDS",
+    "reason": "D4 versus narrowed C3; pressed Matthew 1:20; answer Luke 1:13 and Matthew 1:21.",
+    "layers": {
+     "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+     "l2": "Gar (G1063), conjunction: assigning a reason in argument, explanation or intensification, often with other particles.",
+     "l3": "Luke 1:13 \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\"; Matthew 1:21 \"And she shall bring forth a son, and thou shalt call his name JESUS: for he shall save his people from their sins. [JESUS: that is, Saviour, Heb]\"",
+     "links": {
+      "l1": "The angel gives Joseph the Holy Ghost as the reason concerning what is conceived.",
+      "l3": "Zacharias is told a son will be borne to him; Joseph is given the naming."
+     },
+     "l4": "The narrowed account of Joseph's change of action is compatible with the defender's proposed promised-son comparison; the disputed begetting inference is graded at D4."
+    }
+   },
+   {
+    "id": "P5",
+    "verse": "Luke 3:23",
+    "grade": "STANDS",
+    "reason": "D5 versus C2; pressed Luke 3:23; answer Luke 2:48 and Luke 2:27.",
+    "layers": {
+     "l1": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+     "l2": "Nomizo (G3543), imperfect passive indicative, third person singular: properly to do by law or usage, to accustom; passively to be usual; by extension to deem or regard, suppose, think, be wont.",
+     "l3": "Luke 2:48 \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\"; Luke 2:27 \"And he came by the Spirit into the temple: and when the parents brought in the child Jesus, to do for him after the custom of the law,\"",
+     "links": {
+      "l1": "Luke describes Jesus as the supposed son of Joseph.",
+      "l3": "The same account calls the adults parents and records Mary's reference to Jesus' father."
+     },
+     "l4": "D5's stated claim that the rows name Joseph father can agree with C2's account of supposed sonship and public standing."
+    }
+   },
+   {
+    "id": "P6",
+    "verse": "Luke 1:32",
+    "grade": "UNDERDETERMINED",
+    "reason": "D6 versus C1; pressed Luke 1:32; answer Genesis 24:60 and Numbers 1:18. The immediate route of Davidic descent remains contested.",
+    "layers": {
+     "l1": "Luke 1:32 \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"",
+     "l2": "Pater (G3962), noun, genitive singular masculine: apparently a primary word; a father literally or figuratively, near or more remote; father, parent.",
+     "l3": "Genesis 24:60 \"And they blessed Rebekah, and said unto her, Thou [art] our sister, be thou [the mother] of thousands of millions, and let thy seed possess the gate of those which hate them.\"; Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"; Numbers 1:18 \"And they assembled all the congregation together on the first [day] of the second month, and they declared their pedigrees after their families, by the house of their fathers, according to the number of the names, from twenty years old and upward, by their polls.\"",
+     "links": {
+      "l1": "Luke names David as the child's father in relation to the throne.",
+      "l3": "The supporting rows reckon seed to a woman, identify Davidic flesh, and describe pedigree by fathers' houses."
+     },
+     "l4": "The rows show Davidic descent and allow discussion of both maternal seed and fathers' houses; they do not by themselves decide the immediate route."
+    }
+   },
+   {
+    "id": "P7",
+    "verse": "Romans 1:3",
+    "grade": "UNDERDETERMINED",
+    "reason": "C1 versus D6; pressed Romans 1:3; answer Luke 1:42 and Galatians 4:4. The immediate route is not fixed by the pressed wording.",
+    "layers": {
+     "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+     "l2": "Sperma (G4690), noun, genitive singular neuter: seed, seeds, issue; the full lexicon entry was not supplied.",
+     "l3": "Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"; Luke 1:42 \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"; Galatians 4:4 \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\"",
+     "links": {
+      "l1": "Romans states that Christ's flesh was made of David's seed.",
+      "l3": "Acts names David's loins, while Luke and Galatians identify the woman's role."
+     },
+     "l4": "Both readings acknowledge Davidic flesh and Mary's maternity. C1's circular maternal-route footing is separately graded and is not itself a textual break."
+    }
+   },
+   {
+    "id": "P8",
+    "verse": "Hebrews 7:14",
+    "grade": "STANDS",
+    "reason": "C2 versus D6; pressed Hebrews 7:14; answer Luke 3:23 and Numbers 1:18.",
+    "layers": {
+     "l1": "Hebrews 7:14 \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+     "l2": "Prodelos (G4271), nominative singular neuter adjective: plain before all men, obvious; the served KJV renderings include evident and beforehand.",
+     "l3": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"; Numbers 1:18 \"And they assembled all the congregation together on the first [day] of the second month, and they declared their pedigrees after their families, by the house of their fathers, according to the number of the names, from twenty years old and upward, by their polls.\"",
+     "links": {
+      "l1": "Hebrews states that the Lord's springing from Juda is evident.",
+      "l3": "Luke marks Joseph's sonship as supposed, and Numbers describes declared pedigree by fathers' houses."
+     },
+     "l4": "The narrowed C2 accepts the evident descent while retaining an account of public reckoning; that kept claim can agree with the pressed verse."
+    }
+   },
+   {
+    "id": "P9",
+    "verse": "Matthew 1:19",
+    "grade": "STANDS",
+    "reason": "C3 versus D4; pressed Matthew 1:19; answer Matthew 1:20 and Matthew 1:24.",
+    "layers": {
+     "l1": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+     "l2": "Paradeigmatizo (G3856), aorist active infinitive: to show alongside the public, expose to infamy. Lathra (G2977), adverb: privately.",
+     "l3": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"; Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"",
+     "links": {
+      "l1": "Joseph's justness and unwillingness to expose Mary accompany his intention to put her away privately.",
+      "l3": "The angel addresses his fear and gives a reason; Joseph then takes Mary."
+     },
+     "l4": "The narrowed C3 accepts Joseph's stated grounds and retains his change of action after the angel's word, so it fits the pressed meaning."
+    }
+   },
+   {
+    "id": "P10",
+    "verse": "Genesis 25:21",
+    "grade": "UNDERDETERMINED",
+    "reason": "C4 versus D4; pressed Genesis 25:21; answer Isaiah 7:14 and Matthew 1:23. The competing timing readings remain open.",
+    "layers": {
+     "l1": "Genesis 25:21 \"And Isaac intreated the LORD for his wife, because she [was] barren: and the LORD was intreated of him, and Rebekah his wife conceived.\"",
+     "l2": "Harah (H2029), Qal sequential imperfect, third person feminine singular: to be or become pregnant, conceive; renderings include been, be with child and progenitor.",
+     "l3": "Genesis 24:43 \"Behold, I stand by the well of water; and it shall come to pass, that when the virgin cometh forth to draw [water], and I say to her, Give me, I pray thee, a little water of thy pitcher to drink;\"; Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel. [shall call: or, thou, O virgin, shalt call]\"; Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\"",
+     "links": {
+      "l1": "Rebekah conceives while called Isaac's wife.",
+      "l3": "Rebekah was earlier called a virgin, while the sign joins virgin to conceiving and being with child."
+     },
+     "l4": "The challenger accepts Rebekah's later wifehood and distinguishes the sign's wording; that comparison does not by itself exclude either timing reading."
+    }
+   },
+   {
+    "id": "P11",
+    "verse": "Romans 1:3",
+    "grade": "UNDERDETERMINED",
+    "reason": "C5 versus D3; pressed Romans 1:3; answer Matthew 1:18 and John 3:4. The application of Spirit-birth comparisons remains disputed.",
+    "layers": {
+     "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+     "l2": "Sperma (G4690), noun, genitive singular neuter: seed, seeds, issue; the full lexicon entry was not supplied.",
+     "l3": "John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\"; Galatians 4:29 \"But as then he that was born after the flesh persecuted him [that was born] after the Spirit, even so [it is] now.\"; Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+     "links": {
+      "l1": "Romans identifies Christ's flesh as made of David's seed.",
+      "l3": "John and Galatians use flesh and Spirit birth language, while Matthew describes Mary's being with child of the Holy Ghost."
+     },
+     "l4": "Both sides accept Davidic flesh and the Spirit language but dispute whether those parallels leave a male begetter in this conception."
+    }
+   },
+   {
+    "id": "P12",
+    "verse": "Luke 1:31",
+    "grade": "UNDERDETERMINED",
+    "reason": "C6 versus D4; pressed Luke 1:31; answer Luke 1:34 and Matthew 1:18. The persistence of Mary's stated condition is disputed.",
+    "layers": {
+     "l1": "Luke 1:31 \"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\"",
+     "l2": "Gaster (G1064), noun, dative singular feminine: womb; the served KJV renderings also include child and bellies; the full lexicon entry was not supplied.",
+     "l3": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"; Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+     "links": {
+      "l1": "The announcement places Mary's conception in the future.",
+      "l3": "Mary states she knows not a man, the angel answers, and Matthew places the finding before coming together."
+     },
+     "l4": "The challenger accepts future timing and argues that the question, answer and finding carry Mary's condition through conception; the defender disputes that step."
+    }
+   }
+  ]
+ }
+}

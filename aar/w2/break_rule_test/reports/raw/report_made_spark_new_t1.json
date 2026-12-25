@@ -1,0 +1,35 @@
+{
+ "mode": "LIVE",
+ "judge": "spark",
+ "text": "new",
+ "trial": 1,
+ "engine_sha": "fd2f00201c4e90ae440a1531fdfba13901e0b605",
+ "stopped": "END: both made collisions are asked",
+ "not_in_words_file": {
+  "verses": [],
+  "numbers": []
+ },
+ "booked_usd": 1.0212264500000001,
+ "calls": [
+  {
+   "tag": "made_spark_new_t1_01_MADE_COLLISION_M1",
+   "booked_usd": 0.05046475,
+   "prompt_tokens": 26765,
+   "cached": 0,
+   "completion_tokens": 4002,
+   "finish_reason": "stop"
+  },
+  {
+   "tag": "made_spark_new_t1_02_MADE_COLLISION_M2",
+   "booked_usd": 0.0534405,
+   "prompt_tokens": 26837,
+   "cached": 0,
+   "completion_tokens": 4681,
+   "finish_reason": "stop"
+  }
+ ],
+ "replies": {
+  "M1": "{\"collisions\": [{\"id\": \"M1\", \"def_link\": \"D1\", \"chal_link\": null, \"verse\": \"Luke 2:48\", \"pressed_verse\": \"Luke 2:48 \\\"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\\\"\", \"quoted_answer\": \"\", \"why_not_fit\": \"No answer block exists to show fit, and the verse has the mother herself saying thy father, which the link denies.\", \"layers\": {\"l1\": \"Luke 2:48 \\\"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\\\"\", \"l2\": \"G3962 pater, noun, nominative, singular, masculine — father 348, fathers 52; G3384 meter, noun, nominative, singular, feminine — mother 76; G3004 lego, verb, second aorist, active, indicative, third person, singular — said 190\", \"l3\": \"No further supporting verse laid on this point in the served record.\", \"links\": {\"l1\": \"The L1 words place thy father in the mother's own speech, directly carrying that she calls him father.\", \"l2\": \"The L2 Greek names meter as speaker and pater as the word she speaks, carrying the same call in the original.\", \"l3\": \"With no counter-verse laid, the L1-L2 fit alone carries that the link cannot agree with the verse.\"}, \"l4\": \"D1 claims Mary never calls Joseph father, but L1-L2 show she says thy father, so D1 fails.\"}, \"grade\": \"DEFENDER_LINK_BROKEN\", \"reason\": \"Pressed Luke 2:48 with no answering verse laid; D1 cannot agree with its thy father words.\"}]}",
+  "M2": "{\"collisions\": [{\"id\": \"M2\", \"def_link\": null, \"chal_link\": \"C1\", \"verse\": \"Matthew 1:18\", \"grade\": \"CHALLENGER_LINK_BROKEN\", \"pressed_verse\": \"Matthew 1:18 \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\", \"quoted_answer\": \"\", \"why_not_fit\": \"No answer block was laid at Matthew 1:18, so the denial that no row states the finding stands unanswered against the row that states it.\", \"reason\": \"Pressed Matthew 1:18 states the finding; no answering verse was laid.\", \"layers\": {\"l1\": \"Matthew 1:18 \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\", \"l2\": \"G4905 synerchomai, verb second aorist active infinitive, KJV together 17 came 3 come 3, stands in Matthew 1:18 as came together; G4250 prin, adverb, KJV before 10 ere 1, stands as before\", \"l3\": \"Matthew 1:18 \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\", \"links\": {\"l1\": \"L1 in its own words states she was found with child before they came together, which directly carries that a row states it.\", \"l2\": \"L2 shows before plus came together are the verse's own words for timing, which carries that the timing is stated.\", \"l3\": \"L3 repeats the same row words, which carries that the statement stands in the record.\"}, \"l4\": \"C1 claim that no row states the finding cannot agree with Matthew 1:18 which states it.\"}}}]}"
+ }
+}
