@@ -1,0 +1,118 @@
+20c20
+<  *   4. Sequential fixed model order (WALL-18173 #3): `luna6 -> ember11` (each finishing
+---
+>  *   4. Sequential fixed model order (WALL-18173 #3): `terra61` alone (finishing
+26c26
+<  *   6. S1-S3 spend guards (`--cap 0.50` default): upfront `maxTokens` cap check, error file
+---
+>  *   6. S1-S3 spend guards (`--cap 1.00` default): upfront `maxTokens` cap check, error file
+70a71
+> const EXPECTED_DRAFT5_MD5 = '26f43715c3e768dc82d5e10662df1068';
+83,84c84,85
+< const DEFAULT_OUT_DIR = path.join(WORKSPACE, 'scratch/override_v2_step1e_raw');
+< const DEFAULT_CAP_USD = 0.5;
+---
+> const DEFAULT_OUT_DIR = path.join(WORKSPACE, 'scratch/override_v2_step1f_raw');
+> const DEFAULT_CAP_USD = 1.0;
+93,94c94
+< // STEP 1E: the same words, the same 31 cases, two more models. Output limit 16000 because both models
+< // write reasoning before the answer (stored posture reply of Ember 1.1: up to 3042 tokens).
+---
+> // STEP 1F: the words of draft 5 (d5_change file, section B), the same 31 cases, Terra 6.1 alone, with its limits of step 1d.
+96,97c96
+<   { seat: 'luna6', label: 'GPT-6 Luna', fam: 'openai', model: 'openai/gpt-6-luna', inputPerM: 0.1, cacheReadPerM: 0.005, outputPerM: 0.5, maxTokensPosture: 16000, maxTokensCase: 16000 },
+<   { seat: 'ember11', label: 'Muse Ember 1.1', fam: 'meta', model: 'meta/muse-ember-1.1', inputPerM: 0.07, cacheReadPerM: 0.002, outputPerM: 0.35, maxTokensPosture: 16000, maxTokensCase: 16000 },
+---
+>   { seat: 'terra61', label: 'GPT-6.1 Terra', fam: 'openai', model: 'openai/gpt-6.1-terra', inputPerM: 1.0, cacheReadPerM: 0.05, outputPerM: 5.0, maxTokensPosture: 2048, maxTokensCase: 4096 },
+265c264,271
+<   return prompt;
+---
+>   // Draft 5, section B: the three changes, each found once in draft 4.
+>   let out = prompt;
+>   for (const [from, to] of DRAFT5_CHANGES) {
+>     assert.equal(out.split(from).length - 1, 1, `Draft 5 change not found once: ${from.slice(0, 60)}`);
+>     out = out.replace(from, () => to);
+>   }
+>   assert.equal(md5Hex(out), EXPECTED_DRAFT5_MD5, `Draft 5 MD5 mismatch: got ${md5Hex(out)}`);
+>   return out;
+267a274,282
+> const DRAFT5_CHANGES: Array<[string, string]> = [
+>   [
+>     "NOT SHOWN where a part of the fact has no row that leads to it, or where `needs` holds that side's answer to the topic.",
+>     "NOT SHOWN where a part of the fact has no row that leads to it, or where `needs` holds that side's answer to the topic. Under ROWS, `l1` is one of the rows laid for the ground, `l2` a word of that row, and `l3` the other rows laid. The verse the line affirms stands there only where it is itself one of the rows laid.",
+>   ],
+>   ['"l1":"<the verse the line affirms, whole>"', '"l1":"<for ROWS: one of the rows laid, whole; for ROW and LINE: the verse the line affirms, whole>"'],
+>   ['"l2":"<the word of the verse that your answer turns on, with its gloss>"', '"l2":"<the word of the `l1` verse that your answer turns on, with its gloss>"'],
+> ];
+> 
+774a790,814
+> /** Draft 5, sections C and G 2, ROWS only. Returns the request to send back, or null. Never says which field is right. */
+> function draft5RowsSendBack(parsed: Record<string, unknown> | null, shownRefs: string[]): string | null {
+>   if (!parsed) return null;
+>   const layers = (parsed.layers || {}) as Record<string, unknown>;
+>   const flat = (v: string) => v.replace(/\s+/g, ' ').toLowerCase();
+>   const l1 = flat(String(layers.l1 || ''));
+>   if (!shownRefs.some(ref => new RegExp(`(?:^|[^0-9a-z])${flat(ref)}(?![0-9])`).test(l1))) {
+>     return buildSection3RetryMessage(['layers.l1 (under ROWS, one of the rows laid for the ground)']);
+>   }
+>   const answer = String(parsed.answer || '').trim();
+>   const needs = String(parsed.needs || '').trim();
+>   const part = String(parsed.part || '').trim();
+>   const other = /NO\s+LONGER\s+LEADS/i.test(String(parsed.other || '')) ? 'NO LONGER LEADS' : 'STILL LEADS';
+>   const a = answer.toUpperCase();
+>   const none = /^NONE\b/i.test(part) || part === '';
+>   const contradicts =
+>     (a === 'NOT SHOWN' && /^NOTHING\b/i.test(needs) && other === 'STILL LEADS') ||
+>     (a === 'SHOWN' && (other === 'NO LONGER LEADS' || !none));
+>   if (!contradicts) return null;
+>   return (
+>     `YOUR ANSWER DOES NOT AGREE WITH ITSELF: \`answer\` ${answer}, \`needs\` ${needs}, \`other\` ${other}, \`part\` ${part}. ` +
+>     'Read the rows again and answer again, whole, in the same form.'
+>   );
+> }
+> 
+864,865c904,905
+<     ['luna6', 'ember11'],
+<     'Sequential model order must be luna6 -> ember11',
+---
+>     ['terra61'],
+>     'Terra 6.1 alone',
+1037,1044c1077,1079
+<   const est = estimateMaxCallUsd(MODEL_SPECS[1], [{ content: sec3Prompt }, { content: 'x'.repeat(5000) }], MODEL_SPECS[1].maxTokensCase);
+<   assert(est > 0 && est < 0.01, `Unexpected Ember 1.1 single-call S1 max estimate: ${est}`);
+<   const partialSlots = new Set<string>(['luna6_posture']);
+<   for (const c of cases) {
+<     for (let r = 1; r <= 3; r++) partialSlots.add(`luna6_${c.id.toLowerCase()}_r${r}`);
+<   }
+<   partialSlots.add('ember11_posture');
+<   partialSlots.add(`ember11_${cases[0].id.toLowerCase()}_r1`);
+---
+>   const est = estimateMaxCallUsd(MODEL_SPECS[0], [{ content: sec3Prompt }, { content: 'x'.repeat(5000) }], MODEL_SPECS[0].maxTokensCase);
+>   assert(est > 0 && est < 0.04, `Unexpected Terra 6.1 single-call S1 max estimate: ${est}`);
+>   const partialSlots = new Set<string>(['terra61_posture', `terra61_${cases[0].id.toLowerCase()}_r1`]);
+1046,1047c1081
+<   assert.deepEqual(comp.completed_models, ['luna6']);
+<   assert.deepEqual(comp.unfinished_models, ['ember11']);
+---
+>   assert.deepEqual(comp.unfinished_models, ['terra61']);
+1049c1083,1093
+<   assert(comp.missing_slots.includes(`ember11_${cases[0].id.toLowerCase()}_r2`));
+---
+>   // 7b. Draft 5 send-backs, ROWS only.
+>   const d5 = (o: Record<string, unknown>) =>
+>     draft5RowsSendBack({ answer: 'SHOWN', needs: 'NOTHING', other: 'STILL LEADS: x', part: 'NONE', layers: { l1: 'John 6:42: "x"' }, ...o }, ['John 6:42', 'Luke 2:4']);
+>   assert.equal(d5({}), null);
+>   assert.equal(d5({ answer: 'NOT SHOWN', needs: "that side's answer", other: 'NO LONGER LEADS: x', part: 'words' }), null);
+>   assert.equal(d5({ answer: 'NOT SHOWN', needs: "that side's answer" }), null);
+>   assert.match(String(d5({ answer: 'NOT SHOWN' })), /^YOUR ANSWER DOES NOT AGREE WITH ITSELF: `answer` NOT SHOWN, `needs` NOTHING, `other` STILL LEADS, `part` NONE\. Read/);
+>   assert.match(String(d5({ other: 'NO LONGER LEADS: x' })), /DOES NOT AGREE/);
+>   assert.match(String(d5({ part: 'some words' })), /DOES NOT AGREE/);
+>   assert.match(String(d5({ layers: { l1: 'Matthew 1:18: "x"' } })), /^MISSING FROM YOUR ANSWER: layers\.l1/);
+>   assert.match(String(d5({ layers: { l1: 'Luke 2:41: "x"' } })), /^MISSING FROM YOUR ANSWER: layers\.l1/);
+1479,1480c1523,1525
+<           if (shape.valid) break;
+<           const retryNote = buildSection3RetryMessage(shape.missingFields);
+---
+>           const d5Note = shape.valid && c.ground === 'ROWS' ? draft5RowsSendBack(shape.parsed, c.shown.map(x => x.row)) : null;
+>           if (shape.valid && !d5Note) break;
+>           const retryNote = d5Note ?? buildSection3RetryMessage(shape.missingFields);

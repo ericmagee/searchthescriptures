@@ -1,6 +1,6 @@
 # OVERRIDE of a keystone concede: the ground must show the fact. Draft 5, the changes to draft 4 (git c0c12152f) (W1)
 
-NOT TESTED, NOT LIVE. Switch OVERRIDE_KEYSTONE_FACT_ENABLED, OFF. All of draft 4 that is not named here stands, character for character. The same words for both sides.
+STAYS OUT of a deploy until Terra 6.1 passes; the fault a debate would meet: no model has passed step 1 (W3, Wall 18379 item 3). All of draft 4 that is not named here stands, character for character. The same words for both sides.
 Serves the operator's order: the automatic concede. A judge cannot undo it with a ground that does not show the fact.
 
 ## A. WHY
@@ -40,7 +40,7 @@ If it passes: step 2, on a debate with the Oracle seated, not on the debate of 1
 
 ## G. WRONG ANSWERS TRIED ON THESE WORDS, for each side
 1. ROWS with the affirmed verse among the rows laid: it may stand at `l1`. Right.
-2. ROWS with the affirmed verse at `l1` though it was not laid: the code cannot refuse it by B 1 alone. PROPOSED CHECK: under ROWS the reference at `l1` is one of the verses in `shown`, else the reply goes back once as MISSING, naming `layers.l1`.
+2. ROWS with the affirmed verse at `l1` though it was not laid: the code cannot refuse it by B 1 alone. CHECK (W3 YES, 18379 item 2; in the script of F): under ROWS the reference at `l1` is one of the verses in `shown`, else the reply goes back once as MISSING, naming `layers.l1`.
 3. NOT SHOWN because no row leads to a part: `l1` is still a row laid, so the reply can be whole. The fault of Luna 6 (rows refused for want of two layers) has no footing left in the form.
 4. A blank `other`: goes back, as in draft 4.
 5. SHOWN with `needs` filled by a harmless word: not sent back, since the words allow it. LIMIT: a reply that names the side's own answer in `needs` and still says SHOWN is not caught by code.
