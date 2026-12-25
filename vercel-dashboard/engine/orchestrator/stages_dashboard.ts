@@ -117,6 +117,24 @@ import {
   type WordFormTargetPair,
 } from '../core/bad_testimony_dashboard.ts';
 import {
+  buildKeptLinesUserPrompt,
+  factSortedLine,
+  holdsWords,
+  KEPT_LINES_SYSTEM_PROMPT,
+  keptLinesEntered,
+  keptLinesSecondAsk,
+  keptLinesTogetherEnabled,
+  keystoneIsKnown,
+  linesToAdd,
+  missingFromKeptLines,
+  parseKeptLinesReply,
+  readKeptLines,
+  type AddedLine,
+  type KeptLinesReading,
+  type KeptLinesReply,
+} from '../core/kept_lines.ts';
+import { extractAllCanonicalKjvRefs } from '../core/panel_pipeline.ts';
+import {
   applyReadersLayersRule,
   blankLayersLine,
   buildLayersSendBackPrompt,
@@ -452,7 +470,9 @@ export interface DashboardModelCallSpec {
   stream: boolean;
   systemPrompt: string;
   userPrompt: string;
-  requiredArrayKey: 'entries' | 'flags' | 'decisions' | 'items';
+  requiredArrayKey: 'entries' | 'flags' | 'decisions' | 'items' | 'statements';
+  /** Turns after the user prompt: a second part of the request, or an answer and what it still lacks. */
+  moreTurns?: LlmCallRequest['messages'];
   /** Item E (WALL-17092 #3): optional per-invocation attempt cap (default 2) and prior attempt count offset (default 0). */
   maxAttempts?: number;
   attemptOffset?: number;
@@ -644,6 +664,7 @@ export async function callDashboardModelWithRetry(
               { role: 'system', content: spec.systemPrompt },
               { role: 'user', content: spec.userPrompt },
             ];
+    if (spec.moreTurns) messages.push(...spec.moreTurns);
     const cacheStem = spec.postureTurns
       ? `${cp.run_token}:btd:${spec.seat}:${spec.role.toLowerCase()}`
       : `${cp.run_token}:btd:${spec.role.toLowerCase()}`;
@@ -4188,7 +4209,10 @@ export async function runOrder7PostureAndSort(params: {
   addedCosts: CallCostEntry[];
   warnings: string[];
   stepDeadlineMs?: number;
+  /** Set where the facts are those of the kept lines, so that the calls have names of their own. */
+  sortStage?: string;
 }): Promise<{ order7Posture: Order7PostureSignState | null; order7Sort: Order7SortState }> {
+  const sortStage = params.sortStage || 'ORDER7_SORT';
   const { cp, transports, cfg, prevDash, addedCosts, warnings } = params;
   const effectiveDeadlineMs = params.stepDeadlineMs ?? Date.now() + PHASE2_STEP_BUDGET_MS;
   const topic = String(cp.request?.topic || '').trim();
@@ -4269,7 +4293,7 @@ export async function runOrder7PostureAndSort(params: {
       transports,
       {
         role: 'ORDER7_SORT',
-        stage: 'ORDER7_SORT_TERRA_C',
+        stage: `${sortStage}_TERRA_C`,
         seat: 'terra-C',
         model: cfg.order7Model,
         fam: cfg.order7Fam,
@@ -4295,7 +4319,7 @@ export async function runOrder7PostureAndSort(params: {
       transports,
       {
         role: 'ORDER7_SORT',
-        stage: 'ORDER7_SORT_TERRA_D',
+        stage: `${sortStage}_TERRA_D`,
         seat: 'terra-D',
         model: cfg.order7Model,
         fam: cfg.order7Fam,
@@ -4393,14 +4417,14 @@ export async function runOrder7PostureAndSort(params: {
     const [cSb, dSb] = await Promise.all([
       sendBackSortReader(
         'terra-C',
-        'ORDER7_SORT_TERRA_C_LAYERS_SENDBACK',
+        `${sortStage}_TERRA_C_LAYERS_SENDBACK`,
         terraCItems,
         order7Posture.terra_c_reply,
         order7Posture.terra_c_accepted,
       ),
       sendBackSortReader(
         'terra-D',
-        'ORDER7_SORT_TERRA_D_LAYERS_SENDBACK',
+        `${sortStage}_TERRA_D_LAYERS_SENDBACK`,
         terraDItems,
         order7Posture.terra_d_reply,
         order7Posture.terra_d_accepted,
@@ -4463,6 +4487,165 @@ async function readOrder7VersesWithOneRetry(
     }
   }
   return { ok: false, error: lastErr };
+}
+
+/** The live question comes after this one and must not be starved by it. */
+const KEPT_LINES_LEAVES_MS = 300_000;
+
+interface KeptLinesOfSide {
+  reading: KeptLinesReading;
+  replies: [KeptLinesReply, KeptLinesReply] | null;
+  fact: string | null;
+  added: AddedLine[];
+}
+
+/**
+ * The kept lines of each side, read together by two readers; then the facts they name through the live sort. A reader
+ * that is lost, or a reply that stays short, adds nothing: the live question then stands as it is.
+ */
+async function readKeptLinesOfBothSides(params: {
+  cp: DebateCheckpoint;
+  transports: OrchestratorTransports;
+  cfg: BadTestimonyDashboardConfig;
+  posture: Order7PostureSignState;
+  entries: BadTestimonyKeystoneGrantsEntry[];
+  rounds: Record<string, string | undefined>;
+  addedCosts: CallCostEntry[];
+  warnings: string[];
+  deadlineMs: number;
+}): Promise<Partial<Record<BadTestimonySide, KeptLinesOfSide>>> {
+  const { cp, transports, cfg, posture, rounds, addedCosts, warnings } = params;
+  const out: Partial<Record<BadTestimonySide, KeptLinesOfSide>> = {};
+  const deadlineMs = params.deadlineMs - KEPT_LINES_LEAVES_MS;
+  if (deadlineMs - Date.now() < 60_000) {
+    warnings.push('KEPT LINES: not asked, too little of the step\'s time is left.');
+    return out;
+  }
+  const topic = String(cp.request?.topic || '').trim();
+  const laid = extractAllCanonicalKjvRefs(
+    (['CR1', 'DR1', 'CR2', 'DR2', 'CR3', 'DR3', 'CR4', 'DR4'] as const).map(k => String(rounds[k] || '')).join('\n'),
+  );
+  const texts = new Map([...buildCheckpointKjvAndLexiconMaps(cp).kjvMap].map(([k, v]) => [k.toLowerCase(), v]));
+  const lacking = laid.filter(r => !texts.has(r.key));
+  if (lacking.length > 0 && transports.db?.readVersesByRefs) {
+    const res = await readOrder7VersesWithOneRetry(transports.db.readVersesByRefs, lacking.map(({ book, chapter, verse }) => ({ book, chapter, verse })));
+    if (!res.ok) {
+      warnings.push(`KEPT LINES: not asked, the rows laid were not read: ${res.error.slice(0, 200)}`);
+      return out;
+    }
+    for (const row of res.rows) if (row?.text) texts.set(`${String(row.book).trim()} ${row.chapter}:${row.verse}`.toLowerCase(), String(row.text).trim());
+  }
+  const rowsLaid = laid.filter(r => texts.has(r.key)).map(r => ({ ref: `${r.book} ${r.chapter}:${r.verse}`, key: r.key, text: texts.get(r.key)! }));
+  const checklist = resolveEffectiveCanonicalChecklist(rounds, cp.canonical_checklist);
+
+  await Promise.all(
+    params.entries.filter(keystoneIsKnown).map(async ke => {
+      const [userPrompt, keystonePart] = buildKeptLinesUserPrompt({
+        topic,
+        side: ke.side,
+        rounds,
+        keystone: { round: ke.keystone_round, line: ke.keystone_line },
+        rowsLaid,
+      });
+      const ask = async (letter: 'C' | 'D'): Promise<KeptLinesReply | null> => {
+        const spec: DashboardModelCallSpec = {
+          role: 'KEPT_LINES',
+          stage: `KEPT_LINES_${ke.side}_TERRA_${letter}`,
+          seat: `terra-${letter}`,
+          model: cfg.order7Model,
+          fam: cfg.order7Fam,
+          maxTokens: cfg.order7MaxCompletionTokens,
+          temperature: null,
+          timeoutMs: cfg.order7TimeoutMs,
+          stream: false,
+          systemPrompt: KEPT_LINES_SYSTEM_PROMPT,
+          userPrompt,
+          moreTurns: [{ role: 'user', content: keystonePart }],
+          requiredArrayKey: 'statements',
+          postureTurns: {
+            prompt: getEffectiveReaderPosturePrompt(undefined, warnings),
+            reply: letter === 'C' ? posture.terra_c_reply : posture.terra_d_reply,
+            accepted: letter === 'C' ? posture.terra_c_accepted : posture.terra_d_accepted,
+          },
+        };
+        const first = await callDashboardModelWithRetry(cp, transports, spec, addedCosts, deadlineMs, warnings);
+        if (first.record.attempt_status !== 'OK') return null;
+        const reply = parseKeptLinesReply(first.parsedObj);
+        const missing = missingFromKeptLines(reply);
+        if (missing.length === 0) return reply;
+        const again = await callDashboardModelWithRetry(
+          cp,
+          transports,
+          {
+            ...spec,
+            stage: `${spec.stage}_MISSING`,
+            maxAttempts: 1,
+            moreTurns: [
+              ...spec.moreTurns!,
+              { role: 'assistant', content: first.record.attempts.at(-1)!.raw_text },
+              { role: 'user', content: keptLinesSecondAsk(missing) },
+            ],
+          },
+          addedCosts,
+          deadlineMs,
+          warnings,
+        );
+        return again.record.attempt_status === 'OK' ? parseKeptLinesReply(again.parsedObj) : reply;
+      };
+      const replies = await Promise.all([ask('C'), ask('D')]);
+      const reading = readKeptLines({
+        side: ke.side,
+        keystone: ke,
+        linkClaims: (ke.side === 'DEFENDER' ? checklist.defender_links : checklist.challenger_links).map(l => l.claim),
+        rounds,
+        replies,
+        isRow: w => rowsLaid.some(r => holdsWords(r.text, w)),
+      });
+      if (reading.status === 'NOT_COMPLETE') warnings.push(`KEPT LINES (${ke.side}): the reading is not complete; nothing is entered or added from it.`);
+      warnings.push(...reading.notes.map(n => `KEPT LINES, ${n}`));
+      out[ke.side] = {
+        reading,
+        replies: replies[0] && replies[1] ? [replies[0], replies[1]] : null,
+        fact: null,
+        added: [],
+      };
+    }),
+  );
+
+  const facts = params.entries.flatMap(ke => {
+    const o = out[ke.side];
+    if (o?.reading.status !== 'NEED') return [];
+    const named = new Set((o.replies || []).flatMap(r => r.rows).flatMap(r => extractOrder7KeystoneRefs(r).map(x => x.key)));
+    const reason = rowsLaid.filter(r => named.has(r.key)).map(r => `${r.ref} "${r.text}"`).join('; ');
+    return o.reading.facts.map(fact => ({ side: ke.side, fact, reason }));
+  });
+  if (facts.length > 0) {
+    const { order7Sort } = await runOrder7PostureAndSort({
+      cp: { ...cp, assume_check: { ...cp.assume_check, skipped: false, both_not_stated: facts } as unknown as DebateCheckpoint['assume_check'] },
+      transports,
+      cfg,
+      prevDash: { order7_posture: posture } as BadTestimonyDashboardState,
+      addedCosts,
+      warnings,
+      stepDeadlineMs: deadlineMs,
+      sortStage: 'ORDER7_SORT_KEPT_LINES',
+    });
+    for (const ke of params.entries) {
+      const o = out[ke.side];
+      if (o?.reading.status === 'NEED') o.fact = order7Sort.status === 'COMPLETED' ? factSortedLine(o.reading, ke.side, order7Sort) : null;
+    }
+  }
+  let next = 1 + Math.max(0, ...params.entries.flatMap(ke => [
+    ke.keystone_num,
+    ...[ke.grants, ke.other_side_called_grants, ke.later_restated_keystone_lines, ke.opponent_contradiction_charges, ke.other_link_charges].flatMap(l => (l || []).map(x => x.num)),
+  ]));
+  for (const ke of params.entries) {
+    const o = out[ke.side];
+    if (!o) continue;
+    o.added = linesToAdd(o.reading, o.fact !== null, ke, next);
+    next += o.added.length;
+  }
+  return out;
 }
 
 export async function runOrder7AfterRound4(params: {
@@ -4544,8 +4727,16 @@ export async function runOrder7AfterRound4(params: {
     });
   }
 
+  const entriesAsked = keystoneGrantsEntries.map(withLinesAskedOffPage);
+  const kept =
+    askOwnWords && keptLinesTogetherEnabled() && order7Posture
+      ? await readKeptLinesOfBothSides({ cp, transports, cfg, posture: order7Posture, entries: entriesAsked, rounds, addedCosts, warnings, deadlineMs: effectiveDeadlineMs })
+      : {};
+
   await Promise.all(
-    keystoneGrantsEntries.map(withLinesAskedOffPage).map(async ke => {
+    entriesAsked.map(async entry => {
+      const keptHere = kept[entry.side];
+      const ke = keptHere?.added.length ? { ...entry, grants: [...entry.grants, ...keptHere.added] } : entry;
       const sideLineFacts = order7Sort.agreed_line_facts_by_side[ke.side] || [];
       if (sideLineFacts.length === 0 && !askOwnWords) {
         // WALL-17293 4(d): side with 0 dual-agreed LINE facts is NEVER asked KEYSTONE (Oracle guard).
@@ -4906,6 +5097,31 @@ export async function runOrder7AfterRound4(params: {
         ownWords: askOwnWords,
       });
 
+      if (keptHere) {
+        const { reading, replies, fact } = keptHere;
+        const side = evaluated.sideState;
+        if (fact !== null && replies && side.status === 'COMPLETED' && side.keystone_verified) {
+          const entered = keptLinesEntered({
+            reading, fact, replies, keystone: ke, candidateLines, items: [terraCItems, terraDItems], otherKeystoneRefs: otherRefs,
+          }).filter(l => !side.joined_lines.some(j => j.line_num === l.line_num));
+          if (entered.length > 0) {
+            const nums = new Set(entered.map(l => l.line_num));
+            side.joined_lines = [...side.joined_lines, ...entered].sort((a, b) => a.line_num - b.line_num);
+            side.disputed_lines = side.disputed_lines.filter(l => !nums.has(l.line_num));
+            side.own_words_lines = (side.own_words_lines || []).filter(l => !nums.has(l.line_num));
+            evaluated.decision = {
+              side: ke.side,
+              keystone_id: ke.keystone_id,
+              line_nums: [...new Set([...(evaluated.decision?.line_nums || []), ...nums])].sort((a, b) => a - b),
+              glm_yes: true,
+              luna_yes: true,
+              line_verified_in_rounds: true,
+              keystone_verified_in_rounds: true,
+            };
+          }
+        }
+      }
+
       // WALL-17334 #2 / WALL-17337 #5 / WALL-17338 #3 + WALL-17348 F5: resolve whole KJV [L1] verse(s)
       // cited by either reader on every joined line with 1 retry; if lookup fails again, omit the added
       // [L1] line rather than printing a false "NOT FOUND IN THE KING JAMES TEXT".
@@ -4984,6 +5200,21 @@ export async function runOrder7AfterRound4(params: {
       }
     }),
   );
+
+  for (const [side, { reading, fact, added }] of Object.entries(kept) as Array<[BadTestimonySide, KeptLinesOfSide]>) {
+    const state = order7Keystone[side];
+    if (!state) continue;
+    state.kept_lines = {
+      status: reading.status,
+      facts: reading.facts,
+      person: reading.person,
+      sorted_line: fact,
+      statements: reading.statements.map(({ round, words, keystone }) => ({ round, words, keystone })),
+      affirmed: reading.affirmed,
+      notes: reading.notes,
+    };
+    if (added.length > 0) state.added_lines = added;
+  }
 
   return { order7Posture, order7Sort, order7Keystone, keystoneDecisions };
 }
