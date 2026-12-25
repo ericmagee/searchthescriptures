@@ -1924,22 +1924,30 @@ function extractLaterRestatedKeystoneLines(
   const sidePrefix = side === 'DEFENDER' ? 'D' : 'C';
   const numM = keystoneId.match(/(\d+)/);
   const linkNum = numM ? numM[1] : '';
+  // A keystone kept under DK or CK may still carry its number in its own line: "6. C6: Yes, ...".
+  const ownNum = linkNum || normText(keystoneLine).replace(/[*_`]+/g, '').match(new RegExp(`^(?:\\d+[.)]\\s*)?${sidePrefix}(\\d+)\\b`, 'i'))?.[1] || '';
+  // With a number, "the keystone" without "my" is as often the other side's.
+  const keystoneWordRe = ownNum ? /\b(?:my|our)\s+(?:\w+\s+)?keystone\b/i : /\bkeystone\b/i;
 
   const rangeRe = linkNum
     ? new RegExp(`\\b${sidePrefix}1\\s*(?:to|-)\\s*${sidePrefix}${linkNum}\\b`, 'i')
     : null;
   const idRe = linkNum
     ? new RegExp(`\\b(?:${sidePrefix}${linkNum}|LINK\\s+${linkNum})\\b`, 'i')
-    : /\bKEYSTONE\b/i;
+    : ownNum
+      ? new RegExp(`\\b${sidePrefix}${ownNum}\\b`, 'i')
+      : /\bKEYSTONE\b/i;
   const leadingIdRe = linkNum
     ? new RegExp(`^(?:[-*\\u2022>]\\s*)?(?:${sidePrefix}${linkNum}|LINK\\s+${linkNum})\\s*[.:)\\-]\\s+\\S`, 'i')
     : null;
   const keepPhraseRe =
-    /\b(?:kept(?:\s+as\s+declared)?|stands?|retained?|unchanged|narrow\s+none|concede\s+none|still\s+holds?|remains?\s+intact|declared\s+line)\b/i;
+    /\b(?:kept(?:\s+as\s+declared)?|defended\s+as\s+(?:stated|declared)|stands?|retained?|unchanged|narrow\s+none|concede\s+none|still\s+holds?|remains?\s+intact|declared\s+line)\b/i;
   // Item 15(a) (`WALL-16902` / `WALL-16904`): do NOT blanket-skip `ANSWER:` lines so an
   // `"Answer:"` line carrying the keystone claim (e.g. Run 77 [DR4]) passes.
   const nonRestatementLineRe =
     /^(?:QUESTION\s+ASKED\b|MY\s+OPPONENT\b|FOOTING\s+GIVEN\s+FOR\b|CHANGED\s+[DC]\d+|COUNT\s+[DC]\d+|X\d+\b|SUPPORTS\s*:|ANSWERS\s+GIVEN\s*:|MEANS\s*:)/i;
+  // A step of the other side, set out to be pressed: "STEP: <their step> -- ASSUMES: <its unshown fact> -- ROWS GIVE: ...".
+  const stepOfOtherSideRe = /^STEP\s*:.*\bASSUMES\s*:/i;
   const meansLineRe = /\s(?:--|[\u2014\u2013])\s*MEANS\s*:/i;
 
   // Topic-neutral claim clauses derived dynamically from the declared keystone line itself (N2).
@@ -1975,19 +1983,20 @@ function extractLaterRestatedKeystoneLines(
       }
       if (inExcluded) continue;
       if (nonRestatementLineRe.test(headingStripped)) continue;
-      if (meansLineRe.test(clean)) continue;
+      if (meansLineRe.test(clean) || stepOfOtherSideRe.test(headingStripped)) continue;
       if (isVerseOnlyLine(clean)) continue;
       if (oppTagRe.test(clean)) continue;
       const lineKey = `${rk}:${normText(trimmed)}`;
       // Never list a line that is already an own-grant line as a keystone restatement.
       if (ownGrantNormKeys.has(lineKey)) continue;
 
-      const normClean = normText(clean);
-      const matchesRangeKeep = Boolean(rangeRe && rangeRe.test(clean) && keepPhraseRe.test(clean));
-      const matchesIdKeep = Boolean(idRe.test(clean) && keepPhraseRe.test(clean));
-      const matchesKeystoneKeep = Boolean(
-        /\bkeystone\b/i.test(clean) && keepPhraseRe.test(clean),
-      );
+      // The link's name and the word that keeps it stand in one sentence; a bare label ("D5.") goes with what follows it.
+      const sentences = clean.split(/(?<=[.!?])\s+(?=[A-Z["\u201c])/);
+      const kept = (re: RegExp): boolean =>
+        sentences.some((x, i) => re.test(x) && keepPhraseRe.test(x.trim().split(/\s+/).length < 3 ? `${x} ${sentences[i + 1] || ''}` : x));
+      const matchesRangeKeep = Boolean(rangeRe && kept(rangeRe));
+      const matchesIdKeep = kept(idRe);
+      const matchesKeystoneKeep = kept(keystoneWordRe);
       const matchesLeadingId = Boolean(
         leadingIdRe &&
           leadingIdRe.test(clean) &&
@@ -1997,7 +2006,6 @@ function extractLaterRestatedKeystoneLines(
       // Claim-level match (N2): check each sentence of the line for exact short-clause echo
       // OR high-overlap content-token + polarity match with the primary keystone clause.
       let matchesClaimRestatement = false;
-      const sentences = clean.split(/(?<=[.!?])\s+(?=[A-Z["\u201c])/);
       for (const sent of sentences) {
         const ns = normText(sent);
         if (ns.length < 12) continue;
@@ -2015,7 +2023,8 @@ function extractLaterRestatedKeystoneLines(
         }
         // 2) Topic-neutral token + polarity overlap with primary keystone clause.
         if (primaryTokens.size >= 3 && !/\?\s*$/.test(sent.trim())) {
-          const sentTokens = extractClaimTokens(ns);
+          // Words that stand only in a quoted row do not say the claim.
+          const sentTokens = extractClaimTokens(ns.replace(/"[^"]*"/g, ' '));
           let shared = 0;
           for (const t of primaryTokens) {
             if (sentTokens.has(t)) shared++;
