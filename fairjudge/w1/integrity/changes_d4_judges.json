@@ -1,0 +1,121 @@
+[
+ {
+  "name": "E1 a judge's own inference (Commitment 2)",
+  "file": "prompts/panel_prompts.ts",
+  "out": "Any inference of your own shows two lower layers, as a debater's must.",
+  "inn": "Any inference of your own gives all three lower layers and is argued from at least two of them, as a debater's must.",
+  "n": 2
+ },
+ {
+  "name": "E2 the signed close (Commitment 7)",
+  "file": "prompts/panel_prompts.ts",
+  "out": "My rulings show two lower layers, as Commitment 2 requires.",
+  "inn": "My rulings give all three lower layers and are argued from at least two of them, as Commitment 2 requires.",
+  "n": 2
+ },
+ {
+  "name": "E3 the word in a break (Commitment 13)",
+  "file": "prompts/panel_prompts.ts",
+  "out": "[L2] when the break turns on a word's meaning, the Hebrew or Greek word standing in that single [L1] verse with its Strong's number and gloss;",
+  "inn": "[L2] the Hebrew or Greek word standing in that single [L1] verse that bears on the break, with its Strong's number and gloss;",
+  "n": 2
+ },
+ {
+  "name": "E4 what the deciding step comes from",
+  "file": "prompts/panel_prompts.ts",
+  "out": "FROM: <the [L1], [L2] or [L3] on the line it rests on, by tag and reference>",
+  "inn": "FROM: <its [L1], [L2] and [L3], each by tag and reference, the two or more that lead to the inference named first>",
+  "n": 4
+ },
+ {
+  "name": "E5 the first worked example leaves the [L2] out of FROM",
+  "file": "prompts/panel_prompts.ts",
+  "out": "-- FROM: [L1] Genesis 2:24 | [L3] Matthew 19:5 --",
+  "inn": "-- FROM: [L1] Genesis 2:24 | [L3] Matthew 19:5 | [L2] dabaq (H1692) --",
+  "n": 2
+ },
+ {
+  "name": "E6 the FORCED example has no [L3]",
+  "file": "prompts/panel_prompts.ts",
+  "out": "| [L2] dabaq (H1692, to cling, adhere) -- DECIDES [L4]:",
+  "inn": "| [L2] dabaq (H1692, to cling, adhere) | [L3] Matthew 19:5 \"shall cleave to his wife\" -- DECIDES [L4]:",
+  "n": 2
+ },
+ {
+  "name": "E7 the same example, its FROM",
+  "file": "prompts/panel_prompts.ts",
+  "out": "-- FROM: [L1] Genesis 2:24 | [L2] dabaq (H1692) --",
+  "inn": "-- FROM: [L1] Genesis 2:24 | [L2] dabaq (H1692) | [L3] Matthew 19:5 --",
+  "n": 2
+ },
+ {
+  "name": "E8 every collision line",
+  "file": "prompts/panel_prompts.ts",
+  "out": "[L2] the Hebrew or Greek of that [L1] verse when the grade turns on a word's meaning; [L3] supporting scripture(s) when relied on.",
+  "inn": "[L2] the Hebrew or Greek of that [L1] verse; [L3] supporting scripture(s).",
+  "n": 2
+ },
+ {
+  "name": "E9 the RESULT and KEYSTONE lines, the verse",
+  "file": "prompts/panel_prompts.ts",
+  "out": "quote [L1] the one primary deciding verse, read together with [L3] the supporting verses those lines are graded on;",
+  "inn": "quote [L1] the one primary deciding verse with [L2] its Hebrew or Greek word, read together with [L3] the supporting verses those lines are graded on;",
+  "n": 2
+ },
+ {
+  "name": "E10 the RESULT and KEYSTONE lines, the step",
+  "file": "prompts/panel_prompts.ts",
+  "out": "names the [L1] and the [L3] it joins.",
+  "inn": "names the [L1], [L2] and [L3] it joins.",
+  "n": 2
+ },
+ {
+  "name": "E11 what is sent back",
+  "file": "prompts/panel_prompts.ts",
+  "out": "A break with no counted [L1], or a break on a word's meaning with no counted [L2], is sent back to me;",
+  "inn": "A break with no counted [L1], no counted [L2] or no counted [L3] is sent back to me;",
+  "n": 2
+ },
+ {
+  "name": "F1 the enforcers' proof of an adverse grade",
+  "file": "prompts/panel_prompts.ts",
+  "out": "[L2] full original-language lexicon range and grammar of that single [L1] verse where a word's meaning is at issue",
+  "inn": "[L2] full original-language lexicon range and grammar of that single [L1] verse",
+  "n": 1
+ },
+ {
+  "name": "F2 the enforcers' form",
+  "file": "prompts/panel_prompts.ts",
+  "out": "from the record, REQUIRED whenever a Hebrew/Greek or Strong's word is at issue>",
+  "inn": "from the record or the word sheet served, REQUIRED>",
+  "n": 1
+ },
+ {
+  "name": "F3 what the enforcers must give",
+  "file": "prompts/panel_prompts.ts",
+  "out": "[L2] is REQUIRED whenever a word's meaning or Strong's number is at issue and is validated whenever given.",
+  "inn": "[L2] is REQUIRED on each of them as well, and is validated.",
+  "n": 1
+ },
+ {
+  "name": "H1 the open entries, both sides",
+  "file": "core/bad_testimony_dashboard.ts",
+  "out": "If the line already stood on two lower layers (for a circular line, layers that carry it with your own answer to the topic set aside), quote them from your round:",
+  "inn": "If all three lower layers were already given for the line and at least two of them support it (for a circular line, with your own answer to the topic set aside), quote them from your round:",
+  "n": 2
+ },
+ {
+  "name": "H2 the Oracle's line on them",
+  "file": "core/bad_testimony_dashboard.ts",
+  "out": "Where a line you hold stood on two lower layers, quote them,",
+  "inn": "Where a line you hold had its three lower layers, with at least two of them supporting it, quote them,",
+  "n": 1
+ },
+ {
+  "name": "H3 the same",
+  "file": "core/bad_testimony_dashboard.ts",
+  "out": "The two lower layers are [L1], [L2] or [L3] of the record, quoted whole,",
+  "inn": "Give its [L1], [L2] and [L3] of the record, quoted whole, and argue it from at least two of them,",
+  "n": 1
+ }
+]
