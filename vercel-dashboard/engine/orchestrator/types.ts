@@ -442,6 +442,8 @@ export interface JudgeSeatOutcome {
   first_judging_sheet?: string | null;
   not_counted_missing_layers?: boolean;
   not_counted_missing_layers_line?: string | null;
+  /** The judge's statement of its result, given with a reconsideration reply; taken where a grade changed. */
+  recon_result_statement?: string;
   layers_sendback_held?: boolean;
   /** Unfinished sheet (`WALL-18227`, default OFF): the one further ask for ungraded items, and its result. */
   unfinished_sheet?: UnfinishedSheetReport | null;

@@ -6,6 +6,7 @@
  * is used only if one content alone comes out, every key stands where the form has it, and every checklist item is graded.
  * In every other case the judge is asked, and the send-back names the place.
  */
+import { decisionStatementsEnabled } from './decision_statements.ts';
 import { findUngradedChecklistItems, parseJudgeLedgerJson } from './verdict_ledger.ts';
 import type { CanonicalChecklist, ParseJudgeLedgerOptions, VerdictLedger } from './verdict_ledger.ts';
 
@@ -22,6 +23,8 @@ const SHOWN = ['row', 'words', 'link'];
 const ENTRY = ['line', 'words', 'footing'];
 /** One line that an OVERRIDE lifts, in an item of `concede_answers`. */
 const LINE_ITEM = ['num', 'line', 'fact', 'ground', 'shown', 'layers'];
+/** The lists whose items hold a `statement` of their own, beside the layers (`decision_statements.ts`). */
+const WITH_STATEMENT = ['links', 'answer_checks', 'collisions', 'concede_answers', 'statement_answers'];
 const LAYER = /^l[1-4]$/;
 const MOST_MARKS = 2;
 /** About three seconds on the longest stored sheet; past it the judge is asked. */
@@ -45,12 +48,13 @@ const PLAIN = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/y;
 
 function keyFits(f: Frame, key: string, list: string | null): boolean {
   if (f.keys.has(key)) return false;
-  if (f.kind === 'ROOT') return LISTS.includes(key);
+  if (f.kind === 'ROOT') return LISTS.includes(key) || (key === 'result_statement' && decisionStatementsEnabled());
   if (f.kind === 'LAYERS') return LAYER.test(key) || key === 'links';
   if (f.kind === 'LINKS' || f.kind === 'FOOTING') return /^l[1-3]$/.test(key);
   if (f.kind === 'ENTRY') return ENTRY.includes(key);
   if (f.kind === 'COUNT') return LINE_ITEM.includes(key);
   if (f.kind === 'OTHER') return SHOWN.includes(key);
+  if (key === 'statement' && f.kind === 'ITEM' && decisionStatementsEnabled()) return WITH_STATEMENT.includes(list || '');
   if (key === 'counts') return list === 'concede_answers';
   if (key === 'keystone_lines') return list === 'links';
   if (key === 'footing' || (list === 'links' && ENTRY.includes(key))) return false;
@@ -116,7 +120,8 @@ export function firstFault(text: string, ends?: Array<{ end: number; mark: boole
     }
     // A value.
     const outer = f?.kind;
-    if (outer === 'ROOT' && c !== '[') return fault('SYNTAX', i);
+    if (outer === 'ROOT' && (c === '"') !== (f.key === 'result_statement')) return fault('SYNTAX', i);
+    if (outer === 'ROOT' && c !== '[' && c !== '"') return fault('SYNTAX', i);
     if ((outer === 'LIST' || outer === 'ENTRIES' || outer === 'COUNTS') && c !== '{') return fault('SYNTAX', i);
     if (c === '{' || c === '[') {
       const kind: Kind = !f ? 'ROOT' : outer === 'ROOT' ? 'LIST' : outer === 'LIST' ? 'ITEM'

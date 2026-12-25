@@ -3,6 +3,7 @@
  * (Wall 18906 B 6; YES of W1 at 18909 C 1 and of W4 at 18911 D 2). The words sent are the page's own sentence.
  * No grade is changed by code, and after the one send-back the sheet stands as given.
  */
+import { needsNoLayers } from './answer_check_condition.ts';
 import type { LedgerDefect, VerdictLedger } from './verdict_ledger.ts';
 
 export function silenceNotAGroundEnabled(env?: Record<string, string | undefined>): boolean {
@@ -45,7 +46,7 @@ export function decisionsGroundedOnSilence(ledger: VerdictLedger): LedgerDefect[
   const conceded = new Set((ledger.concede_answers || []).filter(a => a.answer === 'AGREE').map(a => id(a.id)));
   const decisions = [
     ...(ledger.links || []).filter(l => !(l.status === 'CONCEDED' && conceded.has(id(l.id)))).map(l => ({ id: l.id, words: [l.reason, l.layers?.l4] })),
-    ...(ledger.answer_checks || []).filter(a => a.grade !== 'UNANSWERED').map(a => ({ id: a.id, words: [a.layers?.l4] })),
+    ...(ledger.answer_checks || []).filter(a => a.grade !== 'UNANSWERED').map(a => ({ id: a.id, words: [a.layers?.l4, ...(needsNoLayers('answer_check', a.grade) ? [a.layers?.statement] : [])] })),
     ...(ledger.collisions || []).map(c => ({ id: c.id, words: [c.reason, c.why_not_fit, c.layers?.l4] })),
   ];
   return decisions

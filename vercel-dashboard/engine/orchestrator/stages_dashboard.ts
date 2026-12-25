@@ -1,3 +1,4 @@
+import { decisionStatementsEnabled, READER_STATEMENT_RULE } from '../core/decision_statements.ts';
 import { withoutChargesNotAsked } from '../core/record_repairs.ts';
 import { circularChecksEnabled } from '../core/circular_checks.ts';
 import { linkFieldFor } from '../core/reader_link.ts';
@@ -50,6 +51,7 @@ import {
   getEffectiveOrder7SortSystemPrompt,
   hasApprovedPartAPrompts,
   hasValidOrder7Layers,
+  type Order7FourLayers,
   injectReaderPostureMessages,
   isOpenCloseState,
   matchDualReaderEntries,
@@ -571,7 +573,7 @@ export async function callDashboardModelWithRetry(
       messages: [
         ...baseMessages,
         { role: 'assistant', content: baseRawText },
-        { role: 'user', content: buildLayersSendBackPrompt(missing) + blankLayersLine(baseObj, missing) },
+        { role: 'user', content: buildLayersSendBackPrompt(missing, baseObj) + blankLayersLine(baseObj, missing) },
       ],
     };
     try {
@@ -4409,10 +4411,13 @@ export async function runOrder7PostureAndSort(params: {
         .map(it => it.num);
       if (missingNums.length === 0) return { ok: true, items };
       const sbPrompt = [
-        `The following numbered fact(s) are missing required \`layers\`, \`links\`, or \`note\`: ${missingNums.join(', ')}.`,
+        decisionStatementsEnabled()
+          ? `The following numbered fact(s) are missing required \`layers\`, \`links\`, \`statement\` or \`note\`: ${missingNums.join(', ')}.`
+          : `The following numbered fact(s) are missing required \`layers\`, \`links\`, or \`note\`: ${missingNums.join(', ')}.`,
         ORDER7_LINKS_RULE_LINE,
+        ...(decisionStatementsEnabled() ? [READER_STATEMENT_RULE] : []),
         'Where no row is laid and fewer than two lower layers are shown, `l4` reads NOT LAID and `note` holds the reason, with no links.',
-        'Return complete `layers` (`l1`, `l2`, `l3`, `links`, `l4`) and `note` for those exact fact number(s) without changing your sort.',
+        `Return complete \`layers\` (\`l1\`, \`l2\`, \`l3\`, \`links\`, \`l4\`)${decisionStatementsEnabled() ? ', `statement`' : ''} and \`note\` for those exact fact number(s) without changing your sort.`,
         '',
         userPrompt,
       ].join('\n');
@@ -4452,7 +4457,7 @@ export async function runOrder7PostureAndSort(params: {
         if (!missingNumSet.has(it.num)) return it;
         const p = patchByNum.get(it.num);
         return p
-          ? { ...it, layers: p.layers, ...(p.note !== undefined ? { note: p.note } : {}) }
+          ? { ...it, layers: order7LayersAfterSendBack(it.layers, p.layers), ...(p.note !== undefined ? { note: p.note } : {}) }
           : it;
       });
       return { ok: true, items: merged };
@@ -4511,6 +4516,14 @@ export async function runOrder7PostureAndSort(params: {
     );
   }
   return { order7Posture, order7Sort };
+}
+
+/** The layers of a send-back reply; one that gives only the statement leaves the layers given before as they are. */
+function order7LayersAfterSendBack(before: Order7FourLayers, given: Order7FourLayers): Order7FourLayers {
+  if (!decisionStatementsEnabled() || hasValidOrder7Layers(given, { allowNoRow: false }) || !hasValidOrder7Layers(before, { allowNoRow: false })) {
+    return given;
+  }
+  return given.statement ? { ...before, statement: given.statement } : before;
 }
 
 /** WALL-17348 F5: query kjv_verses with 1 retry on failure so a transient DB error never prints NOT FOUND. */

@@ -1,3 +1,5 @@
+import { answerCheckConditionEnabled, checkConditionLines, checkStatementIs, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from '../core/answer_check_condition.ts';
+import { decisionStatementsEnabled, RESULT_STATEMENT_FORM, resultStatementOf, statementOf, statementText, withStatementOf } from '../core/decision_statements.ts';
 import { mendedLine, readWholeSheet, unreadableSheetReason } from '../core/sheet_mend.ts';
 import {
   applyReadersLayersRule,
@@ -220,6 +222,7 @@ import {
   applyTempLayerStatementReply,
   completeExactKjvExcerptsInLedger,
   countNotEnteredNoLayers,
+  withResultStatementAfter,
   countSubstantiveLowerLayers,
   deriveSeatOutcome,
   diffLedgerAgainstReference,
@@ -230,6 +233,7 @@ import {
   findJudgeDecisionsMissingLayers,
   findTempLayerStatementTargets,
   findUngradedChecklistItems,
+  decisionIsGrounded,
   hasValidLayerLinks,
   isSubstantiveLayerValue,
   isWeighFirstFormDefect,
@@ -2360,6 +2364,7 @@ async function runSheetPartsStep(
   const logs: EnforcerLogEntry[] = [];
   const part = state.parts[state.index];
   const label = `PART ${state.index + 1} OF ${state.parts.length}`;
+  const lastPart = state.index === state.parts.length - 1;
 
   // Weigh first ON: a ruling and its grade that differ are sent back before a later part leans on them.
   const rulingDefects = async (st: SheetPartsState): Promise<LedgerDefect[]> => {
@@ -2383,8 +2388,8 @@ async function runSheetPartsStep(
     state.ask === 'PART'
       ? buildSheetPartUserPrompt(state, checklist)
       : state.ask === 'SHORT'
-        ? buildUnfinishedSheetUserPrompt(asked, phase2Active, n5Active)
-        : buildVerdictLedgerRetryUserPrompt(defects, phase2Active, { n5Active, onlyItemsAtFault: true });
+        ? buildUnfinishedSheetUserPrompt(asked, phase2Active, n5Active, lastPart)
+        : buildVerdictLedgerRetryUserPrompt(defects, phase2Active, { n5Active, onlyItemsAtFault: true, resultStatement: lastPart });
   const prompt = state.index === 0 && state.ask === 'PART' ? `${opts.call2Prompt}\n\n${words}` : words;
   const base = state.base ?? j.conversation_messages ?? [];
   const msgs = [...base, ...state.tail, { role: 'user', content: prompt }];
@@ -3497,6 +3502,9 @@ export function buildTempLayerStatementPrompt(
   return `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5Active)}\n\n${body}`;
 }
 
+/** The judge's statement of its result is asked for once more with the layers that are missing; blank again, it is printed so. */
+const resultStatementMissing = (ledger: VerdictLedger): boolean => decisionStatementsEnabled() && !ledger.result_statement;
+
 function needsPanelLayersSendBackStage(
   cp: DebateCheckpoint,
   outcomes: JudgeSeatOutcome[],
@@ -3509,10 +3517,10 @@ function needsPanelLayersSendBackStage(
       !j.removed &&
       !j.layers_sendback &&
       Boolean(j.verdict_ledger) &&
-      findJudgeDecisionsMissingLayers(j.verdict_ledger!, {
+      (resultStatementMissing(j.verdict_ledger!) || findJudgeDecisionsMissingLayers(j.verdict_ledger!, {
         rounds: cp.rounds,
         kjvCheckFn: localKjvCheck,
-      }).length > 0,
+      }).length > 0),
   );
 }
 
@@ -3597,7 +3605,8 @@ export async function runWaveBjLayersSendBackForOutcomes(
         consequenceEnabled: conseqOn,
         includeConcedeAnswers: conseqOn,
       });
-      if (missingItems.length === 0) {
+      const resultMissing = resultStatementMissing(j.verdict_ledger);
+      if (missingItems.length === 0 && !resultMissing) {
         if (conseqOn) {
           const completedLedger = completeExactKjvExcerptsInLedger(
             j.verdict_ledger,
@@ -3643,6 +3652,7 @@ export async function runWaveBjLayersSendBackForOutcomes(
       const prompt = buildJudgeLayersSendBackPrompt(missingItems, n5Active, wholeVerseBlock, {
         consequenceEnabled: conseqOn,
         isSecondJudging,
+        resultStatementMissing: resultMissing,
       });
       const msgs = [...baseThread, { role: 'user', content: prompt }];
       const cacheKeyBase = isSecondJudging ? `${cp.run_token}:judge2:${j.seat}` : `${cp.run_token}:judge:${j.seat}`;
@@ -3686,7 +3696,7 @@ export async function runWaveBjLayersSendBackForOutcomes(
       // WALL-17653 #2(e) + WALL-17751 #1 + WALL-17755 #5: when consequence switch is ON and both
       // send-back attempts fail, mark as NOT COMPLETE with its reason and NO result word (HELD/BROKEN),
       // treated as a failed judge rather than left-out layers.
-      if (conseqOn && callError) {
+      if (conseqOn && callError && missingItems.length > 0) {
         const heldReason = `NOT COMPLETE: layers send-back failed twice (${callError.slice(0, 180)})`;
         addedLogs.push({
           run_token: cp.run_token,
@@ -3816,6 +3826,7 @@ export async function runWaveBjLayersSendBackForOutcomes(
           cure_status: conseq.notEnteredItems.length === 0 ? 'FILLED' : 'NOT_ENTERED_NO_LAYERS',
           cure_reason:
             `targets=${applied.report.target_ids.length}, filled=${applied.report.filled_ids.length}, not_entered=${conseq.notEnteredItems.length}` +
+            (resultMissing ? `, result_statement=${applied.ledger.result_statement ? 'given' : 'NOT GIVEN'}` : '') +
             (conseq.notCountedLine ? ` | ${conseq.notCountedLine}` : ''),
           ...cutEnforcerLogPrompt(prompt),
           ...cutEnforcerLogReply(rawReply),
@@ -4155,9 +4166,10 @@ export async function runSecondJudgingForUnlayeredOutcomes(
               },
             }
           : cpForSecondBuild;
-      const secondCall2Prompt = (stmt: JudgeStatementEntry[]): string =>
+      const secondCall2Prompt = (stmt: JudgeStatementEntry[], sheetInParts = false): string =>
         buildPhase2JudgeCall2UserPrompt(stmt, {
           ...dashCfg,
+          sheetInParts,
           judgesLayersRuleEnabled: true,
           judgesLeftOutLayersConsequenceEnabled: true,
           ...keystoneBlockOf(cp),
@@ -4172,7 +4184,7 @@ export async function runSecondJudgingForUnlayeredOutcomes(
         const step = await runSheetPartsStep(seatCp, j, seatCfg, transports, state, {
           stage: `${stagePrefix}_SECOND_CALL2`,
           convKey: cacheKey2,
-          call2Prompt: secondCall2Prompt(statement),
+          call2Prompt: secondCall2Prompt(statement, true),
           stepDeadlineMs,
         });
         addedCosts.push(...step.costs);
@@ -4851,7 +4863,7 @@ export async function stagePanelOverrideCheck(cp: DebateCheckpoint, transports: 
           conv_id: convKey,
           thread: j.conversation_messages || [],
           promptOf: defects =>
-            buildVerdictLedgerRetryUserPrompt(defects.map(toLedgerDefect), phase2Active, { n5Active, onlyItemsAtFault: true }),
+            buildVerdictLedgerRetryUserPrompt(defects.map(toLedgerDefect), phase2Active, { n5Active, onlyItemsAtFault: true, resultStatement: false }),
           readAnswers,
         },
         // The seat's own send-back is still to come: the override goes with it.
@@ -5688,7 +5700,7 @@ async function runWaveBjCentralEnforcer(
                   ...lastWordsTurns,
                   { role: 'user', content: [
                     ...(ceLayersMissingAfter.length > 0
-                      ? [buildLayersSendBackPrompt(ceLayersMissingAfter) + blankLayersLine(ceLayersObj, ceLayersMissingAfter)]
+                      ? [buildLayersSendBackPrompt(ceLayersMissingAfter, ceLayersObj) + blankLayersLine(ceLayersObj, ceLayersMissingAfter)]
                       : []),
                     ...(noGrade.length > 0
                       ? [`${noGrade.map(x => x.line).join('\n')}\nGive \`grade\` for each: {"items":[{"id":"${noGrade[0].id}","grade":"..."}]}`]
@@ -5730,7 +5742,7 @@ async function runWaveBjCentralEnforcer(
                       if (!rawC || typeof rawC !== 'object') continue;
                       const rc = rawC as Record<string, unknown>;
                       const cid = String(rc.id || rc.link_id || '').trim().replace(/^LINK\s+/i, '').trim().toUpperCase();
-                      const pl = parseLayersRecord(rc.layers);
+                      const pl = withStatementOf(parseLayersRecord(rc.layers), rc);
                       if (cid && pl) updatedConById.set(cid, pl);
                     }
                     updatedDashboard = {
@@ -5930,7 +5942,7 @@ async function runWaveBjCentralEnforcer(
                   l4: parsedLayers.l4 || '',
                 }
               : { l1: '', l2: '', l3: '', l4: '' },
-            reason: String(o.reason || '').trim(),
+            reason: String(o.reason || statementOf(o) || '').trim(),
           };
         })
         .filter(x => Boolean(x.id) && Boolean(x.grade));
@@ -6201,6 +6213,7 @@ export async function runWaveBjReconPhaseForOutcomes(
 
   const repliesBySeat: Record<string, ReconsiderationReply[]> = {};
   const threadsBySeat = new Map<string, Array<{ role: string; content: string }>>();
+  const resultAfterRecon = new Map<string, string>();
   const reconRepliesRaw: Array<{
     seat: string;
     fam: ModelSeatConfig['fam'];
@@ -6292,6 +6305,7 @@ export async function runWaveBjReconPhaseForOutcomes(
           ),
         ]);
         let usedWholeLedgerFallback = false;
+        let resultGiven = resultStatementOf(obj);
         let parsedReplies: ReconsiderationReply[] = [];
         const toReply = (o: Record<string, unknown>): ReconsiderationReply => {
           const itemId = String(o.item_id || '').trim();
@@ -6319,7 +6333,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             ...(typeof o.missed_half === 'string' && o.missed_half.trim() ? { missed_half: o.missed_half.trim() } : {}),
             ...(prints.length > 0 && Array.isArray(o.shown) ? { shown: parseReconShown(o.shown) } : {}),
             layers: parseLayersRecord(o.layers),
-            reason: o.reason ? String(o.reason).trim() : undefined,
+            reason: o.reason ? String(o.reason).trim() : needsNoLayers(diffMatch?.kind ?? own?.kind, normNg) ? statementOf(o) : undefined,
           };
         };
         const repliesOf = (list: unknown[]): ReconsiderationReply[] =>
@@ -6339,8 +6353,24 @@ export async function runWaveBjReconPhaseForOutcomes(
           prints.flatMap(p => {
             const r = parsedReplies.find(x => x.item_id.trim().toUpperCase() === p.item_id.trim().toUpperCase());
             const reasons = r ? reconShownFaults(p, r.action === 'ACCEPT' ? p.enforcer_grade : p.judge_grade, r.shown || [], cp.rounds) : [];
-            if (reasons.length > 0 && !hasValidLayerLinks(r!.layers, true)) reasons.push('`links` are missing in `layers`');
+            if (reasons.length > 0 && !needsNoLayers(p.kind, r!.action === 'ACCEPT' ? p.enforcer_grade : p.judge_grade) && !hasValidLayerLinks(r!.layers, true)) reasons.push('`links` are missing in `layers`');
             return reasons.length > 0 ? [{ item_id: p.item_id, code: 'MISSING_FOUR_PARTS' as const, reason: reasons.join('; ') }] : [];
+          });
+        // A reply that ends on MEETS brings the sentence and its quote (Wall 19217 C 1, C 3, C 4); what is missing is asked for once.
+        const finalKind = (r: ReconsiderationReply) => r.own_grade ?? diffById.get(r.item_id.trim().toUpperCase())?.kind;
+        const finalGrade = (r: ReconsiderationReply): string | undefined => {
+          const d = diffById.get(r.item_id.trim().toUpperCase());
+          return r.own_grade ? r.new_grade : r.action === 'HOLD' ? d?.judge_grade : r.new_grade || d?.enforcer_grade;
+        };
+        const sentenceFaults = (): LedgerDefect[] =>
+          parsedReplies.flatMap(r => {
+            if (!needsNoLayers(finalKind(r), finalGrade(r))) return [];
+            const id = r.item_id.trim().toUpperCase();
+            const side = j.verdict_ledger!.answer_checks.find(a => a.id.trim().toUpperCase() === id)?.side;
+            const said = statementText(r.reason);
+            if (said && quoteStandsInRounds(said, side, cp.rounds)) return [];
+            if (!said && r.own_grade) return []; // named by the check of own grades
+            return [{ item_id: r.item_id, code: 'MISSING_FOUR_PARTS' as const, reason: said ? `\`reason\` quotes no words that stand in the rounds of the ${side}` : 'missing `reason`, the statement of this check' }];
           });
         const shownFaultsAtFirst = new Set(notShown().map(d => d.item_id.trim().toUpperCase()));
         // WALL-17705 #4: when consequence switch is ON, send back ONCE for missing `links` on E-RECON replies
@@ -6351,6 +6381,7 @@ export async function runWaveBjReconPhaseForOutcomes(
           const repliesMissingOnlyLinks = parsedReplies.filter(
             r =>
               r.layers &&
+              !needsNoLayers(finalKind(r), finalGrade(r)) &&
               !shownFaultsAtFirst.has(r.item_id.trim().toUpperCase()) &&
               countSubstantiveLowerLayers(r.layers) >= 2 &&
               isSubstantiveLayerValue(r.layers.l4, false) &&
@@ -6465,7 +6496,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             .filter(p => w.own_marks[p.id] && firstVerse(p.verse) === verse && !at(p.id))
             .map(p => ({ item_id: p.id, code: 'INTERNAL_CONTRADICTION', reason: WITHDRAWN_ANSWER_MARKS }));
         });
-        const toReturn = [...faults, ...marksBeside, ...notShown()];
+        const toReturn = [...faults, ...marksBeside, ...notShown(), ...sentenceFaults()];
         if (toReturn.length > 0 && Date.now() < stepDeadlineMs - 15_000) {
           const returnPrompt = buildVerdictLedgerRetryUserPrompt(toReturn, phase2Notice, { onlyItemsAtFault: true });
           const returnMsgs = [...(threadsBySeat.get(j.seat) || []), { role: 'user', content: returnPrompt }];
@@ -6487,6 +6518,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             addedCosts.push(toCallCostEntry(returnStage, j.seat, j.api_model, again));
             threadsBySeat.set(j.seat, [...returnMsgs, { role: 'assistant', content: again.text }]);
             const o = parseWaveBjJsonObject(again.text);
+            resultGiven = resultStatementOf(o) ?? resultGiven;
             const given = repliesOf(
               [...(prints.length > 0 ? [o?.links] : []), o?.answer_checks, o?.collisions, o?.replies]
                 .flatMap(list => (Array.isArray(list) ? list : []))
@@ -6552,6 +6584,7 @@ export async function runWaveBjReconPhaseForOutcomes(
           }
         }
         repliesBySeat[j.seat] = parsedReplies;
+        if (resultGiven) resultAfterRecon.set(j.seat, resultGiven);
         const repliedIdSet = new Set(parsedReplies.map(r => r.item_id.trim().toUpperCase()));
         const askedIds = [...diffs, ...withdrawn].map(d => d.item_id);
         const missingIds = askedIds.filter(id => !repliedIdSet.has(id.trim().toUpperCase()));
@@ -6635,7 +6668,11 @@ export async function runWaveBjReconPhaseForOutcomes(
 
   const outcomesWithThreads = outcomes.map(j =>
     threadsBySeat.has(j.seat)
-      ? { ...j, conversation_messages: threadsBySeat.get(j.seat) }
+      ? {
+          ...j,
+          conversation_messages: threadsBySeat.get(j.seat),
+          ...(resultAfterRecon.has(j.seat) ? { recon_result_statement: resultAfterRecon.get(j.seat) } : {}),
+        }
       : j,
   );
 
@@ -6724,6 +6761,7 @@ async function runWaveBjOversightPhaseForOutcomes(
     laid_verses?: string[];
     omitted_laid_verses?: string[];
     recon_status?: 'OMITTED' | 'REPLIED' | 'BLIND';
+    quote_check?: string;
     reason?: string;
     layers?: { l1?: string; l2?: string; l3?: string; l4?: string };
   }> = [];
@@ -6795,14 +6833,20 @@ async function runWaveBjOversightPhaseForOutcomes(
       // route `r?.action === 'HOLD'` replies (e.g. `HOLD -> MEETS`) to Oversight so held
       // reconsideration decisions are never silently omitted, AND populate `laid_verses` /
       // `omitted_laid_verses` on `answer_check` `MISSES` items symmetrically with collisions.
+      // A MEETS holds its sentence and no layers; one whose quote is not found is read here too (Wall 19220, mark 5).
+      const sentence = needsNoLayers('answer_check', effectiveGrade)
+        ? (useReplyMeta ? statementText(r?.reason) : undefined) ?? statementText(a.layers?.statement)
+        : undefined;
+      const quoteMissing = Boolean(sentence) && !quoteStandsInRounds(sentence, a.side, cp.rounds);
       if (
         effectiveGrade === 'MISSES' ||
         effectiveGrade === 'UNANSWERED' ||
         r?.action === 'HOLD' ||
-        (Boolean(acceptedGrade) && blindMajorityDisagreedIds.has(idUpper))
+        (Boolean(acceptedGrade) && blindMajorityDisagreedIds.has(idUpper)) ||
+        quoteMissing
       ) {
         const effQuoted = (useReplyMeta ? r?.quoted_answer : undefined) || a.quoted_answer;
-        const effReason = (useReplyMeta ? r?.reason : undefined) || a.quoted_answer;
+        const effReason = (useReplyMeta ? r?.reason : undefined) || sentence || a.quoted_answer;
         const effLayers = (useReplyMeta ? r?.layers : undefined) || a.layers;
         let laidVerses: string[] | undefined;
         let omittedLaidVerses: string[] | undefined;
@@ -6841,6 +6885,7 @@ async function runWaveBjOversightPhaseForOutcomes(
           ...(laidVerses ? { laid_verses: laidVerses, omitted_laid_verses: omittedLaidVerses } : {}),
           recon_status: reconStatusOf(idUpper),
           reason: effReason,
+          ...(quoteMissing ? { quote_check: QUOTE_NOT_FOUND } : {}),
           layers: effLayers,
         });
       }
@@ -7097,7 +7142,7 @@ async function runWaveBjOversightPhaseForOutcomes(
                 messages: [
                   ...ovMsgs,
                   { role: 'assistant', content: finalReplyText },
-                  { role: 'user', content: buildLayersSendBackPrompt(ovLayersMissingAfter) + blankLayersLine(ovLayersObj, ovLayersMissingAfter) },
+                  { role: 'user', content: buildLayersSendBackPrompt(ovLayersMissingAfter, ovLayersObj) + blankLayersLine(ovLayersObj, ovLayersMissingAfter) },
                 ],
               });
               addedCosts.push(
@@ -7736,6 +7781,7 @@ async function runWaveBjOversightPhaseForOutcomes(
         oversightFindingsToJudgeOnly: dashCfg.violationStatementsEnabled,
       },
     );
+    applied.ledger = withResultStatementAfter(j.verdict_ledger, applied.ledger, j.recon_result_statement);
     if (
       dashCfg.violationStatementsEnabled &&
       applied.pending_oversight_findings &&
@@ -8010,6 +8056,7 @@ export async function stagePanelOversightAnswers(
       let rawReply = '';
       let initialCallFailed = false;
       let initialCallErrMsg = '';
+      let resultGiven: string | undefined;
 
       try {
         const res = await transports.llm.call({
@@ -8028,6 +8075,7 @@ export async function stagePanelOversightAnswers(
         rawReply = res.text;
         threadAfter = [...msgs, { role: 'assistant', content: rawReply }];
         parsedAnswers = parseJudgeOversightAnswersJson(rawReply) || [];
+        resultGiven = resultStatementOf(parseWaveBjJsonObject(rawReply));
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         initialCallFailed = true;
@@ -8099,8 +8147,9 @@ export async function stagePanelOversightAnswers(
             `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5Active)}\n\n` +
             `${retryLines}\n\n` +
             (ovRetryConseqOn ? `${VERBATIM_LINKS_RULE_LINE}\n\n` : '') +
+            checkConditionLines(checkStatementIs('words')).map(l => `${l}\n\n`).join('') +
             `${PHASE2_A4_SEND_BACK_TAIL}\n` +
-            `{"oversight_answers":[{"item_id":"...","answer":"KEPT|CORRECTED","grade":"...","words":"...","pressed_verse":"...","quoted_answer":"...","why_not_fit":"...",${ovRetryLayersJson}}]}`;
+            `{"oversight_answers":[{"item_id":"...","answer":"KEPT|CORRECTED","grade":"...","words":"...","pressed_verse":"...","quoted_answer":"...","why_not_fit":"...",${ovRetryLayersJson}}]${decisionStatementsEnabled() ? `,${RESULT_STATEMENT_FORM}` : ''}}`;
           const retryMsgs = [...threadAfter, { role: 'user', content: retryPrompt }];
           const rT0 = Date.now();
           try {
@@ -8119,6 +8168,7 @@ export async function stagePanelOversightAnswers(
             addedCosts.push(toCallCostEntry('PANEL_OVERSIGHT_ANSWERS_FORM_RETRY', j.seat, j.api_model, retryRes));
             threadAfter = [...retryMsgs, { role: 'assistant', content: retryRes.text }];
             const retryParsed = parseJudgeOversightAnswersJson(retryRes.text) || [];
+            resultGiven = resultStatementOf(parseWaveBjJsonObject(retryRes.text)) ?? resultGiven;
             if (retryParsed.length > 0) {
               const mergedById = new Map(parsedAnswers.map(a => [a.item_id.toUpperCase(), a]));
               for (const ra of retryParsed) mergedById.set(ra.item_id.toUpperCase(), ra);
@@ -8143,6 +8193,8 @@ export async function stagePanelOversightAnswers(
           formRetrySkippedBudget = true;
         }
       }
+
+      applied.ledger = withResultStatementAfter(j.verdict_ledger, applied.ledger, resultGiven);
 
       // Item 4 (`WALL-17806 #4` / `17807 #1` / `17809 #5` / `17813` / `17816 #1`) + W4 R2 (`WALL-17823 #1`):
       // - `SHEET_CHECK` refusals are NEVER charged; annotate them so `NOT APPLIED: <reason>` prints beside the vote.
@@ -11301,14 +11353,15 @@ export async function stagePanelJudgingCall2(
       const sealedStmt =
         cp.bad_testimony_dashboard?.phase2_sealed_statements?.[j.seat] ?? j.judge_statement ?? [];
       const judgesLayersCfgC2 = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule);
+      const sheetParts = j.sheet_parts ?? newSheetParts(cp, seatCfg.api_model || j.api_model);
       const call2Prompt = buildPhase2JudgeCall2UserPrompt(sealedStmt, {
         ...dashCfg,
+        sheetInParts: Boolean(sheetParts),
         ...(judgesLayersCfgC2.enabled ? { judgesLayersRuleEnabled: true } : {}),
         ...(judgesLayersCfgC2.consequence_enabled ? { judgesLeftOutLayersConsequenceEnabled: true } : {}),
         ...keystoneBlockOf(cp),
         ...classRulesFor(cp),
       });
-      const sheetParts = j.sheet_parts ?? newSheetParts(cp, seatCfg.api_model || j.api_model);
       if (sheetParts) {
         const step = await runSheetPartsStep(cp, j, seatCfg, transports, sheetParts, {
           stage: 'PANEL_JUDGING_CALL2',
@@ -12224,6 +12277,7 @@ async function applyV2ViolationReplyToSeat(
             (item.missed_half !== undefined && item.missed_half !== target.missed_half) ||
             (Boolean(item.layers) && JSON.stringify(item.layers) !== JSON.stringify(target.layers));
           if (!changed) return false;
+          if (answerCheckConditionEnabled() && target.grade !== item.grade && !decisionIsGrounded('answer_check', item.grade, item.layers)) return false;
           target.grade = item.grade;
           if (item.quoted_answer !== undefined) target.quoted_answer = item.quoted_answer;
           if (item.grade === 'MISSES') {
@@ -12380,6 +12434,7 @@ async function applyV2ViolationReplyToSeat(
       rounds: cp.rounds,
     }).map(recheckKey),
   ]);
+  workingLedger = withResultStatementAfter(j.verdict_ledger!, workingLedger, resultStatementOf(parseWaveBjJsonObject(rawReply)));
 
   // Item 6(b): set CORRECTED IT ONLY when THIS violation's charged item/slot actually landed!
   const updatedCall2Viols: Phase2ViolationStatement[] = activeCall2Viols.map(v => {
@@ -18827,14 +18882,15 @@ export async function stageAltCure(
           const seatCfg = findSeatConfig(cp, j.seat) || { seat: j.seat, fam: j.fam, api_model: j.api_model };
           const sealedStmt = cp.bad_testimony_dashboard?.phase2_sealed_statements?.[j.seat] ?? j.judge_statement ?? [];
           const judgesLayersCfgAltC2 = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule);
+          const sheetParts = j.sheet_parts ?? newSheetParts(cp, seatCfg.api_model || j.api_model);
           const call2Prompt = buildPhase2JudgeCall2UserPrompt(sealedStmt, {
             ...altDashCfg,
+            sheetInParts: Boolean(sheetParts),
             ...(judgesLayersCfgAltC2.enabled ? { judgesLayersRuleEnabled: true } : {}),
             ...(judgesLayersCfgAltC2.consequence_enabled ? { judgesLeftOutLayersConsequenceEnabled: true } : {}),
             ...keystoneBlockOf(cp),
             ...classRulesFor(cp),
           });
-          const sheetParts = j.sheet_parts ?? newSheetParts(cp, seatCfg.api_model || j.api_model);
           if (sheetParts) {
             const step = await runSheetPartsStep(cp, j, seatCfg, transports, sheetParts, {
               stage: `${active.stage_name}_CALL2`,

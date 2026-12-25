@@ -14,6 +14,8 @@ import { decisionsGroundedOnSilence, silenceNotAGroundEnabled } from './silence_
 import { circularGroundQuoted, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from './circular_ground.ts';
 import { JUDGE_L4_MAX_CHARS } from './cure.ts';
 import { givenTwice, givenTwiceLine, parseGivenOnce } from './given_once.ts';
+import { markQuotesNotFound, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from './answer_check_condition.ts';
+import { decisionStatementsEnabled, resultStatementOf, statementText, withStatementOf } from './decision_statements.ts';
 import { buildPressedWitnessLedger, extractMeansHeaderQuote } from './panel_artifacts.ts';
 import {
   e4lCanonDbBook,
@@ -58,6 +60,8 @@ export interface FourLayers {
   l4?: string;
   /** Fields of the answer given twice with different content; none of the two is taken. */
   given_twice?: string[];
+  /** How these words and rows lead to the decision, in the words of the model that decided (`decision_statements.ts`). */
+  statement?: string;
 }
 
 export interface CanonicalLink {
@@ -139,6 +143,8 @@ export interface LedgerAnswerCheck {
   missed_half?: string;
   weigh_first_lacks?: WeighFirstLackLabel[];
   layers?: FourLayers;
+  /** MEETS, and the words it quotes stand nowhere in that side's rounds (`answer_check_condition.ts`). */
+  quote_not_found?: boolean;
   not_entered_no_layers?: boolean;
   not_entered_reason?: string;
 }
@@ -205,6 +211,8 @@ export interface JudgeStatementAnswer {
   grade: string;
   layers: FourLayers;
   taken_back_quote?: string;
+  not_entered_no_layers?: boolean;
+  not_entered_reason?: string;
 }
 
 export interface JudgeOversightAnswer {
@@ -512,6 +520,10 @@ export interface VerdictLedger {
   parse_defects?: LedgerDefect[];
   /** Sheet given in parts (`JUDGE_SHEET_IN_PARTS_ENABLED`): each change of an earlier grade that the judge asked for. */
   sheet_part_changes?: SheetPartChange[];
+  /** The judge's statement of its whole result (`decision_statements.ts`). It changes no grade. */
+  result_statement?: string;
+  /** A grade was changed after `result_statement` was given, and it was not given again. */
+  result_statement_older?: boolean;
 }
 
 export interface SheetPartChange {
@@ -750,6 +762,13 @@ export function hasFourValidLayers(
     opts?.requireLinks !== undefined ? opts.requireLinks : judgesLeftOutLayersConsequenceEnabled();
   if (needLinks && !hasValidLayerLinks(layers, true)) return false;
   return true;
+}
+
+/** Whether a decision has what its kind and grade ask: four layers, or for a check graded MEETS its sentence. */
+export function decisionIsGrounded(kind: string, grade: unknown, layers?: FourLayers | null, sentence?: string): boolean {
+  return needsNoLayers(kind, grade)
+    ? Boolean(statementText(sentence) ?? statementText(layers?.statement))
+    : hasFourValidLayers(layers);
 }
 
 /**
@@ -1343,6 +1362,11 @@ export function parseJudgeLedgerJson(
     };
   };
 
+  const layersField = (it: Record<string, unknown>, given: FourLayers | undefined): { layers?: FourLayers } => {
+    const layers = withStatementOf(given, it);
+    return it.layers || layers ? { layers } : {};
+  };
+
   // Step 2 (WALL-16719 / WALL-16732): parse `"statement"` independently without altering
   // links/answer_checks/collisions or injecting any grade-ledger parse defect.
   const statement = parseStatementArray(obj.statement);
@@ -1379,7 +1403,7 @@ export function parseJudgeLedgerJson(
           ? { keystone_lines: parseKeystoneEntries(it.keystone_lines) }
           : {}),
         ...(typeof it.reason === 'string' ? { reason: it.reason.trim() } : {}),
-        ...(it.layers ? { layers: normLayers(it.layers, it.links) } : {}),
+        ...layersField(it, normLayers(it.layers, it.links)),
       };
     });
 
@@ -1402,7 +1426,7 @@ export function parseJudgeLedgerJson(
         ...(typeof it.quoted_answer === 'string' ? { quoted_answer: it.quoted_answer.trim() } : {}),
         ...(rowsAnswered ? { rows_answered: rowsAnswered } : {}),
         ...(missedHalf ? { missed_half: missedHalf } : {}),
-        ...(it.layers ? { layers: normLayers(it.layers, it.links) } : {}),
+        ...layersField(it, normLayers(it.layers, it.links)),
       };
     });
 
@@ -1432,13 +1456,14 @@ export function parseJudgeLedgerJson(
         ...(bothAgree ? { both_agree: bothAgree } : {}),
         ...(rowsAnswered ? { rows_answered: rowsAnswered } : {}),
         ...(typeof it.reason === 'string' && it.reason.trim() ? { reason: it.reason.trim() } : {}),
-        ...(it.layers ? { layers: normLayers(it.layers, it.links) } : {}),
+        ...layersField(it, normLayers(it.layers, it.links)),
       };
     });
 
   const concedeAnswers = parseConcedeAnswersArray(obj.concede_answers, parseDefects);
   const dashboardAck = parseAcknowledgmentArray(obj.dashboard_acknowledgment);
   const statementAnswers = parseStatementAnswersArray(obj.statement_answers);
+  const resultStatement = resultStatementOf(obj);
 
   return {
     ...(dashboardAck !== undefined ? { dashboard_acknowledgment: dashboardAck } : {}),
@@ -1448,6 +1473,7 @@ export function parseJudgeLedgerJson(
     links,
     answer_checks,
     collisions,
+    ...(resultStatement ? { result_statement: resultStatement } : {}),
     ...(parseDefects.length > 0 ? { parse_defects: parseDefects } : {}),
   };
 }
@@ -1709,7 +1735,7 @@ export function parseConcedeAnswersArray(
     }
     const shownVal = parseOverrideShown(it.shown);
     const countsVal = parseOverrideCounts(it.counts);
-    const ly = parseLayersRecord(it.layers);
+    const ly = withStatementOf(parseLayersRecord(it.layers), it);
     out.push({
       id,
       answer: ansRaw,
@@ -1745,7 +1771,7 @@ export function parseStatementAnswersArray(rawArr: unknown): JudgeStatementAnswe
     if (!side || !point) continue;
     const id = String(it.id ?? '').trim().toUpperCase();
     const grade = String(it.grade ?? '').trim().toUpperCase();
-    const layers = parseLayersRecord(it.layers) || {};
+    const layers = withStatementOf(parseLayersRecord(it.layers), it) || {};
     const taken_back_quote =
       typeof it.taken_back_quote === 'string' && it.taken_back_quote.trim()
         ? it.taken_back_quote.trim()
@@ -3634,7 +3660,7 @@ export function mergeLedgerPreservingEarlierValidGrades(
     () => false,
   );
 
-  return {
+  const merged: VerdictLedger = {
     ...prior,
     ...incoming,
     links,
@@ -3648,6 +3674,7 @@ export function mergeLedgerPreservingEarlierValidGrades(
         ? { statement: prior.statement }
         : {}),
   };
+  return withResultStatementAfter(prior, merged, incoming.result_statement);
 }
 
 export function validateJudgeLedger(
@@ -4600,6 +4627,7 @@ export function renderLedgerMarkdown(
       }
     }
     if (l.l4) parts.push(`[L4] ${l.l4}`);
+    if (l.statement) parts.push(`STATEMENT: ${l.statement}`);
     return parts.join(' | ');
   };
 
@@ -4657,7 +4685,7 @@ export function renderLedgerMarkdown(
       Array.isArray(a.weigh_first_lacks) && a.weigh_first_lacks.length > 0
         ? ` -- ${a.weigh_first_lacks.join(' -- ')}`
         : '';
-    const lay = fmtLayers(a.layers);
+    const lay = [fmtLayers(a.layers), a.quote_not_found ? QUOTE_NOT_FOUND : ''].filter(Boolean).join(' -- ');
     return `- ${a.id} (${a.side} ${a.verse}): ${a.grade}${ne}${q}${ra}${mh}${wfLacks}${lay ? ` -- ${lay}` : ''}${fmtPartChange('answer_check', a.id)}`;
   });
 
@@ -4720,6 +4748,27 @@ export function renderLedgerMarkdown(
             const lay = fmtLayers(ca.layers);
             return `- LINK ${ca.id}, OVERRIDE by ${seat}: ${formatOverrideOutcome(ca)}${lay ? ` -- ${lay}` : ''}`;
           }),
+        ]
+      : [];
+
+  const agreed = decisionStatementsEnabled()
+    ? (ledger.concede_answers || []).filter(ca => !ca.override_ground_status && (ca.layers?.statement || ca.not_entered_no_layers))
+    : [];
+  if (agreed.length > 0) {
+    concedeAnsLines.push(
+      '',
+      'ANSWERS TO A CONCEDE',
+      ...agreed.map(ca => `- LINK ${ca.id}: ${ca.answer}${ca.not_entered_no_layers ? ` [${ca.not_entered_reason}]` : ''} -- ${fmtLayers(ca.layers)}`),
+    );
+  }
+  const statementAnswerLines =
+    decisionStatementsEnabled() && (ledger.statement_answers || []).length > 0
+      ? [
+          '',
+          "THE ANSWERS TO THE JUDGE'S OWN STATEMENT",
+          ...ledger.statement_answers!.map(
+            sa => `- ${sa.side} ${sa.point} (${sa.id}): ${sa.grade}${sa.not_entered_no_layers ? ` [${sa.not_entered_reason}]` : ''} -- ${fmtLayers(sa.layers)}`,
+          ),
         ]
       : [];
 
@@ -4790,6 +4839,8 @@ export function renderLedgerMarkdown(
     'COLLISIONS',
     ...(colLines.length ? colLines : ['- none']),
     ...concedeAnsLines,
+    ...statementAnswerLines,
+    ...resultStatementLines(ledger),
     ...layersSendBackLines,
     ...tempLayerStmtLines,
     ...phase2OversightAnsLines,
@@ -4798,6 +4849,34 @@ export function renderLedgerMarkdown(
     detailLine,
     auditLine,
   ].join('\n');
+}
+
+const resultStatementFields = (src: VerdictLedger): Pick<VerdictLedger, 'result_statement' | 'result_statement_older'> => ({
+  ...(src.result_statement ? { result_statement: src.result_statement } : {}),
+  ...(src.result_statement_older ? { result_statement_older: true } : {}),
+});
+
+/** The sheet after a reply that may have changed grades: `given` is taken where one did change, and else the first one stands. */
+export function withResultStatementAfter(before: VerdictLedger, after: VerdictLedger, given: string | undefined): VerdictLedger {
+  if (!decisionStatementsEnabled()) return after;
+  const grades = (l: VerdictLedger): string =>
+    JSON.stringify([(l.links || []).map(x => [x.id, x.status]), (l.answer_checks || []).map(x => [x.id, x.grade]), (l.collisions || []).map(x => [x.id, x.grade])]);
+  if (grades(before) === grades(after)) return after;
+  const { result_statement_older: _older, ...rest } = after;
+  if (given) return { ...rest, result_statement: given };
+  return after.result_statement ? { ...rest, result_statement_older: true } : after;
+}
+
+/** The result in the judge's own words, or that it was not given. The labels are the code's. */
+export function resultStatementLines(ledger: VerdictLedger): string[] {
+  if (ledger.result_statement) {
+    return [
+      '',
+      ledger.result_statement_older ? "THE JUDGE'S STATEMENT OF THE RESULT (given before a grade was changed, and not given again)" : "THE JUDGE'S STATEMENT OF THE RESULT",
+      ledger.result_statement,
+    ];
+  }
+  return decisionStatementsEnabled() ? ['', "THE JUDGE'S STATEMENT OF THE RESULT: NOT GIVEN"] : [];
 }
 
 /**
@@ -5079,7 +5158,7 @@ export function extractWholeLedgerReconFallback(
       }
     } else if (d.kind === 'answer_check') {
       const a = parsed.answer_checks.find(x => x.id.toUpperCase() === idUpper);
-      if (a && a.grade !== d.judge_grade && hasFourValidLayers(a.layers)) {
+      if (a && a.grade !== d.judge_grade && decisionIsGrounded('answer_check', a.grade, a.layers)) {
         out.push({
           item_id: d.item_id,
           action: 'ACCEPT',
@@ -5088,6 +5167,7 @@ export function extractWholeLedgerReconFallback(
           ...(a.rows_answered ? { rows_answered: a.rows_answered } : {}),
           ...(a.missed_half ? { missed_half: a.missed_half } : {}),
           layers: a.layers,
+          ...(needsNoLayers('answer_check', a.grade) ? { reason: a.layers?.statement } : {}),
         });
       }
     } else if (d.kind === 'collision') {
@@ -5156,10 +5236,12 @@ export function resolveValidatedReconAcceptGrade(
   refItem: EnforcerReferenceItem | undefined,
 ): string | null {
   if (reply?.own_grade) {
-    return hasFourValidLayers(reply.layers) ? normalizeWaveBjGradeByKind(reply.own_grade, reply.new_grade) : null;
+    return decisionIsGrounded(reply.own_grade, reply.new_grade, reply.layers, reply.reason)
+      ? normalizeWaveBjGradeByKind(reply.own_grade, reply.new_grade)
+      : null;
   }
   if (!reply || reply.action !== 'ACCEPT' || !refItem) return null;
-  if (!hasFourValidLayers(reply.layers)) return null;
+  if (!decisionIsGrounded(refItem.kind, reply.new_grade || refItem.grade, reply.layers, reply.reason)) return null;
   const refGrade = normalizeWaveBjGradeByKind(refItem.kind, refItem.grade);
   const targetGrade = normalizeWaveBjGradeByKind(refItem.kind, reply.new_grade || refItem.grade);
   if (!refGrade || !targetGrade || targetGrade !== refGrade) return null;
@@ -5219,6 +5301,7 @@ export function applyReconsiderationAndOversight(
     ...(Array.isArray(src.concede_answers)
       ? { concede_answers: src.concede_answers.map(ca => ({ ...ca, ...(ca.layers ? { layers: { ...ca.layers } } : {}) })) }
       : {}),
+    ...resultStatementFields(src),
     links: src.links.map(x => ({ ...x })),
     answer_checks: src.answer_checks.map(x => ({
       ...x,
@@ -5329,7 +5412,7 @@ export function applyReconsiderationAndOversight(
       const a = candidate.answer_checks.find(x => x.id.toUpperCase() === idKey);
       if (a && (targetGrade !== a.grade || r.own_grade)) {
         a.grade = targetGrade as AnswerGrade;
-        a.layers = r.layers;
+        a.layers = withStatementOf(r.layers, { statement: r.reason });
         if (r.quoted_answer && r.quoted_answer.trim()) {
           a.quoted_answer = r.quoted_answer.trim();
         }
@@ -5404,15 +5487,18 @@ export function applyReconsiderationAndOversight(
     if (!refItem) continue;
 
     // Layerless / malformed reply is refused and prior grade stands
-    if (!hasFourValidLayers(r.layers)) {
+    const held = r.action === 'HOLD' ? next.answer_checks.find(x => x.id.toUpperCase() === idKey)?.grade : undefined;
+    if (!decisionIsGrounded(refItem.kind, held ?? (r.new_grade || refItem.grade), r.layers, r.reason)) {
       refused++;
       refusedReasons.push(`${idKey}:MISSING_4L`);
       if (r.own_grade) {
-        const { reason } = inspectSingleDecisionLayers(idKey, r.own_grade, r.layers, {
-          roundVerseKeys: null,
-          checklistVerseKeys: null,
-          consequenceEnabled: judgesLeftOutLayersConsequenceEnabled(),
-        });
+        const { reason } = needsNoLayers(r.own_grade, r.new_grade)
+          ? { reason: 'missing `statement`' }
+          : inspectSingleDecisionLayers(idKey, r.own_grade, r.layers, {
+              roundVerseKeys: null,
+              checklistVerseKeys: null,
+              consequenceEnabled: judgesLeftOutLayersConsequenceEnabled(),
+            });
         refusedOwn.push({ item_id: idKey, code: 'MISSING_FOUR_PARTS', reason });
       }
       continue;
@@ -5526,6 +5612,7 @@ export function applyReconsiderationAndOversight(
   }
   const enforceHandled = new Set<string>();
 
+  markQuotesNotFound(next.answer_checks, validationCtx?.rounds);
   for (const ov of oversight || []) {
     if (ov.seat !== seat) continue;
     const idKey = String(ov.item_id || '').trim().toUpperCase();
@@ -5643,7 +5730,7 @@ export function applyReconsiderationAndOversight(
       continue;
     }
     const ans = next.answer_checks.find(x => x.id.toUpperCase() === idKey);
-    if (ans && (ans.grade === 'MISSES' || ans.grade === 'UNANSWERED')) {
+    if (ans && (ans.grade === 'MISSES' || ans.grade === 'UNANSWERED' || (findingsToJudgeOnly && ans.quote_not_found && statementText(ov.reason)))) {
       if (findingsToJudgeOnly) {
         pendingOversightFindings.push({
           seat,
@@ -5656,7 +5743,7 @@ export function applyReconsiderationAndOversight(
         });
       } else {
         ans.grade = 'MEETS';
-        ans.layers = ov.layers;
+        ans.layers = withStatementOf(ov.layers, { statement: ov.reason });
         delete ans.rows_answered;
         delete ans.missed_half;
         delete ans.weigh_first_lacks;
@@ -5665,6 +5752,7 @@ export function applyReconsiderationAndOversight(
     }
   }
 
+  markQuotesNotFound(next.answer_checks, validationCtx?.rounds);
   return {
     ledger: next,
     applied,
@@ -5721,6 +5809,7 @@ export function applyJudgeOversightAnswers(
     ...(Array.isArray(src.concede_answers)
       ? { concede_answers: src.concede_answers.map(ca => ({ ...ca, ...(ca.layers ? { layers: { ...ca.layers } } : {}) })) }
       : {}),
+    ...resultStatementFields(src),
     links: src.links.map(x => ({ ...x })),
     answer_checks: src.answer_checks.map(x => ({
       ...x,
@@ -5764,7 +5853,11 @@ export function applyJudgeOversightAnswers(
       unansweredFindings.push(finding);
       continue;
     }
-    if (!hasFourValidLayers(ans.layers || undefined)) {
+    if (!decisionIsGrounded(finding.kind, ans.answer === 'KEPT' ? finding.current_grade : ans.grade, ans.layers, ans.words)) {
+      if (needsNoLayers(finding.kind, ans.answer === 'KEPT' ? finding.current_grade : ans.grade)) {
+        formInvalid.push({ item_id: finding.item_id, kind: 'LEFT_OUT', code: 'NO WORDS', reason: `${finding.item_id} MEETS must give \`words\`: one sentence that quotes the words of the answer which meet the press.` });
+        continue;
+      }
       const conseqLinksMsg = judgesLeftOutLayersConsequenceEnabled()
         ? ' and `links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision'
         : '';
@@ -5849,7 +5942,9 @@ export function applyJudgeOversightAnswers(
         const a = cand.answer_checks.find(x => x.id.toUpperCase() === item.idKey);
         if (a) {
           a.grade = item.normGrade as AnswerGrade;
-          if (item.ans.layers) a.layers = item.ans.layers;
+          if (item.ans.layers || needsNoLayers('answer_check', item.normGrade)) {
+            a.layers = withStatementOf(item.ans.layers ?? undefined, { statement: item.ans.words });
+          }
           if (item.ans.quoted_answer) a.quoted_answer = item.ans.quoted_answer;
           if (item.normGrade === 'MISSES') {
             if (item.ans.rows_answered && item.ans.rows_answered.length > 0) {
@@ -5895,6 +5990,7 @@ export function applyJudgeOversightAnswers(
         }
       }
     }
+    markQuotesNotFound(cand.answer_checks, validationCtx?.rounds);
     return cand;
   };
 
@@ -6245,7 +6341,7 @@ export function findTempLayerStatementTargets(
   for (const ac of ledger.answer_checks || []) {
     if (ac.grade !== 'MEETS') continue;
     if (!textMentionsTargetVerse(ac.verse, targetKeys)) continue;
-    if (hasValidLayers(ac.layers)) continue;
+    if (hasValidLayers(ac.layers) || needsNoLayers('answer_check', ac.grade)) continue;
     targets.push({
       id: ac.id,
       kind: 'answer_check',
@@ -6585,6 +6681,7 @@ export function applyTempLayerStatementReply(params: {
     ...(src.dashboard_acknowledgment ? { dashboard_acknowledgment: [...src.dashboard_acknowledgment] } : {}),
     ...(src.concede_answers ? { concede_answers: src.concede_answers.map(ca => ({ ...ca })) } : {}),
     ...(src.statement_answers ? { statement_answers: src.statement_answers.map(sa => ({ ...sa })) } : {}),
+    ...resultStatementFields(src),
   });
 
   let workingLedger = cloneLedger(params.ledger);
@@ -7501,6 +7598,7 @@ function readSheetReplyArrays(raw: string): {
   arrays: Record<'links' | 'answer_checks' | 'collisions', unknown[]>;
   answers: Record<'concede_answers' | 'statement_answers', unknown[]>;
   changed: Record<string, unknown> | null;
+  result_statement?: string;
   note: string | null;
 } {
   const arrays: Record<'links' | 'answer_checks' | 'collisions', unknown[]> = {
@@ -7521,10 +7619,13 @@ function readSheetReplyArrays(raw: string): {
   const isKey = (k: string): k is 'links' | 'answer_checks' | 'collisions' =>
     k === 'links' || k === 'answer_checks' || k === 'collisions';
   const notes: string[] = [];
+  let result: string | undefined;
   const noteOf = (key: string, v: unknown) => {
-    if (typeof v === 'string' && v.trim()) notes.push(`${key}: ${v.trim()}`);
+    const text = key === 'result_statement' ? resultStatementOf({ result_statement: v }) : undefined;
+    if (text) result = text;
+    else if (typeof v === 'string' && v.trim()) notes.push(`${key}: ${v.trim()}`);
   };
-  const finish = () => ({ arrays, answers, changed, note: notes.length > 0 ? notes.join(' | ').slice(0, 500) : null });
+  const finish = () => ({ arrays, answers, changed, ...(result ? { result_statement: result } : {}), note: notes.length > 0 ? notes.join(' | ').slice(0, 500) : null });
 
   const obj = parseLooseJsonObject(raw);
   if (obj) {
@@ -7571,7 +7672,17 @@ function readSheetReplyArrays(raw: string): {
     } else if (text[i] === '"' || text[i] === '{' || text[i] === '[') {
       const valueEnd = endOfJsonValue(text, i);
       if (valueEnd < 0) break;
-      if (text[i] === '"') noteOf(key, text.slice(i + 1, valueEnd));
+      if (text[i] === '"') {
+        let given = text.slice(i + 1, valueEnd);
+        if (key === 'result_statement') {
+          try {
+            given = String(JSON.parse(text.slice(i, valueEnd + 1)));
+          } catch {
+            // kept as it stands in the reply
+          }
+        }
+        noteOf(key, given);
+      }
       else if (key === 'changed') {
         try {
           takeChanged(JSON.parse(text.slice(i, valueEnd + 1)));
@@ -7608,7 +7719,7 @@ export function applyUnfinishedSheetReply(params: {
 }): UnfinishedSheetReplyResult {
   const { checklist, asked, rawReply } = params;
   const base = dropConflictingDuplicateGrades(params.ledger);
-  const { arrays, note } = readSheetReplyArrays(rawReply);
+  const { arrays, note, result_statement } = readSheetReplyArrays(rawReply);
   const askedIds = (kind: UnfinishedSheetItemKind) =>
     new Map(asked.filter(a => a.kind === kind).map(a => [a.id, a] as const));
   const askedLinks = askedIds('link');
@@ -7656,6 +7767,7 @@ export function applyUnfinishedSheetReply(params: {
   };
   const merged: VerdictLedger = {
     ...base,
+    ...(result_statement ? { result_statement } : {}),
     links: put(base.links || [], taken?.links, x => x.status),
     answer_checks: put(base.answer_checks || [], taken?.answer_checks, x => x.grade),
     collisions: put(base.collisions || [], taken?.collisions, x => x.grade),
@@ -7665,7 +7777,7 @@ export function applyUnfinishedSheetReply(params: {
   const filled = asked.filter(a => !stillKeys.has(`${a.kind}|${a.id}`));
   const filledIds = new Set(filled.map(f => f.id));
   const parse_defects = (base.parse_defects || []).filter(d => !filledIds.has(sheetItemId(d.item_id)));
-  const { parse_defects: _prior, ...rest } = merged;
+  const { parse_defects: _prior, ...rest } = withResultStatementAfter(base, merged, result_statement);
   return {
     ledger: { ...rest, ...(parse_defects.length > 0 ? { parse_defects } : {}) },
     filled,
@@ -7685,6 +7797,7 @@ export interface SheetReplyItems {
   concede_answers: unknown[];
   statement_answers: unknown[];
   changed: Record<string, unknown> | null;
+  result_statement?: string;
   note: string | null;
 }
 
@@ -7726,7 +7839,7 @@ export function readSheetReplyItems(
   asked: UnfinishedSheetItem[],
   checklist: CanonicalChecklist,
 ): SheetReplyItems {
-  const { arrays, answers, changed, note } = readSheetReplyArrays(rawReply);
+  const { arrays, answers, changed, result_statement, note } = readSheetReplyArrays(rawReply);
   const isEntry = (x: unknown): x is SheetRawEntry => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
   const entries: Record<string, SheetRawEntry> = {};
   const missing: UnfinishedSheetItem[] = [];
@@ -7749,7 +7862,7 @@ export function readSheetReplyItems(
         .filter(id => id && !askedIds.has(id)),
     ),
   ];
-  return { entries, missing, not_asked_ids, ...answers, changed, note };
+  return { entries, missing, not_asked_ids, ...answers, changed, ...(result_statement ? { result_statement } : {}), note };
 }
 
 export function resolveJudgesLayersRuleConfig(
@@ -7777,9 +7890,11 @@ export type JudgeLayersDefectCode =
   | 'MISSING_LINKS'
   | 'KJV_MISMATCH'
   | 'KJV_EXCERPT_PARTIAL'
-  | 'VERSE_NOT_IN_ROUNDS';
+  | 'VERSE_NOT_IN_ROUNDS'
+  | 'MISSING_STATEMENT'
+  | 'QUOTE_NOT_FOUND';
 
-export type JudgeLayersDecisionKind = 'link' | 'answer_check' | 'collision' | 'concede_answer' | 'report_answer';
+export type JudgeLayersDecisionKind = 'link' | 'answer_check' | 'collision' | 'concede_answer' | 'statement_answer' | 'report_answer';
 
 export interface JudgeLayersMissingItem {
   id: string;
@@ -7986,6 +8101,34 @@ function withoutParts(layers: FourLayers, parts: string[]): FourLayers {
   return { ...layers, links, ...(parts.includes('l4') ? { l4: undefined } : {}) };
 }
 
+/** The faults of one decision of a judge's sheet: those of its layers, and a statement that is not given. */
+function inspectDecision(
+  id: string,
+  kind: JudgeLayersDecisionKind,
+  given: FourLayers | undefined,
+  opts: Parameters<typeof inspectSingleDecisionLayers>[3],
+  reason?: string,
+): { codes: JudgeLayersDefectCode[]; reason: string } {
+  const res =
+    kind === 'statement_answer' ? { codes: [], reason: '' } : inspectSingleDecisionLayers(id, kind, given, opts);
+  const missing =
+    decisionStatementsEnabled() && !statementText(given?.statement) && !(kind === 'link' && statementText(reason));
+  if (!missing) return res;
+  return {
+    codes: [...res.codes, 'MISSING_STATEMENT'],
+    reason: [res.reason, 'missing `statement`'].filter(Boolean).join('; '),
+  };
+}
+
+/** A check graded MEETS: its sentence, and the words that the sentence quotes. */
+function inspectMeetsCheck(ac: LedgerAnswerCheck, rounds: Record<string, string | null | undefined> | null | undefined): ReturnType<typeof inspectDecision> {
+  const said = statementText(ac.layers?.statement);
+  if (!said) return { codes: ['MISSING_STATEMENT'], reason: 'missing `statement`' };
+  return quoteStandsInRounds(said, ac.side, rounds)
+    ? { codes: [], reason: '' }
+    : { codes: ['QUOTE_NOT_FOUND'], reason: `\`statement\` quotes no words that stand in the rounds of the ${ac.side}` };
+}
+
 function inspectSingleDecisionLayers(
   id: string,
   kind: JudgeLayersDecisionKind,
@@ -8000,7 +8143,7 @@ function inspectSingleDecisionLayers(
 ): { codes: JudgeLayersDefectCode[]; reason: string } {
   const oneWord = given && typeof given === 'object' ? oneWordParts(given) : [];
   const layers = oneWord.length > 0 ? withoutParts(given!, oneWord) : given;
-  if (!layers || typeof layers !== 'object') {
+  if (!layers || typeof layers !== 'object' || Object.keys(layers).every(k => k === 'statement')) {
     return { codes: ['MISSING_LAYERS'], reason: 'missing `layers` (l1, l2, l3, links, l4)' };
   }
   const codes: JudgeLayersDefectCode[] = [];
@@ -8206,13 +8349,13 @@ export function findJudgeDecisionsMissingLayers(
   // `KJV_EXCERPT_PARTIAL` alone stays auto-completed by code without a send-back.
   const hasActionableCodes = (codes: JudgeLayersMissingItem['codes']): boolean =>
     consequenceEnabled
-      ? codes.some(c => BLOCKING_JUDGE_LAYER_DEFECT_CODES.has(c) || c === 'L4_TOO_LONG')
+      ? codes.some(c => BLOCKING_JUDGE_LAYER_DEFECT_CODES.has(c) || c === 'L4_TOO_LONG' || c === 'QUOTE_NOT_FOUND')
       : codes.length > 0;
 
   for (const l of ledger.links || []) {
     const idUp = String(l.id || '').trim().toUpperCase();
     if (!idUp || (targetFilter && !targetFilter.has(idUp))) continue;
-    const res = inspectSingleDecisionLayers(l.id, 'link', l.layers, checkCtx);
+    const res = inspectDecision(l.id, 'link', l.layers, checkCtx, l.reason);
     if (hasActionableCodes(res.codes)) {
       missing.push({
         id: l.id,
@@ -8228,7 +8371,9 @@ export function findJudgeDecisionsMissingLayers(
   for (const ac of ledger.answer_checks || []) {
     const idUp = String(ac.id || '').trim().toUpperCase();
     if (!idUp || (targetFilter && !targetFilter.has(idUp))) continue;
-    const res = inspectSingleDecisionLayers(ac.id, 'answer_check', ac.layers, checkCtx);
+    const res = needsNoLayers('answer_check', ac.grade)
+      ? inspectMeetsCheck(ac, opts?.rounds)
+      : inspectDecision(ac.id, 'answer_check', ac.layers, checkCtx);
     if (hasActionableCodes(res.codes)) {
       missing.push({
         id: ac.id,
@@ -8259,6 +8404,16 @@ export function findJudgeDecisionsMissingLayers(
     }
   }
 
+  if (decisionStatementsEnabled()) {
+    // The layers of these answers are asked for with the sheet itself; here only a statement that is not given.
+    for (const sa of ledger.statement_answers || []) {
+      const id = statementAnswerId(sa);
+      if (targetFilter && !targetFilter.has(id)) continue;
+      const res = inspectDecision(id, 'statement_answer', sa.layers, checkCtx);
+      if (res.codes.length > 0) missing.push({ id, kind: 'statement_answer', side: sa.side, grade: sa.grade, ...res });
+    }
+  }
+
   if (includeConcedeAnswers) {
     for (const ca of ledger.concede_answers || []) {
       const rawId = String(ca.id || '').trim().toUpperCase();
@@ -8266,7 +8421,7 @@ export function findJudgeDecisionsMissingLayers(
       const sendBackId = `CONCEDE ${rawId}`;
       if (targetFilter && !targetFilter.has(sendBackId)) continue;
       const side: LedgerSide = /^C/i.test(rawId) ? 'CHALLENGER' : 'DEFENDER';
-      const res = inspectSingleDecisionLayers(sendBackId, 'concede_answer', ca.layers, checkCtx);
+      const res = inspectDecision(sendBackId, 'concede_answer', ca.layers, checkCtx);
       if (hasActionableCodes(res.codes)) {
         missing.push({
           id: sendBackId,
@@ -8282,6 +8437,8 @@ export function findJudgeDecisionsMissingLayers(
 
   return missing;
 }
+
+const statementAnswerId = (sa: { side: string; point: string }): string => `${sa.side}_${sa.point}`.trim().toUpperCase();
 
 /**
  * Parses a judge's per-ID layers send-back reply, extracting ONLY `layers` keyed by uppercased ID.
@@ -8314,6 +8471,7 @@ export function parseJudgeLayersSendBackReply(raw: string | null | undefined): M
       if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) continue;
       const it = rawItem as Record<string, unknown>;
       let idUp = String(it.id || '').trim().toUpperCase().replace(/\s+/g, ' ');
+      if (it.side && it.point) idUp = statementAnswerId({ side: String(it.side), point: String(it.point) });
       if (!idUp) continue;
       if (prefixConcede && !idUp.startsWith('CONCEDE ')) {
         idUp = `CONCEDE ${idUp}`;
@@ -8328,7 +8486,8 @@ export function parseJudgeLayersSendBackReply(raw: string | null | undefined): M
           ? { links: it.links }
           : {}),
       });
-      if (parsedLayers) out.set(idUp, parsedLayers);
+      const withWords = withStatementOf(parsedLayers, it);
+      if (withWords) out.set(idUp, withWords);
     }
   };
 
@@ -8337,6 +8496,7 @@ export function parseJudgeLayersSendBackReply(raw: string | null | undefined): M
   collectArray(obj.answer_checks, false);
   collectArray(obj.collisions, false);
   collectArray(obj.concede_answers, true);
+  collectArray(obj.statement_answers, false);
   return out;
 }
 
@@ -8372,6 +8532,7 @@ export function applyJudgeLayersSendBackReply(params: {
     ...(incoming.l3 !== undefined ? { l3: incoming.l3 } : {}),
     ...(incoming.links !== undefined ? { links: incoming.links } : {}),
     ...(incoming.l4 !== undefined ? { l4: incoming.l4 } : {}),
+    ...(incoming.statement !== undefined ? { statement: incoming.statement } : {}),
   });
 
   for (const l of working.links || []) {
@@ -8398,6 +8559,12 @@ export function applyJudgeLayersSendBackReply(params: {
     const inc = returned.get(sendBackId);
     if (inc) ca.layers = mergeEntryLayers(ca.layers, inc);
   }
+  for (const sa of working.statement_answers || []) {
+    const inc = targetIdSet.has(statementAnswerId(sa)) ? returned.get(statementAnswerId(sa)) : undefined;
+    if (inc?.statement) sa.layers = { ...sa.layers, statement: inc.statement };
+  }
+  const resultGiven = params.error ? undefined : resultStatementOf(parseLooseJsonObject(params.rawReply));
+  if (resultGiven && !working.result_statement) working.result_statement = resultGiven;
 
   const remaining = findJudgeDecisionsMissingLayers(working, {
     rounds: params.rounds,
@@ -8450,6 +8617,7 @@ export const BLOCKING_JUDGE_LAYER_DEFECT_CODES = new Set<JudgeLayersDefectCode>(
   'MISSING_LINKS',
   'VERSE_NOT_IN_ROUNDS',
   'KJV_MISMATCH',
+  'MISSING_STATEMENT',
 ]);
 
 /**
@@ -8532,11 +8700,12 @@ export function applyJudgesLeftOutLayersConsequence(params: {
     delete col.not_entered_no_layers;
     delete col.not_entered_reason;
   }
-  for (const ca of working.concede_answers || []) {
+  for (const ca of [...(working.concede_answers || []), ...(working.statement_answers || [])]) {
     delete ca.not_entered_no_layers;
     delete ca.not_entered_reason;
   }
 
+  markQuotesNotFound(working.answer_checks, params.rounds);
   const allDefects = findJudgeDecisionsMissingLayers(working, {
     rounds: params.rounds,
     checklist: params.checklist,
@@ -8551,14 +8720,17 @@ export function applyJudgesLeftOutLayersConsequence(params: {
     blockingByKey.set(`${m.kind}:${m.id.trim().toUpperCase()}`, m);
   }
 
+  const noStatementOnly = (m: JudgeLayersMissingItem): boolean => m.codes.length === 1 && m.codes[0] === 'MISSING_STATEMENT';
+  const notEntered = (key: string): string =>
+    noStatementOnly(blockingByKey.get(key)!) ? 'NOT ENTERED: NO STATEMENT' : 'NOT ENTERED: NO LAYERS';
   working.links = (working.links || []).map(l =>
     blockingByKey.has(`link:${l.id.trim().toUpperCase()}`)
-      ? { ...l, not_entered_no_layers: true, not_entered_reason: 'NOT ENTERED: NO LAYERS' }
+      ? { ...l, not_entered_no_layers: true, not_entered_reason: notEntered(`link:${l.id.trim().toUpperCase()}`) }
       : l,
   );
   working.answer_checks = (working.answer_checks || []).map(ac =>
     blockingByKey.has(`answer_check:${ac.id.trim().toUpperCase()}`)
-      ? { ...ac, not_entered_no_layers: true, not_entered_reason: 'NOT ENTERED: NO LAYERS' }
+      ? { ...ac, not_entered_no_layers: true, not_entered_reason: notEntered(`answer_check:${ac.id.trim().toUpperCase()}`) }
       : ac,
   );
   working.collisions = (working.collisions || []).map(col =>
@@ -8570,8 +8742,15 @@ export function applyJudgesLeftOutLayersConsequence(params: {
     working.concede_answers = working.concede_answers.map(ca => {
       const key = `concede_answer:CONCEDE ${String(ca.id || '').trim().toUpperCase()}`;
       return blockingByKey.has(key)
-        ? { ...ca, not_entered_no_layers: true, not_entered_reason: 'NOT ENTERED: NO LAYERS' }
+        ? { ...ca, not_entered_no_layers: true, not_entered_reason: notEntered(key) }
         : ca;
+    });
+  }
+
+  if (Array.isArray(working.statement_answers)) {
+    working.statement_answers = working.statement_answers.map(sa => {
+      const key = `statement_answer:${statementAnswerId(sa)}`;
+      return blockingByKey.has(key) ? { ...sa, not_entered_no_layers: true, not_entered_reason: notEntered(key) } : sa;
     });
   }
 
@@ -8601,6 +8780,8 @@ export function applyJudgesLeftOutLayersConsequence(params: {
     if (chalNotEnteredIds.length > 0) sideParts.push(`CHALLENGER: ${chalNotEnteredIds.join(', ')}`);
     if (otherNotEnteredIds.length > 0) sideParts.push(`OTHER: ${otherNotEnteredIds.join(', ')}`);
     notCountedLine = `NOT COUNTED: ${blocking.length} RULINGS WITHOUT LAYERS: ${sideParts.join(' | ')}`;
+    const onlyStatement = blocking.filter(noStatementOnly).map(m => m.id);
+    if (onlyStatement.length > 0) notCountedLine += ` (the layers are given and the statement is not: ${onlyStatement.join(', ')})`;
   }
 
   // The answers of the sheet as it now stands: an OVERRIDE that was just marked not entered lifts nothing.
@@ -8634,6 +8815,9 @@ function resolveFinalGradeForLayersViolation(
   } else if (v.kind === 'collision') {
     const hit = (finalLedger.collisions || []).find(c => String(c.id || '').trim().toUpperCase() === idUp);
     if (hit?.grade) return hit.grade;
+  } else if (v.kind === 'statement_answer') {
+    const hit = (finalLedger.statement_answers || []).find(sa => statementAnswerId(sa) === idUp);
+    if (hit?.grade) return hit.grade;
   } else if (v.kind === 'concede_answer') {
     const bare = idUp.replace(/^CONCEDE\s+/i, '');
     const hit = (finalLedger.concede_answers || []).find(ca => String(ca.id || '').trim().toUpperCase() === bare);
@@ -8648,7 +8832,7 @@ export function countNotEnteredNoLayers(ledger: VerdictLedger | null | undefined
   for (const l of ledger.links || []) if (l.not_entered_no_layers === true) n++;
   for (const ac of ledger.answer_checks || []) if (ac.not_entered_no_layers === true) n++;
   for (const c of ledger.collisions || []) if (c.not_entered_no_layers === true) n++;
-  for (const ca of ledger.concede_answers || []) if (ca.not_entered_no_layers === true) n++;
+  for (const ca of [...(ledger.concede_answers || []), ...(ledger.statement_answers || [])]) if (ca.not_entered_no_layers === true) n++;
   return n;
 }
 

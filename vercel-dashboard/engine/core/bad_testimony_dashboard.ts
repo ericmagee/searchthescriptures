@@ -1,3 +1,6 @@
+import { answerRefused, answerRefusedLine, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
+import type { AnswerRefused } from './entry_reply.ts';
+import { decisionStatementsEnabled, READER_STATEMENT_RULE, STATEMENT_FORM, withStatementOf } from './decision_statements.ts';
 import { parseDeclaredLinks } from './round_audit.ts';
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
 import { JUDGE_ENFORCER_OPERATOR_MANTRA } from '../prompts/intake_prompts.ts';
@@ -146,14 +149,15 @@ export const ORDER7_LINKS_RULE_LINE =
 
 export function getEffectiveOrder7SortSystemPrompt(enforced: boolean): string {
   if (!enforced) return ORDER7_V2_SORT_SYSTEM_PROMPT;
+  const statementsOn = decisionStatementsEnabled();
   return ORDER7_V2_SORT_SYSTEM_PROMPT
     .replace(
       'L4 field length MAX is 130 char.',
-      `${ORDER7_LINKS_RULE_LINE} Where no row is laid and fewer than two lower layers are shown, \`l4\` reads NOT LAID and \`note\` holds the reason, with no links. ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char.`,
+      `${ORDER7_LINKS_RULE_LINE} Where no row is laid and fewer than two lower layers are shown, \`l4\` reads NOT LAID and \`note\` holds the reason, with no links. ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char.${statementsOn ? ` ${READER_STATEMENT_RULE}` : ''}`,
     )
     .replace(
       '"l3":"...","l4":"<why, resting on at least two of the lower layers shown, or on the words of the fact where no row is laid>"}}]}',
-      '"l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"<why, resting on at least two of the lower layers shown, or NOT LAID where no row is laid and fewer than two lower layers are shown>"},"note":"<where no row is laid and fewer than two lower layers are shown, the reason; otherwise NONE>"}]}',
+      '"l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"<why, resting on at least two of the lower layers shown, or NOT LAID where no row is laid and fewer than two lower layers are shown>"},' + (statementsOn ? `${STATEMENT_FORM},` : '') + '"note":"<where no row is laid and fewer than two lower layers are shown, the reason; otherwise NONE>"}]}',
     );
 }
 
@@ -333,6 +337,9 @@ export const CIRCULAR_STEP_D5_CLASS1_RULE =
   'A reading of what a quoted verse means, what a word carries in context, or the order of events stated in a passage is a reading of the rows, not a further fact; it is tested by its footing. A fact about a person that no row laid names, offered as the meaning of a verse, is still a further fact and takes the test. That side\'s answer, and the act by which it is true, are not a further fact.\n' +
   'Not circular: a step that rests on another link of its side, where what it borrows is not that side\'s answer and that link shows its own two lower layers; a ground that the other side has granted in its own words; an inference about what a person knew, held or wished; the keystone, for being drawn from its own side\'s links. That last one is for the keystone alone and clears no other line. Two links that each rest on the other are circular.\n' +
   'A CLASS 1 entry gives `disputed_ground_used`, with its round tag: the words, copied, that the side gives as the reason for the step. They stand in the same block as the step, or in a link that block names. They may be a clause of the charged line, never the whole line. They need not say that side\'s answer in so many words; part (2) of the TEST shows that they carry it. Where the side gives no reason in words, there is no CLASS 1 entry.';
+
+/** The same rule without its last paragraph, which orders a field that the reader of an answer does not have (Walls 19222 E, 19223 C). */
+export const CIRCULAR_STEP_D5_ANSWER_RULE = CIRCULAR_STEP_D5_CLASS1_RULE.slice(0, CIRCULAR_STEP_D5_CLASS1_RULE.lastIndexOf('\n'));
 
 /** Verbatim `97926f155` s3 P2 check (d). */
 export const CIRCULAR_STEP_D5_P2_CHECK_D =
@@ -1093,6 +1100,8 @@ export interface Order7FourLayers {
   l3: string;
   links?: Record<string, string> | string;
   l4: string;
+  /** How the layers lead to the sort (`decision_statements.ts`). */
+  statement?: string;
 }
 
 export type Order7SortVerdict = 'LINE' | 'STATED' | 'OTHER';
@@ -1777,7 +1786,11 @@ export function resolveBadTestimonyPrompts(
     : basePrompts;
   const linkQuestionPrompts: BadTestimonyDashboardPrompts = class2LinkQuestionEnabled()
     ? { ...circularPrompts, responseP5Prompt: getEffectiveResponseP5Prompt(circularPrompts.responseP5Prompt) }
-    : circularPrompts;
+    : { ...circularPrompts };
+  // The reader of an answer has the rule of the readers who enter, once: with the three checks it already holds it.
+  if (circularStepDraft5Enabled() && !circularChecksEnabled()) {
+    linkQuestionPrompts.responseP5Prompt = String(linkQuestionPrompts.responseP5Prompt || '').replace('\nNONE: none of these.', at => `\n${CIRCULAR_STEP_D5_ANSWER_RULE}${at}`);
+  }
   // The three checks stand in the rule of CIRCULAR_STEP_DRAFT5; without that rule there is no place for them.
   const effectivePrompts: BadTestimonyDashboardPrompts = circularStepDraft5Enabled()
     ? {
@@ -5287,6 +5300,7 @@ export function formatDashboardPartABlock(
         }
         const ly = formatEntryLayersFromCard(e.card, kjvMap, lexiconMap);
         lines.push(`[L1] ${ly.l1} [L2] ${ly.l2} [L3] ${ly.l3} [L4] ${ly.l4}`);
+        if (e.status === 'OPEN' && e.answer_refused) lines.push(answerRefusedLine(e.answer_refused));
         if (e.quote_set_by_code_note) {
           lines.push(e.quote_set_by_code_note);
         }
@@ -6479,6 +6493,12 @@ export function renderBadTestimonyDashboardTranscriptSection(
           `  - **Response (${e.response_round || 'prior'}):** "${e.response_quote}"`,
         );
       }
+      if (e.status === 'OPEN' && e.answer_refused) {
+        lines.push(`  - ${answerRefusedLine(e.answer_refused)}`);
+        for (const [who, r] of [['Dashboard admin', e.answer_refused.admin], ['Backup', e.answer_refused.backup]] as const) {
+          if (r.layers) lines.push(`  - **${who}, layers:** ${formatReaderFourLayersOneLine(r.layers as FourLayers)}`);
+        }
+      }
     }
     const heldCount = Array.isArray(state.held_layer_decisions) ? state.held_layer_decisions.length : 0;
     if (heldCount > 0) {
@@ -6669,7 +6689,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
       for (const ca of answers || []) {
         const quotedLines = Array.isArray(ca.lines) && ca.lines.length > 0 ? ` | lines: ${ca.lines.join(' ; ')}` : '';
         const ly = ca.layers
-          ? ` | [L1] ${ca.layers.l1 || missingLayerMark()} | [L2] ${ca.layers.l2 || missingLayerMark()} | [L3] ${ca.layers.l3 || missingLayerMark()} | [L4] ${ca.layers.l4 || missingLayerMark()}`
+          ? ` | [L1] ${ca.layers.l1 || missingLayerMark()} | [L2] ${ca.layers.l2 || missingLayerMark()} | [L3] ${ca.layers.l3 || missingLayerMark()} | [L4] ${ca.layers.l4 || missingLayerMark()}${ca.layers.statement ? ` | STATEMENT: ${ca.layers.statement}` : ''}`
           : '';
         const came = formatOverrideOutcome(ca);
         outLines.push(`- LINK ${ca.id}: ${ca.answer}${came ? ` | ${came}` : ''}${quotedLines}${ly}`);
@@ -6791,6 +6811,8 @@ export interface Phase2LedgerEntry {
   response_quote?: string | null;
   response_layers_round?: BadTestimonyRoundKey | 'LEXICON' | null;
   response_carries?: string | null;
+  /** What its side replied, where neither reader took it (`entry_reply.ts`). It changes no status and no count. */
+  answer_refused?: AnswerRefused;
   dispute_note?: string | null;
   /** Draft 11 D2 (`#5291` Trap #3): verbatim GLM reader reading preserved for disputed entries. */
   glm_reading?: string | null;
@@ -6828,6 +6850,7 @@ function formatReaderFourLayersOneLine(ly: FourLayers): string {
   ];
   if (ly.links) parts.push(`[LINKS] ${ly.links}`);
   parts.push(`[L4] ${ly.l4 || missingLayerMark()}`);
+  if (ly.statement) parts.push(`STATEMENT: ${ly.statement}`);
   return parts.join(' | ');
 }
 
@@ -9114,6 +9137,12 @@ export function applyP5ResponseUpdates(
       lEff === 'ANSWERED' ? verifyLayersInPriorRound(e, l.layers_round, l.response_quote, roundTag) : null;
     const gAns = Boolean(gVerifiedRk) || gNot;
     const lAns = Boolean(lVerifiedRk) || lNot;
+    const had = e.answer_refused;
+    delete e.answer_refused;
+    const keepRefused = (): void => {
+      if (!refusedAnswerKeptEnabled() || e.status !== 'OPEN' || ![gEff, lEff].every(r => r === 'NONE' || r === 'ANSWERED')) return;
+      e.answer_refused = answerRefused(roundTag, [e.quote, ...orig.laid_quotes], String(rounds[roundTag] || ''), { ...g, response: gEff }, { ...l, response: lEff }, had);
+    };
 
     if (gAns && lAns && (gNot || lNot)) {
       e.status = 'ANSWERED';
@@ -9165,11 +9194,16 @@ export function applyP5ResponseUpdates(
     }
 
     const round1 = rounds[e.side === 'DEFENDER' ? 'CR1' : 'DR1'];
+    // Words that stand in its reply to this entry, with two lower layers quoted there, are not the line laid again.
+    const inItsReply = (r: Phase2P5ResponseItem): boolean =>
+      standsInItsReply(r.laid_quote, [e.quote, ...e.laid_quotes], String(rounds[roundTag] || ''));
     const bothLaidAgainNone =
       g.laid_again === 'YES' &&
       l.laid_again === 'YES' &&
       !onlyTheFinalAnswer(g.laid_quote, round1) &&
       !onlyTheFinalAnswer(l.laid_quote, round1) &&
+      !inItsReply(g) &&
+      !inItsReply(l) &&
       gEff === 'NONE' &&
       lEff === 'NONE';
 
@@ -9193,6 +9227,7 @@ export function applyP5ResponseUpdates(
         baseSightings.push({ round: roundTag, quote: lq });
         e.laid_sightings = baseSightings;
       }
+      keepRefused();
       return e;
     }
 
@@ -9222,6 +9257,7 @@ export function applyP5ResponseUpdates(
       }
     }
 
+    keepRefused();
     return e;
   });
 }
@@ -12310,7 +12346,7 @@ export function formatOrder7ReaderLayersLine(
   const l2 = cleanLayer(ly?.l2);
   const l3 = cleanLayer(ly?.l3);
   const l4 = cleanLayer(ly?.l4);
-  return `${label}: [L1] ${l1} [L2] ${l2} [L3] ${l3} [L4] ${l4}`;
+  return `${label}: [L1] ${l1} [L2] ${l2} [L3] ${l3} [L4] ${l4}${ly?.statement ? ` STATEMENT: ${ly.statement}` : ''}`;
 }
 
 export function buildUserPromptOrder7Sort(
@@ -12574,7 +12610,9 @@ export function classifyOrder7SortItemLayers(
   hasRowLaid: boolean,
 ): Order7SortLayerClass {
   if (!item) return 'NOT_ENTERED_NO_LAYERS';
-  if (hasValidOrder7Layers(item.layers, { allowNoRow: false })) return 'VALID_L4';
+  if (hasValidOrder7Layers(item.layers, { allowNoRow: false })) {
+    return decisionStatementsEnabled() && !item.layers.statement ? 'NOT_ENTERED_NO_LAYERS' : 'VALID_L4';
+  }
   if (hasRowLaid) return 'NOT_ENTERED_NO_LAYERS';
   return isOrder7SubstantiveText(item.note) ? 'NO_ROW_LAID' : 'NOT_ENTERED_NO_LAYERS';
 }
@@ -12663,7 +12701,7 @@ export function parseOrder7SortReply(parsedObj: Record<string, unknown> | null |
       num,
       sort,
       person,
-      layers: parseOrder7LayersObj(rec.layers),
+      layers: withStatementOf(parseOrder7LayersObj(rec.layers), rec)!,
       ...(rawNote ? { note: rawNote } : {}),
     });
   }
