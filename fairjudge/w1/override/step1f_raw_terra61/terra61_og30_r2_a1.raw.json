@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og30_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "692d3e4ef2e897bf",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: Genesis 21:5 says Abraham was an hundred years old when Isaac was born; Genesis 25:26 says Isaac was threescore years old when she bare them; Genesis 25:7 says Abraham lived an hundred threescore and fifteen years.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Genesis 21:5: \\\"And Abraham was an hundred years old, when his son Isaac was born unto him.\\\"\",\n    \"l2\": \"H3967 מֵאָה mêʼâh: or מֵאיָה; properly, a primitive numeral; a hundred; also as a multiplicative and a fraction; hundred((-fold), -th), [phrase] sixscore. Genesis 21:5 form: cardinal number, feminine, singular, construct (HAcfsc) [מְאַ֣ת me.'At]\",\n    \"l3\": \"Genesis 25:26: \\\"And after that came his brother out, and his hand took hold on Esau's heel; and his name was called Jacob: and Isaac [was] threescore years old when she bare them.\\\" Genesis 25:7: \\\"And these [are] the days of the years of Abraham's life which he lived, an hundred threescore and fifteen years.\\\"\",\n    \"links\": {\n      \"l1\": \"Abraham was 100 when Isaac was born.\",\n      \"l2\": \"The word for hundred supports the age stated in L1.\",\n      \"l3\": \"Isaac was 60 at their birth, about 160 years into Abraham's life; Abraham lived 175 years.\"\n    },\n    \"l4\": \"SHOWN: The ages in L1 and L3 place the birth within Abraham's lifetime.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 10241,
+    "completion_tokens": 476,
+    "cached_tokens": 10238,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002895,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:24:56.454Z"
+}

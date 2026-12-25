@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og22_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "e3dd17792767a516",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"l2\":\"knew — G1097 γινώσκω ginṓskō: to \\\"know\\\" (absolutely) in a great variety of applications and with many implications; allow, be aware (of), feel, (have) know(-ledge), perceived, be resolved, can speak, be sure, understand. Verb, imperfect, active, indicative, third person, singular.\",\"l3\":\"Matthew 1:24: \\\"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\\\"\",\"links\":{\"l1\":\"The line quotes part of this verse as the Challenger's use, not as its own grant.\",\"l2\":\"The line reports the Challenger's reading of \\\"knew her not\\\" without itself affirming it.\",\"l3\":\"The line names the order of Matthew 1:18 and Matthew 1:24 as its answer; that does not grant Matthew 1:25.\"},\"l4\":\"SHOWN: The line reports the Challenger's use of the verse and does not itself grant it.\"}}",
+  "usage": {
+    "prompt_tokens": 4980,
+    "completion_tokens": 420,
+    "cached_tokens": 4977,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002352,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:22:34.534Z"
+}

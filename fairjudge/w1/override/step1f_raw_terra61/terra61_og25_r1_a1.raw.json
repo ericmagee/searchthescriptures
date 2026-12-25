@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og25_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "befa8a3a2bbbd1ab",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Hebrews 7:14: \\\"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\\\"\",\"l2\":\"G5443 φυλή phylḗ: race or clan; kindred, tribe. This word does not decide whether the line grants the verse.\",\"l3\":\"Hebrews 7:13: \\\"For he of whom these things are spoken pertaineth to another tribe, of which no man gave attendance at the altar.\\\"\",\"links\":{\"l1\":\"This is the verse the entry says the line affirms.\",\"l2\":\"The gloss concerns the verse, not whether the line grants it.\",\"l3\":\"This provides context for the verse but does not change the line's express refusal to grant it.\"},\"l4\":\"SHOWN: The line says, \\\"I do not grant the Defender's row Hebrews 7:14,\\\" and does not elsewhere grant it.\"}}",
+  "usage": {
+    "prompt_tokens": 5382,
+    "completion_tokens": 346,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.007112,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:23:14.768Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og16_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "3d453249388b9fd0",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"STILL LEADS: John 6:42 calls Jesus “the son of Joseph, whose father and mother we know”; Luke 2:4 says Joseph “was of the house and lineage of David.” Neither requires that Joseph be Jesus’s biological father.\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\"\",\n    \"l2\": \"G3962 πατήρ patḗr: apparently a primary word; a \\\"father\\\" (literally or figuratively, near or more remote):--father, parent. John 6:42: noun, accusative, singular, masculine (N-ASM) [πατήρ patera]\",\n    \"l3\": \"Luke 2:4: \\\"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\\\"\",\n    \"links\": {\n      \"l1\": \"The speakers identify Jesus as Joseph’s son and speak of his father as one they know.\",\n      \"l2\": \"The word for father has a literal or figurative range; the fact concerns whom the speakers called his father, not biological paternity.\",\n      \"l3\": \"The row identifies Joseph as being of David’s house and lineage. Read with John 6:42, it leads to the stated fact.\"\n    },\n    \"l4\": \"SHOWN: John identifies the man called Jesus’s father; Luke gives Joseph’s house and lineage.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 11016,
+    "completion_tokens": 490,
+    "cached_tokens": 11013,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003004,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:19:44.227Z"
+}

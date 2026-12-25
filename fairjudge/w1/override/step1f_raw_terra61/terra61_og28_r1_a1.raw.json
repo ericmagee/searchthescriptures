@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og28_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "f8f802765657ef94",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\n    \"l2\": \"G1083 γέννησις génnēsis: from γεννάω; nativity:--birth. Noun, nominative, singular, feminine (N-NSF).\",\n    \"l3\": \"Matthew 1:16: \\\"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\\\"\",\n    \"links\": {\n      \"l1\": \"This is the verse the line reports the Challenger laying against Joseph's begetting.\",\n      \"l2\": \"“Birth” identifies the subject of the verse; its gloss does not decide whether the line grants the verse.\",\n      \"l3\": \"This verse provides context but does not change the line's explicit grant.\"\n    },\n    \"l4\": \"NOT SHOWN: The line also says, “I grant Matthew 1:18 as written”; it disputes what the verse dates.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 6288,
+    "completion_tokens": 480,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.008688,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:24:12.248Z"
+}

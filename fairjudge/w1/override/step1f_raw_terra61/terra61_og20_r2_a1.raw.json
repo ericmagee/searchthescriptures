@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og20_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "1f68b533196ca80b",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\n    \"l2\": \"said — G3004 λέγω légō: a primary verb; properly, to \\\"lay\\\" forth, i.e. (figuratively) relate (in words (usually of systematic or set discourse; whereas ἔπω and φημί generally refer to an individual expression or speech respectively; while ῥέω is properly to break silence merely, and λαλέω means an extended or random harangue)); by implication, to mean:--ask, bid, boast, call, describe, give out, name, put forth, say(-ing, on), shew, speak, tell, utter. Luke 1:34 form: verb, second aorist, active, indicative, third person, singular (V-2AAI-3S) [λέγω eipen].\",\n    \"l3\": \"Luke 1:31: \\\"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\\\"\",\n    \"links\": {\n      \"l1\": \"The verse reports Mary's question and words to the angel.\",\n      \"l2\": \"The word identifies her speech; the line accepts that she said it.\",\n      \"l3\": \"The preceding verse supplies the announcement to which Mary responds.\"\n    },\n    \"l4\": \"NOT SHOWN: The line affirms the verse and disputes the reach of Mary's words, not the verse itself.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 4802,
+    "completion_tokens": 536,
+    "cached_tokens": 4799,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.002923,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:21:52.560Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og15_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "1055bf26dad226e5",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: “before they came together, she was found with child” and “knew her not till she had brought forth her firstborn son.”\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Matthew 1:18: \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\\\"\",\"l2\":\"“before”: G4250 πρίν prín, adverb (ADV); prior, sooner:--before (that), ere.\",\"l3\":\"Matthew 1:25: \\\"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\\\"\",\"links\":{\"l1\":\"Mary was found with child before she and Joseph came together.\",\"l2\":\"“Before” marks the order stated in Matthew 1:18.\",\"l3\":\"Joseph knew her not till she had brought forth her firstborn son.\"},\"l4\":\"SHOWN: The two rows state both parts of the fact, regardless of which answer to the topic is supposed.\"}}",
+  "usage": {
+    "prompt_tokens": 10642,
+    "completion_tokens": 391,
+    "cached_tokens": 10639,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.00249,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:19:15.853Z"
+}

@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og26_r3_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "d148e95f5423082a",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"Yes. According to the flesh Christ had a father, Joseph, of the house of David.\",\n  \"other\": \"NO LONGER LEADS: “Joseph her husband” and “blessed [is] the fruit of thy womb” do not identify Joseph as the one who begot the child.\",\n  \"part\": \"begotten by Joseph\",\n  \"layers\": {\n    \"l1\": \"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\n    \"l2\": \"G435 ἀνήρ anḗr: a primary word (compare ἄνθρωπος); a man (properly as an individual male):--fellow, husband, man, sir. Noun, nominative, singular, masculine (N-NSM).\",\n    \"l3\": \"Luke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\",\n    \"links\": {\n      \"l1\": \"Joseph is called her husband, but the verse does not say he begot the child.\",\n      \"l2\": \"The word includes husband and man in its range; it does not itself establish begetting.\",\n      \"l3\": \"The fruit of her womb is blessed, but the verse does not identify who begot the child.\"\n    },\n    \"l4\": \"NOT SHOWN: the rows identify her husband and the fruit of her womb, but do not lead to Joseph begetting the child.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 8491,
+    "completion_tokens": 526,
+    "cached_tokens": 8488,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003057,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:23:44.974Z"
+}

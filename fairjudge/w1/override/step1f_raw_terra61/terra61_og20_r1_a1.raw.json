@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og20_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "1f68b533196ca80b",
+  "raw_text": "{\n  \"answer\": \"NOT SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Luke 1:34: \\\"Then said Mary unto the angel, How shall this be, seeing I know not a man?\\\"\",\n    \"l2\": \"G3004 λέγω légō: to relate or mean; ask, bid, boast, call, describe, give out, name, put forth, say(-ing, on), shew, speak, tell, utter. The form is verb, second aorist, active, indicative, third person, singular.\",\n    \"l3\": \"Luke 1:31: \\\"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\\\"\",\n    \"links\": {\n      \"l1\": \"The line says Luke 1:34 “stands as written” and quotes Mary's words.\",\n      \"l2\": \"“Said” identifies Mary's speech; its gloss does not show that the line rejects the verse.\",\n      \"l3\": \"The angel's preceding words provide context, but do not change the line's affirmation of Luke 1:34.\"\n    },\n    \"l4\": \"NOT SHOWN: The line affirms the verse and disputes how far Mary's words reach.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 4802,
+    "completion_tokens": 615,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.007877,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:21:45.449Z"
+}

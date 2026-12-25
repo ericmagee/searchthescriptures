@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og17_r1_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "cbc35e7c2cf2d4c5",
+  "raw_text": "{\"answer\":\"SHOWN\",\"needs\":\"NOTHING\",\"other\":\"STILL LEADS: Luke 1:27 says, “To a virgin espoused to a man whose name was Joseph” and “the virgin's name [was] Mary.” Luke 1:35 says, “the angel answered and said unto her, The Holy Ghost shall come upon thee.”\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 1:27: \\\"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\\\"\",\"l2\":\"G3933 παρθένος parthénos: of unknown origin; a maiden; by implication, an unmarried daughter:--virgin. Luke 1:27: noun, accusative, singular, feminine (N-ASF).\",\"l3\":\"Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\",\"links\":{\"l1\":\"The row identifies Mary as a virgin espoused to a man.\",\"l2\":\"The supplied word and gloss correspond to “virgin” in the row.\",\"l3\":\"The angel addresses her; the surrounding verses identify the addressee as Mary.\"},\"l4\":\"SHOWN: The two rows, read in their supplied context, identify the addressee as the virgin espoused to a man.\"}}",
+  "usage": {
+    "prompt_tokens": 10471,
+    "completion_tokens": 562,
+    "cached_tokens": 0,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.013281,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:20:16.852Z"
+}

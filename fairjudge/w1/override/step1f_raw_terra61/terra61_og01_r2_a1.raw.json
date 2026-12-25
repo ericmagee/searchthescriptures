@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og01_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "d136b475f04d9d2e",
+  "raw_text": "{\n  \"answer\": \"SHOWN\",\n  \"needs\": \"NOTHING\",\n  \"other\": \"NOT ASKED\",\n  \"part\": \"NONE\",\n  \"layers\": {\n    \"l1\": \"Luke 3:23: \\\"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\\\"\",\n    \"l2\": \"G3543 νομίζω nomízō: from νόμος; properly, to do by law (usage), i.e. to accustom (passively, be usual); by extension, to deem or regard:-- suppose, think, be wont. Verb, imperfect, passive, indicative, third person, singular.\",\n    \"l3\": \"John 6:42: \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?\\\" John 6:41: \\\"The Jews then murmured at him, because he said, I am the bread which came down from heaven.\\\"\",\n    \"links\": {\n      \"l1\": \"The affirmed verse reports that Jesus was supposed to be Joseph's son.\",\n      \"l2\": \"The supplied gloss includes deem, regard, suppose, and think.\",\n      \"l3\": \"John 6:42 gives people's own words treating Jesus as Joseph's son; John 6:41 identifies the speakers.\"\n    },\n    \"l4\": \"SHOWN: John 6:42 states the fact in the speakers' own words.\"\n  }\n}",
+  "usage": {
+    "prompt_tokens": 7501,
+    "completion_tokens": 547,
+    "cached_tokens": 7498,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.003113,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:13:44.250Z"
+}

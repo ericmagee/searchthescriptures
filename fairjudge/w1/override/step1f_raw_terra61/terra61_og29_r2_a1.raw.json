@@ -1,0 +1,19 @@
+{
+  "tag": "terra61_og29_r2_a1",
+  "stage": "OVERRIDE_V2_STEP1_CHECK",
+  "model": "openai/gpt-6.1-terra",
+  "request_sha256_16": "85a193b9d687b64e",
+  "raw_text": "{\"answer\":\"NOT SHOWN\",\"needs\":\"NOTHING\",\"other\":\"NOT ASKED\",\"part\":\"NONE\",\"layers\":{\"l1\":\"Luke 2:4: \\\"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\\\"\",\"l2\":\"house — G3624 οἶκος oîkos: of uncertain affinity; a dwelling (more or less extensive, literal or figurative); by implication, a family (more or less related, literally or figuratively):--home, house(-hold), temple.\",\"l3\":\"Luke 2:3: \\\"And all went to be taxed, every one into his own city. [taxed: or, enrolled]\\\"\",\"links\":{\"l1\":\"The verse says Joseph was of the house and lineage of David.\",\"l2\":\"The gloss gives the range of 'house'; it does not undo the line's grant of the verse.\",\"l3\":\"The preceding verse gives the setting for the journey; it does not alter the line's explicit grant.\"},\"l4\":\"NOT SHOWN: The line reports the Defender's citation but also says, 'I grant Luke 2:4 as written.'\"}}",
+  "usage": {
+    "prompt_tokens": 5745,
+    "completion_tokens": 374,
+    "cached_tokens": 5742,
+    "call_cost": 0,
+    "finish_reason": "stop",
+    "http_status": null
+  },
+  "booked_usd": 0.00216,
+  "cost_source": "rate_table",
+  "error": null,
+  "recorded_at": "2026-12-25T01:24:36.219Z"
+}
