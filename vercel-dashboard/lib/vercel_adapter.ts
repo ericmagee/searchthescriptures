@@ -8,6 +8,7 @@ import {
   gunzipSync,
   inflateSync,
 } from 'node:zlib';
+import './working_builds.ts';
 import { handleRequest, type EdgeRouterOptions } from '../engine/index.ts';
 
 function normalizeRequestHeaders(
