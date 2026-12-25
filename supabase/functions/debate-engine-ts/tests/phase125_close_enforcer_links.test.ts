@@ -176,17 +176,21 @@ test('CEL-1 (WALL-17887 #1 + WALL-17873 #2 + WALL-17907): default-OFF switch, ve
     },
   );
 
-  // Isolation (`WALL-17878 #2`): `checkCloseEnforcerLinks` is wired ONLY in Close Enforcer's own gate
+  // Isolation (`WALL-17878 #2`, widened by `WALL-18452`..`18463`): the link check stands beside the shared layer check, never inside it.
+  // It is called in the Close Enforcer's own gate, and in `checkEnforcerLine` for every other enforcer (switch `ENFORCER_LINKS_EVERYWHERE_ENABLED`).
   const stagesRoundsSrc = fs.readFileSync(path.resolve(ENGINE_DIR, 'orchestrator', 'stages_rounds.ts'), 'utf8');
   const stagesPanelSrc = fs.readFileSync(path.resolve(ENGINE_DIR, 'orchestrator', 'stages_panel.ts'), 'utf8');
   const panelPipelineSrc = fs.readFileSync(path.resolve(ENGINE_DIR, 'core', 'panel_pipeline.ts'), 'utf8');
+  const bodyOf = (name: string) => {
+    const from = panelPipelineSrc.indexOf(`export function ${name}(`);
+    assert.ok(from >= 0, name);
+    return panelPipelineSrc.slice(from, panelPipelineSrc.indexOf('\n}\n', from));
+  };
   assert.equal((stagesRoundsSrc.match(/checkCloseEnforcerLinks\(/g) || []).length, 1, 'Close Enforcer gate must have exactly 1 call');
   assert.equal((stagesPanelSrc.match(/checkCloseEnforcerLinks\(/g) || []).length, 0, 'stages_panel.ts must never call checkCloseEnforcerLinks');
-  assert.equal(
-    (panelPipelineSrc.match(/checkCloseEnforcerLinks\(/g) || []).length,
-    1,
-    'panel_pipeline.ts must only define checkCloseEnforcerLinks (never call it inside shared checkEnforcerFourLayerSubstance)',
-  );
+  assert.equal((panelPipelineSrc.match(/checkCloseEnforcerLinks\(/g) || []).length, 2, 'its definition, and one call in checkEnforcerLine');
+  assert.equal((bodyOf('checkEnforcerLine').match(/checkCloseEnforcerLinks\(/g) || []).length, 1);
+  assert.equal(bodyOf('checkEnforcerFourLayerSubstance').includes('checkCloseEnforcerLinks('), false, 'never inside the shared layer check');
 });
 
 test('CEL-2 (WALL-17887 #1 + WALL-17891 #2): [LINKS] layer checks across Defender & Challenger and all git-tracked stored Runs 73-76 lines', () => {

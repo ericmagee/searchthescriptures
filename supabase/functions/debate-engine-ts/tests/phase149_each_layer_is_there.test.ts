@@ -128,7 +128,7 @@ const seat = (s: string, fam: string, api_model: string) => ({ seat: s, fam, api
 
 for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
   const x = SIDES[side];
-  const line = (l2: string) => `[L1] ${x.verse} | ${l2 ? `[L2] ${l2} | ` : ''}[L3] ${V.M} | [L4] ${x.rounds[1]} rests its claim on ${x.ref}, which the same side withdrew in ${x.rounds[0]}.`;
+  const line = (l2: string) => `[L1] ${x.verse} | ${l2 ? `[L2] ${l2} | ` : ''}[L3] ${V.M} | [LINKS] L1: The verse is the one the side withdrew. ${l2 ? 'L2: The word is the one the side took from that verse. ' : ''}L3: The second row is the one the side still holds. | [L4] ${x.rounds[1]} rests its claim on ${x.ref}, which the same side withdrew in ${x.rounds[0]}.`;
   const cp = {
     run_token: 't',
     seats: { judges: [], enforcer: seat('sol62', 'openai', 'gpt-6.2-sol'), enforcer2: seat('ergo', 'bedrock', 'amazon.ergo-1.0') },
