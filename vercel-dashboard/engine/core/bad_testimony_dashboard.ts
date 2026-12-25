@@ -1066,7 +1066,8 @@ export interface BadTestimonyCallRecord {
     | 'ADMIN_SENDBACK_STEP2'
     | 'ORDER7_POSTURE'
     | 'ORDER7_SORT'
-    | 'ORDER7_KEYSTONE';
+    | 'ORDER7_KEYSTONE'
+    | 'KEPT_LINES';
   model: string;
   fam: ProviderFamily;
   attempt_status: 'OK' | 'NO_RESULT' | 'SKIPPED';
@@ -1218,6 +1219,17 @@ export interface Order7KeystoneSideState {
   /** Present only with KEYSTONE_OWN_WORDS_CONCEDE_ENABLED. Lines also in `joined_lines` stand there only. */
   own_words_lines?: Order7OwnWordsLineRecord[];
   reader_answers?: Order7ReaderAnswerRecord[];
+  /** Present only with KEPT_LINES_TOGETHER_ENABLED: what the readers of the kept lines found, and the lines it put to the question. */
+  kept_lines?: {
+    status: string;
+    facts: string[];
+    person: string;
+    sorted_line: string | null;
+    statements: Array<{ round: BadTestimonyRoundKey; words: string; keystone: boolean }>;
+    affirmed: Array<{ round: BadTestimonyRoundKey; words: string }>;
+    notes: string[];
+  };
+  added_lines?: BadTestimonyKeystoneGrantItem[];
 }
 
 export type BadTestimonySignOffRole = 'blind_judge' | 'central_enforcer' | 'final_oversight';
@@ -9795,6 +9807,7 @@ function computePhase2PageExtras(state: BadTestimonyDashboardState | null | unde
     for (const ch of ke.opponent_contradiction_charges || []) maxPartANum = Math.max(maxPartANum, ch.num);
     for (const oc of ke.other_link_charges || []) maxPartANum = Math.max(maxPartANum, oc.num);
   }
+  for (const s of Object.values(state.order7_keystone || {})) for (const l of s?.added_lines || []) maxPartANum = Math.max(maxPartANum, l.num);
 
   let nextNum = maxPartANum + 1;
   const btEntries = (state.phase2_ledger || []).filter(
