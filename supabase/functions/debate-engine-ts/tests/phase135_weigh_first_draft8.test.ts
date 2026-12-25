@@ -1485,3 +1485,20 @@ test('P135-11: W4 WALL-18319 E: a gloss under a verse named only in the heading 
     for (const b of bad) assert.equal(glossFootingFaults(side, b, 'Acts 1:8', words).length > 0, true, `${side}: ${b}`);
   }
 });
+
+test('P135-12: a gloss that names another verse in passing stays the gloss of its own verse, for BOTH sides', () => {
+  // Line forms copied from stored rounds: Run 69 [DR1] and [CR3], Run 67 [CR2] (opens with another verse).
+  const words = 'to supervene, arrive';
+  for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
+    for (const head of ['[L1] Acts 1:8 "is come upon you"', 'ANSWER: Acts 1:8 -- D1 --\n[L1] "is come upon you"']) {
+      const passing = `${head}\n[L2] "is come upon" is *eperchomai* (to supervene, arrive, G1904), the same verb as Luke 1:35.`;
+      assert.deepEqual(glossFootingFaults(side, passing, 'Acts 1:8', words), [], side);
+      for (const open of ['(Luke 1:35) ', 'Luke 1:35 ', '**Luke 1:35**: ']) {
+        const other = `${head}\n[L2] ${open}*eperchomai* (to supervene, arrive, G1904).`;
+        assert.equal(glossFootingFaults(side, other, 'Acts 1:8', words).length > 0, true, `${side}: ${open}`);
+        assert.deepEqual(glossFootingFaults(side, other, 'Luke 1:35', words), [], `${side}: ${open}`);
+      }
+      assert.equal(glossFootingFaults(side, passing, 'John 3:6', words).length > 0, true, side);
+    }
+  }
+});

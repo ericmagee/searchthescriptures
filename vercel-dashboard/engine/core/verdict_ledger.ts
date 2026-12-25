@@ -3073,7 +3073,11 @@ function collectSideL2LinesTextForVerse(
       }
       if (isL2Start) {
         const refsOnLine = extractAllCanonicalKjvRefs(trimmed);
-        if (lineHasTargetRef(trimmed) || (refsOnLine.length === 0 && activeL1MatchesTarget)) {
+        // A gloss may name another verse in passing ("the same verb as Matthew 1:18"). Only a line that OPENS with
+        // another verse ("[L2] (Acts 2:30) osphys") is that verse's gloss.
+        const opening = trimmed.replace(/^[\s\S]*?\[L2\][\s*_:(\["\u201c]*/i, '');
+        const opensWithVerse = /^(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+/.test(opening);
+        if (lineHasTargetRef(trimmed) || ((refsOnLine.length === 0 || !opensWithVerse) && activeL1MatchesTarget)) {
           matched.push(trimmed);
         }
         continue;
