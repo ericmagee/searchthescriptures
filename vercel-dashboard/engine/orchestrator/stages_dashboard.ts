@@ -4493,12 +4493,12 @@ export async function runOrder7AfterRound4(params: {
 
   let order7Posture = initialPosture;
   // Every side is asked whether its own words speak against its keystone, also where no unstated fact was found.
-  const ownWords =
+  const askOwnWords =
     cfg.order7KeystoneConcedeEnabled &&
     cfg.order7LayersEnforcementEnabled === true &&
     keystoneOwnWordsConcedeEnabled();
   const sidesToAsk = keystoneGrantsEntries.filter(
-    ke => ownWords || (order7Sort.agreed_line_facts_by_side[ke.side] || []).length > 0,
+    ke => askOwnWords || (order7Sort.agreed_line_facts_by_side[ke.side] || []).length > 0,
   );
   if (sidesToAsk.length > 0 && !(order7Posture?.terra_c_accepted && order7Posture?.terra_d_accepted)) {
     order7Posture = await ensureOrder7PostureSigned({
@@ -4517,7 +4517,7 @@ export async function runOrder7AfterRound4(params: {
   await Promise.all(
     keystoneGrantsEntries.map(async ke => {
       const sideLineFacts = order7Sort.agreed_line_facts_by_side[ke.side] || [];
-      if (sideLineFacts.length === 0 && !ownWords) {
+      if (sideLineFacts.length === 0 && !askOwnWords) {
         // WALL-17293 4(d): side with 0 dual-agreed LINE facts is NEVER asked KEYSTONE (Oracle guard).
         order7Keystone[ke.side] = {
           side: ke.side,
@@ -4605,7 +4605,7 @@ export async function runOrder7AfterRound4(params: {
       );
       const posture = order7Posture!;
       const enforceOrder7Layers = cfg.order7LayersEnforcementEnabled === true;
-      const ksSysPrompt = getEffectiveOrder7KeystoneSystemPrompt(enforceOrder7Layers, ownWords);
+      const ksSysPrompt = getEffectiveOrder7KeystoneSystemPrompt(enforceOrder7Layers, askOwnWords);
 
       const [cRes, dRes] = await Promise.all([
         callDashboardModelWithRetry(
@@ -4766,7 +4766,7 @@ export async function runOrder7AfterRound4(params: {
           const badNums = items
             .filter(
               it =>
-                ((it.grants === 'YES' && it.fact !== null) || (ownWords && it.answer === 'YES')) &&
+                ((it.grants === 'YES' && it.fact !== null) || (askOwnWords && it.answer === 'YES')) &&
                 (!String(it.line || '').trim() || !hasValidOrder7Layers(it.layers, { allowNoRow: false })),
             )
             .map(it => it.num);
@@ -4873,7 +4873,7 @@ export async function runOrder7AfterRound4(params: {
         terraDItems,
         otherKeystoneRefs: otherRefs,
         enforceLayers: enforceOrder7Layers,
-        ownWords,
+        ownWords: askOwnWords,
       });
 
       // WALL-17334 #2 / WALL-17337 #5 / WALL-17338 #3 + WALL-17348 F5: resolve whole KJV [L1] verse(s)
