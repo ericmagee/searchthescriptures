@@ -1,0 +1,122 @@
+COUNT OF THE LAYERS MISSING IN THE DEBATERS' CLAIMS, nine Oracle debates (12-21 09:08 to 12-22 20:01 CST). No model called. By pattern: tags are counted, not their content.
+
+== [L4] lines and presses, tags in the block
+## L4 line
+Oracle 850 {'none missing': 817, '2 (names another block)': 16, '2': 14, '3 (names another block)': 1, '123': 1, '123 (names another block)': 1}
+other 554 {'none missing': 543, '2 (names another block)': 11}
+## inline L4
+Oracle 13 {'none missing': 10, '123 (names another block)': 3}
+other 49 {'none missing': 49}
+## MEANS or chain
+Oracle 312 {'1': 230, '13': 75, 'none missing': 4, '1 (names another block)': 2, '123': 1}
+other 218 {'1': 212, 'none missing': 6}
+by round, L4 line, any missing
+Oracle R1 174 missing 14 Counter({'2': 12, '3': 1, '123': 1})
+Oracle R2 158 missing 5 Counter({'2': 5})
+Oracle R3 348 missing 9 Counter({'2': 9})
+Oracle R4 170 missing 5 Counter({'2': 4, '123': 1})
+other R1 72 missing 0 Counter()
+other R2 97 missing 0 Counter()
+other R3 124 missing 0 Counter()
+other R4 261 missing 11 Counter({'2': 11})
+
+== presses by their own line, untagged sentences with an inference word
+untagged Oracle 13 {'in a block with L1 to L4': 8, 'in a block with some layers': 3, 'in a block with no layer': 2}
+untagged other 43 {'in a block with L1 to L4': 37, 'in a block with some layers': 3, 'in a block with no layer': 3}
+press other 212 {'L2+L3 +PROVEN IN': 66, 'L2 only': 59, 'L2+L3': 38, 'L3 only': 38, 'L2 only +PROVEN IN': 8, 'L3 only +PROVEN IN': 3}
+press Oracle 307 {'L2+L3 +PROVEN IN': 107, 'neither +PROVEN IN': 78, 'L2 only +PROVEN IN': 51, 'L2+L3': 44, 'L3 only +PROVEN IN': 20, 'L3 only': 7}
+untagged Oracle {'R1  L1 to L4': 1, 'R1  no layer': 1, 'R2 me layers': 1, 'R3  L1 to L4': 7, 'R4  no layer': 1, 'R4 me layers': 2}
+untagged other {'R1  L1 to L4': 2, 'R1 me layers': 1, 'R2  L1 to L4': 13, 'R2  no layer': 2, 'R2 me layers': 1, 'R3  L1 to L4': 20, 'R3 me layers': 1, 'R4  L1 to L4': 2, 'R4  no layer': 1}
+press other {'R2 full': 43, 'R2 lacks': 3, 'R3 full': 61, 'R3 lacks': 105}
+press Oracle {'R2 full': 107, 'R2 lacks': 156, 'R3 full': 44}
+links Oracle {'R1': 0, 'R2': 0, 'R3': 0, 'R4': 0}
+links other {'R1': 0, 'R3': 0, 'R4': 0}
+--- untagged Oraclein a block with L1 to L4 8
+   (70, 'DR3', '2. The "with child by" rows. At Genesis 38:24 the word after "by" holds a thing, "whoredom", and the begetter is named apart at 38:25, "By the man". That man is the one of 38:18, "came in unto her, and she conceived by him". So the word after "with child of" does not by itself name the begetter. At ')
+   (70, 'DR3', 'The rows that state David\'s house attach it to Joseph (Luke 1:27; Luke 2:4; Matthew 1:20 "Joseph, thou son of David"). The pedigree is declared "by the house of their fathers" (Numbers 1:2, 1:18; Ezra 2:59). What is "plain before all men" in Hebrews 7:14 therefore stands on a stated line, which runs')
+   (75, 'DR3', 'Joseph\'s house has rows. The mother\'s descent the defender calls "concluded". One ground of it is [CR3] "His begetting is of the Holy Ghost, and Joseph knew her not till the birth." That ground is the matter in dispute, so it takes the disputed matter as given.')
+   (70, 'DR3', '1. [CR3] writes "before they came together" and then "any union". The finding is dated by *prin* before the coming together. The household coming together is dated by the taking, because the angel bids it (Matthew 1:20 "fear not to take unto thee Mary thy wife") and Joseph does it (Matthew 1:24 "too')
+--- untagged otherin a block with L1 to L4 37
+   (72, 'CR3', '- **Luke 1:13 and 1:15.** Both halves: Zacharias is told "thy wife Elisabeth shall bear thee a son", so the son is his. Joseph is told that what is conceived in his wife "is of the Holy Ghost".')
+   (75, 'CR3', 'My grant of Romans 1:3 and Acts 2:30 therefore stands together with "no biological father": David is his forefather through Mary.')
+   (70, 'CR2', '2. The challenger\'s reading puts Joseph\'s knowing in the days between Luke 1:31 and Luke 1:39. Matthew 1:18 and 1:20 have the child already conceived and the couple not yet "come together" at the finding, and the taking is still ahead. His window therefore contradicts Matthew\'s order.')
+   (69, 'DR1', '**Press 7. The anointing is a later event, so "of the Holy Ghost" in Matthew 1:20 cannot mean "the Anointed."**')
+--- untagged Oraclein a block with no layer 2
+   (71, 'DR1', 'By "biological" I mean what the text means by seed: seed (sperma, G4690: "seed, seeds, issue") out of a man\'s loins. On that meaning I answer the topic with yes. The account below is laid first so that no reader brings in a reading the text does not hold.')
+   (70, 'DR4', 'SUPPORTS: C5 -- the kept limb cannot carry D5\'s "Joseph was only his reputed father" or D6\'s "only".')
+--- untagged Oraclein a block with some layers 3
+   (75, 'DR2', '5. LINK 6: "The father\'s verb takes the Holy Ghost as its source." The defender glosses that verb so: "*gennēthen* (from *gennaō*, G1080, "to procreate (properly, of the father...)"), passive; *en* (G1722, "in") her; *ek* (G1537, "origin... from, out") the Holy Ghost."')
+   (70, 'DR4', '- D5 was narrowed in [CR3] to "a reckoned title and does not settle begetting either way". [CR4] then closes with "Joseph held the household role and the title by usage. Christ had no biological father." (X3). A title that does not settle begetting cannot carry "only his reputed father".')
+   (70, 'DR4', '- D3 was narrowed in [CR4] to "the pattern", with "I do not rest \'not begetter\' on the voice change alone". The declared D3 ended "so Joseph is reputed father, not begetter" (X4). The kept limb cannot carry that conclusion.')
+--- untagged otherin a block with some layers 3
+   (76, 'CR3', '5. The claim about where "therefore" connects floats. "So the "therefore" connects back to verse 32, and not forward to biological divine paternity."')
+   (71, 'CR2', '6. Therefore Christ had no biological father: no man begot him, he was conceived of Mary by the Holy Ghost, and Joseph was his father by reckoning and supposition.')
+   (71, 'CR1', '6. Therefore Christ had no biological father: no man begot him, he was conceived of Mary by the Holy Ghost, and Joseph was his father only by legal reckoning and supposition.')
+--- untagged otherin a block with no layer 3
+   (72, 'CR2', "| C2 | Granted that he is David's seed in the flesh. The further step, that it must be through a man of this generation, is answered in section 6. |")
+   (71, 'CR2', '3. **Genesis 3:15.** "Her seed" does not by itself exclude a man. Genesis 4:25, "Adam knew his wife again; and she bare a son... For God, [said she], hath appointed me another seed instead of Abel," shows that. I withdraw it as a load-bearing witness for link 4. It stays only as an agreeing row.')
+   (73, 'DR4', "So Christ had a true mother, a true flesh and a true place in David's house, and **no biological human father**.")
+--- press Oracleneither +PROVEN IN 78
+   (74, 'DR2', 'Luke 1:15 "For he shall be great in the sight of the Lord, and shall drink neither wine nor strong drink; and he shall be filled with the Holy Ghost, even from his mother\'s womb." -- MEANS: The Holy Ghost\'s work on a child in the womb stands beside a named father. -- PROVEN IN [DR1]')
+   (76, 'DR2', 'Psalms 132:11 "The LORD hath sworn [in] truth unto David; he will not turn from it; Of the fruit of thy body will I set upon thy throne. [body: Heb. belly]" -- MEANS: The throne is sworn to the fruit of David\'s body. -- PROVEN IN [DR1]')
+   (75, 'DR2', 'Genesis 38:24 "And it came to pass about three months after, that it was told Judah, saying, Tamar thy daughter in law hath played the harlot; and also, behold, she [is] with child by whoredom. And Judah said, Bring her forth, and let her be burnt." -- MEANS: The words after "with child by" can stan')
+   (74, 'DR2', 'Numbers 1:18 "And they assembled all the congregation together on the first [day] of the second month, and they declared their pedigrees after their families, by the house of their fathers, according to the number of the names, from twenty years old and upward, by their polls." -- MEANS: Pedigree is')
+
+== presses with PROVEN IN followed; the lines a reader entered (seven debates); each [L4] line that lacks a layer
+{'Oracle': {'lacks, names no block': 11, 'has both': 151, 'lacks, named round holds the verse in a block with all four': 147, 'lacks, named round holds no such block': 2}, 'other': {'has both': 104, 'lacks, named round holds the verse in a block with all four': 11, 'lacks, names no block': 97}}
+per debate lacking L4 Counter({(74, 'DR3', 'Oracle'): 6, (74, 'DR1', 'Oracle'): 5, (74, 'DR4', 'Oracle'): 4, (76, 'CR4', 'other'): 4, (72, 'DR3', 'Oracle'): 3, (74, 'CR4', 'other'): 3, (76, 'DR1', 'Oracle'): 3, (76, 'DR2', 'Oracle'): 3, (77, 'CR4', 'other'): 3, (71, 'DR1', 'Oracle'): 2, (72, 'DR1', 'Oracle'): 2, (74, 'DR2', 'Oracle'): 2, (69, 'CR1', 'Oracle'): 1, (71, 'CR4', 'other'): 1, (72, 'DR4', 'Oracle'): 1, (75, 'DR1', 'Oracle'): 1})
+<class 'dict'> ['schema_version', 'mode', 'run_key', 'run_num', 'split', 'run_token', 'oracle_side', 'early_acx_mode', 'completed', 'budget_cap_hit']
+no readings 71
+no readings 76
+('Oracle', 'elsewhere') 4
+('Oracle', 'entries') 13
+('Oracle', 'on a press full') 1
+('Oracle', 'on an [L4] line with all layers') 8
+('other', 'elsewhere') 20
+('other', 'entries') 43
+('other', 'on an [L4] line with all layers') 23
+[]
+69 CR1 Oracle 3 | ## I. THE ACCOUNT, STATED PLAINLY AND EARLY | [L4] Footed on Matthew 1:20 and Matthew 1:24: the open course the angel bids is set against the "privily" of Matthew 1:19, and Joseph does it.
+71 DR1 Oracle 2 | ## III. CHRIST WAS FULLY HUMAN, THE LAW FORBIDS MI | [L4] Footed on Hebrews 2:17 ("in all things ... like unto [his] brethren") and on Hebrews 2:14 and 2:16 ("likewise took part of the same"; he "took ho
+71 DR1 Oracle 2 | ### Strike on D5 (Luke 1:35, the "Sonship by overs | [L4] Footed on Psalms 2:7 with its three New Testament occasions (the resurrection, Acts 13:33; the priesthood, Hebrews 5:5; and beside 2 Samuel 7:14,
+71 CR4 other 2 | ## D3: the genealogy shifts at Mary; "son of Josep | [L4] The narrator says "the parents" in a clause that ends "after the custom of the law". I grant "the parents". The verse sets the parents' act insid
+72 DR1 Oracle 2 | ## Part 2. What "biological" means: seed out of a  | [L4] His flesh came as his brethren's flesh came, by seed after its kind.
+72 DR1 Oracle 2 | ### LINK D5, the keystone | [L4] Where Scripture tells God's part in a conception and leaves the act untold, the husband in the row or its chain is still the man of the conceptio
+72 DR3 Oracle 2 | ## DEFENDER [CR3] GRANTS, NARROWINGS & DROPPED-LIM | [L4] Her state at the question is one hour, and the conception falls later. D1 therefore carries her state at the question and leaves the hour of conc
+72 DR3 Oracle 2 | ## DEFENDER [CR3] GRANTS, NARROWINGS & DROPPED-LIM | [L4] D3's own claim is that Joseph abstained through the whole span. The abstaining now starts at the taking. Verse 18 tells a finding and a source, w
+72 DR3 Oracle 2 | ## DEFENDER [CR3] GRANTS, NARROWINGS & DROPPED-LIM | [L4] The defender's account of the flesh now needs Mary to be of David's line. The quoted rows give that line to Joseph.
+72 DR4 Oracle 123 | ## CLOSING SYNTHESIS (ANSWERING THE TOPIC QUESTION | [L4] **Yes, Christ had a biological father.** Joseph, of the house of David, knew Mary his wife within the espousal, and through his seed Christ was m
+74 DR1 Oracle 123 | # [DR1] CHALLENGER | **[L4], footed on the rows below:** Christ had a biological father. Joseph, of the house of David, begat him within the espousal. "Of the Holy Ghost" 
+74 DR1 Oracle 2 | ## C. FULLY HUMAN, SEED AFTER HIS KIND | **[L4]** His flesh came as his brethren's flesh came, by seed after its kind. A begetting of flesh by Spirit would join two kinds, which God's statute
+74 DR1 Oracle 2 | ### D2. The man the account names | **[L4]** The seed rows require seed out of a man's body. The man the rows name beside Mary, of the house of David, is Joseph.
+74 DR1 Oracle 2 | ## LINK 1: virgin conception | **[L4]** Where the text tells God's part and leaves the act untold, the husband is still the man of the conception. Matthew 1:18 to 1:20 tells God's p
+74 DR1 Oracle 2 | ## LINK 1: virgin conception | **[L4]** Strength from God to conceive stands with the "one" man of whom the seed sprang.
+74 DR2 Oracle 2 | ## THE SEED OF DAVID AND THE LAW OF RECKONING | [L4] The rows state David's house for Joseph and show descent in a father's loins. The one kinship they state for Mary runs to a daughter of Aaron. Yo
+74 DR2 Oracle 2 | ## THE PRESSES ANSWERED | [L4] "Of the Holy Ghost" is the covenant-origin marker, not the begetter. It tells God's part, as the LORD's visiting does for Sarah and Hannah, whose
+74 DR3 Oracle 2 | # THE SEED OF DAVID AND THE LAW OF RECKONING | [L4] The kinship these rows give Mary runs to a daughter of Aaron, and David's house is given to Joseph. The question is still open on one fact: that 
+74 DR3 Oracle 2 | ## Answers to the presses | [L4] Where Scripture tells God's part and leaves the act untold, the husband is still the man of the conception. An untold act differs from a withheld
+74 DR3 Oracle 2 | ## Answers to the presses | [L4] As a reading of Matthew 1:20, the child in her is the Christ (Anointed).
+74 DR3 Oracle 2 | ## Answers to the presses | [L4] As a reading, this is the pattern of the promised son: God speaks first, the woman conceives, and the angel says "also".
+74 DR3 Oracle 2 | ## DEFENDER [CR3] GRANTS, NARROWINGS & DROPPED-LIM | [L4] The keystone needs Joseph shut out at the time of the begetting. The withholding verse covers a later span.
+74 DR3 Oracle 2 | ## DEFENDER [CR3] GRANTS, NARROWINGS & DROPPED-LIM | [L4] The reading that Joseph held the child to be another's is [CR3]'s own inference "from his plan, his fear and the answer to it". The stated concer
+74 CR4 other 2 | ## 1. The span from the promise to the birth (D1;  | **[L4]** The conception is promised to a woman who states that she knows no man, and she receives the promise in that state. This is the opening of th
+74 CR4 other 2 | ## 1. The span from the promise to the birth (D1;  | **[L4]** The child is conceived between the promise and this greeting, as I granted. That falls inside the espousal. Matthew places it before any comi
+74 CR4 other 2 | ## 1. The span from the promise to the birth (D1;  | **[L4]** He takes a wife already with child, and his not knowing her runs from that taking to the birth.
+74 DR4 Oracle 2 | ## C1: The seed, the husband and the order | [L4] The conception is future at the announcement and past at the greeting. Mary's "I know not a man" gives her state at that hour. You place the conc
+74 DR4 Oracle 2 | ## C1: The seed, the husband and the order | [L4] Where Scripture tells God's part and leaves the act untold, the husband is still the man of the conception. Matthew tells God's part, names the h
+74 DR4 Oracle 2 | ## C2: "Of the Holy Ghost" | [L4] As a reading of Matthew 1:20, the child in her is the Christ (Anointed).
+74 DR4 Oracle 2 | ## C4: David's seed and the law of reckoning | [L4] You said [CR4] "Kinship with a daughter of Aaron can stand beside descent through another branch." The stated kinship runs to Aaron, and the stat
+75 DR1 Oracle 2 | ## IV. Christ was fully human | [L4] He took flesh as his brethren take it, and each seed has its own body after its kind. The defender says, [CR1] "The place a begetting man would f
+76 DR1 Oracle 2 | ## C. The seed of David and the law of reckoning | **[L4]** The seed rows require seed out of a man's body. The man the rows name beside Mary, of the house of David, is Joseph.
+76 DR1 Oracle 2 | ## D. Strike on link 5: the flesh of David "throug | **[L4]** STEP: "this flesh of David came to him through his mother" -- ASSUMES: Mary descends from David -- ROWS GIVE: Luke 1:27 gives the house of Da
+76 DR1 Oracle 2 | ## F. The untold act | **[L4]** Matthew 1:18-20 tells God's part, names the husband, and leaves the act untold, as these rows do. An untold act is not a withheld one: the on
+76 DR2 Oracle 2 | ## 4. The order of events | **[L4]** [CR2] "Matthew 1:25 then carries Joseph's abstaining on to the birth." The withholding Matthew tells runs from the taking to the birth. The b
+76 DR2 Oracle 2 | ## 4. The order of events | **[L4]** The seed rows require seed out of a man's body, and the man of David's house beside Mary is Joseph, her husband.
+76 DR2 Oracle 2 | ## 4. The order of events | **[L4]** With the knowing by which the canon tells a conception, the seed out of David's loins, and the bound that begins at the taking, Joseph knew M
+76 CR4 other 2 | ## D2 | **[L4]** The child is now in the womb. What Luke sets between the announcement and this greeting is Mary rising and going with haste. The cause he has
+76 CR4 other 2 | ## D4 | **[L4]** Reckoning goes by the father's house, and Joseph's house is the public reckoning, as I have held. D4 is how he stands in that place: by house
+76 CR4 other 2 | ## D5 | **[L4]** The throne promised to David's fruit is promised to the child Mary is to bear.
+76 CR4 other 2 | ## D5 | **[L4]** Solomon's sonship to God rests on choosing, and he is "thy son" to David. The child's name rests on what happens in his mother. God as Father
+77 CR4 other 2 | ## The timing (D1; answers C1) | [L4] The taking is obedience to a word about a child already conceived. The first thing joined to it is that he knew her not.
+77 CR4 other 2 | ## David's seed (D5; answers C3, C4 and C5) | [L4] The promise has its near son in Solomon and reaches further in Christ. Descent out of a man's body runs through generations, and daughters are co
+77 CR4 other 2 | ## David's seed (D5; answers C3, C4 and C5) | [L4] This is the rule for showing and numbering pedigree, and D4 and D5 allow Joseph that reckoning.
