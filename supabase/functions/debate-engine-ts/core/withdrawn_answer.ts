@@ -4,7 +4,7 @@
  * before its vote is final. One rule for both sides. Code finds the case and prints it; it gives and changes no grade.
  */
 import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
-import type { CanonicalChecklist, LedgerSide } from './verdict_ledger.ts';
+import { sideAnsweredPressedVerse, type CanonicalChecklist, type LedgerSide } from './verdict_ledger.ts';
 
 type Rounds = Record<string, string | null | undefined>;
 
@@ -17,8 +17,8 @@ export interface WithdrawnAnswerItem {
   item_id: string;
   side: LedgerSide;
   link: string | null;
-  /** The press lines of the checklist at this collision. */
-  presses: Array<{ id: string; verse: string; means: string }>;
+  /** The press lines of the checklist at this collision. `answered`: an answer block stands there, so UNANSWERED cannot be entered. */
+  presses: Array<{ id: string; verse: string; means: string; answered: boolean }>;
   /** The side's last block that held the withdrawn words, whole. */
   answer: { round: string; text: string };
   /** The withdrawal with the rest of its section: what the side says still stands is read beside it. */
@@ -112,7 +112,7 @@ export function withdrawnAnswerItems(rounds: Rounds, checklist: CanonicalCheckli
         link: c.target_side === 'DEFENDER' ? c.def_link : c.chal_link,
         presses: (checklist.pressed_verses || [])
           .filter(v => v.side === c.target_side && refsOf(v.verse).some(r => verses.includes(r)))
-          .map(v => ({ id: v.id, verse: v.verse, means: v.means })),
+          .map(v => ({ id: v.id, verse: v.verse, means: v.means, answered: sideAnsweredPressedVerse(rounds, v.side, v.verse) })),
         answer,
         withdrawal: { round: `${w.tag}${w.n}`, text: w.text },
         new_answers: String(rounds[`${w.tag}${w.n}`] || '')

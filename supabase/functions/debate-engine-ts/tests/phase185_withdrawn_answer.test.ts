@@ -191,3 +191,14 @@ test('a refused grade goes back once, and the judge is told which of the two was
     assert.deepEqual(kept.log, { P1: 'REFUSED' });
   });
 });
+
+test('UNANSWERED is offered only where the sheet check would enter it: no answer block stands at the verse', async () => {
+  const form = async (verse: string) => {
+    const cl = checklist('DEFENDER');
+    cl.pressed_verses[0].verse = verse;
+    const [item] = await on(() => withdrawnAnswerItems(debate('CR'), cl));
+    return buildReconsiderationUserPrompt([], false, false, false, null, null, [{ ...item, judge_grade: 'UNDERDETERMINED', own_marks: { V1: 'MEETS' } }]);
+  };
+  assert.match(await form('Romans 1:3'), /\{"item_id":"V1","new_grade":"MEETS\|MISSES","quoted_answer"/);
+  assert.match(await form('Acts 2:30'), /\{"item_id":"V1","new_grade":"MEETS\|MISSES\|UNANSWERED","quoted_answer"/);
+});

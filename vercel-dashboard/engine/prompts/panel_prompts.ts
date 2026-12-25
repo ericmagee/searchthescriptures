@@ -2346,10 +2346,15 @@ export function buildReconsiderationUserPrompt(
   // ACCEPT and HOLD stand in no reply on a withdrawn answer: there is no grade to accept (Wall 18995 B 5).
   const ownForm = `{"item_id":"P1","new_grade":"...","pressed_verse":"Book Ch:V \\"exact KJV\\" (required on a break)","quoted_answer":"verbatim substring from laid answer block (required on a break)","why_not_fit":"why quoted answer fails to fit pressed_verse (required on a break)",${reconLayers},"reason":"..."}`;
   const markIds = [...new Set(withdrawn.flatMap(w => Object.keys(w.own_marks)))];
-  const markForm = markIds.length > 0
-    ? `{"item_id":"${markIds[0]}","new_grade":"MEETS|MISSES|UNANSWERED","quoted_answer":"verbatim substring from laid answer block (required on MISSES)",${reconLayers},"reason":"..."}`
-    : '';
-  const ownForms = [ownForm, ...(markForm ? [markForm] : [])].join(',');
+  // A grade that the sheet check refuses is not offered: UNANSWERED stands only where no answer block exists.
+  const marked = markIds.map(id => ({ id, answered: withdrawn.some(w => w.presses.some(p => p.id === id && p.answered)) }));
+  const markForms = [true, false].flatMap(answered => {
+    const first = marked.find(m => m.answered === answered);
+    return first
+      ? [`{"item_id":"${first.id}","new_grade":"${answered ? 'MEETS|MISSES' : 'MEETS|MISSES|UNANSWERED'}","quoted_answer":"verbatim substring from laid answer block (required on MISSES)",${reconLayers},"reason":"..."}`]
+      : [];
+  });
+  const ownForms = [ownForm, ...markForms].join(',');
   if (withdrawn.length > 0 && diffs.length === 0 && !dualAlarm) {
     return [
       ...(phase2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(useN5), ''] : []),
