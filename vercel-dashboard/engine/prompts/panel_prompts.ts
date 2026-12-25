@@ -32,6 +32,7 @@ import {
   coerceLinksToObject,
   ENFORCER_L2_SPEC_LINE,
   readersLayersRuleEnabled,
+  fourLayersRequired,
 } from '../core/readers_layers_rule.ts';
 import {
   buildCloseRoundInlineNotes,
@@ -1581,6 +1582,7 @@ const STATEMENT_DEFECT_S1_CLAUSE: Record<StatementDefect['code'], string> = {
   MISSING_L4:
     '`l4`, your conclusion why the point is strong or weak, resting on at least two of the lower layers shown.',
   L4_TOO_LONG: JUDGE_L4_MAX_CHARS_RULE,
+  MISSING_LINKS: VERBATIM_LINKS_RULE_LINE.replace(/;$/, '.'),
   MISSING_LINK_ID: 'Each point gives `id`, the link its line stands in.',
   MISSING_AGAINST: 'Each STRONGEST point gives `against`, the link of the other side that it presses hardest.',
   INVALID_FAULT:
@@ -2079,7 +2081,10 @@ export function buildPhase2ViolationSendBackPrompt(
     parts.push('"links":[...]');
     a4Lists = parts.join(',');
   }
-  const body = PHASE2_V2_SENDBACK_TEMPLATE
+  const template = fourLayersRequired()
+    ? PHASE2_V2_SENDBACK_TEMPLATE.replace('"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}', () => judgeLayersFormJson(true))
+    : PHASE2_V2_SENDBACK_TEMPLATE;
+  const body = template
     .replace('<each statement, whole>', () => formattedStatements)
     .replace('<the lists of A4 that hold a corrected entry>', () => a4Lists);
   return `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5Active)}\n\n${body}`;

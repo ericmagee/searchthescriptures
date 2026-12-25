@@ -434,6 +434,7 @@ export interface StatementDefect {
     | 'MISSING_L3'
     | 'MISSING_L4'
     | 'L4_TOO_LONG'
+    | 'MISSING_LINKS'
     | 'MALFORMED_STATEMENT_JSON'
     | 'MISSING_LINK_ID'
     | 'MISSING_AGAINST'
@@ -2330,6 +2331,17 @@ export function validateJudgeStatement(
         point: e.point,
         code: 'L4_TOO_LONG',
         reason: `${e.side} ${e.point}: Layer 4 is ${l4.length} characters (maximum ${JUDGE_L4_MAX_CHARS} characters).`,
+      });
+    }
+
+    // The links are asked for as at a grade, once layers are there to link (Wall 18520, W3 point 3; 18524 item 5).
+    if (s1On && fourLayersRequired() && l1 && l2 && l3 && !hasValidLayerLinks(e.layers, true)) {
+      defects.push({
+        slot: slotKey,
+        side: e.side,
+        point: e.point,
+        code: 'MISSING_LINKS',
+        reason: `${e.side} ${e.point}: \`links\` does not say how the lower layers carry the decision.`,
       });
     }
 
