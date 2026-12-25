@@ -1,0 +1,22 @@
+== ODV1-mxvg5ckd-1ng9gxmg {"DEFENDER":[21,0],"CHALLENGER":[38,0]}
+== ODV1-mxvkg03m-z4peubxh {"DEFENDER":[6,0],"CHALLENGER":[6,0]}
+== ODV1-mxw15nzo-m201sbeu {"DEFENDER":[33,0],"CHALLENGER":[18,0]}
+== ODV1-mxw3kdvn-3g7caeed {"DEFENDER":[13,0],"CHALLENGER":[23,0]}
+== ODV1-mxw9b270-ybclnm8o {"DEFENDER":[11,0],"CHALLENGER":[21,0]}
+mxxeu5zi V31 CHALLENGER Luke 1:27 -> C2 | spark:MEETS sol:MEETS chatgpt:MEETS | MEANS: "of the house of David" follows Joseph
+== ODV1-mxxeu5zi-alfvnwul {"DEFENDER":[26,0],"CHALLENGER":[11,1]}
+== ODV1-mxwdhsn3-cv3ljxo3 {"DEFENDER":[22,0],"CHALLENGER":[37,0]}
+== ODV1-mxwgrldy-w7g50vlg {"DEFENDER":[18,0],"CHALLENGER":[16,0]}
+== ODV1-mxwnpbm4-4bmwufa6 {"DEFENDER":[15,0],"CHALLENGER":[25,0]}
+== ODV1-mxxhixyu-2joq15b4 {"DEFENDER":[44,0],"CHALLENGER":[13,0]}
+== ODV1-mxxmzcjw-y0oh07fu {"DEFENDER":[41,0],"CHALLENGER":[9,0]}
+== ODV1-mxxxqw4f-lmxyk7an {"DEFENDER":[32,0],"CHALLENGER":[28,0]}
+== ODV1-mxy7iqtm-fx45jw5r {"DEFENDER":[19,0],"CHALLENGER":[32,0]}
+== ODV1-mxyoeg3i-jsd223cs {"DEFENDER":[31,0],"CHALLENGER":[23,0]}
+== ODV1-mxyva4gp-hwl2f9bv {"DEFENDER":[37,0],"CHALLENGER":[29,0]}
+== ODV1-mxz3q8a0-49x0h403 {"DEFENDER":[29,0],"CHALLENGER":[36,0]}
+== ODV1-mxzhlofw-1evc50lz {"DEFENDER":[30,0],"CHALLENGER":[17,0]}
+== ODV1-my0tazdb-pcaba481 {"DEFENDER":[13,0],"CHALLENGER":[8,0]}
+== ODV1-my2hfldr-33vzisqg {"DEFENDER":[34,0],"CHALLENGER":[22,0]}
+== ODV1-my2l4uu3-sziq4sc2 {"DEFENDER":[17,0],"CHALLENGER":[17,0]}
+== ODV1-my2qhgb4-rw2al1ab {"DEFENDER":[21,0],"CHALLENGER":[19,0]}
