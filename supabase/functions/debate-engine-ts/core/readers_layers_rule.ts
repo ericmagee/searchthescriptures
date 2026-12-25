@@ -1,3 +1,4 @@
+import { givesWordOf } from './original_words.ts';
 import { extractNormalizedVerseRefs } from './panel_artifacts.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from './prompt_rules.ts';
 
@@ -514,22 +515,45 @@ export function fourLayersRequired(env?: Record<string, string | undefined>): bo
   return /^(?:1|true|yes|on)$/i.test(String(e.FOUR_LAYERS_REQUIRED_ENABLED ?? '').trim());
 }
 
+/** The verses a layer names; "Rom. 1:3" is read as "Rom 1:3". */
+const versesNamed = (text: string): string[] => [
+  ...new Set(
+    extractNormalizedVerseRefs(text.replace(/([A-Za-z])\.(?=\s*\d)/g, '$1 ').replace(/ {2,}/g, ' '))
+      .flatMap(r => r.keys)
+      .filter(k => /\d:\d+$/.test(k)),
+  ),
+];
+
 /**
- * The layers a decision leaves blank. No mark stands in place of a layer: NO VERSE, NOT LAID and NONE are blanks
- * (operator, 19:13 CST 12-24: "You can't have a layer 4 without the supporting 3"). Always empty while the switch
- * is not on.
+ * The layers a decision does not give, each with what is missing. Tested is what must be there, not a list of marks
+ * (W4, Wall 18426 A 1): `l1` names a verse, `l2` gives a Hebrew or Greek word of that verse, `l3` names a verse other
+ * than that verse (operator, 19:13 CST 12-24: "You can't have a layer 4 without the supporting 3"). Always empty
+ * while the switch is not on.
  */
-export function layersLeftBlank(rawLayers: unknown): string[] {
+export function layersNotGiven(rawLayers: unknown): Array<{ layer: 'l1' | 'l2' | 'l3' | 'l4'; why: string }> {
   if (!fourLayersRequired()) return [];
   const l = (rawLayers && typeof rawLayers === 'object' && !Array.isArray(rawLayers) ? rawLayers : {}) as Record<string, unknown>;
   const v = (k: string) => (l[k] && typeof l[k] === 'object' ? JSON.stringify(l[k]).replace(/^(?:\[\]|\{\}|\[""\])$/, '') : String(l[k] ?? '')).trim();
-  const out: string[] = [];
-  if (!isSubstantiveLayerString(v('l1'), true)) out.push('l1');
-  if (!isSubstantiveLayerString(v('l2'), true)) out.push('l2');
-  if (!isSubstantiveLayerString(v('l3'), true)) out.push('l3');
-  if (!isSubstantiveLayerString(v('l4'), false)) out.push('l4');
+  const out: ReturnType<typeof layersNotGiven> = [];
+  const l1Verses = versesNamed(v('l1'));
+  if (!isSubstantiveLayerString(v('l1'), true)) out.push({ layer: 'l1', why: '' });
+  else if (l1Verses.length === 0) out.push({ layer: 'l1', why: 'names no verse' });
+  if (!isSubstantiveLayerString(v('l2'), true)) out.push({ layer: 'l2', why: '' });
+  else if (!givesWordOf(v('l2'), l1Verses)) out.push({ layer: 'l2', why: 'gives no Hebrew or Greek word of the `l1` verse' });
+  if (!isSubstantiveLayerString(v('l3'), true)) out.push({ layer: 'l3', why: '' });
+  else if (!versesNamed(v('l3')).some(k => !l1Verses.includes(k))) out.push({ layer: 'l3', why: 'names no verse other than the `l1` verse' });
+  if (!isSubstantiveLayerString(v('l4'), false)) out.push({ layer: 'l4', why: '' });
   return out;
 }
+
+export const layersLeftBlank = (rawLayers: unknown): string[] => layersNotGiven(rawLayers).map(x => x.layer);
+
+/** What a page prints where a layer is missing: a mark that reads like an answer hides the gap. */
+export const missingLayerMark = (): string => (fourLayersRequired() ? 'MISSING' : 'NOT LAID');
+
+/** "l2, l3 (names no verse other than the `l1` verse)"; '' where every layer is given. */
+export const layersNotGivenText = (rawLayers: unknown): string =>
+  layersNotGiven(rawLayers).map(x => (x.why ? `${x.layer} (${x.why})` : x.layer)).join(', ');
 
 /**
  * The links a decision needs. With no layer to skip, all three lower layers are shown and the decision is argued
@@ -549,8 +573,8 @@ export function blankLayersLine(obj: unknown, ids: string[]): string {
     const m = id.match(/^([a-z0-9_]+)\[(\d+)\]$/i);
     const arr = m ? o[m[1]] : null;
     const ly = m ? (Array.isArray(arr) ? (arr[Number(m[2])] as Record<string, unknown> | undefined)?.layers : undefined) : o[`${id}_layers`] ?? o[id];
-    const blank = layersLeftBlank(ly);
-    if (blank.length > 0) parts.push(`${id}: ${blank.join(', ')}`);
+    const blank = layersNotGivenText(ly);
+    if (blank) parts.push(`${id}: ${blank}`);
   }
   return parts.length > 0 ? `\nLeft blank: ${parts.join('; ')}.` : '';
 }

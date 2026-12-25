@@ -18,10 +18,12 @@ import { expandVerseRangesInText } from '../core/verdict_ledger.ts';
 import type { OrchestratorTransports, VerseRef } from './types.ts';
 
 /**
- * Not touched: the debaters' rounds and every signed posture (locked pages), the synthesis, and the two keystone
+ * Not touched: the debaters' rounds and what debaters, readers and the writer sign, the synthesis, and the two keystone
  * questions, whose form passed its paid test with its own marks (Wall 18393 B 10).
  */
 const NOT_TOUCHED = /^(?:ROUND_|ACCEPT_|SYNTHESIS$|ORDER7_)/;
+/** The agreement of the judges and of the enforcers: the words are put in, and no sheet. */
+const SIGNED_BY_JUDGES = /^ACCEPT_(?:ENFORCER_)?POSTURE(?:_RETURN)?$/;
 const ASKS_LAYERS = /`l2`|"l2"|\[L2\] (?:<|the Hebrew|Hebrew\/Greek)/;
 /** A message that lays the record before the model; a posture to be signed names verses too, and gets no sheet. */
 const HOLDS_RECORD = /(?:CR|DR)[1-4]/;
@@ -93,6 +95,9 @@ export function withFourLayers(transports: OrchestratorTransports): Orchestrator
     ...transports,
     llm: Object.assign(Object.create(Object.getPrototypeOf(llm)), llm, {
       call: async (req: Parameters<typeof llm.call>[0]) => {
+        if (SIGNED_BY_JUDGES.test(req.stage)) {
+          return llm.call({ ...req, messages: req.messages.map(m => (m.role === 'assistant' ? m : { ...m, content: fourLayersWords(m.content) })) });
+        }
         if (NOT_TOUCHED.test(req.stage)) return llm.call(req);
         let messages = req.messages;
         try {

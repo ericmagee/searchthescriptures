@@ -125,9 +125,9 @@ test("FL-6: a judge's sheet: the grade with a blank layer goes back by name, on 
   withSwitch(true, () => {
     const m = run();
     assert.deepEqual(m.map(x => [x.id, x.codes, x.reason]), [
-      ['D2', ['LAYER_LEFT_BLANK'], 'left blank: `l2`'],
-      ['C1', ['LAYER_LEFT_BLANK'], 'left blank: `l3`'],
-      ['C2', ['LAYER_LEFT_BLANK'], 'left blank: `l2`'],
+      ['D2', ['LAYER_LEFT_BLANK'], 'left blank: l2'],
+      ['C1', ['LAYER_LEFT_BLANK'], 'left blank: l3'],
+      ['C2', ['LAYER_LEFT_BLANK'], 'left blank: l2'],
     ]);
   });
 });

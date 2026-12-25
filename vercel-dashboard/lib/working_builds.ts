@@ -21,6 +21,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'CLASS2_LINK_QUESTION_ENABLED',
   'COMMIT12_GROUND_A_DRAFT5_ENABLED',
   'JUDGE_SHEET_IN_PARTS_ENABLED',
+  // 3. The bad testimony report: every answer of a judge shows the four layers.
+  'JUDGES_REPORT_ANSWER_LAYERS_ENABLED',
 ];
 
 /**

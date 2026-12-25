@@ -24,6 +24,8 @@ import {
   fourLayersRequired,
   isSubstantiveLinkValue,
   layersLeftBlank,
+  layersNotGivenText,
+  missingLayerMark,
   leftOutLayersConsequenceEnabled,
   READERS_ENFORCERS_LAYERS_RULE_130,
   READERS_LAYERS_ENDING_RECORD_ONLY,
@@ -42,6 +44,8 @@ import {
   hasFourValidLayers,
   judgesLeftOutLayersConsequenceEnabled,
   parseLayersRecord,
+  layerLinksText,
+  reportAnswerLayersInspector,
   validateJudgeStatement,
   type CanonicalChecklist,
   type EnteredConcededLinkRef,
@@ -221,6 +225,32 @@ export const PHASE2_A1_ACKNOWLEDGMENT_RULE = "THE ACKNOWLEDGMENT (`dashboard_ack
 export const PHASE2_A2_QUESTION = "For each keystone: which numbered line, if any, speaks or agrees against it? Every numbered line is answered in THE ACKNOWLEDGMENT. A line that this page missed may be named there, quoted whole with its round.";
 export const PHASE2_A2_REASON_NEW = "On a keystone given any other grade, `reason` gives the numbers of the entries that decide it.";
 export const PHASE2_A3_COMPACTNESS_NEW = "THE STATEMENT, every CHARGE and BAD TESTIMONY entry of THE ACKNOWLEDGMENT, and every entry of THE ANSWER TO A CONCEDE always carry `layers`, and the field lengths for `layers` apply to them. `reason` field length MAX in THE ACKNOWLEDGMENT is 160 char.";
+
+/**
+ * Every answer of a judge to the bad testimony report shows the four layers (operator, 18:29 and 19:02 CST 12-24).
+ * Words: W1, `fairjudge/w1/ack_layers`, draft 3 section 1 and draft 1 sections 2 to 4; the sentence for a line that
+ * quotes no verse is that of Wall 18394 B 4, since no layer is left out.
+ */
+export function reportAnswerLayersEnabled(env?: Record<string, string | undefined>): boolean {
+  const e = env ?? ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {});
+  return /^(?:1|true|yes|on)$/i.test(String(e.JUDGES_REPORT_ANSWER_LAYERS_ENABLED ?? '').trim());
+}
+export const REPORT_ANSWER_REASON_RULE = 'Every other entry gives `reason`, why, from the words of the two lines.';
+export const REPORT_ANSWER_LAYERS_RULE =
+  'Every other entry gives `layers` in the same form: `l1`, the verse the numbered line rests on, whole; where that line quotes no verse, the [L1] verse of the link it belongs to, whole; where it belongs to no link, the verse quoted in the block in which it stands that the line most nearly speaks of, whole; `l2`, the Hebrew or Greek of that verse, as laid in the record or on the served sheet; `l3`, the supporting verses of that block or link, whole; where it shows none, another verse laid in the record that bears on the line, whole; `links`, one sentence for each lower layer your answer is argued from, at least two; `l4`, why `against` is answered so.';
+export function acknowledgmentRule(): string {
+  return reportAnswerLayersEnabled()
+    ? PHASE2_A1_ACKNOWLEDGMENT_RULE.replace(REPORT_ANSWER_REASON_RULE, () => REPORT_ANSWER_LAYERS_RULE)
+    : PHASE2_A1_ACKNOWLEDGMENT_RULE;
+}
+export function phase2CompactnessRule(): string {
+  return reportAnswerLayersEnabled()
+    ? PHASE2_A3_COMPACTNESS_NEW.replace('every CHARGE and BAD TESTIMONY entry of THE ACKNOWLEDGMENT', 'every entry of THE ACKNOWLEDGMENT').replace(
+        ' `reason` field length MAX in THE ACKNOWLEDGMENT is 160 char.',
+        '',
+      )
+    : PHASE2_A3_COMPACTNESS_NEW;
+}
 export const PHASE2_A4_SEND_BACK_TAIL = "Write ONLY the entries listed above and return one strict JSON object and nothing else.";
 export const PHASE2_A5_RECORD_NOTE = "**A5. Record.** Every entry is printed whole in the transcript. The same `reason` or `l4` on two entries is marked SAME REASON. A judge with an entry still missing after the second send-back (V2) reads DID NOT ACKNOWLEDGE at the top of its section, with the numbers.";
 export const PHASE2_S1_STATEMENT_ADDITION = "Each point gives `id`, the link its line stands in. Each STRONGEST point gives `against`, the link of the other side that it presses hardest. Each WEAKEST point gives `fault`, exactly one of: CIRCULAR, its [L4] is reached only by taking the matter in dispute as given; UNFOOTED, it shows fewer than two lower layers; CHANGED, a step was narrowed, changed or dropped; OWN WORDS, that side's own words grant, withdraw or speak against it; or NONE. With NONE, `l4` gives, from the rows, why the link stands with the weak point counted against it, resting on at least two of the lower layers shown. Where the page lists a CHARGE, a BAD TESTIMONY line or a FACT MARKED NOT STATED against a side, that side's weakest point is one of those lines, or `passed_over` gives their numbers and why none of them is weaker than the line chosen. The weakest point is a line that side still holds, or the words by which it granted, withdrew or changed a step of the link. A line it withdrew or narrowed away from that took no step of the link with it is not a weakest point. Where the page lists a CHARGE by a side against the other side's keystone, that side's strongest point is one of those charges, or `passed_over` gives their numbers and why another line presses harder. Each WEAKEST point also gives `same_test`: `line`, the line of the other side nearest to the same ground, whole with its round tag; `weakens`, YES or NO, whether that ground weakens that line too; and `why`, from the words of the two lines. `passed_over` and `why` field length MAX is 160 char.";
@@ -6461,7 +6491,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
       for (const ca of answers || []) {
         const quotedLines = Array.isArray(ca.lines) && ca.lines.length > 0 ? ` | lines: ${ca.lines.join(' ; ')}` : '';
         const ly = ca.layers
-          ? ` | [L1] ${ca.layers.l1 || 'NOT LAID'} | [L2] ${ca.layers.l2 || 'NOT LAID'} | [L3] ${ca.layers.l3 || 'NOT LAID'} | [L4] ${ca.layers.l4 || 'NOT LAID'}`
+          ? ` | [L1] ${ca.layers.l1 || missingLayerMark()} | [L2] ${ca.layers.l2 || missingLayerMark()} | [L3] ${ca.layers.l3 || missingLayerMark()} | [L4] ${ca.layers.l4 || missingLayerMark()}`
           : '';
         outLines.push(`- LINK ${ca.id}: ${ca.answer}${quotedLines}${ly}`);
       }
@@ -6603,12 +6633,12 @@ export interface Phase2LedgerEntry {
 
 function formatReaderFourLayersOneLine(ly: FourLayers): string {
   const parts = [
-    `[L1] ${ly.l1 || 'NOT LAID'}`,
-    `[L2] ${ly.l2 || 'NOT LAID'}`,
-    `[L3] ${ly.l3 || 'NOT LAID'}`,
+    `[L1] ${ly.l1 || missingLayerMark()}`,
+    `[L2] ${ly.l2 || missingLayerMark()}`,
+    `[L3] ${ly.l3 || missingLayerMark()}`,
   ];
   if (ly.links) parts.push(`[LINKS] ${ly.links}`);
-  parts.push(`[L4] ${ly.l4 || 'NOT LAID'}`);
+  parts.push(`[L4] ${ly.l4 || missingLayerMark()}`);
   return parts.join(' | ');
 }
 
@@ -9777,6 +9807,8 @@ export interface AcknowledgmentDefect {
     | 'L4_TOO_LONG'
     | 'KJV_MISMATCH';
   reason: string;
+  /** The layers not given, for the send-back. */
+  left_blank?: string;
 }
 
 export function validateJudgeAcknowledgment(
@@ -9805,6 +9837,8 @@ export function validateJudgeAcknowledgment(
   const engineFaults: string[] = [];
   const seen = new Map<number, JudgeAcknowledgmentItem>();
   const reasonMap = new Map<string, number[]>();
+  const everyAnswerLayered = reportAnswerLayersEnabled();
+  const layersFaults = everyAnswerLayered ? reportAnswerLayersInspector(rounds, kjvCheckFn, engineFaults) : null;
 
   for (const e of list) {
     if (seen.has(e.num)) {
@@ -9869,6 +9903,9 @@ export function validateJudgeAcknowledgment(
           code: 'L4_TOO_LONG',
           reason: `Line ${e.num}: Layer 4 is ${l4.length} characters (maximum ${ackMaxL4} characters).`,
         });
+      } else if (layersFaults) {
+        const f = layersFaults(e.num, e.layers).filter(c => c.code === 'MISSING_LINKS' || c.code === 'VERSE_NOT_IN_ROUNDS');
+        if (f.length > 0) defects.push({ num: e.num, code: 'MISSING_LAYERS', reason: `Line ${e.num}: ${f.map(c => c.reason).join('; ')}.`, left_blank: layersNotGivenText(e.layers) });
       }
       // B-3: check ALL canonical KJV references in layers.l1 via extractAllCanonicalKjvRefs & surface ENGINE_FAULT telemetry.
       if (l1 && kjvCheckFn) {
@@ -9896,6 +9933,17 @@ export function validateJudgeAcknowledgment(
           reasonMap.set(k, arr);
         }
       }
+    } else if (layersFaults) {
+      const maxL4 = role === 'judge' ? JUDGE_L4_MAX_CHARS : L4_MAX_CHARS;
+      const l4 = String(e.layers?.l4 || '').trim();
+      const f = layersFaults(e.num, e.layers).filter(c => c.code !== 'L4_TOO_LONG');
+      if (f.length > 0) {
+        defects.push({ num: e.num, code: 'MISSING_REASON', reason: `Line ${e.num}: ${f.map(c => c.reason).join('; ')}.`, left_blank: layersNotGivenText(e.layers) });
+      } else if (l4.length > maxL4) {
+        defects.push({ num: e.num, code: 'L4_TOO_LONG', reason: `Line ${e.num}: Layer 4 is ${l4.length} characters (maximum ${maxL4} characters).` });
+      }
+      const k = normalizeOverlapText(l4);
+      if (k.length >= 12) reasonMap.set(k, [...(reasonMap.get(k) || []), e.num]);
     } else {
       const rsn = String(e.reason || '').trim();
       if (!rsn) {
@@ -9964,6 +10012,12 @@ export function formatAcknowledgmentTranscriptSection(
   if (missingNums.length > 0) {
     lines.push(`${missingHeading} (${seat}): lines ${missingNums.join(', ')}`);
   }
+  const layered = reportAnswerLayersEnabled();
+  if (layered) {
+    const faults = reportAnswerLayersInspector();
+    const without = entries.filter(e => faults(e.num, e.layers).some(c => c.code !== 'L4_TOO_LONG')).map(e => e.num);
+    if (without.length > 0) lines.push(`LAYERS LEFT OUT (${seat}): lines ${without.join(', ')}`);
+  }
   const counts = new Map<string, number>();
   for (const e of entries) {
     const key = normalizeOverlapText(e.layers?.l4 || e.reason || '');
@@ -9973,8 +10027,10 @@ export function formatAcknowledgmentTranscriptSection(
     const key = normalizeOverlapText(e.layers?.l4 || e.reason || '');
     const sameTag = key.length >= 12 && (counts.get(key) || 0) >= 2 ? ' [SAME REASON]' : '';
     if (e.layers) {
+      const quoted = layered && !e.line && !e.ground ? '' : ` | line=${e.line || ''} | ground=${e.ground || 'NONE STATED'}`;
+      const links = layered ? ` | [LINKS] ${layerLinksText(e.layers.links)}` : '';
       lines.push(
-        `${e.num}. against=${e.against}${sameTag} | line=${e.line || ''} | ground=${e.ground || 'NONE STATED'} | [L1] ${e.layers.l1 || ''} | [L2] ${e.layers.l2 || ''} | [L3] ${e.layers.l3 || ''} | [L4] ${e.layers.l4 || ''}`,
+        `${e.num}. against=${e.against}${sameTag}${quoted} | [L1] ${e.layers.l1 || ''} | [L2] ${e.layers.l2 || ''} | [L3] ${e.layers.l3 || ''}${links} | [L4] ${e.layers.l4 || ''}`,
       );
     } else {
       lines.push(`${e.num}. against=${e.against}${sameTag} | reason=${e.reason || ''}`);
@@ -10540,7 +10596,9 @@ export function toPlainEnglishV3Fault(code: string, rawReason?: string): string 
     case 'KJV_MISMATCH':
       return 'the Layer 1 verse quote does not match the 1611 KJV text';
     case 'MISSING_REASON':
-      return 'missing a reason drawn from the words of the two lines';
+      return reportAnswerLayersEnabled()
+        ? 'missing required parts of the four layers'
+        : 'missing a reason drawn from the words of the two lines';
     case 'REASON_TOO_LONG':
       return 'the reason exceeds 160 characters';
     case 'PASSED_OVER_REQUIRED':
@@ -10848,7 +10906,7 @@ export function formatViolationStatementV1(v: Phase2ViolationStatement): string 
   ];
   if (v.layers && (v.layers.l1 || v.layers.l2 || v.layers.l3 || v.layers.l4)) {
     lines.push(
-      `[L1] ${v.layers.l1 || 'NOT LAID'} [L2] ${v.layers.l2 || 'NOT LAID'} [L3] ${v.layers.l3 || 'NOT LAID'} [L4] ${v.layers.l4 || 'NOT LAID'}`,
+      `[L1] ${v.layers.l1 || missingLayerMark()} [L2] ${v.layers.l2 || missingLayerMark()} [L3] ${v.layers.l3 || missingLayerMark()} [L4] ${v.layers.l4 || missingLayerMark()}`,
     );
   }
   const actStr =
@@ -10879,9 +10937,9 @@ export function formatViolationStatementV1(v: Phase2ViolationStatement): string 
               .join('; ')
           : '';
     lines.push(
-      `FINAL OVERSIGHT LAYERS: [L1] ${v.oversight_layers.l1 || 'NOT LAID'} [L2] ${v.oversight_layers.l2 || 'NOT LAID'} [L3] ${v.oversight_layers.l3 || 'NOT LAID'}` +
+      `FINAL OVERSIGHT LAYERS: [L1] ${v.oversight_layers.l1 || missingLayerMark()} [L2] ${v.oversight_layers.l2 || missingLayerMark()} [L3] ${v.oversight_layers.l3 || missingLayerMark()}` +
         (linksStr ? ` [LINKS] ${linksStr}` : '') +
-        ` [L4] ${v.oversight_layers.l4 || 'NOT LAID'}`,
+        ` [L4] ${v.oversight_layers.l4 || missingLayerMark()}`,
     );
   }
   return lines.join('\n');
@@ -13153,9 +13211,9 @@ export function applyClass2LinkQuestionDecisionsToLedger(params: {
 function formatClass2DecisionLayersWithLinks(ly: FourLayers | null | undefined): string {
   if (!ly) return '';
   const parts = [
-    `[L1] ${ly.l1 || 'NOT LAID'}`,
-    `[L2] ${ly.l2 || 'NOT LAID'}`,
-    `[L3] ${ly.l3 || 'NOT LAID'}`,
+    `[L1] ${ly.l1 || missingLayerMark()}`,
+    `[L2] ${ly.l2 || missingLayerMark()}`,
+    `[L3] ${ly.l3 || missingLayerMark()}`,
   ];
   if (typeof ly.links === 'string' && ly.links.trim()) {
     parts.push(`[LINKS] ${ly.links.trim()}`);
@@ -13167,7 +13225,7 @@ function formatClass2DecisionLayersWithLinks(ly: FourLayers | null | undefined):
     }
     if (linkParts.length > 0) parts.push(`[LINKS] ${linkParts.join('; ')}`);
   }
-  parts.push(`[L4] ${ly.l4 || 'NOT LAID'}`);
+  parts.push(`[L4] ${ly.l4 || missingLayerMark()}`);
   return parts.join(' | ');
 }
 
@@ -13227,7 +13285,9 @@ export function collectClearedClass2LinkQuestionDisplayItems(
       quote: d.quote,
       status: 'CLEARED (LEADS)',
       layers: d.layers ?? null,
-      layers_text: formatClass2DecisionLayersWithLinks(d.layers),
+      layers_text:
+        formatClass2DecisionLayersWithLinks(d.layers) +
+        (layersNotGivenText(d.layers) ? ` | LEFT BLANK BY THE SIDE: ${layersNotGivenText(d.layers)}` : ''),
     });
   }
   return out;

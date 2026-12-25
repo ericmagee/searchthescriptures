@@ -2,6 +2,7 @@ import { PHASE2_N1_APPROVED_NOTICE, dedupServedLexiconSheet } from './bad_testim
 import { JUDGE_L4_MAX_CHARS } from './cure.ts';
 import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from './prompt_rules.ts';
+import { layersNotGiven, missingLayerMark } from './readers_layers_rule.ts';
 import {
   expandVerseRangesInText,
   parseLayersRecord,
@@ -642,6 +643,10 @@ export function parseAndValidateExitInterviewReply(
     if (lowerCount < 2) {
       defects.push(`Question ${qNum}, layers: fewer than two lower layers shown`);
     }
+    for (const { layer, why } of layersNotGiven(lay)) {
+      const at = `Question ${qNum}, ${layer}:`;
+      if (layer !== 'l4' && !defects.some(d => d.startsWith(at))) defects.push(`${at} ${why || 'missing'}`);
+    }
     const missingLinkLayers = findMissingLinkLayers(lay, shownLowerLayers);
     for (const mk of missingLinkLayers) {
       defects.push(`Question ${qNum}, links.${mk}: missing one-sentence link for shown layer ${mk}`);
@@ -721,9 +726,9 @@ export function formatJudgeExitInterviewSection(
       lines.push('Answer: NO ANSWER');
       continue;
     }
-    lines.push(`[L1] ${String(ans.layers.l1 || 'NOT LAID').trim()}`);
-    lines.push(`[L2] ${String(ans.layers.l2 || 'NOT LAID').trim()}`);
-    lines.push(`[L3] ${String(ans.layers.l3 || 'NOT LAID').trim()}`);
+    lines.push(`[L1] ${String(ans.layers.l1 || missingLayerMark()).trim()}`);
+    lines.push(`[L2] ${String(ans.layers.l2 || missingLayerMark()).trim()}`);
+    lines.push(`[L3] ${String(ans.layers.l3 || missingLayerMark()).trim()}`);
     const linksStr = formatLinksForDisplay(ans.layers.links);
     if (linksStr) {
       lines.push(`LINKS: ${linksStr}`);

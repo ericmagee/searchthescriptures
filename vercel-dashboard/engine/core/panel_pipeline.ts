@@ -63,7 +63,7 @@ import {
   type EnforcerItemMeta,
 } from './enforcer_parse.ts';
 import { listTranscriptRoundKeys } from './factual_appeal.ts';
-import { servedWordsOf } from './original_words.ts';
+import { givesWordOf, servedWordsOf } from './original_words.ts';
 import { areDistinctNoVerseQuotes, coerceLinksToObject, fourLayersRequired, isSubstantiveLinkValue } from './readers_layers_rule.ts';
 import {
   bnsRefuse,
@@ -2210,8 +2210,9 @@ export function checkEnforcerFourLayerSubstance(
   // EVERY rule (including `E-APPLY S<n>`, `E-GATE B7`, `E-GATE B`, `E-GATE M`, `K-RECHK`,
   // `E-REVCLOSE`, etc.) fails closed on substantive four-layer validation.
   const verdictUp = String(opts?.verdict || 'DISAGREE').toUpperCase();
-  const holdPrefix =
-    verdictUp === 'AGREE' ? ENFORCER_FOUR_LAYER_AGREE_HOLD_PREFIX : ENFORCER_FOUR_LAYER_HOLD_PREFIX;
+  const holdPrefix = (
+    verdictUp === 'AGREE' ? ENFORCER_FOUR_LAYER_AGREE_HOLD_PREFIX : ENFORCER_FOUR_LAYER_HOLD_PREFIX
+  ).replace('[L1]+[L3]', fourLayersRequired() ? '[L1]+[L2]+[L3]' : '[L1]+[L3]');
   const rt = String(roundsText || '');
   if (!rt.trim()) {
     const missing = ['roundsText absent (fail-closed)'];
@@ -2306,6 +2307,8 @@ export function checkEnforcerFourLayerSubstance(
       } else if (wordAtIssue) {
         missing.push(fourLayersRequired() ? '[L2] absent' : '[L2] absent when a Hebrew/Greek or Strongs word is at issue');
       }
+    } else if (fourLayersRequired() && l1Keys.size > 0 && !givesWordOf(effectiveL2.join(' '), [...l1Keys])) {
+      missing.push('[L2] gives no Hebrew or Greek word of the [L1] verse');
     }
   } else if (wordAtIssue) {
     missing.push(fourLayersRequired() ? '[L2] absent' : '[L2] absent when a Hebrew/Greek or Strongs word is at issue');

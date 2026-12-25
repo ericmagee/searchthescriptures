@@ -39,9 +39,11 @@ import {
   formatViolationStatementV1,
   judgesWeighFirstOverrideEnabled,
   OVERRIDE_KEYSTONE_DRAFT2_RULE,
-  PHASE2_A1_ACKNOWLEDGMENT_RULE,
+  acknowledgmentRule,
+  REPORT_ANSWER_LAYERS_RULE,
+  reportAnswerLayersEnabled,
   PHASE2_A2_REASON_NEW,
-  PHASE2_A3_COMPACTNESS_NEW,
+  phase2CompactnessRule,
   PHASE2_A4_SEND_BACK_TAIL,
   getEffectivePhase2BadTestimonyRule,
   PHASE2_B2_KEYSTONE_CONCEDE_RULE,
@@ -1276,7 +1278,7 @@ export function buildWaveBjLedgerRules1To4Lines(opts: {
     ' -- do NOT compute totals, standings, keystone state, verdict_tag, or RESULT (the deterministic engine computes all derived verdict fields from your atomic ledger under the Ruling 185 symmetric matrix).';
 
   const compactnessSuffix = isCall2
-    ? ` ${PHASE2_A3_COMPACTNESS_NEW}`
+    ? ` ${phase2CompactnessRule()}`
     : stmtOn
       ? ` ${PHASE1_STATEMENT_COMPACTNESS_S2}`
       : '';
@@ -1616,8 +1618,10 @@ export function formatPhase2Call1AckDefectLine(
       ? role === 'judge'
         ? JUDGE_L4_MAX_CHARS_RULE
         : L4_MAX_CHARS_RULE
-      : ACK_DEFECT_A1_CLAUSE[d.code] || ACK_DEFECT_A1_CLAUSE.MISSING_ACK_NUM;
-  return `Line ${d.num}: ${clause}`;
+      : d.code === 'MISSING_REASON' && reportAnswerLayersEnabled()
+        ? REPORT_ANSWER_LAYERS_RULE
+        : ACK_DEFECT_A1_CLAUSE[d.code] || ACK_DEFECT_A1_CLAUSE.MISSING_ACK_NUM;
+  return `Line ${d.num}: ${clause}${d.left_blank ? ` Left blank: ${d.left_blank}.` : ''}`;
 }
 
 /**
@@ -1678,9 +1682,9 @@ export function buildPhase2A1RuleText(role: 'judge' | 'final_oversight'): string
   const oversightParen =
     ' (For Final Oversight this sentence reads: It has one entry for each numbered line on which the judges gave different answers or a judge gave none.)';
   if (role === 'judge') {
-    return PHASE2_A1_ACKNOWLEDGMENT_RULE.replace(oversightParen, '');
+    return acknowledgmentRule().replace(oversightParen, '');
   }
-  return PHASE2_A1_ACKNOWLEDGMENT_RULE
+  return acknowledgmentRule()
     .replace('written before the statement and before any grade.', 'written before any decision.')
     .replace(
       'It has one entry for each numbered line of THE POSITIONS on both sides, other than the two keystone lines.' +
@@ -1803,7 +1807,7 @@ export function buildPhase2JudgeCall1Messages(
   const call1JsonParts: string[] = [];
   if (ackOn) {
     call1JsonParts.push(
-      `"dashboard_acknowledgment":[{"num":1,"against":"YES|NO","line":"[CR1] ...","ground":"...",${c1Layers}},{"num":2,"against":"YES|NO","reason":"..."}]`,
+      `"dashboard_acknowledgment":[{"num":1,"against":"YES|NO","line":"[CR1] ...","ground":"...",${c1Layers}},{"num":2,"against":"YES|NO",${reportAnswerLayersEnabled() ? judgeLayersFormJson(true, true) : '"reason":"..."'}}]`,
     );
   }
   if (stmtOn) {
@@ -1832,7 +1836,7 @@ export function buildPhase2JudgeCall1Messages(
       : []),
     ...(stmtRule ? ['', stmtRule] : []),
     '',
-    PHASE2_A3_COMPACTNESS_NEW,
+    phase2CompactnessRule(),
     ...(conseqOn ? [VERBATIM_LINKS_RULE_LINE] : []),
     '',
     'RETURN STRICT JSON AND NOTHING ELSE (no markdown fences, no commentary before or after):',

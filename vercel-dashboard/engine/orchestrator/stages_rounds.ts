@@ -6,6 +6,7 @@ import {
   CLOSE_ENFORCER_LINKS_RETRY_CLAUSE,
   closeEnforcerLinksEnabled,
   ENFORCER_L2_SPEC_LINE,
+  fourLayersRequired,
   leftOutLayersConsequenceEnabled,
   listGrantsWithoutLayers,
   mergeGrantsLayersSendBackReply,
@@ -4320,6 +4321,16 @@ function buildCheckpointKjvMap(cp: DebateCheckpoint): Map<string, string> {
   return map;
 }
 
+/** The words of `buildCloseFormatRetryPrompt`, for the lines of the forfeit check. */
+export function buildForfeitFormatRetryPrompt(held: Array<{ raw: string; reason: string }>): string {
+  return (
+    'MECHANICAL ENFORCER FORMAT RETRY: Your previous FORFEIT line(s) below failed deterministic four-layer/cap validation. ' +
+    'Fix these violations. Do not change a grade over a length or verse-count cap. ' +
+    `Keep your own substantive CONFIRMED / NOT CONFIRMED ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | ${ENFORCER_L2_SPEC_LINE} | [L3] MAX 6 verses. | L4 field length MAX is 130 char.) and reply with ONLY those corrected FORFEIT line(s):\n\n` +
+    held.map(h => `- ${h.raw}\n  ${h.reason}`).join('\n')
+  );
+}
+
 /**
  * Wave AL (`W-AL-1`): Symmetric Live Mid-Debate Conceded-Ground Cheat -> Automatic Whole-Debate Forfeit.
  * Runs after `MID_DEBATE_GRANTS_R2`, `MID_DEBATE_GRANTS_R3`, and `PRE_PANEL_CLOSE_CHAL`.
@@ -4411,6 +4422,10 @@ export async function runMidDebateConcededGroundForfeitCheck(
     cp.enforcer_posture_exchanges?.[primarySeat.seat],
   );
 
+  const cacheKey =
+    phase === 'R4'
+      ? `${cp.run_token}:judge_enforcer:${primarySeat.seat}`
+      : `${cp.run_token}:${stageLabel.toLowerCase()}:${primarySeat.seat}`;
   let primaryReply = '';
   const primaryT0 = Date.now();
   try {
@@ -4421,10 +4436,7 @@ export async function runMidDebateConcededGroundForfeitCheck(
       model: primarySeat.api_model,
       max_tokens: Number(primarySeat.max_tokens || 16000),
       temperature: 0,
-      cache_key:
-        phase === 'R4'
-          ? `${cp.run_token}:judge_enforcer:${primarySeat.seat}`
-          : `${cp.run_token}:${stageLabel.toLowerCase()}:${primarySeat.seat}`,
+      cache_key: cacheKey,
       messages,
     });
     costs.push(toCallCostEntry(stageLabel, primarySeat.seat, primarySeat.api_model, res));
@@ -4457,43 +4469,97 @@ export async function runMidDebateConcededGroundForfeitCheck(
 
   // Hydrate KJV map for 4-layer verification
   const kjvMap = buildCheckpointKjvMap(cp);
-  const citedRefs = extractFourLayerVerseRefs(primaryReply);
-  const missingRefs: VerseRef[] = [];
-  for (const r of citedRefs) {
-    if (!kjvMap.has(r.key)) {
-      const dbBook = e4lCanonDbBook(r.book) || r.book;
-      missingRefs.push({ book: dbBook, chapter: r.chapter, verse: r.verse });
-    }
-  }
-  if (missingRefs.length > 0) {
-    const dbAny = transports.db as unknown as {
-      readVersesByRefs?: (refs: VerseRef[]) => Promise<VerseRow[]>;
-      readKjvVerses?: (refs: VerseRef[]) => Promise<VerseRow[]>;
-    };
-    const reader = dbAny?.readVersesByRefs || dbAny?.readKjvVerses;
-    if (typeof reader === 'function') {
-      try {
-        const fetched = await reader.call(transports.db, missingRefs);
-        for (const r of fetched || []) {
-          if (r && r.book && r.text) {
-            kjvMap.set(`${String(r.book).toLowerCase()} ${r.chapter}:${r.verse}`, String(r.text));
-          }
-        }
-      } catch {
-        // fail-closed downstream in checkEnforcerFourLayerSubstance if verse absent
+  const hydrateForReply = async (replyText: string): Promise<void> => {
+    const citedRefs = extractFourLayerVerseRefs(replyText);
+    const missingRefs: VerseRef[] = [];
+    for (const r of citedRefs) {
+      if (!kjvMap.has(r.key)) {
+        const dbBook = e4lCanonDbBook(r.book) || r.book;
+        missingRefs.push({ book: dbBook, chapter: r.chapter, verse: r.verse });
       }
     }
-  }
+    if (missingRefs.length > 0) {
+      const dbAny = transports.db as unknown as {
+        readVersesByRefs?: (refs: VerseRef[]) => Promise<VerseRow[]>;
+        readKjvVerses?: (refs: VerseRef[]) => Promise<VerseRow[]>;
+      };
+      const reader = dbAny?.readVersesByRefs || dbAny?.readKjvVerses;
+      if (typeof reader === 'function') {
+        try {
+          const fetched = await reader.call(transports.db, missingRefs);
+          for (const r of fetched || []) {
+            if (r && r.book && r.text) {
+              kjvMap.set(`${String(r.book).toLowerCase()} ${r.chapter}:${r.verse}`, String(r.text));
+            }
+          }
+        } catch {
+          // fail-closed downstream in checkEnforcerFourLayerSubstance if verse absent
+        }
+      }
+    }
+  };
 
   // Parse Primary Enforcer replies
   const parsedPrimary = new Map<string, { decision: 'CONFIRMED' | 'NOT CONFIRMED'; why: string; raw: string }>();
-  for (const rawLine of primaryReply.split(/\r?\n/)) {
-    const cl = rawLine.replace(/[*_`]+/g, '').trim();
-    const m = cl.match(/^FORFEIT\s*:\s*(F\d+)\s*(?:--|\u2014|\u2013|:)\s*(CONFIRMED|NOT\s+CONFIRMED)\b\s*(?:--|\u2014|\u2013|:)?\s*(.*)$/i);
-    if (!m) continue;
-    const id = m[1].toUpperCase();
-    const dec = /NOT\s+CONFIRMED/i.test(m[2]) ? 'NOT CONFIRMED' : 'CONFIRMED';
-    parsedPrimary.set(id, { decision: dec, why: (m[3] || '').trim(), raw: cl });
+  const readReply = (replyText: string): void => {
+    for (const rawLine of replyText.split(/\r?\n/)) {
+      const cl = rawLine.replace(/[*_`]+/g, '').trim();
+      const m = cl.match(/^FORFEIT\s*:\s*(F\d+)\s*(?:--|\u2014|\u2013|:)\s*(CONFIRMED|NOT\s+CONFIRMED)\b\s*(?:--|\u2014|\u2013|:)?\s*(.*)$/i);
+      if (!m) continue;
+      const id = m[1].toUpperCase();
+      const dec = /NOT\s+CONFIRMED/i.test(m[2]) ? 'NOT CONFIRMED' : 'CONFIRMED';
+      parsedPrimary.set(id, { decision: dec, why: (m[3] || '').trim(), raw: cl });
+    }
+  };
+  await hydrateForReply(primaryReply);
+  readReply(primaryReply);
+  const checkWhy = (c: ForfeitCandidate, why: string) =>
+    checkEnforcerFourLayerSubstance(why, 'E-FORFEIT', roundsText, kjvMap, {
+      verdict: 'DISAGREE',
+      flaggedLine: c.later_quote,
+    });
+
+  // A CONFIRMED line with a layer left out goes back once, so that a true forfeit is not lost (W4, Wall 18426 A 3).
+  const sentBack = candidates.flatMap(c => {
+    const hit = parsedPrimary.get(c.id);
+    const chk = hit?.decision === 'CONFIRMED' ? checkWhy(c, hit.why) : null;
+    return hit && chk && !chk.ok ? [{ id: c.id, raw: hit.raw, reason: chk.reason }] : [];
+  });
+  if (fourLayersRequired() && sentBack.length > 0) {
+    const sbStage = `${stageLabel}_SENDBACK`;
+    const sbT0 = Date.now();
+    try {
+      const res = await transports.llm.call({
+        stage: sbStage,
+        seat: primarySeat.seat,
+        fam: primarySeat.fam,
+        model: primarySeat.api_model,
+        max_tokens: Number(primarySeat.max_tokens || 16000),
+        temperature: 0,
+        cache_key: cacheKey,
+        messages: [
+          ...messages,
+          { role: 'assistant', content: primaryReply },
+          { role: 'user', content: buildForfeitFormatRetryPrompt(sentBack) },
+        ],
+      });
+      costs.push(toCallCostEntry(sbStage, primarySeat.seat, primarySeat.api_model, res));
+      const reply = String(res.text || '');
+      await hydrateForReply(reply);
+      const first = new Map(parsedPrimary);
+      readReply(reply);
+      // Only the lines sent back are read from the second reply.
+      for (const [id, hit] of first) if (!sentBack.some(x => x.id === id)) parsedPrimary.set(id, hit);
+      for (const id of [...parsedPrimary.keys()]) if (!first.has(id)) parsedPrimary.delete(id);
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      const partialCost = (err as { call_cost?: CallCostEntry } | null)?.call_cost;
+      costs.push(
+        partialCost && typeof partialCost === 'object'
+          ? partialCost
+          : toFailedCallCostEntry(sbStage, primarySeat.seat, primarySeat.api_model, Date.now() - sbT0, errMsg),
+      );
+    }
   }
 
   const confirmedForOversight: Array<{ cand: ForfeitCandidate; primaryWhy: string; primaryRaw: string }> = [];
@@ -4516,10 +4582,7 @@ export async function runMidDebateConcededGroundForfeitCheck(
       });
       continue;
     }
-    const chk = checkEnforcerFourLayerSubstance(hit.why, 'E-FORFEIT', roundsText, kjvMap, {
-      verdict: 'DISAGREE',
-      flaggedLine: c.later_quote,
-    });
+    const chk = checkWhy(c, hit.why);
     if (!chk.ok) {
       logs.push({
         run_token: cp.run_token,

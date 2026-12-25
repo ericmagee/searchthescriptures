@@ -10,6 +10,7 @@ import { fourLayersMessages, withFourLayers } from '../orchestrator/four_layers_
 import { checkCloseEnforcerLinks, checkEnforcerFourLayerSubstance } from '../core/panel_pipeline.ts';
 import * as readersRule from '../core/readers_layers_rule.ts';
 import * as panelPrompts from '../prompts/panel_prompts.ts';
+import { buildPanelPosturePrompt, ENFORCER_POSTURE_PROMPT, PANEL_POSTURE_PROMPT } from '../prompts/panel_prompts.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 
 const ROWS = JSON.parse(fs.readFileSync(new URL('./fixtures/served_words.json', import.meta.url), 'utf8'));
@@ -31,7 +32,7 @@ async function on(fn: () => unknown, value = 'true') {
   }
 }
 
-test('WR-1: every text that states the layers to a model: no mark, no layer named only when at issue, his sentences before the rule of the book', () => {
+test('WR-1: every text that states the layers to a model: no mark, no layer named only when at issue, the step sentence before the rule of the book', () => {
   const texts = [...Object.entries(readersRule), ...Object.entries(panelPrompts)].filter(([, v]) => typeof v === 'string') as Array<[string, string]>;
   assert.ok(texts.length > 20);
   for (const [name, text] of texts) {
@@ -76,7 +77,7 @@ test('WR-3: a later step of the same conversation gives the same sheet, and give
   assert.equal(later[3].content, 'Send back: [CR1] Matthew 1:18.');
 });
 
-test("WR-4: the debaters' pages, the postures and the keystone questions go out as they are; the readers keep their own sheet", async () => {
+test("WR-4: the debaters' pages, what they and the readers sign, and the keystone questions go out as they are; the readers keep their own sheet", async () => {
   const sent: any[] = [];
   const base = { db, llm: { call: async (r: any) => (sent.push(r), { text: '' }) }, drive: {} } as any;
   await on(() => assert.equal(withFourLayers(base), base), 'false');
@@ -84,7 +85,7 @@ test("WR-4: the debaters' pages, the postures and the keystone questions go out 
     const t = withFourLayers(base);
     assert.equal(withFourLayers(t), t);
     const text = `${RECORD}\n[L2] Hebrew/Greek when at issue. \`l2\`, the word, where your ruling rests on it;`;
-    for (const stage of ['ROUND_D1', 'ROUND_C3B', 'ACCEPT_POSTURE', 'SYNTHESIS', 'ORDER7_SORT_TERRA_C']) {
+    for (const stage of ['ROUND_D1', 'ROUND_C3B', 'ACCEPT_DEBATER_POSTURE', 'ACCEPT_READER_POSTURE_RETURN', 'SYNTHESIS', 'ORDER7_SORT_TERRA_C']) {
       await t.llm.call({ stage, seat: 's', messages: [{ role: 'user', content: text }] } as any);
       assert.equal(sent.pop().messages[0].content, text, stage);
     }
@@ -131,5 +132,29 @@ test('WR-6: a text enforcer: [L2] is always shown, and a word of the served shee
     const two = linked('L1: The verse sets the finding before the taking. L3: The verse sets the not knowing after it.');
     assert.equal(two.ok, true, JSON.stringify(two));
     assert.equal(linked('L1: The verse sets the finding before the taking.').ok, false);
+  });
+});
+
+test('WR-7: what a judge and an enforcer sign asks for all four layers, reads as it is sent later, and gets no sheet', async () => {
+  const sent: any[] = [];
+  const base = { db, llm: { call: async (r: any) => (sent.push(r), { text: '' }) }, drive: {} } as any;
+  await on(async () => {
+    const t = withFourLayers(base);
+    for (const [stage, text] of [
+      ['ACCEPT_POSTURE', buildPanelPosturePrompt(true, true, true, true)],
+      ['ACCEPT_POSTURE_RETURN', PANEL_POSTURE_PROMPT],
+      ['ACCEPT_ENFORCER_POSTURE', ENFORCER_POSTURE_PROMPT],
+    ]) {
+      await t.llm.call({ stage, seat: 's', messages: [{ role: 'user', content: text }] } as any);
+      const signed = sent.pop().messages[0].content;
+      assert.doesNotMatch(signed, /shows? two lower layers|when at issue|when relied on|turns on a word's meaning|\[L2\] or \[L3\] on the line/, stage);
+      assert.ok(!signed.includes(SERVED_WORDS_HEADER));
+      await t.llm.call({ stage: 'PANEL_JUDGING', seat: 's', messages: [{ role: 'user', content: text }] } as any);
+      assert.equal(sent.pop().messages[0].content, signed);
+      if (stage !== 'ACCEPT_ENFORCER_POSTURE') {
+        assert.ok(signed.includes('Any inference of your own gives all three lower layers and is argued from at least two of them.'));
+        assert.equal(signed.split('-- FROM: [L1] Genesis 2:24 | [L2] dabaq (H1692) | [L3] Matthew 19:5 --').length, 3);
+      }
+    }
   });
 });

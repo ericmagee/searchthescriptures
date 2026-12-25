@@ -22,8 +22,10 @@ import {
 } from './panel_pipeline.ts';
 import {
   coerceLinksToObject,
+  fourLayersRequired,
   isSubstantiveLinkValue,
   layersLeftBlank,
+  layersNotGivenText,
   linksAreEnough,
   leftOutLayersConsequenceEnabled,
 } from './readers_layers_rule.ts';
@@ -5670,6 +5672,13 @@ export function countSubstantiveLowerLayers(layers?: FourLayers | null): number 
   return n;
 }
 
+/** The flags of a statement whose layers are not all given: each missing layer by its name where none may be skipped. */
+function statementLayerFlags(layers: FourLayers | null | undefined, lowerCount: number, l4Text: string): string[] {
+  if (fourLayersRequired()) return layersLeftBlank(layers).map(k => `STATEMENT MISSING [${k.toUpperCase()}]`);
+  if (lowerCount < 2) return ['STATEMENT MISSING TWO LOWER LAYERS'];
+  return l4Text ? [] : ['STATEMENT MISSING L4 DECISION'];
+}
+
 function expandCommaVerseLists(text: string): string {
   // Expand shorthand like "Numbers 1:2, 18" or "Numbers 1:2 and 18" into explicit "Numbers 1:2; Numbers 1:18"
   return String(text || '').replace(
@@ -6023,7 +6032,7 @@ function normalizeLinkStatusStrict(raw: string): LinkStatus | null {
  * - Any self-change failing ledger checks is rejected with its exact reason and `first_grade` stands.
  * - Zero vote override: kept grades are NEVER altered, and missing/incomplete statements are recorded
  *   with exact diagnostic flags (`NO STATEMENT GIVEN`, `MEETS WITH NO ANSWER QUOTED`,
- *   `STATEMENT MISSING TWO LOWER LAYERS`).
+ *   `STATEMENT MISSING TWO LOWER LAYERS`, or each missing layer by name where none may be skipped).
  */
 export function applyTempLayerStatementReply(params: {
   seat: string;
@@ -6235,11 +6244,7 @@ export function applyTempLayerStatementReply(params: {
     if (finalGrade === 'MEETS' && qCheck.isNone) {
       flags.push('MEETS WITH NO ANSWER QUOTED');
     }
-    if (lowerCount < 2) {
-      flags.push('STATEMENT MISSING TWO LOWER LAYERS');
-    } else if (!l4Text) {
-      flags.push('STATEMENT MISSING L4 DECISION');
-    }
+    flags.push(...statementLayerFlags(item.layers, lowerCount, l4Text));
 
     entryById.set(t.id, {
       id: t.id,
@@ -6391,11 +6396,7 @@ export function applyTempLayerStatementReply(params: {
       }
     }
 
-    if (lowerCount < 2) {
-      flags.push('STATEMENT MISSING TWO LOWER LAYERS');
-    } else if (!l4Text) {
-      flags.push('STATEMENT MISSING L4 DECISION');
-    }
+    flags.push(...statementLayerFlags(item.layers, lowerCount, l4Text));
 
     entryById.set(t.id, {
       id: t.id,
@@ -6461,6 +6462,7 @@ export function applyTempLayerStatementReply(params: {
     }
     const ccL4 = String(cc.layers?.l4 || '').trim();
     const ccLower = countSubstantiveLowerLayers(cc.layers);
+    const ccFlags = statementLayerFlags(cc.layers, ccLower, ccL4);
     if (
       (normGrade === 'DEFENDER_LINK_BROKEN' || normGrade === 'CHALLENGER_LINK_BROKEN') &&
       (ccLower < 2 || layersLeftBlank(cc.layers).length > 0 || !ccL4)
@@ -6560,11 +6562,9 @@ export function applyTempLayerStatementReply(params: {
         const updatedFlags = existingEntry.flags.filter(
           f =>
             f !== 'NO STATEMENT GIVEN' &&
-            f !== 'STATEMENT MISSING TWO LOWER LAYERS' &&
-            f !== 'STATEMENT MISSING L4 DECISION',
+            !f.startsWith('STATEMENT MISSING '),
         );
-        if (ccLower < 2) updatedFlags.push('STATEMENT MISSING TWO LOWER LAYERS');
-        else if (!ccL4) updatedFlags.push('STATEMENT MISSING L4 DECISION');
+        updatedFlags.push(...ccFlags);
         entryById.set(k, {
           ...existingEntry,
           proposed_grade: normGrade,
@@ -6590,7 +6590,7 @@ export function applyTempLayerStatementReply(params: {
         final_grade: normGrade,
         applied: true,
         rejected_reason: null,
-        ...(ccLower < 2 ? { flags: ['STATEMENT MISSING TWO LOWER LAYERS'] } : !ccL4 ? { flags: ['STATEMENT MISSING L4 DECISION'] } : {}),
+        ...(ccFlags.length > 0 ? { flags: ccFlags } : {}),
       });
     } else {
       coupledResults.push({
@@ -6636,6 +6636,7 @@ export function applyTempLayerStatementReply(params: {
       continue;
     }
     const clL4 = String(cl.layers?.l4 || '').trim();
+    const clFlags = statementLayerFlags(cl.layers, countSubstantiveLowerLayers(cl.layers), clL4);
     if ((normStatus === 'UNFOOTED_L4' || normStatus === 'CONCEDED') && (countSubstantiveLowerLayers(cl.layers) < 2 || layersLeftBlank(cl.layers).length > 0 || !clL4)) {
       coupledResults.push({
         id: existingLink.id,
@@ -6696,7 +6697,7 @@ export function applyTempLayerStatementReply(params: {
         final_grade: normStatus,
         applied: true,
         rejected_reason: null,
-        ...(countSubstantiveLowerLayers(cl.layers) < 2 ? { flags: ['STATEMENT MISSING TWO LOWER LAYERS'] } : !clL4 ? { flags: ['STATEMENT MISSING L4 DECISION'] } : {}),
+        ...(clFlags.length > 0 ? { flags: clFlags } : {}),
       });
     } else {
       coupledResults.push({
@@ -7258,7 +7259,7 @@ export type JudgeLayersDefectCode =
   | 'KJV_EXCERPT_PARTIAL'
   | 'VERSE_NOT_IN_ROUNDS';
 
-export type JudgeLayersDecisionKind = 'link' | 'answer_check' | 'collision' | 'concede_answer';
+export type JudgeLayersDecisionKind = 'link' | 'answer_check' | 'collision' | 'concede_answer' | 'report_answer';
 
 export interface JudgeLayersMissingItem {
   id: string;
@@ -7479,10 +7480,10 @@ function inspectSingleDecisionLayers(
     codes.push('MISSING_TWO_LOWER_LAYERS');
     reasons.push(`fewer than 2 substantive lower layers (found ${lowerCount})`);
   }
-  const blank = layersLeftBlank(layers);
-  if (blank.length > 0) {
+  const blank = layersNotGivenText(layers);
+  if (blank) {
     codes.push('LAYER_LEFT_BLANK');
-    reasons.push(`left blank: ${blank.map(k => `\`${k}\``).join(', ')}`);
+    reasons.push(`left blank: ${blank}`);
   }
 
   // WALL-17700 B Bug 2: reject placeholder l4 ("NOT LAID", "NONE", "N/A", "OMITTED", etc.)
@@ -7603,6 +7604,31 @@ function inspectSingleDecisionLayers(
   }
 
   return { codes, reason: reasons.join('; ') };
+}
+
+/** The faults in the layers of an answer to the bad testimony report, by the same check as a grade. */
+export function reportAnswerLayersInspector(
+  rounds?: Record<string, string | null | undefined> | null,
+  kjvCheckFn?: (ref: string, quote: string, wholeVerse?: boolean) => KjvCheckOutcome,
+  engineFaults?: string[],
+): (num: number, layers: FourLayers | undefined) => Array<{ code: JudgeLayersDefectCode; reason: string }> {
+  const ctx = { roundVerseKeys: buildRoundVerseKeySet(rounds), checklistVerseKeys: null, kjvCheckFn, engineFaults, consequenceEnabled: true };
+  return (num, layers) => {
+    const { codes, reason } = inspectSingleDecisionLayers(`line ${num}`, 'report_answer', layers, ctx);
+    return codes
+      .filter(c => BLOCKING_JUDGE_LAYER_DEFECT_CODES.has(c) || c === 'L4_TOO_LONG')
+      .map((code, i) => ({ code, reason: i === 0 ? reason : code }));
+  };
+}
+
+/** The links of a decision in one line, for the transcript. */
+export function layerLinksText(links: FourLayers['links']): string {
+  if (!links) return '';
+  if (typeof links === 'string') return links;
+  return Object.entries(links)
+    .filter(([, v]) => String(v || '').trim())
+    .map(([k, v]) => `${k.toUpperCase()}: ${v}`)
+    .join(' ');
 }
 
 /**
