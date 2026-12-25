@@ -7,6 +7,7 @@
  * Rulings 382/383: 100% side-neutral; zero corpus sights, conclusions, tensions, or drift guards.
  */
 
+import { dataIntegrityEnabled, parseRestsOn, restsOnText, validateDataIntegrity, type RestsOnEntry } from './data_integrity.ts';
 import { JUDGE_L4_MAX_CHARS } from './cure.ts';
 import { buildPressedWitnessLedger } from './panel_artifacts.ts';
 import {
@@ -112,6 +113,9 @@ export interface LedgerLinkEntry {
   is_keystone?: boolean;
   reason?: string;
   layers?: FourLayers;
+  /** The lower layers of the side that support this link, and what is left unshown of them after one send-back. */
+  rests_on?: RestsOnEntry[];
+  integrity_lacks?: string[];
   not_entered_no_layers?: boolean;
   not_entered_reason?: string;
 }
@@ -376,6 +380,8 @@ export interface LedgerDefect {
     | 'MISSING_FOUR_PARTS'
     | 'WEIGH_FIRST_ROWS_NOT_ANSWERED'
     | 'WEIGH_FIRST_RULING_GRADE_DIFFER'
+    | 'RESTS_ON_NOT_SHOWN'
+    | 'UNFOOTED_REASON_NOT_SHOWN'
     | 'INTERNAL_CONTRADICTION'
     | 'NARROWED_BROKEN_CONTRADICTION'
     | 'UNREPORTED_NARROWING'
@@ -1118,6 +1124,7 @@ export function parseJudgeLedgerJson(
             ? defKeystoneIds.has(id)
             : it.is_keystone === true
           : id === 'CK' || (chalKeystoneIds.size > 0 ? chalKeystoneIds.has(id) : it.is_keystone === true);
+      const restsOn = dataIntegrityEnabled() ? parseRestsOn(it.rests_on) : undefined;
       return {
         id,
         side,
@@ -1125,6 +1132,7 @@ export function parseJudgeLedgerJson(
         ...(isKs ? { is_keystone: true } : {}),
         ...(typeof it.reason === 'string' ? { reason: it.reason.trim() } : {}),
         ...(it.layers ? { layers: normLayers(it.layers, it.links) } : {}),
+        ...(restsOn ? { rests_on: restsOn } : {}),
       };
     });
 
@@ -2448,7 +2456,7 @@ export function extractDeclaredNarrowedLinkIds(
 }
 
 /** The checklist number of a link that a side heads by its own number: a Challenger link goes by its premise. */
-function ownLinkNum(side: LedgerSide, linkNum: number, annotRaw: string | undefined): number | null {
+export function ownLinkNum(side: LedgerSide, linkNum: number, annotRaw: string | undefined): number | null {
   const annot = (annotRaw || '').trim();
   const pm = side === 'CHALLENGER' ? annot.match(/\bpremise\s+(\d+)\b/i) : null;
   const premiseNum = pm ? Number(pm[1]) : NaN;
@@ -2551,9 +2559,13 @@ export interface ValidateLedgerOptions {
   kjvTextByRef?: Map<string, string> | Record<string, string>;
 }
 
+/** A lack of data integrity on a link goes the way of a weigh first lack: back once, then printed; the grade stands. */
+const isIntegrityDefect = (d: { code?: string }): boolean =>
+  d.code === 'RESTS_ON_NOT_SHOWN' || d.code === 'UNFOOTED_REASON_NOT_SHOWN';
+
 export function isWeighFirstFormDefect(d: { code?: string } | null | undefined): boolean {
   const c = d?.code;
-  return c === 'WEIGH_FIRST_ROWS_NOT_ANSWERED' || c === 'WEIGH_FIRST_RULING_GRADE_DIFFER';
+  return c === 'WEIGH_FIRST_ROWS_NOT_ANSWERED' || c === 'WEIGH_FIRST_RULING_GRADE_DIFFER' || (!!d && isIntegrityDefect(d));
 }
 
 export function parseMeaningsField(raw: unknown): LedgerMeaningEntry[] | undefined {
@@ -3091,7 +3103,14 @@ export function stampUnresolvedWeighFirstLacks(
     if (lacks) c.weigh_first_lacks = lacks;
     else delete c.weigh_first_lacks;
   }
+  for (const l of ledger.links || []) {
+    const lacks = (defects || []).filter(d => isIntegrityDefect(d) && sameId(d.item_id, l.id)).map(d => d.reason);
+    if (lacks.length > 0) l.integrity_lacks = lacks;
+    else delete l.integrity_lacks;
+  }
 }
+
+const sameId = (a: string, b: string): boolean => String(a || '').trim().toUpperCase() === String(b || '').trim().toUpperCase();
 
 /** Backward-compatible alias for `stampUnresolvedWeighFirstLacks`. */
 export const stampUnresolvedAnswerRowsNotShown = stampUnresolvedWeighFirstLacks;
@@ -3353,6 +3372,8 @@ export function validateJudgeLedger(
       });
     }
   }
+
+  if (dataIntegrityEnabled()) defects.push(...validateDataIntegrity(ledger.links || [], rounds, checklist));
 
   const ansBySideVerse = new Map<string, AnswerGrade>();
   for (const ac of ledger.answer_checks || []) {
@@ -4195,7 +4216,9 @@ export function renderLedgerMarkdown(
     const ks = l.is_keystone ? ' (KEYSTONE)' : '';
     const ne = l.not_entered_no_layers ? ` [${l.not_entered_reason || 'NOT ENTERED: NO LAYERS'}]` : '';
     const tail = [l.reason, fmtLayers(l.layers)].filter(Boolean).join(' -- ');
-    return `- ${l.side} ${l.id}${ks}: ${l.status}${ne}${tail ? ` -- ${tail}` : ''}${fmtPartChange('link', l.id)}`;
+    const rests = l.rests_on?.length && l.status !== 'CONCEDED' ? ` -- RESTS ON: ${restsOnText(l.rests_on)}` : '';
+    const lacks = l.integrity_lacks?.length ? ` -- NOT SHOWN: ${l.integrity_lacks.join(' ; ')}` : '';
+    return `- ${l.side} ${l.id}${ks}: ${l.status}${ne}${rests}${lacks}${tail ? ` -- ${tail}` : ''}${fmtPartChange('link', l.id)}`;
   });
 
   const fmtRowsAnswered = (entries?: LedgerRowAnsweredEntry[]): string => {

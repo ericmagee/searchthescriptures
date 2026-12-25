@@ -1,3 +1,4 @@
+import { dataIntegrityEnabled } from './data_integrity.ts';
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
 import { JUDGE_ENFORCER_OPERATOR_MANTRA } from '../prompts/intake_prompts.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
@@ -5124,7 +5125,7 @@ export function formatDashboardPartABlock(
           }
         }
         const ly = formatEntryLayersFromCard(e.card, kjvMap, lexiconMap);
-        lines.push(`[L1] ${ly.l1} [L2] ${ly.l2} [L3] ${ly.l3} [L4] ${ly.l4}`);
+        lines.push(sidesLayers(ly, ' '));
         if (e.quote_set_by_code_note) {
           lines.push(e.quote_set_by_code_note);
         }
@@ -6263,7 +6264,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
       lines.push(
         `- **#${e.num} (${e.side} [${e.round}], ${e.class}, ${e.link_id ? `LINK ${e.link_id}` : 'NO LINK'}, ${e.status}, count=${e.count}):** "${e.quote}"`,
       );
-      lines.push(`  - [L1] ${ly.l1} | [L2] ${ly.l2} | [L3] ${ly.l3} | [L4] ${ly.l4}`);
+      lines.push(`  - ${sidesLayers(ly, ' | ')}`);
       if (e.glm_layers) {
         lines.push(`  - **GLM reader layers:** ${formatReaderFourLayersOneLine(e.glm_layers)}`);
       }
@@ -9043,6 +9044,14 @@ export function computePhase2ConcedeCounts(
   return { counts_by_side, entered_conceded_links };
 }
 
+/** The layers of a side's line as the report prints them: what the side laid, with no mark for the rest (Wall 18463 A 1). */
+function sidesLayers(ly: FourLayers, between: string): string {
+  return (['l1', 'l2', 'l3', 'l4'] as const)
+    .filter(k => !dataIntegrityEnabled() || ly[k] !== 'NOT LAID')
+    .map(k => `[${k.toUpperCase()}] ${ly[k]}`)
+    .join(between);
+}
+
 /**
  * Draft 11 Part Three #14 + Slice (c) Trap #1 fix: formats [L1]-[L4] for a bad testimony entry
  * from the KJV map, served lexicon sheet, and card establishment, printing `NOT LAID` where card
@@ -9289,7 +9298,7 @@ export function formatDebaterOpenEntriesBlock(
       : 'NO LINK';
     const ly = formatEntryLayersFromCard(e.card, kjvMap, lexiconMap);
     lines.push(`[${e.round}] "${e.quote}" | ${clsLabel} | ${linkLabel} | counts ${e.count}`);
-    lines.push(`[L1] ${ly.l1} [L2] ${ly.l2} [L3] ${ly.l3} [L4] ${ly.l4}`);
+    lines.push(sidesLayers(ly, ' '));
   }
 
   let countLine = `COUNT: ${sideCount} of 2 allowed.`;
@@ -11648,7 +11657,7 @@ export function buildStudentBadTestimonyReportJson(
     const ly = answered
       ? formatAnsweredEntryLayers(entry, kjvMap, lexiconMap, rounds)
       : formatEntryLayersFromCard(entry.card, kjvMap, lexiconMap);
-    const layersStr = `[L1] ${ly.l1} [L2] ${ly.l2} [L3] ${ly.l3} [L4] ${ly.l4}`;
+    const layersStr = sidesLayers(ly, ' ');
     const pageNum = extras.btPageNumByLedgerNum.get(entry.num);
 
     const isCountableEntry =

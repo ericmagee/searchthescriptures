@@ -1,3 +1,4 @@
+import { claimsLeftShortBlock, dataIntegrityEnabled } from '../core/data_integrity.ts';
 import {
   applyReadersLayersRule,
   blankLayersLine,
@@ -1048,10 +1049,15 @@ function buildSeatJudgeMessages(
     cp.rounds.CR1 || cp.rounds.DR1 || cp.rounds.DR2 || cp.rounds.CR3,
   );
   const pressedWitnessLedger = hasRounds
-    ? buildPressedWitnessLedger(cp.rounds, {
-        pressChecks: cp.assume_check?.press_checks || cp.enforcer_state?.press_checks || [],
-        readPremiseNum: pressCheckMarksEnabled(),
-      }).text
+    ? [
+        buildPressedWitnessLedger(cp.rounds, {
+          pressChecks: cp.assume_check?.press_checks || cp.enforcer_state?.press_checks || [],
+          readPremiseNum: pressCheckMarksEnabled(),
+        }).text,
+        dataIntegrityEnabled() ? claimsLeftShortBlock(cp.round_records || []) : '',
+      ]
+        .filter(Boolean)
+        .join('\n\n')
     : null;
   const grantsListsBlock = hasRounds ? buildGrantsLists(cp.rounds).text : null;
   const rawPreCheck = hasRounds

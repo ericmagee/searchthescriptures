@@ -1,3 +1,4 @@
+import { claimsLeftShort, claimsSendBackNote, dataIntegrityEnabled } from '../core/data_integrity.ts';
 import {
   applyReadersLayersRuleToSystemMessage,
   blankGrantLayersLine,
@@ -2771,8 +2772,11 @@ export async function stageSingleRound(
   // P0-2: Sequential L2 Sheet on rounds D2..C4:
   // Step 1: readOriginalWords(citedRefs) -> Step 2: union owRows strongs_number + prior prose Strong's -> Step 3: readLexiconWords(allStrongs)
   let l2SheetText = '';
-  if (!['D1', 'C1'].includes(roundKey) && citedRefs.length > 0) {
-    const owRows = transports.db.readOriginalWords ? await transports.db.readOriginalWords(citedRefs) : [];
+  // The debaters' page asks for the [L2] of every link, so their first rounds are served the words as well.
+  const wordRefs: VerseRef[] =
+    citedRefs.length > 0 ? citedRefs : sheetRows.map(r => ({ book: r.book, chapter: Number(r.chapter), verse: Number(r.verse) }));
+  if ((dataIntegrityEnabled() ? wordRefs : ['D1', 'C1'].includes(roundKey) ? [] : citedRefs).length > 0) {
+    const owRows = transports.db.readOriginalWords ? await transports.db.readOriginalWords(wordRefs) : [];
     const proseStrongs = extractStrongsFromTexts(priorTexts);
     const allStrongsSet = new Set<string>(proseStrongs);
     for (const w of owRows) {
@@ -2958,7 +2962,11 @@ export async function stageSingleRound(
   const c3g = roundKey === 'C3' && !isTruncated ? checkC3Presses(finalText, presses) : { pass: true, missing: [], unanswered: [], ok: [], conceded: [] };
   const c4g = roundKey === 'C4' && !isTruncated ? checkC4Grants(finalText, grants, cp.rounds) : { pass: true, section: true, missing: [], misquoted: [], ok: [] };
 
-  if (spec.hasGateB && !isTruncated) {
+  // A claim or a press with a layer missing goes back once to the side that wrote it, in all eight rounds (Wall 18463 C 3, C 4).
+  const roundsWithDraft = { ...cp.rounds, [spec.mapKey]: finalText };
+  const claimsShort = dataIntegrityEnabled() && !isTruncated ? claimsLeftShort(roundsWithDraft, spec.mapKey) : [];
+
+  if ((spec.hasGateB || claimsShort.length > 0) && !isTruncated) {
     // Wave K (`WALL-14925 P1` + `WALL-14956 N5`) + Wave X (`BUG-TS20-1`): promote `matt12425_joined_missing`
     // to a bounded 1-retry resend trigger on Oracle rounds R2, R3, and R4 on whichever side is Oracle
     // (`D2/D3/D4` when Defender is Oracle; `C2/C3/C4` when Challenger is Oracle; never R1, never Plain).
@@ -3000,7 +3008,7 @@ export async function stageSingleRound(
       (oraclePly.sight1826Findings.length > 0 ||
         d3Sight32SpanMissing.length > 0 ||
         d3ReqMissing.length > 0);
-    const gate = evaluateDebaterResendGate({
+    const gateB = evaluateDebaterResendGate({
       bar_pass: barCheck.pass,
       lay_flagged: layCheck.flagged,
       lay_check: {
@@ -3019,16 +3027,19 @@ export async function stageSingleRound(
       matt12425_joined_missing: matt12425Resend,
       d3_oracle_witness_missing: d3OracleWitnessResend,
     });
+    const gate = spec.hasGateB ? gateB : { ...gateB, resend: false, reasons: [] };
     resendReasons = [
       ...gate.reasons,
+      ...(claimsShort.length > 0 ? ['CLAIM_LAYERS'] : []),
       ...(!c3g.pass ? ['C3G'] : []),
       ...(!c4g.pass ? ['C4G'] : []),
     ];
     laySuppressed = gate.lay_only_suppressed;
 
-    if (gate.resend || !c3g.pass || !c4g.pass) {
+    if (gate.resend || !c3g.pass || !c4g.pass || claimsShort.length > 0) {
       const retryNoteParts: string[] = [];
-      if (!barCheck.pass) {
+      if (claimsShort.length > 0) retryNoteParts.push(claimsSendBackNote(claimsShort));
+      if (spec.hasGateB && !barCheck.pass) {
         retryNoteParts.push(
           'BARRED MOVE DETECTED: remove or properly rebut each barred move from silence (' +
             barCheck.hits.map(h => h.sentence.slice(0, 120)).join('; ') +
@@ -3078,7 +3089,7 @@ export async function stageSingleRound(
       if (gate.reasons.includes('LAYB')) {
         retryNoteParts.push('LAYER STRUCTURE: tag every substantive claim with [L1], [L2], [L3], or [L4].');
       }
-      if (pinMisses.length) {
+      if (spec.hasGateB && pinMisses.length) {
         retryNoteParts.push('PIN CHECK: ' + pinMisses.join('; '));
       }
       if (!c3g.pass) {
@@ -3481,6 +3492,7 @@ export async function stageSingleRoundRetry(
       pin_check: pending.pin_misses,
       c3g_retried: pending.resend_reasons.includes('C3G'),
       c4g_retried: pending.resend_reasons.includes('C4G'),
+      ...(dataIntegrityEnabled() ? { claims_short: claimsLeftShort({ ...cp.rounds, [pending.map_key]: finalText }, pending.map_key) } : {}),
     },
   ];
 

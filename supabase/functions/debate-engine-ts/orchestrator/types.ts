@@ -254,6 +254,8 @@ export interface RoundRecord {
   pin_check?: unknown;
   c3g_retried?: boolean;
   c4g_retried?: boolean;
+  /** What still stands without a layer after the one send-back. */
+  claims_short?: Array<{ kind: 'CLAIM' | 'PRESS'; where: string; missing: string[] }>;
 }
 
 export interface MidDebateGrantEntry {

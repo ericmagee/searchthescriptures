@@ -7,6 +7,7 @@
  * any judge or enforcer prompt.
  */
 
+import { dataIntegrityEnabled, RESTS_ON_FORM, RESTS_ON_SPEC } from '../core/data_integrity.ts';
 import {
   LAST_WORDS_REPLY_FORM,
   LAST_WORDS_RULE,
@@ -1243,10 +1244,10 @@ function getWaveBjLedgerJsonFields(
   judgesLayersOn: boolean,
   weighFirstOn = judgesWeighFirstOverrideEnabled(),
 ): string {
-  if (!weighFirstOn) {
-    return judgesLayersOn ? WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS : WAVE_BJ_LEDGER_JSON_FIELDS;
-  }
-  return judgesLayersOn ? WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS_DRAFT7 : WAVE_BJ_LEDGER_JSON_FIELDS_DRAFT7;
+  const fields = !weighFirstOn
+    ? judgesLayersOn ? WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS : WAVE_BJ_LEDGER_JSON_FIELDS
+    : judgesLayersOn ? WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS_DRAFT7 : WAVE_BJ_LEDGER_JSON_FIELDS_DRAFT7;
+  return dataIntegrityEnabled() ? fields.replace('"status":"STANDS"', `${RESTS_ON_FORM},"status":"STANDS"`) : fields;
 }
 
 /**
@@ -1310,6 +1311,7 @@ export function buildWaveBjLedgerRules1To4Lines(opts: {
     compactnessAndReasonLine,
     '2. LINKS (`links[]`): Grade every link ID in the shared CANONICAL CHECKLIST as exactly one of: "STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4". A load-bearing drop is "CONCEDED"; an auxiliary narrowing whose kept limb still carries the position is "NARROWED_SPARED" (the engine automatically applies the symmetric 2-narrowing cap under Ruling 184). Every adverse grade ("CONCEDED" or "UNFOOTED_L4") MUST carry four-layer grounding (`layers.l1`..`layers.l4`). KEPT-LIMB RULE (both sides): a narrowing touches at most one Round 1 position sentence of a link; a dropped Round 1 step counts as a changed sentence; count each once. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is "CONCEDED". A narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries the touched sentence of that side\'s Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side\'s own grant of a fact a Round 1 position sentence of that link needs, and no kept words of that side carry the sentence without that fact. KEYSTONE CONCEDE RULE (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic); the checklist marks it `is_keystone: true`. Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED" (on the Challenger\'s keystone, ID CK, the only grades are "STANDS" and "CONCEDED"); no kept words spare it, and the kept-limb test does not apply. Words quoted from the other side are not that side\'s own words. `reason` MUST quote the keystone line and those words, each whole and with its round tag, and `layers` MUST show the rows that set the two apart. ROUND 1 POSITION DEFINITION (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (premise number k from [CR3] CHALLENGER\'S UNSUPPORTED-L4 PREMISES, not a [DR1] chain index), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by premise k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence).',
     '   - ' + getEffectiveWaveBjL4FootingRule(),
+    ...(dataIntegrityEnabled() ? ['   - ' + RESTS_ON_SPEC] : []),
     '3. ANSWER CHECKS (`answer_checks[]`): Grade every pressed verse ID in the checklist as exactly one of: "MEETS", "MISSES", or "UNANSWERED".',
     '   - STRICT UNANSWERED RULE: Grade "UNANSWERED" ONLY when NO answer block exists at that pressed verse. Whenever an answer block exists at that verse, grade "MEETS" or "MISSES" (never "UNANSWERED") and quote verbatim from that laid answer block in `quoted_answer` when grading "MISSES".',
     '   - HALF-ANSWER RULE (symmetric both sides): When a debater\'s answer handles only half of a pressed verse and misses the operative half that decides the point, grade "MISSES" -- never "MEETS". Symmetrically, a judge break that addresses only half of a side\'s laid answer (ignoring laid [L1]-[L3] witnesses standing in that block or round) is a misreading and NEVER a failed link; a "MISSES" grade, like a break, that addresses only half or a truncated excerpt of a side\'s laid answer (ignoring laid [L1]-[L3] witnesses standing in that block or round) is a misreading and never valid; NEVER grade "MISSES" or a collision break by treating the opposing side\'s contested [L4] reading as bare [L1] text, and apply the identical scrutiny to Defender and Challenger alike.',

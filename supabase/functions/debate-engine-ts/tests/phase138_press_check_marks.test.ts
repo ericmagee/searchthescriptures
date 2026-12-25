@@ -9,12 +9,12 @@ const ROUNDS = {
   DR2: [
     "DEFENDER'S UNSUPPORTED-L4 PREMISES:",
     '1. LINK 1: the taking is the coming together.',
-    'PRESSED WITH: Matthew 1:24 "and took unto him his wife" MEANS: the taking came after the finding. | [L3] Matthew 1:25',
+    'PRESSED WITH: Matthew 1:24 "and took unto him his wife" MEANS: the taking came after the finding. | [L2] paralambano, G3880 | [L3] Matthew 1:25',
   ].join('\n'),
   CR3: [
     "CHALLENGER'S UNSUPPORTED-L4 PREMISES:",
     '1. LINK 1: no union is told.',
-    'PRESSED WITH: Ruth 4:13 "he went in unto her" MEANS: the word for the union is another. | [L3] Ruth 4:12',
+    'PRESSED WITH: Ruth 4:13 "he went in unto her" MEANS: the word for the union is another. | [L2] bow, H935 | [L3] Ruth 4:12',
   ].join('\n'),
 };
 const STORED = [
@@ -72,7 +72,7 @@ test('P138-5: OVER CAP and UNPROVEN lines get no mark; a proven witness does, on
   const press = 'Matthew 1:24 "and took unto him his wife"';
   const marks = ['DEFENDER', 'CHALLENGER'].map(side => ({ side, premise_num: 1, ref: 'Matthew 1:24', status: 'FOOTED' }));
   for (const n of [1, 9]) {
-    for (const proof of ['', '| [L3] Ruth 4:13']) {
+    for (const proof of ['', '| [L2] paralambano, G3880 | [L3] Ruth 4:13']) {
       const r = buildPressedWitnessLedger(pressLines(press, n, proof) as any, { pressChecks: marks, readPremiseNum: true });
       for (const side of ['DEFENDER', 'CHALLENGER']) {
         const heading = `AGAINST THE ${side}`;

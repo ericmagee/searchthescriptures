@@ -2447,7 +2447,14 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
       const batches: string[][] = [];
       for (let i = 0; i < uniq.length; i += 300) batches.push(uniq.slice(i, i + 300));
       const rows = await Promise.all(
-        batches.map(b => rpcPost<Array<Record<string, unknown>>>('kjv_renderings', { p_numbers: b }, false)),
+        // The first call to a cold database can pass the time the public key is given: it is tried again, and a batch
+        // that still fails does not take the others with it. Its numbers stay unknown, so the next request asks for them.
+        batches.map(b =>
+          rpcPost<Array<Record<string, unknown>>>('kjv_renderings', { p_numbers: b }, false, true).catch((err: unknown) => {
+            console.warn(`[debate-engine-ts] KJV RENDERINGS NOT READ (${b.length} numbers): ${err instanceof Error ? err.message : String(err)}`);
+            return [];
+          }),
+        ),
       );
       return rows.flatMap(r => r || []);
     },

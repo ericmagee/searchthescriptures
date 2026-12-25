@@ -12,6 +12,7 @@ import {
   verseIsKnown,
   wordIsKnown,
 } from '../core/original_words.ts';
+import { dataIntegrityEnabled, integrityWords } from '../core/data_integrity.ts';
 import { extractAllCanonicalKjvRefs } from '../core/panel_pipeline.ts';
 import { fourLayersRequired } from '../core/readers_layers_rule.ts';
 import { expandVerseRangesInText } from '../core/verdict_ledger.ts';
@@ -95,18 +96,26 @@ export function withFourLayers(transports: OrchestratorTransports): Orchestrator
     ...transports,
     llm: Object.assign(Object.create(Object.getPrototypeOf(llm)), llm, {
       call: async (req: Parameters<typeof llm.call>[0]) => {
-        if (SIGNED_BY_JUDGES.test(req.stage)) {
-          return llm.call({ ...req, messages: req.messages.map(m => (m.role === 'assistant' ? m : { ...m, content: fourLayersWords(m.content) })) });
-        }
-        if (NOT_TOUCHED.test(req.stage)) return llm.call(req);
+        // The words of data integrity go to every seat last, the debaters' own page and what each seat signs included.
+        const send = (messages: Msg[]) =>
+          llm.call({
+            ...req,
+            messages:
+              dataIntegrityEnabled() && !req.stage.startsWith('ORDER7_')
+                ? messages.map(m => (m.role === 'assistant' ? m : { ...m, content: integrityWords(m.content) }))
+                : messages,
+          });
+        const inWords = () => req.messages.map(m => (m.role === 'assistant' ? m : { ...m, content: fourLayersWords(m.content) }));
+        if (SIGNED_BY_JUDGES.test(req.stage)) return send(inWords());
+        if (NOT_TOUCHED.test(req.stage)) return send(req.messages);
         let messages = req.messages;
         try {
           messages = await fourLayersMessages(req.messages, transports.db);
         } catch (err) {
           console.warn(`[debate-engine-ts] SERVED SHEET NOT READ (${req.stage}): ${err instanceof Error ? err.message : String(err)}`);
-          messages = req.messages.map(m => (m.role === 'assistant' ? m : { ...m, content: fourLayersWords(m.content) }));
+          messages = inWords();
         }
-        return llm.call({ ...req, messages });
+        return send(messages);
       },
     }),
   };
