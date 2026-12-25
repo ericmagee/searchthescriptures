@@ -39,7 +39,8 @@ const report = (calls: any[], prices: any) =>
 
 test('P173-4 the report names the model without a price, and only that one', () => {
   const md = report([call('gpt-6.1-sol'), call('glm-5.3-flashx-legal'), call('glm-5.3-flashx-legal'), call('glm-5.3', { priced: false })], ROWS);
-  assert.match(md, /no price in the price list for glm-5\.3-flashx-legal \(2 call\(s\)\)\)/);
+  assert.match(md, /no price in the price list for glm-5\.3-flashx-legal \(2 calls\)\)/);
+  assert.match(report([call('gpt-6.1-sol'), call('glm-5.3-flashx-legal')], ROWS), /glm-5\.3-flashx-legal \(1 call\)/);
   assert.match(md, /3 unpriced; actual cost higher than recorded figure/);
 });
 

@@ -503,7 +503,7 @@ function buildCostSectionMarkdown(
   if (priceListTotal > 0) breakdownParts.push(`price list $${priceListTotal.toFixed(6)}`);
   if (unpricedCalls > 0) breakdownParts.push(`${unpricedCalls} unpriced; actual cost higher than recorded figure`);
   if (withoutRow.size > 0) {
-    breakdownParts.push(`no price in the price list for ${[...withoutRow].map(([m, n]) => `${m} (${n} call(s))`).join(', ')}`);
+    breakdownParts.push(`no price in the price list for ${[...withoutRow].map(([m, n]) => `${m} (${n} ${n === 1 ? 'call' : 'calls'})`).join(', ')}`);
   }
   const breakdownStr = breakdownParts.length ? ` (${breakdownParts.join('; ')})` : '';
   return (
