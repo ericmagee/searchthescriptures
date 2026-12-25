@@ -4,6 +4,7 @@ import {
   stagePhase2ReadingsStep1,
   stagePhase2ReadingsStep2,
 } from './stages_dashboard.ts';
+import { withFourLayers } from './four_layers_request.ts';
 import {
   DEFAULT_REV45_FLAGS,
   stageAcceptPosture,
@@ -307,8 +308,9 @@ async function isRunCancelled(
 
 export async function stepDebate(
   cp: DebateCheckpoint,
-  transports: OrchestratorTransports,
+  plainTransports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
+  const transports = withFourLayers(plainTransports);
   if (cp.done || cp.cancelled || cp.stage_cursor === 'DONE' || cp.stage_cursor === 'FAILED') {
     return cp;
   }

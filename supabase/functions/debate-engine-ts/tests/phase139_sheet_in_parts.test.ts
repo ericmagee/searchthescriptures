@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import {
   joinSheetParts,
   judgeSheetInPartsEnabled,
+  sheetInPartsForModel,
   planSheetParts,
   startSheetParts,
   takeSheetPartReply,
@@ -50,7 +51,7 @@ const q = (ref: string): string => {
 };
 const layers = (a = 'Romans 1:3', b = 'Acts 2:30') => ({
   l1: q(a),
-  l2: 'NOT LAID',
+  l2: 'the word seed is sperma (G4690)',
   l3: q(b),
   links: { l1: 'States the seed of David according to the flesh.', l3: 'States the fruit of his loins.' },
   l4: 'The quoted rows carry the ruling.',
@@ -738,6 +739,27 @@ test('SP-13: weigh first ON, answers to the count and to the statement left out:
       assert.deepEqual(j.verdict_ledger!.concede_answers!.map(x => x.id).sort(), ['C1', 'D1']);
       assert.equal(j.verdict_ledger!.statement_answers!.length, 4);
       assert.deepEqual([...j.verdict_ledger!.links, ...j.verdict_ledger!.answer_checks, ...j.verdict_ledger!.collisions].map(x => x.id), ALL);
+    }
+  });
+});
+
+test('SP-14: one judge named by its model is asked in parts, the others for the whole sheet, in the same step', async () => {
+  const NAMED = { ...ON, JUDGE_SHEET_IN_PARTS_MODELS: 'gpt-6.1-terra' };
+  assert.equal(sheetInPartsForModel('openai/gpt-6.1-terra', NAMED), true);
+  for (const m of ['openai/gpt-6.1-sol', 'openai/gpt-6.2-sol', 'meta/muse-spark-1.3', '']) assert.equal(sheetInPartsForModel(m, NAMED), false, m);
+  assert.equal(sheetInPartsForModel('meta/muse-spark-1.3', ON), true, 'no name set: every judge');
+  await withEnv(NAMED, async () => {
+    const terra = { ...pendingSeat('chatgpt'), api_model: 'openai/gpt-6.1-terra' };
+    const sol = { ...pendingSeat('sol'), api_model: 'openai/gpt-6.1-sol' };
+    const seen: any[] = [];
+    const judge: Judge = (req, ids) => (req.stage.includes('_PART') ? honest(req, ids) : reply(ALL));
+    const r = await walk(checkpoint([sol, terra] as JudgeSeatOutcome[]), transports(judge, seen));
+    assert.deepEqual(seen.filter(s => s.seat === 'chatgpt').map(s => s.stage), plan().map((_, i) => `PANEL_JUDGING_CALL2_PART${i + 1}`));
+    assert.deepEqual(seen.filter(s => s.seat === 'sol').map(s => s.stage), ['PANEL_JUDGING_CALL2']);
+    for (const j of r.cp.panel_judgments) {
+      assert.equal(j.removed, false, `${j.seat} ${j.removed_reason || ''}`);
+      const lg = j.verdict_ledger!;
+      assert.deepEqual([...lg.links, ...lg.answer_checks, ...lg.collisions].map(x => x.id).sort(), [...ALL].sort(), j.seat);
     }
   });
 });

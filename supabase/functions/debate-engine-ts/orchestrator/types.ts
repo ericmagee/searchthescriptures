@@ -867,6 +867,8 @@ export interface DbTransport {
   readOriginalWords?(refs: VerseRef[]): Promise<Array<Record<string, unknown>>>;
   readKjvWordMap?(refs: VerseRef[]): Promise<Array<Record<string, unknown>>>;
   readLexiconWords?(strongs: string[]): Promise<Array<Record<string, unknown>>>;
+  /** Every rendering the KJV text gives each Hebrew or Greek number, with counts (`kjv_word_map`). */
+  readKjvRenderings?(strongs: string[]): Promise<Array<Record<string, unknown>>>;
   readStrongCounts?(strongs: string[]): Promise<Array<Record<string, unknown>>>;
   readSightLinks?(ids: number[], limit?: number): Promise<Array<Record<string, unknown>>>;
   readModelPrices?(): Promise<Array<Record<string, unknown>>>;

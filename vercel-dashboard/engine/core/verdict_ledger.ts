@@ -23,6 +23,8 @@ import {
 import {
   coerceLinksToObject,
   isSubstantiveLinkValue,
+  layersLeftBlank,
+  linksAreEnough,
   leftOutLayersConsequenceEnabled,
 } from './readers_layers_rule.ts';
 
@@ -492,6 +494,7 @@ export function hasFourValidLayers(
 ): boolean {
   if (!layers) return false;
   if (countSubstantiveLowerLayers(layers) < 2) return false;
+  if (layersLeftBlank(layers).length > 0) return false;
   if (!isSubstantiveLayerValue(layers.l4, false)) return false;
   const needLinks =
     opts?.requireLinks !== undefined ? opts.requireLinks : judgesLeftOutLayersConsequenceEnabled();
@@ -6161,7 +6164,7 @@ export function applyTempLayerStatementReply(params: {
         changeRejectedReason = `INVALID_ENUM: unrecognized answer_check grade "${rawProposed}"`;
       } else if (
         (normProposed === 'MISSES' || normProposed === 'FAILS') &&
-        (lowerCount < 2 || !l4Text)
+        (lowerCount < 2 || layersLeftBlank(item.layers).length > 0 || !l4Text)
       ) {
         changeRejectedReason = `MISSING_TWO_LOWER_LAYERS: changing ${t.id} to ${normProposed} requires >=2 lower layers and non-empty l4`;
       } else if (l4TooLong) {
@@ -6316,7 +6319,7 @@ export function applyTempLayerStatementReply(params: {
         changeRejectedReason = `INVALID_ENUM: unrecognized collision grade "${rawProposed}"`;
       } else if (
         (normProposed === 'DEFENDER_LINK_BROKEN' || normProposed === 'CHALLENGER_LINK_BROKEN') &&
-        (lowerCount < 2 || !l4Text)
+        (lowerCount < 2 || layersLeftBlank(item.layers).length > 0 || !l4Text)
       ) {
         changeRejectedReason = `MISSING_TWO_LOWER_LAYERS: changing ${t.id} to ${normProposed} requires >=2 lower layers and non-empty l4`;
       } else if (l4TooLong) {
@@ -6460,7 +6463,7 @@ export function applyTempLayerStatementReply(params: {
     const ccLower = countSubstantiveLowerLayers(cc.layers);
     if (
       (normGrade === 'DEFENDER_LINK_BROKEN' || normGrade === 'CHALLENGER_LINK_BROKEN') &&
-      (ccLower < 2 || !ccL4)
+      (ccLower < 2 || layersLeftBlank(cc.layers).length > 0 || !ccL4)
     ) {
       coupledResults.push({
         id: existingCol.id,
@@ -6633,7 +6636,7 @@ export function applyTempLayerStatementReply(params: {
       continue;
     }
     const clL4 = String(cl.layers?.l4 || '').trim();
-    if ((normStatus === 'UNFOOTED_L4' || normStatus === 'CONCEDED') && (countSubstantiveLowerLayers(cl.layers) < 2 || !clL4)) {
+    if ((normStatus === 'UNFOOTED_L4' || normStatus === 'CONCEDED') && (countSubstantiveLowerLayers(cl.layers) < 2 || layersLeftBlank(cl.layers).length > 0 || !clL4)) {
       coupledResults.push({
         id: existingLink.id,
         kind: 'link',
@@ -7247,6 +7250,7 @@ export type JudgeLayersDefectCode =
   | 'MISSING_LAYERS'
   | 'NO_VERSE_DISALLOWED'
   | 'MISSING_TWO_LOWER_LAYERS'
+  | 'LAYER_LEFT_BLANK'
   | 'MISSING_L4'
   | 'L4_TOO_LONG'
   | 'MISSING_LINKS'
@@ -7359,7 +7363,7 @@ export function hasValidLayerLinks(layers?: FourLayers | null, strict?: boolean)
 
   const coerced = coerceLinksToObject(layers.links);
   if (coerced) {
-    return shownKeys.every(k => isSubstantiveLinkValue(coerced[k] || ''));
+    return linksAreEnough(shownKeys, coerced);
   }
   return false;
 }
@@ -7474,6 +7478,11 @@ function inspectSingleDecisionLayers(
   if (lowerCount < 2) {
     codes.push('MISSING_TWO_LOWER_LAYERS');
     reasons.push(`fewer than 2 substantive lower layers (found ${lowerCount})`);
+  }
+  const blank = layersLeftBlank(layers);
+  if (blank.length > 0) {
+    codes.push('LAYER_LEFT_BLANK');
+    reasons.push(`left blank: ${blank.map(k => `\`${k}\``).join(', ')}`);
   }
 
   // WALL-17700 B Bug 2: reject placeholder l4 ("NOT LAID", "NONE", "N/A", "OMITTED", etc.)
@@ -7864,6 +7873,7 @@ export const BLOCKING_JUDGE_LAYER_DEFECT_CODES = new Set<JudgeLayersDefectCode>(
   'MISSING_LAYERS',
   'NO_VERSE_DISALLOWED',
   'MISSING_TWO_LOWER_LAYERS',
+  'LAYER_LEFT_BLANK',
   'MISSING_L4',
   'MISSING_LINKS',
   'VERSE_NOT_IN_ROUNDS',

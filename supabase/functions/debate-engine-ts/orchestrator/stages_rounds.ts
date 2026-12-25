@@ -1,5 +1,6 @@
 import {
   applyReadersLayersRuleToSystemMessage,
+  blankGrantLayersLine,
   buildGrantsLayersSendBackPrompt,
   CLOSE_ENFORCER_LINKS_APPENDIX_ADD,
   CLOSE_ENFORCER_LINKS_RETRY_CLAUSE,
@@ -4798,7 +4799,7 @@ export async function stageMidDebateGrants(
           messages: [
             ...messages,
             { role: 'assistant', content: res.text },
-            { role: 'user', content: buildGrantsLayersSendBackPrompt(grantsMissingAfter) },
+            { role: 'user', content: buildGrantsLayersSendBackPrompt(grantsMissingAfter) + blankGrantLayersLine(res.text, grantsMissingAfter) },
           ],
         });
         const sbTimeoutPromise = new Promise<never>((_, reject) => {

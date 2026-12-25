@@ -25,6 +25,7 @@ test('WB-2: every build works, an old value does not hold it back, one build can
   const on = m.putBuildsToWork(one);
   assert.equal(on.length, m.WORKING_BUILDS.length - 2);
   assert.equal(one.CLOSE_ENFORCER_LINKS_ENABLED, 'false');
+  assert.equal(one.JUDGE_SHEET_IN_PARTS_MODELS, 'gpt-6.1-terra,gpt-6.1-sol');
   assert.equal(one.KEYSTONE_OWN_WORDS_CONCEDE_ENABLED, 'true');
 });
 

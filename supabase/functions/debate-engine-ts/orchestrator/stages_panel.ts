@@ -1,8 +1,10 @@
 import {
   applyReadersLayersRule,
+  blankLayersLine,
   buildLayersSendBackPrompt,
   coerceLinksToObject,
   ENFORCER_L2_SPEC_LINE,
+  layersLeftBlank,
   leftOutLayersConsequenceEnabled,
   listDecisionsWithoutLayers,
   mergeLayersSendBackReply,
@@ -183,6 +185,7 @@ import { md5Hex } from '../core/text_utils.ts';
 import {
   joinSheetParts,
   judgeSheetInPartsEnabled,
+  sheetInPartsForModel,
   startSheetParts,
   takeSheetPartReply,
   ungradedOfPart,
@@ -2041,7 +2044,7 @@ export async function parseAndValidateWaveBjPass1(
           (ly?.l1?.trim() ? 1 : 0) +
           (ly?.l2?.trim() && ly.l2.trim().toUpperCase() !== 'NOT LAID' ? 1 : 0) +
           (ly?.l3?.trim() ? 1 : 0);
-        if (!match.id || !match.grade || !ly?.l1?.trim() || !ly?.l4?.trim() || lowerCount < 2 || ly.l4.trim().length > JUDGE_L4_MAX_CHARS) {
+        if (!match.id || !match.grade || !ly?.l1?.trim() || !ly?.l4?.trim() || lowerCount < 2 || layersLeftBlank(ly).length > 0 || ly.l4.trim().length > JUDGE_L4_MAX_CHARS) {
           validation.valid = false;
           validation.defects.push({
             item_id: `${pt.side}_${pt.point}`,
@@ -2172,10 +2175,12 @@ export async function parseAndValidateWaveBjPass1(
 /** Sheet in parts: own switch, and only with the unfinished sheet switch ON and in two-call mode. */
 function newSheetParts(
   cp: DebateCheckpoint,
+  model: string,
   base: SheetPartsState['base'] = null,
 ): SheetPartsState | null {
   const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
-  if (!judgeSheetInPartsEnabled() || !unfinishedSheetNotCountedEnabled() || !isPhase2TwoCallActive(dashCfg)) return null;
+  if (!judgeSheetInPartsEnabled() || !sheetInPartsForModel(model)) return null;
+  if (!unfinishedSheetNotCountedEnabled() || !isPhase2TwoCallActive(dashCfg)) return null;
   const checklist = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
   return startSheetParts(checklist, judgesWeighFirstOverrideEnabled(), base);
 }
@@ -2631,7 +2636,7 @@ export async function runWaveBjStep2RetryInFreshStep(
                 (ly?.l1?.trim() ? 1 : 0) +
                 (ly?.l2?.trim() && ly.l2.trim().toUpperCase() !== 'NOT LAID' ? 1 : 0) +
                 (ly?.l3?.trim() ? 1 : 0);
-              if (!match.id || !match.grade || !ly?.l1?.trim() || !ly?.l4?.trim() || lowerCount < 2 || ly.l4.trim().length > JUDGE_L4_MAX_CHARS) {
+              if (!match.id || !match.grade || !ly?.l1?.trim() || !ly?.l4?.trim() || lowerCount < 2 || layersLeftBlank(ly).length > 0 || ly.l4.trim().length > JUDGE_L4_MAX_CHARS) {
                 defects.push({
                   item_id: `${pt.side}_${pt.point}`,
                   code: 'MISSING_FOUR_PARTS',
@@ -4021,7 +4026,7 @@ export async function runSecondJudgingForUnlayeredOutcomes(
         secondCall1Stmt = sealedStmt;
         secondCall1Ack = parsedAck;
         seatCp = seatCpWithCall1(sealedStmt, parsedAck);
-        const secondParts = newSheetParts(seatCp, [...freshMsgs, { role: 'assistant', content: c1.text }]);
+        const secondParts = newSheetParts(seatCp, j.api_model, [...freshMsgs, { role: 'assistant', content: c1.text }]);
         if (secondParts) {
           // The parts are asked for in further steps; until they are joined, the first sheet stays as it is.
           return { ...j, second_sheet_parts: { state: secondParts, statement: sealedStmt, acknowledgment: parsedAck } };
@@ -5307,7 +5312,7 @@ async function runWaveBjCentralEnforcer(
                   ...msgs,
                   { role: 'assistant', content: res.text },
                   ...lastWordsTurns,
-                  { role: 'user', content: buildLayersSendBackPrompt(ceLayersMissingAfter) },
+                  { role: 'user', content: buildLayersSendBackPrompt(ceLayersMissingAfter) + blankLayersLine(ceLayersObj, ceLayersMissingAfter) },
                 ],
               });
               newCosts.push(
@@ -6489,7 +6494,7 @@ async function runWaveBjOversightPhaseForOutcomes(
                 messages: [
                   ...ovMsgs,
                   { role: 'assistant', content: finalReplyText },
-                  { role: 'user', content: buildLayersSendBackPrompt(ovLayersMissingAfter) },
+                  { role: 'user', content: buildLayersSendBackPrompt(ovLayersMissingAfter) + blankLayersLine(ovLayersObj, ovLayersMissingAfter) },
                 ],
               });
               addedCosts.push(
@@ -10665,7 +10670,7 @@ export async function stagePanelJudgingCall2(
         ...(judgesLayersCfgC2.enabled ? { judgesLayersRuleEnabled: true } : {}),
         ...(judgesLayersCfgC2.consequence_enabled ? { judgesLeftOutLayersConsequenceEnabled: true } : {}),
       });
-      const sheetParts = j.sheet_parts ?? newSheetParts(cp);
+      const sheetParts = j.sheet_parts ?? newSheetParts(cp, seatCfg.api_model || j.api_model);
       if (sheetParts) {
         const step = await runSheetPartsStep(cp, j, seatCfg, transports, sheetParts, {
           stage: 'PANEL_JUDGING_CALL2',
@@ -11107,7 +11112,7 @@ export async function stagePanelP6Audit(
                       messages: [
                         ...p6Messages,
                         { role: 'assistant', content: rawText },
-                        { role: 'user', content: buildLayersSendBackPrompt(noLayers) },
+                        { role: 'user', content: buildLayersSendBackPrompt(noLayers) + blankLayersLine(p6Obj, noLayers) },
                       ],
                     });
                     addedCosts.push(
@@ -11651,7 +11656,7 @@ async function applyV2ViolationReplyToSeat(
             (ly?.l1?.trim() ? 1 : 0) +
             (ly?.l2?.trim() && ly.l2.trim().toUpperCase() !== 'NOT LAID' ? 1 : 0) +
             (ly?.l3?.trim() ? 1 : 0);
-          if (!ly?.l1?.trim() || !ly?.l4?.trim() || lc < 2 || ly.l4.trim().length > JUDGE_L4_MAX_CHARS) return false;
+          if (!ly?.l1?.trim() || !ly?.l4?.trim() || lc < 2 || layersLeftBlank(ly).length > 0 || ly.l4.trim().length > JUDGE_L4_MAX_CHARS) return false;
           if (dashCfg.concedeByCountEnabled && (cp.bad_testimony_dashboard?.phase2_entered_conceded?.length || 0) > 0) {
             const judgeAck =
               cp.bad_testimony_dashboard?.phase2_judge_acknowledgments?.[j.seat] ||
@@ -18122,7 +18127,7 @@ export async function stageAltCure(
             ...(judgesLayersCfgAltC2.enabled ? { judgesLayersRuleEnabled: true } : {}),
             ...(judgesLayersCfgAltC2.consequence_enabled ? { judgesLeftOutLayersConsequenceEnabled: true } : {}),
           });
-          const sheetParts = j.sheet_parts ?? newSheetParts(cp);
+          const sheetParts = j.sheet_parts ?? newSheetParts(cp, seatCfg.api_model || j.api_model);
           if (sheetParts) {
             const step = await runSheetPartsStep(cp, j, seatCfg, transports, sheetParts, {
               stage: `${active.stage_name}_CALL2`,

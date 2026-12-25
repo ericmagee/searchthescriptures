@@ -112,6 +112,7 @@ import {
 } from '../core/bad_testimony_dashboard.ts';
 import {
   applyReadersLayersRule,
+  blankLayersLine,
   buildLayersSendBackPrompt,
   hasValidDecisionLayers,
   leftOutLayersConsequenceEnabled,
@@ -545,7 +546,7 @@ export async function callDashboardModelWithRetry(
       messages: [
         ...baseMessages,
         { role: 'assistant', content: baseRawText },
-        { role: 'user', content: buildLayersSendBackPrompt(missing) },
+        { role: 'user', content: buildLayersSendBackPrompt(missing) + blankLayersLine(baseObj, missing) },
       ],
     };
     try {
@@ -1911,7 +1912,7 @@ export async function runClass2LinkQuestionCall(params: {
   const clearedSteps = lastClass2LinkQuestionDecisions(
     params.cp.bad_testimony_dashboard?.class2_link_question_decisions,
   ).filter(d => d.outcome === 'CLEARED_LEADS');
-  for (const h of params.adminHeldItems) {
+  for (const h of params.adminHeldItems || []) {
     if (!isOpenCloseState(h.entry.status_at_close)) continue;
     if (dedupHeld.some(x => class2AnswerCoversStep(x.entry, h.entry))) continue;
     if (clearedSteps.some(d => class2AnswerCoversStep(d, h.entry))) continue;
@@ -2041,7 +2042,12 @@ export async function runClass2LinkQuestionCall(params: {
       params.cp.reader_posture_exchanges?.btd_backup,
       params.warnings,
     );
-    const sbPrompt = buildLayersSendBackPrompt(initialMissing.map(c => `step ${c.num}`));
+    const sbPrompt =
+      buildLayersSendBackPrompt(initialMissing.map(c => `step ${c.num}`)) +
+      blankLayersLine(
+        Object.fromEntries(initialMissing.map(c => [`step ${c.num}`, parsedMap.get(c.num)?.raw_layers])),
+        initialMissing.map(c => `step ${c.num}`),
+      );
     const sbStage = `${stageName}_SENDBACK`;
     const sbCacheStem = `${params.cp.run_token}:btd:backup_link_question`;
     const t0 = Date.now();

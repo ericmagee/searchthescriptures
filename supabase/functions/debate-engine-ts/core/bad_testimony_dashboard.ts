@@ -21,7 +21,9 @@ import {
   applyReadersLayersRule,
   coerceLinksToObject,
   hasValidDecisionLayers,
+  fourLayersRequired,
   isSubstantiveLinkValue,
+  layersLeftBlank,
   leftOutLayersConsequenceEnabled,
   READERS_ENFORCERS_LAYERS_RULE_130,
   READERS_LAYERS_ENDING_RECORD_ONLY,
@@ -9855,7 +9857,7 @@ export function validateJudgeAcknowledgment(
       const l4 = String(e.layers?.l4 || '').trim();
       const lowerCount = (l1 ? 1 : 0) + (l2 && l2.toUpperCase() !== 'NOT LAID' ? 1 : 0) + (l3 ? 1 : 0);
       const ackMaxL4 = role === 'judge' ? JUDGE_L4_MAX_CHARS : L4_MAX_CHARS;
-      if (!l1 || !l2 || !l4 || lowerCount < 2) {
+      if (!l1 || !l2 || !l4 || lowerCount < 2 || layersLeftBlank(e.layers).length > 0) {
         defects.push({
           num: e.num,
           code: 'MISSING_LAYERS',
@@ -10099,7 +10101,7 @@ export function validateConcedeAnswersVsAcknowledgment(
     const conseqRequireLinks = role === 'judge' && judgesLeftOutLayersConsequenceEnabled();
     const layersOk = conseqRequireLinks
       ? hasFourValidLayers(ly, { requireLinks: true }) && Boolean(ly?.l4?.trim()) && ly!.l4.trim().length <= concedeMaxL4
-      : Boolean(ly?.l1?.trim() && ly?.l4?.trim() && lowerCount >= 2 && ly.l4.trim().length <= concedeMaxL4);
+      : Boolean(ly?.l1?.trim() && ly?.l4?.trim() && lowerCount >= 2 && layersLeftBlank(ly).length === 0 && ly.l4.trim().length <= concedeMaxL4);
     if (!layersOk) {
       defects.push({
         link_id: idUp,
@@ -12140,6 +12142,8 @@ export function hasValidOrder7Layers(
   if (isOrder7SubstantiveLower(layers.l3)) shownKeys.push('l3');
 
   if (shownKeys.length < 2) return false;
+  // The form of these two calls gives NOT LAID as the mark of a layer with no row; a blank is not a mark.
+  if (fourLayersRequired() && [layers.l1, layers.l2, layers.l3].some(x => !String(x ?? '').trim())) return false;
 
   const coerced = coerceOrder7LinksToObject(layers.links);
   if (!coerced) return false;
@@ -12163,10 +12167,11 @@ export function parseOrder7LayersObj(raw: unknown): Order7FourLayers {
     }
     if (Object.keys(rec).length > 0) links = rec;
   }
+  const blank = fourLayersRequired() ? '' : 'NOT LAID';
   return {
-    l1: String(obj.l1 ?? '').trim() || 'NOT LAID',
-    l2: String(obj.l2 ?? '').trim() || 'NOT LAID',
-    l3: String(obj.l3 ?? '').trim() || 'NOT LAID',
+    l1: String(obj.l1 ?? '').trim() || blank,
+    l2: String(obj.l2 ?? '').trim() || blank,
+    l3: String(obj.l3 ?? '').trim() || blank,
     ...(links !== undefined ? { links } : {}),
     l4: String(obj.l4 ?? '').trim() || 'NOT LAID',
   };
@@ -12986,7 +12991,7 @@ export function checkClass2LinkQuestionItem(
     return { valid: false, reason: 'missing_or_invalid_answer' };
   }
   if (parsed.answer === 'LEADS') {
-    if (!hasValidDecisionLayers(parsed.raw_layers, false)) {
+    if (!hasValidDecisionLayers(parsed.raw_layers, false, true)) {
       return { valid: false, reason: 'leads_invalid_or_missing_layers' };
     }
     const rawL = parsed.raw_layers!;

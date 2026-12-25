@@ -63,7 +63,8 @@ import {
   type EnforcerItemMeta,
 } from './enforcer_parse.ts';
 import { listTranscriptRoundKeys } from './factual_appeal.ts';
-import { areDistinctNoVerseQuotes, coerceLinksToObject, isSubstantiveLinkValue } from './readers_layers_rule.ts';
+import { servedWordsOf } from './original_words.ts';
+import { areDistinctNoVerseQuotes, coerceLinksToObject, fourLayersRequired, isSubstantiveLinkValue } from './readers_layers_rule.ts';
 import {
   bnsRefuse,
   dedupNotAppliedGateItems,
@@ -2232,6 +2233,7 @@ export function checkEnforcerFourLayerSubstance(
   const l1Keys = new Set<string>();
   const isNoVerseL1 =
     Boolean(opts?.allowNoVerse) &&
+    !fourLayersRequired() &&
     layers.l1 !== null &&
     /^NO\s+VERSE\b/i.test(layers.l1.trim());
   let noVerseL1Quotes: string[] = [];
@@ -2285,25 +2287,28 @@ export function checkEnforcerFourLayerSubstance(
   // layer); when a Hebrew/Greek or Strong's word IS at issue, any left-out or non-lexical `[L2]`
   // is HELD (`WALL-17895`, `WALL-17896 #2`).
   const nonEmptyL2 = layers.l2.filter(seg => Boolean(seg && seg.trim()));
+  // With no layer to skip, [L2] is always shown; its word is laid in the rounds or stands on the served sheet.
+  const l2Record = fourLayersRequired() ? [rt, ...[...l1Keys].map(servedWordsOf)].join('\n') : rt;
   const wordAtIssue =
+    fourLayersRequired() ||
     E4L_WORD_AT_ISSUE_RE.test(stripE4lLayerBadges(String(opts?.flaggedLine || ''))) ||
     E4L_WORD_AT_ISSUE_RE.test(stripE4lLayerBadges(String(layers.l1 || ''))) ||
     E4L_WORD_AT_ISSUE_RE.test(stripE4lLayerBadges(String(layers.l4 || '')));
   const effectiveL2 = nonEmptyL2.filter(seg => !E4L_L2_NA_SENTINEL_RE.test(seg.trim()));
   let l2Valid = false;
   if (effectiveL2.length > 0) {
-    const l2Checks = effectiveL2.map(seg => e4lClassifyL2Segment(seg, rt, kjvMap));
+    const l2Checks = effectiveL2.map(seg => e4lClassifyL2Segment(seg, l2Record, kjvMap));
     l2Valid = l2Checks.some(c => c.valid);
     const l2NamedAnyLexical = l2Checks.some(c => c.namesLexical);
     if (!l2Valid) {
       if (l2NamedAnyLexical) {
         missing.push('[L2] cites no Strongs number or lexical term standing in the record');
       } else if (wordAtIssue) {
-        missing.push('[L2] absent when a Hebrew/Greek or Strongs word is at issue');
+        missing.push(fourLayersRequired() ? '[L2] absent' : '[L2] absent when a Hebrew/Greek or Strongs word is at issue');
       }
     }
   } else if (wordAtIssue) {
-    missing.push('[L2] absent when a Hebrew/Greek or Strongs word is at issue');
+    missing.push(fourLayersRequired() ? '[L2] absent' : '[L2] absent when a Hebrew/Greek or Strongs word is at issue');
   }
 
   // [L3]: REQUIRED distinct second canonical Book Ch:V standing in the record + quoted KJV words
@@ -2547,7 +2552,8 @@ export function checkCloseEnforcerLinks(
   const layers = parseFourLayerWhy(note);
   const nonEmptyL2 = layers.l2.filter(seg => Boolean(seg && seg.trim()));
   const effectiveL2 = nonEmptyL2.filter(seg => !E4L_L2_NA_SENTINEL_RE.test(seg.trim()));
-  const l2Shown = effectiveL2.some(seg => e4lClassifyL2Segment(seg, rt).valid);
+  const l2Record = fourLayersRequired() ? [rt, ...e4lRefs(layers.l1 || '').map(r => servedWordsOf(r.key))].join('\n') : rt;
+  const l2Shown = effectiveL2.some(seg => e4lClassifyL2Segment(seg, l2Record).valid);
 
   const requiredKeys: Array<'l1' | 'l2' | 'l3'> = [];
   if (layers.l1 && layers.l1.trim()) requiredKeys.push('l1');
@@ -2561,7 +2567,8 @@ export function checkCloseEnforcerLinks(
   const parsedLinks = linksRaw ? coerceLinksToObject(linksRaw) : null;
   const missing: string[] = [];
 
-  for (const key of requiredKeys) {
+  const held = requiredKeys.filter(k => isSubstantiveLinkValue(parsedLinks?.[k] || ''));
+  for (const key of fourLayersRequired() && held.length >= 2 ? [] : requiredKeys) {
     const label = key.toUpperCase();
     const val = parsedLinks ? parsedLinks[key] : '';
     if (!val || !isSubstantiveLinkValue(val)) {

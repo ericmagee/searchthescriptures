@@ -4,6 +4,7 @@
  * Own switch `JUDGE_SHEET_IN_PARTS_ENABLED`, default OFF. No grade is filled in or changed by code.
  */
 import { normalizeForVerbatimMatch } from './factual_appeal.ts';
+import { layersLeftBlank } from './readers_layers_rule.ts';
 import {
   countSubstantiveLowerLayers,
   isSubstantiveLayerValue,
@@ -24,6 +25,18 @@ export const SHEET_PART_MAX_ITEMS = 15;
 export function judgeSheetInPartsEnabled(envOverride?: Record<string, string | undefined>): boolean {
   const envRaw = readTempStatementEnv('JUDGE_SHEET_IN_PARTS_ENABLED', envOverride);
   return envRaw != null && /^(?:1|true|yes|on)$/i.test(envRaw.trim());
+}
+
+/**
+ * The models asked in parts, where `JUDGE_SHEET_IN_PARTS_MODELS` names them (parts of model names, by comma).
+ * Not set: every judge. A judge whose model is not named is asked for the whole sheet as before.
+ */
+export function sheetInPartsForModel(model: string, envOverride?: Record<string, string | undefined>): boolean {
+  const names = String(readTempStatementEnv('JUDGE_SHEET_IN_PARTS_MODELS', envOverride) ?? '')
+    .split(',')
+    .map(n => n.trim().toLowerCase())
+    .filter(Boolean);
+  return names.length === 0 || names.some(n => String(model || '').toLowerCase().includes(n));
 }
 
 export interface SheetPart {
@@ -192,7 +205,8 @@ function takeChanges(
           ? 'the new entry has no one grade that can be read'
           : !isSubstantiveLayerValue(last.layers?.l1) ||
               !isSubstantiveLayerValue(last.layers?.l4, false) ||
-              countSubstantiveLowerLayers(last.layers) < 2
+              countSubstantiveLowerLayers(last.layers) < 2 ||
+              layersLeftBlank(last.layers).length > 0
             ? 'the new entry is not whole: its layers are missing'
             : pieces.length === 0
               ? '`why` quotes no words of the record'

@@ -2442,6 +2442,15 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
       }
       return out;
     },
+    async readKjvRenderings(strongs: string[]) {
+      const uniq = [...new Set(strongs.map(x => String(x || '').trim().toUpperCase()).filter(Boolean))];
+      const batches: string[][] = [];
+      for (let i = 0; i < uniq.length; i += 300) batches.push(uniq.slice(i, i + 300));
+      const rows = await Promise.all(
+        batches.map(b => rpcPost<Array<Record<string, unknown>>>('kjv_renderings', { p_numbers: b }, false)),
+      );
+      return rows.flatMap(r => r || []);
+    },
     async readStrongCounts(strongs: string[]) {
       const uniq = [
         ...new Set(
@@ -3632,6 +3641,9 @@ export function createMockTransports(
       return [];
     },
     async readLexiconWords(_strongs: string[]) {
+      return [];
+    },
+    async readKjvRenderings(_strongs: string[]) {
       return [];
     },
     async readStrongCounts(_strongs: string[]) {

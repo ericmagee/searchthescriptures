@@ -503,10 +503,78 @@ function hasValidNoVerseTwoLayers(l1: string, l3: string): boolean {
   return areDistinctNoVerseQuotes(l1Quotes, l3Quotes);
 }
 
-/** Single source of truth for checking whether a JSON decision's `layers` satisfies the four-layer rule. */
+/**
+ * Operator, 19:07 CST 12-24: "the 4 Layers are requirements". With this switch a layer left blank sends a decision
+ * back, also where two others are shown.
+ */
+export function fourLayersRequired(env?: Record<string, string | undefined>): boolean {
+  const e =
+    env ??
+    ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {});
+  return /^(?:1|true|yes|on)$/i.test(String(e.FOUR_LAYERS_REQUIRED_ENABLED ?? '').trim());
+}
+
+/**
+ * The layers a decision leaves blank. No mark stands in place of a layer: NO VERSE, NOT LAID and NONE are blanks
+ * (operator, 19:13 CST 12-24: "You can't have a layer 4 without the supporting 3"). Always empty while the switch
+ * is not on.
+ */
+export function layersLeftBlank(rawLayers: unknown): string[] {
+  if (!fourLayersRequired()) return [];
+  const l = (rawLayers && typeof rawLayers === 'object' && !Array.isArray(rawLayers) ? rawLayers : {}) as Record<string, unknown>;
+  const v = (k: string) => (l[k] && typeof l[k] === 'object' ? JSON.stringify(l[k]).replace(/^(?:\[\]|\{\}|\[""\])$/, '') : String(l[k] ?? '')).trim();
+  const out: string[] = [];
+  if (!isSubstantiveLayerString(v('l1'), true)) out.push('l1');
+  if (!isSubstantiveLayerString(v('l2'), true)) out.push('l2');
+  if (!isSubstantiveLayerString(v('l3'), true)) out.push('l3');
+  if (!isSubstantiveLayerString(v('l4'), false)) out.push('l4');
+  return out;
+}
+
+/**
+ * The links a decision needs. With no layer to skip, all three lower layers are shown and the decision is argued
+ * from at least two of them, so links from two different shown layers are enough (Wall 18397 B 2).
+ */
+export function linksAreEnough(shown: ReadonlyArray<'l1' | 'l2' | 'l3'>, links: Record<string, string>): boolean {
+  const held = shown.filter(k => isSubstantiveLinkValue(links[k] || ''));
+  return fourLayersRequired() ? held.length >= 2 : held.length === shown.length;
+}
+
+/** The blank layers of each decision named in a send-back, for its last line; '' while the switch is not on. */
+export function blankLayersLine(obj: unknown, ids: string[]): string {
+  if (!fourLayersRequired()) return '';
+  const o = (obj && typeof obj === 'object' ? obj : {}) as Record<string, unknown>;
+  const parts: string[] = [];
+  for (const id of ids) {
+    const m = id.match(/^([a-z0-9_]+)\[(\d+)\]$/i);
+    const arr = m ? o[m[1]] : null;
+    const ly = m ? (Array.isArray(arr) ? (arr[Number(m[2])] as Record<string, unknown> | undefined)?.layers : undefined) : o[`${id}_layers`] ?? o[id];
+    const blank = layersLeftBlank(ly);
+    if (blank.length > 0) parts.push(`${id}: ${blank.join(', ')}`);
+  }
+  return parts.length > 0 ? `\nLeft blank: ${parts.join('; ')}.` : '';
+}
+
+/** `blankLayersLine` for the lines of the grants list. */
+export function blankGrantLayersLine(replyText: string, ids: string[]): string {
+  const byId: Record<string, unknown> = {};
+  const lines = String(replyText || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  let n = 0;
+  lines.forEach((line, i) => {
+    if (isGrantLedgerLine(line)) byId[`grant line ${++n}`] = parseGrantLayersLine(lines[i + 1] || '');
+  });
+  return blankLayersLine(byId, ids);
+}
+
+/**
+ * Single source of truth for checking whether a JSON decision's `layers` satisfies the four-layer rule.
+ * `copiedFromSide`: the layers are a side's own, copied by a reader who answers LEADS; a layer that the side
+ * left out is that side's fault, not the reader's, so the reader is not sent back for it.
+ */
 export function hasValidDecisionLayers(
   rawLayers: unknown,
   noVerseAllowed: boolean,
+  copiedFromSide = false,
 ): boolean {
   if (!rawLayers || typeof rawLayers !== 'object' || Array.isArray(rawLayers)) return false;
   const l = rawLayers as Record<string, unknown>;
@@ -532,6 +600,7 @@ export function hasValidDecisionLayers(
   const shownLowerKeys = (['l1', 'l2', 'l3'] as const).filter(k => shownLower(v(k)));
   const lowerOk = isNoVerse ? noVerseAllowed && hasValidNoVerseTwoLayers(l1Val, l3Val) : shownLowerKeys.length >= 2;
   if (!lowerOk || !shownProse(v('l4'))) return false;
+  if (!copiedFromSide && layersLeftBlank(l).length > 0) return false;
 
   // WALL-17702 A.2 + WALL-17733 item 2 + WALL-17897 #2: coerce plain object OR explicitly L1/L2/L3-labelled
   // string/list into `{ l1, l2, l3 }`, and require a substantive (>=2 alnum, non-placeholder)
@@ -542,7 +611,7 @@ export function hasValidDecisionLayers(
     ? (Array.from(new Set(['l1', 'l3', ...shownLowerKeys])) as Array<'l1' | 'l2' | 'l3'>)
     : shownLowerKeys;
   if (requiredLinkKeys.length === 0) return false;
-  return requiredLinkKeys.every(k => isSubstantiveLinkValue(coercedLinks[k] || ''));
+  return linksAreEnough(requiredLinkKeys, coercedLinks);
 }
 
 /**
@@ -560,6 +629,7 @@ export function hasValidGrantLayers(
   const shownLowerKeys = (['l1', 'l2', 'l3'] as const).filter(k => shownLower(parsed[k]));
   const lowerOk = isNoVerse ? hasValidNoVerseTwoLayers(parsed.l1, parsed.l3) : shownLowerKeys.length >= 2;
   if (!lowerOk || !shownProse(parsed.l4)) return false;
+  if (layersLeftBlank(parsed).length > 0) return false;
 
   const coercedLinks = coerceLinksToObject(parsed.links);
   if (!coercedLinks) return false;
@@ -567,7 +637,7 @@ export function hasValidGrantLayers(
     ? (Array.from(new Set(['l1', 'l3', ...shownLowerKeys])) as Array<'l1' | 'l2' | 'l3'>)
     : shownLowerKeys;
   if (requiredLinkKeys.length === 0) return false;
-  return requiredLinkKeys.every(k => isSubstantiveLinkValue(coercedLinks[k] || ''));
+  return linksAreEnough(requiredLinkKeys, coercedLinks);
 }
 /** Record only: names each decision of a reader/enforcer reply that shows fewer than two lower layers, no `links` or no `l4`. */
 export function listDecisionsWithoutLayers(

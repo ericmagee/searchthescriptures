@@ -1,7 +1,8 @@
 /**
  * The builds the operator ordered that work from the moment this version is deployed.
  * Operator, 18:55 CST 12-24: "i never ordered anything swifted off." 19:02 CST: "1.) Bad testimony auto concedes,
- * 2) L4 requirements at every decision and claim moment, 3) bad testimony report to judges".
+ * 2) L4 requirements at every decision and claim moment, 3) bad testimony report to judges". 19:07 CST: "i said L4...
+ * I meant the 4 Layers are requirements".
  *
  * Imported first by the server entry, before the engine. An old value left in the deployment settings does
  * not hold a build back. BUILDS_STOPPED, a list of names, stops single builds without a new version; to go
@@ -13,16 +14,25 @@ export const WORKING_BUILDS: readonly string[] = [
   'CIRCULAR_STEP_DRAFT5_ENABLED',
   'DUAL_READER_CROSS_ROUND_AGREEMENT_ENABLED',
   // 2. Layers at every decision: sent back once, and a decision still without its layers is not entered.
+  'FOUR_LAYERS_REQUIRED_ENABLED',
   'JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED',
   'LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED',
   'CLOSE_ENFORCER_LINKS_ENABLED',
   'CLASS2_LINK_QUESTION_ENABLED',
   'COMMIT12_GROUND_A_DRAFT5_ENABLED',
+  'JUDGE_SHEET_IN_PARTS_ENABLED',
 ];
+
+/**
+ * Asked whole, Terra 6.1 left its sheet unfinished; in parts it gave every decision with its layers. Sol 6.1 took
+ * 338 of the 540 seconds of a call for 47 decisions with their layers; a debate with the Oracle has 72 to 91.
+ */
+export const SHEET_IN_PARTS_MODELS = 'gpt-6.1-terra,gpt-6.1-sol';
 
 export function putBuildsToWork(env: Record<string, string | undefined> = process.env): string[] {
   const stopped = new Set(String(env.BUILDS_STOPPED ?? '').split(/[\s,]+/).filter(Boolean));
   for (const name of WORKING_BUILDS) env[name] = stopped.has(name) ? 'false' : 'true';
+  env.JUDGE_SHEET_IN_PARTS_MODELS = SHEET_IN_PARTS_MODELS;
   return WORKING_BUILDS.filter(name => !stopped.has(name));
 }
 
