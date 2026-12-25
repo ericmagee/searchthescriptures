@@ -223,7 +223,7 @@ test('P168-7 a sentence affirmed in the last round goes onto the live question; 
     assert.deepEqual(affirm('CHALLENGER', KEYSTONE.CHALLENGER), []);
     assert.deepEqual(affirm('DEFENDER', { round: 'CR3', words: 'I withdraw that Mary is of David.' }), [], 'not its last round');
     assert.equal(isDeclaredLink('Mary is the mother of the child.', claims('DEFENDER')), true);
-    assert.equal(isDeclaredLink('Joseph is of the house of David.', claims('CHALLENGER')), true);
+    assert.equal(isDeclaredLink('Joseph is of the house of David.', ['C1: Joseph is of the house of David. [L1] Romans 1:3']), true);
     assert.equal(isDeclaredLink(AFFIRMED.words, claims('DEFENDER')), false);
   }));
 
@@ -244,5 +244,32 @@ test('P168-8 the contrary of the keystone or of a declared link is neither, on e
   ]) {
     assert.equal(isDeclaredLink(claim, [claim]), true);
     assert.equal(isDeclaredLink(contrary, [claim]), false, contrary);
+  }
+});
+
+test('P168-9 a sentence that only shares the words of a declared link is asked; a link said again is not', () => {
+  const asked: Array<[string, string]> = [
+    ["Mary, the mother of Christ, is of David's seed.", 'Mary is the mother of Christ.'],
+    ["Mary is of David's seed.", "Christ was made of a woman, Mary, and is of David's seed according to the flesh."],
+    ["Mary is of David's seed.", "Christ, born of Mary, is of David's seed."],
+    ["Joseph, the husband of Mary, is of David's seed.", 'Joseph is the husband of Mary.'],
+    ["Joseph is of David's seed.", "Christ was reckoned the son of Joseph, and is of David's seed according to the flesh."],
+    ['Joseph begat Christ, though Mary knew no man.', 'Mary knew no man.'],
+  ];
+  for (const [sentence, claim] of asked) assert.equal(isDeclaredLink(sentence, [claim]), false, `${sentence} | ${claim}`);
+  for (const [sentence, claim] of [
+    ["Mary is of David's seed.", "Mary is of David's seed. [L1] Romans 1:3"],
+    ['**D1** stands: Joseph did not beget the child.', 'Joseph did not beget the child.'],
+    ['Joseph is the husband of Mary.', 'LINK 1: Joseph is the husband of Mary, and the rows name him so.'],
+  ]) assert.equal(isDeclaredLink(sentence, [claim]), true, `${sentence} | ${claim}`);
+  for (const [side, sentence, claim] of [
+    ['DEFENDER', 'Mary is a daughter of the house of David.', 'Christ is a son of Mary, a daughter of Adam, and is of the house of David.'],
+    ['CHALLENGER', 'Mary said that she knew not a man, and I keep her word whole.', 'Mary said that she knew not a man.'],
+  ] as const) {
+    const q = { round: side === 'DEFENDER' ? 'CR4' : 'DR4', words: sentence };
+    const affirmed = (linkClaims: string[]) =>
+      readKeptLines({ side, keystone: entry(side), linkClaims, rounds: ROUNDS, replies: [parseKeptLinesReply(no({ affirmed: q })), parseKeptLinesReply(no())], isRow: () => false }).affirmed.length;
+    assert.equal(affirmed([]), 1);
+    assert.equal(affirmed([claim]), side === 'DEFENDER' ? 1 : 0);
   }
 });

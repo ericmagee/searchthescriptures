@@ -159,16 +159,27 @@ export function saysTheKeystone(quote: string, ke: Pick<BadTestimonyKeystoneGran
   });
 }
 
-/** Whether the sentence is one of that side's declared links: the same claim, or no content word that the claim lacks. */
+/** Words with a capital that are not in SMALL. One at the head of a sentence counts too: then the sentence is asked. */
+const names = (s: string): string[] => (claimOf(s).match(/\p{Lu}\p{L}*/gu) || []).map(w => w.toLowerCase()).filter(w => !SMALL.has(w));
+/** Word for word with its stops, so that "Christ, born of Mary, is of David's seed" does not say "Mary is of David's seed". */
+const withStops = (s: string): string => ` ${words(claimOf(s).replace(/[,;:.!?()]+/g, ' xstopx ')).join(' ').replace(/(?: ?xstopx)+$/, '')} `;
+
+/**
+ * Whether the sentence is one of that side's declared links, said again (Wall 18789 A). Shared words are not enough: it
+ * stands in the claim on end; or its words are the claim's and it holds every name of the claim; or it holds the whole
+ * claim and brings no other name. LIMIT (Wall 18790 A 2): a claim that says "he" for a person gives no name for him, so
+ * "Mary is of David's seed" is taken for the link "he was made of Mary and is of David's seed".
+ */
 export function isDeclaredLink(quote: string, claims: string[]): boolean {
   const q = content(claimOf(quote));
   if (q.length === 0) return false;
   return claims.some(c => {
     const held = content(claimOf(c));
     if (held.length === 0 || oneDenies(claimOf(quote), claimOf(c))) return false;
-    const inClaim = q.filter(w => held.includes(w)).length;
-    const inQuote = held.filter(w => q.includes(w)).length;
-    return inClaim === q.length || inQuote === held.length;
+    const [inQuote, inClaim] = [words(claimOf(quote)), words(claimOf(c))];
+    if (inQuote.length >= 3 && withStops(c).includes(withStops(quote))) return true;
+    if (q.every(w => held.includes(w)) && names(c).every(n => inQuote.includes(n))) return true;
+    return held.every(w => q.includes(w)) && names(quote).every(n => inClaim.includes(n));
   });
 }
 
