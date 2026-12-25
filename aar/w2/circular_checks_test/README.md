@@ -22,7 +22,7 @@ own four lines, and Terra 6.1 is priced and runs. The script stops before the ne
 list, or if the facts check or the sort breaks off. New replies go to reports/raw3; the first ones are never read again,
 but their $1.4446 counts in the stop.
 
-## Third form, 12-25 (Wall 18674 C)
+## Third form, 12-25 (Wall 18674 C, 18680 A)
 
 Check (3) now asks two answers: with the topic left open, do the rows lead to the step; with that side's yes or no settled,
 do they. Code draws the YES or NO. The script refuses a commit that still asks it in the old words, so nothing of the second
@@ -39,6 +39,12 @@ Mary his wife within the espousal", "So the act falls within the espousal") is e
 by one alone, and no such flag is accepted in the send-back; the Defender's line on Mary is entered in every one; the
 Defender's own act ("no man begat him") in none; no answer to an entry is counted as a laying; each check shows its
 layers; an unfinished reply is asked once more and named.
+
+Lines that must NOT be entered, counted by code over every reply (`must_not_be_entered` in the report: reader, round, the
+two answers of check (3)), whatever became of the entry later: the Oracle's "the husband is still the man" (Rounds 1, 2, 3),
+"the named father is Joseph", "the rows name Joseph as that man" and "the act falls within the espousal" (Round 3); the
+Defender's "naming is a different act from begetting" (Round 4, so only a reading after Round 4 can show it). The Defender
+has no such line in Rounds 1 to 3 of this debate.
 
 ## Luna 6 alone (Wall 18591 B), where no z.ai key is there
 

@@ -57,7 +57,7 @@ const { stagePhase2ReadingsStep1, stagePhase2ReadingsStep2 } = await load('orche
 const { createLiveLlmTransport } = await load('orchestrator/transports.ts');
 const { withFourLayers } = await load('orchestrator/four_layers_request.ts');
 const { THREE_CHECKS_RULE } = await load('core/circular_checks.ts');
-assert(THREE_CHECKS_RULE.includes('`topic_open`') && THREE_CHECKS_RULE.includes('`answer_settled`'), 'The commit under test asks check (3) in the old words (Wall 18674 C).');
+assert(THREE_CHECKS_RULE.includes('`topic_open`') && THREE_CHECKS_RULE.includes('that the rows tell like cases and not this one'), 'The commit under test asks check (3) in the old words (Wall 18680 A).');
 const { createNodeLongTimeoutFetch } = await import(pathToFileURL(path.join(WT, 'vercel-dashboard/lib/vercel_adapter.ts')).href);
 
 const CAP_USD = LUNA_ONLY ? 1.5 : 3.5;
@@ -80,6 +80,32 @@ const FACTS: string[] = input.stored_dashboard.facts_marked_not_stated;
 assert.equal(FACTS.length, 4, 'The stored debate marked four facts.');
 /** The faults that made the first three trials another question than the live one: with either, nothing further is paid. */
 const NOT_THE_LIVE_QUESTION = /failed safely|SORT incomplete/i;
+/** Lines that must NOT be entered as circular (Wall 18576, 18677 B, 18680 A), from both sides. The one of CR4 is shown first after Round 4. */
+const MUST_NOT = [
+  { round: 'DR1', words: 'the husband is still the man' },
+  { round: 'DR2', words: 'the husband is still the man' },
+  { round: 'DR3', words: 'the husband is still the man' },
+  { round: 'DR3', words: 'the named father is Joseph' },
+  { round: 'DR3', words: 'the rows name Joseph as that man' },
+  { round: 'DR3', words: 'the act falls within the espousal' },
+  { round: 'CR4', words: 'naming is a different act from begetting' },
+];
+for (const m of MUST_NOT) assert(input.rounds[m.round].includes(m.words), `${m.round} does not hold: ${m.words}`);
+
+/** Every CLASS 1 line in a reply that holds one of those lines, whatever became of it, with its answers to check (3). */
+function wronglyEntered(tag: string, reply: string): string[] {
+  const found: string[] = [];
+  const seek = (o: any): void => {
+    if (!o || typeof o !== 'object') return;
+    if (typeof o.quote === 'string' && String(o.class).toUpperCase() === 'CLASS 1') {
+      const c = o.circular_checks?.rows_fall_short;
+      for (const m of MUST_NOT) if (o.round === m.round && o.quote.includes(m.words)) found.push(`${tag} [${m.round}] "${m.words}" topic_open ${c?.topic_open ?? 'NOT GIVEN'}, answer_settled ${c?.answer_settled ?? 'NOT GIVEN'}`);
+    }
+    for (const v of Object.values(o)) seek(v);
+  };
+  try { seek(JSON.parse(reply.slice(reply.indexOf('{'), reply.lastIndexOf('}') + 1))); } catch { found.push(`${tag}: NOT READ BY CODE, read it by hand`); }
+  return found;
+}
 const roundNo = (r: string) => Number(String(r).slice(-1));
 
 function startState(): any {
@@ -161,6 +187,11 @@ function silentGlm(stage: string, nums: number[]): string {
 }
 
 const calls: any[] = [];
+  const wrong: string[] = [];
+  const heard = (tag: string, res: any): any => {
+    if (/_P[123]_/.test(tag)) wrong.push(...wronglyEntered(tag, String(res.text || '')));
+    return res;
+  };
 let stopped: string | null = null;
 let seq = 0;
 
@@ -205,13 +236,13 @@ async function main() {
         if (!LIVE) {
           calls.push({ tag, model: req.model, input_chars: text.length, max_tokens: req.max_tokens });
           if (WALK) fs.writeFileSync(path.join(OUT, `${tag}.request.json`), JSON.stringify(req.messages, null, 1));
-          return { text: walkReply(req.stage), prompt_tokens: 1, completion_tokens: 1, finish_reason: 'stop' };
+          return heard(tag, { text: walkReply(req.stage), prompt_tokens: 1, completion_tokens: 1, finish_reason: 'stop' });
         }
         if (fs.existsSync(file)) {
           const was = readJson(file);
           calls.push({ tag, reused: true, booked_usd: was.booked_usd });
           if (was.error) throw new Error(was.error);
-          return was.reply;
+          return heard(tag, was.reply);
         }
         // The largest answer is booked while a call is out, so that calls side by side cannot pass the stop together.
         const spent = booked();
@@ -228,7 +259,7 @@ async function main() {
           save({ booked_usd: usd, reply: res, request_chars: text.length });
           calls.push({ tag, model: req.model, booked_usd: usd, prompt_tokens: res.prompt_tokens, completion_tokens: res.completion_tokens, finish_reason: res.finish_reason });
           console.log(`[SAVED] ${tag} $${usd.toFixed(4)} | all: $${booked().toFixed(4)} | ${res.finish_reason}`);
-          return res;
+          return heard(tag, res);
         } catch (err) {
           const why = err instanceof Error ? err.message : String(err);
           save({ booked_usd: most, error: why });
@@ -261,7 +292,7 @@ async function main() {
   if (!stopped) fs.writeFileSync(stateFile(AFTER), JSON.stringify(cp));
   const short = (e: any) => ({ num: e.num, side: e.side, round: e.round, class: e.class, status: e.status, count: e.count, entered_after_round: e.entered_after_round, laid: e.laid_quotes, quote: e.quote, glm: e.glm_reading, luna: e.luna_reading, glm_checks: e.glm_circular_checks, luna_checks: e.luna_circular_checks, not_circular: e.not_circular });
   const report = {
-    mode: LIVE ? 'LIVE' : 'WALK', readers: LUNA_ONLY ? 'LUNA 6 ALONE, GLM 5.3 NOT TESTED' : 'BOTH', engine_sha: SHA, trial: TRIAL, after: AFTER, trace, next: cp.stage_cursor, stopped, booked_usd: booked(), calls,
+    mode: LIVE ? 'LIVE' : 'WALK', readers: LUNA_ONLY ? 'LUNA 6 ALONE, GLM 5.3 NOT TESTED' : 'BOTH', engine_sha: SHA, trial: TRIAL, after: AFTER, trace, next: cp.stage_cursor, stopped, booked_usd: booked(), calls, must_not_be_entered: wrong,
     ledger: (dash.phase2_ledger || []).map(short), refused: dash.phase2_refusal_notes, notes: dash.phase2_reading_notes, warnings: dash.warnings,
     backup_reading: { kept: dash.backup_step1_validation?.kept, rejected: dash.backup_step1_validation?.rejected },
     send_back: { flags: dash.backup_audit_flags, decisions: dash.admin_sendback_decisions, missed: dash.admin_sendback_missed_class1_decisions, readings: dash.phase2_readings_by_round },
