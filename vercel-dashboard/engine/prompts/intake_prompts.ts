@@ -592,7 +592,7 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
             'SEARCH EVERY SERVED SIGHT IN FULL FOR EVERY OFFENSIVE PRESS AND DEFENSIVE ANSWER (binding): in Rounds 1 and 2 (offensive pressing against the defender) AND in Rounds 2 through 4 (defensive answering of every press from your opponent), search every served sight and held conclusion in full from start to finish before composing, extracting every verse, original-word gloss, census count, and Layer 4 footing that presses a defender link or answers a press (never skimming, never answering from memory, and citing by KJV book, chapter, and verse only -- never by sight number or guard label).',
           )
         : REV50_TEXTPROOF;
-      const guardHoldText = gt
+      const guardHold = gt
         ? isChalOracle
           ? adaptOraclePromptForChallenger(REV50_GUARDHOLD)
               .replace(
@@ -603,6 +603,7 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
         : '';
       // Wave BJ HF13 (E15): appended AFTER adaptOraclePromptForChallenger so zero KJV verses pass through Challenger regexes.
       const e15Text = params.isBioFatherTopic !== false ? ORACLE_BLOCK_E15_WHOLE_ROWS : '';
+      const guardHoldText = e15Text ? guardHold.replace(NINE_ROWS_END, `${NINE_ROWS_END} ${ORACLE_ESPOUSAL_BLOCKS_LINE}`) : guardHold;
       const r41Text = isChalOracle ? adaptOraclePromptForChallenger(REV50_ORACLE_R41) : REV50_ORACLE_R41;
       const r22Text = isChalOracle ? adaptOraclePromptForChallenger(REV50_DEF_R22) : REV50_DEF_R22;
       const chalOracleDisciplineNote = isChalOracle
@@ -1649,6 +1650,11 @@ export function buildSynthesisUserPrompt(params: {
  * Sights, Held Conclusions, Drift Guards, or internal labels; explicit training-knowledge ban;
  * strict no-verdict neutrality; checked by `E-SYN` + KJV grounding + `auditMemberSynthesisLeaks`).
  */
+/** Wall 18975 C. The Oracle's seat only, straight after the order of the nine rows in GUARD HOLD. */
+export const ORACLE_ESPOUSAL_BLOCKS_LINE =
+  'This order is kept in two blocks, and for this step the two stand in place of the one block. When an answer on Matthew 1:18 or Matthew 1:25 comes to the step that Joseph knew Mary his wife within the espousal, its ANSWER: block holds the order of events, with Matthew 1:18, Matthew 1:24 and Matthew 1:25, the pressed verse at [L1]; its [L4] states how the pressed verse agrees with the link: the withholding Matthew tells runs from the taking to the birth. The espousal step stands in the next block, straight after it, under the same link and with no heading of its own: [L1] Matthew 1:19; [L2] "husband" (aner, G435) with its lexicon line; [L3] Matthew 1:20, Luke 2:5, 2 Samuel 7:12, Acts 2:30, Romans 1:3 and Genesis 4:1, each quoted whole; [L4] the step, with the link from each row to it, naming the order in the block before it. This block takes up the word "husband" only; the putting away is answered where Matthew 1:19 is pressed.';
+export const NINE_ROWS_END = 'never resting that block on Genesis 4:1 and 1 Samuel 1:19 alone.';
+
 export const MEMBER_SYNTHESIS_SYS =
   JUDGE_ENFORCER_OPERATOR_MANTRA +
   '\n\n' +
