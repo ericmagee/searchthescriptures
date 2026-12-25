@@ -10,6 +10,7 @@
 import { breakRuleSignedWordsEnabled, NO_OTHER_LINK_NAMED, openCollisionsWithoutOtherLink } from './break_rule.ts';
 import { circularGroundQuoted, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from './circular_ground.ts';
 import { JUDGE_L4_MAX_CHARS } from './cure.ts';
+import { givenTwice, givenTwiceLine, parseGivenOnce } from './given_once.ts';
 import { buildPressedWitnessLedger } from './panel_artifacts.ts';
 import {
   e4lCanonDbBook,
@@ -51,6 +52,8 @@ export interface FourLayers {
   l3?: string;
   links?: string | Record<string, string>;
   l4?: string;
+  /** Fields of the answer given twice with different content; none of the two is taken. */
+  given_twice?: string[];
 }
 
 export interface CanonicalLink {
@@ -1177,7 +1180,7 @@ export function parseJudgeLedgerJson(
 
   let obj: Record<string, unknown>;
   try {
-    const parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+    const parsed = parseGivenOnce(cleaned.slice(firstBrace, lastBrace + 1), noDefault);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
     obj = parsed as Record<string, unknown>;
   } catch {
@@ -1198,7 +1201,8 @@ export function parseJudgeLedgerJson(
 
   const normSide = (v: unknown): LedgerSide =>
     String(v || '').trim().toUpperCase().startsWith('CHAL') ? 'CHALLENGER' : 'DEFENDER';
-  const normStatus = (v: unknown, itemId: string): LinkStatus => {
+  const gradeTwice = (it: unknown): string[] => givenTwice(it).filter(k => k === 'status' || k === 'grade');
+  const normStatus = (v: unknown, itemId: string, twice: string[]): LinkStatus => {
     const u = stripTrailingParen(v);
     if (u === 'STANDS') return 'STANDS';
     if (u === 'NARROWED_SPARED' || u === 'NARROWED') return 'NARROWED_SPARED';
@@ -1207,11 +1211,11 @@ export function parseJudgeLedgerJson(
     parseDefects.push({
       item_id: itemId,
       code: 'INVALID_ENUM',
-      reason: `Unrecognized link status "${String(v ?? '')}" on ${itemId} (allowed: STANDS, NARROWED_SPARED, CONCEDED, UNFOOTED_L4)`,
+      reason: twice.length > 0 ? givenTwiceLine(itemId, twice[0]) : `Unrecognized link status "${String(v ?? '')}" on ${itemId} (allowed: STANDS, NARROWED_SPARED, CONCEDED, UNFOOTED_L4)`,
     });
     return noDefault ? 'UNREADABLE' : 'STANDS';
   };
-  const normAnsGrade = (v: unknown, itemId: string): AnswerGrade => {
+  const normAnsGrade = (v: unknown, itemId: string, twice: string[]): AnswerGrade => {
     const u = stripTrailingParen(v);
     if (u === 'MEETS') return 'MEETS';
     if (u === 'MISSES' || u === 'FAILS') return 'MISSES';
@@ -1219,11 +1223,11 @@ export function parseJudgeLedgerJson(
     parseDefects.push({
       item_id: itemId,
       code: 'INVALID_ENUM',
-      reason: `Unrecognized answer grade "${String(v ?? '')}" on ${itemId} (allowed: MEETS, MISSES, UNANSWERED)`,
+      reason: twice.length > 0 ? givenTwiceLine(itemId, twice[0]) : `Unrecognized answer grade "${String(v ?? '')}" on ${itemId} (allowed: MEETS, MISSES, UNANSWERED)`,
     });
     return noDefault ? 'UNREADABLE' : 'MEETS';
   };
-  const normColGrade = (v: unknown, itemId: string): CollisionGrade => {
+  const normColGrade = (v: unknown, itemId: string, twice: string[]): CollisionGrade => {
     const u = stripTrailingParen(v).replace(/\s+/g, '_');
     if (u === 'STANDS') return 'STANDS';
     if (u === 'DEFENDER_LINK_BROKEN') return 'DEFENDER_LINK_BROKEN';
@@ -1232,7 +1236,7 @@ export function parseJudgeLedgerJson(
     parseDefects.push({
       item_id: itemId,
       code: 'INVALID_ENUM',
-      reason: `Unrecognized collision grade "${String(v ?? '')}" on ${itemId} (allowed: STANDS, DEFENDER_LINK_BROKEN, CHALLENGER_LINK_BROKEN, UNDERDETERMINED)`,
+      reason: twice.length > 0 ? givenTwiceLine(itemId, twice[0]) : `Unrecognized collision grade "${String(v ?? '')}" on ${itemId} (allowed: STANDS, DEFENDER_LINK_BROKEN, CHALLENGER_LINK_BROKEN, UNDERDETERMINED)`,
     });
     return noDefault ? 'UNREADABLE' : 'UNDERDETERMINED';
   };
@@ -1258,8 +1262,10 @@ export function parseJudgeLedgerJson(
     const l3 = readLayerVal(r, '3');
     const l4 = readLayerVal(r, '4');
     const links = parseLayerLinksField(r.links ?? r.LINKS ?? siblingLinks);
-    if (!l1 && !l2 && !l3 && !l4 && !links) return undefined;
+    const twice = givenTwice(r);
+    if (!l1 && !l2 && !l3 && !l4 && !links && twice.length === 0) return undefined;
     return {
+      ...(twice.length > 0 ? { given_twice: twice } : {}),
       ...(l1 !== undefined ? { l1 } : {}),
       ...(l2 !== undefined ? { l2 } : {}),
       ...(l3 !== undefined ? { l3 } : {}),
@@ -1298,7 +1304,7 @@ export function parseJudgeLedgerJson(
       return {
         id,
         side,
-        status: normStatus(it.status, id),
+        status: normStatus(it.status, id, gradeTwice(it)),
         ...(isKs ? { is_keystone: true } : {}),
         ...(typeof it.reason === 'string' ? { reason: it.reason.trim() } : {}),
         ...(it.layers ? { layers: normLayers(it.layers, it.links) } : {}),
@@ -1310,7 +1316,7 @@ export function parseJudgeLedgerJson(
     .map((rawItem, idx) => {
       const it = rawItem as Record<string, unknown>;
       const id = String(it.id || `V${idx + 1}`).trim();
-      const grade = normAnsGrade(it.grade, id);
+      const grade = normAnsGrade(it.grade, id, gradeTwice(it));
       const rowsAnswered = grade === 'MISSES' ? parseRowsAnsweredField(it.rows_answered) : undefined;
       const missedHalf =
         grade === 'MISSES' && typeof it.missed_half === 'string' && it.missed_half.trim()
@@ -1336,7 +1342,7 @@ export function parseJudgeLedgerJson(
       const defLinkRaw = it.def_link === null || it.def_link === undefined ? '' : String(it.def_link).trim().toUpperCase();
       const chalLinkRaw = it.chal_link === null || it.chal_link === undefined ? '' : String(it.chal_link).trim().toUpperCase();
       const targetSideRaw = typeof it.target_side === 'string' ? normSide(it.target_side) : undefined;
-      const grade = normColGrade(it.grade, id);
+      const grade = normColGrade(it.grade, id, gradeTwice(it));
       const meanings = parseMeaningsField(it.meanings);
       const bothAgree = typeof it.both_agree === 'string' && it.both_agree.trim() ? it.both_agree.trim() : undefined;
       const rowsAnswered = parseRowsAnsweredField(it.rows_answered);
@@ -1444,8 +1450,10 @@ export function parseLayersRecord(raw: unknown): FourLayers | undefined {
   const l3 = readStatementLayerField(r, '3');
   const l4 = readStatementLayerField(r, '4');
   const links = parseLayerLinksField(r.links ?? r.LINKS);
-  return l1 || l2 || l3 || l4 || links
+  const twice = givenTwice(r);
+  return l1 || l2 || l3 || l4 || links || twice.length > 0
     ? {
+        ...(twice.length > 0 ? { given_twice: twice } : {}),
         ...(l1 ? { l1 } : {}),
         ...(l2 ? { l2 } : {}),
         ...(l3 ? { l3 } : {}),
@@ -1671,7 +1679,7 @@ function parseLooseJsonObject(raw: string | null | undefined): Record<string, un
   const lastBrace = cleaned.lastIndexOf('}');
   if (firstBrace < 0 || lastBrace <= firstBrace) return null;
   try {
-    const parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+    const parsed = parseGivenOnce(cleaned.slice(firstBrace, lastBrace + 1), true);
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
       ? (parsed as Record<string, unknown>)
       : null;
@@ -7518,6 +7526,7 @@ export function resolveJudgesLayersRuleConfig(
 
 export type JudgeLayersDefectCode =
   | 'MISSING_LAYERS'
+  | 'FIELD_GIVEN_TWICE'
   | 'NO_VERSE_DISALLOWED'
   | 'MISSING_TWO_LOWER_LAYERS'
   | 'LAYER_LEFT_BLANK'
@@ -7735,6 +7744,9 @@ function inspectSingleDecisionLayers(
   }
   const codes: JudgeLayersDefectCode[] = [];
   const reasons: string[] = [];
+  if (layers.given_twice?.length) {
+    return { codes: ['FIELD_GIVEN_TWICE'], reason: layers.given_twice.map(f => givenTwiceLine(id, f)).join(' ') };
+  }
   const l1Raw = String(layers.l1 || '').trim();
   const l3Raw = String(layers.l3 || '').trim();
   const l4Raw = String(layers.l4 || '').trim();
@@ -8026,7 +8038,7 @@ export function parseJudgeLayersSendBackReply(raw: string | null | undefined): M
 
   let obj: Record<string, unknown>;
   try {
-    const parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+    const parsed = parseGivenOnce(cleaned.slice(firstBrace, lastBrace + 1), false);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return out;
     obj = parsed as Record<string, unknown>;
   } catch {
@@ -8091,6 +8103,7 @@ export function applyJudgeLayersSendBackReply(params: {
 
   const mergeEntryLayers = (existing: FourLayers | undefined, incoming: FourLayers): FourLayers => ({
     ...(existing || {}),
+    ...(existing?.given_twice || incoming.given_twice ? { given_twice: incoming.given_twice } : {}),
     ...(incoming.l1 !== undefined ? { l1: incoming.l1 } : {}),
     ...(incoming.l2 !== undefined ? { l2: incoming.l2 } : {}),
     ...(incoming.l3 !== undefined ? { l3: incoming.l3 } : {}),
@@ -8166,6 +8179,7 @@ export function applyJudgeLayersSendBackReply(params: {
  */
 export const BLOCKING_JUDGE_LAYER_DEFECT_CODES = new Set<JudgeLayersDefectCode>([
   'MISSING_LAYERS',
+  'FIELD_GIVEN_TWICE',
   'NO_VERSE_DISALLOWED',
   'MISSING_TWO_LOWER_LAYERS',
   'LAYER_LEFT_BLANK',

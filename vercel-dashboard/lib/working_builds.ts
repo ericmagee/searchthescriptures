@@ -22,6 +22,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'JUDGE_SHEET_CLOSING_MARKS_MENDED_ENABLED',
   // A sheet that cannot be read goes back with the place of the fault.
   'JUDGE_SHEET_FAULT_PLACE_NAMED_ENABLED',
+  // A field that a judge gives twice in one answer, with different content, counts as not given and goes back.
+  'JUDGE_FIELD_GIVEN_ONCE_ENABLED',
   // A link entered conceded and graded CONCEDED is no violation, whatever fault the judge named in it.
   'ENTERED_CONCEDE_SETTLES_FAULT_ENABLED',
   // A keystone entry also names, for information, the later line in which that side withdrew its words.
