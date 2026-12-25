@@ -23,3 +23,12 @@ Waits for the grade of W4 and the release by W1, inside what is left of the $3.5
 1. `--refs` prints the verses and words that the words file lacks.
 2. `--walk --sort --print <file>` builds every request free and prints the price.
 3. `--live --expected-sha <engine commit> --cap <usd>`. Each raw reply is saved before it is read.
+
+## Second form, in the engine (Wall 18780 D)
+`run_kept_lines_in_engine.ts` calls the engine's own step after Round 4 on the same six cases, three trials: the kept lines
+with the sentence of 18780 B 1 and `affirmed`, the live sort with the rows that the readers named laid under each fact, and
+the live keystone question with the lines that the build adds. The words are taken from the engine, not from words.txt.
+Case g is set in the form of a declared chain, since the engine finds a keystone nowhere else; its two rows stand there as
+links 1 and 2. The Challenger of the second debate is no case; code answers its calls NO, free.
+`--walk` answers the kept lines with the stored replies of the first test; there the live question is made to grant the kept
+lines, so a walk shows the path and no finding. Live: `--live --expected-sha <sha> --cap <usd>`; replies in raw_in_engine/.

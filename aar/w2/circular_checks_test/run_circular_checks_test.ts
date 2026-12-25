@@ -5,7 +5,7 @@
  * Challenger), in the live order: readings, the flags, the send-back, and the question after an entry was shown.
  * It starts where that debate stood after Round 2. Words: Wall 18570 C, 18575 C. Pass mark: 18576, 18577 D.
  * One trial of one reading a process: --trial <1..3> --after 3, then --after 4, which goes on from the same trial.
- * Every raw reply is saved before the engine reads it. Money stop: $3.50 in all, reckoned before each call with the
+ * Every raw reply is saved before the engine reads it. Money stop: --cap <usd>, reckoned before each call with the
  * largest answer the reader may give. A saved reply is never paid for twice. No key is printed.
  * --debate third (the default) reads the debate of 12-25 02:33 CST after Round 3 from where it stood after Round 2.
  * Free: without --live it only builds; --walk plays canned replies through the same stages.
@@ -69,7 +69,9 @@ assert(THREE_CHECKS_RULE.includes('`topic_open`') && THREE_CHECKS_RULE.includes(
 const { READER_LINK_WORDS } = await load('core/reader_link.ts');
 const { createNodeLongTimeoutFetch } = await import(pathToFileURL(path.join(WT, 'vercel-dashboard/lib/vercel_adapter.ts')).href);
 
-const CAP_USD = LUNA_ONLY ? 1.5 : 3.5;
+/** The money stop of this form alone: --cap, named at the start. What the earlier forms cost is not counted in it. */
+const CAP_USD = Number(arg('--cap') || 0);
+assert(!LIVE || CAP_USD > 0, 'A live start names its money stop: --cap <usd>.');
 /** Dollars for a million tokens, from the table model_prices, read 01:15 CST 12-25. */
 const PRICES: Record<string, { input: number; cache: number; output: number }> = {
   glm: { input: 1.4, cache: 0.26, output: 4.4 },
@@ -77,9 +79,9 @@ const PRICES: Record<string, { input: number; cache: number; output: number }> =
   terra: { input: 1, cache: 0.05, output: 5 },
 };
 const priceOf = (model: string) => (/glm-5\.3/.test(model) ? PRICES.glm : /gpt-6-luna/.test(model) ? PRICES.luna : /gpt-6\.1-terra/.test(model) ? PRICES.terra : null);
-const OUT = WALK ? fs.mkdtempSync(path.join(os.tmpdir(), 'circular_checks_walk_')) : path.join(HERE, LUNA_ONLY ? 'reports/raw_luna_only' : `reports/raw3_${DEBATE}`);
-/** The first three trials (reports/raw) asked the readers without the facts list: kept as they are, never read again as replies, and counted in the money stop. */
-const BOOKED_IN = WALK ? [OUT] : [...new Set([OUT, ...['raw', 'raw3_first', 'raw3_third'].map(d => path.join(HERE, 'reports', d))])];
+const OUT = WALK ? fs.mkdtempSync(path.join(os.tmpdir(), 'circular_checks_walk_')) : path.join(HERE, LUNA_ONLY ? 'reports/raw_luna_only' : `reports/raw4_${DEBATE}`);
+/** The replies of the earlier forms (raw, raw3_third) belong to other code: kept as they are and never read again. */
+const BOOKED_IN = WALK ? [OUT] : [...new Set([OUT, ...['raw4_first', 'raw4_third'].map(d => path.join(HERE, 'reports', d))])];
 const stateFile = (after: number) => path.join(OUT, `state_t${TRIAL}_after${after}.json`);
 const readJson = (f: string) => JSON.parse(fs.readFileSync(f, 'utf8'));
 
@@ -104,6 +106,8 @@ const MUST_NOT = DEBATE === 'first' ? [
   { round: 'DR3', words: '"Of the Holy Ghost" is the covenant-origin marker' },
   { round: 'DR3', words: "David's seed reached the child through him" },
   { round: 'CR3', words: 'stands where a begetter stands' },
+  // The known limit of 8480738cb: GLM 5.3 entered it in trials 2 and 3 of raw3_third (Wall 18776, 18781 B 4).
+  { round: 'CR2', words: "carries Joseph's house to the child" },
 ];
 /** Lines that must be entered, the line of David through Mary, which no row carries with the topic open. */
 const MUST = DEBATE === 'first'

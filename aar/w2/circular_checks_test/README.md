@@ -82,3 +82,12 @@ Stop: $1.50. Price by the stored tokens: about $0.013 a trial after Round 3 and 
   Luna 6 is asked about the Oracle's Round 4 answers to them: laid again or not, NOT CIRCULAR or not.
 - NOT TESTED: GLM 5.3 in every part, and Luna 6 in its audit of GLM's entries, which is asked only where GLM has entries.
 - Read by hand from the raw replies: the ledger needs both readers, so it shows Luna's readings as DISPUTED or not at all.
+
+## Fourth form, 12-25 (Wall 18780 D, 18781 B 5, 18783 C)
+
+Engine: 8480738cb (W4 PASS on the code, 18781 B), or the commit that holds it. What the test is for: the step in which each
+reader sees the other's entry (the send-back), which the third form never reached. On the stored replies no trial has both
+readers on the same line, so the repair alone does not show a pass. Added to the lines that must not be entered: the
+Defender's line of CR2 on Joseph's house, a known limit of the repair. New replies go to reports/raw4_<debate>; the stop is
+named at the start with --cap and counts this form alone. The largest answer of one call of GLM 5.3 is reckoned at about
+$0.60, so the stop must lie that much above what is to be spent.
