@@ -486,6 +486,20 @@ export function computeBoundedAttemptTimeoutMs(
  * - Saves BOTH `attempts[]`; on 2nd fail marks `attempt_status: 'NO_RESULT'`
  *   and `parsed_count: null` (NEVER counted as `raised_count: 0`).
  */
+/** Elements of the send-back's lists that are not objects: a decision broken up into loose words, names or values. */
+export function looseListElements(obj: Record<string, unknown>): { loose: number; whole: number } {
+  let loose = 0;
+  let whole = 0;
+  for (const key of ['decisions', 'missed_class1_decisions']) {
+    const list = Array.isArray(obj[key]) ? (obj[key] as unknown[]) : [];
+    for (const item of list) {
+      if (item && typeof item === 'object' && !Array.isArray(item)) whole++;
+      else loose++;
+    }
+  }
+  return { loose, whole };
+}
+
 export async function callDashboardModelWithRetry(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
@@ -500,6 +514,10 @@ export async function callDashboardModelWithRetry(
   const effectiveDeadlineMs = stepDeadlineMs ?? Date.now() + PHASE2_STEP_BUDGET_MS;
   const maxAttempts = Math.max(1, spec.maxAttempts ?? 2);
   const attemptOffset = Math.max(0, spec.attemptOffset ?? 0);
+  // Wall 18887 D 2, 18888 D 5: a send-back reply with loose list elements is asked once more. The best such reply is
+  // held, so that a second broken one does not undo the whole reading: its whole decisions are taken, and for an entry
+  // left without a decision the flag of the second reader stands.
+  let looseReply: { whole: number; loose: number; attemptIdx: number; take: () => ReturnType<typeof runLayersSendBackOnceIfNeeded> } | null = null;
 
   const runLayersSendBackOnceIfNeeded = async (
     baseObj: Record<string, unknown>,
@@ -770,6 +788,30 @@ export async function callDashboardModelWithRetry(
         continue;
       }
 
+      const elements = spec.requiredArrayKey === 'decisions' ? looseListElements(obj) : { loose: 0, whole: 0 };
+      if (elements.loose > 0) {
+        lastError = `${elements.loose} element(s) of the decisions list are not objects`;
+        attempts.push({
+          attempt_num: attemptNum,
+          status: 'FAILED',
+          error: lastError,
+          http_status: 200,
+          finish_reason: fr,
+          raw_text: rawText,
+          elapsed_ms: elapsedMs,
+          prompt_tokens: promptTok,
+          completion_tokens: compTok,
+        });
+        if (!looseReply || elements.whole >= looseReply.whole) {
+          looseReply = {
+            ...elements,
+            attemptIdx: attempts.length - 1,
+            take: () => runLayersSendBackOnceIfNeeded(obj, rawText, messages, cacheStem, layersPlace),
+          };
+        }
+        continue;
+      }
+
       const sbRes = await runLayersSendBackOnceIfNeeded(obj, rawText, messages, cacheStem, layersPlace);
       parsedObj = sbRes.finalObj;
       attempts.push({
@@ -816,6 +858,29 @@ export async function callDashboardModelWithRetry(
         completion_tokens: 0,
       });
     }
+  }
+
+  if (looseReply) {
+    const held = looseReply;
+    const sbRes = await held.take();
+    const note = `${held.loose} loose element(s) of the decisions list not read; ${held.whole} whole decision(s) taken`;
+    warningsOut?.push(`${spec.stage} (${spec.seat}, ${spec.model}): ${note}; an entry without a decision keeps the flag of the second reader.`);
+    attempts[held.attemptIdx] = { ...attempts[held.attemptIdx], status: 'OK', repair_note: note };
+    return {
+      record: {
+        role: spec.role,
+        model: spec.model,
+        fam: spec.fam,
+        attempt_status: 'OK',
+        attempts,
+        parsed_count: held.whole,
+        error: null,
+        repair_note: note,
+        ...(sbRes.decisionsWithoutLayers !== undefined ? { decisions_without_layers: sbRes.decisionsWithoutLayers } : {}),
+        ...(sbRes.layersSendBackFailed ? { layers_sendback_failed: true } : {}),
+      },
+      parsedObj: sbRes.finalObj,
+    };
   }
 
   return {
@@ -1804,6 +1869,8 @@ export async function stageBadTestimonyDashboardStep2(
         requiredArrayKey: 'decisions',
       },
       addedCosts,
+      undefined,
+      warnings,
     );
     adminSendBackStep2 = sbRes.record;
     if (sbRes.record.attempt_status === 'OK' && sbRes.parsedObj) {
