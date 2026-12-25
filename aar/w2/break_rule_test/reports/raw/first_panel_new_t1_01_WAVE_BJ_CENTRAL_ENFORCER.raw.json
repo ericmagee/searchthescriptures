@@ -3,7 +3,7 @@
  "stage": "WAVE_BJ_CENTRAL_ENFORCER",
  "model": "openai/gpt-6.2-sol",
  "engine_sha": "fd2f00201c4e90ae440a1531fdfba13901e0b605",
- "at": "2026-12-25T19:01:15.138Z",
+ "at": "2026-12-25T19:08:54.607Z",
  "booked_usd": 0.9179793333333333,
  "error": "socket hang up"
 }
