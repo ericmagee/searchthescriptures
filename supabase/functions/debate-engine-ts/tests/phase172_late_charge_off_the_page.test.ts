@@ -59,10 +59,13 @@ for (const side of ['DEFENDER', 'CHALLENGER']) {
     }
   });
 
-  test(`P172-5 ${side}: the report says how many lines were left off, and says nothing where there is none`, () => {
+  test(`P172-5 ${side}: the report says how many lines were left off, for each side, also where there is none`, () => {
     const label = side === 'DEFENDER' ? 'Defender' : 'Challenger';
     const text = renderStudentBadTestimonyReportSection(state(side));
     assert.ok(text.includes(`${label}, lines questioned after the last round and not shown to the judges: 1`));
-    assert.ok(!renderStudentBadTestimonyReportSection(state(side, 'OPEN')).includes('not shown to the judges'));
+    const other = side === 'DEFENDER' ? 'Challenger' : 'Defender';
+    assert.ok(text.includes(`${other}, lines questioned after the last round and not shown to the judges: 0`));
+    assert.ok(renderStudentBadTestimonyReportSection(state(side, 'OPEN')).includes(`${label}, lines questioned after the last round and not shown to the judges: 0`));
+    assert.ok(!renderStudentBadTestimonyReportSection({ ...state(side), phase2_ledger: undefined }).includes('not shown to the judges'), 'no ledger, no figure');
   });
 }
