@@ -10359,6 +10359,25 @@ export function formatAcknowledgmentTranscriptSection(
   return lines.join('\n');
 }
 
+/** The rule of one class as the readers who entered the line hold it, whole. */
+export function classRuleOf(cls: string): string {
+  const prompt = resolveBadTestimonyPrompts(resolveBadTestimonyDashboardConfig({ enabled: true })).prompts.step1SystemPrompt;
+  const from = prompt.indexOf(`- ${cls},`);
+  return from < 0 ? '' : prompt.slice(from + 2).split(/\n(?=- |\n)/)[0].trim();
+}
+/** The entered lines that make the count of a side. */
+export function countedLinesOf(ledger: Phase2LedgerEntry[] | null | undefined, side: string): Phase2LedgerEntry[] {
+  const out = ['ANSWERED', 'DISPUTED', 'NOT_SHOWN', 'CORRECTED_BY_SIDE'];
+  return (ledger || []).filter(e => e.side === side && e.count > 0 && !out.includes(e.status));
+}
+export const CLASS_RULE_HEAD = 'THE CLASS RULE (WHOLE):';
+/** The class rules that an OVERRIDE of these concedes copies from: of the lines that make the count, and of no other (Wall 19192 B). */
+export function classRulesOfCounts(entered: EnteredConcededLinkRef[] | null | undefined, ledger: Phase2LedgerEntry[] | null | undefined): string {
+  const byCount = (entered || []).filter(ec => ec.source === 'COUNT' || (ec.line_nums || []).length > 0);
+  const classes = [...new Set(byCount.flatMap(ec => countedLinesOf(ledger, ec.side)).map(e => e.class as string))].sort();
+  return classes.length > 0 ? [CLASS_RULE_HEAD, ...classes.map(classRuleOf)].join('\n') : '';
+}
+
 export interface ConcedeAnswerDefect {
   link_id: string;
   code:
@@ -10371,6 +10390,8 @@ export interface ConcedeAnswerDefect {
   reason: string;
   /** The whole line that goes to the seat, where it is not made from the code. */
   send_line?: string;
+  /** A missing answer to a concede by count: the rule of each class among its lines. */
+  class_rules?: string;
 }
 
 /** An OVERRIDE of a keystone concede is held against its own entered lines alone (Wall 18609 E 1). */
@@ -10472,6 +10493,7 @@ export function validateConcedeAnswersVsAcknowledgment(
         link_id: idUp,
         code: 'MISSING_CONCEDE_ANSWER',
         reason: `LINK ${idUp} is headed ENTERED CONCEDED and requires an AGREE or OVERRIDE answer.`,
+        class_rules: classRulesOfCounts([ec], phase2Ledger) || undefined,
       });
       continue;
     }

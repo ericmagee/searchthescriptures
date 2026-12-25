@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { computePhase2ConcedeCounts, type BadTestimonyDashboardState, type Phase2LedgerEntry } from '../core/bad_testimony_dashboard.ts';
-import { classRuleOf, OVERRIDE_COUNTS_FORM, OVERRIDE_LINES_OPENING } from '../core/override_approval.ts';
+import { classRuleOf, classRulesOfCounts, computePhase2ConcedeCounts, validateConcedeAnswersVsAcknowledgment, type BadTestimonyDashboardState, type Phase2LedgerEntry } from '../core/bad_testimony_dashboard.ts';
+import { APPROVER_STATEMENT_FORM, APPROVER_STATEMENT_RULE, OVERRIDE_COUNTS_FORM, OVERRIDE_LINES_OPENING } from '../core/override_approval.ts';
 import { firstFault } from '../core/sheet_mend.ts';
 import { concedesThatStand, formatOverrideOutcome, parseConcedeAnswersArray, type FourLayers, type JudgeConcedeAnswer } from '../core/verdict_ledger.ts';
 import { checkOverrides, overrideChecksWait, withFacts } from '../orchestrator/override_check.ts';
@@ -11,7 +11,7 @@ import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import { stagePanelOverrideCheck } from '../orchestrator/stages_panel.ts';
 import type { CallCostEntry, DebateCheckpoint, LlmCallRequest, OrchestratorTransports } from '../orchestrator/types.ts';
 import { applyReadersLayersRule } from '../core/readers_layers_rule.ts';
-import { buildPhase2B3RuleText, formatPhase2ConcedeDefectLine } from '../prompts/panel_prompts.ts';
+import { buildPhase2B3RuleText, buildPhase2JudgeCall2UserPrompt, formatPhase2ConcedeDefectLine } from '../prompts/panel_prompts.ts';
 
 const ON: Record<string, string> = {
   OVERRIDE_KEYSTONE_FACT_ENABLED: 'true', OVERRIDE_TWO_APPROVERS_ENABLED: 'true', CIRCULAR_STEP_DRAFT5_ENABLED: 'true',
@@ -76,7 +76,7 @@ const POSTURE = 'R1. I will use only the authorized sources.\nI ACCEPT THIS READ
 const finding = (a: 'SHOWN' | 'NOT SHOWN', drop?: string): string => {
   const o: Record<string, unknown> = {
     fault: 'It takes the answer as given.', affirms: 'The keystone affirms a father; the line affirms the same.', answer: a, needs: 'NOTHING', part: 'NONE', other: 'NOT ASKED', names: 'NOT ASKED',
-    layers: { ...LAYERS, l4: `${a}: by the rows.` },
+    layers: { ...LAYERS, l4: `${a}: by the rows.` }, statement: `The ground says so, and it is ${a}: Acts 2:30 leads there.`,
   };
   if (drop) delete o[drop];
   return JSON.stringify(o);
@@ -301,3 +301,50 @@ on('TA-15: an approver is served what the side answered to its entry; its earlie
     assert.doesNotMatch(page, /sol|spark|chatgpt/i);
   }
 });
+
+for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
+  on(`TA-16 ${side}: each vote is a statement, for SHOWN and NOT SHOWN; a blank one is asked again once, then it is no vote`, async () => {
+    for (const a of ['SHOWN', 'NOT SHOWN'] as const) {
+      const d = byCount(side);
+      const asked: LlmCallRequest[] = [];
+      const t = transports(r => finding(a, r.seat === 'sol62' ? 'statement' : undefined), asked);
+      const { answers, defects } = await run(d, [answer(d, [item(d, 3), item(d, 4)])], t);
+      const enforcer = asked.filter(r => r.seat === 'sol62' && /_ASK/.test(r.stage));
+      assert.equal(enforcer.length, 4);
+      assert.match(enforcer.at(-1)!.messages.at(-1)!.content, /MISSING FROM YOUR ANSWER: statement\. Answer again, whole/);
+      assert.ok(enforcer[0].messages[0].content.includes(`${APPROVER_STATEMENT_RULE}\nReturn strict JSON and nothing else:`));
+      assert.ok(enforcer[0].messages[0].content.endsWith(`,${APPROVER_STATEMENT_FORM}}`));
+      assert.equal(answers[0].counts![0].checks![1].answer, 'NOT CHECKED');
+      assert.equal(stands(d, answers), true);
+      if (a === 'NOT SHOWN') assert.match(defects[0].send_line!, /\[L4\] NOT SHOWN: by the rows\. STATEMENT: The ground says so/);
+    }
+    const d = byCount(side);
+    const { answers } = await run(d, [answer(d, [item(d, 3), item(d, 4)])], transports(() => finding('SHOWN')));
+    assert.equal(formatOverrideOutcome(answers[0]).split('STATEMENT: The ground says so').length - 1, 4);
+    // A layer and the statement, both missing, are named in the one return.
+    const asked: LlmCallRequest[] = [];
+    await run(d, [answer(d, [item(d, 3), item(d, 4)])], transports(() => '{"answer":"SHOWN","fault":"x"}', asked));
+    assert.match(asked.at(-1)!.messages.at(-1)!.content, /layers[\s\S]*MISSING FROM YOUR ANSWER: statement/);
+  });
+
+  on(`TA-17 ${side}: the judge reads the class rule of the lines that make the count, and no other`, async () => {
+    const d = byCount(side, [{}, {}, {}, { class: 'CLASS 3' as Phase2LedgerEntry['class'] }]);
+    d.dash.phase2_ledger!.push({ ...d.dash.phase2_ledger![0], num: 9, class: 'CLASS 2', status: 'ANSWERED' } as Phase2LedgerEntry);
+    const rules = classRulesOfCounts(d.dash.phase2_entered_conceded, d.dash.phase2_ledger);
+    assert.equal(rules, ['THE CLASS RULE (WHOLE):', classRuleOf('CLASS 1'), classRuleOf('CLASS 3')].join('\n'));
+    assert.equal(classRulesOfCounts([], d.dash.phase2_ledger), '');
+    const flags = { acknowledgmentEnabled: true, statementHeldAgainstGradesEnabled: true, concedeByCountEnabled: true };
+    assert.equal(buildPhase2JudgeCall2UserPrompt([], { ...flags, classRules: rules }).split(`${buildPhase2B3RuleText('judge')}\n${rules}\n`).length, 2);
+    const { defects } = validateConcedeAnswersVsAcknowledgment([], [], d.dash.phase2_entered_conceded!, d.dash.phase2_ledger, d.dash);
+    assert.ok(formatPhase2ConcedeDefectLine(defects[0]).endsWith(rules));
+    const refused = await run(d, [answer(d, [item(d, 1), item(d, 3)])], transports(() => finding('NOT SHOWN')));
+    assert.ok(refused.defects[0].send_line!.includes(`\nTHE CLASS RULE (WHOLE):\n${classRuleOf('CLASS 1')}\nGive your answer again`));
+  });
+
+  on(`TA-18 ${side}: a place that an item leaves out is named`, async () => {
+    const R = side === 'DEFENDER' ? 'CR' : 'DR';
+    const d = byCount(side, [{}, {}, { count: 2, laid_in_rounds: [`${R}2`, `${R}3`] as Phase2LedgerEntry['laid_in_rounds'], laid_quotes: [LINES[2], LINES[2]] }]);
+    const { defects } = await run(d, [answer(d, [item(d, 3), item(d, 4)])], transports(() => finding('SHOWN')));
+    assert.match(defects[0].reason, new RegExp(`is 3, which is more than two\\. line 3 was laid in \\[${R}2\\] and \\[${R}3\\]; your item takes up \\[${R}2\\] only\\.`));
+  });
+}

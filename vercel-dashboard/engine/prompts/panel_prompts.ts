@@ -1770,7 +1770,7 @@ export function formatPhase2ConcedeDefectLine(
     : B3_ENTRY_PART;
   // An answer that is missing goes back with the rule of the OVERRIDE (draft 4 of its words, section 2).
   if (d.code === 'MISSING_CONCEDE_ANSWER' && overrideKeystoneFactEnabled()) {
-    return `LINK ${d.link_id}: ${effectiveB3Entry}\n${overrideTwoApproversEnabled() ? OVERRIDE_LINES_RULE : KEYSTONE_OVERRIDE_WORDS}`;
+    return `LINK ${d.link_id}: ${effectiveB3Entry}\n${overrideTwoApproversEnabled() ? [OVERRIDE_LINES_RULE, d.class_rules].filter(Boolean).join('\n') : KEYSTONE_OVERRIDE_WORDS}`;
   }
   const clause =
     d.code === 'MISSING_CONCEDE_ANSWER'
@@ -1918,6 +1918,8 @@ export function buildPhase2JudgeCall2UserPrompt(
     judgesLeftOutLayersConsequenceEnabled?: boolean;
     /** The keystone statement with its printed lines (`formatKeystoneLines`); absent while its switch is off. */
     keystoneBlock?: string;
+    /** The class rules that an OVERRIDE of a concede by count copies from; absent where no side is conceded by count. */
+    classRules?: string;
   },
 ): string {
   const sealedJson = JSON.stringify(sealedStatement, null, 2);
@@ -1950,6 +1952,7 @@ export function buildPhase2JudgeCall2UserPrompt(
       PHASE2_B2_KEYSTONE_CONCEDE_RULE,
       '',
       buildPhase2B3RuleText('judge'),
+      ...(cfg.classRules ? [cfg.classRules] : []),
     );
   }
   if (cfg.statementHeldAgainstGradesEnabled) {

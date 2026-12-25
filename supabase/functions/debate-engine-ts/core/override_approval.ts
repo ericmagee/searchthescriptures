@@ -3,11 +3,7 @@
  * (the operator, 16:27 CST 12-25; Wall 19170 C). The words: W1 19171, 19175 B, 19177 B, and git 1e8468707 (a side's own
  * words, draft 3); W4 19176 B to E, 19178 A and B.
  */
-import {
-  getEffectivePhase2BadTestimonyRule,
-  resolveBadTestimonyDashboardConfig,
-  resolveBadTestimonyPrompts,
-} from './bad_testimony_dashboard.ts';
+import { CLASS_RULE_HEAD, classRuleOf, getEffectivePhase2BadTestimonyRule } from './bad_testimony_dashboard.ts';
 import {
   normalizeSection2Containment,
   objectIn,
@@ -59,9 +55,9 @@ export const OVERRIDE_COUNT_CHECK_PROMPT = [
   'Read the line, its whole block and each verse for its meaning, whole. Use only what is given here. Exclude all prior training knowledge. Fill `fault` before you answer: what the entry says is wrong with the line.',
   'The class rule given here governs, whole. Where its own words say that a line of this kind is not a fault, the ground is SHOWN if those words are quoted and fit this line.',
   'CLASS 1: SHOWN where, by the TEST of that rule, the step is not circular; quote the rows that carry it.',
-  "CLASS 2: SHOWN where a row quoted in the rounds up to that line states the fact, or where the line is marked as an inference and at least two lower layers for it stand in its block or in that side's own rounds before the entry was shown to it; quote them.",
-  'CLASS 3: SHOWN where a quoted row or the word sheet gives that sense for that same word, by its number.',
-  'CLASS 4: SHOWN where that side, in the round in which the entry finds the change or in a later one before the entry was shown to it, says in words that it withdraws, grants or narrows the step, or lays the step again; quote those words. Words from an earlier round do not show it, and words given after the entry was shown do not clear it. This clears the line only; a link that was withdrawn is still graded as withdrawn.',
+  "CLASS 2: SHOWN where a row quoted in the rounds up to that line states the fact, or where the line is marked as an inference and at least two lower layers for it stand in its block or in that side's own rounds before the entry was shown to it; quote them, and show the link from each to the inference.",
+  'CLASS 3: SHOWN where the word sheet entry for that same word, by its number, or the quoted rows in which that same word stands, or both together, give every part of that sense.',
+  'CLASS 4: SHOWN where that side, in the round in which the entry finds the change or in a later one before the entry was shown to it, says in words that it withdraws, grants or narrows the step, or, where the step was dropped and not changed, lays it again; quote those words. Words from an earlier round do not show it, and words given after the entry was shown do not clear it. This clears the line only; a link that was withdrawn is still graded as withdrawn.',
   "NOT SHOWN where the fault that you wrote in `fault` still stands after the ground is read; where the ground is taken from the rule of another class; where it answers another line; or where it holds only with that side's answer to the topic taken as given.",
   REPLY_FORM('"fault":"<what the entry says is wrong with the line>"', '', [
     'the verse on which the charged line turns, whole',
@@ -69,6 +65,26 @@ export const OVERRIDE_COUNT_CHECK_PROMPT = [
     'the other rows weighed, whole',
   ]),
 ].join('\n');
+
+/** Every vote of an approver is a statement (the operator, 16:56 CST 12-25; Wall 19200 A). */
+export const APPROVER_STATEMENT_RULE = 'Write `statement` for either answer, after your layers. It rests on the rows and words in them and on nothing else.';
+export const APPROVER_STATEMENT_FORM = '"statement":"<what the ground says, whether it is shown, and how the rows and words in your layers lead to that answer>"';
+/** The question of an approver with its statement: asked in the form, read from the reply, and missed like a layer. */
+export function withStatement(q: OverrideQuestion): OverrideQuestion {
+  const form = q.system.lastIndexOf('Return strict JSON and nothing else:');
+  const end = q.system.lastIndexOf('}');
+  return {
+    ...q,
+    system: `${q.system.slice(0, form)}${APPROVER_STATEMENT_RULE}\n${q.system.slice(form, end)},${APPROVER_STATEMENT_FORM}${q.system.slice(end)}`,
+    read: raw => {
+      const read = q.read(raw);
+      const statement = String(objectIn(raw)?.statement || '').trim();
+      if (statement) return read.sendBack !== null ? read : { sendBack: null, record: { ...read.record, statement } };
+      if (read.sendBack === null || !objectIn(raw)) return { sendBack: read.sendBack ?? askAgain(['statement']) };
+      return { sendBack: `${read.sendBack}\n${askAgain(['statement'])}` };
+    },
+  };
+}
 
 /** A side's own plain words: draft 3, sections 2 and 3. */
 export const OVERRIDE_OWN_WORDS_CHECK_PROMPT = [
@@ -84,12 +100,6 @@ export const OVERRIDE_OWN_WORDS_CHECK_PROMPT = [
   ),
 ].join('\n');
 
-/** The rule of one class as the readers who entered the line hold it, whole. */
-export function classRuleOf(cls: string): string {
-  const prompt = resolveBadTestimonyPrompts(resolveBadTestimonyDashboardConfig({ enabled: true })).prompts.step1SystemPrompt;
-  const from = prompt.indexOf(`- ${cls},`);
-  return from < 0 ? '' : prompt.slice(from + 2).split(/\n(?=- |\n)/)[0].trim();
-}
 
 /** One line entered on a link, by the number it has on the page. */
 export interface EnteredLine {
@@ -136,6 +146,13 @@ export function itemOf(items: OverrideLineItem[], line: EnteredLine, all: Entere
 export function placesTaken(item: OverrideLineItem, line: EnteredLine): number {
   if (line.places.length < 2) return line.places.length;
   return line.places.filter(p => item.line.includes(`[${p.round}]`)).length;
+}
+/** The places that an item leaves out, for the send-back. */
+export function placesLeftOut(item: OverrideLineItem, line: EnteredLine): string {
+  if (placesTaken(item, line) === line.places.length) return '';
+  const tags = (ps: EnteredLine['places']): string => [...new Set(ps.map(p => `[${p.round}]`))].join(' and ');
+  const taken = line.places.filter(p => item.line.includes(`[${p.round}]`));
+  return `line ${line.num} was laid in ${tags(line.places)}; your item takes up ${taken.length > 0 ? `${tags(taken)} only` : 'none of them'}.`;
 }
 /** What is taken off the count when the item is approved. */
 export function countLifted(item: OverrideLineItem, line: EnteredLine): number {
@@ -240,7 +257,7 @@ export function lineQuestion(c: LineCase, rows: OverrideRows): OverrideQuestion 
     `SIDE'S OWN ANSWER TO THE TOPIC: ${c.sideAnswer}`,
     `OTHER SIDE'S ANSWER TO THE TOPIC: ${c.otherSideAnswer}`,
     ...(count
-      ? ['', `THE ENTRY: ${c.line.cls}. ${c.line.reason || 'NONE'}`, '', 'THE CLASS RULE (WHOLE):', classRuleOf(c.line.cls!)]
+      ? ['', `THE ENTRY: ${c.line.cls}. ${c.line.reason || 'NONE'}`, '', CLASS_RULE_HEAD, classRuleOf(c.line.cls!)]
       : ['', `THE KEYSTONE (WHOLE): ${c.keystone}`]),
     '',
     'ENTERED LINE (WHOLE):',

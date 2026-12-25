@@ -64,6 +64,7 @@ import {
   resolveBadTestimonyDashboardConfig,
   resolveBadTestimonyPrompts,
   toPlainEnglishV3Fault,
+  classRulesOfCounts,
   validateConcedeAnswersVsAcknowledgment,
   validateDashboardSignOffCoverage,
   validateJudgeAcknowledgment,
@@ -160,6 +161,7 @@ import {
   findDefenderKeystoneCountedPremise,
   hasDualSelfSupportedStanding,
   judgesWeighFirstOverrideEnabled,
+  overrideTwoApproversEnabled,
   RULING_127_STRIPPED_ENFORCER_RULES,
   runAlternateMerge,
   runCureEvaluate,
@@ -2257,6 +2259,13 @@ export async function parseAndValidateWaveBjPass1(
   };
 }
 
+/** The rule that an OVERRIDE of a count copies from, for the judges' second call. */
+function classRulesFor(cp: DebateCheckpoint): { classRules?: string } {
+  if (!overrideTwoApproversEnabled()) return {};
+  const d = cp.bad_testimony_dashboard;
+  const classRules = classRulesOfCounts(d?.phase2_entered_conceded, d?.phase2_ledger);
+  return classRules ? { classRules } : {};
+}
 /** The keystone statement for the judges' sheet; nothing while its switch is off. */
 function keystoneBlockOf(cp: DebateCheckpoint): { keystoneBlock?: string } {
   if (!keystoneStatementEnabled()) return {};
@@ -4148,6 +4157,7 @@ export async function runSecondJudgingForUnlayeredOutcomes(
           judgesLayersRuleEnabled: true,
           judgesLeftOutLayersConsequenceEnabled: true,
           ...keystoneBlockOf(cp),
+          ...classRulesFor(cp),
         });
 
       if (j.second_sheet_parts) {
@@ -11292,6 +11302,7 @@ export async function stagePanelJudgingCall2(
         ...(judgesLayersCfgC2.enabled ? { judgesLayersRuleEnabled: true } : {}),
         ...(judgesLayersCfgC2.consequence_enabled ? { judgesLeftOutLayersConsequenceEnabled: true } : {}),
         ...keystoneBlockOf(cp),
+        ...classRulesFor(cp),
       });
       const sheetParts = j.sheet_parts ?? newSheetParts(cp, seatCfg.api_model || j.api_model);
       if (sheetParts) {
@@ -18817,6 +18828,7 @@ export async function stageAltCure(
             ...(judgesLayersCfgAltC2.enabled ? { judgesLayersRuleEnabled: true } : {}),
             ...(judgesLayersCfgAltC2.consequence_enabled ? { judgesLeftOutLayersConsequenceEnabled: true } : {}),
             ...keystoneBlockOf(cp),
+            ...classRulesFor(cp),
           });
           const sheetParts = j.sheet_parts ?? newSheetParts(cp, seatCfg.api_model || j.api_model);
           if (sheetParts) {

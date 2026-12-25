@@ -1,7 +1,10 @@
 /** The two approvers of an OVERRIDE, line by line, and what follows from their answers (Wall 19170 C, 19176 B). */
 import {
   checkReaderPostureReply,
+  CLASS_RULE_HEAD,
+  classRuleOf,
   collectPageNumberedItems,
+  countedLinesOf,
   extractEnclosingBlock,
   extractSideAnswerToTopicInOwnWords,
   getEffectiveReaderPosturePrompt,
@@ -15,7 +18,9 @@ import {
   laterAnswerTo,
   lineQuestion,
   OVERRIDE_LINES_RULE,
+  placesLeftOut,
   shortLine,
+  withStatement,
 } from '../core/override_approval.ts';
 import type { EnteredLine } from '../core/override_approval.ts';
 import {
@@ -74,10 +79,8 @@ export function entryOf(ec: EnteredConcededLinkRef, dash: OverrideCheckParams['d
       if (it) keystone.set(n, { kind: 'OWN_WORDS', num: n, round: /\b[CD]R[1-4]\b/.exec(it.text)?.[0] || '', places: [{ round: '', quote: it.text }], facts: [] });
     }
   }
-  const NOT_COUNTED = ['ANSWERED', 'DISPUTED', 'NOT_SHOWN', 'CORRECTED_BY_SIDE'];
   const counted = byCount
-    ? (dash?.phase2_ledger || [])
-        .filter(e => e.side === ec.side && e.count > 0 && !NOT_COUNTED.includes(e.status))
+    ? countedLinesOf(dash?.phase2_ledger, ec.side)
         .map((e): EnteredLine => {
           const laid = e.laid_sightings?.length
             ? e.laid_sightings.map(s => ({ round: s.round as string, quote: s.quote }))
@@ -205,7 +208,10 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
     if (e.counted.length > 0) {
       const left = e.total - takenOff(e, answers, entries, () => true);
       if (!e.counted.some(l => itemOf(ca.counts || [], l, all))) out.push('`counts` has no item for a line that makes the count.');
-      else if (left > 2) out.push(`With every item of \`counts\` taken off, the count of ${e.ec.side} is ${left}, which is more than two.`);
+      else if (left > 2) {
+        const short = e.counted.map(l => [itemOf(ca.counts || [], l, all), l] as const).map(([i, l]) => (i ? placesLeftOut(i, l) : '')).filter(Boolean);
+        out.push([`With every item of \`counts\` taken off, the count of ${e.ec.side} is ${left}, which is more than two.`, ...short].join(' '));
+      }
     }
     return out;
   };
@@ -265,7 +271,7 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
           });
           let q: OverrideQuestion;
           try {
-            q = await questionOf(t);
+            q = withStatement(await questionOf(t));
           } catch (err) {
             const reason = err instanceof Error ? err.message : String(err);
             return places.map(({ place, asked: a }) => named({ checker_seat: a[0]?.seat || place, checker_model: a[0]?.model || 'NONE', answer: 'NOT CHECKED', reason }, place));
@@ -330,10 +336,12 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
     const refused = all.flatMap(l => {
       const i = itemOf(ca.counts || [], l, all);
       if (i?.outcome !== 'REFUSED') return [];
-      const said = i.checks!.filter(c => c.answer === 'NOT SHOWN').map(c => `${c.checker_name!.split(',')[0]}: [L1] ${c.layers!.l1} [L2] ${c.layers!.l2} [L3] ${c.layers!.l3} [L4] ${c.layers!.l4}`);
+      const said = i.checks!.filter(c => c.answer === 'NOT SHOWN').map(c => `${c.checker_name!.split(',')[0]}: [L1] ${c.layers!.l1} [L2] ${c.layers!.l2} [L3] ${c.layers!.l3} [L4] ${c.layers!.l4} STATEMENT: ${c.statement}`);
       return [`${shortLine(l)}: the ground is not shown. ${said.join(' ')}`];
     });
-    defects.push({ link_id: id, code: 'OVERRIDE_GROUND_NOT_SHOWN', reason: refused.join(' '), send_line: `LINK ${id}: your OVERRIDE is not approved. ${refused.join('\n')}\n${again}` });
+    const classes = [...new Set(all.filter(l => l.kind === 'COUNT' && itemOf(ca.counts || [], l, all)?.outcome === 'REFUSED').map(l => l.cls!))].sort();
+    const rules = classes.length > 0 ? `${[CLASS_RULE_HEAD, ...classes.map(classRuleOf)].join('\n')}\n` : '';
+    defects.push({ link_id: id, code: 'OVERRIDE_GROUND_NOT_SHOWN', reason: refused.join(' '), send_line: `LINK ${id}: your OVERRIDE is not approved. ${refused.join('\n')}\n${rules}${again}` });
   }
   return { answers: out, defects };
 }
