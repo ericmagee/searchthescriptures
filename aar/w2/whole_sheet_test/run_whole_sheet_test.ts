@@ -10,8 +10,10 @@
  *   N4. Requests go through withFourLayers, as in runner.ts. The Hebrew and Greek words come from inputs/words73.json.gz.
  *       A verse or word that is not in that file is served without its words and named in the summary (not_in_words_file);
  *       --collect <file> writes the list.
- *   N5. Money: $2.50 in all. No call is made whose highest cost could take the test over it.
+ *   N5. Money: $3.50 in all. No call is made whose highest cost could take the test over it.
  *   N6. The summary counts, for each item of the sheet and each report answer, the layers left out. Numbers only.
+ *       After the curing stage the engine's own PANEL_LAYERS_SENDBACK runs once, and the count is given before it
+ *       (sheet_items_before_layers_sendback) and after it (sheet_items) (W4, Wall 18467 C).
  *   N7. --walk: free walk of one slot from the stored sheets, no network. Those sheets are older than the four layers,
  *       so a walk also shows the send-backs. --walk-tokens <n> books each walked reply at n output tokens.
  * No verdict, count or mark is written. Every raw reply is saved before the engine reads it.
@@ -121,6 +123,7 @@ const {
   stagePanelJudgingCall2,
   stagePanelCuring,
   stagePanelUnfinishedSheet,
+  stagePanelLayersSendBack,
 } = stagesPanelMod;
 const { createLiveLlmTransport, expandSheetCompanionRefs } = transportsMod;
 const { withFourLayers } = await import(pathToFileURL(path.join(ENGINE_ROOT, 'orchestrator/four_layers_request.ts')).href);
@@ -134,7 +137,7 @@ const REPLAY_FILE = process.argv.includes('--walk') || WALK_SHORT ? 'stored shee
 const OUT_DIR = REPLAY_FILE
   ? fs.mkdtempSync(path.join(os.tmpdir(), 'whole_sheet_walk_'))
   : path.join(WORKSPACE, 'reports/whole_sheet_raw');
-const DEFAULT_MAX_BUDGET_USD = 2.5;
+const DEFAULT_MAX_BUDGET_USD = 3.5;
 
 type SlotKey = 'spark' | 'terra' | 'sol';
 
@@ -577,7 +580,7 @@ async function main() {
   assert(!(REPLAY_FILE && (isLive || isPreflightOnly)), 'Cannot combine --replay with --live or --preflight-only.');
   assert(!REPLAY_FILE || onlySlot, '--replay needs --only <slot>.');
   if (isLive) {
-    assert(maxBudgetUsd <= DEFAULT_MAX_BUDGET_USD, 'The stop of this test is $2.50 in all.');
+    assert(maxBudgetUsd <= DEFAULT_MAX_BUDGET_USD, 'The stop of this test is $3.50 in all.');
     assert(onlySlot, 'A live start takes one slot: --only <slot> (C3).');
     assert(EXPECTED_SHA, 'A live start names the graded commit: --expected-sha <sha>.');
   }
@@ -903,12 +906,17 @@ async function main() {
         trace.push(cur);
         if (cur === 'PANEL_CURING' && !['PANEL_CURING', 'PANEL_UNFINISHED_SHEET'].includes(String(cp.stage_cursor))) break;
       }
+      const beforeSendBack = sheetItems(cp);
+      cp = await stagePanelLayersSendBack(cp, transports);
+      trace.push('PANEL_LAYERS_SENDBACK');
       slotsExecuted.push({
         slot: spec.slot,
         cursor_trace: trace,
         final_cursor: cp.stage_cursor,
         engine_error: cp.error ?? null,
+        sheet_items_before_layers_sendback: beforeSendBack,
         sheet_items: sheetItems(cp),
+        layers_sendback: cp.panel_judgments?.[0]?.layers_sendback ?? null,
         unfinished_sheet: cp.panel_judgments?.[0]?.unfinished_sheet ?? null,
         sheet_part_changes: cp.panel_judgments?.[0]?.verdict_ledger?.sheet_part_changes ?? [],
         parts_log: (cp.enforcer_log || []).filter((l: { rule?: string }) => l.rule === 'SHEET-IN-PARTS').map((l: Record<string, unknown>) => ({ item: l.item, status: l.cure_status, reason: l.cure_reason })),
