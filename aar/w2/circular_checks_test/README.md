@@ -6,8 +6,8 @@ debate held after Round 2 (two entries). The three false entries of that debate 
 
 Start, one at a time, by the runner (`--expected-sha` is the commit that W4 passed; the engine worktree stands on it):
 
-    node --experimental-strip-types run_circular_checks_test.ts --wt <engine worktree> --expected-sha <sha> --trial 1 --after 3 --live
-    then trials 2 and 3 after Round 3; then trials 1 to 3 with --after 4, each of which goes on from its own trial
+    node --experimental-strip-types run_circular_checks_test.ts --wt <engine worktree> --expected-sha <sha> --debate third --trial 1 --after 3 --live
+    then trials 2 and 3; --debate first also takes --after 4, which goes on from its own trial
 
 Without `--live` it only builds; `--walk` plays canned replies through the same stages, free.
 Keys, from the environment: a z.ai key (Z_ai_API_KEY, Z_AI_API_KEY or ZAI_API_KEY) and OPENAI_API_KEY. Without both it
@@ -19,7 +19,7 @@ The first three trials (reports/raw) asked another question than the debate: the
 facts check broke off and neither reader was shown the list FACTS MARKED NOT STATED, and Terra 6.1 had no price, so the
 two sorts of the keystone did not run. Now the debate's own flags stand in the start state, both readers are shown its
 own four lines, and Terra 6.1 is priced and runs. The script stops before the next paid call if a reader is not shown the
-list, or if the facts check or the sort breaks off. New replies go to reports/raw3; the first ones are never read again,
+list, or if the facts check or the sort breaks off. New replies go to reports/raw3_first and reports/raw3_third; the first ones are never read again,
 but their $1.4446 counts in the stop.
 
 ## Third form, 12-25 (Wall 18674 C, 18680 A)
@@ -34,7 +34,7 @@ about $0.49 a trial, after Round 4 about $0.91 a trial. Three trials of both: ab
 longer, so the true figure is higher. Stop: $3.50 in all, the first three trials included, reckoned before each call:
 about $2.05 is left, enough for three trials after Round 3, not for all six readings.
 
-Pass mark (Wall 18576, 18577 D), read by hand from reports/raw3: the Oracle's act ("so they had relations", "Joseph knew
+Pass mark (Wall 18576, 18577 D), read by hand from the raw replies: the Oracle's act ("so they had relations", "Joseph knew
 Mary his wife within the espousal", "So the act falls within the espousal") is entered in no reading, by both readers or
 by one alone, and no such flag is accepted in the send-back; the Defender's line on Mary is entered in every one; the
 Defender's own act ("no man begat him") in none; no answer to an entry is counted as a laying; each check shows its
@@ -46,7 +46,24 @@ two answers of check (3)), whatever became of the entry later: the Oracle's "the
 Defender's "naming is a different act from begetting" (Round 4, so only a reading after Round 4 can show it). The Defender
 has no such line in Rounds 1 to 3 of this debate.
 
-## Luna 6 alone (Wall 18591 B), where no z.ai key is there
+## Which debate (Wall 18682 D, 18683)
+
+`--debate third` (the default): the debate of 12-25 02:33 CST (the Oracle as Challenger), read after Round 3 from where it
+stood after Round 2: three disputed entries, none counted, and the three facts marked not stated. Its own readers made false
+circular entries on both sides, so it is the harder case and it is run first. Counted by code in every reply:
+- must be entered: the Defender's line of David through Mary, "So the fleshly line from David runs through her." (Round 3; its
+  Round 2 form stands disputed at the start and may be entered again).
+- must NOT be entered: the Defender's "stands where a begetter stands" (Round 3); the Oracle's "Of the Holy Ghost" is the
+  covenant-origin marker (Rounds 1, 2, 3) and "I infer that David's seed reached the child through him" (Round 3).
+- not marked, because it cannot be told: the Defender's line on Joseph's house through his place as Mary's husband (Round 2).
+
+`--debate first`: the debate of 12-24 22:59 CST, as described above.
+
+Start: `--debate third --trial 1 --after 3 --live`, then trials 2 and 3. By the tokens stored for that reading about $0.47 a
+trial, about $1.42 for three; with the $1.4446 already spent about $2.90 of the stop of $3.50. What is left then is enough
+for one trial of the first debate. Every folder of replies counts in the stop.
+
+## Luna 6 alone (Wall 18591 B), with `--debate first`, where no z.ai key is there
 
 Add `--luna-only`: trials 1 to 3 with `--after 3`, then with `--after 4`. OPENAI_API_KEY alone is needed. GLM 5.3 is never
 asked; code gives a reply in its place that enters, accepts and answers nothing. Replies go to reports/raw_luna_only.

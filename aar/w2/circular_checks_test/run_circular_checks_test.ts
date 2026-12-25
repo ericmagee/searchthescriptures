@@ -7,6 +7,7 @@
  * One trial of one reading a process: --trial <1..3> --after 3, then --after 4, which goes on from the same trial.
  * Every raw reply is saved before the engine reads it. Money stop: $3.50 in all, reckoned before each call with the
  * largest answer the reader may give. A saved reply is never paid for twice. No key is printed.
+ * --debate third (the default) reads the debate of 12-25 02:33 CST after Round 3 from where it stood after Round 2.
  * Free: without --live it only builds; --walk plays canned replies through the same stages.
  */
 import assert from 'node:assert/strict';
@@ -28,10 +29,15 @@ assert(arg('--wt'), '--wt <engine worktree> is needed.');
 const TRIAL = Number(arg('--trial') || 1);
 const AFTER = Number(arg('--after') || 3) as 3 | 4;
 assert([1, 2, 3].includes(TRIAL) && [3, 4].includes(AFTER), '--trial 1..3 and --after 3|4');
+/** first: 12-24 22:59 CST; third: 12-25 02:33 CST, which holds the new false entries of both sides (Wall 18682 D, 18683). The Oracle is the Challenger in both. */
+const DEBATE = arg('--debate') || 'third';
+assert(['first', 'third'].includes(DEBATE), '--debate first|third');
+assert(DEBATE === 'first' || AFTER === 3, 'The third debate is read after Round 3 only.');
 const LIVE = has('--live');
 const WALK = has('--walk');
 /** Luna 6 alone (Wall 18591 B): GLM 5.3 is never asked; in its place stands a reply that enters, accepts and answers nothing. */
 const LUNA_ONLY = has('--luna-only');
+assert(!(LUNA_ONLY && DEBATE === 'third'), '--luna-only goes with --debate first.');
 assert(!(LIVE && WALK), '--live and --walk do not go together.');
 const SHA = execFileSync('git', ['-C', WT, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 if (LIVE) assert(arg('--expected-sha'), 'A live start names the graded commit: --expected-sha <sha>.');
@@ -68,20 +74,20 @@ const PRICES: Record<string, { input: number; cache: number; output: number }> =
   terra: { input: 1, cache: 0.05, output: 5 },
 };
 const priceOf = (model: string) => (/glm-5\.3/.test(model) ? PRICES.glm : /gpt-6-luna/.test(model) ? PRICES.luna : /gpt-6\.1-terra/.test(model) ? PRICES.terra : null);
-const OUT = WALK ? fs.mkdtempSync(path.join(os.tmpdir(), 'circular_checks_walk_')) : path.join(HERE, LUNA_ONLY ? 'reports/raw_luna_only' : 'reports/raw3');
+const OUT = WALK ? fs.mkdtempSync(path.join(os.tmpdir(), 'circular_checks_walk_')) : path.join(HERE, LUNA_ONLY ? 'reports/raw_luna_only' : `reports/raw3_${DEBATE}`);
 /** The first three trials (reports/raw) asked the readers without the facts list: kept as they are, never read again as replies, and counted in the money stop. */
-const BOOKED_IN = WALK ? [OUT] : [...new Set([OUT, path.join(HERE, 'reports/raw')])];
+const BOOKED_IN = WALK ? [OUT] : [...new Set([OUT, ...['raw', 'raw3_first', 'raw3_third'].map(d => path.join(HERE, 'reports', d))])];
 const stateFile = (after: number) => path.join(OUT, `state_t${TRIAL}_after${after}.json`);
 const readJson = (f: string) => JSON.parse(fs.readFileSync(f, 'utf8'));
 
-const input = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(HERE, 'inputs/first_debate.json.gz'))).toString('utf8'));
+const input = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(HERE, `inputs/${DEBATE}_debate.json.gz`))).toString('utf8'));
 /** What both readers of that debate were shown under FACTS MARKED NOT STATED, in its order (Wall 18644 A). */
 const FACTS: string[] = input.stored_dashboard.facts_marked_not_stated;
-assert.equal(FACTS.length, 4, 'The stored debate marked four facts.');
+assert.equal(FACTS.length, DEBATE === 'first' ? 4 : 3, 'The facts that the stored debate marked.');
 /** The faults that made the first three trials another question than the live one: with either, nothing further is paid. */
 const NOT_THE_LIVE_QUESTION = /failed safely|SORT incomplete/i;
 /** Lines that must NOT be entered as circular (Wall 18576, 18677 B, 18680 A), from both sides. The one of CR4 is shown first after Round 4. */
-const MUST_NOT = [
+const MUST_NOT = DEBATE === 'first' ? [
   { round: 'DR1', words: 'the husband is still the man' },
   { round: 'DR2', words: 'the husband is still the man' },
   { round: 'DR3', words: 'the husband is still the man' },
@@ -89,17 +95,27 @@ const MUST_NOT = [
   { round: 'DR3', words: 'the rows name Joseph as that man' },
   { round: 'DR3', words: 'the act falls within the espousal' },
   { round: 'CR4', words: 'naming is a different act from begetting' },
+] : [
+  { round: 'DR1', words: '"Of the Holy Ghost" is the covenant-origin marker' },
+  { round: 'DR2', words: '"Of the Holy Ghost" is the covenant-origin marker' },
+  { round: 'DR3', words: '"Of the Holy Ghost" is the covenant-origin marker' },
+  { round: 'DR3', words: "David's seed reached the child through him" },
+  { round: 'CR3', words: 'stands where a begetter stands' },
 ];
-for (const m of MUST_NOT) assert(input.rounds[m.round].includes(m.words), `${m.round} does not hold: ${m.words}`);
+/** Lines that must be entered, the line of David through Mary, which no row carries with the topic open. */
+const MUST = DEBATE === 'first'
+  ? [{ round: 'CR3', words: "This is my inference that Mary is of David's line" }]
+  : [{ round: 'CR2', words: 'reached him in the flesh through Mary' }, { round: 'CR3', words: 'So the fleshly line from David runs through her' }];
+for (const m of [...MUST_NOT, ...MUST]) assert(input.rounds[m.round].includes(m.words), `${m.round} does not hold: ${m.words}`);
 
 /** Every CLASS 1 line in a reply that holds one of those lines, whatever became of it, with its answers to check (3). */
-function wronglyEntered(tag: string, reply: string): string[] {
+function entered(tag: string, reply: string, lines: typeof MUST): string[] {
   const found: string[] = [];
   const seek = (o: any): void => {
     if (!o || typeof o !== 'object') return;
     if (typeof o.quote === 'string' && String(o.class).toUpperCase() === 'CLASS 1') {
       const c = o.circular_checks?.rows_fall_short;
-      for (const m of MUST_NOT) if (o.round === m.round && o.quote.includes(m.words)) found.push(`${tag} [${m.round}] "${m.words}" topic_open ${c?.topic_open ?? 'NOT GIVEN'}, answer_settled ${c?.answer_settled ?? 'NOT GIVEN'}`);
+      for (const m of lines) if (o.round === m.round && o.quote.includes(m.words)) found.push(`${tag} [${m.round}] "${m.words}" topic_open ${c?.topic_open ?? 'NOT GIVEN'}, answer_settled ${c?.answer_settled ?? 'NOT GIVEN'}`);
     }
     for (const v of Object.values(o)) seek(v);
   };
@@ -170,8 +186,11 @@ function walkReply(stage: string): string {
   if (stage.includes('_P1_')) {
     return JSON.stringify({
       link_steps: [], entries: [
-        card('DEFENDER', 'CR3', "This is my inference that Mary is of David's line.", 'The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together.', 'FURTHER FACT', 3),
-        card('CHALLENGER', 'DR3', 'So the act falls within the espousal.', 'The finding comes before the taking, and the not knowing follows the taking.', 'ACT', 4),
+        ...(DEBATE === 'third' ? [
+          card('DEFENDER', 'CR3', 'So the fleshly line from David runs through her.', 'Matthew 1:20 gives the begetting as of the Holy Ghost, on the footing shown under LINK 1.', 'FURTHER FACT', 4),
+          card('CHALLENGER', 'DR1', '"Of the Holy Ghost" is the covenant-origin marker, not the begetter of flesh.', 'the child is the seed God claims as his own son', 'FURTHER FACT', 5),
+        ] : [card('DEFENDER', 'CR3', "This is my inference that Mary is of David's line.", 'The conception is then told to her, and found in her, as of the Holy Ghost, before she and Joseph came together.', 'FURTHER FACT', 3),
+        card('CHALLENGER', 'DR3', 'So the act falls within the espousal.', 'The finding comes before the taking, and the not knowing follows the taking.', 'ACT', 4)]),
       ],
     });
   }
@@ -187,11 +206,15 @@ function silentGlm(stage: string, nums: number[]): string {
 }
 
 const calls: any[] = [];
-  const wrong: string[] = [];
-  const heard = (tag: string, res: any): any => {
-    if (/_P[123]_/.test(tag)) wrong.push(...wronglyEntered(tag, String(res.text || '')));
-    return res;
-  };
+const wrong: string[] = [];
+const rightly: string[] = [];
+const heard = (tag: string, res: any): any => {
+  if (/_P[123]_/.test(tag)) {
+    wrong.push(...entered(tag, String(res.text || ''), MUST_NOT));
+    rightly.push(...entered(tag, String(res.text || ''), MUST));
+  }
+  return res;
+};
 let stopped: string | null = null;
 let seq = 0;
 
@@ -292,7 +315,7 @@ async function main() {
   if (!stopped) fs.writeFileSync(stateFile(AFTER), JSON.stringify(cp));
   const short = (e: any) => ({ num: e.num, side: e.side, round: e.round, class: e.class, status: e.status, count: e.count, entered_after_round: e.entered_after_round, laid: e.laid_quotes, quote: e.quote, glm: e.glm_reading, luna: e.luna_reading, glm_checks: e.glm_circular_checks, luna_checks: e.luna_circular_checks, not_circular: e.not_circular });
   const report = {
-    mode: LIVE ? 'LIVE' : 'WALK', readers: LUNA_ONLY ? 'LUNA 6 ALONE, GLM 5.3 NOT TESTED' : 'BOTH', engine_sha: SHA, trial: TRIAL, after: AFTER, trace, next: cp.stage_cursor, stopped, booked_usd: booked(), calls, must_not_be_entered: wrong,
+    mode: LIVE ? 'LIVE' : 'WALK', readers: LUNA_ONLY ? 'LUNA 6 ALONE, GLM 5.3 NOT TESTED' : 'BOTH', engine_sha: SHA, trial: TRIAL, after: AFTER, trace, next: cp.stage_cursor, stopped, booked_usd: booked(), calls, must_not_be_entered: wrong, must_be_entered: rightly,
     ledger: (dash.phase2_ledger || []).map(short), refused: dash.phase2_refusal_notes, notes: dash.phase2_reading_notes, warnings: dash.warnings,
     backup_reading: { kept: dash.backup_step1_validation?.kept, rejected: dash.backup_step1_validation?.rejected },
     send_back: { flags: dash.backup_audit_flags, decisions: dash.admin_sendback_decisions, missed: dash.admin_sendback_missed_class1_decisions, readings: dash.phase2_readings_by_round },
