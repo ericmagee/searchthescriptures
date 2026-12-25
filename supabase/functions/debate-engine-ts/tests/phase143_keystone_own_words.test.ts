@@ -293,3 +293,41 @@ test('P143-8 without the layers switch the new switch does nothing', () =>
     assert.equal(calls.length, 0);
     assert.equal(dash.phase2_entered_conceded!.length, 0);
   }));
+
+// The two lines a reader once answered YES falsely, both against the Oracle (debates of 12-22 09:36 and 20:01 CST).
+test('P143-9 a line that presses the other side\'s keystone, or repeats its own, enters nothing though both readers say YES', () =>
+  withSwitch(true, () => {
+    const press =
+      "[L4] The flesh is of David's loins, and the stated family of David beside Mary is Joseph's. The kept keystone cannot agree with these two rows while Mary's line rests on inference.";
+    const restate =
+      "**Answer: Yes, Christ had a biological father. He was Joseph of the house of David, who knew Mary his wife within the espousal, and through him the child is the fruit of David's loins according to the flesh.**";
+    const block = (l: string) => `## COLLISIONS\n\n**D6.** [CR3] says "David is his forefather through Mary."\n[L1] Luke 1:27: "the house of David"\n${l}\n\n---\n\n## CLOSE`;
+    const run = (rounds: Record<string, string>, line: string, kind: 'grants' | 'later') => {
+      const { ke } = linesOf('CHALLENGER', rounds);
+      const item = { num: 90, round: (kind === 'grants' ? 'DR3' : 'DR4') as any };
+      const entry: any = {
+        ...ke,
+        grants: kind === 'grants' ? [{ ...item, quote: line }] : [],
+        other_side_called_grants: [],
+        later_restated_keystone_lines: kind === 'later' ? [{ ...item, line }] : [],
+      };
+      const lines = [{ ...item, quote: line }];
+      const y = parseOrder7KeystoneReply(reply(lines, { [line]: { answer: 'YES' } }));
+      return evaluateOrder7KeystoneJoin({
+        side: 'CHALLENGER', keystoneEntry: entry, candidateLines: lines, lineFacts: [], rounds,
+        terraCStatus: 'OK', terraDStatus: 'OK', terraCItems: y, terraDItems: y,
+        otherKeystoneRefs: [], enforceLayers: true, ownWords: true,
+      });
+    };
+    const p = run({ ...ROUNDS, DR3: block(press) }, press, 'grants');
+    assert.equal(p.decision, null);
+    assert.equal(p.sideState.reader_answers![0].terra_c?.answer, 'YES', 'the answers are kept');
+    assert.ok(p.warnings.some(w => w.includes("presses the other side's link")));
+    const r = run({ ...ROUNDS, DR4: restate }, restate, 'later');
+    assert.equal(r.decision, null);
+    assert.ok(r.warnings.some(w => w.includes('repeats the keystone')));
+    // The same two places, where the side gives its keystone up in the first person: entered.
+    assert.ok(run({ ...ROUNDS, DR3: block(`[L4] ${B1}`) }, `[L4] ${B1}`, 'grants').decision);
+    // Under its own link the line is the side's own.
+    assert.ok(run({ ...ROUNDS, DR3: block(press).replace('**D6.**', '**C6.**') }, press, 'grants').decision);
+  }));
