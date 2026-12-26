@@ -412,7 +412,7 @@ test('Rev 2 Test 1: #1 Call 2 rules 1-4, #17 no unapproved wrappers, #18 switch-
   });
   const call1AckOnly = buildPhase2JudgeCall1Messages(call1Input, SAMPLE_CHECKLIST, ackOnlyCfg, 'THE POSITIONS');
   assert.ok(call1AckOnly[0].content.includes('"dashboard_acknowledgment"'));
-  assert.ok(!call1AckOnly[0].content.includes('"statement":'));
+  assert.ok(!call1AckOnly[0].content.includes('"statement":['));
 
   const call1A4AckOnly = buildPhase2Call1SendBackPrompt(['Line 2: reason too short'], false, ackOnlyCfg);
   assert.ok(call1A4AckOnly.includes('"dashboard_acknowledgment"'));

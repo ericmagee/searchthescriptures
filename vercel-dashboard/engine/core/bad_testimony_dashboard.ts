@@ -1,6 +1,7 @@
 import { answerRefused, refusedLineOf, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
 import { notCarried, refusalForm, refusedAnswerNamesLayerEnabled, twoLayersStoodBefore, withRefusedAnswerRule, type RefusalForm, type RefusalSentBack } from './refused_answer.ts';
 import type { AnswerRefused } from './entry_reply.ts';
+import { lacksReportStatement, needsReportStatement, withReportAnswerStatement } from './report_answer_statements.ts';
 import { decisionStatementsEnabled, READER_STATEMENT_RULE, STATEMENT_FORM, withStatementOf } from './decision_statements.ts';
 import { parseDeclaredLinks } from './round_audit.ts';
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
@@ -288,9 +289,11 @@ export const REPORT_ANSWER_REASON_RULE = 'Every other entry gives `reason`, why,
 export const REPORT_ANSWER_LAYERS_RULE =
   'Every other entry gives `layers` in the same form: `l1`, the verse the numbered line rests on, whole; where that line quotes no verse, the [L1] verse of the link it belongs to, whole; where it belongs to no link, the verse quoted in the block in which it stands that the line most nearly speaks of, whole; `l2`, the Hebrew or Greek of that verse, as laid in the record or on the served sheet; `l3`, the supporting verses of that block or link, whole; where it shows none, another verse laid in the record that bears on the line, whole; `links`, one sentence for each lower layer your answer is argued from, at least two; `l4`, why `against` is answered so.';
 export function acknowledgmentRule(): string {
-  return reportAnswerLayersEnabled()
-    ? PHASE2_A1_ACKNOWLEDGMENT_RULE.replace(REPORT_ANSWER_REASON_RULE, () => REPORT_ANSWER_LAYERS_RULE)
-    : PHASE2_A1_ACKNOWLEDGMENT_RULE;
+  return withReportAnswerStatement(
+    reportAnswerLayersEnabled()
+      ? PHASE2_A1_ACKNOWLEDGMENT_RULE.replace(REPORT_ANSWER_REASON_RULE, () => REPORT_ANSWER_LAYERS_RULE)
+      : PHASE2_A1_ACKNOWLEDGMENT_RULE,
+  );
 }
 export function phase2CompactnessRule(): string {
   return reportAnswerLayersEnabled()
@@ -6780,6 +6783,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
           state.phase2_oversight_ack || [],
           state.phase2_oversight_ack_missing || [],
           state.phase2_oversight_sendback_not_reached ? 'NOT REACHED' : 'DID NOT ACKNOWLEDGE',
+          state,
         );
         if (ackText) lines.push(ackText);
       }
@@ -10260,6 +10264,7 @@ export interface AcknowledgmentDefect {
     | 'UNKNOWN_LINE_NUM'
     | 'MISSING_LAYERS'
     | 'MISSING_LINE_OR_GROUND'
+    | 'MISSING_STATEMENT'
     | 'MISSING_REASON'
     | 'REASON_TOO_LONG'
     | 'L4_TOO_LONG'
@@ -10365,6 +10370,13 @@ export function validateJudgeAcknowledgment(
         const f = layersFaults(e.num, e.layers).filter(c => c.code === 'MISSING_LINKS' || c.code === 'VERSE_NOT_IN_ROUNDS');
         if (f.length > 0) defects.push({ num: e.num, code: 'MISSING_LAYERS', reason: `Line ${e.num}: ${f.map(c => c.reason).join('; ')}.`, left_blank: layersNotGivenText(e.layers) });
       }
+      if (needsReportStatement(meta?.kind) && lacksReportStatement(e)) {
+        defects.push({
+          num: e.num,
+          code: 'MISSING_STATEMENT',
+          reason: `Line ${e.num}: its statement left out, how the words and rows in its layers lead to the decision.`,
+        });
+      }
       // B-3: check ALL canonical KJV references in layers.l1 via extractAllCanonicalKjvRefs & surface ENGINE_FAULT telemetry.
       if (l1 && kjvCheckFn) {
         const refs = extractAllCanonicalKjvRefs(l1);
@@ -10465,6 +10477,7 @@ export function formatAcknowledgmentTranscriptSection(
   entries: JudgeAcknowledgmentItem[],
   missingNums: number[] = [],
   missingHeading: 'DID NOT ACKNOWLEDGE' | 'NOT REACHED' = 'DID NOT ACKNOWLEDGE',
+  state?: BadTestimonyDashboardState | null,
 ): string {
   const lines: string[] = [];
   if (missingNums.length > 0) {
@@ -10476,6 +10489,9 @@ export function formatAcknowledgmentTranscriptSection(
     const without = entries.filter(e => faults(e.num, e.layers).some(c => c.code !== 'L4_TOO_LONG')).map(e => e.num);
     if (without.length > 0) lines.push(`LAYERS LEFT OUT (${seat}): lines ${without.join(', ')}`);
   }
+  const owed = new Set(state ? collectPageNumberedItems(state).all_items.filter(it => needsReportStatement(it.kind)).map(it => it.num) : []);
+  const unsaid = entries.filter(e => owed.has(e.num) && lacksReportStatement(e)).map(e => e.num);
+  if (unsaid.length > 0) lines.push(`STATEMENT LEFT OUT (${seat}): lines ${unsaid.join(', ')}`);
   const counts = new Map<string, number>();
   for (const e of entries) {
     const key = normalizeOverlapText(e.layers?.l4 || e.reason || '');
@@ -10488,7 +10504,7 @@ export function formatAcknowledgmentTranscriptSection(
       const quoted = layered && !e.line && !e.ground ? '' : ` | line=${e.line || ''} | ground=${e.ground || 'NONE STATED'}`;
       const links = layered ? ` | [LINKS] ${layerLinksText(e.layers.links)}` : '';
       lines.push(
-        `${e.num}. against=${e.against}${sameTag}${quoted} | [L1] ${e.layers.l1 || ''} | [L2] ${e.layers.l2 || ''} | [L3] ${e.layers.l3 || ''}${links} | [L4] ${e.layers.l4 || ''}`,
+        `${e.num}. against=${e.against}${sameTag}${quoted} | [L1] ${e.layers.l1 || ''} | [L2] ${e.layers.l2 || ''} | [L3] ${e.layers.l3 || ''}${links} | [L4] ${e.layers.l4 || ''}${e.layers.statement ? ` | statement=${e.layers.statement}` : ''}`,
       );
     } else {
       lines.push(`${e.num}. against=${e.against}${sameTag} | reason=${e.reason || ''}`);

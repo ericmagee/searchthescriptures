@@ -7,6 +7,7 @@
  * any judge or enforcer prompt.
  */
 
+import { reportAnswerStatementRule, reportAnswerStatementsEnabled } from '../core/report_answer_statements.ts';
 import {
   decisionStatementsEnabled,
   RESULT_STATEMENT_AGAIN,
@@ -1675,6 +1676,9 @@ const ACK_DEFECT_A1_CLAUSE: Record<AcknowledgmentDefect['code'], string> = {
     'An entry for a CHARGE or a BAD TESTIMONY line gives `layers`: `l1`, one KJV verse from the debate record that the line rests on or is pressed with, whole; `l2`, the Hebrew or Greek of that verse as laid in the record (or NOT LAID); `l3`, the supporting verses laid in the record; `l4`, your answer to `ground` and your conclusion for YES or NO, resting on at least two of the lower layers shown.',
   L4_TOO_LONG: JUDGE_L4_MAX_CHARS_RULE,
   KJV_MISMATCH: '`l1`, one KJV verse from the debate record that the line rests on or is pressed with, whole.',
+  get MISSING_STATEMENT() {
+    return reportAnswerStatementRule();
+  },
   MISSING_REASON: 'Every other entry gives `reason`, why, from the words of the two lines.',
   REASON_TOO_LONG: '`reason` field length MAX in THE ACKNOWLEDGMENT is 160 char.',
 };
@@ -1984,7 +1988,7 @@ export function buildPhase2JudgeCall1Messages(
   const call1JsonParts: string[] = [];
   if (ackOn) {
     call1JsonParts.push(
-      `"dashboard_acknowledgment":[{"num":1,"against":"YES|NO","line":"[CR1] ...","ground":"...",${c1Layers}},{"num":2,"against":"YES|NO",${reportAnswerLayersEnabled() ? judgeLayersFormJson(true, true) : '"reason":"..."'}}]`,
+      `"dashboard_acknowledgment":[{"num":1,"against":"YES|NO","line":"[CR1] ...","ground":"...",${c1Layers}${reportAnswerStatementsEnabled() ? `,${STATEMENT_FORM}` : ''}},{"num":2,"against":"YES|NO",${reportAnswerLayersEnabled() ? judgeLayersFormJson(true, true) : '"reason":"..."'}}]`,
     );
   }
   if (stmtOn) {
@@ -2763,7 +2767,11 @@ export function buildFinalOversightMessages(
     'RETURN STRICT JSON AND NOTHING ELSE:',
     p2Ack || p2Concede || p2Viol
       ? '{' +
-        (p2Ack ? '"dashboard_acknowledgment":[...],' : '') +
+        (p2Ack
+          ? reportAnswerStatementsEnabled()
+            ? `"dashboard_acknowledgment":[{"num":1,"against":"YES|NO","line":"[CR1] ...","ground":"...",${judgeLayersFormJson(reportAnswerLayersEnabled(), true)},${STATEMENT_FORM}},...],`
+            : '"dashboard_acknowledgment":[...],'
+          : '') +
         (p2Concede
           ? judgesLeftOutLayersConsequenceEnabled()
             ? '"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE",' + overrideFields() + '"lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}],'

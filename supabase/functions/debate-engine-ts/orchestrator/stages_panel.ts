@@ -1,5 +1,6 @@
 import { answerCheckConditionEnabled, checkConditionLines, checkStatementIs, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from '../core/answer_check_condition.ts';
 import { answerBesideAnotherGrade, answerBesideGradeLine, approvedKey, concedeRepairsEnabled, linkIdOf } from '../core/concede_repairs.ts';
+import { mergeReportAnswers } from '../core/report_answer_statements.ts';
 import { decisionStatementsEnabled, namesBothSides, RESULT_STATEMENT_FORM, resultStatementOf, statementOf, statementText, withStatementOf } from '../core/decision_statements.ts';
 import { mendedLine, readWholeSheet, unreadableSheetReason } from '../core/sheet_mend.ts';
 import {
@@ -1506,7 +1507,7 @@ function renderSeatLedgerWithPhase2Extras(
     resolvedPass === 0 ? 'NOT REACHED' : 'DID NOT ACKNOWLEDGE';
   const ackBlock =
     dashCfg.acknowledgmentEnabled && (ackEntries.length > 0 || missingNums.length > 0)
-      ? formatAcknowledgmentTranscriptSection(seat, ackEntries, missingNums, missingHeading)
+      ? formatAcknowledgmentTranscriptSection(seat, ackEntries, missingNums, missingHeading, cp.bad_testimony_dashboard)
       : undefined;
   return renderLedgerMarkdown(seat, ledger, derived, {
     ...(ackBlock ? { acknowledgmentBlock: ackBlock } : {}),
@@ -7841,10 +7842,7 @@ async function runWaveBjOversightPhaseForOutcomes(
               ovSendbackReached = true;
               const ovSbObj = parseWaveBjJsonObject(ovSbRes.text);
               if (Array.isArray(ovSbObj?.dashboard_acknowledgment)) {
-                const sbAck = parseAcknowledgmentArray(ovSbObj.dashboard_acknowledgment);
-                const byNum = new Map(ovAck.map(x => [x.num, x]));
-                for (const it of sbAck) byNum.set(it.num, it);
-                ovAck = Array.from(byNum.values()).sort((a, b) => a.num - b.num);
+                ovAck = mergeReportAnswers(ovAck, parseAcknowledgmentArray(ovSbObj.dashboard_acknowledgment) || []);
               }
               if (Array.isArray(ovSbObj?.concede_answers)) {
                 const sbCon = parseConcedeAnswersArray(ovSbObj.concede_answers);
@@ -11421,9 +11419,7 @@ export async function stagePanelCall1SendBack(
         const parsed = parseCall1AckAndStatementJson(replyText);
         if (parsed) {
           if (parsed.dashboard_acknowledgment.length > 0) {
-            const byNum = new Map(mergedAck.map(a => [a.num, a]));
-            for (const a of parsed.dashboard_acknowledgment) byNum.set(a.num, a);
-            mergedAck = Array.from(byNum.values()).sort((a, b) => a.num - b.num);
+            mergedAck = mergeReportAnswers(mergedAck, parsed.dashboard_acknowledgment);
           }
           if (parsed.statement.length > 0) {
             const faultySlots = (j.statement_defects || []).map(d => d.slot);
@@ -19050,9 +19046,7 @@ export async function stageAltCure(
             const parsed = parseCall1AckAndStatementJson(replyText);
             if (parsed) {
               if (parsed.dashboard_acknowledgment.length > 0) {
-                const byNum = new Map(mergedAck.map(a => [a.num, a]));
-                for (const a of parsed.dashboard_acknowledgment) byNum.set(a.num, a);
-                mergedAck = Array.from(byNum.values()).sort((a, b) => a.num - b.num);
+                mergedAck = mergeReportAnswers(mergedAck, parsed.dashboard_acknowledgment);
               }
               if (parsed.statement.length > 0) {
                 const faultySlots = (j.statement_defects || []).map(d => d.slot);

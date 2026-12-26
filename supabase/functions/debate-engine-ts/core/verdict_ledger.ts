@@ -16,6 +16,7 @@ import { circularGroundQuoted, NO_GROUND_QUOTED, statementGroundQuoted, validate
 import { JUDGE_L4_MAX_CHARS } from './cure.ts';
 import { givenTwice, givenTwiceLine, parseGivenOnce } from './given_once.ts';
 import { markQuotesNotFound, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from './answer_check_condition.ts';
+import { layersWithReportStatement } from './report_answer_statements.ts';
 import { decisionStatementsEnabled, resultStatementOf, statementOf, statementText, withStatementOf } from './decision_statements.ts';
 import { buildPressedWitnessLedger, extractMeansHeaderQuote } from './panel_artifacts.ts';
 import {
@@ -1674,7 +1675,7 @@ export function parseAcknowledgmentArray(rawArr: unknown): JudgeAcknowledgmentIt
     const line = typeof it.line === 'string' && it.line.trim() ? it.line.trim() : undefined;
     const ground = typeof it.ground === 'string' && it.ground.trim() ? it.ground.trim() : undefined;
     const reason = typeof it.reason === 'string' && it.reason.trim() ? it.reason.trim() : undefined;
-    const layers = parseLayersRecord(it.layers);
+    const layers = layersWithReportStatement(parseLayersRecord(it.layers), it);
     out.push({
       num,
       against: agRaw,
