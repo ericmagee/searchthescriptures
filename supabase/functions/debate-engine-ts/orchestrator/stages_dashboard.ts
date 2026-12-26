@@ -2,6 +2,7 @@ import { decisionStatementsEnabled, READER_STATEMENT_RULE } from '../core/decisi
 import { withoutChargesNotAsked } from '../core/record_repairs.ts';
 import { circularChecksEnabled } from '../core/circular_checks.ts';
 import { linkFieldFor } from '../core/reader_link.ts';
+import { refusalSendBackText, refusedAnswerNamesLayerEnabled, withItemsGivenAgain, type RefusalSentBack } from '../core/refused_answer.ts';
 import {
   applyBackupReaderSystemAdditions,
   applyClass2LinkQuestionDecisionsToLedger,
@@ -9,6 +10,8 @@ import {
   applyP2FlagsLayersConsequence,
   applyP3DecisionsLayersConsequence,
   applyP5ResponseUpdates,
+  refusalFormOf,
+  refusalsWithoutForm,
   attachDashboardDisplayMetadata,
   buildAdminSendBackUserPrompt,
   buildBackupAuditUserPrompt,
@@ -464,6 +467,8 @@ export interface DashboardModelCallSpec {
   class1Step1Idxs?: Set<number>;
   /** Commit 10: ledger entry num values whose target entry is CLASS 1 (NO VERSE disallowed in P5). */
   class1Nums?: Set<number>;
+  /** The refusals of an answer that name no layer that fails; they go back with the missing layers, once (Wall 19604 A). */
+  refusals?: (obj: Record<string, unknown>) => RefusalSentBack[];
 }
 
 /** Item 6 (`WALL-16899` / `WALL-16901`): hard per-step budget inside Vercel Pro 800s ceiling (100s safety cushion). */
@@ -532,8 +537,12 @@ export async function callDashboardModelWithRetry(
     finalObj: Record<string, unknown>;
     decisionsWithoutLayers?: string[];
     layersSendBackFailed?: boolean;
+    refusalsHeld?: number[];
   }> => {
-    if (!layersPlace || !readersLayersRuleEnabled()) {
+    // A refused answer whose refusal names no layer goes back with the missing layers, in the same one return.
+    const refused = spec.refusals?.(baseObj) ?? [];
+    const layersOn = Boolean(layersPlace) && readersLayersRuleEnabled();
+    if (!layersOn && refused.length === 0) {
       return { finalObj: baseObj };
     }
     const layersCheckOpts =
@@ -543,69 +552,98 @@ export async function callDashboardModelWithRetry(
             ...(spec.class1Nums ? { class1Nums: spec.class1Nums } : {}),
           }
         : undefined;
-    const missing = listDecisionsWithoutLayers(baseObj, layersCheckOpts);
-    if (!leftOutLayersConsequenceEnabled() || missing.length === 0) {
+    const missing = layersOn ? listDecisionsWithoutLayers(baseObj, layersCheckOpts) : [];
+    const refusedNums = refused.map(r => r.num);
+    const sendLayers = leftOutLayersConsequenceEnabled() && missing.length > 0;
+    if (!sendLayers && refused.length === 0) {
       return { finalObj: baseObj, decisionsWithoutLayers: missing };
     }
-    const sbRemainingMs = effectiveDeadlineMs - Date.now();
-    if (sbRemainingMs < 30_000) {
-      warningsOut?.push(
-        `LAYERS SEND-BACK SKIPPED (OUT OF STEP TIME, ${Math.max(0, sbRemainingMs)}ms left) for ${spec.stage} [${missing.join(', ')}]; HELD: SEND-BACK CALL FAILED.`,
-      );
-      return { finalObj: baseObj, decisionsWithoutLayers: missing, layersSendBackFailed: true };
-    }
-    const sbT0 = Date.now();
-    const sbReq: LlmCallRequest = {
-      stage: `${spec.stage}_LAYERS_SENDBACK`,
-      seat: spec.seat,
-      fam: spec.fam,
-      model: spec.model,
-      max_tokens: spec.maxTokens,
-      ...(spec.temperature !== null && spec.fam !== 'openai' ? { temperature: spec.temperature } : {}),
-      timeout_ms: Math.min(spec.timeoutMs, Math.max(15_000, sbRemainingMs - 5_000)),
-      stepDeadlineMs: effectiveDeadlineMs - 5_000,
-      cache_key: `${cacheStem}:layers_sb:1`,
-      conv_id: cacheStem,
-      extra_body: {
-        response_format: { type: 'json_object' },
-        ...(spec.stream ? { stream: true, stream_options: { include_usage: true } } : {}),
-      },
-      messages: [
-        ...baseMessages,
-        { role: 'assistant', content: baseRawText },
-        { role: 'user', content: buildLayersSendBackPrompt(missing, baseObj) + blankLayersLine(baseObj, missing) },
-      ],
+    const failed = {
+      finalObj: baseObj,
+      ...(layersOn ? { decisionsWithoutLayers: missing } : {}),
+      ...(sendLayers ? { layersSendBackFailed: true } : {}),
+      ...(refused.length > 0 ? { refusalsHeld: refusedNums } : {}),
     };
-    try {
-      const sbRes = await transports.llm.call(sbReq);
-      addedCosts.push(toDashboardCallCostEntry(sbReq.stage, spec.seat, spec.model, sbRes));
-      const sbRaw = String(sbRes.text || '');
-      const sbFr = sbRes.finish_reason ?? sbRes.normalized_finish_reason ?? null;
-      if (isTruncatedFinishReason(sbFr) || !sbRaw.trim()) {
+    // An item given again whole brings its layers with it.
+    const baseItems = Array.isArray(baseObj.items) ? (baseObj.items as Array<{ num?: unknown } | null>) : [];
+    const layersAlone = sendLayers
+      ? missing.filter(id => {
+          const at = id.match(/^items\[(\d+)\]$/);
+          return !at || !refusedNums.includes(Number(baseItems[Number(at[1])]?.num));
+        })
+      : [];
+    const sendText = [
+      ...(layersAlone.length > 0 ? [buildLayersSendBackPrompt(layersAlone, baseObj) + blankLayersLine(baseObj, layersAlone)] : []),
+      ...(refused.length > 0 ? [refusalSendBackText(refused)] : []),
+    ].join('\n');
+    const named = [...(sendLayers ? missing : []), ...refusedNums.map(n => `entry ${n}`)].join(', ');
+    // A failed call for a refusal is made once more; after that the entry stays as it was (Wall 19626 B).
+    const tries = refused.length > 0 ? 2 : 1;
+    for (let sbTry = 1; sbTry <= tries; sbTry++) {
+      const sbRemainingMs = effectiveDeadlineMs - Date.now();
+      if (sbRemainingMs < 30_000) {
         warningsOut?.push(
-          `LAYERS SEND-BACK FAILED (${sbReq.stage}): ${isTruncatedFinishReason(sbFr) ? `truncated finish_reason=${String(sbFr)}` : 'empty reply'}; HELD: SEND-BACK CALL FAILED.`,
+          `LAYERS SEND-BACK SKIPPED (OUT OF STEP TIME, ${Math.max(0, sbRemainingMs)}ms left) for ${spec.stage} [${named}]; HELD: SEND-BACK CALL FAILED.`,
         );
-        return { finalObj: baseObj, decisionsWithoutLayers: missing, layersSendBackFailed: true };
+        return failed;
       }
-      const sbObj = extractDashboardJsonObject(sbRaw);
-      if (!sbObj) {
-        warningsOut?.push(
-          `LAYERS SEND-BACK FAILED (${sbReq.stage}): unparseable JSON; HELD: SEND-BACK CALL FAILED.`,
-        );
-        return { finalObj: baseObj, decisionsWithoutLayers: missing, layersSendBackFailed: true };
-      }
-      const merged = mergeLayersSendBackReply(baseObj, sbObj, missing, layersCheckOpts);
-      return {
-        finalObj: merged.mergedObj,
-        decisionsWithoutLayers: merged.stillMissingIds,
-        layersSendBackFailed: false,
+      const sbT0 = Date.now();
+      const sbReq: LlmCallRequest = {
+        stage: `${spec.stage}_LAYERS_SENDBACK${sbTry > 1 ? '_RETRY' : ''}`,
+        seat: spec.seat,
+        fam: spec.fam,
+        model: spec.model,
+        max_tokens: spec.maxTokens,
+        ...(spec.temperature !== null && spec.fam !== 'openai' ? { temperature: spec.temperature } : {}),
+        timeout_ms: Math.min(spec.timeoutMs, Math.max(15_000, sbRemainingMs - 5_000)),
+        stepDeadlineMs: effectiveDeadlineMs - 5_000,
+        cache_key: `${cacheStem}:layers_sb:${sbTry}`,
+        conv_id: cacheStem,
+        extra_body: {
+          response_format: { type: 'json_object' },
+          ...(spec.stream ? { stream: true, stream_options: { include_usage: true } } : {}),
+        },
+        messages: [
+          ...baseMessages,
+          { role: 'assistant', content: baseRawText },
+          { role: 'user', content: sendText },
+        ],
       };
-    } catch (sbErr) {
-      const sbMsg = sbErr instanceof Error ? sbErr.message : String(sbErr);
-      addedCosts.push(toDashboardFailedCallCostEntry(sbReq.stage, spec.seat, spec.model, Date.now() - sbT0, sbMsg));
-      warningsOut?.push(`LAYERS SEND-BACK FAILED (${sbReq.stage}): ${sbMsg}; HELD: SEND-BACK CALL FAILED.`);
-      return { finalObj: baseObj, decisionsWithoutLayers: missing, layersSendBackFailed: true };
+      try {
+        const sbRes = await transports.llm.call(sbReq);
+        addedCosts.push(toDashboardCallCostEntry(sbReq.stage, spec.seat, spec.model, sbRes));
+        const sbRaw = String(sbRes.text || '');
+        const sbFr = sbRes.finish_reason ?? sbRes.normalized_finish_reason ?? null;
+        if (isTruncatedFinishReason(sbFr) || !sbRaw.trim()) {
+          warningsOut?.push(
+            `LAYERS SEND-BACK FAILED (${sbReq.stage}): ${isTruncatedFinishReason(sbFr) ? `truncated finish_reason=${String(sbFr)}` : 'empty reply'}; HELD: SEND-BACK CALL FAILED.`,
+          );
+          continue;
+        }
+        const sbObj = extractDashboardJsonObject(sbRaw);
+        if (!sbObj) {
+          warningsOut?.push(`LAYERS SEND-BACK FAILED (${sbReq.stage}): unparseable JSON; HELD: SEND-BACK CALL FAILED.`);
+          continue;
+        }
+        const givenAgain =
+          refused.length > 0
+            ? withItemsGivenAgain(baseObj, sbObj, refusedNums, (l, num) => hasValidDecisionLayers(l, !spec.class1Nums?.has(num)))
+            : baseObj;
+        if (!layersOn) return { finalObj: givenAgain };
+        if (!sendLayers) return { finalObj: givenAgain, decisionsWithoutLayers: listDecisionsWithoutLayers(givenAgain, layersCheckOpts) };
+        const merged = mergeLayersSendBackReply(givenAgain, sbObj, layersAlone, layersCheckOpts);
+        return {
+          finalObj: merged.mergedObj,
+          decisionsWithoutLayers: merged.stillMissingIds,
+          layersSendBackFailed: false,
+        };
+      } catch (sbErr) {
+        const sbMsg = sbErr instanceof Error ? sbErr.message : String(sbErr);
+        addedCosts.push(toDashboardFailedCallCostEntry(sbReq.stage, spec.seat, spec.model, Date.now() - sbT0, sbMsg));
+        warningsOut?.push(`LAYERS SEND-BACK FAILED (${sbReq.stage}): ${sbMsg}; HELD: SEND-BACK CALL FAILED.`);
+      }
     }
+    return failed;
   };
 
   for (let localAttempt = 1; localAttempt <= maxAttempts; localAttempt++) {
@@ -739,6 +777,7 @@ export async function callDashboardModelWithRetry(
                 ? { decisions_without_layers: sbRes.decisionsWithoutLayers }
                 : {}),
               ...(sbRes.layersSendBackFailed ? { layers_sendback_failed: true } : {}),
+              ...(sbRes.refusalsHeld ? { refusals_held: sbRes.refusalsHeld } : {}),
             },
             parsedObj,
           };
@@ -841,6 +880,7 @@ export async function callDashboardModelWithRetry(
             ? { decisions_without_layers: sbRes.decisionsWithoutLayers }
             : {}),
           ...(sbRes.layersSendBackFailed ? { layers_sendback_failed: true } : {}),
+          ...(sbRes.refusalsHeld ? { refusals_held: sbRes.refusalsHeld } : {}),
         },
         parsedObj,
       };
@@ -881,6 +921,7 @@ export async function callDashboardModelWithRetry(
         repair_note: note,
         ...(sbRes.decisionsWithoutLayers !== undefined ? { decisions_without_layers: sbRes.decisionsWithoutLayers } : {}),
         ...(sbRes.layersSendBackFailed ? { layers_sendback_failed: true } : {}),
+        ...(sbRes.refusalsHeld ? { refusals_held: sbRes.refusalsHeld } : {}),
       },
       parsedObj: sbRes.finalObj,
     };
@@ -916,7 +957,7 @@ async function completeNumberedReaderReply<T extends { num: number }>(params: {
   addedCosts: CallCostEntry[];
   stepDeadlineMs: number;
   warningsOut?: string[];
-}): Promise<{ byNum: Map<number, T>; stillMissing: number[]; retryLayersSendBackFailed: boolean }> {
+}): Promise<{ byNum: Map<number, T>; stillMissing: number[]; retryLayersSendBackFailed: boolean; retryRefusalsHeld?: number[] }> {
   const expectedSet = new Set(params.expectedNums);
   const byNum = new Map<number, T>();
   for (const item of params.parseReply(params.initialParsedObj)) {
@@ -952,6 +993,7 @@ async function completeNumberedReaderReply<T extends { num: number }>(params: {
     byNum,
     stillMissing,
     retryLayersSendBackFailed: Boolean(retryRes.record.layers_sendback_failed),
+    ...(retryRes.record.refusals_held ? { retryRefusalsHeld: retryRes.record.refusals_held } : {}),
   };
 }
 
@@ -2558,6 +2600,7 @@ export async function stagePhase2ReadingsStep1(
   if (needsP5SubPhase) {
     const p5Class1Nums = new Set(p5Targets.filter(e => e.class === 'CLASS 1').map(e => e.num));
     const p5UserPrompt = buildUserPromptP5Response(p5Targets, afterRound as 3 | 4, cappedRounds, lex.text);
+    const refusalsOfP5 = (obj: Record<string, unknown>) => refusalsWithoutForm(obj, p5Targets, afterRound as 3 | 4, cappedRounds);
     const runEarlyAcxInStep1a = async () => {
       if (factsMarkedNotStatedOverride !== undefined || afterRound !== 3) return null;
       return runEarlyAssumeCheckForPhase2(cp, transports, 3, stepDeadlineMs);
@@ -2581,6 +2624,7 @@ export async function stagePhase2ReadingsStep1(
           userPrompt: p5UserPrompt,
           requiredArrayKey: 'items',
           class1Nums: p5Class1Nums,
+          refusals: refusalsOfP5,
         },
         addedCosts,
         stepDeadlineMs,
@@ -2603,6 +2647,7 @@ export async function stagePhase2ReadingsStep1(
           userPrompt: p5UserPrompt,
           requiredArrayKey: 'items',
           class1Nums: p5Class1Nums,
+          refusals: refusalsOfP5,
         },
         addedCosts,
         stepDeadlineMs,
@@ -2661,6 +2706,7 @@ export async function stagePhase2ReadingsStep1(
           systemPrompt: String(prompts.responseP5Prompt || ''),
           requiredArrayKey: 'items',
           class1Nums: p5Class1Nums,
+          refusals: refusalsOfP5,
         },
         addedCosts,
         stepDeadlineMs,
@@ -2686,6 +2732,7 @@ export async function stagePhase2ReadingsStep1(
           systemPrompt: String(prompts.responseP5Prompt || ''),
           requiredArrayKey: 'items',
           class1Nums: p5Class1Nums,
+          refusals: refusalsOfP5,
         },
         addedCosts,
         stepDeadlineMs,
@@ -2717,21 +2764,22 @@ export async function stagePhase2ReadingsStep1(
       initialNums: Set<number>,
       initialSendBackFailed: boolean,
       retrySendBackFailed: boolean,
+      refusalsHeld: number[],
     ) => {
-      if (!p5LayersConseqOn) return items;
+      if (!p5LayersConseqOn && !refusedAnswerNamesLayerEnabled()) return items;
       const kept: typeof items = [];
       for (let idx = 0; idx < items.length; idx++) {
         const it = items[idx];
         const target = ledgerByNum.get(it.num);
         const noVerseAllowed = target?.class !== 'CLASS 1';
-        if (hasValidDecisionLayers(it.layers, noVerseAllowed)) {
-          kept.push(it);
-          continue;
-        }
-        p5HadLayerDropOrHold = true;
-        const itemSendBackFailed = initialNums.has(it.num)
-          ? initialSendBackFailed
-          : retrySendBackFailed;
+        const layersWhole = !p5LayersConseqOn || hasValidDecisionLayers(it.layers, noVerseAllowed);
+        const heldForForm = refusalsHeld.includes(it.num);
+        const noLayerNamed =
+          layersWhole && !heldForForm && Boolean(target) && /^(?:MISSING|TWO LAYERS SHOWN)$/.test(refusalFormOf(it, target!, afterRound as 3 | 4, cappedRounds));
+        if (layersWhole && !heldForForm) kept.push(it);
+        if (layersWhole && !heldForForm && !noLayerNamed) continue;
+        if (!noLayerNamed) p5HadLayerDropOrHold = true;
+        const itemSendBackFailed = heldForForm || (initialNums.has(it.num) ? initialSendBackFailed : retrySendBackFailed) && !noLayerNamed;
         const rec: Phase2LayerConsequenceRecord = {
           after_round: afterRound,
           phase: 'P5_RESPONSE',
@@ -2744,11 +2792,17 @@ export async function stagePhase2ReadingsStep1(
           action: it.response,
           mark: itemSendBackFailed
             ? 'HELD: SEND-BACK CALL FAILED'
+            : noLayerNamed
+            ? 'NOT TAKEN: NO LAYER NAMED'
             : it.response === 'WITHDRAWN'
               ? 'WITHDRAWAL IGNORED: NO LAYERS'
               : 'NOT ENTERED: NO LAYERS',
           reason: itemSendBackFailed
-            ? 'P5 layers send-back failed or ran out of step time; response update held.'
+            ? heldForForm
+              ? 'The return of a refusal that names no layer failed or ran out of step time; the entry stays as it was.'
+              : 'P5 layers send-back failed or ran out of step time; response update held.'
+            : noLayerNamed
+              ? 'After the one return the refusal of the answer still names no layer that fails.'
             : 'P5 response update lacked valid layers after send-back; changes nothing.',
         };
         if (itemSendBackFailed) heldLayerDecisions.push(rec);
@@ -2768,6 +2822,7 @@ export async function stagePhase2ReadingsStep1(
         glmInitialP5Nums,
         Boolean(glmP5.record.layers_sendback_failed),
         Boolean(glmP5Completed.retryLayersSendBackFailed),
+        [...(glmP5.record.refusals_held || []), ...(glmP5Completed.retryRefusalsHeld || [])],
       ),
       filterP5ByLayers(
         [...lunaP5Completed.byNum.values()],
@@ -2775,6 +2830,7 @@ export async function stagePhase2ReadingsStep1(
         lunaInitialP5Nums,
         Boolean(lunaP5.record.layers_sendback_failed),
         Boolean(lunaP5Completed.retryLayersSendBackFailed),
+        [...(lunaP5.record.refusals_held || []), ...(lunaP5Completed.retryRefusalsHeld || [])],
       ),
       afterRound as 3 | 4,
       cappedRounds,

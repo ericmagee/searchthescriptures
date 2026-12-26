@@ -56,6 +56,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'ANSWER_NOT_LAID_AGAIN_ENABLED',
   // A reply that neither Dashboard reader took stands under its entry, with the reason of each.
   'REFUSED_ANSWER_KEPT_ENABLED',
+  // An admin that refuses an answer names the layer that fails; after one return, a refusal that names none is not taken.
+  'REFUSED_ANSWER_NAMES_LAYER_ENABLED',
   // 3. The bad testimony report: every answer of a judge shows the four layers.
   'JUDGES_REPORT_ANSWER_LAYERS_ENABLED',
   // The sign-off record also reads the answers a judge gave in its first request.

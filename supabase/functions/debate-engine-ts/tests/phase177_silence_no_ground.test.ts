@@ -15,11 +15,11 @@ test('P177-2: silence alone is seen; any other ground beside it leaves the decis
   for (const alone of [
     'No row states espousal knowing.', 'The text nowhere narrates the act; conceded.', "No witness's own words state it, so the link fails.",
     'The sign rows do not state an exception to father-house pedigree reckoning.', 'The act is unstated.', 'The begetting is not narrated.',
-    'Husband wife plus pattern states no espousal relations; conceded.', 'The rows do not expressly say so.',
+    'Husband wife plus pattern states no espousal relations; conceded.', 'The rows do not expressly say so.', 'Matthew 1:25 does not state the act before the taking.', 'Matthew 1:18-19 does not narrate his begetting; Luke 1:35 never says it.',
   ]) assert.equal(onlyGroundIsSilence([undefined, alone]), true, alone);
   for (const more of [
     'No row states espousal knowing; assumes father, so CIRCULAR maps to UNFOOTED_L4.', 'No row states it; conceded by count, grade CONCEDED.',
-    'Matthew 1:25 does not state the act before the taking.', "'without knowing' is not stated by the command, and the whence claim survives.",
+    'Matthew 1:25 does not state the act before the taking, and Genesis 4:1 has the knowing first.', 'Matthew 1:25 says he knew her not.', "'without knowing' is not stated by the command, and the whence claim survives.",
     'Kingdom scope does not meet stated condition that the nation turn from evil.', 'The rows place the birth of the child in the house of David.', "The withdrawal removes an unstated route, not the keystone's own evidence.",
     'Scripture, read precept upon precept, does not give a father of this child.', '',
   ]) assert.equal(onlyGroundIsSilence([more]), false, more);

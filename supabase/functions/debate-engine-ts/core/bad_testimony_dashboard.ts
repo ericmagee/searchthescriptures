@@ -1,4 +1,5 @@
 import { answerRefused, refusedLineOf, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
+import { refusalForm, refusedAnswerNamesLayerEnabled, withRefusedAnswerRule, type RefusalForm, type RefusalSentBack } from './refused_answer.ts';
 import type { AnswerRefused } from './entry_reply.ts';
 import { decisionStatementsEnabled, READER_STATEMENT_RULE, STATEMENT_FORM, withStatementOf } from './decision_statements.ts';
 import { parseDeclaredLinks } from './round_audit.ts';
@@ -1118,6 +1119,8 @@ export interface BadTestimonyCallRecord {
   decisions_without_layers?: string[];
   /** Commit 10 (WALL-17559 #1 / WALL-17561 #1): true when layers send-back failed, was cut, or lacked step time. */
   layers_sendback_failed?: boolean;
+  /** Entries whose refusal was sent back for the layer that fails, where the call failed: they stay as they were. */
+  refusals_held?: number[];
 }
 
 export interface Order7FourLayers {
@@ -1305,6 +1308,7 @@ export interface Phase2LayerConsequenceRecord {
     | 'NOT ENTERED: NO LAYERS'
     | 'STANDS: OBJECTION HAD NO LAYERS'
     | 'WITHDRAWAL IGNORED: NO LAYERS'
+    | 'NOT TAKEN: NO LAYER NAMED'
     | 'HELD: SEND-BACK CALL FAILED';
   reason?: string | null;
 }
@@ -1830,6 +1834,7 @@ export function resolveBadTestimonyPrompts(
         ),
       }
     : linkQuestionPrompts;
+  if (refusedAnswerNamesLayerEnabled()) effectivePrompts.responseP5Prompt = withRefusedAnswerRule(String(effectivePrompts.responseP5Prompt || ''));
   return {
     prompts: effectivePrompts,
     promptsStatus: hasPartA ? 'PART_A_APPROVED_PART_B_PENDING' : 'EMPTY_SLOTS_PENDING_APPROVAL',
@@ -3979,6 +3984,7 @@ export function parseP5ResponseReply(parsedObj: Record<string, unknown> | null):
       response_quote: typeof r.response_quote === 'string' && r.response_quote.trim() ? r.response_quote.trim() : null,
       carries: typeof r.carries === 'string' && r.carries.trim() ? r.carries.trim() : null,
       why: typeof r.why === 'string' ? r.why.trim() : '',
+      ...(r.fails !== undefined && r.fails !== null ? { fails: r.fails } : {}),
       ...(resp === 'NOT CIRCULAR' ? { check: checkNamed(r.check) } : {}),
       ...(linkSaid(r.link) ? { link_said: linkSaid(r.link)! } : {}),
       ...(parseLayersRecord(r.layers) ? { layers: parseLayersRecord(r.layers) } : {}),
@@ -7143,6 +7149,8 @@ export interface Phase2P5ResponseItem {
   response_quote: string | null;
   carries: string | null;
   why: string;
+  /** With a refusal: the layer that fails and its words, as given. */
+  fails?: unknown;
   layers?: FourLayers | null;
 }
 
@@ -8956,6 +8964,52 @@ function withOneStepCountedOnce(
   return ledger.filter(e => !gone.has(e.num));
 }
 
+/** What the response of an admin comes to: without layers that carry the line it is NONE. */
+function effectiveResponse(r: Phase2P5ResponseItem, e: Phase2LedgerEntry): Phase2P5ResponseItem['response'] {
+  if (r.response === 'NOT CIRCULAR' && (e.class !== 'CLASS 1' || !r.check)) return 'NONE';
+  const carriesUp = String(r.carries || '').trim().toUpperCase();
+  if (r.response === 'ANSWERED' || r.response === 'LAYERS SHOWN') {
+    if (
+      !carriesUp ||
+      carriesUp === 'NOT CARRIED' ||
+      /^(?:NOT\s+LAID|NONE|N\/A|NA|NULL|OMITTED)(?:[\s.,:;!?\-\u2013\u2014()[\]]*)$/.test(carriesUp)
+    ) {
+      return 'NONE';
+    }
+  }
+  return r.response;
+}
+
+/** The form of an admin's refusal of the reply to an entry; NOT NEEDED where it did not refuse, or there is no such reply. */
+export function refusalFormOf(
+  r: Phase2P5ResponseItem,
+  e: Phase2LedgerEntry,
+  afterRound: 3 | 4,
+  rounds: Record<string, string | null | undefined>,
+): RefusalForm {
+  if (!refusedAnswerNamesLayerEnabled() || effectiveResponse(r, e) !== 'NONE') return 'NOT NEEDED';
+  const side = e.side === 'DEFENDER' ? 'CR' : 'DR';
+  const texts = [1, 2, 3, 4].filter(n => n <= afterRound).map(n => String(rounds[`${side}${n}`] || ''));
+  const refusedBefore = e.status === 'DISPUTED' && Boolean(e.answer_refused?.admin.no_layer_named || e.answer_refused?.backup.no_layer_named);
+  return refusalForm(r.fails, { quotes: [e.quote, ...e.laid_quotes], class: e.class, reply_rounds: refusedBefore ? texts.slice(e.entered_after_round).reverse() : texts.slice(-1), side_rounds: texts });
+}
+
+/** The refusals of one reply that go back once: the first item of each number, as the reply is read. */
+export function refusalsWithoutForm(
+  obj: Record<string, unknown>,
+  entries: Phase2LedgerEntry[],
+  afterRound: 3 | 4,
+  rounds: Record<string, string | null | undefined>,
+): RefusalSentBack[] {
+  if (!refusedAnswerNamesLayerEnabled()) return [];
+  const byNum = new Map(entries.map(e => [e.num, e]));
+  const items = parseP5ResponseReply(obj);
+  return items
+    .filter((r, i) => byNum.has(r.num) && items.findIndex(x => x.num === r.num) === i)
+    .map(r => ({ num: r.num, form: refusalFormOf(r, byNum.get(r.num)!, afterRound, rounds) }))
+    .filter(x => x.form === 'MISSING' || x.form === 'TWO LAYERS SHOWN');
+}
+
 /**
  * Draft 11 P5 & Part Three #3, #17: applies GLM + Luna P5 response evaluations after Rounds 3 & 4.
  * - Never promotes a never-entered `ENTRY_MISMATCH` `DISPUTED` row.
@@ -9101,21 +9155,6 @@ export function applyP5ResponseUpdates(
     return null;
   };
 
-  const effectiveResponse = (r: Phase2P5ResponseItem, e: Phase2LedgerEntry): Phase2P5ResponseItem['response'] => {
-    if (r.response === 'NOT CIRCULAR' && (e.class !== 'CLASS 1' || !r.check)) return 'NONE';
-    const carriesUp = String(r.carries || '').trim().toUpperCase();
-    if (r.response === 'ANSWERED' || r.response === 'LAYERS SHOWN') {
-      if (
-        !carriesUp ||
-        carriesUp === 'NOT CARRIED' ||
-        /^(?:NOT\s+LAID|NONE|N\/A|NA|NULL|OMITTED)(?:[\s.,:;!?\-\u2013\u2014()[\]]*)$/.test(carriesUp)
-      ) {
-        return 'NONE';
-      }
-    }
-    return r.response;
-  };
-
   return existingLedger.map(orig => {
     const e: Phase2LedgerEntry = {
       ...orig,
@@ -9179,13 +9218,18 @@ export function applyP5ResponseUpdates(
     const lAns = Boolean(lVerifiedRk) || lNot;
     const isCureForm = (r: Phase2P5ResponseItem['response']): boolean =>
       r === 'WITHDRAWN' || r === 'NARROWED' || r === 'LAYERS SHOWN';
+    const [gNoForm, lNoForm] = [g, l].map(r => ['MISSING', 'TWO LAYERS SHOWN'].includes(refusalFormOf(r, orig, afterRound, rounds)));
     const had = e.answer_refused;
     delete e.answer_refused;
+    const refusals = [{ eff: gEff, noForm: gNoForm }, { eff: lEff, noForm: lNoForm }];
+    const noRefusalStands =
+      refusals.some(r => r.noForm) &&
+      refusals.every(r => r.noForm || r.eff === 'LAYERS SHOWN' || r.eff === 'ANSWERED');
     const keepRefused = (): void => {
       if (!refusedAnswerKeptEnabled() || (isCureForm(gEff) && isCureForm(lEff))) return;
-      const kept = answerRefused(roundTag, [e.quote, ...orig.laid_quotes], String(rounds[roundTag] || ''), { ...g, response: gEff }, { ...l, response: lEff }, had);
+      const kept = answerRefused(roundTag, [e.quote, ...orig.laid_quotes], String(rounds[roundTag] || ''), { ...g, response: gEff, no_layer_named: gNoForm }, { ...l, response: lEff, no_layer_named: lNoForm }, had);
       // On an entry withdrawn or narrowed before, silence is no refused reply; one that a reader takes is no silence.
-      if (e.status === 'OPEN' || ((e.status === 'WITHDRAWN' || e.status === 'NARROWED') && (kept.words || kept.admin.taken || kept.backup.taken))) e.answer_refused = kept;
+      if (e.status === 'OPEN' || noRefusalStands || ((e.status === 'WITHDRAWN' || e.status === 'NARROWED') && (kept.words || kept.admin.taken || kept.backup.taken))) e.answer_refused = kept;
     };
 
     if (gAns && lAns && (gNot || lNot)) {
@@ -9224,6 +9268,21 @@ export function applyP5ResponseUpdates(
         : 'One reader verified ANSWERED in a prior round and the other did not.';
       e.glm_reading = `${g.response} (verified=${gAns ? 'YES' : 'NO'}, layers_round=${g.layers_round || 'null'}, carries=${g.carries || 'null'}): ${g.why || g.response_quote || ''}`.trim();
       e.luna_reading = `${l.response} (verified=${lAns ? 'YES' : 'NO'}, layers_round=${l.layers_round || 'null'}, carries=${l.carries || 'null'}): ${l.why || l.response_quote || ''}`.trim();
+      return e;
+    }
+    // A refusal that names no layer that fails is not taken. Where another refusal has its form, the entry stays as that
+    // one leaves it; where none has, a refused answer counts nothing (Walls 19612 B 1, 19618 D).
+    if (noRefusalStands) {
+      if (e.status === 'OPEN' || e.status === 'DISPUTED') {
+        e.prior_count_before_dispute = e.prior_count_before_dispute ?? (e.count || 1);
+        e.status = 'DISPUTED';
+        e.dispute_kind = 'ANSWER_DISPUTED';
+        e.count = 0;
+        e.dispute_note = 'The answer was refused, and no refusal names the layer that fails.';
+        e.glm_reading = `${g.response}: ${g.why || g.response_quote || ''}`.trim();
+        e.luna_reading = `${l.response}: ${l.why || l.response_quote || ''}`.trim();
+      }
+      keepRefused();
       return e;
     }
     // Item 19 (`WALL-16901` #19): restore DISPUTED to prior count ONLY when BOTH readers explicitly

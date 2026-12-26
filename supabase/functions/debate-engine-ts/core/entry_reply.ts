@@ -64,10 +64,10 @@ export const refusedAnswerKeptEnabled = (): boolean => isOn('REFUSED_ANSWER_KEPT
 export interface AnswerRefused {
   round: string;
   words: string | null;
-  admin: { reason: string; layers?: unknown; taken?: string };
-  backup: { reason: string; layers?: unknown; taken?: string };
+  admin: { reason: string; layers?: unknown; taken?: string; no_layer_named?: true };
+  backup: { reason: string; layers?: unknown; taken?: string; no_layer_named?: true };
 }
-interface Reading { why?: string; response?: string; response_quote?: string | null; layers?: unknown }
+interface Reading { why?: string; response?: string; response_quote?: string | null; layers?: unknown; no_layer_named?: boolean }
 
 /** A sentence with its closing point, also behind a closing mark. */
 const ended = (s: string): string => (/[.!?]["'\u2019\u201d)\]]*$/.test(s) ? s : `${s}.`);
@@ -89,21 +89,23 @@ export function answerRefused(round: string, quotes: string[], text: string, adm
     reason: [ended(String(r.why ?? '').trim() || 'NO REASON GIVEN'), ...(r.response === 'ANSWERED' ? ['The layers it names were not found in an earlier round.'] : [])].join(' '),
     ...(r.layers ? { layers: r.layers } : {}),
     ...(TAKES_IT.has(r.response ?? '') ? { taken: r.response } : {}),
+    ...(r.no_layer_named ? { no_layer_named: true as const } : {}),
   });
   const now = { round, words, admin: of(admin), backup: of(backup) };
   if (words || !had?.words) return now;
   // No words found in this round: those of the round before stay, with what a reader takes them for now.
-  return now.admin.taken || now.backup.taken ? { ...now, round: had.round, words: had.words } : had;
+  // So they do where the refusal of that reply named no layer, and is read again now.
+  return now.admin.taken || now.backup.taken || had.admin.no_layer_named || had.backup.no_layer_named ? { ...now, round: had.round, words: had.words } : had;
 }
 
 /** The line under the entry, for the judges, the report and the two approvers. It never says ANSWERED of its own. */
 export function answerRefusedLine(r: AnswerRefused): string {
   if (!r.words && !r.admin.taken && !r.backup.taken) return 'NO REPLY FOUND TO THIS LINE.';
   const flat = (s: string): string => s.replace(/\s+/g, ' ').trim();
-  const by = (who: string, x: AnswerRefused['admin']): string => `${x.taken ? `TAKEN BY THE ${who} AS ${x.taken}` : `NOT TAKEN BY THE ${who}`}: ${flat(x.reason)}`;
+  const by = (who: string, x: AnswerRefused['admin']): string => `${x.taken ? `TAKEN BY THE ${who} AS ${x.taken}` : `NOT TAKEN BY THE ${who}${x.no_layer_named ? ', NO LAYER NAMED' : ''}`}: ${flat(x.reason)}`;
   return `${r.words ? `ITS SIDE REPLIED IN [${r.round}]: "${flat(r.words)}". ` : ''}${by('DASHBOARD ADMIN', r.admin)} ${by('BACKUP', r.backup)}`;
 }
 
-/** The line, where the entry still counts: open, or withdrawn or narrowed before this reply (Wall 19274 M7). */
+/** The line, where the entry still counts: open, or withdrawn or narrowed before this reply (Wall 19274 M7); or where it is disputed because no refusal names the layer that fails (Wall 19612 B 1). */
 export const refusedLineOf = (e: { status: string; count: number; answer_refused?: AnswerRefused }): string | undefined =>
-  e.answer_refused && (e.status === 'OPEN' || (e.count > 0 && (e.status === 'WITHDRAWN' || e.status === 'NARROWED'))) ? answerRefusedLine(e.answer_refused) : undefined;
+  e.answer_refused && (e.status === 'OPEN' || (e.status === 'DISPUTED' && (e.answer_refused.admin.no_layer_named || e.answer_refused.backup.no_layer_named)) || (e.count > 0 && (e.status === 'WITHDRAWN' || e.status === 'NARROWED'))) ? answerRefusedLine(e.answer_refused) : undefined;
