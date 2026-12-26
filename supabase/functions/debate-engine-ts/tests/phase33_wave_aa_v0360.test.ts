@@ -84,7 +84,7 @@ test('WAA-0: SERVICE_VERSION >= 0.36.0, health 200 OK, Plain csys/dsys & C4_USER
   assert.equal(Buffer.byteLength(plainStd.csys, 'utf8'), EXPECTED_PLAIN_CSYS_LENGTH);
   assert.equal(sha16(plainStd.csys), EXPECTED_PLAIN_CSYS_SHA256_16);
   assert.equal(Buffer.byteLength(plainStd.dsys, 'utf8'), 9411);
-  assert.equal(sha16(plainStd.dsys), '7af87c8bfa3b3a59');
+  assert.equal(sha16(plainStd.dsys), 'dd329f87dc8c28e7'); // page words Part 11, item B1
   assert.ok(!/ORACLE CHALLENGER|CHALLENGER PRIMARY OBJECTIVE/i.test(plainStd.dsys));
 });
 

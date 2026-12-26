@@ -529,7 +529,7 @@ test('WZ-6 (WALL-15443 K2/K3/K4): Oracle Challenger C1..C3 carry full D1..Dn cov
   assert.ok(!stdPrompts.csys.includes(ORACLE_CHAL_AGGRESSIVE_OBJECTIVE), 'Plain Challenger csys must NOT contain ORACLE_CHAL_AGGRESSIVE_OBJECTIVE');
   assert.ok(!swapPrompts.dsys.includes(ORACLE_CHAL_AGGRESSIVE_OBJECTIVE), 'Plain Defender dsys must NOT contain ORACLE_CHAL_AGGRESSIVE_OBJECTIVE');
   assert.ok(!/\bthe\s+(?:same\s+)?the\b/i.test(swapPrompts.csys), 'Oracle Challenger csys must keep 0 doubled articles');
-  assert.ok(!/\brounds\s+1\s+to\s+3\b/i.test(swapPrompts.csys), 'Oracle Challenger csys must keep 0 bare "rounds 1 to 3"');
+  assert.ok(!/\brounds\s+1\s+to\s+3\b/i.test(swapPrompts.csys.replace('(rounds 1 to 3 by either side as Defender; your own rounds 1 to 3 as Challenger)', '')), 'Oracle Challenger csys must keep 0 bare "rounds 1 to 3"');
   assert.ok(REV50_GUARDHOLD.length > 0);
 
   // Plain Challenger C1..C4 & ALL Defender D1..D4 must NEVER receive any of these Oracle Challenger lines

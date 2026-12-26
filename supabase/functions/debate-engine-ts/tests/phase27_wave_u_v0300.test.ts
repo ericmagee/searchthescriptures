@@ -318,7 +318,7 @@ test('WU-3: Oracle-only REV50_GUARDHOLD MATTHEW 1:19 carries Wave AR B0/B1 socia
     'paradeigmatizo (G3856, "make her a publick example", with [L3] Hebrews 6:6 "put [him] to an open shame")',
     'lathra (G2977, "privily")',
     'aner (G435, "Joseph her husband")',
-    'State explicitly that Matthew 1:19 names no sin and no sentence of law.',
+    'State his two grounds in the words of the verse: "being a just [man], and not willing to make her a publick example". Where your opponent charges a sin or a sentence of law there, answer that Matthew 1:19 names no sin and no sentence of law; that is only the answer to such a charge, never a ground of your own.',
     'Do not frame Matthew 1:19 by Deuteronomy 24:1, Deuteronomy 22:23-24 or Numbers 5, nor by any Septuagint reading.',
   ]) {
     assert.ok(REV50_GUARDHOLD.includes(mustKeep), `REV50_GUARDHOLD must preserve: ${mustKeep}`);

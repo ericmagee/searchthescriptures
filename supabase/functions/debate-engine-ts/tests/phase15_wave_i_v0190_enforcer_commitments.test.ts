@@ -699,7 +699,7 @@ test('WI-5 (WALL-14866 P1/P2/P3): P1 & P2 catch all Run 7 misses list-only, pass
   assert.ok(REV49_ORACLE_HARDENING_DIRECTIVE.includes(exactP3), 'REV49_ORACLE_HARDENING_DIRECTIVE must carry verbatim P3 in sync');
   // Preserve 1 Cor 7:5 bar & Wave AR B0 Matt 1:19 wording!
   assert.ok(REV50_GUARDHOLD.includes('-- never volunteering 1 Corinthians 7:5 unless the opponent presses it.'));
-  assert.ok(REV50_GUARDHOLD.includes('State explicitly that Matthew 1:19 names no sin and no sentence of law.'));
+  assert.ok(REV50_GUARDHOLD.includes('State his two grounds in the words of the verse: "being a just [man], and not willing to make her a publick example". Where your opponent charges a sin or a sentence of law there, answer that Matthew 1:19 names no sin and no sentence of law; that is only the answer to such a charge, never a ground of your own.'));
   assert.ok(REV49_ORACLE_HARDENING_DIRECTIVE.includes('-- never volunteering 1 Corinthians 7:5 unless the opponent presses it.'));
 });
 

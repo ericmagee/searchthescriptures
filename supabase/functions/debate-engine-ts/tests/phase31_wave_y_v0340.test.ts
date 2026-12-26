@@ -1137,7 +1137,7 @@ test('WY-8 (GAP-SYS-1 & GAP-SYS-2): Oracle Challenger csys fixes C4P DR1..DR3 tr
       `A2 (${label}): bare "not already cited in rounds 1 to 3" must not appear`,
     );
     assert.ok(
-      !/\brounds\s+1\s+to\s+3\b/i.test(csys),
+      !/\brounds\s+1\s+to\s+3\b/i.test(csys.replace('(rounds 1 to 3 by either side as Defender; your own rounds 1 to 3 as Challenger)', '')),
       `A2 (${label}): zero unqualified "rounds 1 to 3" references may remain in rendered Oracle Challenger csys`,
     );
   }
