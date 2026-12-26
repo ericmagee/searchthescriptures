@@ -6,7 +6,7 @@ import { classRuleOf, classRulesOfCounts, computePhase2ConcedeCounts, validateCo
 import { circularDraft3Enabled } from '../core/circular_draft3.ts';
 import { APPROVER_STATEMENT_FORM, APPROVER_STATEMENT_RULE, OVERRIDE_COUNTS_FORM, OVERRIDE_LINES_OPENING } from '../core/override_approval.ts';
 import { firstFault } from '../core/sheet_mend.ts';
-import { concedesThatStand, formatOverrideOutcome, parseConcedeAnswersArray, type FourLayers, type JudgeConcedeAnswer } from '../core/verdict_ledger.ts';
+import { concedesThatStand, extractCanonicalChecklist, formatOverrideOutcome, parseConcedeAnswersArray, type FourLayers, type JudgeConcedeAnswer } from '../core/verdict_ledger.ts';
 import { checkOverrides, overrideChecksWait, withFacts } from '../orchestrator/override_check.ts';
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import { stagePanelOverrideCheck } from '../orchestrator/stages_panel.ts';
@@ -70,6 +70,7 @@ function byCount(side: Side, over: Partial<Phase2LedgerEntry>[] = []) {
   return { cp, dash, id, R, side };
 }
 type D = ReturnType<typeof byCount>;
+const d1 = (side: Side): string => (side === 'DEFENDER' ? 'D1' : 'C1');
 const item = (d: D, n: number, over: Record<string, unknown> = {}) => ({
   num: n, line: `[${d.R}2] ${LINES[n - 1]}`, ground: NOT_CIRCULAR, shown: [{ row: 'Acts 2:30', words: 'of the fruit of his loins, according to the flesh', link: 'The rows are laid to reach it.' }], layers: LAYERS, ...over,
 });
@@ -419,6 +420,27 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const)
     const key = (seats: Record<string, unknown>) => { const { d, fact, own } = keystone(side); return go(d, answer(d, [fact, own]), seats); };
     assert.deepEqual(await key({ enforcer: seat('spare', 'gpt-6.1-terra'), enforcer2: FINAL }), { by: ['gpt-6.1-terra', FINAL.api_model], stands: false });
     assert.deepEqual(await key({ enforcer: seat('spare', 'openai/gpt-6.1-terra') }), { by: ['gpt-6.1-terra', 'NOT CHECKED'], stands: true });
+  });
+
+for (const side of ['DEFENDER', 'CHALLENGER'] as const)
+  on(`TA-20 ${side}: a line whose block names no verse is asked with the verses of the item's own layers, else with the first [L1] of that link`, async () => {
+    const go = async (layers: FourLayers, withList: boolean): Promise<string[]> => {
+      const d = byCount(side);
+      const bare = `LINK ONE\n${LINES.join('\n\n')}`;
+      d.cp.rounds = { ...d.cp.rounds, [`${d.R}1`]: `DECLARED CHAIN:\n${d1(side)}: Seed of David (Romans 1:3).\n[L1] Romans 1:3 "${ROMANS}"\n[L3] Acts 2:30 "${ACTS}"\n[L4] He had his say.`, [`${d.R}2`]: bare, [`${d.R}3`]: bare.replace('LINK ONE', 'LINK 1: Seed of David (Romans 1:3).') };
+      d.cp.canonical_checklist = withList ? extractCanonicalChecklist(d.cp.rounds) : null;
+      if (withList) assert.ok((side === 'DEFENDER' ? d.cp.canonical_checklist!.defender_links : d.cp.canonical_checklist!.challenger_links).some(l => l.id === d1(side)), 'the list that the engine itself makes');
+      const asked: LlmCallRequest[] = [];
+      const over = { layers, shown: [{ row: `[${d.R}2]`, words: LINES[2], link: 'It says so.' }] };
+      await run(d, [answer(d, [item(d, 3, over), item(d, 4, over)], { layers })], transports(() => finding('SHOWN'), asked));
+      return asked.filter(r => /_ASK/.test(r.stage)).map(r => r.messages.map(m => m.content).join('\n'));
+    };
+    const own = await go(LAYERS, true);
+    assert.ok(own.length > 0);
+    for (const q of own) assert.ok(q.includes(`Acts 2:30: "${ACTS}"`) || q.includes(ACTS), q.slice(-1500));
+    const none: FourLayers = { ...LAYERS, l1: 'the oath to David', l3: 'the seed of David' };
+    for (const q of await go(none, true)) { assert.ok(q.includes(ROMANS), 'the first [L1] of the link'); assert.ok(!q.includes(ACTS), 'and no more than that one'); }
+    assert.ok((await go(none, false)).every(q => !q.includes(ROMANS)), 'without a list of links nothing is laid, and nothing breaks');
   });
 
 test('TA-13: with the switch off nothing of it is served', () => {

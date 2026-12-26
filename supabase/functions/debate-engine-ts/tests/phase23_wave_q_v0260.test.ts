@@ -30,8 +30,8 @@
  *   - `WQ-7` (`BUG-TS14-7`): `extractSynthesisGiveGroundClaims` centers the excerpt around the matched quote
  *             instead of `c.slice(0, 260)` so Run 14 `challenger_r3.txt L73` (`Y2.1`) and 1,200-char lines
  *             never amputate `"while the house of David is given to Joseph"`.
- *   - `WQ-8` (`BUG-TS14-8`): `stagePrePanelCloseChal` unconditionally rejects intra-round `[CR4]`-vs-`[CR4]`
- *             and `[DR4]`-vs-`[DR4]` pairs even with distinct quotes (`78228`/`78229`), while keeping genuine
+ *   - `WQ-8` (`BUG-TS14-8`): `stagePrePanelCloseChal` rejects an intra-round `[CR4]`-vs-`[CR4]` or `[DR4]`-vs-`[DR4]`
+ *             pair of one sentence or in turned order (ASK 234; phase231), while keeping genuine
  *             cross-round `[CR1]`-vs-`[CR4]` contradictions confirmed.
  *   - `WQ-9` (`BUG-TS14-9` + `WALL-15175 2b`): `extractExplicitVersesForStrongTag` + `stageGrounding` catch BOTH
  *             `H2029 (Ruth 4:13)` (`CR1 L333` & `CR4 L475`) AND `H5959 (Genesis 24:16)` (`CR3 L403`) even when
@@ -765,10 +765,10 @@ test('WQ-7 (BUG-TS14-7): extractSynthesisGiveGroundClaims centers excerpt around
 });
 
 // ============================================================================
-// WQ-8 (BUG-TS14-8): E-CLOSECON Intra-Round [CR4]-vs-[CR4] Unconditional Rejection
+// WQ-8 (BUG-TS14-8): E-CLOSECON Intra-Round [CR4]-vs-[CR4]: refused where one holds the other or the order is turned (ASK 234, phase231)
 // ============================================================================
 
-test('WQ-8 (BUG-TS14-8): stagePrePanelCloseChal unconditionally rejects intra-round [CR4]-vs-[CR4] pairs even with distinct quotes while preserving genuine cross-round contradictions', async () => {
+test('WQ-8 (BUG-TS14-8): stagePrePanelCloseChal rejects an intra-round pair that is one sentence, or whose earlier sentence stands later, while preserving genuine cross-round contradictions', async () => {
   const cp = createInitialCheckpoint({
     run_token: 'ODV1-wq8-test',
     topic: 'Test topic',
@@ -805,13 +805,13 @@ test('WQ-8 (BUG-TS14-8): stagePrePanelCloseChal unconditionally rejects intra-ro
   } as typeof cp.seats;
 
   const defReply = [
-    // Intra-round [CR4] vs [CR4] with DIFFERENT quotes (Run 14 rows 78228/78229) -> MUST BE REJECTED!
-    'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 3 -- CONFIRMED -- EARLIER [CR4] "The Matthew 1:16 block uses the seed and espousal rows for Joseph paternity." -- CLOSING [CR4] "The further exclusion of Joseph is supplied by the seed and espousal rows, not by this sentence." -- Intra-round wording clash.',
+    // Intra-round [CR4] vs [CR4] in turned order: the sentence named as the earlier one stands later -> MUST BE REJECTED!
+    'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 3 -- CONFIRMED -- EARLIER [CR4] "The further exclusion of Joseph is supplied by the seed and espousal rows, not by this sentence." -- CLOSING [CR4] "The Matthew 1:16 block uses the seed and espousal rows for Joseph paternity." -- Intra-round wording clash.',
     // Genuine cross-round [CR1] vs [CR4] with substantive four-layer proof -> MUST STAY CONFIRMED!
     'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 4 -- CONFIRMED -- EARLIER [CR1] "Joseph begat the child during the espousal before the taking." -- CLOSING [CR4] "Joseph did not beget the child at all in this closing rewrite." -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] CR1 rested "seed of David" and "fruit of his loins" on Joseph, which CR4 reversed.',
   ].join('\n');
   const chalReply =
-    'CLOSE-CONTRADICTION: NEW -- CHALLENGER -- LINK 1 -- CONFIRMED -- EARLIER [DR4] "Challenger close first sentence." -- CLOSING [DR4] "Challenger close second sentence." -- Intra-round challenger pair.';
+    'CLOSE-CONTRADICTION: NEW -- CHALLENGER -- LINK 1 -- CONFIRMED -- EARLIER [DR4] "Challenger close first sentence." -- CLOSING [DR4] "Challenger close first sentence." -- Intra-round challenger pair.';
 
   const mockTransports: OrchestratorTransports = {
     llm: {
@@ -843,13 +843,13 @@ test('WQ-8 (BUG-TS14-8): stagePrePanelCloseChal unconditionally rejects intra-ro
   const intraChalLogs = cecLogs.filter(e => e.item === 'CHALLENGER NEW LINK 1');
   assert.equal(intraDefLogs.length, 2, 'both copies logged for intra-round DEFENDER CR4-vs-CR4');
   assert.ok(
-    intraDefLogs.every(e => e.cure_status === 'NOT A CONTRADICTION' && String(e.cure_reason).includes('intra-round CR4 vs CR4')),
-    `intra-round CR4 vs CR4 must be rejected with Check B note, got: ${JSON.stringify(intraDefLogs)}`,
+    intraDefLogs.every(e => e.cure_status === 'NOT A CONTRADICTION' && String(e.cure_reason).includes('Check B: both quotations are in CR4')),
+    `a turned pair of CR4 must be rejected with Check B note, got: ${JSON.stringify(intraDefLogs)}`,
   );
   assert.equal(intraChalLogs.length, 2, 'both copies logged for intra-round CHALLENGER DR4-vs-DR4');
   assert.ok(
-    intraChalLogs.every(e => e.cure_status === 'NOT A CONTRADICTION' && String(e.cure_reason).includes('intra-round DR4 vs DR4')),
-    `intra-round DR4 vs DR4 must be rejected with Check B note, got: ${JSON.stringify(intraChalLogs)}`,
+    intraChalLogs.every(e => e.cure_status === 'NOT A CONTRADICTION' && String(e.cure_reason).includes('Check B: both quotations are in DR4')),
+    `one sentence of DR4 named twice must be rejected with Check B note, got: ${JSON.stringify(intraChalLogs)}`,
   );
 });
 

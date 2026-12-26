@@ -42,6 +42,7 @@ import {
 } from '../core/override_ground_checker.ts';
 import type { Asked, OverrideCheckCalls, OverrideQuestion } from '../core/override_ground_checker.ts';
 import { extractAllCanonicalKjvRefs } from '../core/panel_pipeline.ts';
+import { blocksOfLink, underTags } from '../core/side_blocks.ts';
 import { hasFourValidLayers } from '../core/verdict_ledger.ts';
 import type { EnteredConcededLinkRef, JudgeConcedeAnswer, OverrideGroundCheckRecord, OverrideLineItem } from '../core/verdict_ledger.ts';
 import type { OverrideCheckParams } from './override_check.ts';
@@ -206,7 +207,15 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
       return item ? [{ ca, e, line, item, blocks: line.places.map(q => `[${q.round}] ${extractEnclosingBlock(String(rounds[q.round] || ''), q.quote) || q.quote}`) }] : [];
     });
   });
-  const refs = [...new Map(todo.flatMap(t => refsIn([...(t.item.shown || []).map(s => s.row), t.line.row || '', ...t.blocks].join('\n'))).map(r => [refOf(r), r])).values()];
+  // The verses of the item's own layers are laid too, so that the approver has layers to give; without any verse, the first [L1] of that link (Wall 19744 A 1).
+  const versesIn = (t: (typeof todo)[number]): string => [...(t.item.shown || []).map(s => s.row), ...t.blocks, ...(['l1', 'l2', 'l3'] as const).map(k => String(t.item.layers?.[k] || ''))].join('\n');
+  const firstL1 = (t: (typeof todo)[number]): string => {
+    const list = p.cp.canonical_checklist;
+    const link = (t.e.ec.side === 'DEFENDER' ? list?.defender_links : list?.challenger_links)?.find(l => idOf(l.id) === idOf(t.ca.id));
+    const l1 = link ? blocksOfLink(rounds, link).flatMap(b => underTags(b.text)).filter(x => x.tag === 'L1') : [];
+    return l1.map(x => x.content).find(x => refsIn(x).length > 0) || '';
+  };
+  const refs = [...new Map(todo.flatMap(t => [...refsIn([versesIn(t), t.line.row || ''].join('\n')), ...refsIn(firstL1(t)).slice(0, 1)]).map(r => [refOf(r), r])).values()];
   let laid: VerseRow[] = [];
   let unread = '';
   try {
@@ -285,7 +294,9 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
         const o = { ...head, enteredLine, facts: t.line.facts, ground, shown, ...versesOfOverride([t.line.row || ''], ground, shown) };
         return factQuestion(o, await readOverrideRows(o.verses, db));
       }
-      const named = [...new Set(refsIn([...(t.item.shown || []).map(s => s.row), ...t.blocks].join('\n')).map(refOf))].filter(r => kjvTextByRef[r]);
+      const readOf = (s: string): string[] => [...new Set(refsIn(s).map(refOf))].filter(r => kjvTextByRef[r]);
+      const own1 = readOf(versesIn(t));
+      const named = own1.length > 0 ? own1 : readOf(firstL1(t)).slice(0, 1);
       const own = Object.keys(rounds).filter(k => k.startsWith(side === 'DEFENDER' ? 'CR' : 'DR') && rounds[k]).sort();
       const shownAfter = t.line.shown_after || 0;
       const answered = t.line.kind === 'COUNT' ? laterAnswerTo(t.line, own.filter(k => ROUND_OF(k) > shownAfter).map(k => [k, String(rounds[k])])) : '';
