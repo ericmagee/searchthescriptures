@@ -111,6 +111,9 @@ export interface CallCostsCollectResult {
   };
 }
 
+/** Stands before the provider's error in the row of a failed call that sent no usage. */
+export const CHARGE_NOT_KNOWN = 'CHARGE NOT KNOWN';
+
 const num = (v: unknown): number => Number(v) || 0;
 
 function earlyAltKey(r: RawProviderCallEntry | null | undefined): string | null {

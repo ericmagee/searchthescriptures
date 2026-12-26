@@ -515,6 +515,8 @@ export interface CallCostEntry {
   finish_reason?: string | null;
   /** Wave AN (`BUG-R34-5`): timeout/provider-error message persisted in `call_costs` (`s30` transparency). */
   error?: string | null;
+  /** A row written after the step for a try that had none. It is money only: no seat counts as used by it. */
+  failed_try?: true;
 }
 
 export interface EnforcerLogEntry {
@@ -809,6 +811,16 @@ export interface LlmCallRequest {
   cache_key?: string | null;
   conv_id?: string | null;
   extra_body?: Record<string, unknown>;
+  /** Told of each try that failed, so that it gets its cost row (orchestrator/failed_tries.ts). It is never sent. */
+  onFailedTry?: (t: FailedTry) => void;
+}
+
+/** One failed try of a model call; `json` holds what the provider sent with it, with its usage where it sent any. */
+export interface FailedTry {
+  error: string;
+  elapsed_ms: number;
+  json?: Record<string, unknown>;
+  retried?: boolean;
 }
 
 export interface LlmCallResponse {
