@@ -80,6 +80,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'JUDGE_GOES_ON_WITH_PARTS_ENABLED',
   // The grants of Rounds 2 and 3 run beside the first dashboard readings of the same round.
   'GRANTS_BESIDE_READINGS_ENABLED',
+  // A note that names the judge of an audit stays in the record and leaves the pages the models read.
+  'AUDIT_NOTES_OFF_PAGES_ENABLED',
 ];
 
 /**
