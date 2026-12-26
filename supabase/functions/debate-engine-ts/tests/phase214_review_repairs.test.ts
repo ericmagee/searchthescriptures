@@ -74,6 +74,14 @@ for (const [side, p, q, link] of [['DEFENDER', 'CR', 'DR', 'D1'], ['CHALLENGER',
       assert.deepEqual(steps(n, 'Luke 1:34'), ['6']);
     }
     assert.deepEqual([steps(3, 'Mark 1:1'), steps(3, 'Mark 1:2')], [['1'], ['2']]);
+    // A MEANS line that quotes the press is a head too, and a rule line ends no answer (Wall 19443 A 1, A 2).
+    const press = 'This conception is told of a virgin with child';
+    for (const rule of ['', '---', '***'])
+      for (const head of [`MEANS [${q}2]: "${press}"`, `**MEANS: "${press}"**`, '### ANSWER: Matthew 1:23']) {
+        const own = [head, set('Matthew 1:23', 1), rule, set('Isaiah 7:14', 2), rule, set('Isaiah 8:3', 3), '## Next', set('Mark 1:3', 7)].join('\n');
+        const got = answerBlocks({ ...rounds, [`${p}3`]: own }, side, 'Matthew 1:23', press).map(b => [...b.text.matchAll(/Step (\d)/g)].map(m => m[1]).join(''));
+        assert.deepEqual(got, ['123'], `${head} ${rule}`);
+      }
   }));
 
   test(`RR-9 ${side}: a short part of a quote does not make it withdrawn, and the last word of a side decides`, () => on(() => {
@@ -86,6 +94,11 @@ for (const [side, p, q, link] of [['DEFENDER', 'CR', 'DR', 'D1'], ['CHALLENGER',
     const gone = { ...said, [`${p}2`]: 'I withdraw "The child is of David and his line comes down by the promise".' };
     assert.deepEqual(faults({ ...gone, [`${p}3`]: said[`${p}1`] }), [], 'laid again');
     assert.equal(faults({ ...gone, [`${p}3`]: said[`${p}1`], [`${p}4`]: gone[`${p}2`] }).length, 1, 'and withdrawn again');
+    // A withdrawal that is said again lays nothing (Wall 19443 A 3).
+    const x = '"The child is of David and his line comes down by the promise, a son of David."';
+    for (const again of [`I withdrew ${x} in Round 2.`, `Withdrawn in [${p}2]: ${x}`, `WITHDRAWN\n\n- ${x}`, `What I withdraw:\n\n- "Another."\n\n- ${x}`, `## Withdrawn\n\nThe words were these.\n\n${x}`, `${x} stays withdrawn.`, `I have withdrawn ${x}.`, `I no longer hold ${x}.`, `I gave up ${x}.`])
+      assert.equal(faults({ ...gone, [`${p}3`]: again }).length, 1, again);
+    assert.deepEqual(faults({ ...gone, [`${p}3`]: `I withdrew "Another." in Round 2.\n\n## What stands\n\n${x}` }), [], 'laid again beside another withdrawal');
   }));
 
   const run = async (answers: object[]) => {

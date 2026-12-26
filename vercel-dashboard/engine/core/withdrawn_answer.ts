@@ -67,13 +67,24 @@ export function wordsWithdrawn(paragraph: string, next = ''): string[] {
   return out.filter(q => plain(q).split(' ').length >= 5);
 }
 
-const BLOCK_START = /\n(?=\s*(?:#{1,6}\s|[*_]*ANSWER\s*:|[-*\s_]*\[L1\]))/i;
+const BLOCK_START = /\n(?=\s*(?:#{1,6}\s|[*_]*ANSWER\s*:|[-*_\u2022\s]*MEANS\b|[-*\s_]*\[L1\]))/i;
 
-/** The blocks of a round: every set of layers under a head that names a verse stands in the block of that head (Wall 19438 C 2). */
+const FIRST_LAYER = /^[-*\s_]*\[L1\]/i;
+/** A rule line, or nothing: it ends no answer. */
+export const isRuleLine = (piece: string): boolean => /^[-*_\s]*$/.test(piece);
+/** Whether further sets of layers belong to this block: its head names a verse, or is a MEANS line that quotes the press (Walls 19438 C, 19443 A). */
+export function headBindsSets(block: string): boolean {
+  const lines = block.trim().split('\n');
+  const first = lines.findIndex(l => FIRST_LAYER.test(l));
+  return lines.slice(0, first < 0 ? undefined : first).some(l =>
+    (/^\s*#{1,6}\s|^\W*ANSWER\s*:|^\W*(?:\d+[.)]\s*)?Answers?\s+to\s/i.test(l) && refsOf(l).length > 0) || /^[-*_\u2022\s]*MEANS\b[^"\u201C]*["\u201C]/i.test(l));
+}
+export const opensSet = (piece: string): boolean => FIRST_LAYER.test(piece);
+
+/** The blocks of a round: every set of layers under such a head stands in the block of that head. */
 const blocksOf = (text: string): string[] =>
-  text.split(BLOCK_START).filter(x => x.trim()).reduce<string[]>((out, piece) => {
-    const head = out.length > 0 ? out[out.length - 1].trim().split('\n')[0] : '';
-    if (/^[-*\s_]*\[L1\]/i.test(piece) && /^(?:#|[*_]*ANSWER\s*:)/i.test(head) && refsOf(head).length > 0) out[out.length - 1] += `\n${piece}`;
+  text.split(BLOCK_START).filter(x => !isRuleLine(x)).reduce<string[]>((out, piece) => {
+    if (opensSet(piece) && out.length > 0 && headBindsSets(out[out.length - 1])) out[out.length - 1] += `\n${piece}`;
     else out.push(piece);
     return out;
   }, []);

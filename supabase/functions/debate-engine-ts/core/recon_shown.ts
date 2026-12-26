@@ -6,7 +6,7 @@
 import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
 import { extractMeansHeaderQuote } from './panel_artifacts.ts';
 import type { CanonicalChecklist, LedgerSide } from './verdict_ledger.ts';
-import { wordsWithdrawn } from './withdrawn_answer.ts';
+import { headBindsSets, isRuleLine, opensSet, wordsWithdrawn } from './withdrawn_answer.ts';
 
 type Rounds = Record<string, string | null | undefined>;
 
@@ -57,26 +57,21 @@ const BLOCK_START = /\n(?=\s*(?:#{1,6}\s|[*_\-\u2022]*\s*ANSWER\s*:|[*_\-\u2022]
 const HEAD_ONLY = /^\s*(?:#|\**ANSWER|\**LINK|[-*\s_]*MEANS)/i;
 const ANSWER_HEAD = /^\s*#{1,6}\s|^\W*ANSWER\s*:|^\W*(?:\d+[.)]\s*)?Answers?\s+to\s/i;
 
-const L1_FIRST = /^[-*\s_]*\[L1\]/i;
-
-/** The blocks of a round, each head kept with the body below it: every set of layers under one answer's head stands in its block. */
+/** The blocks of a round, each head kept with the body below it: every set of layers under the head of an answer stands in its block. */
 function blocksOfRound(text: string): string[] {
   const out: string[] = [];
   let head = '';
-  let underAnswer = false;
-  for (const piece of text.split(BLOCK_START).filter(x => x.trim())) {
+  for (const piece of text.split(BLOCK_START).filter(x => !isRuleLine(x))) {
     const headOnly = !/\[L1\]/i.test(piece) && HEAD_ONLY.test(piece) && piece.trim().split('\n').filter(x => x.trim()).length <= 1;
     if (headOnly) {
       head += `${head ? '\n' : ''}${piece}`;
       continue;
     }
-    if (!head && underAnswer && L1_FIRST.test(piece)) {
+    if (!head && out.length > 0 && opensSet(piece) && headBindsSets(out[out.length - 1])) {
       out[out.length - 1] += `\n${piece.trimEnd()}`;
       continue;
     }
-    const block = (head ? `${head}\n${piece}` : piece).trim();
-    out.push(block);
-    underAnswer = block.split('\n').filter(l => ANSWER_HEAD.test(l)).some(l => refsOf(l).length > 0);
+    out.push((head ? `${head}\n${piece}` : piece).trim());
     head = '';
   }
   if (head) out.push(head.trim());
@@ -129,6 +124,20 @@ export function linkBlocks(rounds: Rounds, checklist: CanonicalChecklist, id: st
 const roundsOf = (side: LedgerSide, rounds: Rounds): Array<{ round: string; text: string }> =>
   [1, 2, 3, 4].map(n => ({ round: `${prefix(side)}${n}`, text: String(rounds[`${prefix(side)}${n}`] || '') }));
 
+const TAKES_BACK = /\b(?:withdraw|withdrew|withdrawn|withdrawal|withdraws|no longer|g[ai]ve[ns]? up)\b/i;
+/** The paragraphs of a round, each read with its head and the lead of its list, that speak of no withdrawal. */
+function withoutWithdrawals(paragraphs: string[]): string {
+  let head = '';
+  let lead = '';
+  return paragraphs.filter(x => {
+    if (/^\s*#{1,6}\s/.test(x)) head = x.trim().split('\n')[0];
+    const inList = /^\s*(?:[-*\u2022]\s|\d+[.)]\s)/.test(x);
+    const taken = TAKES_BACK.test(`${head}\n${lead}\n${x}`);
+    if (!inList) lead = /:\W*$/.test(x) || /^\W*[A-Z][A-Z\s]+\W*$/.test(x) ? x : '';
+    return !taken;
+  }).join('\n\n');
+}
+
 /** The round in which that side took back quoted words that it had laid in an earlier round (Wall 19387 D 1). */
 function takenBackIn(quote: string, side: LedgerSide, rounds: Rounds): string | null {
   const inner = [...quote.matchAll(/["\u201C]([^"\u201C\u201D]+)["\u201D]/g)].map(m => m[1]);
@@ -138,13 +147,13 @@ function takenBackIn(quote: string, side: LedgerSide, rounds: Rounds): string | 
   if (laid < 0) return null;
   const long = (s: string): boolean => s.split(' ').length >= 4;
   let back: string | null = null;
-  // The last word of that side decides: words withdrawn and laid again later stand.
+  // The last word of that side decides: words laid again later stand; a withdrawal said again lays nothing (Wall 19443 A 3).
   for (const r of all.slice(laid + 1)) {
     const paragraphs = r.text.split(/\n\s*\n/);
     const gone = paragraphs.flatMap((x, i) => wordsWithdrawn(x, paragraphs[i + 1]).map(plain));
     const hit = (q: string): boolean => gone.some(w => ` ${w} `.includes(` ${q} `) || (long(w) && ` ${q} `.includes(` ${w} `)));
     if (parts.every(hit) || parts.some(q => long(q) && hit(q))) back = r.round;
-    else if (back && stands(quote, [r.text])) back = null;
+    else if (back && stands(quote, [withoutWithdrawals(paragraphs)])) back = null;
   }
   return back;
 }
