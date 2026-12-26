@@ -5247,7 +5247,7 @@ export function extractWholeLedgerReconFallback(
           ...(c.both_agree ? { both_agree: c.both_agree } : {}),
           ...(c.rows_answered ? { rows_answered: c.rows_answered } : {}),
           layers: c.layers,
-          reason: c.why_not_fit || c.reason,
+          reason: statementText(c.reason) ?? whyOfBreak(c.grade, c.why_not_fit),
         });
       }
     }
