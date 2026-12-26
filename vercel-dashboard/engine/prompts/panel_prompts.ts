@@ -34,6 +34,7 @@ import {
   L4_MAX_CHARS_RULE,
 } from '../core/cure.ts';
 import { OVERRIDE_COUNTS_FORM, OVERRIDE_LINES_RULE } from '../core/override_approval.ts';
+import { overrideRuleNow } from '../core/concede_repairs.ts';
 import { OVERRIDE_V2_DRAFT2_RULE, OVERRIDE_V2_REPLY_FORM_FIELDS } from '../core/override_ground_checker.ts';
 import { overrideKeystoneFactEnabled, overrideTwoApproversEnabled } from '../core/panel_pipeline.ts';
 import { faultWordsDraft3, gradeWordsDraft3, reconWordsDraft3 } from '../core/circular_draft3.ts';
@@ -1773,9 +1774,9 @@ export const KEYSTONE_OVERRIDE_WORDS = [
 
 export function buildPhase2B3RuleText(role: 'judge' | 'central_enforcer' | 'final_oversight'): string {
   const keystoneWords = overrideTwoApproversEnabled()
-    ? OVERRIDE_LINES_RULE
+    ? overrideRuleNow(OVERRIDE_LINES_RULE)
     : overrideKeystoneFactEnabled()
-    ? KEYSTONE_OVERRIDE_WORDS
+    ? overrideRuleNow(KEYSTONE_OVERRIDE_WORDS)
     : judgesWeighFirstOverrideEnabled()
       ? OVERRIDE_KEYSTONE_DRAFT2_RULE
       : PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE;
@@ -1823,7 +1824,7 @@ export function formatPhase2ConcedeDefectLine(
     : B3_ENTRY_PART;
   // An answer that is missing goes back with the rule of the OVERRIDE (draft 4 of its words, section 2).
   if (d.code === 'MISSING_CONCEDE_ANSWER' && overrideKeystoneFactEnabled()) {
-    return `LINK ${d.link_id}: ${effectiveB3Entry}\n${overrideTwoApproversEnabled() ? [OVERRIDE_LINES_RULE, d.class_rules].filter(Boolean).join('\n') : KEYSTONE_OVERRIDE_WORDS}`;
+    return `LINK ${d.link_id}: ${effectiveB3Entry}\n${overrideTwoApproversEnabled() ? [overrideRuleNow(OVERRIDE_LINES_RULE), d.class_rules].filter(Boolean).join('\n') : overrideRuleNow(KEYSTONE_OVERRIDE_WORDS)}`;
   }
   const clause =
     d.code === 'MISSING_CONCEDE_ANSWER'

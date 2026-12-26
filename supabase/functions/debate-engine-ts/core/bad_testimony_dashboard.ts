@@ -26,6 +26,7 @@ import { concededByBoth, enteredConcedeStands, latestWithdrawalOf, withdrawalLin
 import type { CircularChecks } from './circular_checks.ts';
 import { declaredLinksBlock, linkOf, linkOfTwo, linkSaid, withLinkField } from './reader_link.ts';
 import { bindsNoGrade } from './circular_ground.ts';
+import { agreeWithNoLine, concedeRepairsEnabled } from './concede_repairs.ts';
 import {
   answerWordsDraft3,
   CIRCULAR_D3_P2_CHECK_D,
@@ -10473,7 +10474,8 @@ export interface ConcedeAnswerDefect {
     | 'OVERRIDE_CONFLICTS_WITH_ACK_YES'
     | 'OVERRIDE_QUOTES_NONE_OF_THREE'
     | 'OVERRIDE_GROUND_NOT_SHOWN'
-    | 'AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2';
+    | 'AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2'
+    | 'AGREE_WITH_ACK_NO';
   reason: string;
   /** The whole line that goes to the seat, where it is not made from the code. */
   send_line?: string;
@@ -10551,6 +10553,8 @@ export function validateConcedeAnswersVsAcknowledgment(
   phase2Ledger: Phase2LedgerEntry[] | null | undefined,
   state?: BadTestimonyDashboardState | null,
   role: 'judge' | 'central_enforcer' | 'final_oversight' = 'judge',
+  /** The first reply of a judge: a NO beside an AGREE goes back, once (Wall 19363 A 3). */
+  firstReply = false,
 ): { valid: boolean; defects: ConcedeAnswerDefect[] } {
   const defects: ConcedeAnswerDefect[] = [];
   const ansById = new Map<string, JudgeConcedeAnswer>();
@@ -10725,6 +10729,14 @@ export function validateConcedeAnswersVsAcknowledgment(
           code: 'AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2',
           reason: `AGREE on LINK ${idUp} conflicts with THE ACKNOWLEDGMENT: your NO entries bring ${ec.side}'s count to ${remainingCount} (two or fewer).`,
         });
+      }
+    } else if (ans.answer === 'AGREE' && firstReply && concedeRepairsEnabled() && (ec.source === 'KEYSTONE_SELF_CONCEDE' || concededByBoth(ec))) {
+      // The side's own words concede the keystone. Without the lines that have NO, nothing of the entry would be left.
+      const own = (ec.page_line_nums && ec.page_line_nums.length > 0 ? ec.page_line_nums : ec.line_nums) || [];
+      const counted = concededByBoth(ec) ? sideEntries : [];
+      const left = counted.reduce((n, se) => n + (resolveAckForEntry(se.num, se.quote)?.against === 'NO' ? 0 : se.count), 0);
+      if (own.length > 0 && own.every(n => ackByNum.get(n)?.against === 'NO') && left <= 2) {
+        defects.push({ link_id: idUp, code: 'AGREE_WITH_ACK_NO', reason: `AGREE on LINK ${idUp} beside NO in THE ACKNOWLEDGMENT on line(s) [${own.join(', ')}].`, send_line: agreeWithNoLine(idUp, own) });
       }
     }
   }

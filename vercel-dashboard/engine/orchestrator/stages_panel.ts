@@ -1,4 +1,5 @@
 import { answerCheckConditionEnabled, checkConditionLines, checkStatementIs, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from '../core/answer_check_condition.ts';
+import { concedeRepairsEnabled } from '../core/concede_repairs.ts';
 import { decisionStatementsEnabled, namesBothSides, RESULT_STATEMENT_FORM, resultStatementOf, statementOf, statementText, withStatementOf } from '../core/decision_statements.ts';
 import { mendedLine, readWholeSheet, unreadableSheetReason } from '../core/sheet_mend.ts';
 import {
@@ -2078,6 +2079,7 @@ export async function parseAndValidateWaveBjPass1(
       cp.bad_testimony_dashboard?.phase2_ledger,
       cp.bad_testimony_dashboard,
       'judge',
+      true,
     );
     const overrides = await checkOverrides({
       cp,
@@ -2804,7 +2806,9 @@ export async function runWaveBjStep2RetryInFreshStep(
             stepDeadlineMs,
           });
           if (overrides.answers.length > 0) ledger.concede_answers = overrides.answers;
-          for (const cd of [...concedeVal.defects, ...overrides.defects]) {
+          // An AGREE kept after the one return is a full answer: the vote is the judge's (Wall 19361 B 3, 19363 A 3).
+          const kept = concedeRepairsEnabled() ? concedeVal.defects.filter(d => d.code !== 'AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2') : concedeVal.defects;
+          for (const cd of [...kept, ...overrides.defects]) {
             defects.push({
               item_id: cd.link_id,
               code: cd.code === 'OVERRIDE_GROUND_NOT_SHOWN' ? cd.code : 'MISSING_FOUR_PARTS',

@@ -44,6 +44,7 @@ import { extractAllCanonicalKjvRefs } from '../core/panel_pipeline.ts';
 import { hasFourValidLayers } from '../core/verdict_ledger.ts';
 import type { EnteredConcededLinkRef, JudgeConcedeAnswer, OverrideGroundCheckRecord, OverrideLineItem } from '../core/verdict_ledger.ts';
 import type { OverrideCheckParams } from './override_check.ts';
+import { overrideRuleNow } from '../core/concede_repairs.ts';
 import { resolveEnforcerFailoverChain } from './stages_panel.ts';
 import { toCallCostEntry, toFailedCallCostEntry } from './transports.ts';
 import type { VerseRow } from './types.ts';
@@ -329,7 +330,7 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
   for (const ca of out) {
     if (!handled.has(idOf(ca.id)) || ca.override_ground_status !== OVERRIDE_GROUND_NOT_SHOWN_LABEL) continue;
     const id = idOf(ca.id);
-    const again = `Give your answer again, AGREE or OVERRIDE, by this rule: ${OVERRIDE_LINES_RULE}\n${closingSentences(p.role)}`;
+    const again = `Give your answer again, AGREE or OVERRIDE, by this rule: ${overrideRuleNow(OVERRIDE_LINES_RULE)}\n${closingSentences(p.role)}`;
     if (ca.override_ground_note) {
       defects.push({ link_id: id, code: 'OVERRIDE_GROUND_NOT_SHOWN', reason: ca.override_ground_note, send_line: `LINK ${id}: your OVERRIDE is not complete. ${ca.override_ground_note} ${again}` });
       continue;

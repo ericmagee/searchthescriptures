@@ -6,6 +6,7 @@
  */
 import { formatWordFormLine } from './morph_decoder.ts';
 import { e4lCanonDbBook, extractAllCanonicalKjvRefs, normalizeCanonicalKjvRef } from './panel_pipeline.ts';
+import { overrideRuleNow } from './concede_repairs.ts';
 import { coerceLinksToObject, isSubstantiveLinkValue } from './readers_layers_rule.ts';
 import { extractStatementRecordVerseRefs, findVerseTextForRef, normalizeKjvWordsForSubstring, overrideFactMatchesEntryFacts } from './verdict_ledger.ts';
 import type { FourLayers, JudgeConcedeAnswer, OverrideGroundCheckRecord, OverrideShownEntry } from './verdict_ledger.ts';
@@ -362,7 +363,7 @@ export function formatOverrideGroundNotShownSendBackLine(params: {
 }
 
 export function formatOverrideFormDefectSendBackLine(params: { linkId: string; reasons: string[]; role: OverrideRole }): string {
-  return `LINK ${params.linkId}: your OVERRIDE is not complete. ${params.reasons.join(' ')} Give your answer again, AGREE or OVERRIDE, by this rule: ${OVERRIDE_V2_DRAFT2_RULE} ${closingSentences(params.role)}`;
+  return `LINK ${params.linkId}: your OVERRIDE is not complete. ${params.reasons.join(' ')} Give your answer again, AGREE or OVERRIDE, by this rule: ${overrideRuleNow(OVERRIDE_V2_DRAFT2_RULE)} ${closingSentences(params.role)}`;
 }
 
 // ---------------------------------------------------------------------------
