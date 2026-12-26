@@ -14,11 +14,12 @@ import { openGradesWithoutTheirParts } from './open_grade_parts.ts';
 import { judgesNewSignedWordsEnabled, unprovenCannotWin } from './signed_words.ts';
 import { breakRuleSignedWordsEnabled, NO_OTHER_LINK_NAMED, openCollisionsWithoutOtherLink } from './break_rule.ts';
 import { decisionsGroundedOnSilence, silenceNotAGroundEnabled } from './silence_ground.ts';
+import { linkIdNow } from './concede_repairs.ts';
 import { circularGroundQuoted, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from './circular_ground.ts';
 import { JUDGE_L4_MAX_CHARS } from './cure.ts';
 import { givenTwice, givenTwiceLine, parseGivenOnce } from './given_once.ts';
 import { markQuotesNotFound, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from './answer_check_condition.ts';
-import { decisionStatementsEnabled, resultStatementOf, statementText, withStatementOf } from './decision_statements.ts';
+import { decisionStatementsEnabled, resultStatementOf, statementOf, statementText, withStatementOf } from './decision_statements.ts';
 import { buildPressedWitnessLedger, extractMeansHeaderQuote } from './panel_artifacts.ts';
 import {
   e4lCanonDbBook,
@@ -283,6 +284,10 @@ export interface OverrideGroundCheckRecord {
   /** The approver's own argument for its vote. */
   statement?: string;
   reason?: string;
+  /** Record only, read by no model: each reply that was not taken, whole, with what it lacked, and who gave it. */
+  replies_not_taken?: Array<{ checker_seat: string; checker_model: string; why: string; text: string; vote?: 'SHOWN' | 'NOT SHOWN'; lacks?: string[] }>;
+  /** Transcript only: each vote of a model of this place that did not count, because its form was never whole. */
+  votes_not_taken?: string[];
 }
 
 /** One entered line that an OVERRIDE lifts, with its own ground and its own four layers. */
@@ -359,7 +364,8 @@ export function formatOverrideOutcome(ca: JudgeConcedeAnswer): string {
   const quoted = (v: string): string => `"${v.trim().replace(/^["\u201C]+|["\u201D]+$/g, '')}"`;
   const said = (c: OverrideGroundCheckRecord): string =>
     `${c.checker_name || c.checker_seat}: ${c.answer === 'SHOWN' ? 'APPROVED' : c.answer === 'NOT SHOWN' ? 'REFUSED' : 'NO ANSWER'}` +
-    `${c.layers ? `, [L1] ${c.layers.l1} [L2] ${c.layers.l2} [L3] ${c.layers.l3} [L4] ${c.layers.l4}${c.statement ? ` STATEMENT: ${c.statement}` : ''}` : c.reason ? `, ${c.reason}` : ''}`;
+    `${c.layers ? `, [L1] ${c.layers.l1} [L2] ${c.layers.l2} [L3] ${c.layers.l3} [L4] ${c.layers.l4}${c.statement ? ` STATEMENT: ${c.statement}` : ''}` : c.reason ? `, ${c.reason}` : ''}` +
+    (c.votes_not_taken || []).map(v => `, ${v}`).join('');
   return [
     `${ca.override_ground_status}${overrideStands(ca) ? '' : ': THE CONCEDE STANDS'}`,
     ca.override_ground_note,
@@ -1412,8 +1418,9 @@ export function parseJudgeLedgerJson(
     .filter(x => x && typeof x === 'object')
     .map((rawItem, idx) => {
       const it = rawItem as Record<string, unknown>;
-      const side = listedAs(allListed, it.id)?.side ?? normSide(it.side);
-      const id = String(it.id || `${side === 'DEFENDER' ? 'D' : 'C'}${idx + 1}`).trim().toUpperCase();
+      const given = linkIdNow(it, String(it.id || '').trim());
+      const side = listedAs(allListed, given)?.side ?? normSide(it.side);
+      const id = (given || `${side === 'DEFENDER' ? 'D' : 'C'}${idx + 1}`).toUpperCase();
       const isKs =
         side === 'DEFENDER'
           ? defKeystoneIds.size > 0
@@ -1733,7 +1740,7 @@ export function parseConcedeAnswersArray(
   for (const rawItem of rawArr) {
     if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) continue;
     const it = rawItem as Record<string, unknown>;
-    const id = String(it.id || it.link_id || '').trim().replace(/^LINK\s+/i, '').trim().toUpperCase();
+    const id = linkIdNow(it, String(it.id || it.link_id || '').trim().replace(/^LINK\s+/i, '').trim().toUpperCase());
     const ansRaw = String(it.answer || '').trim().toUpperCase();
     if (ansRaw !== 'AGREE' && ansRaw !== 'OVERRIDE') {
       if (parseDefects) {
@@ -4953,6 +4960,25 @@ export function withResultStatementAfter(before: VerdictLedger, after: VerdictLe
   return after.result_statement ? { ...rest, result_statement_older: true } : after;
 }
 
+/**
+ * Whether the sheet holds each grade that a judge's replies end on. Where one was refused, the statement of the result
+ * that came with them speaks of a grade that does not stand (Wall 19462, LOW 3).
+ */
+export function repliedGradesEntered(before: VerdictLedger, after: VerdictLedger, replies: ReconsiderationReply[], ref: EnforcerReferenceTable): boolean {
+  const gradeIn = (l: VerdictLedger, id: string): string | undefined =>
+    (l.links || []).find(x => x.id.toUpperCase() === id)?.status ?? [...(l.answer_checks || []), ...(l.collisions || [])].find(x => x.id.toUpperCase() === id)?.grade;
+  const seen = new Set<string>();
+  return replies.every(r => {
+    const id = String(r.item_id || '').trim().toUpperCase();
+    const item = (ref.items || []).find(i => i.id.trim().toUpperCase() === id);
+    const kind = r.own_grade ?? item?.kind;
+    if (!kind || seen.has(id)) return true;
+    seen.add(id);
+    const given = r.own_grade ? r.new_grade : r.action === 'HOLD' ? undefined : r.new_grade || item?.grade;
+    return (given ? normalizeWaveBjGradeByKind(kind, given) : gradeIn(before, id)) === gradeIn(after, id);
+  });
+}
+
 /** The result in the judge's own words, or that it was not given. The labels are the code's. */
 export function resultStatementLines(ledger: VerdictLedger): string[] {
   if (ledger.result_statement) {
@@ -5095,8 +5121,15 @@ function unrecognizedGradeLine(id: string, kind: EnforcerReferenceItem['kind'], 
   return `Unrecognized ${name} "${String(grade ?? '')}" on ${id} (allowed: ${id.toUpperCase() === 'CK' ? 'STANDS, CONCEDED' : allowed})`;
 }
 
+/** An item that the Enforcer names as our page prints it, "COLLISION P1:" or "LINK D2 (KEYSTONE)", is the item P1 or D2 (Walls 19575 A 5, 19585 C). */
+export function withPlainItemIds<T extends Record<string, unknown> | null>(obj: T): T {
+  if (!obj || !Array.isArray(obj.items)) return obj;
+  const plainId = (id: string): string => /^(?:(?:LINK|COLLISION|ANSWER(?:\s+CHECK)?)\s+)?([DCPV]\d+|CK)(?:\s*\(KEYSTONE\))?\s*:?$/i.exec(id.trim())?.[1] ?? id;
+  return { ...obj, items: obj.items.map(x => (x && typeof x === 'object' && typeof x.id === 'string' ? { ...x, id: plainId(x.id) } : x)) };
+}
+
 /** What an Enforcer's item is, by its `kind`, or by its ID where `kind` holds something else. */
-function enforcerItemKind(id: string, kindRaw: unknown): EnforcerReferenceItem['kind'] {
+export function enforcerItemKind(id: string, kindRaw: unknown): EnforcerReferenceItem['kind'] {
   const k = String(kindRaw || '').trim().toLowerCase();
   if (k === 'link' || k === 'answer_check' || k === 'collision') return k;
   return /^(?:[DC]\d+|CK)$/i.test(id) ? 'link' : /^V\d+$/i.test(id) ? 'answer_check' : 'collision';
@@ -8228,7 +8261,7 @@ function inspectDecision(
   const res =
     kind === 'statement_answer' ? { codes: [], reason: '' } : inspectSingleDecisionLayers(id, kind, given, opts);
   const missing =
-    decisionStatementsEnabled() && !statementText(given?.statement) && !(kind === 'link' && statementText(reason));
+    decisionStatementsEnabled() && !statementText(given?.statement) && !((kind === 'link' || kind === 'collision') && statementText(reason));
   if (!missing) return res;
   return {
     codes: [...res.codes, 'MISSING_STATEMENT'],
@@ -8506,7 +8539,8 @@ export function findJudgeDecisionsMissingLayers(
   for (const col of ledger.collisions || []) {
     const idUp = String(col.id || '').trim().toUpperCase();
     if (!idUp || (targetFilter && !targetFilter.has(idUp))) continue;
-    const res = inspectSingleDecisionLayers(col.id, 'collision', col.layers, checkCtx);
+    // Its `reason` is its statement, as for a link; on a break `why_not_fit` says the same (Wall 19692 E).
+    const res = inspectDecision(col.id, 'collision', col.layers, checkCtx, statementText(col.reason) ?? col.why_not_fit);
     if (hasActionableCodes(res.codes)) {
       missing.push({
         id: col.id,
@@ -8602,7 +8636,8 @@ export function parseJudgeLayersSendBackReply(raw: string | null | undefined): M
           ? { links: it.links }
           : {}),
       });
-      const withWords = withStatementOf(parsedLayers, it);
+      // A link or a collision may give its sentence as `reason`, as on the sheet.
+      const withWords = withStatementOf(parsedLayers, /^(?:[DCP]\d+|[DC]K)$/.test(idUp) && !statementOf(it) ? { ...it, statement: it.reason } : it);
       if (withWords) out.set(idUp, withWords);
     }
   };
@@ -8651,11 +8686,20 @@ export function applyJudgeLayersSendBackReply(params: {
     ...(incoming.statement !== undefined ? { statement: incoming.statement } : {}),
   });
 
+  // The sentence that comes back stands where the sheet has it, so that every reader of `reason` sees it (Wall 19699 E 4).
+  const sentenceAsReason = (d: { reason?: string; layers?: FourLayers }): void => {
+    const said = decisionStatementsEnabled() ? statementText(d.layers?.statement) : undefined;
+    if (!said || statementText(d.reason)) return;
+    d.reason = said;
+    delete d.layers!.statement;
+  };
+
   for (const l of working.links || []) {
     const idUp = l.id.trim().toUpperCase();
     if (!targetIdSet.has(idUp)) continue;
     const inc = returned.get(idUp);
     if (inc) l.layers = mergeEntryLayers(l.layers, inc);
+    sentenceAsReason(l);
   }
   for (const ac of working.answer_checks || []) {
     const idUp = ac.id.trim().toUpperCase();
@@ -8668,6 +8712,7 @@ export function applyJudgeLayersSendBackReply(params: {
     if (!targetIdSet.has(idUp)) continue;
     const inc = returned.get(idUp);
     if (inc) col.layers = mergeEntryLayers(col.layers, inc);
+    sentenceAsReason(col);
   }
   for (const ca of working.concede_answers || []) {
     const sendBackId = `CONCEDE ${String(ca.id || '').trim().toUpperCase()}`;
@@ -8851,7 +8896,7 @@ export function applyJudgesLeftOutLayersConsequence(params: {
   );
   working.collisions = (working.collisions || []).map(col =>
     blockingByKey.has(`collision:${col.id.trim().toUpperCase()}`)
-      ? { ...col, not_entered_no_layers: true, not_entered_reason: 'NOT ENTERED: NO LAYERS' }
+      ? { ...col, not_entered_no_layers: true, not_entered_reason: notEntered(`collision:${col.id.trim().toUpperCase()}`) }
       : col,
   );
   if (Array.isArray(working.concede_answers)) {

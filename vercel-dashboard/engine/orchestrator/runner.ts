@@ -67,7 +67,7 @@ import {
   stageSingleRoundRetry,
   stageSynthesis,
 } from './stages_rounds.ts';
-import { overrideChecksWait } from './override_check.ts';
+import { approvedGroundWaits, overrideChecksWait } from './override_check.ts';
 import {
   ORCHESTRATOR_SCHEMA_VERSION,
   type DebateCheckpoint,
@@ -642,7 +642,7 @@ export async function stepDebate(
       ...enfStepTiming,
       ...srgStepTiming,
     },
-    ...(current !== 'PANEL_OVERRIDE_CHECK' && !next.done && next.stage_cursor !== 'FAILED' && overrideChecksWait(next)
+    ...(!next.done && next.stage_cursor !== 'FAILED' && ((current !== 'PANEL_OVERRIDE_CHECK' && overrideChecksWait(next)) || approvedGroundWaits(next))
       ? { override_check_resume: next.stage_cursor, stage_cursor: 'PANEL_OVERRIDE_CHECK' as const }
       : {}),
   };

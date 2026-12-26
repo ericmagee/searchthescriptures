@@ -20,6 +20,7 @@ import {
   lineQuestion,
   OVERRIDE_LINES_RULE,
   placesLeftOut,
+  wholeLine,
   shortLine,
   withStatement,
 } from '../core/override_approval.ts';
@@ -44,6 +45,8 @@ import { extractAllCanonicalKjvRefs } from '../core/panel_pipeline.ts';
 import { hasFourValidLayers } from '../core/verdict_ledger.ts';
 import type { EnteredConcededLinkRef, JudgeConcedeAnswer, OverrideGroundCheckRecord, OverrideLineItem } from '../core/verdict_ledger.ts';
 import type { OverrideCheckParams } from './override_check.ts';
+import { concedeRepairsEnabled, overrideRuleNow, sameGround } from '../core/concede_repairs.ts';
+import type { ApprovedGround } from '../core/concede_repairs.ts';
 import { resolveEnforcerFailoverChain } from './stages_panel.ts';
 import { toCallCostEntry, toFailedCallCostEntry } from './transports.ts';
 import type { VerseRow } from './types.ts';
@@ -111,9 +114,18 @@ function approversOf(p: OverrideCheckParams, line: EnteredLine): Array<{ place: 
           },
           { seat: 'btd_backup', fam: cfg?.backupFam || 'openai', model: cfg?.backupModel || 'gpt-6-luna', max_tokens: 32_768, posture_max_tokens: 8_192, timeout_ms: 180_000 },
         ];
-  const enf = resolveEnforcerFailoverChain(p.cp)[0] || p.cp.seats?.enforcer || p.cp.seats?.enforcer2;
+  // An enforcer does not approve its own override, at either place: the other enforcer takes the second (Walls 19385 B 4, 19387 D 4, 19449 ARK-2).
+  const seats = p.cp.seats;
+  const bare = (m: string | undefined): string => String(m || '').trim().toLowerCase().split('/').pop()!.replace(/\./g, '-');
+  const notItself = (m: string | undefined): boolean => p.role === 'judge' || bare(m) !== bare(p.model);
+  const chain = [p.role === 'central_enforcer' ? seats?.enforcer2 : p.role === 'final_oversight' ? seats?.enforcer : null, ...resolveEnforcerFailoverChain(p.cp), seats?.enforcer, seats?.enforcer2];
+  // One model does not give both approvals: the Enforcer's place takes a model that cannot sit at the other; where only such
+  // a one is left, it leaves the other place to the rest (Walls 19482 C 4, 19579 B 3).
+  const first = admin.filter(a => notItself(a.model));
+  const free = chain.filter(m => m?.api_model && notItself(m.api_model));
+  const enf = free.find(m => !first.some(a => bare(a.model) === bare(m!.api_model))) || free.find(m => first.some(a => bare(a.model) !== bare(m!.api_model)));
   return [
-    { place: 'Dashboard admin', asked: admin },
+    { place: 'Dashboard admin', asked: first.filter(a => bare(a.model) !== bare(enf?.api_model)) },
     { place: 'Enforcer', asked: enf ? [{ seat: enf.seat, fam: enf.fam, model: enf.api_model, max_tokens: 32_768, posture_max_tokens: 8_192, timeout_ms: 300_000 }] : [] },
   ];
 }
@@ -145,6 +157,23 @@ function takenOff(e: EntryOf, answers: JudgeConcedeAnswer[], entries: Map<string
     });
     return sum + Math.max(0, ...each);
   }, 0);
+}
+
+/** Every line that one of these answers lifted with both approvals, the first ground on each line (Wall 19359 B 2). */
+export function approvedGroundsIn(answers: JudgeConcedeAnswer[], dash: OverrideCheckParams['dash']): ApprovedGround[] {
+  const out = new Map<string, ApprovedGround>();
+  for (const ec of dash?.phase2_entered_conceded || []) {
+    const e = entryOf(ec, dash);
+    const all = [...e.keystone, ...e.counted];
+    for (const line of all) {
+      const key = `${idOf(ec.id)}|${line.kind}|${line.num}`;
+      for (const ca of answers) {
+        const item = ca.answer === 'OVERRIDE' && idOf(ca.id) === idOf(ec.id) ? itemOf(ca.counts || [], line, all) : undefined;
+        if (item?.outcome === 'APPROVED' && !out.has(key)) out.set(key, { link_id: idOf(ec.id), num: line.num, kind: line.kind, line: wholeLine(line).replace(/\n/g, ' '), item });
+      }
+    }
+  }
+  return [...out.values()];
 }
 
 export async function approveOverrides(p: OverrideCheckParams): Promise<{ answers: JudgeConcedeAnswer[]; defects: ConcedeAnswerDefect[] }> {
@@ -197,6 +226,13 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
     else if (!unread) {
       const keystone = keystoneOf(p, t.e.ec.side);
       const layersOk = hasFourValidLayers(t.item.layers, { requireLinks: true }) && String(t.item.layers?.l4 || '').trim().length <= maxL4;
+      const given = concedeRepairsEnabled() && layersOk
+        ? p.approved?.find(a => a.link_id === idOf(t.ca.id) && a.kind === t.line.kind && a.num === t.line.num && sameGround(a.item, t.item) && placesLeftOut(a.item as OverrideLineItem, t.line) === placesLeftOut(t.item, t.line))
+        : undefined;
+      if (given) {
+        settled.set(t.item, { ...t.item, outcome: 'APPROVED', checks: (given.item as OverrideLineItem).checks });
+        continue;
+      }
       const d = itemDefects(t.item, t.line, { rounds, keystone, kjvTextByRef, layersOk, maxL4 });
       if (d.length > 0) lacks.set(t.item, d);
     }
@@ -279,13 +315,20 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
             return places.map(({ place, asked: a }) => named({ checker_seat: a[0]?.seat || place, checker_model: a[0]?.model || 'NONE', answer: 'NOT CHECKED', reason }, place));
           }
           return Promise.all(
-            places.map(async ({ place, asked: who }) => {
+            places.map(async ({ place, asked: who }, at) => {
               let last: OverrideGroundCheckRecord = { checker_seat: place, checker_model: 'NONE', answer: 'NOT CHECKED', reason: 'no model is seated' };
+              const lost: NonNullable<OverrideGroundCheckRecord['replies_not_taken']> = [];
               for (const w of who) {
                 last = await askChecker(calls, w, q);
+                lost.push(...(last.replies_not_taken || []));
                 if (last.answer !== 'NOT CHECKED') break;
               }
-              return named(last, place);
+              // A vote that waited for its second step keeps what was not taken in the first (Wall 19399, ARK-1).
+              const kept = [...(t.item.checks?.[at]?.replies_not_taken || []), ...lost];
+              // The last vote of each model whose form was never whole; a model that answers in the end has its vote counted.
+              const votes = new Map(kept.filter(x => x.vote && (last.answer === 'NOT CHECKED' || x.checker_seat !== last.checker_seat)).map(x => [x.checker_seat, x]));
+              const notTaken = [...votes.values()].map(x => `VOTE NOT TAKEN, its form was not whole: ${modelName(x.checker_model)}: ${x.vote === 'SHOWN' ? 'APPROVED' : 'REFUSED'}${x.lacks ? `, missing: ${x.lacks.join('; ')}` : ''}`);
+              return named(kept.length > 0 ? { ...last, replies_not_taken: kept, ...(notTaken.length > 0 ? { votes_not_taken: notTaken } : {}) } : last, place);
             }),
           );
         };
@@ -329,7 +372,7 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
   for (const ca of out) {
     if (!handled.has(idOf(ca.id)) || ca.override_ground_status !== OVERRIDE_GROUND_NOT_SHOWN_LABEL) continue;
     const id = idOf(ca.id);
-    const again = `Give your answer again, AGREE or OVERRIDE, by this rule: ${OVERRIDE_LINES_RULE}\n${closingSentences(p.role)}`;
+    const again = `Give your answer again, AGREE or OVERRIDE, by this rule: ${overrideRuleNow(OVERRIDE_LINES_RULE)}\n${closingSentences(p.role)}`;
     if (ca.override_ground_note) {
       defects.push({ link_id: id, code: 'OVERRIDE_GROUND_NOT_SHOWN', reason: ca.override_ground_note, send_line: `LINK ${id}: your OVERRIDE is not complete. ${ca.override_ground_note} ${again}` });
       continue;

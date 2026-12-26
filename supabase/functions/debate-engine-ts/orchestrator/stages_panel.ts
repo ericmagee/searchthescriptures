@@ -1,5 +1,6 @@
 import { askLinkWords, collisionsWithoutLinkWords, enforcerItemsWithoutLinkWords, linkWordsField, linkWordsGiven, linkWordsOf, setLinkWords, soundLinkWords, takeEnforcerLinkWords, wordsBesideGrade } from '../core/link_words.ts';
 import { answerCheckConditionEnabled, checkConditionLines, checkStatementIs, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from '../core/answer_check_condition.ts';
+import { answerBesideAnotherGrade, answerBesideGradeLine, approvedKey, concedeRepairsEnabled, linkIdOf } from '../core/concede_repairs.ts';
 import { decisionStatementsEnabled, namesBothSides, RESULT_STATEMENT_FORM, resultStatementOf, statementOf, statementText, withStatementOf } from '../core/decision_statements.ts';
 import { mendedLine, readWholeSheet, unreadableSheetReason } from '../core/sheet_mend.ts';
 import {
@@ -219,7 +220,10 @@ import {
   applyJudgesLeftOutLayersConsequence,
   applyReconsiderationAndOversight,
   concedesThatStand,
+  enforcerItemKind,
   enforcerItemsWithoutGrade,
+  repliedGradesEntered,
+  withPlainItemIds,
   takeEnforcerGrades,
   applyTempLayerStatementReply,
   completeExactKjvExcerptsInLedger,
@@ -331,6 +335,9 @@ import {
   JUDGES_INSPECTION,
   VERBATIM_LINKS_RULE_LINE,
   buildVerdictLedgerRetryUserPrompt,
+  buildApprovedGroundPrompt,
+  buildApprovedGroundLayersPrompt,
+  buildResultStatementAgainPrompt,
   injectEnforcerFourLayerCoreIntoMessages,
   injectEnforcerPostureTurns,
   JUDGE_ENFORCER_OPERATOR_MANTRA,
@@ -345,6 +352,10 @@ import {
   overridesNotReached,
   overridesSentBack,
   overridesUnanswered,
+  approvedGroundsOf,
+  approvedGroundWaits,
+  overrideChecksWait,
+  groundsToShow,
   settleWaitingOverrides,
   withFacts,
 } from './override_check.ts';
@@ -2080,7 +2091,10 @@ export async function parseAndValidateWaveBjPass1(
       cp.bad_testimony_dashboard?.phase2_ledger,
       cp.bad_testimony_dashboard,
       'judge',
+      true,
     );
+    const parted = answerBesideAnotherGrade(ledger.concede_answers, id => ledger.links.find(l => l.id.trim().toUpperCase() === id)?.status, cp.bad_testimony_dashboard?.phase2_entered_conceded || [])
+      .map((d): ConcedeAnswerDefect => ({ ...d, code: 'ANSWER_BESIDE_ANOTHER_GRADE' }));
     const overrides = await checkOverrides({
       cp,
       dash: cp.bad_testimony_dashboard,
@@ -2093,7 +2107,7 @@ export async function parseAndValidateWaveBjPass1(
       stepDeadlineMs,
     });
     if (overrides.answers.length > 0) ledger.concede_answers = overrides.answers;
-    const concedeDefects = [...concedeVal.defects, ...overrides.defects];
+    const concedeDefects = [...concedeVal.defects, ...parted, ...overrides.defects];
     if (concedeDefects.length > 0) {
       validation.valid = false;
       for (const cd of concedeDefects) {
@@ -4842,15 +4856,202 @@ export async function stagePanelUnfinishedSheet(
   };
 }
 
-/** An answer to a concede given again: its layers, and with an AGREE its statement, as in the first reply (Wall 19282, 8). */
+/** An answer to a concede given again: its layers, and its statement, as in the first reply (Wall 19282, 8); the statement of an OVERRIDE too, by the repair of Wall 19520 A 1. */
 const concedeAnswerIsWhole = (ca: JudgeConcedeAnswer): boolean =>
-  hasValidDecisionLayers(ca.layers, true) && !(decisionStatementsEnabled() && ca.answer === 'AGREE' && !statementOf(ca));
+  hasValidDecisionLayers(ca.layers, true) && !(decisionStatementsEnabled() && (ca.answer === 'AGREE' || concedeRepairsEnabled()) && !statementOf(ca));
+
+const dashN5Active = (cp: DebateCheckpoint): boolean => {
+  const cfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  return cfg.violationStatementsEnabled && cfg.statementHeldAgainstGradesEnabled;
+};
+
+/**
+ * Each judge who holds a concede is shown, once, the grounds that both approvers found shown against it, and answers
+ * again (Wall 19359 B 2, 19363 A 2, 19376 B 1). An answer that is not whole leaves the first as it was.
+ */
+async function showApprovedGrounds(cp: DebateCheckpoint, transports: OrchestratorTransports): Promise<DebateCheckpoint> {
+  const dash = cp.bad_testimony_dashboard;
+  const approved = approvedGroundsOf(cp);
+  const costs: CallCostEntry[] = [];
+  const logs: EnforcerLogEntry[] = [];
+  const stepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
+  const checklist = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
+  const stage = 'PANEL_APPROVED_GROUND';
+  const idUp = (s: unknown): string => linkIdOf({ id: s });
+  const each = <T extends JudgeSeatOutcome>(list: T[] | undefined): Promise<T[]> => Promise.all(
+    (list || []).map(async (j): Promise<T> => {
+      const grounds = groundsToShow(j, approved, dash);
+      if (grounds.length === 0) return j;
+      const seen: T = { ...j, approved_grounds_shown: [...(j.approved_grounds_shown || []), ...grounds.map(approvedKey)] };
+      const links = [...new Set(grounds.map(g => g.link_id))];
+      const prompt = buildApprovedGroundPrompt(grounds, dashN5Active(cp));
+      const messages = [...(j.conversation_messages || []), { role: 'user', content: prompt }];
+      const log = (cure_status: string, cure_reason: string, reply = ''): void => {
+        logs.push({
+          run_token: cp.run_token, seat: j.seat, seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate', judge_model: j.api_model,
+          kind: 'sendback', rule: 'E-APPROVED-GROUND', item: links.join(','), cure_status, cure_reason: cure_reason.slice(0, 600),
+          ...cutEnforcerLogPrompt(prompt), ...cutEnforcerLogReply(reply), at: new Date().toISOString(),
+        });
+      };
+      const convKey = `${cp.run_token}:${j.second_judging_used ? 'judge2' : 'judge'}:${j.seat}`;
+      const ask = async (at: string, thread: JudgeSeatOutcome['conversation_messages']): Promise<string> => {
+        const t0 = Date.now();
+        try {
+          const res = await transports.llm.call({
+            stage: at, seat: j.seat, fam: j.fam, model: j.api_model, max_tokens: seatMaxTokens(findSeatConfig(cp, j.seat) || null),
+            timeout_ms: 420_000, stepDeadlineMs, cache_key: convKey, conv_id: convKey, messages: thread as LlmCallRequest['messages'],
+          });
+          costs.push(toCallCostEntry(at, j.seat, j.api_model, res));
+          return res.text;
+        } catch (err) {
+          costs.push(toFailedCallCostEntry(at, j.seat, j.api_model, Date.now() - t0, err instanceof Error ? err.message : String(err)));
+          throw err;
+        }
+      };
+      let text: string;
+      try {
+        text = await ask(stage, messages);
+      } catch (err) {
+        log('ERROR', `No answer came, the first answer stands: ${err instanceof Error ? err.message : String(err)}`);
+        return seen;
+      }
+      const before = j.verdict_ledger!;
+      let obj = extractDashboardJsonObject(text);
+      let thread = [...messages, { role: 'assistant', content: text }];
+      const l4Fits = (l: { l4?: string } | null | undefined): boolean => String(l?.l4 || '').trim().length <= JUDGE_L4_MAX_CHARS;
+      const answersIn = (o: Record<string, unknown> | null): JudgeConcedeAnswer[] =>
+        (parseConcedeAnswersArray(o?.concede_answers) || []).filter(ca => links.includes(idUp(ca.id)));
+      /** An OVERRIDE is whole with each of its items: one that lacks its layers does not take the place of the first answer (Wall 19528, BUG-CR-2 b). */
+      const itemsWhole = (ca: JudgeConcedeAnswer): boolean =>
+        ca.answer !== 'OVERRIDE' || ((ca.counts || []).length > 0 && ca.counts!.every(it => hasValidDecisionLayers(it.layers, true) && l4Fits(it.layers)));
+      const wholeIn = (o: Record<string, unknown> | null): JudgeConcedeAnswer[] => answersIn(o).filter(ca => concedeAnswerIsWhole(ca) && l4Fits(ca.layers) && itemsWhole(ca));
+      const gradeIn = (o: Record<string, unknown> | null, id: string): Record<string, unknown> | undefined =>
+        (Array.isArray(o?.links) ? (o!.links as Array<Record<string, unknown> | null>) : []).find(l => linkIdOf(l) === id) || undefined;
+      const readGrade = (l: Record<string, unknown> | undefined): string | undefined => {
+        if (!l) return undefined;
+        const read = parseJudgeLedgerJson(JSON.stringify({ links: [l], answer_checks: [], collisions: [] }), checklist, { noDefaultGradeOnInvalid: true })?.links.find(x => idUp(x.id) === linkIdOf(l))?.status;
+        return read === 'UNREADABLE' ? undefined : read;
+      };
+      const saysWhy = (l: Record<string, unknown>): boolean => !decisionStatementsEnabled() || Boolean(statementOf(l) || statementText(l.reason));
+      /** What the new grade of a link lacks: a grade that can be read, its layers and links, and its statement (Wall 19520 A 2 and 3). */
+      const gradeLacks = (l: Record<string, unknown> | undefined, id: string): string[] => {
+        if (!l) return [`LINK ${id}: the grade of the link is missing.`];
+        const ly = parseLayersRecord(l.layers);
+        return [
+          ...(readGrade(l) ? [] : [`LINK ${id}: the grade of the link cannot be read.`]),
+          ...(hasValidDecisionLayers(ly, true) && saysWhy(l) ? [] : [`LINK ${id}: the grade of the link is missing required \`layers\`, \`links\` or \`statement\`.`]),
+          ...(l4Fits(ly) ? [] : [`LINK ${id}: the \`l4\` of the grade is longer than ${JUDGE_L4_MAX_CHARS} characters.`]),
+        ];
+      };
+      const lacksOf = (o: Record<string, unknown> | null, id: string): string[] => {
+        const ca = answersIn(o).find(x => idUp(x.id) === id);
+        if (!ca) return [`LINK ${id}: no answer, AGREE or OVERRIDE, was read.`];
+        const grade = gradeIn(o, id);
+        return [
+          ...(l4Fits(ca.layers) ? [] : [`LINK ${id}: the \`l4\` of the answer is longer than ${JUDGE_L4_MAX_CHARS} characters.`]),
+          ...(concedeAnswerIsWhole(ca) ? [] : [`LINK ${id}: the answer ${ca.answer} is missing required \`layers\`, \`links\` or \`statement\`.`]),
+          ...(ca.answer !== 'OVERRIDE' ? [] : [
+            ...((ca.counts || []).length > 0 ? [] : [`LINK ${id}: the OVERRIDE has no item in \`counts\` for a line that it lifts.`]),
+            ...(ca.counts || []).filter(it => !hasValidDecisionLayers(it.layers, true)).map(it => `LINK ${id}: the item of line ${it.num} is missing required \`layers\` or \`links\`.`),
+            ...(ca.counts || []).filter(it => !l4Fits(it.layers)).map(it => `LINK ${id}: the \`l4\` of the item of line ${it.num} is longer than ${JUDGE_L4_MAX_CHARS} characters.`),
+            ...gradeLacks(grade, id),
+            ...(readGrade(grade) === 'CONCEDED' ? [answerBesideGradeLine(id, 'OVERRIDE', 'CONCEDED')] : []),
+          ]),
+        ];
+      };
+      const lacking = links.filter(id => lacksOf(obj, id).length > 0);
+      if (lacking.length > 0) {
+        const back = buildApprovedGroundLayersPrompt(lacking.flatMap(id => lacksOf(obj, id)), dashN5Active(cp));
+        const asked = [...thread, { role: 'user', content: back }];
+        try {
+          const again = await ask(`${stage}_LAYERS`, asked);
+          const obj2 = extractDashboardJsonObject(again);
+          // Each part of the second reply that is whole takes its place; what it lacks stays as the first reply gave it.
+          const newer = wholeIn(obj2).filter(ca => lacking.includes(idUp(ca.id)));
+          const has = (id: string): boolean => newer.some(ca => idUp(ca.id) === id);
+          const regraded = lacking.flatMap(id => [gradeIn(obj2, id)]).filter((l): l is Record<string, unknown> => l !== undefined && gradeLacks(l, linkIdOf(l)).length === 0);
+          obj = {
+            ...(obj || {}),
+            concede_answers: [...answersIn(obj).filter(ca => !has(idUp(ca.id))), ...newer],
+            links: [...links.flatMap(id => (regraded.some(l => linkIdOf(l) === id) ? [] : gradeIn(obj, id) || [])), ...regraded],
+            result_statement: resultStatementOf(obj2) || resultStatementOf(obj),
+          };
+          thread = [...asked, { role: 'assistant', content: again }];
+          text = `${text}\n\n${again}`;
+        } catch {
+          // Its cost row says that no answer came. What the first reply gave whole is entered.
+        }
+      }
+      const whole = wholeIn(obj);
+      if (whole.length === 0) {
+        log('NO_ANSWER', 'The answer lacks its layers or its statement, or none came; the first answer stands.', text);
+        return { ...seen, conversation_messages: thread };
+      }
+      const first = before.concede_answers || [];
+      const byId = new Map(whole.map(ca => [idUp(ca.id), { ...ca, id: idUp(ca.id) }]));
+      const checked = await checkOverrides({
+        cp, dash, answers: [...first.map(ca => byId.get(idUp(ca.id)) || ca), ...[...byId.values()].filter(ca => !first.some(x => idUp(x.id) === ca.id))],
+        before: first, approved, role: 'judge', model: j.api_model, stage, transports, costs, stepDeadlineMs, waited: true,
+      });
+      // With an OVERRIDE that lifts the concede the judge grades the link; without a whole grade the first answer stands.
+      const entered = withFacts(dash?.phase2_entered_conceded || [], dash);
+      const lifted = [...byId.keys()].filter(id => !concedesThatStand(entered, checked.answers).has(id));
+      const asGiven = Array.isArray(obj?.links) ? (obj!.links as Array<Record<string, unknown> | null>).filter(l => lifted.includes(linkIdOf(l))).map(l => ({ ...l, id: linkIdOf(l) })) : [];
+      const graded = asGiven.length > 0
+        ? parseJudgeLedgerJson(JSON.stringify({ links: asGiven, answer_checks: [], collisions: [] }), checklist, { noDefaultGradeOnInvalid: true })
+        : null;
+      const merged = mergeLedgerPreservingEarlierValidGrades(before, graded ? { links: graded.links, answer_checks: [], collisions: [] } : null)!;
+      const hydrated = await hydrateWaveBjKjvMap(cp, [merged], transports);
+      const faults = validateJudgeLedger(merged, cp.rounds, buildWaveBjKjvCheckFn(cp, hydrated), checklist, { checkStandsKjv: true, kjvTextByRef: hydrated.kjvMap }).defects;
+      const notGraded = lifted.filter(id => {
+        const l = graded?.links.find(x => idUp(x.id) === id);
+        return !l || l.status === 'UNREADABLE' || gradeLacks(gradeIn(obj, id), id).length > 0 || faults.some(d => idUp(d.item_id) === id);
+      });
+      const taken = (id: string): boolean => lifted.includes(id) && !notGraded.includes(id);
+      const answers = checked.answers.map(ca => (notGraded.includes(idUp(ca.id)) ? first.find(x => idUp(x.id) === idUp(ca.id)) || ca : ca))
+        .filter(ca => !notGraded.includes(idUp(ca.id)) || first.some(x => idUp(x.id) === idUp(ca.id)));
+      const after: VerdictLedger = { ...before, links: before.links.map(l => (taken(idUp(l.id)) ? merged.links.find(x => idUp(x.id) === idUp(l.id))! : l)), concede_answers: answers };
+      const ledger = withResultStatementAfter(before, after, resultStatementOf(obj));
+      const came = (id: string): string =>
+        `${id}: ${!byId.has(id) ? 'no answer, the first stands' : byId.get(id)!.answer === 'AGREE' ? 'AGREE' : notGraded.includes(id) ? 'OVERRIDE without a whole grade of the link, the first answer stands' : taken(id) ? (ledger.links.find(l => idUp(l.id) === id)?.status === 'CONCEDED' ? 'OVERRIDE, and the link is graded CONCEDED' : `OVERRIDE, the concede is lifted, grade ${ledger.links.find(l => idUp(l.id) === id)?.status}`) : 'OVERRIDE, the concede stands'}`;
+      log('ANSWERED', links.map(came).join(' ; '), text);
+      const derived = deriveSeatOutcome(ledger, buildWaveBjDeriveSeatOptions(cp, ledger));
+      return {
+        ...seen,
+        verdict_ledger: ledger,
+        derived_outcome: derived,
+        raw_text: renderSeatLedgerWithPhase2Extras(cp, j.seat, ledger, derived, j.phase2_judge_record ?? undefined, undefined, j.phase2_call1_sendback_pass, j.temp_layer_statements ?? null, j.layers_sendback ?? null),
+        verdict_tag: derived.verdict_tag,
+        framework_verdict: derived.verdict_tag,
+        defense_standing: derived.defense_standing,
+        challenge_standing: derived.challenge_standing,
+        conceded_links: derived.conceded_links,
+        challenger_conceded_links: derived.challenger_conceded_links,
+        engine_result_word: derived.result_word,
+        conversation_messages: thread,
+      };
+    }),
+  );
+  const [panel_judgments, alt1, alt2, alt3] = await Promise.all([each(cp.panel_judgments), each(cp.alt1_judgments), each(cp.alt2_judgments), each(cp.alt3_judgments)]);
+  return {
+    ...cp,
+    panel_judgments,
+    ...(cp.alt1_judgments ? { alt1_judgments: alt1 } : {}),
+    ...(cp.alt2_judgments ? { alt2_judgments: alt2 } : {}),
+    ...(cp.alt3_judgments ? { alt3_judgments: alt3 } : {}),
+    call_costs: [...cp.call_costs, ...costs],
+    enforcer_log: [...cp.enforcer_log, ...logs],
+    stage_cursor: cp.override_check_resume || cp.stage_cursor,
+    override_check_resume: undefined,
+  };
+}
 
 /**
  * `PANEL_OVERRIDE_CHECK`: the override checks and send-backs for which their own step had no time. The runner puts it
  * between two steps, and `override_check_resume` holds the step that then follows.
  */
 export async function stagePanelOverrideCheck(cp: DebateCheckpoint, transports: OrchestratorTransports): Promise<DebateCheckpoint> {
+  if (!overrideChecksWait(cp) && approvedGroundWaits({ ...cp, stage_cursor: cp.override_check_resume || cp.stage_cursor })) return showApprovedGrounds(cp, transports);
   const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   const phase2Active = isPhase2JudgesActive(dashCfg);
   const n5Active = dashCfg.violationStatementsEnabled && dashCfg.statementHeldAgainstGradesEnabled;
@@ -5482,7 +5683,7 @@ async function runWaveBjCentralEnforcer(
           },
         );
       }
-      const obj = parseWaveBjJsonObject(res.text);
+      const obj = withPlainItemIds(parseWaveBjJsonObject(res.text));
       if (dashCfg.concedeByCountEnabled && updatedDashboard) {
         const enteredConceded = updatedDashboard.phase2_entered_conceded || [];
         let centralConcede = Array.isArray(obj?.concede_answers)
@@ -5515,6 +5716,9 @@ async function runWaveBjCentralEnforcer(
           const ceFirst = await ceOverrides(centralConcede);
           centralConcede = ceFirst.answers;
           if (ceFirst.defects.length > 0) ceChk = { valid: false, defects: [...ceChk.defects, ...ceFirst.defects] };
+          const ceParted = answerBesideAnotherGrade(centralConcede, id => enforcerLinkGrade(obj?.items, id), enteredConceded)
+            .map((d): ConcedeAnswerDefect => ({ ...d, code: 'ANSWER_BESIDE_ANOTHER_GRADE' }));
+          if (ceParted.length > 0) ceChk = { valid: false, defects: [...ceChk.defects, ...ceParted] };
           const ceBack = overridesSentBack(ceFirst.defects);
           let ceNoAnswer = 'no time was left in the step';
           // Draft 11 B1 (A4 / B3): validate Central Enforcer concede answers and send back ONCE in
@@ -5556,7 +5760,10 @@ async function runWaveBjCentralEnforcer(
                 toCallCostEntry('WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK', enfSeat.seat, enfSeat.api_model, sbRes),
               );
               ceSendbackReached = true;
-              const sbObj = parseWaveBjJsonObject(sbRes.text);
+              const sbObj = withPlainItemIds(parseWaveBjJsonObject(sbRes.text));
+              if (obj && ceParted.length > 0 && Array.isArray(obj.items)) {
+                obj.items = takeGradeWithLayers(obj.items, sbObj, ceParted.map(d => d.link_id));
+              }
               const sbParsed = Array.isArray(sbObj?.concede_answers)
                 ? parseConcedeAnswersArray(sbObj.concede_answers)
                 : [];
@@ -5658,7 +5865,7 @@ async function runWaveBjCentralEnforcer(
               );
               const lwFr = lwRes.finish_reason ?? lwRes.normalized_finish_reason ?? null;
               const lwTruncated = lwFr === 'length' || lwFr === 'max_tokens' || lwFr === 'MAX_TOKENS';
-              lwReply = lwTruncated ? null : parseWaveBjJsonObject(lwRes.text);
+              lwReply = lwTruncated ? null : withPlainItemIds(parseWaveBjJsonObject(lwRes.text));
               if (lwReply) {
                 lastWordsTurns.push({ role: 'user', content: lwPrompt }, { role: 'assistant', content: lwRes.text });
               } else {
@@ -5747,7 +5954,7 @@ async function runWaveBjCentralEnforcer(
               );
               const lsbFr = lsbRes.finish_reason ?? lsbRes.normalized_finish_reason ?? null;
               const lsbTruncated = lsbFr === 'length' || lsbFr === 'max_tokens' || lsbFr === 'MAX_TOKENS';
-              const lsbObj = lsbTruncated ? null : parseWaveBjJsonObject(lsbRes.text);
+              const lsbObj = lsbTruncated ? null : withPlainItemIds(parseWaveBjJsonObject(lsbRes.text));
               if (!lsbObj) {
                 ceLayersSendBackFailed = layersAsked;
                 filterNotes.push(
@@ -5969,7 +6176,7 @@ async function runWaveBjCentralEnforcer(
           const parsedLayers = parseLayersRecord(o.layers);
           return {
             id: String(o.id || '').trim(),
-            kind: (String(o.kind || 'collision').trim().toLowerCase() as EnforcerReferenceItem['kind']),
+            kind: enforcerItemKind(String(o.id || '').trim(), o.kind),
             grade: String(o.grade || '').trim().toUpperCase(),
             layers: parsedLayers
               ? {
@@ -6088,6 +6295,27 @@ async function runWaveBjCentralEnforcer(
     enforcers_partial: null,
     stage_cursor: 'SENDBACK_REREAD_GATE',
   };
+}
+
+/** The grade that a send-back gives again, with the layers and the reason given for it: all of the new entry, or none of it. */
+export function takeGradeWithLayers(items: unknown[], reply: Record<string, unknown> | null, asked: string[]): unknown[] {
+  const id = (x: unknown): string => String((x as Record<string, unknown> | null)?.id || '').trim().toUpperCase();
+  // The return names the link as "LINK D2", and so may the reply; its answer beside the grade is read so too.
+  const given = (Array.isArray(reply?.items) ? (reply!.items as unknown[]) : []).map(g => {
+    const x = g as Record<string, unknown> | null;
+    return x && typeof x === 'object' ? { ...x, id: linkIdOf(x) } : g;
+  });
+  const graded = takeEnforcerGrades(items, { items: given }, asked);
+  return graded.map((x, i) => {
+    const again = given.filter(g => id(g) === id(x));
+    // A grade that cannot be read leaves the entry as it was, its layers too.
+    if (x === items[i] || again.length !== 1) return items[i];
+    const g = again[0] as Record<string, unknown>;
+    if (!hasValidDecisionLayers(parseLayersRecord(g.layers), true)) return items[i];
+    if (decisionStatementsEnabled() && !statementOf(g) && !statementText(g.reason)) return items[i];
+    const { layers: _layers, statement: _statement, reason: _reason, ...rest } = items[i] as Record<string, unknown>;
+    return { ...rest, ...g, id: rest.id, kind: (x as Record<string, unknown>).kind, grade: (x as Record<string, unknown>).grade };
+  });
 }
 
 const WAVE_BJ_BREAK_COLLISION_GRADES = new Set(['DEFENDER_LINK_BROKEN', 'CHALLENGER_LINK_BROKEN']);
@@ -6657,7 +6885,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             rule: 'E-RECON-SHOWN',
             item: p.item_id,
             cure_status: missing ? 'FIRST_GRADE_STANDS' : note ? 'NO_SENTENCE' : 'SHOWN',
-            cure_reason: `${p.judge_grade} -> ${missing || r.action === 'HOLD' ? p.judge_grade : p.enforcer_grade}${shownFaultsAtFirst.has(id) ? ' | sent back once' : ''}${missing ? ` | ${missing}` : ''}${note ? ` | ${note}` : ''}`,
+            cure_reason: `${p.judge_grade} -> ${missing || r.action === 'HOLD' ? p.judge_grade : finalGrade(r)}${shownFaultsAtFirst.has(id) ? ' | sent back once' : ''}${missing ? ` | ${missing}` : ''}${note ? ` | ${note}` : ''}`,
             at: new Date().toISOString(),
           });
           if (missing && r.action === 'ACCEPT') {
@@ -6666,6 +6894,28 @@ export async function runWaveBjReconPhaseForOutcomes(
           }
         }
         repliesBySeat[j.seat] = parsedReplies;
+        if (resultGiven && concedeRepairsEnabled() && gradesNow() !== stated && Date.now() < stepDeadlineMs - 15_000) {
+          const stand = parsedReplies.map(r => `${r.item_id.trim().toUpperCase()} ${finalGrade(r) ?? 'as given'}`);
+          const againPrompt = buildResultStatementAgainPrompt(stand, dashN5Active(cp));
+          const againMsgs = [...(threadsBySeat.get(j.seat) || []), { role: 'user', content: againPrompt }];
+          const againStage = 'WAVE_BJ_RECONSIDERATION_RESULT_AGAIN';
+          const aT0 = Date.now();
+          try {
+            const again = await transports.llm.call({
+              stage: againStage, seat: j.seat, fam: j.fam, model: j.api_model, max_tokens: seatMaxTokens(findSeatConfig(cp, j.seat) || null), timeout_ms: PANEL_CALL_TIMEOUT_MS,
+              stepDeadlineMs, cache_key: reconConvKey, conv_id: reconConvKey, messages: againMsgs,
+            });
+            addedCosts.push(toCallCostEntry(againStage, j.seat, j.api_model, again));
+            threadsBySeat.set(j.seat, [...againMsgs, { role: 'assistant', content: again.text }]);
+            const anew = resultStatementOf(parseWaveBjJsonObject(again.text));
+            if (anew && namesBothSides(anew)) {
+              resultGiven = anew;
+              stated = gradesNow();
+            }
+          } catch (err) {
+            addedCosts.push(toFailedCallCostEntry(againStage, j.seat, j.api_model, Date.now() - aT0, err instanceof Error ? err.message : String(err)));
+          }
+        }
         if (resultGiven) resultAfterRecon.set(j.seat, { text: resultGiven, older: gradesNow() !== stated });
         const repliedIdSet = new Set(parsedReplies.map(r => r.item_id.trim().toUpperCase()));
         const askedIds = [...diffs, ...withdrawn].map(d => d.item_id);
@@ -7879,7 +8129,7 @@ async function runWaveBjOversightPhaseForOutcomes(
         oversightFindingsToJudgeOnly: dashCfg.violationStatementsEnabled,
       },
     );
-    applied.ledger = withResultStatementAfter(j.verdict_ledger, applied.ledger, j.recon_result_statement, j.recon_result_statement_older);
+    applied.ledger = withResultStatementAfter(j.verdict_ledger, applied.ledger, j.recon_result_statement, j.recon_result_statement_older || !repliedGradesEntered(j.verdict_ledger, applied.ledger, repliesBySeat[j.seat] || [], ref));
     if (
       dashCfg.violationStatementsEnabled &&
       applied.pending_oversight_findings &&

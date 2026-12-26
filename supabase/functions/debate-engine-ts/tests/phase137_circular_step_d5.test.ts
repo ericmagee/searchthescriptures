@@ -8,7 +8,7 @@ import {
   buildDashboardLexiconSheet,
   buildWordFormLinesFromOriginalWords,
   compareWordFormLines,
-  CIRCULAR_STEP_D5_CLASS1_RULE,
+  circularClass1Rule,
   CIRCULAR_STEP_D5_CLASS2_3B_I,
   CIRCULAR_STEP_D5_CLASS2_3B_II,
   CIRCULAR_STEP_D5_P1_LINK_STEPS_RULE,
@@ -22,6 +22,7 @@ import {
   resolveBadTestimonyDashboardConfig,
   resolveBadTestimonyPrompts,
 } from '../core/bad_testimony_dashboard.ts';
+import { CIRCULAR_D3_P2_CHECK_D, circularDraft3Enabled } from '../core/circular_draft3.ts';
 import { applyReadersLayersRule } from '../core/readers_layers_rule.ts';
 import {
   resolveDashboardLexiconSheet,
@@ -135,7 +136,7 @@ test('P137-2: Switch ON injects verbatim 97926f155 s2/s3/s3A/s3B/s4 with 0 apply
       ['P2', prompts.backupAuditSystemPrompt],
       ['P3', prompts.adminSendBackSystemPrompt],
     ] as const) {
-      assert.ok(text.includes(CIRCULAR_STEP_D5_CLASS1_RULE), `${label} must carry verbatim 97926f155 s2 CLASS 1`);
+      assert.ok(text.includes(circularClass1Rule()), `${label} must carry verbatim 97926f155 s2 CLASS 1`);
       assert.equal(
         text.includes("unless the block uses that person's thought itself as proof of that side's answer"),
         false,
@@ -151,12 +152,15 @@ test('P137-2: Switch ON injects verbatim 97926f155 s2/s3/s3A/s3B/s4 with 0 apply
       assert.ok(layered.includes('LAYERS ON EVERY DECISION:'), `${label} must still receive layers rule cleanly`);
     }
 
-    assert.ok(prompts.backupAuditSystemPrompt.includes(CIRCULAR_STEP_D5_P2_CHECK_D), 'P2 must carry verbatim s3 check (d)');
-    assert.equal(prompts.step1SystemPrompt.includes(CIRCULAR_STEP_D5_P2_CHECK_D), false, 'P1 must not carry P2 check (d)');
-    assert.equal(prompts.adminSendBackSystemPrompt.includes(CIRCULAR_STEP_D5_P2_CHECK_D), false, 'P3 must not carry P2 check (d)');
+    const checkD = circularDraft3Enabled() ? CIRCULAR_D3_P2_CHECK_D : CIRCULAR_STEP_D5_P2_CHECK_D;
+    assert.ok(prompts.backupAuditSystemPrompt.includes(checkD), 'P2 must carry verbatim s3 check (d)');
+    assert.equal(prompts.step1SystemPrompt.includes(checkD), false, 'P1 must not carry P2 check (d)');
+    assert.equal(prompts.adminSendBackSystemPrompt.includes(checkD), false, 'P3 must not carry P2 check (d)');
 
-    assert.ok(prompts.step1SystemPrompt.includes(CIRCULAR_STEP_D5_P1_LINK_STEPS_RULE), 'P1 must carry verbatim s4 link_steps rule');
-    assert.ok(prompts.step1SystemPrompt.includes('"link_steps":[{"side":"DEFENDER|CHALLENGER"'), 'P1 schema must include link_steps');
+    // Draft 3 asks one question of the reason and has no list of link steps.
+    const listed = !circularDraft3Enabled();
+    assert.equal(prompts.step1SystemPrompt.includes(CIRCULAR_STEP_D5_P1_LINK_STEPS_RULE), listed, 'P1 must carry verbatim s4 link_steps rule');
+    assert.equal(prompts.step1SystemPrompt.includes('"link_steps":[{"side":"DEFENDER|CHALLENGER"'), listed, 'P1 schema must include link_steps');
     assert.equal(prompts.backupAuditSystemPrompt.includes(CIRCULAR_STEP_D5_P1_LINK_STEPS_RULE), false);
     assert.equal(prompts.adminSendBackSystemPrompt.includes(CIRCULAR_STEP_D5_P1_LINK_STEPS_RULE), false);
   });

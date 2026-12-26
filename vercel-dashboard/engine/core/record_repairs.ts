@@ -2,11 +2,14 @@
  * Three small repairs of the record after the first debate of 12-24 (Wall 18565 R5 and R7, 18573 R10), both sides alike.
  */
 import type { EnteredConcededLinkRef } from './verdict_ledger.ts';
+import { TAKES_BACK_VERB, withoutListMark } from './entry_reply.ts';
 
 const on = (name: string): boolean =>
   /^(?:1|true|yes|on)$/i.test(
     String((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[name] ?? '').trim(),
   );
+
+const WITHDRAWS = new RegExp(`^(?:(?:and|so|therefore),?\\s+)?I\\s+(?:also\\s+|now\\s+|therefore\\s+)?${TAKES_BACK_VERB}\\b(.*)$`, 'is');
 
 /** R7: a link that is entered conceded and graded CONCEDED bears the grade the page calls for, whatever fault the judge named in it. */
 export function enteredConcedeStands(
@@ -32,10 +35,10 @@ function withdrawnQuotes(text: string): string[] {
     quotes.push(q);
     return `\u0001${quotes.length - 1}\u0002${/[.?!]\s*$/.test(q) ? '.' : ''}`;
   });
-  const sentences = masked.replace(/\*+/g, '').split(/(?<=[.?!])\s+(?=[A-Z[\u0001])|\n+/).map(x => x.trim()).filter(Boolean);
+  const sentences = masked.replace(/\*+/g, '').split(/(?<=[.?!])\s+(?=[A-Z[\u0001])|\n+/).map(withoutListMark).filter(Boolean);
   const refused = (x: string | undefined): boolean => /\b(?:nothing|not|never|refuse[ds]?|cannot|none)\b|n['\u2019]t\b/i.test(x || '');
   return sentences.flatMap((x, i) => {
-    const w = x.match(/^(?:(?:and|so|therefore),?\s+)?I\s+(?:also\s+|now\s+|therefore\s+)?withdraw\b(.*)$/is);
+    const w = x.match(WITHDRAWS);
     if (!w || refused(x) || refused(sentences[i + 1])) return [];
     return [...w[1].matchAll(/\u0001(\d+)\u0002/g)].map(m => quotes[Number(m[1])]);
   });

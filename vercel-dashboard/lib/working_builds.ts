@@ -56,6 +56,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'ANSWER_NOT_LAID_AGAIN_ENABLED',
   // A reply that neither Dashboard reader took stands under its entry, with the reason of each.
   'REFUSED_ANSWER_KEPT_ENABLED',
+  // An admin that refuses an answer names the layer that fails; after one return, a refusal that names none is not taken.
+  'REFUSED_ANSWER_NAMES_LAYER_ENABLED',
+  // An answer that quotes two different layers of its earlier round is not refused for one shortened gloss beside them.
+  'ANSWER_ON_TWO_LAYERS_ENABLED',
   // 3. The bad testimony report: every answer of a judge shows the four layers.
   'JUDGES_REPORT_ANSWER_LAYERS_ENABLED',
   // The sign-off record also reads the answers a judge gave in its first request.
@@ -71,6 +75,9 @@ export const WORKING_BUILDS: readonly string[] = [
   // An OVERRIDE of a concede lifts a line only with its own four layers and the approval of the Dashboard admin and of
   // the Enforcer, both.
   'OVERRIDE_TWO_APPROVERS_ENABLED',
+  // An override of the Central Enforcer that both approvers approved reaches each judge that holds the concede; an answer
+  // that does not go with its grade goes back once. Both sides alike.
+  'CONCEDE_REPAIRS_ENABLED',
   // CONCEDED or UNFOOTED_L4 is lifted to STANDS only with that side's own words, for either side.
   'LIFT_NEEDS_QUOTE_ENABLED',
 ];

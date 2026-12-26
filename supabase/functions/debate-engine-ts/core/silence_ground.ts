@@ -17,12 +17,15 @@ export const SILENCE_IS_NO_GROUND =
 
 const ROW = '(?:rows?|verses?|texts?|lines?|passages?|scriptures?|records?|accounts?|witness(?:es)?|patterns?)';
 const TELL = '(?:stat|narrat|say|tell|mention)';
+const IS_SILENT = '(?:is|are|was|were|remains?|stays?) (?:(?:\\w+ly|still|altogether|quite) )?silent';
 const SILENT = new RegExp(
   [
     `\\bno (?:\\w+ ){0,3}?${ROW}(?:'s own words)?(?: \\w+){0,3}? ${TELL}(?:e|es|s|ing)?\\b`,
     `\\b${ROW}\\b(?: \\w+){0,4}? (?:${TELL}(?:e|es|s)? no|(?:do|does|did) not (?:\\w+ly )?${TELL}e?|(?:never|nowhere) ${TELL}(?:e|es|s)?)\\b`,
     '\\b(?:not|never|nowhere) (?:\\w+ly )?(?:stated|narrated|told|mentioned)\\b',
     '\\b(?:is|are|was|were|be|remains?|left|leaves?) (?:\\w+ ){0,4}?unstated\\b',
+    // "says nothing", "is silent" (Wall 19674 A), where a row is what says nothing (Wall 19700 A 2).
+    `\\b${ROW}\\b(?: \\w+){0,4}? (?:${TELL}(?:e|es|s)? nothing(?! (?:less|short|but|other|false|wrong|contrary|more)\\b)|${IS_SILENT})\\b`,
   ].join('|'),
   'i',
 );
@@ -34,9 +37,13 @@ const GRADE_AGAIN =
 const clausesOf = (text: string): string[] =>
   text.split(/[;:]\s*|\.(?:\s+|$)|,\s+(?=(?:so|thus|therefore|hence|and|but|while|yet|because|since)\b)/i).filter(c => c.replace(GRADE_AGAIN, '') !== '');
 
+/** A verse named only to say that it does not state the point is silence too: "Matthew 1:18 does not narrate his begetting." (Wall 19602 A 2) */
+const ONE_VERSE = '(?:\\b[1-3] )?\\b[A-Z][a-z]+(?: of [A-Z][a-z]+)? \\d+:\\d+(?:[-\\u2013]\\d+)?(?:,? (?:and |or |nor )?(?:\\d+:\\d+(?:[-\\u2013]\\d+)?|\\d+(?![\\d:]| [A-Z])))*';
+const VERSE_IS_SILENT = new RegExp(`${ONE_VERSE}(?:(?:,? (?:and|or|nor) |, )${ONE_VERSE})*(?= (?:(?:do|does|did) not (?:\\w+ly )?${TELL}|(?:never|nowhere) ${TELL}|(?:\\w+ly )?${TELL}(?:e|es|s)? (?:no|nothing)\\b|${IS_SILENT}\\b))`, 'g');
+
 /** Whether the words given for a decision say nothing but that no verse states the point. */
 export function onlyGroundIsSilence(words: Array<string | undefined>): boolean {
-  const clauses = words.flatMap(w => clausesOf(String(w || '')));
+  const clauses = words.flatMap(w => clausesOf(String(w || '').replace(VERSE_IS_SILENT, 'the verse')));
   return clauses.length > 0 && clauses.every(c => SILENT.test(c) && !VERSE.test(c));
 }
 

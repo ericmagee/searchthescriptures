@@ -25,10 +25,12 @@ import {
 import type { OverridePostureTurnCache, OverrideRole } from '../core/override_ground_checker.ts';
 import { extractAllCanonicalKjvRefs, overrideKeystoneFactEnabled, overrideTwoApproversEnabled } from '../core/panel_pipeline.ts';
 import type { EnteredConcededLinkRef, JudgeConcedeAnswer, LedgerDefect } from '../core/verdict_ledger.ts';
-import { normalizeOverrideFact } from '../core/verdict_ledger.ts';
-import { approveOverrides, NO_TIME } from './override_approval.ts';
+import { concedesThatStand, normalizeOverrideFact } from '../core/verdict_ledger.ts';
+import { approvedKey, concedeRepairsEnabled } from '../core/concede_repairs.ts';
+import type { ApprovedGround } from '../core/concede_repairs.ts';
+import { approvedGroundsIn, approveOverrides, NO_TIME } from './override_approval.ts';
 import { toCallCostEntry, toFailedCallCostEntry } from './transports.ts';
-import type { CallCostEntry, DebateCheckpoint, LlmCallRequest, LlmCallResponse, LlmTransport, OrchestratorTransports, VerseRow } from './types.ts';
+import type { CallCostEntry, DebateCheckpoint, JudgeSeatOutcome, LlmCallRequest, LlmCallResponse, LlmTransport, OrchestratorTransports, VerseRow } from './types.ts';
 
 const idOf = (s: unknown): string => String(s || '').trim().replace(/^LINK\s+/i, '').trim().toUpperCase();
 const flat = (s: string): string => s.toLowerCase().replace(/^\s*\[[a-z0-9]+\]/, '').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -77,6 +79,8 @@ export interface OverrideCheckParams {
   answers: JudgeConcedeAnswer[] | undefined;
   /** The answers before the send-back: a ground already shown and given again is not checked twice. */
   before?: JudgeConcedeAnswer[];
+  /** Grounds that both approvers found shown in this debate: the same ground on the same line needs no new approval. */
+  approved?: ApprovedGround[];
   role: OverrideRole;
   model: string;
   stage: string;
@@ -247,6 +251,44 @@ export const overrideChecksWait = (cp: DebateCheckpoint): boolean =>
   ) ||
     anOverrideWaits(cp.bad_testimony_dashboard?.phase2_central_concede_answers) ||
     anOverrideWaits(cp.bad_testimony_dashboard?.phase2_oversight_concede_answers));
+
+/** The steps before which a judge is shown the approved grounds: after the Central Enforcer, and before the count. */
+const GROUND_STEPS = new Set(['SENDBACK_REREAD_GATE', 'FACTUAL_APPEAL', 'SCORE_PANEL']);
+
+/** Every ground of this debate that both approvers found shown, by a judge or by an enforcer. */
+export function approvedGroundsOf(cp: DebateCheckpoint): ApprovedGround[] {
+  const dash = cp.bad_testimony_dashboard;
+  const seats = [cp.panel_judgments, cp.alt1_judgments, cp.alt2_judgments, cp.alt3_judgments].flatMap(list => list || []);
+  return approvedGroundsIn(
+    [
+      ...seats.filter(j => !j.removed).flatMap(j => j.verdict_ledger?.concede_answers || []),
+      ...(dash?.phase2_central_concede_answers || []),
+      ...(dash?.phase2_oversight_concede_answers || []),
+    ].filter(ca => !ca.not_entered_no_layers),
+    dash,
+  );
+}
+
+/** The approved grounds that this judge is still to see: on a link whose concede stands on its sheet, not its own, each once. */
+export function groundsToShow(j: JudgeSeatOutcome, approved: ApprovedGround[], dash: OverrideCheckParams['dash']): ApprovedGround[] {
+  if (j.removed || !j.verdict_ledger || (j.step2_pending_defects || []).length > 0 || anOverrideWaits(j.verdict_ledger.concede_answers)) return [];
+  const answers = j.verdict_ledger.concede_answers || [];
+  const held = concedesThatStand(withFacts(dash?.phase2_entered_conceded || [], dash), answers);
+  const own = new Set(approvedGroundsIn(answers, dash).map(approvedKey));
+  const shown = new Set(j.approved_grounds_shown || []);
+  return approved.filter(g => held.has(g.link_id) && !own.has(approvedKey(g)) && !shown.has(approvedKey(g)));
+}
+
+/** Whether an approved ground is to be shown to a judge before the next step (Wall 19359 B 2, 19363 A 2, 19376 B 1). */
+export function approvedGroundWaits(cp: DebateCheckpoint): boolean {
+  if (!concedeRepairsEnabled() || !overrideKeystoneFactEnabled() || !overrideTwoApproversEnabled()) return false;
+  if (!GROUND_STEPS.has(cp.stage_cursor) || !cp.central_enforcer_ref || cp.wave_bj_phase === 'RECON_DONE') return false;
+  const approved = approvedGroundsOf(cp);
+  if (approved.length === 0) return false;
+  return [cp.panel_judgments, cp.alt1_judgments, cp.alt2_judgments, cp.alt3_judgments].some(list =>
+    (list || []).some(j => groundsToShow(j, approved, cp.bad_testimony_dashboard).length > 0),
+  );
+}
 
 /** An OVERRIDE sent back and not answered: the concede stands, and the page says that no answer came. */
 export function overridesUnanswered(

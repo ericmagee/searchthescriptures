@@ -3,8 +3,9 @@
  * and Wall 18529 part B, e). A judge that quotes only what the link concludes has shown no circular step. The same for
  * both sides. No grade is changed here.
  */
-import { loose, quotationsOf, quotedPieces, blocksOfLink, underTags, versesOf, wordCount } from './side_blocks.ts';
+import { loose, quotationsOf, quotedPieces, blocksOfLink, blocksOfSide, underTags, versesOf, wordCount } from './side_blocks.ts';
 import type { Block, Rounds } from './side_blocks.ts';
+import { CIRCULAR_D3_GROUND, circularDraft3Enabled, linksNamedIn, withoutHeadName } from './circular_draft3.ts';
 import { normalizeForVerbatimMatch } from './factual_appeal.ts';
 import type { CanonicalChecklist, CanonicalLink, LedgerDefect, LedgerLinkEntry } from './verdict_ledger.ts';
 
@@ -24,11 +25,21 @@ export const CIRCULAR_GROUND_STATEMENT_RULE = `TEST: set that side's own answer 
 /** B 2: the grade, in both forms of the rule. */
 export const CIRCULAR_GROUND_GRADE_RULE = `For a circular step, the \`reason\` of the strike begins with CIRCULAR and quotes its ground: ${THE_GROUND}.`;
 
+/** The same two with draft 3 of the rule: no TEST, and the ground is the reason that is that side's answer (Wall 19489, 4). */
+export const circularGroundStatementRule = (): string =>
+  circularDraft3Enabled()
+    ? `The reason is the words that the side gives for the step, in the same block or in a place that the block names for it. With CIRCULAR, \`circular_ground\` quotes, whole with its round tag, ${CIRCULAR_D3_GROUND}, and \`fault\` does not read CIRCULAR.`
+    : CIRCULAR_GROUND_STATEMENT_RULE;
+const circularGroundGradeRule = (): string =>
+  circularDraft3Enabled() ? CIRCULAR_GROUND_GRADE_RULE.replace(THE_GROUND, () => CIRCULAR_D3_GROUND) : CIRCULAR_GROUND_GRADE_RULE;
+const NOT_THE_GROUND = (): string =>
+  circularDraft3Enabled() ? "not the words of the reason that are that side's answer" : 'not the ground that takes the matter in dispute as given';
+
 const FAULTS_END = "OWN WORDS, that side's own words grant, withdraw or speak against it; or NONE.";
 const GRADE_NOW = 'Quote the circular step in `reason`.';
 
 export const statementWordsWithGround = (text: string): string =>
-  circularGroundQuoted() ? text.replace(FAULTS_END, () => `${FAULTS_END} ${CIRCULAR_GROUND_STATEMENT_RULE}`) : text;
+  circularGroundQuoted() ? text.replace(FAULTS_END, () => `${FAULTS_END} ${circularGroundStatementRule()}`) : text;
 /** Wall 18555 A 1: the second request says what a point without its ground does not do. */
 export const NO_GROUND_BINDS_NO_GRADE_RULE =
   "A point whose `ground_check` reads NO GROUND QUOTED binds no grade, here or by \"a fault I name in a link is graded on that link\" in Commitment 4: grade the link by the rules above. That point carries no fault to the other side's link.";
@@ -36,7 +47,7 @@ const KEYSTONE_MOVES = 'On CK, OWN WORDS alone moves the grade.';
 export const answersWordsWithGround = (text: string): string =>
   circularGroundQuoted() ? text.replace(KEYSTONE_MOVES, () => `${KEYSTONE_MOVES} ${NO_GROUND_BINDS_NO_GRADE_RULE}`) : text;
 export const gradeWordsWithGround = (text: string): string =>
-  circularGroundQuoted() ? text.replace(GRADE_NOW, () => CIRCULAR_GROUND_GRADE_RULE) : text;
+  circularGroundQuoted() ? text.replace(GRADE_NOW, circularGroundGradeRule) : text;
 
 const OPENS_A_CONCLUSION = /^["\u201c]?(?:so|therefore|thus|hence|wherefore)\b[\s,]*/i;
 const sentencesOf = (t: string): string[] => t.split(/(?<=[.?!]["\u201d]?)\s+(?=["\u201c]?\p{Lu})/u).filter(x => x.trim());
@@ -135,8 +146,11 @@ function readIn(piece: string, blocks: Block[], kjv?: KjvCheck): Reading {
 function readGround(quotations: string[], rounds: Rounds, link: CanonicalLink, links: CanonicalLink[], kjv?: KjvCheck): Reading {
   const own = blocksOfLink(rounds, link);
   const { told } = conclusionsOf(own);
+  const otherLines = declaredLines(rounds, link, links).map(d => d.line);
   const others = links.filter(l => l.side === link.side && l.id !== link.id && l.id !== 'CK').map(l => blocksOfLink(rounds, l));
   const readPiece = (p: string): Reading => {
+    // Draft 3: the declared line of another link is what that link concludes; it is a ground beside the name of that link, or as words of this link's own block.
+    if (otherLines.some(line => p.includes(line)) && !laidFor(rounds, link).some(b => loose(b.text).includes(p))) return 'CONCLUSION';
     const here = readIn(p, own, kjv);
     if (here !== 'NOWHERE') return here;
     const there = others.map(b => readIn(p, b, kjv));
@@ -149,6 +163,34 @@ function readGround(quotations: string[], rounds: Rounds, link: CanonicalLink, l
     return read.map(x => (x !== 'ECHO' ? x : read.includes('VERSE') ? 'VERSE' : 'GROUND'));
   });
   return (['GROUND', 'CONCLUSION', 'VERSE'] as const).find(x => readings.includes(x)) || 'NOWHERE';
+}
+
+/**
+ * Draft 3: the blocks laid for this link by its name; where none is, those at its verses, and where none is either (a
+ * Challenger's first rounds have numbers of their own), every block of that side. The declared chain is none of them.
+ */
+function laidFor(rounds: Rounds, link: CanonicalLink): Block[] {
+  const laidIn = (blocks: Block[]) => blocks.filter(b => b.round !== 'DECLARED' && !/DECLARED\s+CHAIN/i.test(b.text));
+  const laid = laidIn(blocksOfLink(rounds, link));
+  const named = laid.filter(b => b.links.has(link.id.trim().toUpperCase()));
+  return named.length > 0 ? named : laid.length > 0 ? laid : laidIn(blocksOfSide(rounds, link.side));
+}
+/** Draft 3: the declared lines of the other links of that side. */
+const declaredLines = (rounds: Rounds, link: CanonicalLink, links: CanonicalLink[]): Array<{ id: string; line: string }> =>
+  !circularDraft3Enabled()
+    ? []
+    : links
+        .filter(l => l.side === link.side && l.id !== link.id)
+        .flatMap(l => blocksOfLink(rounds, l).filter(b => b.round === 'DECLARED').map(b => ({ id: l.id.trim().toUpperCase(), line: loose(b.text.trim()) })))
+        .filter(d => wordCount(d.line) >= 3);
+/** Draft 3: the name of another link that a block of this link gives, and the declared line of that same link, both quoted. */
+function namesALinkAndItsLine(text: string, rounds: Rounds, link: CanonicalLink, links: CanonicalLink[]): boolean {
+  if (!circularDraft3Enabled()) return false;
+  const said = loose(text);
+  const inBlocks = linksNamedIn(laidFor(rounds, link).map(b => (/^\s*#/.test(b.text) ? b.text.replace(/^[^\n]*\n?/, '') : withoutHeadName(b.text))).join('\n'), link.side);
+  return declaredLines(rounds, link, links).some(
+    ({ id, line }) => said.includes(line) && inBlocks.includes(id) && linksNamedIn(said.split(line).join(' | '), link.side).includes(id),
+  );
 }
 
 const linksOf = (c: CanonicalChecklist | null | undefined): CanonicalLink[] => [...(c?.defender_links || []), ...(c?.challenger_links || [])];
@@ -167,19 +209,20 @@ export function statementGroundQuoted(
   if (!link) return true;
   const given = String(point.circular_ground || '').replace(/^\s*\[?(?:CR|DR)[1-4]\]?\s*:?\s*/i, '');
   const whole = given.replace(/^["\u201c]|["\u201d]$/g, '').replace(/["\u201c\u201d]/g, ' ');
-  return readGround([whole, ...quotationsOf(given)], rounds, link, links, kjv) === 'GROUND';
+  return namesALinkAndItsLine(given, rounds, link, links) || readGround([whole, ...quotationsOf(given)], rounds, link, links, kjv) === 'GROUND';
 }
 
 /** What the `reason` of an UNFOOTED_L4 leaves unshown of a circular step, or null. */
 export function circularReasonLack(reason: string, rounds: Rounds, link: CanonicalLink, links: CanonicalLink[], kjv?: KjvCheck): string | null {
+  if (namesALinkAndItsLine(reason, rounds, link, links)) return null;
   const read = readGround(quotationsOf(reason), rounds, link, links, kjv);
   if (read === 'GROUND') return null;
   if (read === 'VERSE') {
-    return 'the `reason` says that a step is circular and quotes only a verse, not the ground that takes the matter in dispute as given';
+    return `the \`reason\` says that a step is circular and quotes only a verse, ${NOT_THE_GROUND()}`;
   }
   return read === 'NOWHERE'
     ? `the \`reason\` says that a step is circular and quotes no words of a block of the ${link.side} for this link or the link it rests on`
-    : 'the `reason` says that a step is circular and quotes only the conclusion of the link, not the ground that takes the matter in dispute as given';
+    : `the \`reason\` says that a step is circular and quotes only the conclusion of the link, ${NOT_THE_GROUND()}`;
 }
 
 /** "The step is not circular" names no circular step. */

@@ -10,11 +10,13 @@ const LINE = 'So the act falls within the espousal of the two.';
 const STEP = 'The act that brings the flesh to the child therefore belongs before the taking.';
 const ROWS = '[L1] Romans 1:3: "made of the seed of David according to the flesh"\n[L3] Matthew 1:24: "and took unto him his wife"';
 const LAYERS = { l1: 'a', l2: 'b', l3: 'c', l4: 'd' };
+/** The layer that a refusal names (switch REFUSED_ANSWER_NAMES_LAYER_ENABLED, tested in phase224). */
+const FAILS = { layer: 'Romans 1:3', words: 'made of the seed of David' };
 const SPLIT = LINE.replace('within the ', 'within the\n');
 
 for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const) {
   const entry: any = { num: 6, side, round: `${p}3`, entered_after_round: 3, line_pos_in_round: 0, link_id: null, quote: LINE, class: 'CLASS 1', card: { establishment: 'x' }, status: 'OPEN', count: 1, laid_in_rounds: [`${p}3`], laid_quotes: [LINE] };
-  const says = (laid_quote: string): any => ({ num: 6, laid_again: 'YES', laid_quote, response: 'NONE', layers_round: null, response_quote: null, carries: 'NOT CARRIED', why: 'the rows do not state the act', layers: LAYERS });
+  const says = (laid_quote: string): any => ({ num: 6, laid_again: 'YES', laid_quote, response: 'NONE', layers_round: null, response_quote: null, carries: 'NOT CARRIED', why: 'the rows do not state the act', layers: LAYERS, fails: FAILS });
   const read = (text: string, laid = STEP) => applyP5ResponseUpdates([entry], [says(laid)], [says(laid)], 4, { [`${p}1`]: '[L4] First.', [`${p}3`]: LINE, [`${p}4`]: text } as any)[0];
   const isReply = (text: string, words: string) => {
     const e = read(`## Links\n\nOther words.\n\n${text}\n\n## Next part\n\nMore.`);

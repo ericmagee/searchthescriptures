@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
+import { circularAnswerRule } from '../core/bad_testimony_dashboard.ts';
+import { circularDraft3Enabled, gradeWordsDraft3 } from '../core/circular_draft3.ts';
 import {
   buildCentralEnforcerMessages,
   buildFinalOversightMessages,
@@ -26,6 +28,9 @@ const EXPECTED_LIVE_OVERSIGHT_CLAUSE =
   'APPROVE "UNFOOTED_L4" when grounded in fewer than two prior layers ([L1]-[L3]) or circular footing under (b); VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the block exhibits >=2 prior layers ([L1]-[L3]) and no circular step under (b) is quoted';
 const EXPECTED_DRAFT5_OVERSIGHT_CLAUSE =
   'APPROVE "UNFOOTED_L4" when the [L4] fails the rule quoted in (a) or has circular footing under (b); VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the [L4] meets the rule quoted in (a) and no circular step under (b) is quoted';
+
+/** The stored text with the rule on a circular step that is in force. */
+const inForce = (text: string): string => gradeWordsDraft3(text, circularAnswerRule());
 
 function withCommit12Switch<T>(val: string | undefined, fn: () => T): T {
   const prev = process.env.COMMIT12_GROUND_A_DRAFT5_ENABLED;
@@ -67,24 +72,26 @@ test('C12-1 (WALL-17822 #1 / WALL-17823 #3): switch defaults OFF (exact live d22
   // Default OFF -> exact live text
   withCommit12Switch(undefined, () => {
     assert.equal(commit12GroundADraft5Enabled(), false);
-    assert.equal(getWaveBjL4FootingAndExclusionRule(), WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE);
+    assert.equal(getWaveBjL4FootingAndExclusionRule(), inForce(WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE));
     assert.ok(getWaveBjL4FootingAndExclusionRule().includes(EXPECTED_LIVE_GROUND_A));
     assert.ok(!getWaveBjL4FootingAndExclusionRule().includes(EXPECTED_DRAFT5_GROUND_A));
   });
   withCommit12Switch('false', () => {
     assert.equal(commit12GroundADraft5Enabled(), false);
-    assert.equal(getWaveBjL4FootingAndExclusionRule(), WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE);
+    assert.equal(getWaveBjL4FootingAndExclusionRule(), inForce(WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE));
   });
 
   // Switch ON -> exact Draft 5 (27e40fad6) Ground (a) with Ground (b) intact
   withCommit12Switch('true', () => {
     assert.equal(commit12GroundADraft5Enabled(), true);
-    assert.equal(getWaveBjL4FootingAndExclusionRule(), WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5);
+    assert.equal(getWaveBjL4FootingAndExclusionRule(), inForce(WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5));
     assert.ok(getWaveBjL4FootingAndExclusionRule().includes(EXPECTED_DRAFT5_GROUND_A));
     assert.ok(!getWaveBjL4FootingAndExclusionRule().includes('exhibits fewer than two prior layers'));
     assert.ok(
       getWaveBjL4FootingAndExclusionRule().includes(
-        '(b) CIRCULAR FOOTING: the [L4] is reached only by taking the matter in dispute as given.',
+        circularDraft3Enabled()
+          ? "(b) CIRCULAR FOOTING: the step is drawn from that side's answer to the topic, and not from the rows."
+          : '(b) CIRCULAR FOOTING: the [L4] is reached only by taking the matter in dispute as given.',
       ),
     );
   });

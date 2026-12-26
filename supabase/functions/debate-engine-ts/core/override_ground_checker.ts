@@ -6,6 +6,7 @@
  */
 import { formatWordFormLine } from './morph_decoder.ts';
 import { e4lCanonDbBook, extractAllCanonicalKjvRefs, normalizeCanonicalKjvRef } from './panel_pipeline.ts';
+import { overrideRuleNow } from './concede_repairs.ts';
 import { coerceLinksToObject, isSubstantiveLinkValue } from './readers_layers_rule.ts';
 import { extractStatementRecordVerseRefs, findVerseTextForRef, normalizeKjvWordsForSubstring, overrideFactMatchesEntryFacts } from './verdict_ledger.ts';
 import type { FourLayers, JudgeConcedeAnswer, OverrideGroundCheckRecord, OverrideShownEntry } from './verdict_ledger.ts';
@@ -55,6 +56,7 @@ const NAMES: Record<string, string> = {
   'gpt-6.2-sol': 'Sol 6.2',
   'glm-5.3-flashx-legal': 'GLM 5.3 FlashX Legal',
   'gpt-6-luna': 'Luna 6',
+  'muse-ember-1.1': 'Ember 1.1',
 };
 /** The name of a model as the operator reads it. */
 export const modelName = (id: string): string => NAMES[id.split('/').pop()!.toLowerCase()] || id;
@@ -362,7 +364,7 @@ export function formatOverrideGroundNotShownSendBackLine(params: {
 }
 
 export function formatOverrideFormDefectSendBackLine(params: { linkId: string; reasons: string[]; role: OverrideRole }): string {
-  return `LINK ${params.linkId}: your OVERRIDE is not complete. ${params.reasons.join(' ')} Give your answer again, AGREE or OVERRIDE, by this rule: ${OVERRIDE_V2_DRAFT2_RULE} ${closingSentences(params.role)}`;
+  return `LINK ${params.linkId}: your OVERRIDE is not complete. ${params.reasons.join(' ')} Give your answer again, AGREE or OVERRIDE, by this rule: ${overrideRuleNow(OVERRIDE_V2_DRAFT2_RULE)} ${closingSentences(params.role)}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -502,6 +504,39 @@ export async function readOverrideRows(verses: string[], db: OrchestratorTranspo
 const MARKED = /^(?:NOT\s+LAID|NONE|N\/A|NULL|NOT\s+(?:APPLICABLE|GIVEN|PROVIDED|SUPPLIED|CITED|NEEDED|REQUIRED)|NO\s+(?:WORD|ORIGINAL|LEXICON|L2))\b/i;
 export const askAgain = (missing: string[]): string => `MISSING FROM YOUR ANSWER: ${missing.join('; ')}. Answer again, whole, in the same form.`;
 
+type Vote = 'SHOWN' | 'NOT SHOWN';
+const voteIn = (o: Row | null): Vote | null => {
+  const v = String(o?.answer || '').trim().toUpperCase();
+  return v === 'SHOWN' || v === 'NOT SHOWN' ? v : null;
+};
+
+/** A reply that gives a vote and lacks a part of its form is asked for that part alone (Wall 19365 C, 19369 B 2). */
+export const askForParts = (vote: Vote, given: Row, missing: string[]): string =>
+  [
+    `MISSING FROM YOUR ANSWER: ${missing.join('; ')}.`,
+    `YOUR VOTE, AS GIVEN: ${vote}.`,
+    'THE PARTS YOU GAVE:',
+    JSON.stringify(given),
+    'Return strict JSON and nothing else, with only what is missing, under the same keys. Your vote and the parts you gave stand. If you change your vote, answer again, whole, in the same form.',
+  ].join('\n');
+
+/** The parts given first, with those of the second reply laid over them; a blank lays nothing over. A changed vote stands alone. */
+export function withParts(given: Row, raw: string): string {
+  const o = objectIn(raw);
+  const vote = voteIn(o);
+  if (!o || (vote && vote !== voteIn(given))) return raw;
+  const isRow = (v: unknown): v is Row => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+  const lay = (a: Row, b: Row): Row => {
+    const out: Row = { ...a };
+    for (const [k, v] of Object.entries(b)) {
+      if (isRow(v)) out[k] = lay(isRow(a[k]) ? (a[k] as Row) : {}, v);
+      else if (String(v ?? '').trim()) out[k] = v;
+    }
+    return out;
+  };
+  return JSON.stringify(lay(given, o));
+}
+
 export function objectIn(raw: string): Row | null {
   const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const t = (fenced ? fenced[1] : raw).trim();
@@ -522,7 +557,7 @@ export function readOverrideCheckReply(
   ground: OverrideGroundType,
   shown: OverrideShownEntry[],
   held: { l2: boolean; l3: boolean },
-): { sendBack: string } | { sendBack: null; record: Omit<OverrideGroundCheckRecord, 'checker_seat' | 'checker_model'> } {
+): { sendBack: string; lacks?: string[] } | { sendBack: null; record: Omit<OverrideGroundCheckRecord, 'checker_seat' | 'checker_model'> } {
   if (!raw.trim()) return { sendBack: askAgain(['a valid JSON answer']) };
   const o = objectIn(raw);
   if (!o) return { sendBack: askAgain(['valid JSON']) };
@@ -563,13 +598,14 @@ export function readOverrideCheckReply(
     if (lacks.length === 0 && shownLower < 2) lacks.push('at least two lower layers with links');
     missing.push(...lacks);
   }
-  if (missing.length > 0) return { sendBack: askAgain(missing) };
+  if (missing.length > 0) return { sendBack: askAgain(missing), lacks: missing };
 
   const other = /NO\s+LONGER\s+LEADS/i.test(said('other')) ? 'NO LONGER LEADS' : 'STILL LEADS';
   if (ground === 'ROWS') {
     const flat = (v: string) => v.replace(/\s+/g, ' ').toLowerCase();
     if (!shown.some(s => new RegExp(`(?:^|[^0-9a-z])${flat(s.row)}(?![0-9])`).test(flat(layer('l1'))))) {
-      return { sendBack: askAgain(['layers.l1 (under ROWS, one of the rows laid for the ground)']) };
+      const lacks = ['layers.l1 (under ROWS, one of the rows laid for the ground)'];
+      return { sendBack: askAgain(lacks), lacks };
     }
     const none = /^NONE\b/i.test(said('part')) || said('part') === '';
     const partsWithItself =
@@ -690,7 +726,7 @@ export function factQuestion(o: OverrideCase, rows: OverrideRows): OverrideQuest
   return { system: OVERRIDE_CHECK_SYSTEM_PROMPT, text, read: raw => readOverrideCheckReply(raw, o.ground, o.shown, held) };
 }
 
-/** One checker, asked once and once more where its reply is missing, unfinished or parts with itself. */
+/** One checker, asked once and once more where its reply is missing, unfinished or parts with itself. A vote counts only with its form whole. */
 export async function askChecker(c: OverrideCheckCalls, who: Asked, q: OverrideQuestion): Promise<OverrideGroundCheckRecord> {
   const { text } = q;
   const record = { checker_seat: who.seat, checker_model: who.model };
@@ -702,16 +738,24 @@ export async function askChecker(c: OverrideCheckCalls, who: Asked, q: OverrideQ
   ];
   let messages = [...head, question];
   let why = '';
+  const lost: NonNullable<OverrideGroundCheckRecord['replies_not_taken']> = [];
+  const kept = () => (lost.length > 0 ? { replies_not_taken: lost } : {});
+  let given: Row | null = null;
   for (const tag of ['ASK', 'ASK_AGAIN']) {
     const reply = await ask(c, who, `${c.stage}_${tag}`, messages, true);
-    const read = q.read(reply.text);
-    if (read.sendBack === null) return { ...record, ...read.record };
+    const whole = given ? withParts(given, reply.text) : reply.text;
+    const read = q.read(whole);
+    if (read.sendBack === null) return { ...record, ...read.record, ...kept() };
     why = reply.error || (reply.text.trim() ? read.sendBack : 'the reply was empty');
+    const said = objectIn(whole);
+    const vote = voteIn(said);
+    lost.push({ ...record, why, text: reply.text, ...(vote ? { vote } : {}), ...(read.lacks ? { lacks: read.lacks } : {}) });
+    given = vote && read.lacks ? said : null;
     messages = reply.text.trim()
-      ? [...head, question, { role: 'assistant', content: reply.text }, { role: 'user', content: read.sendBack }]
+      ? [...head, question, { role: 'assistant', content: reply.text }, { role: 'user', content: given ? askForParts(vote!, given, read.lacks!) : read.sendBack }]
       : [...head, { role: 'user', content: `${text}\n\n${read.sendBack}` }];
   }
-  return { ...record, answer: 'NOT CHECKED', reason: why };
+  return { ...record, answer: 'NOT CHECKED', reason: why, ...kept() };
 }
 
 /** SHOWN by both: the override stands. One refusal: it goes back. Else it was not checked, and the concede stands. */

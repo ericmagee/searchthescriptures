@@ -5,7 +5,11 @@ const isOn = (name: string): boolean =>
   /^(?:1|true|yes|on)$/i.test(String(((globalThis as { process?: { env?: Env } }).process?.env || {})[name] ?? '').trim());
 export const answerNotLaidAgainEnabled = (): boolean => isOn('ANSWER_NOT_LAID_AGAIN_ENABLED');
 
-const ANSWERS_IT = /\b(?:ANSWERED|LAYERS\s+SHOWN|NOT\s+CIRCULAR|CURED|withdraw[ns]?|withdrew|narrow(?:s|ed)?)\b/i;
+/** The words by which a side takes its own words back, after "I" (Walls 19591 C 3, 19596 E). "I do not rely on" takes back nothing. */
+export const TAKES_BACK_VERB = '(?:withdraw|retract|(?:can\\s+)?no\\s+longer\\s+rely\\s+(?:up)?on)';
+/** A sentence without the mark of its list. A line set after ">" may be another's words and keeps its mark. */
+export const withoutListMark = (s: string): string => s.trim().replace(/^(?:(?:[-\u2022\u2013]|\d+[.)])\s+)+/, '');
+const ANSWERS_IT = new RegExp(`\\b(?:ANSWERED|LAYERS\\s+SHOWN|NOT\\s+CIRCULAR|CURED|withdraw[ns]?|withdrew|I\\s+(?:(?:also|now|therefore)\\s+)?${TAKES_BACK_VERB}|narrow(?:s|ed)?)\\b`, 'i');
 /** The debaters' own form: the line that quotes the entry, or the line that leads to it, begins with "Entry" and names it. */
 const ENTRY_FORM = /^[\s>#*_-]*Entry[\s*_]*(?:[#:\d]|on\b)/i;
 const NEXT_PART = /^\s*(?:#{1,6}\s|-{3,}\s*$)/;
@@ -62,10 +66,10 @@ export const refusedAnswerKeptEnabled = (): boolean => isOn('REFUSED_ANSWER_KEPT
 export interface AnswerRefused {
   round: string;
   words: string | null;
-  admin: { reason: string; layers?: unknown; taken?: string };
-  backup: { reason: string; layers?: unknown; taken?: string };
+  admin: { reason: string; layers?: unknown; taken?: string; no_layer_named?: true };
+  backup: { reason: string; layers?: unknown; taken?: string; no_layer_named?: true };
 }
-interface Reading { why?: string; response?: string; response_quote?: string | null; layers?: unknown }
+interface Reading { why?: string; response?: string; response_quote?: string | null; layers?: unknown; no_layer_named?: boolean }
 
 /** A sentence with its closing point, also behind a closing mark. */
 const ended = (s: string): string => (/[.!?]["'\u2019\u201d)\]]*$/.test(s) ? s : `${s}.`);
@@ -79,6 +83,15 @@ const saidInRound = (words: string | null | undefined, round: string): string =>
   return !none && parts.length > 0 && parts.every(w => ` ${plain(round)} `.includes(` ${w} `)) ? said : '';
 };
 
+const LAID = /\[L[1-3]\]/;
+/** A mention that takes nothing back and quotes nothing but the entry's own words. */
+function isBareMention(words: string, quotes: string[]): boolean {
+  if (LAID.test(words) || /withdr[ae]w|retract|no\s+longer\s+rely|narrow/i.test(words)) return false;
+  const entry = quotes.map(q => plain(q).split(' ').filter(Boolean).join('[^a-z0-9]+')).filter(Boolean);
+  const rest = entry.reduce((t, q) => t.replace(new RegExp(`["\u201c]?${q}[.,;:]?["\u201d]?`, 'gi'), ' '), words);
+  return [...rest.matchAll(/["\u201c]([^"\u201d\n]{3,})/g)].every(m => quotes.some(q => ` ${plain(q)} `.includes(` ${plain(m[1])} `)));
+}
+
 /** The record of a reply that the readers did not both take. The code finds the words; where it finds none, those a reader gave as the reply; a line laid again is no reply (Wall 19231 A 1). */
 export function answerRefused(round: string, quotes: string[], text: string, admin: Reading, backup: Reading, had?: AnswerRefused): AnswerRefused {
   const given = [admin.response_quote, backup.response_quote].map(s => saidInRound(s, text)).find(Boolean);
@@ -87,21 +100,25 @@ export function answerRefused(round: string, quotes: string[], text: string, adm
     reason: [ended(String(r.why ?? '').trim() || 'NO REASON GIVEN'), ...(r.response === 'ANSWERED' ? ['The layers it names were not found in an earlier round.'] : [])].join(' '),
     ...(r.layers ? { layers: r.layers } : {}),
     ...(TAKES_IT.has(r.response ?? '') ? { taken: r.response } : {}),
+    ...(r.no_layer_named ? { no_layer_named: true as const } : {}),
   });
   const now = { round, words, admin: of(admin), backup: of(backup) };
-  if (words || !had?.words) return now;
+  // A bare mention of the entry does not take the place of the reply that quoted layers (Walls 19684, 19700 A 1).
+  if (words && !(had?.words && (had.admin.no_layer_named || had.backup.no_layer_named) && LAID.test(had.words) && isBareMention(words, quotes))) return now;
+  if (!had?.words) return now;
   // No words found in this round: those of the round before stay, with what a reader takes them for now.
-  return now.admin.taken || now.backup.taken ? { ...now, round: had.round, words: had.words } : had;
+  // So they do where the refusal of that reply named no layer, and is read again now.
+  return now.admin.taken || now.backup.taken || had.admin.no_layer_named || had.backup.no_layer_named ? { ...now, round: had.round, words: had.words } : had;
 }
 
 /** The line under the entry, for the judges, the report and the two approvers. It never says ANSWERED of its own. */
 export function answerRefusedLine(r: AnswerRefused): string {
   if (!r.words && !r.admin.taken && !r.backup.taken) return 'NO REPLY FOUND TO THIS LINE.';
   const flat = (s: string): string => s.replace(/\s+/g, ' ').trim();
-  const by = (who: string, x: AnswerRefused['admin']): string => `${x.taken ? `TAKEN BY THE ${who} AS ${x.taken}` : `NOT TAKEN BY THE ${who}`}: ${flat(x.reason)}`;
+  const by = (who: string, x: AnswerRefused['admin']): string => `${x.taken ? `TAKEN BY THE ${who} AS ${x.taken}` : `NOT TAKEN BY THE ${who}${x.no_layer_named ? ', NO LAYER NAMED' : ''}`}: ${flat(x.reason)}`;
   return `${r.words ? `ITS SIDE REPLIED IN [${r.round}]: "${flat(r.words)}". ` : ''}${by('DASHBOARD ADMIN', r.admin)} ${by('BACKUP', r.backup)}`;
 }
 
-/** The line, where the entry still counts: open, or withdrawn or narrowed before this reply (Wall 19274 M7). */
+/** The line, where the entry still counts: open, or withdrawn or narrowed before this reply (Wall 19274 M7); or where it is disputed because no refusal names the layer that fails (Wall 19612 B 1). */
 export const refusedLineOf = (e: { status: string; count: number; answer_refused?: AnswerRefused }): string | undefined =>
-  e.answer_refused && (e.status === 'OPEN' || (e.count > 0 && (e.status === 'WITHDRAWN' || e.status === 'NARROWED'))) ? answerRefusedLine(e.answer_refused) : undefined;
+  e.answer_refused && (e.status === 'OPEN' || (e.status === 'DISPUTED' && (e.answer_refused.admin.no_layer_named || e.answer_refused.backup.no_layer_named)) || (e.count > 0 && (e.status === 'WITHDRAWN' || e.status === 'NARROWED'))) ? answerRefusedLine(e.answer_refused) : undefined;

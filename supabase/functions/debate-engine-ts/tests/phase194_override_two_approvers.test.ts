@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { classRuleOf, classRulesOfCounts, computePhase2ConcedeCounts, validateConcedeAnswersVsAcknowledgment, type BadTestimonyDashboardState, type Phase2LedgerEntry } from '../core/bad_testimony_dashboard.ts';
+import { circularDraft3Enabled } from '../core/circular_draft3.ts';
 import { APPROVER_STATEMENT_FORM, APPROVER_STATEMENT_RULE, OVERRIDE_COUNTS_FORM, OVERRIDE_LINES_OPENING } from '../core/override_approval.ts';
 import { firstFault } from '../core/sheet_mend.ts';
 import { concedesThatStand, formatOverrideOutcome, parseConcedeAnswersArray, type FourLayers, type JudgeConcedeAnswer } from '../core/verdict_ledger.ts';
@@ -34,7 +35,10 @@ const LAYERS: FourLayers = {
   links: { l1: 'The oath is of the fruit of his loins.', l2: 'The word is of the body.', l3: 'The seed is according to the flesh.' },
   l4: 'The step is that side\'s answer, drawn from the rows.',
 };
-const NOT_CIRCULAR = "The step is that side's answer, or an act by which that answer is true, and the rows are laid to reach it.";
+// A ground is a sentence of the rule in force: each of the two rules on a circular step has its own.
+const DRAFT3 = process.env.CIRCULAR_RULE_DRAFT3_ENABLED === 'true';
+const NOT_CIRCULAR = DRAFT3 ? "No row has to state it, and it is not circular because the other side reads a row in another way." : "The step is that side's answer, or an act by which that answer is true, and the rows are laid to reach it.";
+const OTHER_GROUND = DRAFT3 ? 'It is tested by its footing.' : 'Otherwise it is not circular.';
 const LINES = ['Joseph begat him of his own body.', 'The seed came by Joseph alone.', 'Joseph knew Mary before the taking.', 'The oath is kept in Joseph.'];
 type Side = 'DEFENDER' | 'CHALLENGER';
 
@@ -126,11 +130,11 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
       assert.doesNotMatch(defects[0].send_line!, /line 3 .*the ground is not shown/);
       // The second answer repairs line 4 alone: line 3 stays approved and is not asked again.
       const asked: LlmCallRequest[] = [];
-      const again = await run(d, [answer(d, [item(d, 4, { ground: 'Otherwise it is not circular.' })])], transports(() => finding('SHOWN'), asked), { before: answers });
+      const again = await run(d, [answer(d, [item(d, 4, { ground: OTHER_GROUND })])], transports(() => finding('SHOWN'), asked), { before: answers });
       assert.equal(asks(asked).length, 2);
       assert.equal(stands(d, again.answers), false);
       // Refused again: the concede stands.
-      const no2 = await run(d, [answer(d, [item(d, 4, { ground: 'Otherwise it is not circular.' })])], transports(() => finding('NOT SHOWN')), { before: answers });
+      const no2 = await run(d, [answer(d, [item(d, 4, { ground: OTHER_GROUND })])], transports(() => finding('NOT SHOWN')), { before: answers });
       assert.equal(stands(d, no2.answers), true);
     }
   });
@@ -259,7 +263,7 @@ on('TA-11: the words stand once for each seat, and every form and class rule is 
   for (const role of ['judge', 'central_enforcer', 'final_oversight'] as const) assert.equal(buildPhase2B3RuleText(role).split(OVERRIDE_LINES_OPENING).length, 2);
   assert.match(formatPhase2ConcedeDefectLine({ link_id: 'D1', code: 'MISSING_CONCEDE_ANSWER', reason: '' }), /An OVERRIDE answers each entered line apart/);
   for (const n of [1, 2, 3, 4]) assert.match(classRuleOf(`CLASS ${n}`), new RegExp(`^CLASS ${n}, `));
-  assert.match(classRuleOf('CLASS 1'), /TEST, in two parts/);
+  assert.match(classRuleOf('CLASS 1'), circularDraft3Enabled() ? /are the words of the reason a row, or are they that side's answer\?/ : /TEST, in two parts/);
   assert.equal(JSON.parse(`{${OVERRIDE_COUNTS_FORM.replaceAll('<n>', '1')}}`).counts.length, 1);
 });
 
@@ -269,6 +273,153 @@ on('TA-12: a sheet with items is no fault for the check of closing marks', () =>
   assert.equal(firstFault(sheet), null);
   assert.equal(firstFault(sheet.replace('"counts":[{', '"counts":[{"grade":"x",'))?.kind, 'PLACE');
 });
+
+for (const side of ['DEFENDER', 'CHALLENGER'] as const)
+  on(`TA-20 ${side}: each reply of an approver that was not taken is kept whole with what it lacked, also where another model then answers; no page prints it`, async () => {
+    const d = byCount(side);
+    const noStatement = finding('NOT SHOWN', 'statement');
+    const { answers } = await run(d, [answer(d, [item(d, 3), item(d, 4)])], transports(r => (r.seat === 'btd_admin' ? (/ASK_AGAIN/.test(r.stage) ? new Error('socket hang up') : noStatement) : finding('SHOWN'))));
+    const [admin, enforcer] = answers[0].counts![0].checks!;
+    assert.deepEqual([admin.checker_seat, admin.answer], ['btd_backup', 'SHOWN']);
+    assert.deepEqual(admin.replies_not_taken!.map(x => [x.checker_seat, x.text]), [['btd_admin', noStatement], ['btd_admin', '']]);
+    assert.match(admin.replies_not_taken![0].why, /statement/);
+    assert.equal(admin.replies_not_taken![1].why, 'socket hang up');
+    assert.equal(enforcer.replies_not_taken, undefined);
+    assert.doesNotMatch(formatOverrideOutcome(answers[0]), /not_taken|socket hang up/);
+    // A model that mends its own reply keeps the first one too; with no reply lost nothing is written.
+    const mended = await run(d, [answer(d, [item(d, 3), item(d, 4)])], transports(r => (r.seat === 'btd_admin' && !/ASK_AGAIN/.test(r.stage) ? noStatement : finding('SHOWN'))));
+    const c = mended.answers[0].counts![0].checks![0];
+    assert.deepEqual([c.checker_seat, c.answer, c.replies_not_taken!.length], ['btd_admin', 'SHOWN', 1]);
+    const clean = await run(d, [answer(d, [item(d, 3), item(d, 4)])], transports(() => finding('SHOWN')));
+    assert.ok(!JSON.stringify(clean.answers).includes('replies_not_taken'));
+  });
+
+for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
+  on(`TA-21 ${side}: a vote whose form is not whole is asked for the missing part alone, and counts once its form is whole`, async () => {
+    const lift = (d: D) => [answer(d, [item(d, 3), item(d, 4)])];
+    const seat = (second: string | Error, first = finding('NOT SHOWN', 'statement'), asked: LlmCallRequest[] = []) =>
+      transports(r => (r.seat === 'btd_admin' ? (/ASK_AGAIN/.test(r.stage) ? second : first) : finding('SHOWN')), asked);
+    // The refusal stands when its statement comes; the next model is not asked.
+    const d = byCount(side);
+    const asked: LlmCallRequest[] = [];
+    const { answers, defects } = await run(d, lift(d), seat('{"statement":"No row shows it."}', undefined, asked));
+    const [admin] = answers[0].counts![0].checks!;
+    assert.deepEqual([admin.checker_seat, admin.answer, admin.statement, admin.votes_not_taken], ['btd_admin', 'NOT SHOWN', 'No row shows it.', undefined]);
+    assert.equal(admin.layers!.l4, JSON.parse(finding('NOT SHOWN')).layers.l4);
+    assert.ok(!asked.some(r => r.seat === 'btd_backup'));
+    assert.match(defects[0].send_line!, /STATEMENT: No row shows it\./);
+    const again = asked.find(r => /ASK_AGAIN/.test(r.stage))!.messages.at(-1)!.content;
+    assert.match(again, /^MISSING FROM YOUR ANSWER: statement\.\nYOUR VOTE, AS GIVEN: NOT SHOWN\.\nTHE PARTS YOU GAVE:\n\{.*"l4".*\}\nReturn strict JSON/);
+    // A layer that was missing is laid beside those given.
+    const short = JSON.parse(finding('SHOWN'));
+    const l4 = short.layers.l4;
+    delete short.layers.l4;
+    const filled = await run(d, lift(d), seat(JSON.stringify({ layers: { l4 } }), JSON.stringify(short)));
+    assert.deepEqual([filled.answers[0].counts![0].checks![0].checker_seat, filled.answers[0].counts![0].checks![0].layers!.l1], ['btd_admin', short.layers.l1]);
+    assert.equal(stands(d, filled.answers), false);
+    // Never whole, or lost: the next model is asked, and the page names the vote that did not count.
+    for (const second of ['{"statement":""}', '{"answer":"SHOWN","statement":"Now it is."}', 'no form', new Error('socket hang up')]) {
+      const { answers: b } = await run(d, lift(d), seat(second));
+      const c = b[0].counts![0].checks![0];
+      assert.deepEqual([c.checker_seat, c.answer, c.votes_not_taken!.length], ['btd_backup', 'SHOWN', 1]);
+      assert.equal(stands(d, b), false);
+      assert.match(formatOverrideOutcome(b[0]), /VOTE NOT TAKEN, its form was not whole: GLM 5\.3 FlashX Legal: (?:REFUSED|APPROVED)/);
+    }
+    // A changed vote counts where the second reply is whole by itself.
+    const turned = await run(d, lift(d), seat(finding('SHOWN')));
+    assert.deepEqual([turned.answers[0].counts![0].checks![0].checker_seat, turned.answers[0].counts![0].checks![0].answer], ['btd_admin', 'SHOWN']);
+    // No vote in the first reply: the whole form is asked for, as before.
+    const none: LlmCallRequest[] = [];
+    await run(d, lift(d), seat(finding('SHOWN'), finding('SHOWN', 'answer'), none));
+    assert.match(none.find(r => /ASK_AGAIN/.test(r.stage))!.messages.at(-1)!.content, /Answer again, whole, in the same form\.$/);
+  });
+}
+
+for (const side of ['DEFENDER', 'CHALLENGER'] as const)
+  on(`TA-22 ${side}: a check that waits for its own step keeps the replies not taken in the first (ARK-1)`, async () => {
+    const d = byCount(side);
+    const short = finding('NOT SHOWN', 'statement');
+    // In the first step the first model's form is never whole and the time runs out for the others.
+    const late = await run(d, [answer(d, [item(d, 3), item(d, 4)])], transports(r => (r.seat === 'btd_admin' ? short : new Error('step_deadline_exceeded'))), { stepDeadlineMs: Date.now() + 700_000 });
+    assert.equal(late.answers[0].override_waits?.for, 'CHECK');
+    const first = late.answers[0].counts![0].checks![0].replies_not_taken!.length;
+    assert.ok(first >= 2);
+    for (const [say, seat, votes] of [[() => finding('SHOWN'), 'btd_admin', undefined], [(r: LlmCallRequest) => (r.seat === 'btd_admin' ? new Error('socket hang up') : finding('SHOWN')), 'btd_backup', 1]] as const) {
+      const { answers } = await run(d, late.answers, transports(say), { waited: true });
+      const [admin, enforcer] = answers[0].counts![0].checks!;
+      assert.deepEqual([admin.checker_seat, admin.answer, admin.votes_not_taken?.length], [seat, 'SHOWN', votes]);
+      assert.equal(admin.replies_not_taken![0].text, short);
+      assert.ok(admin.replies_not_taken!.length >= first && enforcer.replies_not_taken!.every(x => x.checker_seat !== 'btd_admin'));
+      assert.equal(stands(d, answers), false);
+    }
+  });
+
+for (const side of ['DEFENDER', 'CHALLENGER'] as const)
+  on(`TA-23 ${side}: an enforcer does not approve its own override, the other enforcer does (Walls 19385 B 4, 19387 D 4)`, async () => {
+    const FINAL = { seat: 'ember11', fam: 'meta', api_model: 'meta/muse-ember-1.1', active: true };
+    const place2 = async (seats: Record<string, unknown>, more: Record<string, unknown>, say: 'SHOWN' | 'NOT SHOWN' = 'SHOWN') => {
+      const d = byCount(side);
+      d.cp.seats = { ...d.cp.seats, ...seats } as DebateCheckpoint['seats'];
+      const asked: LlmCallRequest[] = [];
+      const { answers } = await run(d, [answer(d, [item(d, 3), item(d, 4)])], transports(r => (r.seat === 'btd_admin' ? finding('SHOWN') : finding(say)), asked), more);
+      return { seats: [...new Set(asks(asked).map(x => x.split(' ')[0]))].sort(), stands: stands(d, answers), names: answers[0].counts![0].checks!.map(c => c.checker_name) };
+    };
+    const central = { role: 'central_enforcer', model: 'gpt-6.2-sol', stage: 'ENFORCERS' };
+    const final = { role: 'final_oversight', model: 'meta/muse-ember-1.1', stage: 'OVERSIGHT' };
+    const a = await place2({ enforcer2: FINAL }, central);
+    assert.deepEqual([a.seats, a.stands], [['btd_admin', 'ember11'], false]);
+    assert.equal(a.names[1], 'Enforcer, Ember 1.1');
+    assert.equal((await place2({ enforcer2: FINAL }, central, 'NOT SHOWN')).stands, true, 'its refusal holds');
+    const b = await place2({ enforcer2: FINAL }, final);
+    assert.deepEqual([b.seats, b.stands, b.names[1]], [['btd_admin', 'sol62'], false, 'Enforcer, Sol 6.2']);
+    // A judge's override goes to the Central Enforcer, as before.
+    assert.deepEqual((await place2({ enforcer2: FINAL }, {})).seats, ['btd_admin', 'sol62']);
+    // With no other enforcer nobody takes the place, and the concede stands.
+    const alone = await place2({ enforcer2: undefined }, central);
+    assert.ok(!alone.seats.includes('sol62'));
+    // Luna 6 as an enforcer does not sit at the Dashboard's place either, where the first reader there gives no answer (Wall 19449 ARK-2).
+    const luna = async (model: string) => {
+      const d = byCount(side);
+      d.cp.seats = { ...d.cp.seats, enforcer2: FINAL } as DebateCheckpoint['seats'];
+      const asked: LlmCallRequest[] = [];
+      const { answers } = await run(d, [answer(d, [item(d, 3), item(d, 4)])], transports(r => (r.seat === 'btd_admin' ? 'no form' : finding('SHOWN')), asked), { ...central, model });
+      return [asks(asked).some(x => x.startsWith('btd_backup')), stands(d, answers)];
+    };
+    assert.deepEqual(await luna('openai/gpt-6-luna'), [false, true]);
+    assert.deepEqual(await luna('gpt-6.2-sol'), [true, false], 'for another enforcer it reads in the first reader\'s place, as before');
+    // The same model under another name of the route is the same model.
+    assert.ok(!(await place2({ enforcer2: { ...FINAL, api_model: 'openai/gpt-6.2-sol' } }, central)).seats.some(x => x === 'sol62' || x === 'ember11'));
+  });
+
+for (const side of ['DEFENDER', 'CHALLENGER'] as const)
+  on(`TA-24 ${side}: one model never gives both approvals, whoever stands in at the Enforcer's place (Walls 19482 C 4, 19579 B 3)`, async () => {
+    const GLM = 'glm-5.3-flashx-legal';
+    const bare = (m: string): string => m.split('/').pop()!.replace(/\./g, '-');
+    const seat = (name: string, api_model: string) => ({ seat: name, fam: 'x', api_model, active: true });
+    const go = async (d: D, given: JudgeConcedeAnswer, seats: Record<string, unknown>, lost: string[] = []) => {
+      d.cp.seats = { ...d.cp.seats, enforcer: undefined, enforcer2: undefined, ...seats } as unknown as DebateCheckpoint['seats'];
+      const { answers } = await run(d, [given], transports(r => (lost.includes(r.seat) ? new Error('timeout') : finding('SHOWN'))));
+      for (const i of answers[0].counts!) {
+        const by = i.checks!.filter(c => c.answer === 'SHOWN').map(c => bare(c.checker_model));
+        assert.equal(new Set(by).size, by.length, `one model approved twice: ${by}`);
+      }
+      return { by: answers[0].counts![0].checks!.map(c => (c.answer === 'SHOWN' ? c.checker_model : c.answer)), stands: stands(d, answers) };
+    };
+    const count = (seats: Record<string, unknown>, lost?: string[]) => { const d = byCount(side); return go(d, answer(d, [item(d, 3), item(d, 4)]), seats, lost); };
+    const FINAL = seat('ember11', 'meta/muse-ember-1.1');
+    // The stand-in is a model of the Dashboard admin's place: the next enforcer takes the Enforcer's place.
+    for (const m of [GLM, `zai/${GLM}`, 'gpt-6-luna', 'openai/gpt-6-luna'])
+      assert.deepEqual(await count({ enforcer: seat('spare', m), enforcer2: FINAL }), { by: [GLM, FINAL.api_model], stands: false }, m);
+    // No other enforcer is left: the two models of the first place share the two places.
+    assert.deepEqual(await count({ enforcer: seat('spare', 'gpt-6-luna') }), { by: [GLM, 'gpt-6-luna'], stands: false });
+    assert.deepEqual(await count({ enforcer: seat('spare', GLM) }), { by: ['gpt-6-luna', GLM], stands: false });
+    // One of the two gives no answer: there are not two approvals, and the concede stands.
+    assert.deepEqual(await count({ enforcer: seat('spare', 'gpt-6-luna') }, ['btd_admin']), { by: ['NOT CHECKED', 'gpt-6-luna'], stands: true });
+    // A line of a keystone's own words has one model at the first place, Terra 6.1: it is not seated at the second.
+    const key = (seats: Record<string, unknown>) => { const { d, fact, own } = keystone(side); return go(d, answer(d, [fact, own]), seats); };
+    assert.deepEqual(await key({ enforcer: seat('spare', 'gpt-6.1-terra'), enforcer2: FINAL }), { by: ['gpt-6.1-terra', FINAL.api_model], stands: false });
+    assert.deepEqual(await key({ enforcer: seat('spare', 'openai/gpt-6.1-terra') }), { by: ['gpt-6.1-terra', 'NOT CHECKED'], stands: true });
+  });
 
 test('TA-13: with the switch off nothing of it is served', () => {
   delete process.env.OVERRIDE_TWO_APPROVERS_ENABLED;
@@ -311,7 +462,7 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
       const { answers, defects } = await run(d, [answer(d, [item(d, 3), item(d, 4)])], t);
       const enforcer = asked.filter(r => r.seat === 'sol62' && /_ASK/.test(r.stage));
       assert.equal(enforcer.length, 4);
-      assert.match(enforcer.at(-1)!.messages.at(-1)!.content, /MISSING FROM YOUR ANSWER: statement\. Answer again, whole/);
+      assert.match(enforcer.at(-1)!.messages.at(-1)!.content, /^MISSING FROM YOUR ANSWER: statement\.\nYOUR VOTE, AS GIVEN: (?:NOT )?SHOWN\.\nTHE PARTS YOU GAVE:\n/);
       assert.ok(enforcer[0].messages[0].content.includes(`${APPROVER_STATEMENT_RULE}\nReturn strict JSON and nothing else:`));
       assert.ok(enforcer[0].messages[0].content.endsWith(`,${APPROVER_STATEMENT_FORM}}`));
       assert.equal(answers[0].counts![0].checks![1].answer, 'NOT CHECKED');
@@ -324,7 +475,7 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
     // A layer and the statement, both missing, are named in the one return.
     const asked: LlmCallRequest[] = [];
     await run(d, [answer(d, [item(d, 3), item(d, 4)])], transports(() => '{"answer":"SHOWN","fault":"x"}', asked));
-    assert.match(asked.at(-1)!.messages.at(-1)!.content, /layers[\s\S]*MISSING FROM YOUR ANSWER: statement/);
+    assert.match(asked.at(-1)!.messages.at(-1)!.content, /MISSING FROM YOUR ANSWER: layers[^\n]*; statement\.\nYOUR VOTE, AS GIVEN: SHOWN\./);
   });
 
   on(`TA-17 ${side}: the judge reads the class rule of the lines that make the count, and no other`, async () => {

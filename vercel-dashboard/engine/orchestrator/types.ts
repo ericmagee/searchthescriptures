@@ -446,6 +446,8 @@ export interface JudgeSeatOutcome {
   recon_result_statement?: string;
   /** A grade of that reply was in the end not entered, so the statement speaks of another grade. */
   recon_result_statement_older?: boolean;
+  /** The approved grounds that this judge was shown, each once: link, kind and line. */
+  approved_grounds_shown?: string[];
   layers_sendback_held?: boolean;
   /** Unfinished sheet (`WALL-18227`, default OFF): the one further ask for ungraded items, and its result. */
   unfinished_sheet?: UnfinishedSheetReport | null;

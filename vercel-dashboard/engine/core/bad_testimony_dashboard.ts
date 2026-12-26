@@ -1,4 +1,5 @@
 import { answerRefused, refusedLineOf, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
+import { notCarried, refusalForm, refusedAnswerNamesLayerEnabled, twoLayersStoodBefore, withRefusedAnswerRule, type RefusalForm, type RefusalSentBack } from './refused_answer.ts';
 import type { AnswerRefused } from './entry_reply.ts';
 import { decisionStatementsEnabled, READER_STATEMENT_RULE, STATEMENT_FORM, withStatementOf } from './decision_statements.ts';
 import { parseDeclaredLinks } from './round_audit.ts';
@@ -26,6 +27,21 @@ import { concededByBoth, enteredConcedeStands, latestWithdrawalOf, withdrawalLin
 import type { CircularChecks } from './circular_checks.ts';
 import { declaredLinksBlock, linkOf, linkOfTwo, linkSaid, withLinkField } from './reader_link.ts';
 import { bindsNoGrade } from './circular_ground.ts';
+import { agreeWithNoLine, concedeRepairsEnabled } from './concede_repairs.ts';
+import {
+  answerWordsDraft3,
+  CIRCULAR_D3_P2_CHECK_D,
+  circularDraft3Enabled,
+  classTwoDoorDraft3,
+  declaredLinesOf,
+  draft3Of,
+  inferenceRuleDraft3,
+  linkQuestionDraft3,
+  namedLinkGround,
+  openEntriesDraft3,
+  sameStepStands,
+  sharedRuleDraft3,
+} from './circular_draft3.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
 import { buildGrantsLists, extractNormalizedVerseRefs } from './panel_artifacts.ts';
 import {
@@ -339,7 +355,13 @@ export const CIRCULAR_STEP_D5_CLASS1_RULE =
   'A CLASS 1 entry gives `disputed_ground_used`, with its round tag: the words, copied, that the side gives as the reason for the step. They stand in the same block as the step, or in a link that block names. They may be a clause of the charged line, never the whole line. They need not say that side\'s answer in so many words; part (2) of the TEST shows that they carry it. Where the side gives no reason in words, there is no CLASS 1 entry.';
 
 /** The same rule without its last paragraph, which orders a field that the reader of an answer does not have (Walls 19222 E, 19223 C). */
-export const CIRCULAR_STEP_D5_ANSWER_RULE = CIRCULAR_STEP_D5_CLASS1_RULE.slice(0, CIRCULAR_STEP_D5_CLASS1_RULE.lastIndexOf('\n'));
+const withoutLastParagraph = (rule: string): string => rule.slice(0, rule.lastIndexOf('\n'));
+export const CIRCULAR_STEP_D5_ANSWER_RULE = withoutLastParagraph(CIRCULAR_STEP_D5_CLASS1_RULE);
+
+/** The rule on a circular step that every page prints: draft 5, or draft 3 of W3 in its place (Wall 19393 A). */
+export const circularClass1Rule = (): string =>
+  circularDraft3Enabled() ? draft3Of(CIRCULAR_STEP_D5_CLASS1_RULE) : CIRCULAR_STEP_D5_CLASS1_RULE;
+export const circularAnswerRule = (): string => withoutLastParagraph(circularClass1Rule());
 
 /** Verbatim `97926f155` s3 P2 check (d). */
 export const CIRCULAR_STEP_D5_P2_CHECK_D =
@@ -366,13 +388,16 @@ const LIVE_P2_CHECK_C_ANCHOR =
 const LIVE_P1_SCHEMA_ANCHOR =
   '- Respond with STRICT JSON ONLY (no markdown code fence, no prose before or after) matching this exact schema:\n{"entries":[';
 
+const LIVE_P1_REASON_ANCHOR = '"reason":"<brief 1-sentence summary>"';
+const LIVE_P3_REASON_ANCHOR = '"reason":"<...>"';
+
 export function applyCircularStepDraft5ToPrompt(
   basePrompt: string,
   role: 'P1' | 'P2' | 'P3',
 ): string {
   let out = basePrompt;
   if (out.includes(LIVE_CLASS1_BULLET_ANCHOR)) {
-    out = out.replace(LIVE_CLASS1_BULLET_ANCHOR, CIRCULAR_STEP_D5_CLASS1_RULE);
+    out = out.replace(LIVE_CLASS1_BULLET_ANCHOR, () => circularClass1Rule());
   }
   if (out.includes(LIVE_CLASS2_TAIL_ANCHOR)) {
     out = out.replace(
@@ -381,15 +406,17 @@ export function applyCircularStepDraft5ToPrompt(
     );
   }
   if (role === 'P2' && out.includes(LIVE_P2_CHECK_C_ANCHOR)) {
-    out = out.replace(LIVE_P2_CHECK_C_ANCHOR, `${LIVE_P2_CHECK_C_ANCHOR}\n${CIRCULAR_STEP_D5_P2_CHECK_D}`);
+    out = out.replace(LIVE_P2_CHECK_C_ANCHOR, `${LIVE_P2_CHECK_C_ANCHOR}\n${circularDraft3Enabled() ? CIRCULAR_D3_P2_CHECK_D : CIRCULAR_STEP_D5_P2_CHECK_D}`);
   }
-  if (role === 'P1' && out.includes(LIVE_P1_SCHEMA_ANCHOR)) {
+  // `link_steps` asks the TEST that draft 3 takes away, and no entry or count rests on it: it is not asked then.
+  if (role === 'P1' && !circularDraft3Enabled() && out.includes(LIVE_P1_SCHEMA_ANCHOR)) {
     out = out.replace(
       LIVE_P1_SCHEMA_ANCHOR,
       `- ${CIRCULAR_STEP_D5_P1_LINK_STEPS_RULE}\n- Respond with STRICT JSON ONLY (no markdown code fence, no prose before or after) matching this exact schema:\n{"link_steps":[{"side":"DEFENDER|CHALLENGER","link":<n>,"further_fact":"<the fact the link adds beside that side's yes or no, in ten words or fewer, or NONE>","shown_with_topic_open":"YES|NO|NONE","shown_by":["<Book Ch:V or [L2] word that shows the fact with the topic open>"],"why_not":"<ten words or fewer, or NONE>"}],"entries":[`,
     );
   }
-  return out;
+  if (!circularDraft3Enabled()) return out;
+  return classTwoDoorDraft3(inferenceRuleDraft3(out), role === 'P2' ? null : role === 'P1' ? LIVE_P1_REASON_ANCHOR : LIVE_P3_REASON_ANCHOR);
 }
 
 /**
@@ -477,7 +504,7 @@ export const CLASS2_LINK_QUESTION_LAYERS_ENDING =
   'A decision without layers is sent back once. After that, the step is held and counts nothing.';
 
 export function getClass2LinkQuestionSystemPrompt(): string {
-  return [
+  return linkQuestionDraft3([
     'A side of a debate laid the numbered steps below, each marked as its own inference. The question is the same for both sides.',
     '',
     `The rule: "${CHAPTER2_LAYER4_RULE_VERBATIM}"`,
@@ -502,7 +529,7 @@ export function getClass2LinkQuestionSystemPrompt(): string {
     ),
     '',
     'Return strict JSON and nothing else: {"items":[{"num":<n>,"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"answer":"LEADS|NO LINK SHOWN","unlinked":"<words of the step, whole, or null>"}]}',
-  ].join('\n');
+  ].join('\n'));
 }
 
 /**
@@ -512,7 +539,7 @@ export function getClass2LinkQuestionSystemPrompt(): string {
 export function getEffectivePhase2BadTestimonyRule(
   envOverride?: Record<string, string | undefined>,
 ): string {
-  if (!class2LinkQuestionEnabled(envOverride)) return PHASE2_B1_BAD_TESTIMONY_RULE;
+  if (!class2LinkQuestionEnabled(envOverride)) return sharedRuleDraft3(PHASE2_B1_BAD_TESTIMONY_RULE);
   let out = PHASE2_B1_BAD_TESTIMONY_RULE;
   out = out.replace(
     '(2) relies on a fact no quoted row states, where the step is not marked as inference or shows fewer than two lower layers;',
@@ -542,7 +569,7 @@ export function getEffectivePhase2BadTestimonyRule(
     );
   }
   out = out.replaceAll('for a circular line', 'for a circular line or a marked inference');
-  return out;
+  return sharedRuleDraft3(out);
 }
 
 /**
@@ -1092,6 +1119,8 @@ export interface BadTestimonyCallRecord {
   decisions_without_layers?: string[];
   /** Commit 10 (WALL-17559 #1 / WALL-17561 #1): true when layers send-back failed, was cut, or lacked step time. */
   layers_sendback_failed?: boolean;
+  /** Entries whose refusal was sent back for the layer that fails, where the call failed: they stay as they were. */
+  refusals_held?: number[];
 }
 
 export interface Order7FourLayers {
@@ -1279,6 +1308,7 @@ export interface Phase2LayerConsequenceRecord {
     | 'NOT ENTERED: NO LAYERS'
     | 'STANDS: OBJECTION HAD NO LAYERS'
     | 'WITHDRAWAL IGNORED: NO LAYERS'
+    | 'NOT TAKEN: NO LAYER NAMED'
     | 'HELD: SEND-BACK CALL FAILED';
   reason?: string | null;
 }
@@ -1789,7 +1819,7 @@ export function resolveBadTestimonyPrompts(
     : { ...circularPrompts };
   // The reader of an answer has the rule of the readers who enter, once: with the three checks it already holds it.
   if (circularStepDraft5Enabled() && !circularChecksEnabled()) {
-    linkQuestionPrompts.responseP5Prompt = String(linkQuestionPrompts.responseP5Prompt || '').replace('\nNONE: none of these.', at => `\n${CIRCULAR_STEP_D5_ANSWER_RULE}${at}`);
+    linkQuestionPrompts.responseP5Prompt = answerWordsDraft3(String(linkQuestionPrompts.responseP5Prompt || '')).replace('\nNONE: none of these.', at => `\n${circularAnswerRule()}${at}`);
   }
   // The three checks stand in the rule of CIRCULAR_STEP_DRAFT5; without that rule there is no place for them.
   const effectivePrompts: BadTestimonyDashboardPrompts = circularStepDraft5Enabled()
@@ -1799,11 +1829,12 @@ export function resolveBadTestimonyPrompts(
         backupAuditSystemPrompt: readerPromptWithChecks(linkQuestionPrompts.backupAuditSystemPrompt, 'P2'),
         adminSendBackSystemPrompt: readerPromptWithChecks(linkQuestionPrompts.adminSendBackSystemPrompt, 'P3'),
         responseP5Prompt: withLinkField(
-          responsePromptWithChecks(String(linkQuestionPrompts.responseP5Prompt || ''), CIRCULAR_STEP_D5_CLASS1_RULE),
+          responsePromptWithChecks(String(linkQuestionPrompts.responseP5Prompt || ''), circularClass1Rule()),
           '"why":"<one sentence from the words of the round>"',
         ),
       }
     : linkQuestionPrompts;
+  if (refusedAnswerNamesLayerEnabled()) effectivePrompts.responseP5Prompt = withRefusedAnswerRule(String(effectivePrompts.responseP5Prompt || ''));
   return {
     prompts: effectivePrompts,
     promptsStatus: hasPartA ? 'PART_A_APPROVED_PART_B_PENDING' : 'EMPTY_SLOTS_PENDING_APPROVAL',
@@ -3953,6 +3984,7 @@ export function parseP5ResponseReply(parsedObj: Record<string, unknown> | null):
       response_quote: typeof r.response_quote === 'string' && r.response_quote.trim() ? r.response_quote.trim() : null,
       carries: typeof r.carries === 'string' && r.carries.trim() ? r.carries.trim() : null,
       why: typeof r.why === 'string' ? r.why.trim() : '',
+      ...(r.fails !== undefined && r.fails !== null ? { fails: r.fails } : {}),
       ...(resp === 'NOT CIRCULAR' ? { check: checkNamed(r.check) } : {}),
       ...(linkSaid(r.link) ? { link_said: linkSaid(r.link)! } : {}),
       ...(parseLayersRecord(r.layers) ? { layers: parseLayersRecord(r.layers) } : {}),
@@ -4525,12 +4557,16 @@ export function validateCardsDeterministic(
       );
       const disputedGround =
         typeof cL4.disputed_ground_used === 'string' ? cL4.disputed_ground_used : null;
-      let c1Check = validateClass1DisputedGround(
-        effectiveQuote,
-        disputedGround,
-        blk,
-        namedLinkBlocks,
-      );
+      const declared = circularDraft3Enabled()
+        ? declaredLinesOf(
+            SIDE_ROUNDS[side as BadTestimonySide].filter(k => PHASE2_ROUND_ORDER[k] <= PHASE2_ROUND_ORDER[rk]).map(k => String(rounds[k] || '')),
+            side,
+          )
+        : null;
+      const checkGround = (charged: string): { valid: boolean; reject_code?: string } =>
+        (declared && namedLinkGround(disputedGround || '', side, blk, declared, charged)) ||
+        validateClass1DisputedGround(charged, disputedGround, blk, namedLinkBlocks);
+      let c1Check = checkGround(effectiveQuote);
       if (!c1Check.valid && c1Check.reject_code === 'CLASS1_GROUND_EQUALS_QUOTE') {
         const repairedQ = findLastL4LineAtOrBeforeQuote(blk, effectiveQuote);
         const repairedNorm = repairedQ ? normText(repairedQ) : '';
@@ -4540,12 +4576,7 @@ export function validateCardsDeterministic(
             (targetRound.includes(repairedQ) || normText(targetRound).includes(repairedNorm)),
         );
         if (repairedQ && repairedInRound) {
-          const recheck = validateClass1DisputedGround(
-            repairedQ,
-            disputedGround,
-            blk,
-            namedLinkBlocks,
-          );
+          const recheck = checkGround(repairedQ);
           if (recheck.valid) {
             effectiveQuote = repairedQ;
             layerAudit = computeLowerLayersShown(targetRound, effectiveQuote, c);
@@ -4657,6 +4688,19 @@ export function validateCardsDeterministic(
         return;
       }
       reject('CLASS2_MARKED_L4_INF_GE2_LAYERS', layerAudit);
+      return;
+    }
+
+    // A heading or a declared line that says again a step which stands marked, with two lower layers, in that link's own block.
+    if (
+      cls === 'CLASS 2' &&
+      circularDraft3Enabled() &&
+      sameStepStands(targetRound, side, effectiveQuote, e.same_step, (text, quoted) => {
+        const read = computeLowerLayersShown(text, quoted);
+        return { in_l4: read.quote_in_l4_text, lower: read.computed_lower_layers };
+      })
+    ) {
+      reject('CLASS2_SAME_STEP_MARKED_IN_ITS_BLOCK', layerAudit);
       return;
     }
 
@@ -7105,6 +7149,8 @@ export interface Phase2P5ResponseItem {
   response_quote: string | null;
   carries: string | null;
   why: string;
+  /** With a refusal: the layer that fails and its words, as given. */
+  fails?: unknown;
   layers?: FourLayers | null;
 }
 
@@ -8918,6 +8964,42 @@ function withOneStepCountedOnce(
   return ledger.filter(e => !gone.has(e.num));
 }
 
+/** What the response of an admin comes to: without layers that carry the line it is NONE. */
+function effectiveResponse(r: Phase2P5ResponseItem, e: Phase2LedgerEntry): Phase2P5ResponseItem['response'] {
+  if (r.response === 'NOT CIRCULAR' && (e.class !== 'CLASS 1' || !r.check)) return 'NONE';
+  return (r.response === 'ANSWERED' || r.response === 'LAYERS SHOWN') && notCarried(r.carries) ? 'NONE' : r.response;
+}
+
+/** The form of an admin's refusal of the reply to an entry; NOT NEEDED where it did not refuse, or there is no such reply. */
+export function refusalFormOf(
+  r: Phase2P5ResponseItem,
+  e: Phase2LedgerEntry,
+  afterRound: 3 | 4,
+  rounds: Record<string, string | null | undefined>,
+): RefusalForm {
+  if (!refusedAnswerNamesLayerEnabled() || effectiveResponse(r, e) !== 'NONE') return 'NOT NEEDED';
+  const side = e.side === 'DEFENDER' ? 'CR' : 'DR';
+  const texts = [1, 2, 3, 4].filter(n => n <= afterRound).map(n => String(rounds[`${side}${n}`] || ''));
+  const refusedBefore = e.status === 'DISPUTED' && Boolean(e.answer_refused?.admin.no_layer_named || e.answer_refused?.backup.no_layer_named);
+  return refusalForm(r.fails, { quotes: [e.quote, ...e.laid_quotes], class: e.class, reply_rounds: refusedBefore ? texts.slice(e.entered_after_round).reverse() : texts.slice(-1), side_rounds: texts });
+}
+
+/** The refusals of one reply that go back once: the first item of each number, as the reply is read. */
+export function refusalsWithoutForm(
+  obj: Record<string, unknown>,
+  entries: Phase2LedgerEntry[],
+  afterRound: 3 | 4,
+  rounds: Record<string, string | null | undefined>,
+): RefusalSentBack[] {
+  if (!refusedAnswerNamesLayerEnabled()) return [];
+  const byNum = new Map(entries.map(e => [e.num, e]));
+  const items = parseP5ResponseReply(obj);
+  return items
+    .filter((r, i) => byNum.has(r.num) && items.findIndex(x => x.num === r.num) === i)
+    .map(r => ({ num: r.num, form: refusalFormOf(r, byNum.get(r.num)!, afterRound, rounds) }))
+    .filter(x => x.form === 'MISSING' || x.form === 'TWO LAYERS SHOWN');
+}
+
 /**
  * Draft 11 P5 & Part Three #3, #17: applies GLM + Luna P5 response evaluations after Rounds 3 & 4.
  * - Never promotes a never-entered `ENTRY_MISMATCH` `DISPUTED` row.
@@ -9033,6 +9115,8 @@ export function applyP5ResponseUpdates(
     if (!roundText.trim()) return null;
     const normR = normalizeOverlapText(roundText);
     if (normQ.length >= 12 && normR.includes(normQ)) return rk;
+    const byOwnReply = (): string | null =>
+      /^CLASS [12]$/.test(entry.class) && twoLayersStoodBefore(q, [entry.quote, ...entry.laid_quotes], String(rounds[respRoundKey] || ''), roundText) ? rk : null;
     // WALL-17702 E (#5950 #3 & #5978 Defect 2): do NOT accept a bare verse reference or
     // fabricated prose response_quote solely because a verse reference appears in rounds[rk].
     // Match double-quoted spans separately from whole-token single-quoted spans (never pairing
@@ -9051,7 +9135,7 @@ export function applyP5ResponseUpdates(
         .filter(s => s.length >= 8);
       if (quotedSpans.length > 0) {
         if (quotedSpans.every(sp => normR.includes(sp))) return rk;
-        return null;
+        return byOwnReply();
       }
       const residue = normalizeOverlapText(
         q.replace(verseRefRe, ' ').replace(/\[(?:CR|DR)[1-4]\]/gi, ' ').replace(/\[L[1-4]\]/gi, ' '),
@@ -9060,22 +9144,7 @@ export function applyP5ResponseUpdates(
         return rk;
       }
     }
-    return null;
-  };
-
-  const effectiveResponse = (r: Phase2P5ResponseItem, e: Phase2LedgerEntry): Phase2P5ResponseItem['response'] => {
-    if (r.response === 'NOT CIRCULAR' && (e.class !== 'CLASS 1' || !r.check)) return 'NONE';
-    const carriesUp = String(r.carries || '').trim().toUpperCase();
-    if (r.response === 'ANSWERED' || r.response === 'LAYERS SHOWN') {
-      if (
-        !carriesUp ||
-        carriesUp === 'NOT CARRIED' ||
-        /^(?:NOT\s+LAID|NONE|N\/A|NA|NULL|OMITTED)(?:[\s.,:;!?\-\u2013\u2014()[\]]*)$/.test(carriesUp)
-      ) {
-        return 'NONE';
-      }
-    }
-    return r.response;
+    return byOwnReply();
   };
 
   return existingLedger.map(orig => {
@@ -9141,13 +9210,18 @@ export function applyP5ResponseUpdates(
     const lAns = Boolean(lVerifiedRk) || lNot;
     const isCureForm = (r: Phase2P5ResponseItem['response']): boolean =>
       r === 'WITHDRAWN' || r === 'NARROWED' || r === 'LAYERS SHOWN';
+    const [gNoForm, lNoForm] = [g, l].map(r => ['MISSING', 'TWO LAYERS SHOWN'].includes(refusalFormOf(r, orig, afterRound, rounds)));
     const had = e.answer_refused;
     delete e.answer_refused;
+    const refusals = [{ eff: gEff, noForm: gNoForm }, { eff: lEff, noForm: lNoForm }];
+    const noRefusalStands =
+      refusals.some(r => r.noForm) &&
+      refusals.every(r => r.noForm || r.eff === 'LAYERS SHOWN' || r.eff === 'ANSWERED');
     const keepRefused = (): void => {
       if (!refusedAnswerKeptEnabled() || (isCureForm(gEff) && isCureForm(lEff))) return;
-      const kept = answerRefused(roundTag, [e.quote, ...orig.laid_quotes], String(rounds[roundTag] || ''), { ...g, response: gEff }, { ...l, response: lEff }, had);
+      const kept = answerRefused(roundTag, [e.quote, ...orig.laid_quotes], String(rounds[roundTag] || ''), { ...g, response: gEff, no_layer_named: gNoForm }, { ...l, response: lEff, no_layer_named: lNoForm }, had);
       // On an entry withdrawn or narrowed before, silence is no refused reply; one that a reader takes is no silence.
-      if (e.status === 'OPEN' || ((e.status === 'WITHDRAWN' || e.status === 'NARROWED') && (kept.words || kept.admin.taken || kept.backup.taken))) e.answer_refused = kept;
+      if (e.status === 'OPEN' || noRefusalStands || ((e.status === 'WITHDRAWN' || e.status === 'NARROWED') && (kept.words || kept.admin.taken || kept.backup.taken))) e.answer_refused = kept;
     };
 
     if (gAns && lAns && (gNot || lNot)) {
@@ -9186,6 +9260,21 @@ export function applyP5ResponseUpdates(
         : 'One reader verified ANSWERED in a prior round and the other did not.';
       e.glm_reading = `${g.response} (verified=${gAns ? 'YES' : 'NO'}, layers_round=${g.layers_round || 'null'}, carries=${g.carries || 'null'}): ${g.why || g.response_quote || ''}`.trim();
       e.luna_reading = `${l.response} (verified=${lAns ? 'YES' : 'NO'}, layers_round=${l.layers_round || 'null'}, carries=${l.carries || 'null'}): ${l.why || l.response_quote || ''}`.trim();
+      return e;
+    }
+    // A refusal that names no layer that fails is not taken. Where another refusal has its form, the entry stays as that
+    // one leaves it; where none has, a refused answer counts nothing (Walls 19612 B 1, 19618 D).
+    if (noRefusalStands) {
+      if (e.status === 'OPEN' || e.status === 'DISPUTED') {
+        e.prior_count_before_dispute = e.prior_count_before_dispute ?? (e.count || 1);
+        e.status = 'DISPUTED';
+        e.dispute_kind = 'ANSWER_DISPUTED';
+        e.count = 0;
+        e.dispute_note = 'The answer was refused, and no refusal names the layer that fails.';
+        e.glm_reading = `${g.response}: ${g.why || g.response_quote || ''}`.trim();
+        e.luna_reading = `${l.response}: ${l.why || l.response_quote || ''}`.trim();
+      }
+      keepRefused();
       return e;
     }
     // Item 19 (`WALL-16901` #19): restore DISPUTED to prior count ONLY when BOTH readers explicitly
@@ -9566,10 +9655,9 @@ const PHASE2_C2_OPEN_ENTRIES_HEADER =
 export function getEffectiveOpenEntriesHeader(
   envOverride?: Record<string, string | undefined>,
 ): string {
-  if (!class2LinkQuestionEnabled(envOverride)) return PHASE2_C2_OPEN_ENTRIES_HEADER;
-  return PHASE2_C2_OPEN_ENTRIES_HEADER.replaceAll(
-    'for a circular line',
-    'for a circular line or a marked inference',
+  if (!class2LinkQuestionEnabled(envOverride)) return openEntriesDraft3(PHASE2_C2_OPEN_ENTRIES_HEADER);
+  return openEntriesDraft3(
+    PHASE2_C2_OPEN_ENTRIES_HEADER.replaceAll('for a circular line', 'for a circular line or a marked inference'),
   );
 }
 
@@ -10425,7 +10513,9 @@ export interface ConcedeAnswerDefect {
     | 'OVERRIDE_CONFLICTS_WITH_ACK_YES'
     | 'OVERRIDE_QUOTES_NONE_OF_THREE'
     | 'OVERRIDE_GROUND_NOT_SHOWN'
-    | 'AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2';
+    | 'AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2'
+    | 'AGREE_WITH_ACK_NO'
+    | 'ANSWER_BESIDE_ANOTHER_GRADE';
   reason: string;
   /** The whole line that goes to the seat, where it is not made from the code. */
   send_line?: string;
@@ -10503,6 +10593,8 @@ export function validateConcedeAnswersVsAcknowledgment(
   phase2Ledger: Phase2LedgerEntry[] | null | undefined,
   state?: BadTestimonyDashboardState | null,
   role: 'judge' | 'central_enforcer' | 'final_oversight' = 'judge',
+  /** The first reply of a judge: a NO beside an AGREE goes back, once (Wall 19363 A 3). */
+  firstReply = false,
 ): { valid: boolean; defects: ConcedeAnswerDefect[] } {
   const defects: ConcedeAnswerDefect[] = [];
   const ansById = new Map<string, JudgeConcedeAnswer>();
@@ -10671,12 +10763,21 @@ export function validateConcedeAnswersVsAcknowledgment(
           remainingCount += se.count;
         }
       }
-      if (anyNoEntry && remainingCount <= 2) {
+      // Kept after the one return it is a full answer, and no later check charges it (Walls 19363 A 3, 19530 B 1).
+      if (anyNoEntry && remainingCount <= 2 && (firstReply || role !== 'judge' || !concedeRepairsEnabled())) {
         defects.push({
           link_id: idUp,
           code: 'AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2',
           reason: `AGREE on LINK ${idUp} conflicts with THE ACKNOWLEDGMENT: your NO entries bring ${ec.side}'s count to ${remainingCount} (two or fewer).`,
         });
+      }
+    } else if (ans.answer === 'AGREE' && firstReply && concedeRepairsEnabled() && (ec.source === 'KEYSTONE_SELF_CONCEDE' || concededByBoth(ec))) {
+      // The side's own words concede the keystone. Without the lines that have NO, nothing of the entry would be left.
+      const own = (ec.page_line_nums && ec.page_line_nums.length > 0 ? ec.page_line_nums : ec.line_nums) || [];
+      const counted = concededByBoth(ec) ? sideEntries : [];
+      const left = counted.reduce((n, se) => n + (resolveAckForEntry(se.num, se.quote)?.against === 'NO' ? 0 : se.count), 0);
+      if (own.length > 0 && own.every(n => ackByNum.get(n)?.against === 'NO') && left <= 2) {
+        defects.push({ link_id: idUp, code: 'AGREE_WITH_ACK_NO', reason: `AGREE on LINK ${idUp} beside NO in THE ACKNOWLEDGMENT on line(s) [${own.join(', ')}].`, send_line: agreeWithNoLine(idUp, own) });
       }
     }
   }

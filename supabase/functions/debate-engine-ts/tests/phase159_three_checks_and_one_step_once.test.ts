@@ -26,7 +26,8 @@ import {
 } from '../core/circular_checks.ts';
 import { applyReadersLayersRule, listDecisionsWithoutLayers, mergeLayersSendBackReply } from '../core/readers_layers_rule.ts';
 
-const BASE = { CIRCULAR_STEP_DRAFT5_ENABLED: 'true', CLASS2_LINK_QUESTION_ENABLED: 'true', FOUR_LAYERS_REQUIRED_ENABLED: undefined };
+// The three checks and draft 3 of the rule never run together.
+const BASE = { CIRCULAR_RULE_DRAFT3_ENABLED: undefined, CIRCULAR_STEP_DRAFT5_ENABLED: 'true', CLASS2_LINK_QUESTION_ENABLED: 'true', FOUR_LAYERS_REQUIRED_ENABLED: undefined };
 const ON = { ...BASE, CIRCULAR_THREE_CHECKS_ENABLED: 'true', ONE_STEP_COUNTS_ONCE_ENABLED: 'true' };
 const OFF = { ...BASE, CIRCULAR_THREE_CHECKS_ENABLED: undefined, ONE_STEP_COUNTS_ONCE_ENABLED: undefined };
 

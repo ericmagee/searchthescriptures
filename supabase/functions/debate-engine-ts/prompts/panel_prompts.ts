@@ -34,9 +34,12 @@ import {
   L4_MAX_CHARS_RULE,
 } from '../core/cure.ts';
 import { OVERRIDE_COUNTS_FORM, OVERRIDE_LINES_RULE } from '../core/override_approval.ts';
-import { OVERRIDE_V2_DRAFT2_RULE, OVERRIDE_V2_REPLY_FORM_FIELDS } from '../core/override_ground_checker.ts';
+import { factsOf, GRADE_FOLLOWS_ANSWER, overrideRuleNow } from '../core/concede_repairs.ts';
+import type { ApprovedGround } from '../core/concede_repairs.ts';
+import { closingSentences, OVERRIDE_V2_DRAFT2_RULE, OVERRIDE_V2_REPLY_FORM_FIELDS } from '../core/override_ground_checker.ts';
 import { overrideKeystoneFactEnabled, overrideTwoApproversEnabled } from '../core/panel_pipeline.ts';
-import { answersWordsWithGround, CIRCULAR_GROUND_STATEMENT_RULE, circularGroundQuoted, gradeWordsWithGround, statementWordsWithGround } from '../core/circular_ground.ts';
+import { faultWordsDraft3, gradeWordsDraft3, reconWordsDraft3 } from '../core/circular_draft3.ts';
+import { answersWordsWithGround, circularGroundQuoted, circularGroundStatementRule, gradeWordsWithGround, statementWordsWithGround } from '../core/circular_ground.ts';
 import { acceptWords, collisionWords, enforcerIsNoGround, findingWords, linkGradeWords, meetsWords, otherCollisionWords, otherLinkWords, oversightVetoWords, silenceWords } from '../core/break_rule.ts';
 import { linkWordsField, linkWordsRuleLine, readsLinkWords, withLinkWordsInForms, withLinkWordsRule } from '../core/link_words.ts';
 import { alarmWords, changedHereWords, engineComputesWords, GRADES_LEFT_OPEN, liveRuleWords, openReasonWords, oversightMeaningWords, reconStepWords, signedWords, silenceLeavesNothingOpen, judgesNewSignedWordsEnabled } from '../core/signed_words.ts';
@@ -71,6 +74,7 @@ import {
   PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE,
   PHASE2_N5_INSPECTION_ADDITION,
   PHASE2_S1_STATEMENT_ADDITION,
+  circularAnswerRule,
   PHASE2_S2_LAST_SENTENCE_NEW,
   PHASE2_S3_SEALED_ECHO,
   PHASE2_S4_STATEMENT_ANSWERS_RULE,
@@ -1150,8 +1154,11 @@ export const WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5 =
 export function getWaveBjL4FootingAndExclusionRule(): string {
   return liveRuleWords(
     collisionWords(
-      gradeWordsWithGround(
-        commit12GroundADraft5Enabled() ? WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5 : WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
+      gradeWordsDraft3(
+        gradeWordsWithGround(
+          commit12GroundADraft5Enabled() ? WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5 : WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
+        ),
+        circularAnswerRule(),
       ),
     ),
   );
@@ -1656,7 +1663,9 @@ const STATEMENT_DEFECT_S1_CLAUSE: Record<StatementDefect['code'], string> = {
   MISSING_AGAINST: 'Each STRONGEST point gives `against`, the link of the other side that it presses hardest.',
   INVALID_FAULT:
     'Each WEAKEST point gives `fault`, exactly one of: CIRCULAR, UNFOOTED, CHANGED, OWN WORDS, or NONE.',
-  CIRCULAR_GROUND_NOT_QUOTED: CIRCULAR_GROUND_STATEMENT_RULE,
+  get CIRCULAR_GROUND_NOT_QUOTED() {
+    return circularGroundStatementRule();
+  },
   MISSING_SAME_TEST:
     'Each WEAKEST point also gives `same_test`: `line`, `weakens`, YES or NO, and `why`, from the words of the two lines.',
   SAME_TEST_WHY_TOO_LONG: '`passed_over` and `why` field length MAX is 160 char.',
@@ -1779,9 +1788,9 @@ export const KEYSTONE_OVERRIDE_WORDS = [
 
 export function buildPhase2B3RuleText(role: 'judge' | 'central_enforcer' | 'final_oversight'): string {
   const keystoneWords = overrideTwoApproversEnabled()
-    ? OVERRIDE_LINES_RULE
+    ? overrideRuleNow(OVERRIDE_LINES_RULE)
     : overrideKeystoneFactEnabled()
-    ? KEYSTONE_OVERRIDE_WORDS
+    ? overrideRuleNow(KEYSTONE_OVERRIDE_WORDS)
     : judgesWeighFirstOverrideEnabled()
       ? OVERRIDE_KEYSTONE_DRAFT2_RULE
       : PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE;
@@ -1829,7 +1838,7 @@ export function formatPhase2ConcedeDefectLine(
     : B3_ENTRY_PART;
   // An answer that is missing goes back with the rule of the OVERRIDE (draft 4 of its words, section 2).
   if (d.code === 'MISSING_CONCEDE_ANSWER' && overrideKeystoneFactEnabled()) {
-    return `LINK ${d.link_id}: ${effectiveB3Entry}\n${overrideTwoApproversEnabled() ? [OVERRIDE_LINES_RULE, d.class_rules].filter(Boolean).join('\n') : KEYSTONE_OVERRIDE_WORDS}`;
+    return `LINK ${d.link_id}: ${effectiveB3Entry}\n${overrideTwoApproversEnabled() ? [overrideRuleNow(OVERRIDE_LINES_RULE), d.class_rules].filter(Boolean).join('\n') : overrideRuleNow(KEYSTONE_OVERRIDE_WORDS)}`;
   }
   const clause =
     d.code === 'MISSING_CONCEDE_ANSWER'
@@ -1844,11 +1853,70 @@ export function formatPhase2ConcedeDefectLine(
   return `LINK ${d.link_id}: ${clause}`;
 }
 
+/**
+ * A judge who holds a concede is shown, once, each ground that both approvers found shown against it (Wall 19359 B 2,
+ * 19363 A 2, 19376 B 1). It names no judge. The rule, the form and the sentences on the vote are the live ones; the
+ * first line, the line on the same ground and the line on the acknowledgment are the builder's.
+ */
+export function buildApprovedGroundPrompt(grounds: ApprovedGround[], n5Active = false): string {
+  const links = [...new Set(grounds.map(g => g.link_id))];
+  const said = (v: unknown): string => String(v ?? '').trim();
+  const quoted = (v: unknown): string => `"${said(v).replace(/^["\u201C]+|["\u201D]+$/g, '')}"`;
+  const blocks = grounds.flatMap(g => [
+    `LINK ${g.link_id}, line ${g.num}: ${g.line}`,
+    ...(factsOf(g.item.fact).length > 0 ? [`FACT: ${factsOf(g.item.fact).map(quoted).join(' and ')}`] : []),
+    `GROUND: ${said(g.item.ground)}`,
+    'SHOWN:',
+    ...(g.item.shown || []).map((s, i) => `${i + 1}. row: ${s.row}\n   words: ${quoted(s.words)}\n   link: ${s.link}`),
+    'ITS LAYERS:',
+    ...(['l1', 'l2', 'l3'] as const).map(k => `[${k.toUpperCase()}] ${said(g.item.layers?.[k]) || 'NONE'} LINK: ${said(coerceLinksToObject(g.item.layers?.links)?.[k]) || 'NONE'}`),
+    `[L4] ${said(g.item.layers?.l4) || 'NONE'}`,
+    '',
+  ]);
+  return [
+    JUDGES_NOTICE, '', buildJudgesInspectionBlock(n5Active), '', JUDGE_ENFORCER_OPERATOR_MANTRA, '', JUDGE_FOUR_LAYER_CORE, '',
+    `AN APPROVED GROUND. On your sheet the concede of LINK ${links.join(' and LINK ')} stands. The ground below was given in this debate against that concede, and the Dashboard admin and the Enforcer both approved it. It is set out whole, with its layers. The approval lets the ground be entered; it does not decide your answer.`,
+    '',
+    ...blocks,
+    `Give your answer to the concede once more, AGREE or OVERRIDE, by this rule: ${withoutReturn(overrideRuleNow(OVERRIDE_LINES_RULE))}`,
+    GRADE_FOLLOWS_ANSWER,
+    'An OVERRIDE on this same ground gives its item again, with `line`, `fact`, `ground` and `shown` copied, and with your own statement and layers; it needs no new approval. A new ground needs both approvals. An answer without its layers goes back once. A ground that is not approved is not asked again here. Your answer here may differ from THE ACKNOWLEDGMENT, and it does not change it.',
+    closingSentences('judge'),
+    ...(decisionStatementsEnabled() ? [`${RESULT_STATEMENT_AGAIN} ${RESULT_STATEMENT_RULE}`] : []),
+    `Return one strict JSON object that holds only these items, each in the form required before, with its \`layers\`: \`{"concede_answers":[{"id":"${links[0]}","answer":"AGREE|OVERRIDE",${overrideFields()}"lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}${decisionStatementsEnabled() ? ',"statement":"..."' : ''}}],"links":[...]${resultStatementTail()}}\`. With AGREE, the list of link grades is empty; your answer still has its \`layers\`, each with its link. Your other grades stay as given. Do not repeat them or change them.`,
+  ].join('\n');
+}
+
+/** A ground that is not approved does not go back on the page of the approved ground, so the live sentence that says it does is left out there (W1, Wall 19504 C). */
+const withoutReturn = (rule: string): string =>
+  rule.replaceAll(' One that is not shown is sent back once.', '').replaceAll('An OVERRIDE whose ground is not shown is sent back once. ', '');
+
+/** The one return of an answer to that page that came without its layers (W4, Wall 19505 B 6). The rule is the live one; the lines around it are the builder's. */
+export function buildApprovedGroundLayersPrompt(lacks: string[], n5Active = false): string {
+  return [
+    JUDGES_NOTICE, '', buildJudgesInspectionBlock(n5Active), '', getEffectiveJudgesLayersRule240(true), '',
+    'Your answer lacks what is named here:', ...lacks, '',
+    'Give the whole answer once more for each LINK named above, by the rule and in the form of the message before this one. What is not whole after this reply is not entered, and what your sheet held before stands.',
+  ].join('\n');
+}
+
+/** A grade was refused after the statement of the result was given: the statement is asked for once more, alone (Wall 19376 B 4). */
+export function buildResultStatementAgainPrompt(gradesThatStand: string[], n5Active = false): string {
+  return [
+    JUDGES_NOTICE, '', buildJudgesInspectionBlock(n5Active), '',
+    `Your statement of the result was given with a grade that was not entered. These grades stand on your sheet: ${gradesThatStand.join('; ')}.`,
+    RESULT_STATEMENT_RULE,
+    'Return ONLY `result_statement`. Your grades stay as given; do not change any grade.',
+    'RETURN STRICT JSON AND NOTHING ELSE (no markdown fences, no commentary before or after):',
+    `{${RESULT_STATEMENT_FORM}}`,
+  ].join('\n');
+}
+
 export function buildPhase2StatementRuleText(): string {
   const afterSecondAnchor = 'For each side, name its strongest point and its weakest point in this debate.';
   const oldLast = 'The statement is not a grade, changes no grade and names no side as holding.';
   return PHASE1_STATEMENT_RULE_S1
-    .replace(afterSecondAnchor, `${afterSecondAnchor} ${statementWordsWithGround(PHASE2_S1_STATEMENT_ADDITION)}`)
+    .replace(afterSecondAnchor, `${afterSecondAnchor} ${faultWordsDraft3(statementWordsWithGround(PHASE2_S1_STATEMENT_ADDITION))}`)
     .replace(oldLast, PHASE2_S2_LAST_SENTENCE_NEW);
 }
 
@@ -2537,7 +2605,7 @@ export function buildReconsiderationUserPrompt(
       ? '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists, `rows_answered` answering every printed row of that side, and `missed_half` (words of the pressed verse left out) when that side\'s meaning is not ruled against.'
       : '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists.',
     ...(prints.length > 0
-      ? [reconStepWords(RECON_SHOWN_WORDS), ...(prints.some(p => p.lift) ? [LIFT_WORDS] : []), reconShownForms(prints)]
+      ? [reconStepWords(reconWordsDraft3(RECON_SHOWN_WORDS)), ...(prints.some(p => p.lift) ? [LIFT_WORDS] : []), reconShownForms(prints)]
       : ['- `HOLD`: keep your grade ONLY by directly refuting the Enforcer\'s cited `[L1]-[L3]` rows across all four layers (`layers.l1`..`layers.l4`).']),
     ...enforcerIsNoGround(),
     '- KEYSTONE CONCEDE RULE (both sides): a side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it. On a keystone the Central Enforcer grades `CONCEDED` on that ground, `HOLD` stands only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.',

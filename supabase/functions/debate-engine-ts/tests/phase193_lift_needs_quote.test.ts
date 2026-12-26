@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LIFT_WORDS, RECON_SHOWN_WORDS, reconPrints, reconShownFaults } from '../core/recon_shown.ts';
 import { reconStepWords } from '../core/signed_words.ts';
+import { reconWordsDraft3 } from '../core/circular_draft3.ts';
 import { applyReconsiderationAndOversight } from '../core/verdict_ledger.ts';
 import { PANEL_JUDGE_SYS_BASE } from '../prompts/panel_prompts.ts';
 import { runWaveBjReconPhaseForOutcomes } from '../orchestrator/stages_panel.ts';
@@ -98,7 +99,7 @@ for (const [side, p, q, id] of SIDES) {
     test(`${from} to STANDS: with the words at once, after one return, or not at all: ${side}`, async () => {
       const first = await run(from, [accept(full)]);
       assert.deepEqual([first.sent.length, first.status, first.log], [1, 'STANDS', ['SHOWN']]);
-      assert.ok(first.sent[0].includes(`${reconStepWords(RECON_SHOWN_WORDS)}\n${LIFT_WORDS}\n`));
+      assert.ok(first.sent[0].includes(`${reconStepWords(reconWordsDraft3(RECON_SHOWN_WORDS))}\n${LIFT_WORDS}\n`));
       const back = await run(from, [accept(LINKED), accept(full)]);
       assert.deepEqual([back.sent.length, back.status, back.log], [2, 'STANDS', ['SHOWN']]);
       assert.match(back.sent[1], /the side's own words are not quoted/);

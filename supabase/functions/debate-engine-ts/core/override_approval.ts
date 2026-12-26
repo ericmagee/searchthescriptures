@@ -19,6 +19,7 @@ import {
 import type { OverrideQuestion, OverrideRows } from './override_ground_checker.ts';
 import { replyIn } from './entry_reply.ts';
 import { coerceLinksToObject } from './readers_layers_rule.ts';
+import { approverWordsDraft3 } from './circular_draft3.ts';
 import type { OverrideLineItem } from './verdict_ledger.ts';
 
 export const OVERRIDE_LINES_OPENING =
@@ -81,8 +82,9 @@ export function withStatement(q: OverrideQuestion): OverrideQuestion {
       const read = q.read(raw);
       const statement = String(objectIn(raw)?.statement || '').trim();
       if (statement) return read.sendBack !== null ? read : { sendBack: null, record: { ...read.record, statement } };
-      if (read.sendBack === null || !objectIn(raw)) return { sendBack: read.sendBack ?? askAgain(['statement']) };
-      return { sendBack: `${read.sendBack}\n${askAgain(['statement'])}` };
+      if (read.sendBack === null) return { sendBack: askAgain(['statement']), lacks: ['statement'] };
+      if (!objectIn(raw)) return read;
+      return { sendBack: `${read.sendBack}\n${askAgain(['statement'])}`, ...(read.lacks ? { lacks: [...read.lacks, 'statement'] } : {}) };
     },
   };
 }
@@ -284,13 +286,17 @@ export function lineQuestion(c: LineCase, rows: OverrideRows): OverrideQuestion 
   const first = count ? 'fault' : 'affirms';
   const held = { l2: sheet !== '', l3: c.verses.length > 1 || around.length > 0 };
   return {
-    system: count ? OVERRIDE_COUNT_CHECK_PROMPT : OVERRIDE_OWN_WORDS_CHECK_PROMPT,
+    system: count ? approverWordsDraft3(OVERRIDE_COUNT_CHECK_PROMPT) : OVERRIDE_OWN_WORDS_CHECK_PROMPT,
     text,
     read: raw => {
       const read = readOverrideCheckReply(raw, 'LINE', [], held);
-      if (read.sendBack !== null) return read;
       const said = String(objectIn(raw)?.[first] || '').trim();
-      return said ? { sendBack: null, record: { ...read.record, [first]: said } } : { sendBack: askAgain([first]) };
+      if (read.sendBack !== null) {
+        if (said || !read.lacks) return read;
+        const lacks = [...read.lacks, first];
+        return { sendBack: askAgain(lacks), lacks };
+      }
+      return said ? { sendBack: null, record: { ...read.record, [first]: said } } : { sendBack: askAgain([first]), lacks: [first] };
     },
   };
 }
