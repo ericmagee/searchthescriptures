@@ -1,5 +1,6 @@
 /** Rule 4c and the five Luke verses: rows laid once at Matthew 1:18 or 1:25 count (Walls 19799 B 2, 19804, 19805 A, 19806 A). */
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { test } from 'node:test';
 import { buildWall14520RequiredVerseRules, checkPlyRequiredVerses, checkSight32LukeSpan } from '../core/round_audit.ts';
 
@@ -63,4 +64,15 @@ test('SPAN-2: two halves are not the whole, and the Spirit rows stay asked at Ma
   assert.deepEqual(span(`${answer('Matthew 1:18', ['Matthew 1:18'])}\n\n${answer('Matthew 1:25', ['Matthew 1:25', ...SPAN])}`), [['Matthew 1:18', [], true]]);
   // Whole at another verse only: both are asked for.
   assert.deepEqual(span(`${answer('Matthew 1:25', ['Matthew 1:25'])}\n\n${answer('Luke 1:34', SPAN)}`), [['Matthew 1:25', SPAN, false]]);
+});
+
+test('DRAFT-1: the stored first draft of Round 3, debate of 12-26 08:49 CST (Worker_E, Wall 19810): sent back for both, now met', () => {
+  const draft = fs.readFileSync(new URL('./fixtures/round3_first_draft_1226_answers.txt', import.meta.url), 'utf8');
+  assert.deepEqual(req(draft), []);
+  assert.deepEqual(span(draft), []);
+  // The same draft with the rows gone from its answers at Matthew 1:18 and 1:25 is asked for them.
+  const at = draft.indexOf('### ANSWER: Matthew 1:23');
+  const end = draft.indexOf('### ANSWER: Matthew 1:25');
+  assert.deepEqual(req(draft.slice(at, end)), Array(3).fill(`Matthew 1:23 ${ALL}`));
+  assert.deepEqual(span(draft.slice(0, end)).map(f => f[1]), Array(4).fill(SPAN));
 });
