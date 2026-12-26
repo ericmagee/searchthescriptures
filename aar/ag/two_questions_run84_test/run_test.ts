@@ -166,10 +166,10 @@ interface PriceRow {
   max_out_book: number;
 }
 const PRICES: Record<string, PriceRow> = {
-  'muse-spark-1.3': { input: 1.25, cache: 0.15, output: 4.25, est_in: 165_000, est_out_first: 21_500, est_out_return: 18_000, max_out_book: 32_000 },
-  'gpt-6.1-sol': { input: 2.0, cache: 0.1, output: 10.0, est_in: 165_000, est_out_first: 18_000, est_out_return: 9_000, max_out_book: 32_000 },
-  'gpt-6.1-terra': { input: 1.0, cache: 0.05, output: 5.0, est_in: 165_000, est_out_first: 18_000, est_out_return: 9_000, max_out_book: 32_000 },
-  'gpt-6.2-sol': { input: 2.0, cache: 0.1, output: 10.0, est_in: 146_000, est_out_first: 13_500, est_out_return: 8_000, max_out_book: 32_000 },
+  'muse-spark-1.3': { input: 1.25, cache: 0.15, output: 4.25, est_in: 165_000, est_out_first: 21_500, est_out_return: 18_000, max_out_book: 64_000 },
+  'gpt-6.1-sol': { input: 2.0, cache: 0.1, output: 10.0, est_in: 165_000, est_out_first: 18_000, est_out_return: 9_000, max_out_book: 64_000 },
+  'gpt-6.1-terra': { input: 1.0, cache: 0.05, output: 5.0, est_in: 165_000, est_out_first: 18_000, est_out_return: 9_000, max_out_book: 64_000 },
+  'gpt-6.2-sol': { input: 2.0, cache: 0.1, output: 10.0, est_in: 146_000, est_out_first: 13_500, est_out_return: 8_000, max_out_book: 64_000 },
 };
 
 const bareModel = (m: string): string => String(m || '').replace(/^(?:openai|meta)\//i, '').trim();
@@ -179,7 +179,7 @@ const priceOf = (m: string): PriceRow => {
   assert(p, `Unpriced model refused: ${m}`);
   return p;
 };
-const tokensFromChars = (chars: number): number => Math.ceil(chars / 2.8);
+const tokensFromChars = (chars: number): number => Math.ceil(chars / 2.2);
 const estimateAllSeats = () => {
   const bySeat: Record<string, { first_usd: number; return_usd: number; total_usd: number }> = {};
   const seatModel: Record<SeatName, string> = {
