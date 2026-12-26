@@ -6,7 +6,7 @@
 import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
 import { extractMeansHeaderQuote } from './panel_artifacts.ts';
 import type { CanonicalChecklist, LedgerSide } from './verdict_ledger.ts';
-import { headBindsSets, isRuleLine, opensSet, wordsWithdrawn } from './withdrawn_answer.ts';
+import { belongsTo, isRuleLine, wordsWithdrawn } from './withdrawn_answer.ts';
 
 type Rounds = Record<string, string | null | undefined>;
 
@@ -62,13 +62,13 @@ function blocksOfRound(text: string): string[] {
   const out: string[] = [];
   let head = '';
   for (const piece of text.split(BLOCK_START).filter(x => !isRuleLine(x))) {
+    if (!head && belongsTo(piece, out[out.length - 1])) {
+      out[out.length - 1] += `\n${piece.trimEnd()}`;
+      continue;
+    }
     const headOnly = !/\[L1\]/i.test(piece) && HEAD_ONLY.test(piece) && piece.trim().split('\n').filter(x => x.trim()).length <= 1;
     if (headOnly) {
       head += `${head ? '\n' : ''}${piece}`;
-      continue;
-    }
-    if (!head && out.length > 0 && opensSet(piece) && headBindsSets(out[out.length - 1])) {
-      out[out.length - 1] += `\n${piece.trimEnd()}`;
       continue;
     }
     out.push((head ? `${head}\n${piece}` : piece).trim());
@@ -124,17 +124,23 @@ export function linkBlocks(rounds: Rounds, checklist: CanonicalChecklist, id: st
 const roundsOf = (side: LedgerSide, rounds: Rounds): Array<{ round: string; text: string }> =>
   [1, 2, 3, 4].map(n => ({ round: `${prefix(side)}${n}`, text: String(rounds[`${prefix(side)}${n}`] || '') }));
 
-const TAKES_BACK = /\b(?:withdraw|withdrew|withdrawn|withdrawal|withdraws|no longer|g[ai]ve[ns]? up)\b/i;
-/** The paragraphs of a round, each read with its head and the lead of its list, that speak of no withdrawal. */
+const WITHDRAWS = /\bwithdr[ae]w(?:n|s|al)?\b/i;
+const TAKES_BACK = /\b(?:withdr[ae]w(?:n|s|al)?|no longer|g[ai]ve(?:n|s)? up)\b/i;
+const unquoted = (s: string): string => s.replace(/["\u201C][^"\u201C\u201D]*["\u201D]/g, ' ');
+/**
+ * The words of a round that lay something: its paragraphs, each read with its head and the lead of its list, that speak of
+ * no withdrawal, and of the others the lines of a set of layers that say none themselves (Wall 19448 B 1).
+ */
 function withoutWithdrawals(paragraphs: string[]): string {
   let head = '';
   let lead = '';
-  return paragraphs.filter(x => {
+  return paragraphs.flatMap(x => {
     if (/^\s*#{1,6}\s/.test(x)) head = x.trim().split('\n')[0];
-    const inList = /^\s*(?:[-*\u2022]\s|\d+[.)]\s)/.test(x);
-    const taken = TAKES_BACK.test(`${head}\n${lead}\n${x}`);
-    if (!inList) lead = /:\W*$/.test(x) || /^\W*[A-Z][A-Z\s]+\W*$/.test(x) ? x : '';
-    return !taken;
+    const above = TAKES_BACK.test(unquoted(`${head}\n${lead}`));
+    if (!/^\s*(?:[-*\u2022]\s|\d+[.)]\s)/.test(x)) lead = /:\W*$/.test(x) || /^\W*[A-Z][A-Z\s]+\W*$/.test(x) ? x : '';
+    if (above || TAKES_BACK.test(unquoted(lead))) return [];
+    if (!TAKES_BACK.test(unquoted(x))) return [x];
+    return x.split('\n').filter(l => /^[-*\u2022\s]*\[L[1-4]\]/i.test(l) && !WITHDRAWS.test(unquoted(l)));
   }).join('\n\n');
 }
 

@@ -6525,7 +6525,7 @@ export async function runWaveBjReconPhaseForOutcomes(
         });
         const toReturn = [...faults, ...marksBeside, ...notShown(), ...sentenceFaults()];
         // The grades that the kept statement speaks of; where one of them ends otherwise, the statement is an older one (Wall 19387 D 2).
-        const gradesNow = (): string => parsedReplies.map(r => `${r.item_id.trim().toUpperCase()} ${(r.own_grade && r.new_grade) || r.action}`).sort().join('|');
+        const gradesNow = (): string => parsedReplies.map(r => `${r.item_id.trim().toUpperCase()} ${finalGrade(r) ?? r.action}`).sort().join('|');
         let stated = gradesNow();
         if (toReturn.length > 0 && Date.now() < stepDeadlineMs - 15_000) {
           const returnPrompt = buildVerdictLedgerRetryUserPrompt(toReturn, phase2Notice, { onlyItemsAtFault: true });

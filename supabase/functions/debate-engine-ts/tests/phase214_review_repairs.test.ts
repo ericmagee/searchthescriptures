@@ -82,6 +82,13 @@ for (const [side, p, q, link] of [['DEFENDER', 'CR', 'DR', 'D1'], ['CHALLENGER',
         const got = answerBlocks({ ...rounds, [`${p}3`]: own }, side, 'Matthew 1:23', press).map(b => [...b.text.matchAll(/Step (\d)/g)].map(m => m[1]).join(''));
         assert.deepEqual(got, ['123'], `${head} ${rule}`);
       }
+    // Each MEANS line below the head of an answer belongs to that answer, prose between them or not (Walls 19448 B 2, 19449).
+    for (const prose of ['', 'I take the press as it stands.'])
+      for (const n of [2, 3]) {
+        const own = ['### ANSWER: Matthew 1:23', prose, `MEANS: "${press}"`, set('Isaiah 7:14', 1), 'MEANS: "another word of the press"', set('Isaiah 8:3', 2), '### ANSWER: Luke 1:34', set('Luke 1:34', 3)].filter(Boolean).join('\n');
+        const got = answerBlocks({ ...rounds, [`${p}${n}`]: own }, side, 'Matthew 1:23').filter(b => b.round === `${p}${n}`);
+        assert.deepEqual(got.map(b => [b.text.split('\n')[0], [...b.text.matchAll(/Step (\d)/g)].map(m => m[1]).join('')]), [['### ANSWER: Matthew 1:23', '12']], `${n} ${prose}`);
+      }
   }));
 
   test(`RR-9 ${side}: a short part of a quote does not make it withdrawn, and the last word of a side decides`, () => on(() => {
@@ -99,6 +106,10 @@ for (const [side, p, q, link] of [['DEFENDER', 'CR', 'DR', 'D1'], ['CHALLENGER',
     for (const again of [`I withdrew ${x} in Round 2.`, `Withdrawn in [${p}2]: ${x}`, `WITHDRAWN\n\n- ${x}`, `What I withdraw:\n\n- "Another."\n\n- ${x}`, `## Withdrawn\n\nThe words were these.\n\n${x}`, `${x} stays withdrawn.`, `I have withdrawn ${x}.`, `I no longer hold ${x}.`, `I gave up ${x}.`])
       assert.equal(faults({ ...gone, [`${p}3`]: again }).length, 1, again);
     assert.deepEqual(faults({ ...gone, [`${p}3`]: `I withdrew "Another." in Round 2.\n\n## What stands\n\n${x}` }), [], 'laid again beside another withdrawal');
+    // A line of a set of layers lays its words, whatever another line or the verse says (Wall 19448 B 1).
+    for (const set of [`[L1] Galatians 3:25: "we are no longer under a schoolmaster"\n[L4] ${x}`, `[L1] Romans 1:3\n[L3] The former claim is withdrawn.\n**[L4]** ${x}`, `[L4] The schoolmaster is no longer over us, and ${x}`, `The row says "we are no longer under it", and ${x}`])
+      assert.deepEqual(faults({ ...gone, [`${p}3`]: set }), [], set);
+    for (const set of [`[L1] Romans 1:3\n[L4] I withdrew ${x} in Round 2.`, `## Withdrawn\n\n[L4] ${x}`]) assert.equal(faults({ ...gone, [`${p}3`]: set }).length, 1, set);
   }));
 
   const run = async (answers: object[]) => {
@@ -121,6 +132,11 @@ for (const [side, p, q, link] of [['DEFENDER', 'CR', 'DR', 'D1'], ['CHALLENGER',
     // The second reply gives up the grade that the first statement speaks of, and its own remark names one side only.
     const turned = await run([{ replies: [reply('no such words here')], result_statement: FULL }, { replies: [{ ...reply(GROUND), action: 'HOLD', new_grade: 'STANDS', shown: LOWER }], result_statement: 'C1 stands after all.' }]);
     assert.deepEqual([turned.reply.action, turned.out.recon_result_statement, turned.out.recon_result_statement_older], ['HOLD', FULL, true]);
+    // Another grade is accepted than at first; or the same grade is said with another word (Wall 19448 A).
+    const other = await run([{ replies: [reply('no such words here')], result_statement: FULL }, { replies: [{ ...reply(GROUND), new_grade: 'NARROWED_SPARED' }] }]);
+    assert.deepEqual([other.reply.action, other.reply.new_grade, other.out.recon_result_statement, other.out.recon_result_statement_older], ['ACCEPT', 'NARROWED_SPARED', FULL, true]);
+    const own = await run([{ replies: [{ ...reply('no such words here'), action: 'HOLD', new_grade: 'STANDS' }], result_statement: FULL }, { replies: [{ ...reply(GROUND), new_grade: 'STANDS' }] }]);
+    assert.deepEqual([own.n, own.reply.new_grade, own.out.recon_result_statement, own.out.recon_result_statement_older], [2, 'STANDS', FULL, undefined]);
     // The grade was accepted and in the end not entered: the statement speaks of a grade that does not stand.
     const lost = await run([{ replies: [reply('no such words here')], result_statement: FULL }, { replies: [reply('nor these')] }]);
     assert.deepEqual([lost.reply.action, lost.out.recon_result_statement, lost.out.recon_result_statement_older], ['HOLD', FULL, true]);

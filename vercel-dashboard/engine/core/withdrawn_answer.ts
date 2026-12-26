@@ -69,6 +69,7 @@ export function wordsWithdrawn(paragraph: string, next = ''): string[] {
 
 const BLOCK_START = /\n(?=\s*(?:#{1,6}\s|[*_]*ANSWER\s*:|[-*_\u2022\s]*MEANS\b|[-*\s_]*\[L1\]))/i;
 
+const MEANS_LINE = /^[-*_\u2022\s]*MEANS\b/i;
 const FIRST_LAYER = /^[-*\s_]*\[L1\]/i;
 /** A rule line, or nothing: it ends no answer. */
 export const isRuleLine = (piece: string): boolean => /^[-*_\s]*$/.test(piece);
@@ -77,14 +78,20 @@ export function headBindsSets(block: string): boolean {
   const lines = block.trim().split('\n');
   const first = lines.findIndex(l => FIRST_LAYER.test(l));
   return lines.slice(0, first < 0 ? undefined : first).some(l =>
-    (/^\s*#{1,6}\s|^\W*ANSWER\s*:|^\W*(?:\d+[.)]\s*)?Answers?\s+to\s/i.test(l) && refsOf(l).length > 0) || /^[-*_\u2022\s]*MEANS\b[^"\u201C]*["\u201C]/i.test(l));
+    (/^\s*#{1,6}\s|^\W*ANSWER\s*:|^\W*(?:\d+[.)]\s*)?Answers?\s+to\s/i.test(l) && refsOf(l).length > 0) || (MEANS_LINE.test(l) && /["\u201C]/.test(l)));
 }
-export const opensSet = (piece: string): boolean => FIRST_LAYER.test(piece);
+/** Whether a piece of a round belongs to the block before it: a set of layers under its head, or a MEANS line under the head of an answer (Walls 19448 B 2, 19449 WA-1, RR-8a). */
+export function belongsTo(piece: string, before: string | undefined): boolean {
+  if (!before) return false;
+  if (FIRST_LAYER.test(piece)) return headBindsSets(before);
+  const head = before.trim().split('\n')[0];
+  return MEANS_LINE.test(piece) && !MEANS_LINE.test(head) && headBindsSets(head);
+}
 
 /** The blocks of a round: every set of layers under such a head stands in the block of that head. */
 const blocksOf = (text: string): string[] =>
   text.split(BLOCK_START).filter(x => !isRuleLine(x)).reduce<string[]>((out, piece) => {
-    if (opensSet(piece) && out.length > 0 && headBindsSets(out[out.length - 1])) out[out.length - 1] += `\n${piece}`;
+    if (belongsTo(piece, out[out.length - 1])) out[out.length - 1] += `\n${piece}`;
     else out.push(piece);
     return out;
   }, []);
