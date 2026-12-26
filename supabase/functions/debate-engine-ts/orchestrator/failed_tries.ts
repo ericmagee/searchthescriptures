@@ -73,19 +73,20 @@ function rowOf(t: StepTry): CallCostEntry {
 export function withFailedTryRows(before: CallCostEntry[] | undefined, after: CallCostEntry[] | undefined, calls: StepCalls, threw = false): CallCostEntry[] {
   const rows = [...(after || [])];
   if (threw && calls.answered.length > 0) {
-    // Guard against a stage mutating cp.call_costs in place before throwing: skip answered rows already added beyond `before`.
+    // Guard against a stage mutating cp.call_costs in place before throwing (or paidBefore(err) carrying
+    // stage-formatted answered rows alongside withStepCalls): match counts by stage|seat|model (keyOf).
     const beforeAns = new Map<string, number>();
-    for (const r of before || []) if (!isFailed(r)) beforeAns.set(JSON.stringify(r), (beforeAns.get(JSON.stringify(r)) ?? 0) + 1);
+    for (const r of before || []) if (!isFailed(r)) beforeAns.set(keyOf(r), (beforeAns.get(keyOf(r)) ?? 0) + 1);
     const addedAns = new Map<string, number>();
     for (const r of rows) {
       if (isFailed(r)) continue;
-      const k = JSON.stringify(r);
+      const k = keyOf(r);
       const bCount = beforeAns.get(k) ?? 0;
       if (bCount > 0) beforeAns.set(k, bCount - 1);
       else addedAns.set(k, (addedAns.get(k) ?? 0) + 1);
     }
     for (const a of calls.answered) {
-      const k = JSON.stringify(a);
+      const k = keyOf(a);
       const present = addedAns.get(k) ?? 0;
       if (present > 0) addedAns.set(k, present - 1);
       else rows.push(a);

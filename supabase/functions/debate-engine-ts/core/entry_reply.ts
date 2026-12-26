@@ -11,7 +11,7 @@ export const TAKES_BACK_VERB = '(?:withdraw|retract|(?:can\\s+)?no\\s+longer\\s+
 export const withoutListMark = (s: string): string => s.trim().replace(/^(?:(?:[-\u2022\u2013]|\d+[.)])\s+)+/, '');
 const ANSWERS_IT = new RegExp(`\\b(?:ANSWERED|LAYERS\\s+SHOWN|NOT\\s+CIRCULAR|CURED|withdraw[ns]?|withdrew|I\\s+(?:(?:also|now|therefore)\\s+)?${TAKES_BACK_VERB}|narrow(?:s|ed)?)\\b`, 'i');
 /** The debaters' own form: the line that quotes the entry, or the line that leads to it, begins with "Entry" and names it. */
-const ENTRY_FORM = /^[\s>#*_-]*Entry[\s*_]*(?:[#:\d]|on\b)/i;
+const ENTRY_FORM = /^[\s>#*_-]*Entry[\s*_]*(?:[#:\d]|[(\[][\s*_]*[CD]R[\s-]?[1-4]\b|No\.?\s*\d|on\b)/i;
 const NEXT_PART = /^\s*(?:#{1,6}\s|-{3,}\s*$)/;
 
 /**
@@ -53,7 +53,7 @@ export function standsInItsReply(laidQuote: string | null | undefined, quotes: s
   if (!answerNotLaidAgainEnabled()) return false;
   const round = text.replace(/\r\n/g, '\n');
   const reply = replyToEntry(quotes, round);
-  const layers = new Set([...reply.matchAll(/^\s*[-*\s]*\[L([1-3])\][^\n]*["\u201c][^"\u201d\n]{3,}/gim)].map(m => m[1]));
+  const layers = new Set([...reply.matchAll(/^\s*[-*>\s]*\[L([1-3])\][^\n]*["\u201c][^"\u201d\n]{3,}/gim)].map(m => m[1]));
   const said = String(laidQuote ?? '').split(/\.\s?\.\s?\.|\u2026/).map(plain).filter(Boolean);
   if (layers.size < 2 || said.length === 0) return false;
   const [inside, outside] = [plain(reply), plain(round.replace(reply, '\n'))].map(t => ` ${t} `);
@@ -66,6 +66,8 @@ export const refusedAnswerKeptEnabled = (): boolean => isOn('REFUSED_ANSWER_KEPT
 export interface AnswerRefused {
   round: string;
   words: string | null;
+  /** The later round of which the readers speak, where the words stand in an earlier one (Wall 19329 C 3). */
+  read_in?: string;
   admin: { reason: string; layers?: unknown; taken?: string; no_layer_named?: true };
   backup: { reason: string; layers?: unknown; taken?: string; no_layer_named?: true };
 }
@@ -108,7 +110,7 @@ export function answerRefused(round: string, quotes: string[], text: string, adm
   if (!had?.words) return now;
   // No words found in this round: those of the round before stay, with what a reader takes them for now.
   // So they do where the refusal of that reply named no layer, and is read again now.
-  return now.admin.taken || now.backup.taken || had.admin.no_layer_named || had.backup.no_layer_named ? { ...now, round: had.round, words: had.words } : had;
+  return now.admin.taken || now.backup.taken || had.admin.no_layer_named || had.backup.no_layer_named ? { ...now, round: had.round, words: had.words, read_in: round } : had;
 }
 
 /** The line under the entry, for the judges, the report and the two approvers. It never says ANSWERED of its own. */
@@ -116,7 +118,7 @@ export function answerRefusedLine(r: AnswerRefused): string {
   if (!r.words && !r.admin.taken && !r.backup.taken) return 'NO REPLY FOUND TO THIS LINE.';
   const flat = (s: string): string => s.replace(/\s+/g, ' ').trim();
   const by = (who: string, x: AnswerRefused['admin']): string => `${x.taken ? `TAKEN BY THE ${who} AS ${x.taken}` : `NOT TAKEN BY THE ${who}${x.no_layer_named ? ', NO LAYER NAMED' : ''}`}: ${flat(x.reason)}`;
-  return `${r.words ? `ITS SIDE REPLIED IN [${r.round}]: "${flat(r.words)}". ` : ''}${by('DASHBOARD ADMIN', r.admin)} ${by('BACKUP', r.backup)}`;
+  return `${r.words ? `ITS SIDE REPLIED IN [${r.round}]: "${flat(r.words)}". ${r.read_in ? `ON [${r.read_in}]: ` : ''}` : ''}${by('DASHBOARD ADMIN', r.admin)} ${by('BACKUP', r.backup)}`;
 }
 
 /** The line, where the entry still counts: open, or withdrawn or narrowed before this reply (Wall 19274 M7); or where it is disputed because no refusal names the layer that fails (Wall 19612 B 1). */
