@@ -258,15 +258,17 @@ export function namedLinkGround(
     bare((declared.get(id) || '').replace(/\s*(?:\bFooting\s*:|[(:]?\s*\[L[1-3]\]).*$/i, '')).replace(/^(?:(?:link )?(?:[dc]?\d+|ck)\b ?){1,2}(?:keystone\b ?)?/, '');
   const quoted = [...declared.keys()].filter(id => lineOf(id).split(' ').length >= 3 && g.includes(lineOf(id)));
   if (quoted.length > 0) {
+    const beside = quoted.filter(id => linksNamedIn(g.split(lineOf(id)).join(' | '), side).includes(id));
+    // A line is no reason for itself: the link of this block, or the line of the chain that is charged. Another link that
+    // states the side's answer is a reason, and the step drawn from it is circular.
+    const charged = bare(quote).replace(/^\d+ (?=(?:link )?(?:[dc]\d+|ck)\b)/, '').replace(/^(?:l[1-4] )?(?:(?:link )?(?:[dc]?\d+|ck)\b ?){1,2}(?:keystone\b ?)?/, '');
+    const itself = (id: string): boolean => id === own || (charged !== '' && block.split('\n').some(l => headLink(l, side) === id && bare(l).includes(charged)));
+    if (beside.length > 0 && beside.every(itself)) return { valid: false, reject_code: 'CLASS1_GROUND_EQUALS_QUOTE' };
     // Words of the charged block itself are its own reason, whatever a declared line says too.
     if (inBlock.includes(g)) return null;
-    const named = linksNamedIn(withoutHeadName(block), side);
-    const beside = quoted.filter(id => linksNamedIn(g.split(lineOf(id)).join(' | '), side).includes(id));
     if (beside.length === 0) return { valid: false, reject_code: 'CLASS1_GROUND_LINK_NOT_NAMED' };
-    // A line is no reason for itself, nor is what it concludes.
-    const charged = bare(quote).replace(/^(?:l[1-4] )?(?:(?:link )?(?:[dc]?\d+|ck)\b ?){1,2}(?:keystone\b ?)?/, '');
-    if (beside.every(id => id === own || (charged !== '' && (lineOf(id).includes(charged) || charged.endsWith(lineOf(id)))))) return { valid: false, reject_code: 'CLASS1_GROUND_EQUALS_QUOTE' };
-    return beside.some(id => id !== own && named.includes(id)) ? { valid: true } : { valid: false, reject_code: 'CLASS1_GROUND_LINK_NOT_IN_BLOCK' };
+    const named = linksNamedIn(withoutHeadName(block), side);
+    return beside.some(id => !itself(id) && named.includes(id)) ? { valid: true } : { valid: false, reject_code: 'CLASS1_GROUND_LINK_NOT_IN_BLOCK' };
   }
   // A name alone shows no reason, of whichever side the link is.
   const left = g

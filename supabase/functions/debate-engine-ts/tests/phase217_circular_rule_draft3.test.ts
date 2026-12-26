@@ -444,3 +444,21 @@ test('CD-20 a title that closes with its link, and words that stand elsewhere on
       assert.equal(door(side, lead, `${side} ONE`, third), 'KEPT', `${side}: the title of the round is the heading of no step`);
     }
   }));
+
+test("CD-21 a step that concludes the side's answer from the link that states it is circular, and is entered (W4, Wall 19542)", () =>
+  under(ON, () => {
+    for (const side of SIDES) {
+      const { x, yes, r } = SEAT[side];
+      const text = round(side, `With ${x}4`).replace(SEAT[side].third, yes);
+      assert.equal(entered(side, text, `[${r}] With ${x}4: ${yes}`), 'KEPT', side);
+      const declared = declaredLinesOf([text], side);
+      for (const quote of [`With ${x}4, I infer that ${yes}.`, yes]) {
+        assert.deepEqual(namedLinkGround(`[${r}] With ${x}4: ${yes}`, side, `## LINK ${x}3\n[L4] With ${x}4, I infer that ${yes}.`, declared, quote), { valid: true }, `${side}: ${quote}`);
+      }
+      // The declared line itself, with its name or without it, is still no reason for itself.
+      const chain = `## DECLARED CHAIN\n1. ${x}3: The rows name him.\n2. ${x}4: ${yes}`;
+      for (const quote of [`2. ${x}4: ${yes}`, `${x}4: ${yes}`, yes]) {
+        assert.equal(namedLinkGround(`[${r}] ${x}4: ${yes}`, side, chain, declared, quote)?.reject_code, 'CLASS1_GROUND_EQUALS_QUOTE', `${side}: ${quote}`);
+      }
+    }
+  }));
