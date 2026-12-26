@@ -16,7 +16,7 @@ import { circularGroundQuoted, NO_GROUND_QUOTED, statementGroundQuoted, validate
 import { JUDGE_L4_MAX_CHARS } from './cure.ts';
 import { givenTwice, givenTwiceLine, parseGivenOnce } from './given_once.ts';
 import { markQuotesNotFound, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from './answer_check_condition.ts';
-import { decisionStatementsEnabled, resultStatementOf, statementText, withStatementOf } from './decision_statements.ts';
+import { decisionStatementsEnabled, resultStatementOf, statementOf, statementText, withStatementOf } from './decision_statements.ts';
 import { buildPressedWitnessLedger, extractMeansHeaderQuote } from './panel_artifacts.ts';
 import {
   e4lCanonDbBook,
@@ -8195,7 +8195,7 @@ function inspectDecision(
   const res =
     kind === 'statement_answer' ? { codes: [], reason: '' } : inspectSingleDecisionLayers(id, kind, given, opts);
   const missing =
-    decisionStatementsEnabled() && !statementText(given?.statement) && !(kind === 'link' && statementText(reason));
+    decisionStatementsEnabled() && !statementText(given?.statement) && !((kind === 'link' || kind === 'collision') && statementText(reason));
   if (!missing) return res;
   return {
     codes: [...res.codes, 'MISSING_STATEMENT'],
@@ -8473,7 +8473,8 @@ export function findJudgeDecisionsMissingLayers(
   for (const col of ledger.collisions || []) {
     const idUp = String(col.id || '').trim().toUpperCase();
     if (!idUp || (targetFilter && !targetFilter.has(idUp))) continue;
-    const res = inspectSingleDecisionLayers(col.id, 'collision', col.layers, checkCtx);
+    // Its `reason` is its statement, as for a link; on a break `why_not_fit` says the same (Wall 19692 E).
+    const res = inspectDecision(col.id, 'collision', col.layers, checkCtx, statementText(col.reason) ?? col.why_not_fit);
     if (hasActionableCodes(res.codes)) {
       missing.push({
         id: col.id,
@@ -8569,7 +8570,8 @@ export function parseJudgeLayersSendBackReply(raw: string | null | undefined): M
           ? { links: it.links }
           : {}),
       });
-      const withWords = withStatementOf(parsedLayers, it);
+      // A link or a collision may give its sentence as `reason`, as on the sheet.
+      const withWords = withStatementOf(parsedLayers, /^(?:[DCP]\d+|[DC]K)$/.test(idUp) && !statementOf(it) ? { ...it, statement: it.reason } : it);
       if (withWords) out.set(idUp, withWords);
     }
   };
@@ -8818,7 +8820,7 @@ export function applyJudgesLeftOutLayersConsequence(params: {
   );
   working.collisions = (working.collisions || []).map(col =>
     blockingByKey.has(`collision:${col.id.trim().toUpperCase()}`)
-      ? { ...col, not_entered_no_layers: true, not_entered_reason: 'NOT ENTERED: NO LAYERS' }
+      ? { ...col, not_entered_no_layers: true, not_entered_reason: notEntered(`collision:${col.id.trim().toUpperCase()}`) }
       : col,
   );
   if (Array.isArray(working.concede_answers)) {

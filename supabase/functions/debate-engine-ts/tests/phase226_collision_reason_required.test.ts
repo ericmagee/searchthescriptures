@@ -1,0 +1,56 @@
+/** A judge's ruling on a collision that comes without its `reason` goes back once, as a link does; blank twice, it is not entered (Wall 19692 E). */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { applyJudgeLayersSendBackReply, applyJudgesLeftOutLayersConsequence, findJudgeDecisionsMissingLayers } from '../core/verdict_ledger.ts';
+import { buildJudgeLayersSendBackPrompt } from '../prompts/panel_prompts.ts';
+
+const LAYERS = { l1: 'Genesis 24:54 "And they did eat and drink, he and the men that [were] with him"', l2: 'ebed (H5650): servant', l3: 'Genesis 24:33 "I will not eat, until I have told mine errand"', links: { l1: 'It tells the meal.', l2: 'It names the man.', l3: 'It tells the errand first.' }, l4: 'The errand comes before the meal.' };
+const SAID = 'The errand is told first, and then they eat, so both can be true.';
+const with_ = (on: string, f: () => void) => {
+  const names = ['DECISION_STATEMENTS_ENABLED', 'JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED'];
+  const was = names.map(n => process.env[n]);
+  process.env[names[0]] = on;
+  process.env[names[1]] = 'true';
+  try { f(); } finally { names.forEach((n, i) => (was[i] === undefined ? delete process.env[n] : (process.env[n] = was[i]))); }
+};
+
+for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
+  const sheet = (grade: string, over: object): any => ({
+    links: [{ id: 'D1', side: 'DEFENDER', status: 'STANDS', layers: LAYERS, reason: SAID }, { id: 'C1', side: 'CHALLENGER', status: 'STANDS', layers: LAYERS, reason: SAID }],
+    answer_checks: [],
+    collisions: [{ id: 'P1', target_side: side, def_link: side === 'DEFENDER' ? 'D1' : null, chal_link: side === 'DEFENDER' ? null : 'C1', verse: 'Genesis 24:54', grade, layers: LAYERS, ...over }],
+  });
+  const find = (l: any) => findJudgeDecisionsMissingLayers(l, { consequenceEnabled: true });
+  const GRADES = ['STANDS', 'DEFENDER_LINK_BROKEN', 'CHALLENGER_LINK_BROKEN', 'UNDERDETERMINED'];
+
+  test(`P226-1 ${side}: without a sentence it is found, at every grade; a reason, a statement or why_not_fit is its sentence`, () => with_('true', () => {
+    for (const g of GRADES) {
+      for (const bare of [{}, { reason: '' }, { reason: '   ' }, { reason: '-' }, { reason: 'none' }]) assert.deepEqual(find(sheet(g, bare)).map(m => [m.id, m.codes]), [['P1', ['MISSING_STATEMENT']]], `${g} ${JSON.stringify(bare)}`);
+      for (const said of [{ reason: SAID }, { layers: { ...LAYERS, statement: SAID } }, { why_not_fit: SAID }]) assert.deepEqual(find(sheet(g, said)), [], g);
+    }
+    assert.match(buildJudgeLayersSendBackPrompt(find(sheet('STANDS', {}))), /P1 \([A-Z]+\)?[^\n]*missing `statement`/);
+  }));
+
+  test(`P226-2 ${side}: what comes back is entered, as reason or as statement; the grade stays`, () => with_('true', () => {
+    for (const back of [{ statement: SAID }, { reason: SAID }, { statement: '', reason: SAID }]) for (const key of ['items', 'collisions']) {
+      const l = sheet('STANDS', {});
+      const r = applyJudgeLayersSendBackReply({ seat: 'sol', ledger: l, missingItems: find(l), rawReply: JSON.stringify({ [key]: [{ id: 'P1', grade: 'UNDERDETERMINED', ...back }] }), consequenceEnabled: true });
+      assert.deepEqual([r.report.still_missing_ids, r.ledger.collisions![0].layers!.statement, r.ledger.collisions![0].grade], [[], SAID, 'STANDS']);
+      assert.deepEqual(applyJudgesLeftOutLayersConsequence({ ledger: r.ledger }).notEnteredItems, []);
+    }
+  }));
+
+  test(`P226-3 ${side}: blank twice, it is not entered, and the page says what is missing`, () => with_('true', () => {
+    for (const blank of [undefined, null, '', '-', 'none', 'n/a']) {
+      const l = sheet('STANDS', {});
+      const r = applyJudgeLayersSendBackReply({ seat: 'sol', ledger: l, missingItems: find(l), rawReply: JSON.stringify({ items: [{ id: 'P1', statement: blank, reason: blank }] }), consequenceEnabled: true });
+      const c = applyJudgesLeftOutLayersConsequence({ ledger: r.ledger });
+      assert.equal(c.ledger.collisions![0].not_entered_reason, 'NOT ENTERED: NO STATEMENT', String(blank));
+      assert.deepEqual(side === 'DEFENDER' ? c.defNotEnteredIds : c.chalNotEnteredIds, ['P1']);
+    }
+  }));
+
+  test(`P226-4 ${side}: with the switch of the statements off, as it was`, () => with_('false', () => {
+    for (const g of GRADES) assert.deepEqual(find(sheet(g, {})), []);
+  }));
+}
