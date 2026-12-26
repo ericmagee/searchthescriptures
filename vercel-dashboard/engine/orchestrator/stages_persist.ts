@@ -10,6 +10,7 @@ import {
 import { krulText, unwrapJudgeTextForDisplay } from '../core/cure.ts';
 export { unwrapJudgeTextForDisplay };
 import { formatJudgeExitInterviewSection } from '../core/exit_interview.ts';
+import { displaySeatName } from '../core/model_display_names.ts';
 import {
   buildRuling176SeatTrail,
   hasDualSelfSupportedStanding,
@@ -112,34 +113,45 @@ const DISPLAY_ACRONYMS: Record<string, string> = {
 };
 
 const DISPLAY_FALLBACK: Record<string, string> = {
-  claude: 'Claude',
-  chatgpt: 'GPT-6.1 Terra',
+  claude: 'Sonnet 5.6',
+  claude_synthesis: 'Sonnet 5.6',
+  chatgpt: 'Terra 6.1',
+  sol: 'Sol 6.1',
+  sol62: 'Sol 6.2',
+  astra63: 'Astra 6.3',
+  luna: 'Luna 6',
   gemini: 'Gemini',
-  grok: 'Grok',
+  grok: 'Grok 4.7',
   mimo: 'MiMo',
-  opus: 'Claude Opus',
-  sonnet: 'Claude Sonnet',
-  glm: 'GLM',
+  opus: 'Opus 5.6',
+  sonnet: 'Sonnet 5.6',
+  glm: 'GLM 5.3',
+  glm_legal: 'GLM 5.3 FlashX Legal',
+  glm54: 'GLM 5.4',
   qwen: 'Qwen',
   qwen4max: 'Qwen 4 Max',
-  deepseek: 'DeepSeek',
-  spark: 'Spark',
-  ember11: 'Meta Muse Ember 1.1',
+  deepseek: 'DeepSeek V4.1 Flash',
+  deepseek_debate: 'DeepSeek V4.1 Flash',
+  spark: 'Spark 1.3',
+  ember11: 'Ember 1.1',
   minimax4: 'MiniMax M4',
-  sol62: 'Sol 6.2',
-  argon: 'Argon',
-  neon: 'Neon',
-  helium: 'Google Gemini Helium',
+  ergo: 'Ergo 1.0',
+  argon: 'Gemini 4 Argon',
+  neon: 'Gemini 4 Neon',
+  hydrogen: 'Gemini 4 Hydrogen',
+  helium: 'Gemini Helium',
   kimi32flash: 'Kimi K3.2 Flash',
 };
 
 /**
- * Wave BA (`v0.63.0`, Ruling 148): maps legacy internal DB seat key `'chatgpt'` -> `'terra'`
- * for rendered transcript display labels only; DB seat keys remain untouched.
+ * Full identifiable model names (`Ruling 248`, `WALL-18181`) for rendered transcript display
+ * labels only; stored DB seat keys remain untouched. Exact whole-key matching only.
  */
-export function formatTranscriptSeat(seat: string | null | undefined): string {
-  const raw = String(seat ?? '').trim();
-  return raw.toLowerCase() === 'chatgpt' ? 'terra' : raw;
+export function formatTranscriptSeat(
+  seat: string | null | undefined,
+  apiModel?: string | null | undefined,
+): string {
+  return displaySeatName(seat, apiModel);
 }
 
 const CLAUSE_WHY: Record<string, string> = {
@@ -588,7 +600,7 @@ export function formatDebateMarkdown(
         partialJudges
           .map(
             (j, idx) =>
-              `### Partial judge ${idx + 1} (${formatTranscriptSeat(j.seat)} -- ${j.api_model}, ${j.role})\n` +
+              `### Partial judge ${idx + 1} (${formatTranscriptSeat(j.seat, j.api_model)} -- ${j.api_model}, ${j.role})\n` +
               `**Result:** ${resolveSeatTranscriptOutcome(j)} | **DEF:** ${j.defense_standing} (${j.conceded_links}) | **CHAL:** ${j.challenge_standing} (${j.challenger_conceded_links})\n\n` +
               expandPlainRuleLines(
                 stripLegacyPartialPrefix(
@@ -684,7 +696,7 @@ export function formatDebateMarkdown(
     seated.length >= 2 && defSelfAlarmCnt >= majForAlarm && chalSelfAlarmCnt >= majForAlarm;
   const dualAlarmActive = dualAlarmSeats.length > 0 || dualAlarmPanelAgg;
   const dualAlarmSeatNames = (dualAlarmSeats.length > 0 ? dualAlarmSeats : seated)
-    .map(j => formatTranscriptSeat(j.seat))
+    .map(j => formatTranscriptSeat(j.seat, j.api_model))
     .join(', ');
   const dualAlarmTrails = (dualAlarmSeats.length > 0 ? dualAlarmSeats : seated)
     .map(j => buildRuling176SeatTrail(j, cp.enforcer_log || []))
@@ -712,7 +724,7 @@ export function formatDebateMarkdown(
           const standingDetail = ld
             ? `DEF ${ld.def_standing} (${ld.def_breaks + ld.def_unfooted + ld.def_conceded + ld.def_narrow_cap}: b=${ld.def_breaks}, u=${ld.def_unfooted}, c=${ld.def_conceded}, nc=${ld.def_narrow_cap}, KS=${ld.keystone}) vs CHAL ${ld.chal_standing} (${ld.chal_breaks + ld.chal_unfooted + ld.chal_conceded + ld.chal_narrow_cap}: b=${ld.chal_breaks}, u=${ld.chal_unfooted}, c=${ld.chal_conceded}, nc=${ld.chal_narrow_cap})`
             : `DEF ${j.defense_standing} ${j.conceded_links} vs CHAL ${j.challenge_standing} ${j.challenger_conceded_links}`;
-          return `- Panel judge ${idx + 1}: ${formatTranscriptSeat(j.seat)} (${j.api_model}) -- ${resolveSeatTranscriptOutcome(j)} (${standingDetail})`;
+          return `- Panel judge ${idx + 1}: ${formatTranscriptSeat(j.seat, j.api_model)} (${j.api_model}) -- ${resolveSeatTranscriptOutcome(j)} (${standingDetail})`;
         })
         .join('\n'),
     (() => {
@@ -754,13 +766,13 @@ export function formatDebateMarkdown(
       const standingCell = ld
         ? `DEF ${ld.def_standing} (${ld.def_breaks + ld.def_unfooted + ld.def_conceded + ld.def_narrow_cap}: b=${ld.def_breaks}, u=${ld.def_unfooted}, c=${ld.def_conceded}, nc=${ld.def_narrow_cap}, KS=${ld.keystone}) / CHAL ${ld.chal_standing} (${ld.chal_breaks + ld.chal_unfooted + ld.chal_conceded + ld.chal_narrow_cap}: b=${ld.chal_breaks}, u=${ld.chal_unfooted}, c=${ld.chal_conceded}, nc=${ld.chal_narrow_cap})`
         : `DEF ${j.defense_standing} (${j.conceded_links}) / CHAL ${j.challenge_standing} (${j.challenger_conceded_links})`;
-      return `| Panel judge ${idx + 1} (${formatTranscriptSeat(j.seat)}) | ${resolveSeatTranscriptOutcome(j)} -- ${standingCell}${dualAlarmSeatSet.has(j.seat) ? ' [ALARM: 0 vs 0]' : ''} |`;
+      return `| Panel judge ${idx + 1} (${formatTranscriptSeat(j.seat, j.api_model)}) | ${resolveSeatTranscriptOutcome(j)} -- ${standingCell}${dualAlarmSeatSet.has(j.seat) ? ' [ALARM: 0 vs 0]' : ''} |`;
     }),
     ...(allJudgments.some(j => j.removed)
       ? [
           `| Disqualified | ${allJudgments
             .filter(j => j.removed)
-            .map(j => `${formatTranscriptSeat(j.seat)} (${j.removed_reason || 'removed'})`)
+            .map(j => `${formatTranscriptSeat(j.seat, j.api_model)} (${j.removed_reason || 'removed'})`)
             .join('; ')} |`,
         ]
       : []),
@@ -776,7 +788,7 @@ export function formatDebateMarkdown(
           }
           return null;
         })();
-      return `| Reserve | ${seatedReserve ? `${formatTranscriptSeat(seatedReserve.seat)} (${seatedReserve.api_model})` : 'none'} |`;
+      return `| Reserve | ${seatedReserve ? `${formatTranscriptSeat(seatedReserve.seat, seatedReserve.api_model)} (${seatedReserve.api_model})` : 'none'} |`;
     })(),
     `| Run token | ${cp.run_token} (${date}) |`,
     ...(runtimeStr ? [`| Runtime | ${runtimeStr} |`] : []),
@@ -804,7 +816,7 @@ export function formatDebateMarkdown(
   const drvr = allJudgments.filter(j => j.drv_uncured > 0);
   const drvSec = drvr.length
     ? '## Debate rule violations\n\n| Seat | Role | Model | Uncured |\n|---|---|---|---|\n' +
-      drvr.map(j => `| ${formatTranscriptSeat(j.seat)} | ${j.role} | ${j.api_model} | ${j.drv_uncured} |`).join('\n')
+      drvr.map(j => `| ${formatTranscriptSeat(j.seat, j.api_model)} | ${j.role} | ${j.api_model} | ${j.drv_uncured} |`).join('\n')
     : '';
 
   // 5. Alternate judges
@@ -812,7 +824,7 @@ export function formatDebateMarkdown(
   const altSec = altRows.length
     ? '## Alternate judges\n\n' +
       altRows
-        .map(a => `- ${formatTranscriptSeat(a.seat)} (${a.api_model}, ${a.role}): ${a.removed ? 'NOT SEATED (' + (a.removed_reason || 'uncured') + ')' : 'SEATED (' + resolveSeatTranscriptOutcome(a) + ')'}`)
+        .map(a => `- ${formatTranscriptSeat(a.seat, a.api_model)} (${a.api_model}, ${a.role}): ${a.removed ? 'NOT SEATED (' + (a.removed_reason || 'uncured') + ')' : 'SEATED (' + resolveSeatTranscriptOutcome(a) + ')'}`)
         .join('\n')
     : '';
 
@@ -943,7 +955,7 @@ export function formatDebateMarkdown(
   const judgesSec = seated
     .map(
       (j, idx) =>
-        `## Panel judge ${idx + 1} (${formatTranscriptSeat(j.seat)} -- ${j.api_model})\n\n` +
+        `## Panel judge ${idx + 1} (${formatTranscriptSeat(j.seat, j.api_model)} -- ${j.api_model})\n\n` +
         `**Result:** ${resolveSeatTranscriptOutcome(j)} | **Defense Standing:** ${j.defense_standing} (${j.conceded_links}) | **Challenge Standing:** ${j.challenge_standing} (${j.challenger_conceded_links})\n\n` +
         formatJudgeBody(j),
     )
@@ -960,7 +972,7 @@ export function formatDebateMarkdown(
               ? '\n\n#### FIRST JUDGING SHEET, NOT COUNTED\n\n' +
                 noMarkers(unwrapJudgeTextForDisplay(j.first_judging_sheet))
               : '';
-          return `### ${formatTranscriptSeat(j.seat)} (${j.api_model}) -- ${j.removed_reason || 'removed'}\n\n${stripLegacyPartialPrefix(noMarkers(disp), disp)}${firstSheetBlock}`;
+          return `### ${formatTranscriptSeat(j.seat, j.api_model)} (${j.api_model}) -- ${j.removed_reason || 'removed'}\n\n${stripLegacyPartialPrefix(noMarkers(disp), disp)}${firstSheetBlock}`;
         })
         .join('\n\n')
     : '';
@@ -1091,7 +1103,7 @@ export function formatDebateMarkdown(
   const rawPanelPrompts = cp.panel_prompts || [];
   if (rawPanelPrompts.length > 0) {
     for (const p of rawPanelPrompts) {
-      const label = `${formatTranscriptSeat(p.seat)} (${p.api_model})`;
+      const label = `${formatTranscriptSeat(p.seat, p.api_model)} (${p.api_model})`;
       const fullJoined = p.messages.map(m => `[${m.role.toUpperCase()}]\n${m.content}`).join('\n\n');
       if (!fullJoined.trim()) continue;
       const exactPrev = seenPrompts.get(fullJoined);

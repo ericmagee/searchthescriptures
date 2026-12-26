@@ -2156,7 +2156,7 @@ await test('T11 (Hotfix 1 v0.73.1): Run 59 checklist collapse, 1b/1c fail-closed
   // DEF-HF1-4: Transcript still displays seated Reserve when cp.seats.reserve was cleared to null
   const subMd = formatDebateMarkdown(mcp);
   assert.ok(
-    subMd.includes('| Reserve | helium (gemini-helium) |'),
+    subMd.includes('| Reserve | Gemini Helium (gemini-helium) |'),
     'DEF-HF1-4: formatDebateMarkdown falls back to seated reserve judgment when cp.seats.reserve is null',
   );
 

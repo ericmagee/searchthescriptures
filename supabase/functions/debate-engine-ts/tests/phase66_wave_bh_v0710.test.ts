@@ -359,9 +359,9 @@ function main() {
     'Drive transcript Result table must include Standing Alarm row',
   );
   assert.ok(
-    /Panel judge 1 \(sol\)[^\n]+\[ALARM: 0 vs 0\]/.test(md) &&
-      /Panel judge 2 \(terra\)[^\n]+\[ALARM: 0 vs 0\]/.test(md) &&
-      !/Panel judge 3 \(helium\)[^\n]+\[ALARM: 0 vs 0\]/.test(md),
+    /Panel judge 1 \(Sol 6\.1\)[^\n]+\[ALARM: 0 vs 0\]/.test(md) &&
+      /Panel judge 2 \(Terra 6\.1\)[^\n]+\[ALARM: 0 vs 0\]/.test(md) &&
+      !/Panel judge 3 \(Gemini Helium\)[^\n]+\[ALARM: 0 vs 0\]/.test(md),
     'Only 0-vs-0 judges should carry [ALARM: 0 vs 0] tag in Result table',
   );
   console.log('[PASS] 2. BUG-TS56-2 / Ruling 176 & 179: 4-surface post-pkgRCD 0-vs-0 ringed alarm & first-read trails');
@@ -411,8 +411,8 @@ function main() {
   assert.ok(mdDedup.includes('SOL UNIQUE POSTURE REPLY ALPHA-111'), 'Sol assistant posture reply preserved');
   assert.ok(mdDedup.includes('TERRA UNIQUE POSTURE REPLY BETA-222'), 'Terra assistant posture reply preserved');
   assert.ok(mdDedup.includes('HELIUM UNIQUE POSTURE REPLY GAMMA-333'), 'Helium assistant posture reply preserved');
-  assert.ok(mdDedup.includes('(Same SYSTEM block as sol (openai/gpt-6.1-sol).)'), 'dedup pointer emitted for SYSTEM');
-  assert.ok(mdDedup.includes('(Same USER block as sol (openai/gpt-6.1-sol).)'), 'dedup pointer emitted for USER');
+  assert.ok(mdDedup.includes('(Same SYSTEM block as Sol 6.1 (openai/gpt-6.1-sol).)'), 'dedup pointer emitted for SYSTEM');
+  assert.ok(mdDedup.includes('(Same USER block as Sol 6.1 (openai/gpt-6.1-sol).)'), 'dedup pointer emitted for USER');
   console.log('[PASS] 3. BUG-TS56-1: Per-segment [SYSTEM]/[USER] prompt dedup preserves unique [ASSISTANT] replies');
 
   // ---------------------------------------------------------------------------

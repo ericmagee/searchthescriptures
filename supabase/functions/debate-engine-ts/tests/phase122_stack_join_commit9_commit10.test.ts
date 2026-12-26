@@ -594,8 +594,8 @@ test('W3-F1(b): bad_testimony_dashboard.ts carries glm_layers and luna_layers on
             warnings: [],
           } as unknown as BadTestimonyDashboardState;
           const opMd = renderBadTestimonyDashboardTranscriptSection(dashState, [], JOIN_ROUNDS);
-          assert.ok(opMd.includes('**GLM reader layers:**'), `${s.side}: operator page must render GLM reader layers`);
-          assert.ok(opMd.includes('**Luna reader layers:**'), `${s.side}: operator page must render Luna reader layers`);
+          assert.ok(opMd.includes('**GLM 5.3 reader layers:**'), `${s.side}: operator page must render GLM 5.3 reader layers`);
+          assert.ok(opMd.includes('**Luna 6 reader layers:**'), `${s.side}: operator page must render Luna 6 reader layers`);
         }
       }
     },

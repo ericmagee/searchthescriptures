@@ -13,6 +13,7 @@
  */
 
 import { evaluateOption1ChainSurvival } from './contracts.ts';
+import { displaySeatName } from './model_display_names.ts';
 import {
   b7Diff,
   b7ScanZeroUnmetPresses,
@@ -1369,7 +1370,7 @@ export function buildRuling176SeatTrail(
   const firstStr = `${firstRead.framework_verdict} DEF ${normSt(firstRead.defense_standing)}(${firstRead.conceded_links})/CHAL ${normSt(firstRead.challenge_standing)}(${firstRead.challenger_conceded_links})`;
   const finalStr = `${outcome.framework_verdict} DEF ${normSt(outcome.defense_standing)}(${outcome.conceded_links})/CHAL ${normSt(outcome.challenge_standing)}(${outcome.challenger_conceded_links})`;
   const ovStr = overrideParts.length > 0 ? overrideParts.join(', ') : 'none';
-  return `${outcome.seat}: first-read ${firstStr} -> overrides [${ovStr}] -> final ${finalStr}`;
+  return `${displaySeatName(outcome.seat, outcome.api_model)}: first-read ${firstStr} -> overrides [${ovStr}] -> final ${finalStr}`;
 }
 
 /**

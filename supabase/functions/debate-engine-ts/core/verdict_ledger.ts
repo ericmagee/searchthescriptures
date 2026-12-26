@@ -17,6 +17,7 @@ import { JUDGE_L4_MAX_CHARS } from './cure.ts';
 import { givenTwice, givenTwiceLine, parseGivenOnce } from './given_once.ts';
 import { markQuotesNotFound, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from './answer_check_condition.ts';
 import { decisionStatementsEnabled, resultStatementOf, statementOf, statementText, withStatementOf } from './decision_statements.ts';
+import { displaySeatName } from './model_display_names.ts';
 import { buildPressedWitnessLedger, extractMeansHeaderQuote } from './panel_artifacts.ts';
 import {
   e4lCanonDbBook,
@@ -4982,7 +4983,7 @@ export function renderLedgerMarkdown(
           'OVERRIDES OF A CONCEDE',
           ...checkedOverrides.map(ca => {
             const lay = fmtLayers(ca.layers);
-            return `- LINK ${ca.id}, OVERRIDE by ${seat}: ${formatOverrideOutcome(ca)}${lay ? ` -- ${lay}` : ''}`;
+            return `- LINK ${ca.id}, OVERRIDE by ${displaySeatName(seat)}: ${formatOverrideOutcome(ca)}${lay ? ` -- ${lay}` : ''}`;
           }),
         ]
       : [];

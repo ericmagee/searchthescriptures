@@ -430,8 +430,8 @@ test('Slice (d) T2: Judges Page emits N4, hydrated D1 layers, D4 verbatim header
     kjvMap,
     lexiconMap,
   );
-  assert.ok(transcriptDash.includes('**GLM reading:**'), 'Transcript Dashboard must show GLM reading on DISPUTED');
-  assert.ok(transcriptDash.includes('**Luna reading:**'), 'Transcript Dashboard must show Luna reading on DISPUTED');
+  assert.ok(transcriptDash.includes('**GLM 5.3 reading:**'), 'Transcript Dashboard must show GLM 5.3 reading on DISPUTED');
+  assert.ok(transcriptDash.includes('**Luna 6 reading:**'), 'Transcript Dashboard must show Luna 6 reading on DISPUTED');
   assert.ok(transcriptDash.includes('CORRECTED BY THE SIDE ITSELF'), 'Transcript Dashboard must show CORRECTED BY THE SIDE ITSELF');
   assert.ok(transcriptDash.includes('### Phase II Reading Notices'), 'Transcript Dashboard must show D5 reading notices');
   assert.ok(transcriptDash.includes('fear not to take unto thee Mary thy wife'), 'Transcript Dashboard must hydrate KJV verses');
@@ -729,7 +729,7 @@ test('Slice (d) T3: D3 Student Report covers all 4 classes, ANSWERED no-fault, m
   const repIdx = mdOn.indexOf('## BAD TESTIMONY REPORT');
   assert.ok(costIdx > 0 && repIdx > costIdx, '## BAD TESTIMONY REPORT must be placed at the END of the transcript after ## Cost of this run');
   const studentTail = mdOn.slice(repIdx);
-  assert.ok(studentTail.includes('\nDISPUTED\nGLM reading: GLM: ANSWERED from DR1.\nLuna reading: Luna: NONE -- silent drop.'), 'G2: DISPUTED heading + both readings without fault line');
+  assert.ok(studentTail.includes('\nDISPUTED\nGLM 5.3 reading: GLM: ANSWERED from DR1.\nLuna 6 reading: Luna: NONE -- silent drop.'), 'G2: DISPUTED heading + both readings without fault line');
   assert.ok(studentTail.includes('\nANSWERED\nThis line was questioned. It stands, on these layers:'), 'G3: ANSWERED heading in transcript report');
   assert.ok(studentTail.includes('What the side did about it: NOT SHOWN'), 'G6: NOT SHOWN in transcript report');
   assert.ok(studentTail.includes('Reading notices:'));
@@ -859,8 +859,8 @@ test('Slice (d) T4: vercel-dashboard/public/odv1.js renders DISPUTED (G2), ANSWE
   assert.ok(html.includes('>DISPUTED<'));
   assert.ok(!html.includes('What is wrong with it:'));
   assert.ok(!html.includes('What the scripture shows:'));
-  assert.ok(html.includes('GLM reading: GLM: circular'));
-  assert.ok(html.includes('Luna reading: Luna: unstated'));
+  assert.ok(html.includes('GLM 5.3 reading: GLM: circular'));
+  assert.ok(html.includes('Luna 6 reading: Luna: unstated'));
   // G3: ANSWERED heading + side's answer + carries in app card
   assert.ok(html.includes('>ANSWERED<'));
   assert.ok(html.includes('Answer (DR3, layers from DR1): &ldquo;Matthew 1:20 in DR1&rdquo;'));
@@ -1546,7 +1546,7 @@ test('Slice (d) T7: B1 reviewer answers checked/sent back once/printed whole, B2
   const grokRendered = afterOv.panel_judgments.find(j => j.seat === 'grok')?.raw_text || '';
   const qwenRendered = afterOv.panel_judgments.find(j => j.seat === 'qwen')?.raw_text || '';
   assert.ok(
-    grokRendered.includes('NOT REACHED (grok): lines 2') && !grokRendered.includes('DID NOT ACKNOWLEDGE (grok)'),
+    grokRendered.includes('NOT REACHED (Grok 4.7): lines 2') && !grokRendered.includes('DID NOT ACKNOWLEDGE (Grok 4.7)'),
     'WALL-16965 L1: judge with phase2_call1_sendback_pass=0 must print NOT REACHED with missing numbers',
   );
   assert.ok(

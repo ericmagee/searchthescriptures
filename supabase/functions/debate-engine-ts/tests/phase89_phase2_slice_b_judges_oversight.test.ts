@@ -852,7 +852,7 @@ test('Slice (b) Test 6: V4 UPHELD/NOT UPHELD & V5 separate handler bypasses :272
   assert.ok(ovMsgs[0].content.includes(JUDGES_INSPECTION));
   assert.ok(!ovMsgs[0].content.includes(PHASE2_N5_INSPECTION_ADDITION));
   assert.ok(ovMsgs[1].content.includes('2, 3'));
-  assert.ok(ovMsgs[1].content.includes('VIOLATION 2: sol'));
+  assert.ok(ovMsgs[1].content.includes('VIOLATION 2: Sol 6.1'));
 
   // A1 differing lines returns [] when all 3 judges agree
   const dash = makeSampleDashboard();
@@ -1130,7 +1130,7 @@ test('Slice (b) Test 7: end-to-end checkpointed Slice (b) pipeline stages', asyn
   cp = await stagePanelOversightAnswers(cp, transports);
   assert.equal(cp.stage_cursor, 'SCORE_PANEL');
   assert.equal(cp.panel_judgments[0].verdict_ledger?.collisions[0].grade, 'STANDS');
-  assert.ok(cp.bad_testimony_dashboard?.phase2_judge_records?.sol?.includes("THE JUDGE'S RECORD: sol"));
+  assert.ok(cp.bad_testimony_dashboard?.phase2_judge_records?.sol?.includes("THE JUDGE'S RECORD: Sol 6.1"));
 
   // Verify A5 transcript formatter (`SAME REASON` & `DID NOT ACKNOWLEDGE`)
   const a5Text = formatAcknowledgmentTranscriptSection(
@@ -2626,9 +2626,9 @@ test('Slice (b) Test 17: DEFECT-SLICE-B-3 Call 1 Pass 2 violations preserved in 
       },
     } as any,
   });
-  assert.ok(sentV2Prompt.includes('VIOLATION 3: sol'), 'Call 2 V2 must send new Call 2 violation #3');
-  assert.ok(!sentV2Prompt.includes('VIOLATION 1: sol'), 'Call 2 V2 must NEVER re-send settled Call 1 violation #1');
-  assert.ok(!sentV2Prompt.includes('VIOLATION 2: sol'), 'Call 2 V2 must NEVER re-send settled Call 1 violation #2');
+  assert.ok(sentV2Prompt.includes('VIOLATION 3: Sol 6.1'), 'Call 2 V2 must send new Call 2 violation #3');
+  assert.ok(!sentV2Prompt.includes('VIOLATION 1: Sol 6.1'), 'Call 2 V2 must NEVER re-send settled Call 1 violation #1');
+  assert.ok(!sentV2Prompt.includes('VIOLATION 2: Sol 6.1'), 'Call 2 V2 must NEVER re-send settled Call 1 violation #2');
   const finalViols = cpAfterV2.panel_judgments[0]?.phase2_violations || [];
   assert.equal(finalViols.length, 3);
   assert.equal(finalViols[0].judge_action, 'ANSWERED');

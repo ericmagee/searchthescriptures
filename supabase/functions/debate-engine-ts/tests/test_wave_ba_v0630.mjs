@@ -423,18 +423,19 @@ runTest('BUG-R49-3: replays real TS49 enforcer_log 95060,95061,95062,95064,95067
 // Ruling 148: formatTranscriptSeat + formatDebateMarkdown renders `terra`, not `chatgpt`
 // ============================================================================
 
-runTest('Ruling 148: formatTranscriptSeat & formatDebateMarkdown render terra everywhere with 0 chatgpt seat label leakage and DB seat untouched', () => {
-  assert.equal(formatTranscriptSeat('chatgpt'), 'terra');
-  assert.equal(formatTranscriptSeat('ChatGPT'), 'terra');
-  assert.equal(formatTranscriptSeat('sol'), 'sol');
-  assert.equal(formatTranscriptSeat('qwen4max'), 'qwen4max');
+runTest('Ruling 148 + Ruling 248: formatTranscriptSeat & formatDebateMarkdown render full identifiable names everywhere with 0 chatgpt seat label leakage and DB seat untouched', () => {
+  assert.equal(formatTranscriptSeat('chatgpt'), 'Terra 6.1');
+  assert.equal(formatTranscriptSeat('ChatGPT'), 'Terra 6.1');
+  assert.equal(formatTranscriptSeat('sol'), 'Sol 6.1');
+  assert.equal(formatTranscriptSeat('sol62'), 'Sol 6.2');
+  assert.equal(formatTranscriptSeat('qwen4max'), 'Qwen 4 Max');
   assert.equal(formatTranscriptSeat(null), '');
 
   const cpClone = structuredClone(cpObj.checkpoint);
   const terraJudge = (cpClone.panel_judgments || []).find(j => j.seat === 'chatgpt');
   assert.ok(terraJudge, 'expected panel_judgments seat === chatgpt in TS49 checkpoint');
 
-  // Ensure posture_exchanges & sb_items also exercise chatgpt -> terra formatting
+  // Ensure posture_exchanges & sb_items also exercise chatgpt -> Terra 6.1 formatting
   cpClone.posture_exchanges = {
     ...(cpClone.posture_exchanges || {}),
     chatgpt: {
@@ -455,25 +456,25 @@ runTest('Ruling 148: formatTranscriptSeat & formatDebateMarkdown render terra ev
   };
 
   const md = formatDebateMarkdown(cpClone, false);
-  assert.ok(md.includes('Panel judge 3 (terra)'), 'Result table must show Panel judge 3 (terra)');
+  assert.ok(md.includes('Panel judge 3 (Terra 6.1)'), 'Result table must show Panel judge 3 (Terra 6.1)');
   assert.ok(
-    md.includes('- Panel judge 3: terra (openai/gpt-6.1-terra)'),
-    'Header Judges list must show - Panel judge 3: terra (openai/gpt-6.1-terra)',
+    md.includes('- Panel judge 3: Terra 6.1 (openai/gpt-6.1-terra)'),
+    'Header Judges list must show - Panel judge 3: Terra 6.1 (openai/gpt-6.1-terra)',
   );
   assert.ok(
-    md.includes('## Panel judge 3 (terra -- openai/gpt-6.1-terra)'),
-    'Panel judge 3 section header must show ## Panel judge 3 (terra -- openai/gpt-6.1-terra)',
+    md.includes('## Panel judge 3 (Terra 6.1 -- openai/gpt-6.1-terra)'),
+    'Panel judge 3 section header must show ## Panel judge 3 (Terra 6.1 -- openai/gpt-6.1-terra)',
   );
-  assert.ok(md.includes('### terra: ACCEPTED'), 'Agreement header must show ### terra: ACCEPTED');
-  assert.ok(md.includes('| terra | E-LAY | S1 | CURED |'), 'Enforcer send-back table must show terra');
+  assert.ok(md.includes('### Terra 6.1: ACCEPTED'), 'Agreement header must show ### Terra 6.1: ACCEPTED');
+  assert.ok(md.includes('| Terra 6.1 | E-LAY | S1 | CURED |'), 'Enforcer send-back table must show Terra 6.1');
 
   // Zero `(chatgpt)`, `: chatgpt`, `### chatgpt`, `| chatgpt |`, or `chatgpt (` rendered seat labels
   assert.equal(/\(\s*chatgpt\b|:\s*chatgpt\b|###\s*chatgpt\b|\|\s*chatgpt\s*\||\bchatgpt\s*\(/i.test(md), false, 'transcript must have zero chatgpt seat label leakage');
 
-  // Incomplete branch also renders terra, not chatgpt
+  // Incomplete branch also renders Terra 6.1, not chatgpt
   const mdInc = formatDebateMarkdown(cpClone, true);
-  assert.ok(mdInc.includes('### Partial judge 3 (terra -- openai/gpt-6.1-terra,'), 'Incomplete partial judge must render terra');
-  assert.ok(mdInc.includes('| terra | E-LAY | S1 | CURED |'), 'Incomplete send-back table must render terra');
+  assert.ok(mdInc.includes('### Partial judge 3 (Terra 6.1 -- openai/gpt-6.1-terra,'), 'Incomplete partial judge must render Terra 6.1');
+  assert.ok(mdInc.includes('| Terra 6.1 | E-LAY | S1 | CURED |'), 'Incomplete send-back table must render Terra 6.1');
   assert.equal(/\(\s*chatgpt\b|\|\s*chatgpt\s*\|/i.test(mdInc), false, 'incomplete transcript must have zero chatgpt seat label leakage');
 
   // DB seat key remains completely untouched

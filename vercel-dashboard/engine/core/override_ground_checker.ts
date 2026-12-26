@@ -4,6 +4,7 @@
  * Who checks, and what follows: Wall 18545 B 1 to 7, 18549, on the operator's yes of 22:03 CST 12-24.
  * Two instances of Terra 6.1, each alone, check every override. It undoes a concede only where both answer SHOWN.
  */
+import { displayModelName } from './model_display_names.ts';
 import { formatWordFormLine } from './morph_decoder.ts';
 import { e4lCanonDbBook, extractAllCanonicalKjvRefs, normalizeCanonicalKjvRef } from './panel_pipeline.ts';
 import { overrideRuleNow } from './concede_repairs.ts';
@@ -50,16 +51,8 @@ export type OverrideRole = 'judge' | 'central_enforcer' | 'final_oversight';
 
 const CHECKER = { fam: 'openai', model: 'gpt-6.1-terra' } as const;
 export const OVERRIDE_CHECKERS = ['terra-A', 'terra-B'] as const;
-const NAMES: Record<string, string> = {
-  'gpt-6.1-terra': 'Terra 6.1',
-  'gpt-6.1-sol': 'Sol 6.1',
-  'gpt-6.2-sol': 'Sol 6.2',
-  'glm-5.3-flashx-legal': 'GLM 5.3 FlashX Legal',
-  'gpt-6-luna': 'Luna 6',
-  'muse-ember-1.1': 'Ember 1.1',
-};
-/** The name of a model as the operator reads it. */
-export const modelName = (id: string): string => NAMES[id.split('/').pop()!.toLowerCase()] || id;
+/** The name of a model as the operator reads it (`Ruling 248` full identifiable names). */
+export const modelName = (id: string): string => displayModelName(id);
 
 // ---------------------------------------------------------------------------
 // Section 2 deterministic form check (`7cbe224f1`)

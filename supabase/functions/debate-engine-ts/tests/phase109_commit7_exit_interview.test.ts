@@ -669,8 +669,8 @@ test('EI-7 (F-5 & F-6): Transcript, Dashboard report, and student_report/odv1.js
     undefined,
     afterEi.exit_interview,
   );
-  const stmtPos = dashReport.indexOf('**spark THE STATEMENT:**');
-  const eiPos = dashReport.indexOf('**spark EXIT INTERVIEW:**');
+  const stmtPos = dashReport.indexOf('**Spark 1.3 THE STATEMENT:**');
+  const eiPos = dashReport.indexOf('**Spark 1.3 EXIT INTERVIEW:**');
   assert.ok(stmtPos >= 0 && eiPos > stmtPos, 'F-6: Dashboard report must print EXIT INTERVIEW after judge statement');
   assert.ok(dashReport.includes('Question 1: Can you explain'));
   assert.ok(dashReport.includes('Question 2: Also, how does your answer'));

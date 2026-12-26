@@ -883,16 +883,16 @@ test('C10-7: Operator page prints readers glm_layers & luna_layers under entries
   };
 
   const opPage = renderBadTestimonyDashboardTranscriptSection(dashState, [], SYNTH_ROUNDS);
-  assert.ok(opPage.includes('**GLM reader layers:**'), 'Operator page must print GLM layers under entry');
-  assert.ok(opPage.includes('**Luna reader layers:**'), 'Operator page must print Luna layers under entry');
+  assert.ok(opPage.includes('**GLM 5.3 reader layers:**'), 'Operator page must print GLM 5.3 layers under entry');
+  assert.ok(opPage.includes('**Luna 6 reader layers:**'), 'Operator page must print Luna 6 layers under entry');
   assert.ok(opPage.includes('**STANDS: OBJECTION HAD NO LAYERS**'), 'Operator page must print STANDS mark');
   assert.ok(opPage.includes('### Backup Reader Objections & Layers (1)'), 'Operator page must print P2 objection layers');
   assert.ok(opPage.includes('### Left-Out Layers Decisions (1)'), 'Operator page must print dropped layer decisions');
 
   // Judges' Part A page MUST NOT print reader layers or dropped layer decisions
   const judgePage = formatDashboardPartABlock(dashState);
-  assert.equal(judgePage.includes('GLM reader layers'), false);
-  assert.equal(judgePage.includes('Luna reader layers'), false);
+  assert.equal(judgePage.includes('GLM 5.3 reader layers'), false);
+  assert.equal(judgePage.includes('Luna 6 reader layers'), false);
   assert.equal(judgePage.includes('Left-Out Layers Decisions'), false);
 });
 

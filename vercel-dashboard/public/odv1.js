@@ -1,8 +1,8 @@
 /* ==== Any vs Any tab: the ORACLE_DEBATE_V1 flow (any engine in either seat, one seat may be The Oracle) ==== */
 /* ASK 482: display names, for new and old records alike (old debates may name qwen or deepseek; judges sit on the panel). */
-var ODV1_ENG=[['minimax4','MiniMax M4'],['spark','Meta Muse Spark'],['opus','Opus 5.6'],['claude','Sonnet 5.6'],['sol','GPT-6.1 Sol'],['chatgpt','GPT-6.1 Terra'],['sol62','GPT-6.2 Sol'],['qwen4max','Qwen 4 Max'],['grok','Grok 4.7'],['argon','Google 4 Argon'],['ergo','Amazon Ergo 1.0'],['neon','Google 4 Neon'],['gemini','Gemini'],['mimo','MiMo'],['haiku','Haiku'],['glm','GLM'],['qwen','Qwen'],['deepseek','DeepSeek'],['hydrogen','Google 4 Hydrogen'],['sonnet','Sonnet 5.6'],['luna','Luna'],['ember11','Meta Muse Ember 1.1'],['helium','Google Gemini Helium'],['kimi32flash','Kimi K3.2 Flash']];
+var ODV1_ENG=[['minimax4','MiniMax M4'],['spark','Meta Muse Spark 1.3'],['opus','Opus 5.6'],['claude','Sonnet 5.6'],['sol','GPT-6.1 Sol'],['chatgpt','GPT-6.1 Terra'],['sol62','GPT-6.2 Sol'],['astra63','GPT-6.3 Astra'],['qwen4max','Qwen 4 Max'],['grok','Grok 4.7'],['argon','Google 4 Argon'],['ergo','Amazon Ergo 1.0'],['neon','Google 4 Neon'],['gemini','Gemini'],['mimo','MiMo'],['haiku','Haiku'],['glm','GLM 5.3'],['glm_legal','GLM 5.3 FlashX Legal'],['glm54','GLM 5.4'],['qwen','Qwen'],['deepseek','DeepSeek V4.1 Flash'],['hydrogen','Google 4 Hydrogen'],['sonnet','Sonnet 5.6'],['luna','Luna 6'],['ember11','Meta Muse Ember 1.1'],['helium','Google Gemini Helium'],['kimi32flash','Kimi K3.2 Flash']];
 /* ASK 482: the engines a debate may seat. Filled from the database (dash_api odv1_engines = dash_debaters(), the mirror of the engine's Init Seats list less refused engines), each with its model_config version. This static list is only the fallback when that read fails. */
-var ODV1_PICK=[['minimax4','MiniMax M4'],['spark','Meta Muse Spark'],['opus','Opus 5.6'],['claude','Sonnet 5.6'],['sol','GPT-6.1 Sol'],['chatgpt','GPT-6.1 Terra'],['sol62','GPT-6.2 Sol'],['qwen4max','Qwen 4 Max'],['grok','Grok 4.7'],['argon','Google 4 Argon'],['ergo','Amazon Ergo 1.0'],['ember11','Meta Muse Ember 1.1'],['helium','Google Gemini Helium'],['kimi32flash','Kimi K3.2 Flash']];var ODV1_VER={};
+var ODV1_PICK=[['minimax4','MiniMax M4'],['spark','Meta Muse Spark 1.3'],['opus','Opus 5.6'],['claude','Sonnet 5.6'],['sol','GPT-6.1 Sol'],['chatgpt','GPT-6.1 Terra'],['sol62','GPT-6.2 Sol'],['qwen4max','Qwen 4 Max'],['grok','Grok 4.7'],['argon','Google 4 Argon'],['ergo','Amazon Ergo 1.0'],['ember11','Meta Muse Ember 1.1'],['helium','Google Gemini Helium'],['kimi32flash','Kimi K3.2 Flash']];var ODV1_VER={};
 function odPickDef(pref,fallbackIdx){if(ODV1_PICK.some(function(x){return x[0]===pref;}))return pref;return (ODV1_PICK[fallbackIdx]&&ODV1_PICK[fallbackIdx][0])||(ODV1_PICK[0]&&ODV1_PICK[0][0])||pref;}
 function odLoadEng(){return rpc('odv1_engines').then(function(r){if(!Array.isArray(r)||!r.length)return;ODV1_PICK=r.map(function(x){ODV1_VER[x.key]=x.api_model||'';return [x.key,odMName(x.api_model)||x.name||odEng(x.key)];});var defD=odPickDef('minimax4',0),chD=odPickDef('spark',1);[['oddeng','Defender: ',defD],['odceng','Challenger: ',chD]].forEach(function(a){var el=document.getElementById(a[0]);if(!el)return;var v=el.value;el.innerHTML=odOpts(a[1],ODV1_PICK.some(function(x){return x[0]===v;})?v:a[2]);});}).catch(function(){});}
 /* Engines whose keys do not work yet: shown, not selectable. The database refuses them too (dash_launch_odv1). */
@@ -18,8 +18,10 @@ function odMName(m){
  var gem=low.match(/^gemini-([0-9.]+)-(argon|neon|hydrogen)$/);if(gem)return 'Google '+gem[1]+' '+gem[2].charAt(0).toUpperCase()+gem[2].slice(1);
  if(/^gemini-helium$/.test(low))return 'Google Gemini Helium';
  var km=low.match(/^kimi-k([0-9.]+)-flash$/);if(km)return 'Kimi K'+km[1]+' Flash';
- if(/^(?:meta-)?muse-spark$/.test(low))return 'Meta Muse Spark';
+ var sp=low.match(/^(?:meta-)?muse-spark(?:-([0-9.]+))?$/);if(sp)return 'Meta Muse Spark '+(sp[1]||'1.3');
  if(/^(?:meta-)?muse-ember-1\.1$/.test(low))return 'Meta Muse Ember 1.1';
+ if(/^glm-5\.3-flashx-legal$/.test(low))return 'GLM 5.3 FlashX Legal';
+ if(/^deepseek-(?:v4\.1-)?flash$/.test(low))return 'DeepSeek V4.1 Flash';
  var qw=low.match(/^qwen-?([0-9.]+)-?max$/);if(qw)return 'Qwen '+qw[1]+' Max';
  var gr=low.match(/^grok-([0-9]+)[-.]([0-9]+)$/);if(gr)return 'Grok '+gr[1]+'.'+gr[2];
  var cl=low.match(/^claude-(opus|sonnet|haiku)-([0-9]+)[-.]([0-9]+)(?:-.*)?$/);if(cl)return cl[1].charAt(0).toUpperCase()+cl[1].slice(1)+' '+cl[2]+'.'+cl[3];
@@ -31,7 +33,7 @@ function odSide(e,p,m){return odRName(e,m)+(String(p||'')==='oracle'?' as The Or
 function odOpts(pre,sel){return ODV1_PICK.map(function(x){var off=!!ODV1_NOKEY[x[0]];var ver=ODV1_VER[x[0]];return '<option value="'+x[0]+'"'+(off?' disabled':'')+(x[0]===sel&&!off?' selected':'')+'>'+pre+esc(x[1])+(ver?' ('+esc(ver)+')':'')+(off?' (key needed)':'')+'</option>';}).join('');}
 /* One side, and only one, is The Oracle: choosing one side's part sets the other's. */
 function odOracle(me,other){var o=document.getElementById(other);if(o)o.value=odVal(me)==='oracle'?'plain':'oracle';}
-function odJName(e,m){return odMName(m)||(e==='deepseek'?'DeepSeek':odEng(e));}
+function odJName(e,m){return odMName(m)||odEng(e);}
 function odLedgerDetail(raw){
  var txt=String(raw||'');if(!txt)return null;
  var m=txt.match(/\[LEDGER DETAIL -- (v[\d.]+) \| DEF (SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+), KS=(STANDS|BROKEN)\) \| CHAL (SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+)\)\]/);
@@ -144,7 +146,7 @@ function renderOdv1(){
  odLoadEng();
  return loadOdv1List('<p class="stamp">Any engine in either seat. One seat argues as The Oracle (with the record); the other is plain. The engine seats a panel of three judges, none of them a debater or of a debater&#39;s family; Claude never judges. Live progress is tracked in Queue. Saved to debate_results.</p>');
 }
-function loadOdv1List(prefix){return rpc('odv1_debates').then(function(rows){var h=(prefix||'');if(rows&&rows.length){h+='<div class="h2">Recent Any vs Any debates</div><div class="card">'+rows.map(function(r){var d=odCT(r.created_at),pd=odPanelDisp(r)||'?',ps=String(r.panel_split||'').trim(),dss=isDualSelfSupported(r);return '<div class="item od-item" onclick="odOpen(\''+r.id+'\')"><div class="g"><span class="ttl">'+esc(r.topic||'')+'</span><span class="sub">'+esc(odSide(r.defender_engine,r.defender_profile,r.defender_model))+' defends &middot; '+esc(odSide(r.challenger_engine,r.challenger_profile,r.challenger_model))+' challenges &middot; '+esc(d)+(r.runtime_sec>0?' &middot; '+esc(odDur(r.runtime_sec)):'')+(r.note?' &middot; '+esc(r.note):'')+'</span>'+((r.judges&&r.judges.length)?'<span class="sub">Judges: '+odJLine(r.judges,r)+'</span>':'')+'<span class="sub" style="white-space:normal">Panel and judges: '+esc(odVSideT(r))+'</span><div class="od-tags"><span class="tag '+odTagCls(pd)+'">Panel: '+esc(pd)+(ps?' ('+esc(ps)+')':'')+'</span>'+(dss?'<span class="tag t-red">ALARM: 0 vs 0 (0 FAILED vs 0 FAILED)</span>':'')+'</div></div><span class="chev">&rsaquo;</span></div>';}).join('')+'</div>';}else{h+=empty();}listHTML(h);return rows;}).catch(fail);}
+function loadOdv1List(prefix){return rpc('odv1_debates').then(function(rows){var h=(prefix||'');if(rows&&rows.length){h+='<div class="h2">Recent Any vs Any debates</div><div class="card">'+rows.map(function(r){var d=odCT(r.created_at),pd=odPanelDisp(r)||'?',ps=odOutcomeSplit(r.judges,r.panel_split,r),dss=isDualSelfSupported(r);return '<div class="item od-item" onclick="odOpen(\''+r.id+'\')"><div class="g"><span class="ttl">'+esc(r.topic||'')+'</span><span class="sub">'+esc(odSide(r.defender_engine,r.defender_profile,r.defender_model))+' defends &middot; '+esc(odSide(r.challenger_engine,r.challenger_profile,r.challenger_model))+' challenges &middot; '+esc(d)+(r.runtime_sec>0?' &middot; '+esc(odDur(r.runtime_sec)):'')+(r.note?' &middot; '+esc(r.note):'')+'</span>'+((r.judges&&r.judges.length)?'<span class="sub">Judges: '+odJLine(r.judges,r)+'</span>':'')+'<span class="sub" style="white-space:normal">Panel and judges: '+esc(odVSideT(r))+'</span><div class="od-tags"><span class="tag '+odTagCls(pd)+'">Panel: '+esc(pd)+(ps?' ('+esc(ps)+')':'')+'</span>'+(dss?'<span class="tag t-red">ALARM: 0 vs 0 (0 FAILED vs 0 FAILED)</span>':'')+'</div></div><span class="chev">&rsaquo;</span></div>';}).join('')+'</div>';}else{h+=empty();}listHTML(h);return rows;}).catch(fail);}
 function launchOdv1(){
  var topic=odVal('odtopic').trim();if(topic.length<6){showErr('Give a fuller topic.');return;}clrErr();
  var a={p_topic:topic,p_def_engine:odVal('oddeng'),p_def_profile:odVal('oddprof'),p_ch_engine:odVal('odceng'),p_ch_profile:odVal('odcprof')};
@@ -164,7 +166,7 @@ function odPoll(){
  window.__odn=(window.__odn||0)+1;
  if(!window.__odtok){return rpc('odv1_status',{p_req:window.__odreq}).then(function(s){
   if(!s||s.status==='pending'){if(window.__odn>8){odStop();odBtn();showErr('The engine did not answer the launch. Check Queue and logs.');}else{listHTML('<div class="loading">Waiting for the engine to accept... ('+window.__odn+')</div>');}return;}
-  if(s.status==='accepted'&&s.body&&s.body.run_token){window.__odtok=s.body.run_token;window.__odn=0;listHTML('<div class="loading">Accepted &middot; run '+esc(s.body.run_token)+(s.body.panel_expected&&s.body.panel_expected.length?'<br>Panel: '+esc(s.body.panel_expected.join(', ')):'')+'<br><span class="stamp">Live stage progress is in the Queue tab; checking every 15 s.</span></div>');return;}
+  if(s.status==='accepted'&&s.body&&s.body.run_token){window.__odtok=s.body.run_token;window.__odn=0;listHTML('<div class="loading">Accepted &middot; run '+esc(s.body.run_token)+(s.body.panel_expected&&s.body.panel_expected.length?'<br>Panel: '+esc(s.body.panel_expected.map(odEng).join(', ')):'')+'<br><span class="stamp">Live stage progress is in the Queue tab; checking every 15 s.</span></div>');return;}
   odStop();odBtn();var m=(typeof s.body==='string')?s.body:((s.body&&(s.body.message||s.body.error))||s.error||('HTTP '+s.http));
   showErr('The engine refused the launch: '+String(m).slice(0,300));loadOdv1List('');
  }).catch(function(e){});}
@@ -196,8 +198,8 @@ function renderBadTestimonyStudentReportCard(rep){
    if(it.stood_without_objection===true){detail+='<span class="sub" style="white-space:normal">Entered by the first reader. The second reader was shown it and did not object.</span>';}
    if(it.disputed){
     detail+='<div class="od-tags"><span class="tag t-gold">DISPUTED</span></div>';
-    if(it.glm_reading)detail+='<span class="sub" style="white-space:normal">GLM reading: '+esc(it.glm_reading)+'</span>';
-    if(it.luna_reading)detail+='<span class="sub" style="white-space:normal">Luna reading: '+esc(it.luna_reading)+'</span>';
+    if(it.glm_reading)detail+='<span class="sub" style="white-space:normal">GLM 5.3 reading: '+esc(it.glm_reading)+'</span>';
+    if(it.luna_reading)detail+='<span class="sub" style="white-space:normal">Luna 6 reading: '+esc(it.luna_reading)+'</span>';
     detail+='<span class="sub" style="white-space:normal">What the side did about it: '+esc(it.side_action||'')+'</span>';
     detail+='<span class="sub" style="white-space:normal">What the judges said: '+esc(it.judges_said_line||'none')+'</span>';
     return '<div class="item od-item"><div class="g">'+detail+'</div></div>';

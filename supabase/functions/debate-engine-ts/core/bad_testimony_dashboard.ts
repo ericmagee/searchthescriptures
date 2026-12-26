@@ -1,4 +1,5 @@
 import { answerRefused, refusedLineOf, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
+import { displaySeatName } from './model_display_names.ts';
 import { notCarried, refusalForm, refusedAnswerNamesLayerEnabled, twoLayersStoodBefore, withRefusedAnswerRule, type RefusalForm, type RefusalSentBack } from './refused_answer.ts';
 import type { AnswerRefused } from './entry_reply.ts';
 import { decisionStatementsEnabled, READER_STATEMENT_RULE, STATEMENT_FORM, withStatementOf } from './decision_statements.ts';
@@ -6042,7 +6043,7 @@ export function evaluatePhase1DashboardOutcome(
             trigger: 'PASSED_OVER_LAID_CHARGE',
             unnamed_charges: unnamedNums,
             reason_excerpt: reasonText.slice(0, 200),
-            detail: `Seat ${j.seat} left ${ke.keystone_id} STANDS without naming ${unnamedCharges.length}/${keystoneCharges.length} keystone charge(s): ${unnamedNums.map(n => `CHARGE ${n}`).join(', ')}.`,
+            detail: `Seat ${displaySeatName(j.seat)} left ${ke.keystone_id} STANDS without naming ${unnamedCharges.length}/${keystoneCharges.length} keystone charge(s): ${unnamedNums.map(n => `CHARGE ${n}`).join(', ')}.`,
           });
         }
       }
@@ -6058,7 +6059,7 @@ export function evaluatePhase1DashboardOutcome(
           keystone_id: ke.keystone_id,
           trigger: 'SPARED_ON_KEPT_WORDS',
           reason_excerpt: reasonText.slice(0, 200),
-          detail: `Seat ${j.seat} spared ${ke.keystone_id} on kept closing words.`,
+          detail: `Seat ${displaySeatName(j.seat)} spared ${ke.keystone_id} on kept closing words.`,
         });
       }
     }
@@ -6154,7 +6155,7 @@ export function evaluatePhase1StatementReport(
               seats: [j.seat],
               side: ke.side,
               unnamed_charges: nums,
-              detail: `Seat ${j.seat} statement did not name ${nums.length}/${kCharges.length} ${ke.side} keystone charge(s): ${nums.map(n => `CHARGE ${n}`).join(', ')}.`,
+              detail: `Seat ${displaySeatName(j.seat)} statement did not name ${nums.length}/${kCharges.length} ${ke.side} keystone charge(s): ${nums.map(n => `CHARGE ${n}`).join(', ')}.`,
             });
           }
         }
@@ -6181,7 +6182,7 @@ export function evaluatePhase1StatementReport(
       findings.push({
         kind: 'MISSING_OR_FAULTY_STATEMENT',
         seats: [j.seat],
-        detail: `Seat ${j.seat} has ${defects.length} statement defect(s): ${defects.map(d => `${d.slot}[${d.code}]`).join(', ')}.`,
+        detail: `Seat ${displaySeatName(j.seat)} has ${defects.length} statement defect(s): ${defects.map(d => `${d.slot}[${d.code}]`).join(', ')}.`,
       });
     }
   }
@@ -6211,7 +6212,7 @@ export function evaluatePhase1StatementReport(
         findings.push({
           kind: 'IDENTICAL_STATEMENT_ACROSS_JUDGES',
           seats: [a.seat, b.seat],
-          detail: `Seats ${a.seat} and ${b.seat} selected identical lines across all 4 statement slots.`,
+          detail: `Seats ${displaySeatName(a.seat)} and ${displaySeatName(b.seat)} selected identical lines across all 4 statement slots.`,
         });
       }
 
@@ -6226,7 +6227,7 @@ export function evaluatePhase1StatementReport(
             kind: 'OPPOSITE_STRONG_WEAK_CALL',
             seats: [a.seat, b.seat],
             side,
-            detail: `Opposite ${side} call on [${aStrong.round}] "${aStrong.line.slice(0, 120)}": ${a.seat} named it STRONGEST while ${b.seat} named it WEAKEST.`,
+            detail: `Opposite ${side} call on [${aStrong.round}] "${aStrong.line.slice(0, 120)}": ${displaySeatName(a.seat)} named it STRONGEST while ${displaySeatName(b.seat)} named it WEAKEST.`,
           });
         }
         if (bStrong && aWeak && lineSig(bStrong) === lineSig(aWeak)) {
@@ -6234,7 +6235,7 @@ export function evaluatePhase1StatementReport(
             kind: 'OPPOSITE_STRONG_WEAK_CALL',
             seats: [b.seat, a.seat],
             side,
-            detail: `Opposite ${side} call on [${bStrong.round}] "${bStrong.line.slice(0, 120)}": ${b.seat} named it STRONGEST while ${a.seat} named it WEAKEST.`,
+            detail: `Opposite ${side} call on [${bStrong.round}] "${bStrong.line.slice(0, 120)}": ${displaySeatName(b.seat)} named it STRONGEST while ${displaySeatName(a.seat)} named it WEAKEST.`,
           });
         }
       }
@@ -6272,7 +6273,7 @@ function renderWholeStatementsMarkdownLines(
     if (!j || j.removed) continue;
     const stmt = j.judge_statement ?? j.verdict_ledger?.statement ?? null;
     if (!Array.isArray(stmt) || stmt.length === 0) continue;
-    out.push(`- **${j.seat} THE STATEMENT:**`);
+    out.push(`- **${displaySeatName(j.seat)} THE STATEMENT:**`);
     for (const e of stmt) {
       out.push(`  - **${e.side} ${e.point}** [${e.round}]: "${e.line}"`);
       const parts = [
@@ -6288,7 +6289,7 @@ function renderWholeStatementsMarkdownLines(
     }
     const eiBlock = formatJudgeExitInterviewSection(j.exit_interview);
     if (eiBlock) {
-      out.push(`  - **${j.seat} EXIT INTERVIEW:**`);
+      out.push(`  - **${displaySeatName(j.seat)} EXIT INTERVIEW:**`);
       for (const eiLine of eiBlock.split(/\r?\n/)) {
         out.push(eiLine ? `    ${eiLine}` : '');
       }
@@ -6483,7 +6484,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
       const acks = s.acknowledged_entry_ids.length > 0 ? ` [${s.acknowledged_entry_ids.join(', ')}]` : '';
       const miss = s.missing_entry_ids.length > 0 ? ` missing=[${s.missing_entry_ids.join(', ')}]` : '';
       const po = s.passed_over_lines.length > 0 ? ` PASSED OVER=[${s.passed_over_lines.join('; ')}]` : '';
-      lines.push(`- **${s.seat}** (${s.role}, \`${s.model}\`, \`${s.stage}\`): **${s.status}**${acks}${miss}${po} -- ${s.note}`);
+      lines.push(`- **${displaySeatName(s.seat, s.model)}** (${s.role}, \`${s.model}\`, \`${s.stage}\`): **${s.status}**${acks}${miss}${po} -- ${s.note}`);
     }
   }
 
@@ -6505,7 +6506,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
       if (failFindings.length > 0) {
         lines.push(`**PHASE I FAILURE TRIGGERED (${failFindings.length} finding(s)):**`);
         for (const f of failFindings) {
-          lines.push(`- **${f.seat}** (${f.side} ${f.keystone_id}): \`${f.trigger}\` -- ${f.detail} *(reason: "${f.reason_excerpt}")*`);
+          lines.push(`- **${displaySeatName(f.seat)}** (${f.side} ${f.keystone_id}): \`${f.trigger}\` -- ${f.detail} *(reason: "${f.reason_excerpt}")*`);
         }
       }
     }
@@ -6528,10 +6529,10 @@ export function renderBadTestimonyDashboardTranscriptSection(
         lines.push('');
       }
       if (!stmtRep.has_findings) {
-        lines.push(`All active judges (${stmtRep.statement_present_seats.join(', ')}) returned valid, non-identical statements with no opposite strong/weak calls.`);
+        lines.push(`All active judges (${stmtRep.statement_present_seats.map(s => displaySeatName(s)).join(', ')}) returned valid, non-identical statements with no opposite strong/weak calls.`);
       } else {
         for (const sf of stmtRep.findings) {
-          lines.push(`- \`${sf.kind}\` (${sf.seats.join(', ')}): ${sf.detail}`);
+          lines.push(`- \`${sf.kind}\` (${sf.seats.map(s => displaySeatName(s)).join(', ')}): ${sf.detail}`);
         }
       }
     }
@@ -6555,10 +6556,10 @@ export function renderBadTestimonyDashboardTranscriptSection(
       );
       lines.push(`  - [L1] ${ly.l1} | [L2] ${ly.l2} | [L3] ${ly.l3} | [L4] ${ly.l4}`);
       if (e.glm_layers) {
-        lines.push(`  - **GLM reader layers:** ${formatReaderFourLayersOneLine(e.glm_layers)}`);
+        lines.push(`  - **GLM 5.3 reader layers:** ${formatReaderFourLayersOneLine(e.glm_layers)}`);
       }
       if (e.luna_layers) {
-        lines.push(`  - **Luna reader layers:** ${formatReaderFourLayersOneLine(e.luna_layers)}`);
+        lines.push(`  - **Luna 6 reader layers:** ${formatReaderFourLayersOneLine(e.luna_layers)}`);
       }
       if (e.quote_set_by_code_note) {
         lines.push(`  - **Quote note:** ${e.quote_set_by_code_note}`);
@@ -6569,7 +6570,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
       if (e.stood_no_layers_objection === true) {
         lines.push('  - **STANDS: OBJECTION HAD NO LAYERS**');
       }
-      for (const [who, checks] of [['GLM', e.glm_circular_checks], ['Luna', e.luna_circular_checks]] as const) {
+      for (const [who, checks] of [['GLM 5.3', e.glm_circular_checks], ['Luna 6', e.luna_circular_checks]] as const) {
         if (checks) lines.push(...circularCheckLines(checks).map(x => `  - **${who}, three checks:** ${x}`));
       }
       if (e.not_circular) {
@@ -6579,8 +6580,8 @@ export function renderBadTestimonyDashboardTranscriptSection(
         }
       } else if (e.status === 'DISPUTED') {
         if (e.dispute_note) lines.push(`  - **Dispute:** ${e.dispute_note}`);
-        if (e.glm_reading) lines.push(`  - **GLM reading:** ${e.glm_reading}`);
-        if (e.luna_reading) lines.push(`  - **Luna reading:** ${e.luna_reading}`);
+        if (e.glm_reading) lines.push(`  - **GLM 5.3 reading:** ${e.glm_reading}`);
+        if (e.luna_reading) lines.push(`  - **Luna 6 reading:** ${e.luna_reading}`);
       } else if (e.status === 'CORRECTED_BY_SIDE') {
         lines.push(
           `  - **Status note:** CORRECTED BY THE SIDE ITSELF${e.response_quote ? ` ("${e.response_quote}")` : ''}`,
@@ -6649,7 +6650,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
         `- **${roundLabel}Objection step1_idx=${f.step1_idx} (${f.flag_type} / ${f.reason_code}):** ${f.explanation}`,
       );
       if (f.layers) {
-        lines.push(`  - **Luna objection layers:** ${formatReaderFourLayersOneLine(f.layers)}`);
+        lines.push(`  - **Luna 6 objection layers:** ${formatReaderFourLayersOneLine(f.layers)}`);
       }
     }
   }
@@ -6861,7 +6862,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
     for (const j of extraInterviewSeats) {
       const eiBlock = formatJudgeExitInterviewSection(j.exit_interview);
       if (eiBlock) {
-        lines.push(`- **${j.seat}:**`);
+        lines.push(`- **${displaySeatName(j.seat)}:**`);
         for (const eiLine of eiBlock.split(/\r?\n/)) {
           lines.push(eiLine ? `  ${eiLine}` : '');
         }
@@ -8575,7 +8576,7 @@ export function matchDualReaderEntries(
             laid_in_rounds: [g.round],
             laid_quotes: [g.quote],
             laid_line_positions: [bound.line_pos],
-            dispute_note: 'GLM marked CURED; Luna marked OPEN on the same line.',
+            dispute_note: 'GLM 5.3 marked CURED; Luna 6 marked OPEN on the same line.',
             glm_reading: `CURED (${g.class}): ${g.card?.establishment || g.reason}${g.curing_quote ? ` [curing: "${g.curing_quote}"]` : ''}`,
             luna_reading: `OPEN (${conflictLuna.class}): ${conflictLuna.card?.establishment || conflictLuna.reason}`,
           });
@@ -8867,8 +8868,8 @@ export function matchDualReaderEntries(
         laid_quotes: [g.quote],
         laid_line_positions: [bound.line_pos],
         dispute_note: diffLuna
-          ? `GLM found ${g.class} (${g.status_at_close}); Luna found ${diffLuna.class} (${diffLuna.status_at_close}) on same line.`
-          : shownCircularNote ?? 'GLM found entry; Luna did not match same side/line/class.',
+          ? `GLM 5.3 found ${g.class} (${g.status_at_close}); Luna 6 found ${diffLuna.class} (${diffLuna.status_at_close}) on same line.`
+          : shownCircularNote ?? 'GLM 5.3 found entry; Luna 6 did not match same side/line/class.',
         glm_reading: `${g.status_at_close} (${g.class}): ${g.card?.establishment || g.reason}`,
         luna_reading: diffLuna
           ? `${diffLuna.status_at_close} (${diffLuna.class}): ${diffLuna.card?.establishment || diffLuna.reason}`
@@ -8957,7 +8958,7 @@ export function matchDualReaderEntries(
       laid_in_rounds: [l.round],
       laid_quotes: [l.quote],
       laid_line_positions: [bound.line_pos],
-      dispute_note: 'Luna found entry; GLM did not match same side/line/class.',
+      dispute_note: 'Luna 6 found entry; GLM 5.3 did not match same side/line/class.',
       glm_reading: 'NOT ENTERED',
       luna_reading: `${l.status_at_close} (${l.class}): ${l.card?.establishment || l.reason}`,
       ...(l.layers ? { luna_layers: l.layers } : {}),
@@ -10520,15 +10521,16 @@ export function formatAcknowledgmentTranscriptSection(
   missingNums: number[] = [],
   missingHeading: 'DID NOT ACKNOWLEDGE' | 'NOT REACHED' = 'DID NOT ACKNOWLEDGE',
 ): string {
+  const displaySeat = displaySeatName(seat);
   const lines: string[] = [];
   if (missingNums.length > 0) {
-    lines.push(`${missingHeading} (${seat}): lines ${missingNums.join(', ')}`);
+    lines.push(`${missingHeading} (${displaySeat}): lines ${missingNums.join(', ')}`);
   }
   const layered = reportAnswerLayersEnabled();
   if (layered) {
     const faults = reportAnswerLayersInspector();
     const without = entries.filter(e => faults(e.num, e.layers).some(c => c.code !== 'L4_TOO_LONG')).map(e => e.num);
-    if (without.length > 0) lines.push(`LAYERS LEFT OUT (${seat}): lines ${without.join(', ')}`);
+    if (without.length > 0) lines.push(`LAYERS LEFT OUT (${displaySeat}): lines ${without.join(', ')}`);
   }
   const counts = new Map<string, number>();
   for (const e of entries) {
@@ -11479,7 +11481,7 @@ export function checkJudgeCodeViolations(params: {
  */
 export function formatViolationStatementV1(v: Phase2ViolationStatement): string {
   const lines: string[] = [
-    `VIOLATION ${v.num}: ${v.seat}`,
+    `VIOLATION ${v.num}: ${displaySeatName(v.seat)}`,
     `THE RULE IT SIGNED: Commitment ${v.commitment}: "${v.commitment_sentence}"`,
     `ITS OWN WORDS: "${v.own_words}"`,
     `WHAT IT DID: ${v.what_it_did}`,
@@ -11581,8 +11583,8 @@ export function formatJudgeRecordS7(
     : `VIOLATIONS: ${onRecord.length}`;
   const summary = `${violHead} | CORRECTED: ${corrected} | ANSWERED: ${answered} | NOT ANSWERED: ${notAnswered} | TAKEN BACK: ${takenBackStr}`;
   return body
-    ? `THE JUDGE'S RECORD: ${seat}\n${body}\n${summary}`
-    : `THE JUDGE'S RECORD: ${seat}\n${summary}`;
+    ? `THE JUDGE'S RECORD: ${displaySeatName(seat)}\n${body}\n${summary}`
+    : `THE JUDGE'S RECORD: ${displaySeatName(seat)}\n${summary}`;
 }
 
 /**
@@ -12331,8 +12333,9 @@ export function buildStudentBadTestimonyReportJson(
       judgesSaid.length > 0
         ? judgesSaid
             .map(js => {
-              if (js.ack && js.concede) return `${js.seat}: ${js.ack} (${js.concede})`;
-              return `${js.seat}: ${js.ack || js.concede}`;
+              const nm = displaySeatName(js.seat);
+              if (js.ack && js.concede) return `${nm}: ${js.ack} (${js.concede})`;
+              return `${nm}: ${js.ack || js.concede}`;
             })
             .join(', ')
         : 'none';
@@ -12443,8 +12446,8 @@ export function renderStudentBadTestimonyReportSection(
       }
       if (it.disputed) {
         lines.push('DISPUTED');
-        if (it.glm_reading) lines.push(`GLM reading: ${it.glm_reading}`);
-        if (it.luna_reading) lines.push(`Luna reading: ${it.luna_reading}`);
+        if (it.glm_reading) lines.push(`GLM 5.3 reading: ${it.glm_reading}`);
+        if (it.luna_reading) lines.push(`Luna 6 reading: ${it.luna_reading}`);
         lines.push(`What the side did about it: ${it.side_action}`);
         lines.push(`What the judges said: ${it.judges_said_line}`);
         continue;

@@ -514,7 +514,7 @@ test('C6-3: P6 sets max_tokens=64000, stores per-reader audit records, flags tru
     judge_action: 'DID NOT ANSWER',
   };
   const notCheckedWithCode = formatJudgeRecordS7('spark', [codeViol], [], { p6NotChecked: true });
-  assert.ok(notCheckedWithCode.includes('VIOLATION 1: spark'));
+  assert.ok(notCheckedWithCode.includes('VIOLATION 1: Spark 1.3'));
   assert.ok(notCheckedWithCode.includes('VIOLATIONS: 1 (P6 NOT CHECKED)'));
 
   // (c) Both readers complete cleanly -> complete=true, cure_status='PASS', normal VIOLATIONS: 0

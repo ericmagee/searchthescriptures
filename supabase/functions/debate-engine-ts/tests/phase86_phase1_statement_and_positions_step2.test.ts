@@ -1122,7 +1122,7 @@ test('P86-8 (STEP 2 REV 3: S-a..S-f + W4 POLISH 2/3): Verbatim S1 retry clauses,
     [{ seat: 'spark', judge_statement: validStmt, verdict_ledger: { statement: validStmt, links: [] } }],
     ts76.rounds,
   );
-  assert.ok(transcriptFull.includes('- **spark THE STATEMENT:**'), 'S-e: transcript must print statements whole');
+  assert.ok(transcriptFull.includes('- **Spark 1.3 THE STATEMENT:**'), 'S-e: transcript must print statements whole');
   assert.ok(transcriptFull.includes(validStmt[0].line));
   assert.ok(transcriptFull.includes('STATEMENT_UNNAMED_KEYSTONE_CHARGES'));
   const transcriptStandalone = renderBadTestimonyDashboardTranscriptSection(
@@ -1130,7 +1130,7 @@ test('P86-8 (STEP 2 REV 3: S-a..S-f + W4 POLISH 2/3): Verbatim S1 retry clauses,
     [{ seat: 'spark', judge_statement: validStmt, verdict_ledger: { statement: validStmt, links: [] } }],
     ts76.rounds,
   );
-  assert.ok(transcriptStandalone.includes('- **spark THE STATEMENT:**'), 'S-e: standalone transcript must also print statements whole');
+  assert.ok(transcriptStandalone.includes('- **Spark 1.3 THE STATEMENT:**'), 'S-e: standalone transcript must also print statements whole');
   assert.ok(transcriptStandalone.includes(validStmt[3].line));
 
   // W4 Polish 2 + S-d no-op: When statementEnabled=false, spontaneous `"statement"` in Pass-1 JSON is NOT stored,
