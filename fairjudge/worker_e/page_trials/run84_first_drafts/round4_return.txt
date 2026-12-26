@@ -1,0 +1,3 @@
+MATTHEW 1:24-25 JOINED-SENTENCE CHECK -- computed by the system from your draft (### ANSWER: Matthew 1:18 -- D1 --). Your answer to Matthew 1:18 or Matthew 1:25 omits the continuous colon-joined KJV sentence across Matthew 1:24-25. Include the exact joined string verbatim inside your Matthew 1:18/1:25 answer: "took unto him his wife: And knew her not till" (Matthew 1:24-25).
+
+REISSUE THE COMPLETE ROUND D4 IN FULL with the violation(s) fixed. Do NOT emit a partial patch or drop existing sections.

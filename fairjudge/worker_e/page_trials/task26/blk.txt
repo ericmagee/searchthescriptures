@@ -1,0 +1,44 @@
+3 | Matthew 1:18 -- D3 -- | order (100) | 1
+3 | Matthew 1:18 -- D3 -- | espousal step | 6
+3 | Matthew 1:18 -- D3 -- | THE COUNT OF CAME TOGETHER (A5) | 6
+3 | Matthew 1:18 -- D3 -- | OF THE HOLY GHOST (1224) | 6
+3 | Matthew 1:18 -- D3 -- | Luke order (A6) | 4
+3 | Matthew 1:18 -- D3 -- | untold act | 6
+3 | Matthew 1:18 -- D3 -- | Hebrews 7:5 step (2) | 6
+3 | Matthew 1:18 -- D3 -- | WITH CHILD BY (1234) | 6
+3 | Matthew 1:25 -- D3 -- | order (100) | 2
+3 | Matthew 1:25 -- D3 -- | espousal step | 6
+3 | Matthew 1:25 -- D3 -- | Luke order (A6) | 4
+3 | Matthew 1:25 -- D3 -- | untold act | 6
+3 | Matthew 1:25 -- D3 -- | Hebrews 7:5 step (2) | 6
+3 | Matthew 1:23 -- D3 -- | first block (100) | 6
+3 | Matthew 1:23 -- D3 -- | THE NAME VIRGIN (A1) | 6
+3 | Matthew 1:23 -- D3 -- | order (A4) | 2
+3 | Matthew 1:23 -- D3 -- | espousal step | 6
+3 | Luke 1:34 and Luke 1:35 -- D3 -- | first (1272) | 5
+3 | Luke 1:34 and Luke 1:35 -- D3 -- | second (1272) | 6
+3 | Luke 1:34 and Luke 1:35 -- D3 -- | third, COME UPON (A3) | 6
+3 | Luke 1:34 and Luke 1:35 -- D3 -- | THEREFORE (A4) | 5
+3 | Luke 1:34 and Luke 1:35 -- D3 -- | GOD'S PART TOLD (1244) | 6
+4 | Matthew 1:18 -- D3 -- | order (100) | 1
+4 | Matthew 1:18 -- D3 -- | espousal step | 6
+4 | Matthew 1:18 -- D3 -- | THE COUNT OF CAME TOGETHER (A5) | 6
+4 | Matthew 1:18 -- D3 -- | OF THE HOLY GHOST (1224) | 6
+4 | Matthew 1:18 -- D3 -- | Luke order (A6) | 4
+4 | Matthew 1:18 -- D3 -- | untold act | 6
+4 | Matthew 1:18 -- D3 -- | Hebrews 7:5 step (2) | 6
+4 | Matthew 1:18 -- D3 -- | WITH CHILD BY (1234) | 6
+4 | Matthew 1:25 -- D3 -- | order (100) | 2
+4 | Matthew 1:25 -- D3 -- | espousal step | 6
+4 | Matthew 1:25 -- D3 -- | Luke order (A6) | 4
+4 | Matthew 1:25 -- D3 -- | untold act | 6
+4 | Matthew 1:25 -- D3 -- | Hebrews 7:5 step (2) | 6
+4 | Matthew 1:23 -- D3 -- | first block (100) | 6
+4 | Matthew 1:23 -- D3 -- | THE NAME VIRGIN (A1) | 6
+4 | Matthew 1:23 -- D3 -- | order (A4) | 2
+4 | Matthew 1:23 -- D3 -- | espousal step | 6
+4 | Luke 1:34 and Luke 1:35 -- D3 -- | first (1272) | 5
+4 | Luke 1:34 and Luke 1:35 -- D3 -- | second (1272) | 6
+4 | Luke 1:34 and Luke 1:35 -- D3 -- | third, COME UPON (A3) | 6
+4 | Luke 1:34 and Luke 1:35 -- D3 -- | THEREFORE (A4) | 5
+4 | Luke 1:34 and Luke 1:35 -- D3 -- | GOD'S PART TOLD (1244) | 6
