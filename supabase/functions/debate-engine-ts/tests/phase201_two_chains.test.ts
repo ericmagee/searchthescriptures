@@ -1,7 +1,7 @@
 /** Two pieces of work side by side, joined as if one followed the other (list Wall 19248, guards 19262, 19263). No model is called. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildKeystoneVsGrantsEntries, renderBadTestimonyDashboardTranscriptSection, formatDashboardPartABlock } from '../core/bad_testimony_dashboard.ts';
+import { buildKeystoneVsGrantsEntries, renderBadTestimonyDashboardTranscriptSection, formatDashboardPartABlock, formatDashboardPartBBlock } from '../core/bad_testimony_dashboard.ts';
 import { joined } from '../core/side_by_side.ts';
 import { stageGrantsBesideReadings } from '../orchestrator/stages_dashboard.ts';
 
@@ -61,6 +61,26 @@ test('P201-3: a note that names the judge of an audit leaves the page; the note 
     assert.equal(page([FAILED]), failedOnly);
     const record = renderBadTestimonyDashboardTranscriptSection(state([...NAMED, FAILED]));
     for (const n of [...NAMED, FAILED]) assert.ok(record.includes(n), n);
+  } finally {
+    was === undefined ? delete process.env.AUDIT_NOTES_OFF_PAGES_ENABLED : (process.env.AUDIT_NOTES_OFF_PAGES_ENABLED = was);
+  }
+});
+
+test('P201-4: every note that names the judge of an audit leaves the page of Part B too, in each form in which one is written', () => {
+  const was = process.env.AUDIT_NOTES_OFF_PAGES_ENABLED;
+  const NAMED = [
+    'P6 GLM audit incomplete for sol: unparseable JSON', 'P6 LUNA audit failed for spark: no reply', 'P6 AUDIT (sol, GLM): NOT COMPLETE.',
+    'LAYERS RULE (PANEL_P6_AUDIT_GLM, sol): HELD: SEND-BACK CALL FAILED on items[0].', 'LAYERS RULE VIOLATION (PANEL_P6_AUDIT_LUNA, spark): NOT ENTERED: NO LAYERS on items[0].',
+  ];
+  const OTHERS = ['The reading after Round 3 is NOT COMPLETE.', 'LAYERS RULE VIOLATION (WAVE_BJ_CENTRAL_ENFORCER, sol62): NOT ENTERED: NO LAYERS on items[0].'];
+  const page = (warnings: string[]) => formatDashboardPartBBlock({ enabled: true, status: 'NOT_MADE', config: { enabled: true, partBEnabled: true }, final_entries: [], warnings } as any);
+  try {
+    process.env.AUDIT_NOTES_OFF_PAGES_ENABLED = 'false';
+    assert.ok(NAMED.every(n => page([...NAMED, ...OTHERS]).includes(n)), 'as today');
+    process.env.AUDIT_NOTES_OFF_PAGES_ENABLED = 'true';
+    assert.equal(page([NAMED[0], OTHERS[0], ...NAMED.slice(1), OTHERS[1]]), page(OTHERS));
+    assert.ok(OTHERS.every(n => page(OTHERS).includes(n)));
+    assert.equal(page(NAMED), page([]));
   } finally {
     was === undefined ? delete process.env.AUDIT_NOTES_OFF_PAGES_ENABLED : (process.env.AUDIT_NOTES_OFF_PAGES_ENABLED = was);
   }

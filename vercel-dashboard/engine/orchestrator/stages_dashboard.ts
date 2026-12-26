@@ -3216,14 +3216,16 @@ export async function stageGrantsBesideReadings(
   if (!grantsBesideReadingsEnabled() || !cfg.enabled || !cfg.readingsEnabled) return stageMidDebateGrants(cp, transports, phase);
   const afterRound = phase === 'R2' ? 2 : 3;
   const base: DebateCheckpoint = { ...cp, stage_cursor: phase2NextStages(afterRound).step1 };
+  const own = watchCalls(transports);
   const calls = watchCalls(transports);
   const t0 = Date.now();
   let readMs = 0;
   const [grants, reading] = await sideBySide(
-    stageMidDebateGrants(cp, transports, phase),
+    stageMidDebateGrants(cp, own.transports, phase),
     stagePhase2ReadingsStep1(base, calls.transports, afterRound)
       .catch(() => null)
       .finally(() => (readMs = Date.now() - t0)),
+    () => own.paid,
     () => calls.paid,
   );
   if (!reading) return { ...grants, call_costs: [...grants.call_costs, ...calls.paid] };

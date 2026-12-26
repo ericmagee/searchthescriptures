@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { lastReadingRunsBeside, stageAfterCloses } from '../orchestrator/after_closes.ts';
 import { createInitialCheckpoint, stepDebate } from '../orchestrator/runner.ts';
-import { paidBefore, watchCalls } from '../orchestrator/watched_calls.ts';
+import { paidBefore, sideBySide, watchCalls } from '../orchestrator/watched_calls.ts';
 
 const SWITCH = 'LAST_READING_AFTER_CLOSE_ENABLED';
 const wait = (ms: number) => new Promise(done => setTimeout(done, ms));
@@ -178,4 +178,13 @@ test('P211-7: the runner keeps the cost row of every call, where the first check
   assert.equal(stopped.cp.cancelled, true);
   assert.ok(stopped.calls.length < whole.calls.length);
   assert.deepEqual(stages(stopped.cp.call_costs), [...stopped.calls].sort());
+});
+
+test('P211-8: whichever of two pieces of work throws, the cost rows of both go with the error (Wall 19344 A 4)', async () => {
+  const row = (stage: string): any => ({ stage });
+  const no = () => Promise.reject(new Error('broken'));
+  const paidOf = (p: Promise<unknown>) => p.then(() => assert.fail('it throws'), err => stages(paidBefore(err)));
+  assert.deepEqual(await paidOf(sideBySide(no(), Promise.resolve(1), () => [row('a')], () => [row('b')])), ['a', 'b']);
+  assert.deepEqual(await paidOf(sideBySide(Promise.resolve('done'), no(), v => (v === 'done' ? [row('a')] : []), () => [row('b')])), ['a', 'b']);
+  assert.deepEqual(await sideBySide(Promise.resolve(1), Promise.resolve(2), () => [], () => []), [1, 2]);
 });

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { stagePanelP6Audit } from '../orchestrator/stages_panel.ts';
+import { paidBefore } from '../orchestrator/watched_calls.ts';
 
 export const strip = (o: any): any =>
   Array.isArray(o) ? o.map(strip)
@@ -85,4 +86,28 @@ test('P200-2: a lost audit is one judge\'s alone; a judge already audited, or ou
   const sent: any[] = [];
   await on('AUDITS_SIDE_BY_SIDE_ENABLED', 'true', () => stagePanelP6Audit(cp, model(() => ITEMS, () => 0, sent)));
   assert.deepEqual([...new Set(sent.map(r => r.seat))].sort(), ['p6_glm_three', 'p6_luna_three']);
+});
+
+test('P200-3: an audit that throws loses neither the finished audits beside it nor a cost row; it runs again alone', async () => {
+  const cp = auditCp();
+  let broken = true;
+  // The sheet of the second judge cannot be read once its readers have answered.
+  cp.panel_judgments[1].raw_text = { toString: () => { if (broken) throw new Error('broken'); return '{}'; } };
+  const sent: any[] = [];
+  const t = model(() => ITEMS, () => 0, sent);
+  await on('AUDITS_SIDE_BY_SIDE_ENABLED', 'true', async () => {
+    const first = await stagePanelP6Audit(cp, t);
+    assert.equal(first.stage_cursor, 'PANEL_P6_AUDIT');
+    assert.deepEqual(first.bad_testimony_dashboard!.phase2_p6_audited_seats, ['one', 'three']);
+    assert.equal(first.call_costs.length, 6);
+    await assert.rejects(stagePanelP6Audit(first, t), /broken/, 'alone it ends as one by one');
+    broken = false;
+    const second = await stagePanelP6Audit(first, t);
+    assert.deepEqual([...second.bad_testimony_dashboard!.phase2_p6_audited_seats!].sort(), [...SEATS].sort());
+    assert.notEqual(second.stage_cursor, 'PANEL_P6_AUDIT');
+    // Where every audit throws, the step ends with the error and the cost rows.
+    const none = auditCp();
+    none.panel_judgments.forEach((j: any) => (j.raw_text = { toString: () => { throw new Error('all broken'); } }));
+    await assert.rejects(stagePanelP6Audit(none, t), err => /all broken/.test(String(err)) && paidBefore(err).length === 6);
+  });
 });

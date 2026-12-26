@@ -354,7 +354,7 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
 const READS_EARLY = 'CENTRAL_ENFORCER_READS_EARLY_ENABLED';
 const NOTES_OFF = 'AUDIT_NOTES_OFF_PAGES_ENABLED';
 /** From the judges' sheets (one judge, already given) to the end of the step of the Central Enforcer and of the check that waited. */
-async function readBeside(d: D, early: string, o: { took?: number; fail?: boolean; firstIs?: { text: string; finish_reason: string }; change?: (c: DebateCheckpoint) => DebateCheckpoint } = {}) {
+async function readBeside(d: D, early: string, o: { took?: number; fail?: boolean; firstIs?: { text: string; finish_reason: string }; lose?: (r: LlmCallRequest) => Error | null; change?: (c: DebateCheckpoint) => DebateCheckpoint } = {}) {
   process.env[READS_EARLY] = early;
   const notesOff = process.env[NOTES_OFF];
   process.env[NOTES_OFF] = 'true';
@@ -371,7 +371,7 @@ async function readBeside(d: D, early: string, o: { took?: number; fail?: boolea
   const REPLY = JSON.stringify({ items: [{ id: d.id, kind: 'link', grade: 'STANDS', layers: LAYERS , reason: 'The rows laid carry the link.' }], concede_answers: [{ id: d.id, answer: 'OVERRIDE', counts: [item(d, 3), item(d, 4)], lines: ['x', 'x'], layers: LAYERS }] });
   let failed = false;
   const t = transports(r => {
-    if (!/^WAVE_BJ_CENTRAL_ENFORCER$/.test(r.stage)) return finding('SHOWN');
+    if (!/^WAVE_BJ_CENTRAL_ENFORCER$/.test(r.stage)) return o.lose?.(r) ?? finding('SHOWN');
     if (o.fail && !failed) { failed = true; return new Error('no reply'); }
     now += o.took ?? 0;
     return REPLY;
@@ -477,5 +477,19 @@ on('TA-23: with the notes of the audits still on the page, the Central Enforcer 
   } finally {
     delete process.env[READS_EARLY];
     notes === undefined ? delete process.env[NOTES_OFF] : (process.env[NOTES_OFF] = notes);
+  }
+});
+
+on('TA-24: where one of two readers of an override is lost and the other answers, or the clock takes the call, the early reading stays; where none answers it is made again', async () => {
+  for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
+    for (const [lost, why, kept] of [[['btd_admin'], 'HTTP 500', true], [['btd_admin', 'btd_backup'], 'step_deadline_exceeded', true], [['btd_admin', 'btd_backup'], 'HTTP 500', false]] as const) {
+      const d = byCount(side);
+      const r = await readBeside(d, 'true', { lose: q => ((lost as readonly string[]).includes(q.seat) ? new Error(why) : null) });
+      const what = `${side} ${lost.join()} ${why}`;
+      assert.equal(r.first.early_central_enforcer!.changes !== null, kept, what);
+      assert.equal(r.asked.filter(x => isCentral(x.stage)).length, kept ? 1 : 2, what);
+      assert.equal(overrideChecksWait(r.second), why === 'step_deadline_exceeded', what);
+      assert.equal(r.last.call_costs.length, r.asked.length, what);
+    }
   }
 });

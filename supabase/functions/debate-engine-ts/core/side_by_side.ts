@@ -22,9 +22,11 @@ export const auditNotesOffPagesEnabled = (): boolean => isOn('AUDIT_NOTES_OFF_PA
  * notes of the audits stay off its page: a note written after the early reading would change the page and cost a second.
  */
 export const centralEnforcerReadsEarlyEnabled = (): boolean => isOn('CENTRAL_ENFORCER_READS_EARLY_ENABLED') && auditNotesOffPagesEnabled();
+/** Every note that names the judge of an audit, in each form in which one is written (Walls 19340 D 1, 19344 A 1). */
+const AUDIT_NOTE_RE = /^\s*P6\s+(?:\S+\s+)?AUDIT\b|\b(?:PANEL|PHASE2)_P6_AUDIT/i;
 /** The notes a page shows: all but those that name the judge of an audit. */
 export const notesForPage = (notes: readonly string[] | null | undefined): string[] =>
-  (notes || []).filter(n => !(auditNotesOffPagesEnabled() && /^\s*P6 AUDIT\b/i.test(String(n || ''))));
+  (notes || []).filter(n => !(auditNotesOffPagesEnabled() && AUDIT_NOTE_RE.test(String(n || ''))));
 
 /** What `after` holds beyond `before`, where `after` began as a copy of `before`. */
 export const added = <T>(before: readonly T[] | null | undefined, after: readonly T[] | null | undefined): T[] =>

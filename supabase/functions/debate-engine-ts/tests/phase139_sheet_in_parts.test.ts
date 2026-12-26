@@ -822,6 +822,25 @@ test('SP-16b: a part lost for another reason than the clock has used its first a
   });
 });
 
+test('SP-16c: a ruling sent back beside the clock and cut by it is sent back once more in the next step; cut there too, the grades stand as cast', async () => {
+  await withEnv({ ...WEIGH, JUDGE_GOES_ON_WITH_PARTS_ENABLED: 'true' }, async () => {
+    for (const times of [1, 2]) {
+      let n = 0;
+      const seen: any[] = [];
+      const judge: Judge = (req, ids) =>
+        req.stage.endsWith('_RULINGS')
+          ? n++ < times ? (new Error('step_deadline_exceeded') as any) : reply(['P1'], {}, evenCols())
+          : reply(ids, {}, { ...evenCols(), P1: entry('P1', 'UNDERDETERMINED') });
+      const r = await walk(checkpoint([pendingSeat('sol')]), transports(judge, seen));
+      assert.equal(seen.filter(s => s.stage.endsWith('_RULINGS')).length, 2);
+      const c = r.cp.panel_judgments[0].verdict_ledger!.collisions.find(x => x.id === 'P1')!;
+      assert.equal(Boolean(c.weigh_first_lacks?.length), times === 2);
+      assert.equal(r.cp.panel_judgments[0].removed, false);
+      assert.equal(r.cp.call_costs.length, seen.length);
+    }
+  });
+});
+
 test('SP-17: a judge that fails goes to the reserve; the finished sheet of the other stands and is not asked again', async () => {
   await withEnv(GO_ON, async () => {
     const cp = checkpoint([pendingSeat('sol'), pendingSeat('spark')]);

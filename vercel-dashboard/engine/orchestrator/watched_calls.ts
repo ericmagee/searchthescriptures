@@ -11,12 +11,18 @@ export interface WatchedCalls {
   paid: CallCostEntry[];
   /** Calls that threw, and replies cut short at their limit of tokens. */
   lost: number;
+  /** The stage of each of them. */
+  lostIn: string[];
   /** Whether the end of the step took a call. */
   cut: boolean;
 }
 
 export function watchCalls(transports: OrchestratorTransports, stepDeadlineMs?: number): WatchedCalls {
-  const w: WatchedCalls = { transports, paid: [], lost: 0, cut: false };
+  const w: WatchedCalls = { transports, paid: [], lost: 0, lostIn: [], cut: false };
+  const losing = (stage: string): void => {
+    w.lost++;
+    w.lostIn.push(stage);
+  };
   if (!transports?.llm) return w;
   const call = async (req: LlmCallRequest): Promise<LlmCallResponse> => {
     const t0 = Date.now();
@@ -24,11 +30,11 @@ export function watchCalls(transports: OrchestratorTransports, stepDeadlineMs?: 
     try {
       const res = await transports.llm.call(Number.isFinite(ends) ? { ...req, stepDeadlineMs: ends } : req);
       w.paid.push(toCallCostEntry(req.stage, req.seat, req.model, res));
-      if (/^(?:length|max_tokens)$/i.test(String(res.finish_reason ?? res.normalized_finish_reason ?? ''))) w.lost++;
+      if (/^(?:length|max_tokens)$/i.test(String(res.finish_reason ?? res.normalized_finish_reason ?? ''))) losing(req.stage);
       return res;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      w.lost++;
+      losing(req.stage);
       if (/step_deadline_exceeded/.test(msg) || Date.now() >= ends) w.cut = true;
       w.paid.push(toFailedCallCostEntry(req.stage, req.seat, req.model, Date.now() - t0, msg));
       throw err;
@@ -47,10 +53,18 @@ export function withPaid(err: unknown, paid: CallCostEntry[]): Error {
   return Object.assign(e, { paid: [...paidBefore(e), ...paid] });
 }
 
-/** Two pieces of work at one time. Where `first` throws, `second` is waited for and its cost rows go with the error. */
-export async function sideBySide<A, B>(first: Promise<A>, second: Promise<B>, paidBySecond: () => CallCostEntry[]): Promise<[A, B]> {
+/**
+ * Two pieces of work at one time. Where one throws, the other is waited for, and the cost rows of both go with the error.
+ * `paidByFirst` gives the rows of `first` that its own error does not carry; `ended` is its result, where it has one.
+ */
+export async function sideBySide<A, B>(
+  first: Promise<A>,
+  second: Promise<B>,
+  paidByFirst: (ended?: A) => CallCostEntry[],
+  paidBySecond: () => CallCostEntry[],
+): Promise<[A, B]> {
   const [a, b] = await Promise.allSettled([first, second]);
-  if (a.status === 'rejected') throw withPaid(a.reason, paidBySecond());
-  if (b.status === 'rejected') throw b.reason;
+  if (a.status === 'rejected') throw withPaid(a.reason, [...paidByFirst(), ...paidBySecond()]);
+  if (b.status === 'rejected') throw withPaid(b.reason, [...paidByFirst(a.value), ...paidBySecond()]);
   return [a.value, b.value];
 }

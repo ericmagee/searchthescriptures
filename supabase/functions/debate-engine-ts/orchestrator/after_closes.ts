@@ -84,6 +84,7 @@ export async function stageAfterCloses(
   const [ended] = await sideBySide(
     runChain(base, checks, transports, step, true),
     runChain(begun, reading, transports, step, false).then(r => (read = r)),
+    done => added(base.call_costs, done?.call_costs),
     () => added(begun.call_costs, read.call_costs),
   );
   const both: DebateCheckpoint = {

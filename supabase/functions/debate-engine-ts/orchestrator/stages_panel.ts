@@ -357,7 +357,8 @@ import {
   withFacts,
 } from './override_check.ts';
 import { toCallCostEntry, toFailedCallCostEntry } from './transports.ts';
-import { sideBySide, watchCalls } from './watched_calls.ts';
+import { OVERRIDE_GROUND_NOT_CHECKED_LABEL } from '../core/override_ground_checker.ts';
+import { sideBySide, watchCalls, withPaid } from './watched_calls.ts';
 import type {
   ActiveAlternatePassState,
   CallCostEntry,
@@ -5443,8 +5444,11 @@ const EARLY_READING_POOR_RE = /out_of_step_time|CALL_FAILED|NOT_REACHED|unparsea
 /**
  * The reading of the Central Enforcer beside the first step of the judges' sheets. Only the first seat reads early. The
  * cost rows are kept at once; the rest is held apart until its own step. A reading that failed, that lost a call or was
- * cut by the clock, or whose answer holds no item, is thrown away whole and is made there.
+ * cut by the clock, or whose answer holds no item, is thrown away whole and is made there. A lost call of the check of an
+ * override counts only where the override was left without an answer: where the second reader answered, or where the
+ * check waits for its own later step, nothing is lost (Wall 19344 A 3).
  */
+const OVERRIDE_CHECK_STAGE_RE = /_OVERRIDE_CHECK/;
 async function readCentralEnforcerEarly(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
@@ -5466,7 +5470,8 @@ async function readCentralEnforcerEarly(
   const read = await runWaveBjCentralEnforcer(cp, calls.transports, stepDeadlineMs).catch(() => null);
   const failed =
     !read ||
-    calls.lost > 0 ||
+    calls.lostIn.some(stage => !OVERRIDE_CHECK_STAGE_RE.test(stage)) ||
+    (read.bad_testimony_dashboard?.phase2_central_concede_answers || []).some(ca => !ca.override_waits && ca.override_ground_status === OVERRIDE_GROUND_NOT_CHECKED_LABEL) ||
     !read.central_enforcer_ref?.items.length ||
     Boolean(read.bad_testimony_dashboard?.phase2_central_sendback_not_reached) ||
     added(cp.enforcer_log, read.enforcer_log).some(l => l.cure_status === 'ERROR' || EARLY_READING_POOR_RE.test(String(l.cure_reason || '')));
@@ -6635,11 +6640,10 @@ export async function runWaveBjReconPhaseForOutcomes(
                   const isCheck = (sent ?? ownItems.get(idUp))?.kind === 'answer_check';
                   const said = isCheck ? statementOf(x) ?? statementText(x.reason) : statementText(x.reason) ?? statementOf(x);
                   const saidNow = decisionStatementsEnabled() && said ? { reason: said } : {};
-                  if (!sent) return { ...x, item_id, new_grade, ...saidNow };
-                  // The return asks for what was missing: the rest of the first reply stands.
-                  const first = parsedReplies.find(r => r.item_id.trim().toUpperCase() === sent.item_id.trim().toUpperCase());
+                  // The return asks for what was missing: the rest of the first reply stands, for an own item too (Wall 19340 C).
+                  const first = parsedReplies.find(r => r.item_id.trim().toUpperCase() === idUp);
                   const given = Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined && v !== null && v !== ''));
-                  const same = new_grade && normalizeWaveBjGradeByKind(sent.kind, String(new_grade)) === normalizeWaveBjGradeByKind(sent.kind, sent.enforcer_grade);
+                  const same = new_grade && sent && normalizeWaveBjGradeByKind(sent.kind, String(new_grade)) === normalizeWaveBjGradeByKind(sent.kind, sent.enforcer_grade);
                   const action = x.action ?? (new_grade ? (same ? 'ACCEPT' : 'HOLD') : first?.action);
                   const layers = given.layers && typeof given.layers === 'object' && !Array.isArray(given.layers) ? { ...first?.layers, ...given.layers } : first?.layers;
                   return { ...first, ...given, layers, item_id, new_grade: new_grade ?? first?.new_grade, action, ...saidNow };
@@ -11454,9 +11458,9 @@ async function runOwnSheetParts(
   while (judgeGoesOnWithPartsEnabled() && !got.outcome && !got.failed && !got.state.call_failed && Date.now() < lastStartMs) {
     const calls = watchCalls(transports, opts.stepDeadlineMs);
     const next = await runSheetPartsStep(cp, j, seatCfg, calls.transports, got.state, opts);
-    const state = next.state.call_failed && calls.cut ? got.state : next.state;
-    got = { ...next, state, costs: [...got.costs, ...next.costs], logs: [...got.logs, ...next.logs] };
-    if (next.state.call_failed) break;
+    const isCut = calls.cut && (next.state.call_failed || calls.lostIn.some(stage => /_RULINGS$/.test(stage)));
+    got = { ...(isCut ? got : next), costs: [...got.costs, ...next.costs], logs: [...got.logs, ...next.logs] };
+    if (isCut || next.state.call_failed) break;
   }
   return got;
 }
@@ -11477,9 +11481,11 @@ export async function stagePanelJudgingCall2(
   }
   const stepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
   let paidEarly: CallCostEntry[] = [];
+  const own = watchCalls(transports);
   const [next, early] = await sideBySide(
-    judgesGiveSheets(cp, transports, stepDeadlineMs),
+    judgesGiveSheets(cp, own.transports, stepDeadlineMs),
     readCentralEnforcerEarly(cp, transports, stepDeadlineMs).then(r => ((paidEarly = r?.call_costs ?? []), r)),
+    () => own.paid,
     () => paidEarly,
   );
   return early ? { ...next, ...early, call_costs: [...next.call_costs, ...early.call_costs] } : next;
@@ -11789,15 +11795,25 @@ export async function stagePanelP6Audit(
   const waiting = cp.panel_judgments.filter(j => !j.removed && j.verdict_ledger && !audited.includes(j.seat)).map(j => j.seat);
   if (!auditsSideBySideEnabled() || !readersAsked || !base || waiting.length < 2) return auditNextSeat(cp, transports);
   // Each audit starts from the same record and gives back its own parts; they are added in the order of the panel.
-  const alone = await Promise.all(
-    waiting.map(seat => {
+  const calls = waiting.map(() => watchCalls(transports));
+  const alone = await Promise.allSettled(
+    waiting.map((seat, i) => {
       const done = [...audited, ...waiting.filter(s => s !== seat)];
-      return auditNextSeat({ ...cp, bad_testimony_dashboard: { ...base, phase2_p6_audited_seats: done } }, transports);
+      return auditNextSeat({ ...cp, bad_testimony_dashboard: { ...base, phase2_p6_audited_seats: done } }, calls[i].transports);
     }),
   );
+  // An audit that threw runs again in a step of its own, as when they ran one by one; the finished ones are kept.
+  const threw = alone.find(a => a.status === 'rejected');
+  if (threw && alone.every(a => a.status === 'rejected')) throw withPaid(threw.reason, calls.flatMap(c => c.paid));
   let out = cp;
   waiting.forEach((seat, i) => {
-    const [had, mine] = [out.bad_testimony_dashboard!, alone[i].bad_testimony_dashboard!];
+    const audit = alone[i];
+    if (audit.status === 'rejected') {
+      out = { ...out, call_costs: [...out.call_costs, ...calls[i].paid] };
+      return;
+    }
+    const ended = audit.value;
+    const [had, mine] = [out.bad_testimony_dashboard!, ended.bad_testimony_dashboard!];
     out = {
       ...out,
       bad_testimony_dashboard: {
@@ -11809,11 +11825,12 @@ export async function stagePanelP6Audit(
         phase2_p6_audited_seats: [...(had.phase2_p6_audited_seats || []), seat],
         phase2_p6_audit_records: { ...had.phase2_p6_audit_records, [seat]: mine.phase2_p6_audit_records![seat] },
       },
-      panel_judgments: out.panel_judgments.map((j, n) => (j.seat === seat ? alone[i].panel_judgments[n] : j)),
-      call_costs: [...out.call_costs, ...added(cp.call_costs, alone[i].call_costs)],
-      enforcer_log: [...out.enforcer_log, ...added(cp.enforcer_log, alone[i].enforcer_log)],
+      panel_judgments: out.panel_judgments.map((j, n) => (j.seat === seat ? ended.panel_judgments[n] : j)),
+      call_costs: [...out.call_costs, ...added(cp.call_costs, ended.call_costs)],
+      enforcer_log: [...out.enforcer_log, ...added(cp.enforcer_log, ended.enforcer_log)],
     };
   });
+  if (threw) return { ...out, stage_cursor: 'PANEL_P6_AUDIT' };
   const toAnswer = out.panel_judgments.some(j => !j.removed && (j.phase2_violations || []).some(v => v.call1_settled !== true));
   return { ...out, stage_cursor: toAnswer ? 'PANEL_V2_VIOLATION_REPLY' : nextStageBeforeEnforcers(out, out.panel_judgments) };
 }

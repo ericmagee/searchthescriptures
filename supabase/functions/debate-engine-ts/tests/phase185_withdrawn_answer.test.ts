@@ -203,3 +203,17 @@ test('UNANSWERED is offered only where the sheet check would enter it: no answer
   assert.match(await form('Romans 1:3'), /\{"item_id":"V1","new_grade":"MEETS\|MISSES","quoted_answer"/);
   assert.match(await form('Acts 2:30'), /\{"item_id":"V1","new_grade":"MEETS\|MISSES\|UNANSWERED","quoted_answer"/);
 });
+
+test('a return that gives only what was missing keeps the rest of the first reply, for the collision and for the mark (Wall 19340 C)', async () => {
+  await on(async () => {
+    // The mark lacks its layers; the return brings them alone. The break is named by its reason alone and keeps its grade and layers.
+    const r = await askMarked([{ replies: [BREAK, { ...MARK, layers: { l4: 'x' } }] }, { replies: [{ item_id: 'P1', reason: 'It names no carrier.' }, { item_id: 'V1', layers: LAYERS }] }]);
+    assert.match(r.sent[1], /ITEM V1 \[MISSING_FOUR_PARTS\]/);
+    assert.match(r.sent[1], /ITEM P1 /);
+    assert.deepEqual(r.grades, ['DEFENDER_LINK_BROKEN', 'MISSES']);
+    assert.deepEqual(r.log, { P1: 'NEW_GRADE', V1: 'NEW_GRADE' });
+    // A grade given in the return takes the place of the first.
+    const other = await askMarked([{ replies: [BREAK, { ...MARK, layers: { l4: 'x' } }] }, { replies: [{ item_id: 'V1', new_grade: 'MEETS' }, { item_id: 'P1', new_grade: 'STANDS', statement: SAID }] }]);
+    assert.deepEqual(other.grades, ['STANDS', 'MEETS']);
+  });
+});

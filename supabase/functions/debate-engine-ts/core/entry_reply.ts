@@ -7,7 +7,7 @@ export const answerNotLaidAgainEnabled = (): boolean => isOn('ANSWER_NOT_LAID_AG
 
 const ANSWERS_IT = /\b(?:ANSWERED|LAYERS\s+SHOWN|NOT\s+CIRCULAR|CURED|withdraw[ns]?|withdrew|narrow(?:s|ed)?)\b/i;
 /** The debaters' own form: the line that quotes the entry, or the line that leads to it, begins with "Entry" and names it. */
-const ENTRY_FORM = /^[\s>#*_-]*Entry[\s*_]*(?:[#:\d([]|No\.?\s*\d|on\b)/i;
+const ENTRY_FORM = /^[\s>#*_-]*Entry[\s*_]*(?:[#:\d]|[(\[][\s*_]*[CD]R[\s-]?[1-4]\b|No\.?\s*\d|on\b)/i;
 const NEXT_PART = /^\s*(?:#{1,6}\s|-{3,}\s*$)/;
 
 /**
