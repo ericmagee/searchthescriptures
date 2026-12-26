@@ -14,6 +14,7 @@
 
 import { evaluateOption1ChainSurvival } from './contracts.ts';
 import { displaySeatName } from './model_display_names.ts';
+import { isNonBreakingEnforcerLine, undecidedPressesFinalEnabled } from './undecided_presses.ts';
 import {
   b7Diff,
   b7ScanZeroUnmetPresses,
@@ -2413,16 +2414,18 @@ export function checkEnforcerFourLayerSubstance(
   // `>= 2` distinct shown lower layers among `[L1]`, `[L2]` (when shown & valid), and `[L3]`.
   const exhibitedCount = l1Keys.size + matchedL3Keys.size;
   const l4Primary = String(layers.l4 || '');
-  const l4Sub = checkSubstantiveL4Inference(l4Primary, exhibitedCount, layers);
+  const nonBreakingLine =
+    undecidedPressesFinalEnabled() && isNonBreakingEnforcerLine(_rule, why, opts);
+  const l4Sub = checkSubstantiveL4Inference(l4Primary, exhibitedCount, layers, undefined, nonBreakingLine);
   if (!l4Sub.ok) {
     missing.push(l4Sub.reason);
   } else {
     const l4Blocks = layers.l4Blocks && layers.l4Blocks.length > 0 ? layers.l4Blocks : [l4Primary];
     const barFailOther = l4Blocks.find(
-      blk => blk !== l4Primary && !checkSubstantiveL4Inference(blk, exhibitedCount, layers).ok,
+      blk => blk !== l4Primary && !checkSubstantiveL4Inference(blk, exhibitedCount, layers, undefined, nonBreakingLine).ok,
     );
     if (barFailOther) {
-      missing.push(checkSubstantiveL4Inference(barFailOther, exhibitedCount, layers).reason);
+      missing.push(checkSubstantiveL4Inference(barFailOther, exhibitedCount, layers, undefined, nonBreakingLine).reason);
     } else {
       const l4Joined = l4Blocks.join(' ');
       // Wave AF (`WALL-15564` K1): verify EVERY verse-bound quote inside `[L4]` stands verbatim in
@@ -2452,9 +2455,12 @@ export function checkEnforcerFourLayerSubstance(
     String(opts?.right || '').trim().toUpperCase() === 'UNDERDETERMINED'
   ) {
     const openMatch = String(why || '').match(/\bOPEN\s*:\s*([\s\S]+)$/i);
+    const undecidedOn = undecidedPressesFinalEnabled();
     if (!openMatch || !openMatch[1].trim()) {
       missing.push(
-        'E-COL RIGHT: UNDERDETERMINED lacks -- OPEN: stating what the record leaves open (quoting at least 6 words from each side)',
+        undecidedOn
+          ? 'E-COL RIGHT: UNDERDETERMINED lacks -- OPEN: naming the step of the link that the rows conflict with or the part of the press left unmet (quoting at least 6 words in a row of it)'
+          : 'E-COL RIGHT: UNDERDETERMINED lacks -- OPEN: stating what the record leaves open (quoting at least 6 words from each side)',
       );
     } else {
       const openQuotes = [
@@ -2484,9 +2490,12 @@ export function checkEnforcerFourLayerSubstance(
             .filter(norm => norm.split(/\s+/).filter(Boolean).length >= 6),
         ),
       ];
-      if (distinctSixWordQuotes.length < 2) {
+      const minQuotes = undecidedOn ? 1 : 2;
+      if (distinctSixWordQuotes.length < minQuotes) {
         missing.push(
-          'E-COL RIGHT: UNDERDETERMINED OPEN: must quote at least 6 words from each side (2 distinct >=6-word quotes)',
+          undecidedOn
+            ? 'E-COL RIGHT: UNDERDETERMINED OPEN: must quote at least 6 words in a row of the open step or unmet press (at least 1 >=6-word quote)'
+            : 'E-COL RIGHT: UNDERDETERMINED OPEN: must quote at least 6 words from each side (2 distinct >=6-word quotes)',
         );
       }
     }
@@ -9862,14 +9871,16 @@ export const ANSWER_ROWS_NOT_SHOWN_LABEL = ROWS_NOT_ANSWERED_LABEL;
 export function judgesWeighFirstOverrideEnabled(
   env?: Record<string, string | undefined>,
 ): boolean {
-  try {
-    const e = env ?? (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
-    const wf = /^(?:1|true|yes|on)$/i.test(String(e?.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED ?? '').trim());
-    const jl = /^(?:1|true|yes|on)$/i.test(String(e?.JUDGES_LAYERS_RULE_ENABLED ?? '').trim());
-    return wf && jl;
-  } catch {
-    return false;
+  const e = env ?? (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  const wf = /^(?:1|true|yes|on)$/i.test(String(e?.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED ?? '').trim());
+  const up = /^(?:1|true|yes|on)$/i.test(String(e?.UNDECIDED_PRESSES_FINAL_ENABLED ?? '').trim());
+  if (wf && up) {
+    throw new Error(
+      'UNDECIDED_PRESSES_FINAL_ENABLED cannot run with JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: only one of them may run.',
+    );
   }
+  const jl = /^(?:1|true|yes|on)$/i.test(String(e?.JUDGES_LAYERS_RULE_ENABLED ?? '').trim());
+  return wf && jl;
 }
 
 /** An OVERRIDE of a concede that names a fact is checked, and counts only with its ground shown (Wall 18545 B). */

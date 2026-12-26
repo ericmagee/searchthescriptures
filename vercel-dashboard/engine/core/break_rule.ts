@@ -7,12 +7,15 @@ import type { CanonicalChecklist, LedgerCollisionEntry, LedgerDefect } from './v
 
 const isOn = (v: unknown): boolean => /^(?:1|true|yes|on)$/i.test(String(v ?? '').trim());
 
-/** Weigh First puts its own rule in the place that Text 1 takes: the two never run together. */
+/** Weigh First and Undecided Presses Final Text put their own rules in Text 1's place: they never run together. */
 export function breakRuleSignedWordsEnabled(env?: Record<string, string | undefined>): boolean {
   const e = env ?? ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {});
   if (!isOn(e.BREAK_RULE_SIGNED_WORDS_ENABLED)) return false;
   if (isOn(e.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED)) {
     throw new Error('BREAK_RULE_SIGNED_WORDS_ENABLED and JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED are both on: only one of them may run.');
+  }
+  if (isOn(e.UNDECIDED_PRESSES_FINAL_ENABLED)) {
+    throw new Error('BREAK_RULE_SIGNED_WORDS_ENABLED and UNDECIDED_PRESSES_FINAL_ENABLED are both on: only one of them may run.');
   }
   return true;
 }

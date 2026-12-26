@@ -11,6 +11,7 @@
  * Rulings 382/383: strictly neutral over transcript and judgment text only; zero corpus text.
  */
 
+import { undecidedPressesFinalEnabled } from './undecided_presses.ts';
 import {
   ANSWER_CHECK_CATCHALL_RE,
   b7Scan,
@@ -2930,6 +2931,39 @@ export const BARRED_L4_PHRASES_TEXT: string =
 
 export const L4_BAR_RESTATEMENT_RES: readonly RegExp[] = BARRED_L4_PHRASE_ENTRIES.map(e => e.pattern);
 
+/**
+ * Split barred `[L4]` list under `UNDECIDED_PRESSES_FINAL_ENABLED` (`WALL-20020 A Point 4 & C`):
+ * - All 10 entries stay on a link-breaking line.
+ * - On a `STANDS` or `UNDERDETERMINED` line, ONLY the kept part of Entry 8 (`none of ... follows /
+ *   does not follow / no single verse states / text nowhere narrates / no witness's own words state`)
+ *   and Entry 9 (`standalone grade-only tails`) stay.
+ */
+export const BARRED_L4_NON_BREAKING_ENTRIES: ReadonlyArray<{ label: string; pattern: RegExp }> = [
+  {
+    label: '"none of ... follows / does not follow / no single verse states / text nowhere narrates / no witness\'s own words state"',
+    pattern: /\b(?:none\s+of\s+[^.;]{1,40}\s+follows?|does\s+not\s+follow|do\s+not\s+follow|no\s+(?:single\s+)?verse\s+states|the\s+text\s+nowhere\s+narrates|no\s+witness'?s?\s+own\s+words\s+state)\b/i,
+  },
+  BARRED_L4_PHRASE_ENTRIES[9],
+];
+
+export const L4_BAR_NON_BREAKING_RES: readonly RegExp[] = BARRED_L4_NON_BREAKING_ENTRIES.map(e => e.pattern);
+
+const BARRED_L4_BREAKING_ONLY_LABELS: readonly string[] = [
+  ...BARRED_L4_PHRASE_ENTRIES.slice(0, 8).map(e => e.label),
+  '"survives the burden / shows no conflict / cannot stand because / withdraws or rests on ... rather than ..."',
+];
+
+export function getEffectiveBarredL4PhrasesText(): string {
+  if (!undecidedPressesFinalEnabled()) return BARRED_L4_PHRASES_TEXT;
+  return (
+    'Barred [L4] restatement phrases (code-checked): on every line, ' +
+    BARRED_L4_NON_BREAKING_ENTRIES.map(e => e.label).join('; ') +
+    '; and on a line that breaks a link, also ' +
+    BARRED_L4_BREAKING_ONLY_LABELS.join('; ') +
+    '.'
+  );
+}
+
 // Wave AE v3 (`WALL-15548` Item 1, Follow the Precepts Ch. 2, 100% topic-neutral):
 // Generic English function + debate-meta stopwords excluded from two-lower-layer content matching.
 // Grammatical descriptors (`feminine`, `passive`, `imperfect`, `aorist`, etc.) are intentionally
@@ -3718,6 +3752,7 @@ export function checkSubstantiveL4Inference(
   exhibitedVerseCount = 2,
   layers?: FourLayerWhy | null,
   maxL4Chars: number = L4_MAX_CHARS,
+  nonBreakingLine = false,
 ): { ok: boolean; reason: string } {
   let s = String(l4Text || '')
     .replace(/[\u2018\u2019\u201b\u2032]/g, "'")
@@ -3740,7 +3775,11 @@ export function checkSubstantiveL4Inference(
     return { ok: false, reason: ruleCountHit.reason };
   }
   let evalS = s;
-  const hasBarRestatement = L4_BAR_RESTATEMENT_RES.some(re => re.test(s));
+  const activeBarRes =
+    nonBreakingLine && undecidedPressesFinalEnabled()
+      ? L4_BAR_NON_BREAKING_RES
+      : L4_BAR_RESTATEMENT_RES;
+  const hasBarRestatement = activeBarRes.some(re => re.test(s));
   if (hasBarRestatement) {
     // Wave AH (`v0.44.0`) + Wave AM Option A (`#3461`): strip ONLY a trailing concluding
     // bar-restatement sentence/clause (plus any trailing witness-answered note), and accept ONLY
@@ -3758,13 +3797,13 @@ export function checkSubstantiveL4Inference(
           end--;
         }
         let peeledBar = 0;
-        while (end > 0 && L4_BAR_RESTATEMENT_RES.some(re => re.test(sents[end - 1]))) {
+        while (end > 0 && activeBarRes.some(re => re.test(sents[end - 1]))) {
           end--;
           peeledBar++;
         }
         if (peeledBar > 0 && end >= 1) {
           const prefix = sents.slice(0, end).join(' ').trim();
-          const prefixHasBar = L4_BAR_RESTATEMENT_RES.some(re => re.test(prefix));
+          const prefixHasBar = activeBarRes.some(re => re.test(prefix));
           const prefixWordCount = prefix.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length;
           if (!prefixHasBar && prefixWordCount >= 1) {
             // Wave AH v2 (`DEF-WAH-2`): strip quoted spans alongside verse refs/book names BEFORE
@@ -3985,6 +4024,7 @@ export function extractLayL4Text(line: string): string {
 function layL4Ok(
   line: string,
   kjvMap?: Map<string, string> | Record<string, string> | null,
+  nonBreakingLine = false,
 ): { ok: boolean; why?: string } {
   const s = String(line || '');
   const l4Text = extractLayL4Text(s);
@@ -3993,7 +4033,7 @@ function layL4Ok(
   const l3Refs = layTags(s, 3);
   const exhibitedCount = new Set([...l1Refs, ...l3Refs]).size;
   const parsed = parseFourLayerWhy(s);
-  const sub = checkSubstantiveL4Inference(l4Text, exhibitedCount, parsed, JUDGE_L4_MAX_CHARS);
+  const sub = checkSubstantiveL4Inference(l4Text, exhibitedCount, parsed, JUDGE_L4_MAX_CHARS, nonBreakingLine);
   if (!sub.ok) return { ok: false, why: sub.reason };
   // Wave AE v3 (`WALL-15548` Item 1) + Wave AF (`WALL-15564` K1): verify `[L4]` actually draws on
   // `>= 2` shown lower layers AND every verse-bound quote in `[L4]` stands verbatim in `kjvMap`.
@@ -4287,7 +4327,7 @@ export function scanPkgLayFourLayerProof(
         // Wave AF (`WALL-15568` B3): when a STANDS collision line states `[L4]` / `DECIDES [L4]`,
         // enforce the same substantive [L4] + N1 + K1 + both-readings check symmetrically.
         if (/[\[(]L4[\])]|--\s*DECIDES\s*\[L4\]/i.test(lc)) {
-          const l4Chk = layL4Ok(lc, kjvMap);
+          const l4Chk = layL4Ok(lc, kjvMap, true);
           if (!l4Chk.ok) {
             out.push({
               kind: 'STANDS-L1',
@@ -4315,7 +4355,7 @@ export function scanPkgLayFourLayerProof(
         continue;
       }
       if (/[\[(]L4[\])]|--\s*DECIDES\s*\[L4\]/i.test(lc)) {
-        const l4Chk = layL4Ok(lc, kjvMap);
+        const l4Chk = layL4Ok(lc, kjvMap, true);
         if (!l4Chk.ok) {
           out.push({
             kind: 'STANDS-L1',
@@ -4332,7 +4372,8 @@ export function scanPkgLayFourLayerProof(
       if (hasRounds) {
         const c = layRun6(l, sC);
         const d = layRun6(l, sD);
-        if (!c || !d) {
+        const undecidedOn = undecidedPressesFinalEnabled();
+        if (undecidedOn ? (!c && !d) : (!c || !d)) {
           out.push({
             kind: 'UND-SIDES',
             trial: true,
@@ -4340,7 +4381,9 @@ export function scanPkgLayFourLayerProof(
             link: lab,
             pair: lab,
             line: l,
-            why: `an UNDERDETERMINED line that does not quote 6 words in a row from each side (${!c && !d ? 'neither side' : !c ? 'not the defender' : 'not the challenger'}) (Commitment 13)`,
+            why: undecidedOn
+              ? 'an UNDERDETERMINED line that does not quote 6 words in a row of the open step or unmet press (Commitment 13)'
+              : `an UNDERDETERMINED line that does not quote 6 words in a row from each side (${!c && !d ? 'neither side' : !c ? 'not the defender' : 'not the challenger'}) (Commitment 13)`,
           });
         }
       }

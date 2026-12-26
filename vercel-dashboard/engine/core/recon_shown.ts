@@ -8,6 +8,7 @@ import { extractMeansHeaderQuote } from './panel_artifacts.ts';
 import type { CanonicalChecklist, LedgerSide } from './verdict_ledger.ts';
 import { TAKES_BACK_VERB } from './entry_reply.ts';
 import { belongsTo, isRuleLine, wordsWithdrawn } from './withdrawn_answer.ts';
+import { applyUndecidedToReconShownWords } from './undecided_presses.ts';
 
 type Rounds = Record<string, string | null | undefined>;
 
@@ -25,6 +26,10 @@ UNFOOTED_L4: quote each lower layer shown in the block, and the link the side gi
 CONCEDED, or a change away from it: quote the side's own words, with the round, that give the link up, or that still hold it.
 A broken link: quote the side's whole answer at the pressed verse, and for each step of it the words of the verse, read together with the verses laid, with its meaning as shown in the rounds, that the step cannot agree with. A step left unmet makes the collision UNDERDETERMINED at most.
 NEVER grade "MISSES" or a collision break by treating the opposing side's contested [L4] reading as bare [L1] text, and apply the identical scrutiny to Defender and Challenger alike.`;
+
+export function getEffectiveReconShownWords(): string {
+  return applyUndecidedToReconShownWords(RECON_SHOWN_WORDS);
+}
 
 /** Word for word from Wall 19150 A; the second sentence stands signed in Commitment 2. */
 export const LIFT_WORDS =
