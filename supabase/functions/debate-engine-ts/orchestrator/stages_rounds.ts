@@ -8580,7 +8580,7 @@ export interface ParsedAssumeFact {
   premise_num: number;
   fact_num: number;
   fact: string;
-  status: 'STATED' | 'NOT STATED' | 'INFERRED ACT';
+  status: 'STATED' | 'NOT STATED' | 'INFERRED' | 'INFERRED ACT';
   reason: string;
   raw_line: string;
 }
@@ -8611,7 +8611,7 @@ export function parseAssumeAndPressReply(
   const lines = String(replyText || '').split(/\r?\n/);
 
   const acRe =
-    /^ASSUME-CHECK:\s*(DEFENDER|CHALLENGER)\s+PREMISE\s+(\d+)\s*(?:--|\u2014|\u2013)\s*FACT\s+(\d+)\s*["\u201c]([\s\S]*?)["\u201d]\s*(?:--|\u2014|\u2013)\s*(STATED|NOT STATED|INFERRED ACT)\s*(?:--|\u2014|\u2013)([\s\S]*)$/i;
+    /^ASSUME-CHECK:\s*(DEFENDER|CHALLENGER)\s+PREMISE\s+(\d+)\s*(?:--|\u2014|\u2013)\s*FACT\s+(\d+)\s*["\u201c]([\s\S]*?)["\u201d]\s*(?:--|\u2014|\u2013)\s*(STATED|NOT STATED|INFERRED(?:\s+ACT)?)\s*(?:--|\u2014|\u2013)([\s\S]*)$/i;
   const pcRe =
     /^PRESS-CHECK:\s*(DEFENDER|CHALLENGER)\s+PREMISE\s+(\d+)\s*(?:--|\u2014|\u2013)\s*((?:(?!(?:--|\u2014|\u2013)).)+?)\s*(?:--|\u2014|\u2013)\s*(FOOTED|NOT FOOTED)\s*(?:--|\u2014|\u2013)([\s\S]*)$/i;
 
@@ -8623,7 +8623,7 @@ export function parseAssumeAndPressReply(
       const premise_num = Number(am[2]);
       const fact_num = Number(am[3]);
       const fact = am[4].trim();
-      const status = am[5].toUpperCase() as 'STATED' | 'NOT STATED' | 'INFERRED ACT';
+      const status = am[5].replace(/\s+/g, ' ').toUpperCase() as ParsedAssumeFact['status'];
       const reason = am[6].trim();
       assumeFacts.push({
         side,

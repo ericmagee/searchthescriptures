@@ -95,6 +95,11 @@ export interface PressItem {
   words: string;
   means: string;
   l2?: string;
+  l3?: string;
+  l4?: string;
+  pressing_round?: 'DR2' | 'CR3';
+  pressing_block?: string;
+  referenced_blocks?: Array<{ label: string; text: string }>;
   line: string;
 }
 
@@ -143,6 +148,87 @@ export function vp4Block(t: unknown, k: number, n?: number | null): string {
   if (u >= 0 && h.index + u < e) e = s.lastIndexOf('\n', h.index + u);
   return s.slice(h.index, e).trim();
 }
+
+const cleanPressingBlock = (raw: string): string => {
+  let out = String(raw || '').trim();
+  const cutStructural = out.search(
+    /\n[ \t]*(?:\*{0,2}[ \t]*PREMISE COUNT\s*:|---[ \t]*(?:\n|$)|#{1,6}\s+(?!\**[ \t]*(?:\d+[.)]|LINK\b)))/i,
+  );
+  const cutCapsHeading = out.search(
+    /\n[ \t]*\*\*(?!PRESSED WITH\b|LINK\b)[A-Z][A-Z' -]{4,}\*\*[ \t]*:?(?=\n|$)/,
+  );
+  const cuts = [cutStructural, cutCapsHeading].filter(c => c >= 0);
+  if (cuts.length > 0) out = out.slice(0, Math.min(...cuts)).trim();
+  return out;
+};
+
+const extractPrefixedLinkBlock = (roundText: unknown, sidePrefix: string, linkNum: number): string => {
+  const s = String(roundText || '');
+  const headingRe =
+    /^[ \t>*#_-]*(?:(?:\d+[.)][ \t]*)?[*_`]*LINK\s+([CD]?\d+)\b|[*_`]*([CD]\d+)(?:\s*(?:[.:]|--|\u2014|\u2013)|\s+(?:and\b|KEYSTONE\b)))[^\n]*/gim;
+  const H = [...s.matchAll(headingRe)];
+  const prefTarget = `${sidePrefix.toUpperCase()}${linkNum}`;
+  const bareTarget = String(linkNum);
+  const tokenOf = (m: RegExpMatchArray): string => (m[1] || m[2] || '').toUpperCase();
+  const h = H.find(x => tokenOf(x) === prefTarget) || H.find(x => tokenOf(x) === bareTarget);
+  if (!h || h.index == null) return '';
+  const nx = H.find(x => x.index != null && x.index > h.index!);
+  let e = nx && nx.index != null ? nx.index : s.length;
+  const u = s.slice(h.index).search(/UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i);
+  if (u >= 0 && h.index + u < e) e = s.lastIndexOf('\n', h.index + u);
+  return s.slice(h.index, e).trim();
+};
+
+const extractReferencedBlocks = (
+  blockText: string,
+  F: RoundSet,
+): Array<{ label: string; text: string }> => {
+  const roundMap: Record<string, unknown> = {
+    CR1: F.cr1,
+    CR2: F.cr2,
+    CR3: F.cr3,
+    DR1: F.gr1,
+    DR2: F.gr2,
+    DR3: F.dr3,
+  };
+  const out: Array<{ label: string; text: string }> = [];
+  const seen = new Set<string>();
+  const addRef = (roundTagRaw: string, linkTokenRaw: string): void => {
+    const roundTag = roundTagRaw.toUpperCase();
+    const linkToken = linkTokenRaw.toUpperCase();
+    const numMatch = linkToken.match(/(\d+)$/);
+    if (!numMatch) return;
+    const linkNum = Number(numMatch[1]);
+    const label = `[${roundTag}] LINK ${linkToken}`;
+    if (seen.has(label)) return;
+    const roundText = roundMap[roundTag];
+    if (!roundText) return;
+    let text = vp4Block(roundText, linkNum);
+    if (!text) {
+      const inferredPrefix = /^[CD]\d+$/.test(linkToken)
+        ? linkToken[0]
+        : roundTag.startsWith('CR')
+          ? 'D'
+          : 'C';
+      text = extractPrefixedLinkBlock(roundText, inferredPrefix, linkNum);
+    }
+    if (!text) return;
+    seen.add(label);
+    out.push({ label, text });
+  };
+
+  for (const m of blockText.matchAll(
+    /\[(CR[1-3]|DR[1-3])\][ \t,:(-]{1,8}(?:(?:at|in|of|from)[ \t]+)?\b(?:LINK\s+([CD]?\d+)|([CD]\d+))\b/gi,
+  )) {
+    addRef(m[1], m[2] || m[3]);
+  }
+  for (const m of blockText.matchAll(
+    /\b(?:LINK\s+([CD]?\d+)|([CD]\d+))\b(?:[ \t]+(?:in|of|from|at))?[ \t,(]{1,4}\[(CR[1-3]|DR[1-3])\](?![ \t,:(-]{0,8}\b(?:LINK\s+)?[CD]?\d+\b)/gi,
+  )) {
+    addRef(m[3], m[1] || m[2]);
+  }
+  return out;
+};
 
 export function vp4Quotes(b: unknown): string[] {
   const out = [...String(b || '').matchAll(/"([^"\n]{2,})"|\u201c([^\u201d\n]{2,})\u201d/g)].map(
@@ -487,11 +573,11 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
           if (i < 0) continue;
           const its = t
             .slice(i)
-            .split(/\n(?=\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:))/i)
+            .split(/\n(?=\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:[CD]?\d+|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:))/i)
             .reduce<{ p: string[]; f: boolean | null }>(
               (a, x, idx, A) => {
                 const H = (y: string): boolean =>
-                  /^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:)/i.test(y) &&
+                  /^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:[CD]?\d+|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:)/i.test(y) &&
                   (a.f === null || a.f === /^\s*#/.test(y));
                 if (a.f === null && H(x)) a.f = /^\s*#/.test(x);
                 if (H(x)) a.p.push(x);
@@ -511,16 +597,23 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
             if (b >= 0) seg = seg.slice(0, b);
             const body = seg.replace(/^PRESSED WITH\s*:\s*/i, '');
             if (/^[\s*_]*none\b/i.test(body)) return;
-            const h = String(x).match(/^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\s*)?\**\s*LINK\s+(\d+)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:/i);
+            const h = String(x).match(/^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\s*)?\**\s*LINK\s+[CD]?(\d+)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:/i);
             const link = h ? +h[1] : side === 'CHALLENGER' ? k + 1 : null;
+            const pressingRound: 'DR2' | 'CR3' = side === 'DEFENDER' ? 'DR2' : 'CR3';
+            const pressingBlock = cleanPressingBlock(x);
+            const referencedBlocks = extractReferencedBlocks(pressingBlock, F);
             for (const l of splitPressedWithBody(body)) {
               if (!l) continue;
               const rm = l.match(/^(?:[-\u2022]\s*)?(?:\[L[1-4]\]\s*)?((?:[1-3]\s)?(?:Song of Solomon|[A-Za-z][A-Za-z ]*?)\s\d+:\d+(?:\s*[-\u2013,]\s*\d+)*)/);
               if (!rm) continue;
               const q = l.slice(rm[0].length).match(/^\s*(?:margin\s*)?:?\s*(?:(?:[\u2014\u2013]|--)\s*)?["\u201c]([\s\S]*?)["\u201d]/);
-              const mm = l.match(/(?:--|\u2014)\s*MEANS\s*:\s*(.*?)(?:\s+(?:--|\u2014)\s+|\s*\|\s*(?:\[L[1-4]\]|PROVEN\b)|$)/i);
-              const l2m = l.match(/(?:(?:--|\u2014|\|)\s*)?\[L2\]\s*(.*?)(?:\s*\|\s*(?:\[L[134]\]|PROVEN\b)|\s+(?:--|\u2014)\s+PROVEN\b|$)/i);
+              const mm = l.match(/(?:--|\u2014)\s*MEANS\s*:\s*(.*?)(?:\s+(?:--|\u2014)\s+|\s*\|\s*(?:\[L[1-4]\]|PROVEN\b)|\s+\[L[1-4]\]|\s+PROVEN\s+IN\b|$)/i);
+              const l2m = l.match(/(?:(?:--|\u2014|\|)\s*)?\[L2\]\s*(.*?)(?:\s*(?:\||--|\u2014)?\s*\[L[134]\]|\s*(?:\||--|\u2014)\s*PROVEN\b|\s+PROVEN\s+IN\b|$)/i);
+              const l3m = l.match(/(?:(?:--|\u2014|\|)\s*)?\[L3\]\s*(.*?)(?:\s*(?:\||--|\u2014)?\s*\[L[124]\]|\s*(?:\||--|\u2014)\s*PROVEN\b|\s+PROVEN\s+IN\b|$)/i);
+              const l4m = l.match(/(?:(?:--|\u2014|\|)\s*)?\[L4\]\s*(.*?)(?:\s*(?:\||--|\u2014)?\s*\[L[123]\]|\s*(?:\||--|\u2014)\s*PROVEN\b|\s+PROVEN\s+IN\b|$)/i);
               const l2Text = l2m ? l2m[1].replace(/\s+/g, ' ').trim() : '';
+              const l3Text = l3m ? l3m[1].replace(/\s+/g, ' ').trim() : '';
+              const l4Text = l4m ? l4m[1].replace(/\s+/g, ' ').trim() : '';
               presses.push({
                 side,
                 n: k + 1,
@@ -529,7 +622,12 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
                 words: q ? q[1].replace(/\s+/g, ' ').trim() : '',
                 means: mm ? mm[1].trim() : '',
                 ...(l2Text ? { l2: l2Text } : {}),
-                line: l.slice(0, 1200),
+                ...(l3Text ? { l3: l3Text } : {}),
+                ...(l4Text ? { l4: l4Text } : {}),
+                pressing_round: pressingRound,
+                pressing_block: pressingBlock,
+                ...(referencedBlocks.length ? { referenced_blocks: referencedBlocks } : {}),
+                line: l.trim(),
               });
             }
           });
@@ -603,7 +701,13 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
       const wantedRefs = new Set<string>();
       for (const p of presses) {
         addCodes(p.l2);
+        addCodes(p.l3);
+        addCodes(p.l4);
         addCodes(p.line);
+        addCodes(p.pressing_block);
+        for (const rb of p.referenced_blocks || []) {
+          addCodes(rb.text);
+        }
         const normRef = p.ref.toLowerCase().replace(/\s+/g, ' ').trim();
         if (normRef) {
           wantedRefs.add(normRef);
@@ -707,6 +811,34 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
         ' ([L4]: never restating the evidentiary bar.)\nPRESS-CHECK reply, one line per press:\n' +
         'PRESS-CHECK: <DEFENDER|CHALLENGER> PREMISE <n> -- <reference> -- FOOTED -- [L1] <Book Ch:V> "<verse words>" | [L2] <word (Strong\'s) when at issue> | [L3] <Book Ch:V, at most 6 verses MAX> "<verse words>" | [L4] <inference; L4 field length MAX is 130 char.>\n' +
         'PRESS-CHECK: <DEFENDER|CHALLENGER> PREMISE <n> -- <reference> -- NOT FOOTED -- FACT "<the fact no quoted verse states>" -- [L1] <Book Ch:V> "<verse words>" | [L2] <word (Strong\'s) when at issue> | [L3] <Book Ch:V, at most 6 verses MAX> "<verse words>" | [L4] <inference; L4 field length MAX is 130 char.>\n\nReply with the ASSUME-CHECK lines first, then the PRESS-CHECK lines, and nothing else.';
+      const formatPressingBlocks = (): string => {
+        const seenBlock = new Set<string>();
+        const seenRef = new Set<string>();
+        const parts: string[] = [];
+        for (const p of presses) {
+          const bk = `${p.side}:${p.n}`;
+          if (!seenBlock.has(bk) && p.pressing_block) {
+            seenBlock.add(bk);
+            parts.push(
+              'THE PRESSING BLOCK, ' +
+                p.side +
+                ' PREMISE ' +
+                p.n +
+                (p.link != null ? ' (LINK ' + p.link + ')' : '') +
+                ' [' +
+                (p.pressing_round || (p.side === 'DEFENDER' ? 'DR2' : 'CR3')) +
+                ']:\n' +
+                p.pressing_block,
+            );
+          }
+          for (const rb of p.referenced_blocks || []) {
+            if (seenRef.has(rb.label)) continue;
+            seenRef.add(rb.label);
+            parts.push('REFERENCED BLOCK, ' + rb.label + ':\n' + rb.text);
+          }
+        }
+        return parts.length ? '\n\n' + parts.join('\n\n') : '';
+      };
       user =
         applyEnforcerL2LineIfEnabled(PFT) +
         '\n\n' +
@@ -726,10 +858,15 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
               p.ref +
               (p.words ? ' "' + p.words + '"' : '') +
               (p.means
-                ? ' -- MEANS: ' + p.means + (p.l2 ? ' -- [L2] ' + p.l2 : '')
+                ? ' -- MEANS: ' +
+                  p.means +
+                  (p.l2 ? ' -- [L2] ' + p.l2 : '') +
+                  (p.l3 ? ' -- [L3] ' + p.l3 : '') +
+                  (p.l4 ? ' -- [L4] ' + p.l4 : '')
                 : ' -- AS LISTED: ' + p.line),
           )
           .join('\n') +
+        formatPressingBlocks() +
         (['DEFENDER', 'CHALLENGER'] as const)
           .map(
             s =>
