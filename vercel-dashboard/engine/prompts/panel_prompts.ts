@@ -1862,15 +1862,28 @@ export function buildApprovedGroundPrompt(grounds: ApprovedGround[], n5Active = 
   ]);
   return [
     JUDGES_NOTICE, '', buildJudgesInspectionBlock(n5Active), '', JUDGE_ENFORCER_OPERATOR_MANTRA, '', JUDGE_FOUR_LAYER_CORE, '',
-    `AN APPROVED GROUND. On your sheet the concede of LINK ${links.join(' and LINK ')} stands. The ground below was given in this debate against that concede, and the Dashboard admin and the Enforcer both approved it. It is set out whole, with its layers.`,
+    `AN APPROVED GROUND. On your sheet the concede of LINK ${links.join(' and LINK ')} stands. The ground below was given in this debate against that concede, and the Dashboard admin and the Enforcer both approved it. It is set out whole, with its layers. The approval lets the ground be entered; it does not decide your answer.`,
     '',
     ...blocks,
-    `Give your answer to the concede once more, AGREE or OVERRIDE, by this rule: ${overrideRuleNow(OVERRIDE_LINES_RULE)}`,
+    `Give your answer to the concede once more, AGREE or OVERRIDE, by this rule: ${withoutReturn(overrideRuleNow(OVERRIDE_LINES_RULE))}`,
     GRADE_FOLLOWS_ANSWER,
-    'An OVERRIDE on this same ground gives its item again, with `line`, `fact`, `ground` and `shown` copied, and with your own statement and layers; it needs no new approval. A new ground needs both approvals, and no answer to this message is sent back. Your answer here may differ from THE ACKNOWLEDGMENT, and it does not change it.',
+    'An OVERRIDE on this same ground gives its item again, with `line`, `fact`, `ground` and `shown` copied, and with your own statement and layers; it needs no new approval. A new ground needs both approvals. An answer without its layers goes back once. A ground that is not approved is not asked again here. Your answer here may differ from THE ACKNOWLEDGMENT, and it does not change it.',
     closingSentences('judge'),
     ...(decisionStatementsEnabled() ? [`${RESULT_STATEMENT_AGAIN} ${RESULT_STATEMENT_RULE}`] : []),
-    `Return one strict JSON object that holds only these items, each in the form required before, with its \`layers\`: \`{"concede_answers":[{"id":"${links[0]}","answer":"AGREE|OVERRIDE",${overrideFields()}"lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}${decisionStatementsEnabled() ? ',"statement":"..."' : ''}}],"links":[...]${resultStatementTail()}}\`. With AGREE, \`links\` is empty. Your other grades stay as given. Do not repeat them or change them.`,
+    `Return one strict JSON object that holds only these items, each in the form required before, with its \`layers\`: \`{"concede_answers":[{"id":"${links[0]}","answer":"AGREE|OVERRIDE",${overrideFields()}"lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}${decisionStatementsEnabled() ? ',"statement":"..."' : ''}}],"links":[...]${resultStatementTail()}}\`. With AGREE, the list of link grades is empty; your answer still has its \`layers\`, each with its link. Your other grades stay as given. Do not repeat them or change them.`,
+  ].join('\n');
+}
+
+/** A ground that is not approved does not go back on the page of the approved ground, so the live sentence that says it does is left out there (W1, Wall 19504 C). */
+const withoutReturn = (rule: string): string =>
+  rule.replaceAll(' One that is not shown is sent back once.', '').replaceAll('An OVERRIDE whose ground is not shown is sent back once. ', '');
+
+/** The one return of an answer to that page that came without its layers (W4, Wall 19505 B 6). The rule is the live one; the lines around it are the builder's. */
+export function buildApprovedGroundLayersPrompt(lacks: string[], n5Active = false): string {
+  return [
+    JUDGES_NOTICE, '', buildJudgesInspectionBlock(n5Active), '', getEffectiveJudgesLayersRule240(true), '',
+    'Your answer lacks what is named here:', ...lacks, '',
+    'Give the whole answer once more for each LINK named above, by the rule and in the form of the message before this one. What is not whole after this reply is not entered, and what your sheet held before stands.',
   ].join('\n');
 }
 

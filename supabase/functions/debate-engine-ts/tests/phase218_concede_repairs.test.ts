@@ -8,7 +8,7 @@ import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import { runWaveBjReconPhaseForOutcomes, stagePanelOverrideCheck } from '../orchestrator/stages_panel.ts';
 import { buildPhase2B3RuleText, formatPhase2ConcedeDefectLine } from '../prompts/panel_prompts.ts';
 
-for (const n of ['OVERRIDE_KEYSTONE_FACT_ENABLED', 'OVERRIDE_TWO_APPROVERS_ENABLED', 'JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED', 'LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED', 'READERS_ENFORCERS_LAYERS_RULE_ENABLED', 'JUDGES_LAYERS_RULE_ENABLED', 'DECISION_STATEMENTS_ENABLED', 'CIRCULAR_STEP_DRAFT5_ENABLED', 'RECON_ANSWERS_SHOWN_ENABLED']) process.env[n] = 'true';
+for (const n of ['OVERRIDE_KEYSTONE_FACT_ENABLED', 'OVERRIDE_TWO_APPROVERS_ENABLED', 'FOUR_LAYERS_REQUIRED_ENABLED', 'JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED', 'LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED', 'READERS_ENFORCERS_LAYERS_RULE_ENABLED', 'JUDGES_LAYERS_RULE_ENABLED', 'DECISION_STATEMENTS_ENABLED', 'CIRCULAR_STEP_DRAFT5_ENABLED', 'RECON_ANSWERS_SHOWN_ENABLED']) process.env[n] = 'true';
 const on = (yes = true): void => { if (yes) process.env.CONCEDE_REPAIRS_ENABLED = 'true'; else delete process.env.CONCEDE_REPAIRS_ENABLED; };
 
 const ACTS = 'Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;';
@@ -43,12 +43,12 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
     cp.stage_cursor = 'SENDBACK_REREAD_GATE';
     return { cp, over };
   };
-  const go = async (cp: any, reply: unknown, say: (r: any) => string = () => vote('SHOWN')) => {
+  const go = async (cp: any, first: unknown, say: (r: any) => string = () => vote('SHOWN'), next_reply?: () => unknown) => {
     const asked: any[] = [];
     const next: any = await stagePanelOverrideCheck({ ...cp, stage_cursor: 'PANEL_OVERRIDE_CHECK', override_check_resume: cp.stage_cursor }, {
       llm: { async call(r: any) {
         asked.push(r);
-        if (r.stage === 'PANEL_APPROVED_GROUND') { if (reply instanceof Error) throw reply; return { text: typeof reply === 'string' ? reply : JSON.stringify(reply), finish_reason: 'stop' }; }
+        if (/^PANEL_APPROVED_GROUND(_LAYERS)?$/.test(r.stage)) { const reply = next_reply ? next_reply() : first; if (reply instanceof Error) throw reply; return { text: typeof reply === 'string' ? reply : JSON.stringify(reply), finish_reason: 'stop' }; }
         return { text: /POSTURE/.test(r.stage) ? POSTURE : say(r), finish_reason: 'stop' };
       } },
       db: { readVersesByRefs: async () => [{ book: 'Acts', chapter: 2, verse: 30, text: ACTS }, { book: 'Romans', chapter: 1, verse: 3, text: ROMANS }], readOriginalWords: async () => [], readLexiconWords: async () => [] },
@@ -67,8 +67,8 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
     const { asked, next, ca, link, j } = await go(cp, lift());
     assert.deepEqual(asked.map(r => r.stage), ['PANEL_APPROVED_GROUND'], 'the same ground is not put to the approvers again');
     const page = asked[0].messages.at(-1).content;
-    for (const s of [GROUND, LINE, SHOWN[0].words, LAYERS.l4, AGREE_AFTER_A_REFUSAL, 'Your vote stays your own.', 'On AGREE the link is graded CONCEDED.']) assert.ok(page.includes(s), s);
-    assert.doesNotMatch(page, /Sol 6|sol62|Terra|judge:/);
+    for (const s of [GROUND, LINE, SHOWN[0].words, LAYERS.l4, AGREE_AFTER_A_REFUSAL, 'Your vote stays your own.', 'On AGREE the link is graded CONCEDED.', 'The approval lets the ground be entered; it does not decide your answer.', 'An answer without its layers goes back once. A ground that is not approved is not asked again here.', 'With AGREE, the list of link grades is empty; your answer still has its `layers`, each with its link.']) assert.ok(page.includes(s), s);
+    assert.doesNotMatch(page, /Sol 6|sol62|Terra|judge:|not shown is sent back once/);
     assert.deepEqual([ca.answer, ca.override_ground_status, ca.counts[0].outcome, ca.counts[0].layers.l4, link.status], ['OVERRIDE', 'GROUND SHOWN', 'APPROVED', OWN.l4, 'STANDS']);
     assert.equal(j.verdict_ledger.result_statement, RESULT);
     assert.equal(j.derived_outcome[side === 'DEFENDER' ? 'conceded_links' : 'challenger_conceded_links'], 0);
@@ -99,6 +99,42 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
       const { ca, link, next } = await go(make().cp, reply);
       assert.deepEqual([ca.answer, link.status, approvedGroundWaits(next)], ['AGREE', 'CONCEDED', false], JSON.stringify(reply)?.slice(0, 160));
     }
+  });
+
+  test(`CR-13 ${side}: an answer without its layers goes back once; what is whole after it is entered, and nothing else`, async () => {
+    on();
+    const agree = (layers: unknown) => ({ concede_answers: [{ id, answer: 'AGREE', lines: ['x'], layers, statement: SAID }], links: [] });
+    const twice = (one: unknown, two: unknown) => {
+      let n = 0;
+      return go(make().cp, one, () => vote('SHOWN'), () => (n++ === 0 ? one : two));
+    };
+    const stages = (r: any) => r.asked.map((x: any) => x.stage);
+    const bare = [undefined, null, '', 'null', 'none', 'n/a', '-', '\u2013', {}, { ...OWN, links: undefined }, { ...OWN, l1: '-' }, { ...OWN, l4: 'x'.repeat(241) }];
+    for (const layers of bare) {
+      const r = await twice(agree(layers), agree(OWN));
+      assert.deepEqual([stages(r), r.ca.answer, r.ca.layers.l4, r.link.status], [['PANEL_APPROVED_GROUND', 'PANEL_APPROVED_GROUND_LAYERS'], 'AGREE', OWN.l4, 'CONCEDED'], JSON.stringify(layers));
+      assert.match(r.asked[1].messages.at(-1).content, new RegExp(`LINK ${id}: the answer AGREE is missing required`));
+      const still = await twice(agree(layers), agree(layers));
+      assert.deepEqual([still.asked.length, still.ca.layers.l4, still.link.status, approvedGroundWaits(still.next)], [2, LAYERS.l4, 'CONCEDED', false]);
+    }
+    // The item of a line, or the grade of the link, without its layers.
+    for (const layers of [null, {}, 'n/a', { ...OWN, links: null }]) {
+      const line = await twice(lift({ layers }), lift());
+      assert.match(line.asked[1].messages.at(-1).content, /the item of line 1 is missing/);
+      assert.deepEqual([line.asked.length, line.ca.answer, line.link.status], [2, 'OVERRIDE', 'STANDS']);
+      const grade = await twice(lift({}, { layers }), { ...lift(), concede_answers: [] });
+      assert.match(grade.asked[1].messages.at(-1).content, /the grade of the link is missing/);
+      assert.deepEqual([grade.asked.length, grade.ca.answer, grade.link.status], [2, 'OVERRIDE', 'STANDS'], 'the grade alone is given again, the answer stands as given');
+    }
+    // The second reply is lost: what was whole in the first is entered.
+    const lost = await twice(agree(null), new Error('lost'));
+    assert.deepEqual([lost.asked.length, lost.ca.layers.l4, lost.link.status], [2, LAYERS.l4, 'CONCEDED']);
+    // The judge turns in the second reply: that is its answer.
+    const turned = await twice(lift({ layers: null }), agree(OWN));
+    assert.deepEqual([turned.ca.answer, turned.link.status], ['AGREE', 'CONCEDED']);
+    // Whole at once: no return, also where the ground is not approved.
+    assert.equal((await go(make().cp, agree(OWN))).asked.length, 1);
+    assert.equal(stages(await go(make().cp, lift({ ground: 'none of the rule' }), () => vote('NOT SHOWN'))).filter((s: string) => /LAYERS/.test(s)).length, 0);
   });
 
   test(`CR-5 ${side}: who is not asked: one whose own OVERRIDE stands, no approval, one with a send-back owed, before the Central Enforcer, the switch off`, () => {
@@ -156,7 +192,7 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
     on();
     const [d] = check(['NO']);
     assert.equal(d.code, 'AGREE_WITH_ACK_NO');
-    assert.match(formatPhase2ConcedeDefectLine(d), /answers NO on line 8, .*OVERRIDE with the ground and its layers, or AGREE with the reason the entry is right\./);
+    assert.match(formatPhase2ConcedeDefectLine(d), /answers NO on line 8, .*OVERRIDE with the ground and its layers, or AGREE with the reason the entry is right, each with its layers\./);
     assert.deepEqual(check(['YES']), []);
     assert.deepEqual(check(['NO'], false), [], 'the second reply is a full answer');
     assert.deepEqual(check(['NO', 'YES'], true, [8, 9]), [], 'a line that has YES still concedes the keystone');

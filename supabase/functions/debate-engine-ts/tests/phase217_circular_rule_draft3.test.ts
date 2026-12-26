@@ -205,7 +205,7 @@ test('CD-8 a line entered for its reason is cleared by its reason, on the page o
       for (const t of [shared, reader]) {
         assert.equal(count(t, '; for a circular line, instead, it quotes, from its own rounds before the entry, the reason that it gave for the step, and that reason is a row laid;'), 1);
         assert.equal(count(t, '; for a circular line, instead, it now gives a row as the reason for the step in place of its answer.'), 1);
-        assert.equal(count(t, 'and for a marked inference the layers quoted, two or more together, lead to it'), link === 'true' ? 2 : 0);
+        assert.equal(count(t, 'and for a marked inference it quotes at least two of the lower layers, shown, with the link from each to the inference'), link === 'true' ? 2 : 0);
       }
       assert.match(reader, /`carries`, where [^:]+, or is to a circular line: how each of the two layers carries the line; for a circular line, which row laid the reason quoted is; or NOT CARRIED\./);
       assert.match(shared, /\n\(1\) is circular: the reason for its step is that side's answer to the topic, and not a row;\n/);

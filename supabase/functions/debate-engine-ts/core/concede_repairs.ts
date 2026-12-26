@@ -40,7 +40,7 @@ export function agreeBesideAnotherGrade(
 
 /** NO in THE ACKNOWLEDGMENT with AGREE (19363 A 3): the two choices are W3's, Wall 19359 C. */
 export const agreeWithNoLine = (id: string, nums: number[]): string =>
-  `LINK ${id}: THE ACKNOWLEDGMENT answers NO on line${nums.length > 1 ? 's' : ''} ${nums.join(', ')}, and your answer to the concede is AGREE. Give your answer once more: OVERRIDE with the ground and its layers, or AGREE with the reason the entry is right.`;
+  `LINK ${id}: THE ACKNOWLEDGMENT answers NO on line${nums.length > 1 ? 's' : ''} ${nums.join(', ')}, and your answer to the concede is AGREE. Give your answer once more: OVERRIDE with the ground and its layers, or AGREE with the reason the entry is right, each with its layers.`;
 
 /** The form of a ground, for the comparison of two of them: the same line, fact, ground and rows, in the same words. */
 export interface GroundLike {

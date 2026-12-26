@@ -91,7 +91,7 @@ const SET_ASIDE = /for a circular line( or a marked inference)?,? (?:the layers 
 const toBoth = (text: string, reason: string): string => {
   const m = text.match(SET_ASIDE);
   if (!m) throw new Error('CIRCULAR RULE DRAFT 3: the words on a circular line were not found');
-  const marked = m[1] ? 'and for a marked inference the layers quoted, two or more together, lead to it; ' : '';
+  const marked = m[1] ? 'and for a marked inference it quotes at least two of the lower layers, shown, with the link from each to the inference; ' : '';
   return put(text, `${/ and $/.test(text.slice(0, m.index)) ? 'and ' : ''}${m[0]}`, `${marked}${reason}`).replace(', for a circular line, instead,', '; for a circular line, instead,');
 };
 const ANSWERED_BY_REASON = 'for a circular line, instead, it quotes, from its own rounds before the entry, the reason that it gave for the step, and that reason is a row laid';
@@ -140,7 +140,7 @@ export function openEntriesDraft3(text: string): string {
   if (!circularDraft3Enabled()) return text;
   const m = text.match(/ \(for a circular line( or a marked inference)?, layers that carry it with your own answer to the topic set aside\), quote them from your round:/);
   if (!m) throw new Error('CIRCULAR RULE DRAFT 3: the head of the open entries has another form');
-  const marked = m[1] ? ' (for a marked inference, layers that, two or more together, lead to it)' : '';
+  const marked = m[1] ? ' (for a marked inference, at least two of the lower layers, shown, with the link from each to the inference)' : '';
   return put(
     put(text, m[0], `${marked}, quote them from your round; for a circular line, instead, quote from your round the reason that you gave for the step, where that reason is a row laid:`),
     'or show now the lower layers it lacked, by the same test:',

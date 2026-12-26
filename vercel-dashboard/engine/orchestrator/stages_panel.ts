@@ -331,6 +331,7 @@ import {
   VERBATIM_LINKS_RULE_LINE,
   buildVerdictLedgerRetryUserPrompt,
   buildApprovedGroundPrompt,
+  buildApprovedGroundLayersPrompt,
   buildResultStatementAgainPrompt,
   injectEnforcerFourLayerCoreIntoMessages,
   injectEnforcerPostureTurns,
@@ -4884,28 +4885,74 @@ async function showApprovedGrounds(cp: DebateCheckpoint, transports: Orchestrato
         });
       };
       const convKey = `${cp.run_token}:${j.second_judging_used ? 'judge2' : 'judge'}:${j.seat}`;
-      const t0 = Date.now();
+      const ask = async (at: string, thread: JudgeSeatOutcome['conversation_messages']): Promise<string> => {
+        const t0 = Date.now();
+        try {
+          const res = await transports.llm.call({
+            stage: at, seat: j.seat, fam: j.fam, model: j.api_model, max_tokens: seatMaxTokens(findSeatConfig(cp, j.seat) || null),
+            timeout_ms: 420_000, stepDeadlineMs, cache_key: convKey, conv_id: convKey, messages: thread as LlmCallRequest['messages'],
+          });
+          costs.push(toCallCostEntry(at, j.seat, j.api_model, res));
+          return res.text;
+        } catch (err) {
+          costs.push(toFailedCallCostEntry(at, j.seat, j.api_model, Date.now() - t0, err instanceof Error ? err.message : String(err)));
+          throw err;
+        }
+      };
       let text: string;
       try {
-        const res = await transports.llm.call({
-          stage, seat: j.seat, fam: j.fam, model: j.api_model, max_tokens: seatMaxTokens(findSeatConfig(cp, j.seat) || null),
-          timeout_ms: 420_000, stepDeadlineMs, cache_key: convKey, conv_id: convKey, messages: messages as LlmCallRequest['messages'],
-        });
-        costs.push(toCallCostEntry(stage, j.seat, j.api_model, res));
-        text = res.text;
+        text = await ask(stage, messages);
       } catch (err) {
-        const why = err instanceof Error ? err.message : String(err);
-        costs.push(toFailedCallCostEntry(stage, j.seat, j.api_model, Date.now() - t0, why));
-        log('ERROR', `No answer came, the first answer stands: ${why}`);
+        log('ERROR', `No answer came, the first answer stands: ${err instanceof Error ? err.message : String(err)}`);
         return seen;
       }
       const before = j.verdict_ledger!;
-      const obj = extractDashboardJsonObject(text);
-      const thread = [...messages, { role: 'assistant', content: text }];
-      const given = (parseConcedeAnswersArray(obj?.concede_answers) || []).filter(ca => links.includes(idUp(ca.id)));
-      const whole = given.filter(ca => concedeAnswerIsWhole(ca) && String(ca.layers?.l4 || '').trim().length <= JUDGE_L4_MAX_CHARS);
+      let obj = extractDashboardJsonObject(text);
+      let thread = [...messages, { role: 'assistant', content: text }];
+      const l4Fits = (l: { l4?: string } | null | undefined): boolean => String(l?.l4 || '').trim().length <= JUDGE_L4_MAX_CHARS;
+      const answersIn = (o: Record<string, unknown> | null): JudgeConcedeAnswer[] =>
+        (parseConcedeAnswersArray(o?.concede_answers) || []).filter(ca => links.includes(idUp(ca.id)));
+      const wholeIn = (o: Record<string, unknown> | null): JudgeConcedeAnswer[] => answersIn(o).filter(ca => concedeAnswerIsWhole(ca) && l4Fits(ca.layers));
+      const gradeIn = (o: Record<string, unknown> | null, id: string): Record<string, unknown> | undefined =>
+        (Array.isArray(o?.links) ? (o!.links as Array<Record<string, unknown> | null>) : []).find(l => idUp(l?.id) === id) || undefined;
+      const lacksOf = (o: Record<string, unknown> | null, id: string): string[] => {
+        const ca = answersIn(o).find(x => idUp(x.id) === id);
+        if (!ca) return [`LINK ${id}: no answer, AGREE or OVERRIDE, was read.`];
+        const grade = gradeIn(o, id);
+        return [
+          ...(wholeIn(o).some(x => idUp(x.id) === id) ? [] : [`LINK ${id}: the answer ${ca.answer} is missing required \`layers\`, \`links\` or \`statement\`.`]),
+          ...(ca.answer !== 'OVERRIDE' ? [] : [
+            ...(ca.counts || []).filter(it => !hasValidDecisionLayers(it.layers, true) || !l4Fits(it.layers)).map(it => `LINK ${id}: the item of line ${it.num} is missing required \`layers\` or \`links\`.`),
+            ...(grade && hasValidDecisionLayers(parseLayersRecord(grade.layers), true) ? [] : [`LINK ${id}: the grade of the link is missing, or is missing required \`layers\` or \`links\`.`]),
+          ]),
+        ];
+      };
+      const lacking = links.filter(id => lacksOf(obj, id).length > 0);
+      if (lacking.length > 0) {
+        const back = buildApprovedGroundLayersPrompt(lacking.flatMap(id => lacksOf(obj, id)), dashN5Active(cp));
+        const asked = [...thread, { role: 'user', content: back }];
+        try {
+          const again = await ask(`${stage}_LAYERS`, asked);
+          const obj2 = extractDashboardJsonObject(again);
+          // Each part of the second reply that is whole takes its place; what it lacks stays as the first reply gave it.
+          const newer = wholeIn(obj2).filter(ca => lacking.includes(idUp(ca.id)));
+          const has = (id: string): boolean => newer.some(ca => idUp(ca.id) === id);
+          const regraded = lacking.flatMap(id => [gradeIn(obj2, id)]).filter((l): l is Record<string, unknown> => l !== undefined).filter(l => hasValidDecisionLayers(parseLayersRecord(l.layers), true));
+          obj = {
+            ...(obj || {}),
+            concede_answers: [...answersIn(obj).filter(ca => !has(idUp(ca.id))), ...newer],
+            links: [...links.flatMap(id => (regraded.some(l => idUp(l.id) === id) ? [] : gradeIn(obj, id) || [])), ...regraded],
+            result_statement: resultStatementOf(obj2) || resultStatementOf(obj),
+          };
+          thread = [...asked, { role: 'assistant', content: again }];
+          text = `${text}\n\n${again}`;
+        } catch {
+          // Its cost row says that no answer came. What the first reply gave whole is entered.
+        }
+      }
+      const whole = wholeIn(obj);
       if (whole.length === 0) {
-        log('NO_ANSWER', given.length > 0 ? 'The answer lacks its layers or its statement; the first answer stands.' : 'The reply gives no answer for the link; the first answer stands.', text);
+        log('NO_ANSWER', 'The answer lacks its layers or its statement, or none came; the first answer stands.', text);
         return { ...seen, conversation_messages: thread };
       }
       const first = before.concede_answers || [];
@@ -4917,7 +4964,7 @@ async function showApprovedGrounds(cp: DebateCheckpoint, transports: Orchestrato
       // With an OVERRIDE that lifts the concede the judge grades the link; without a whole grade the first answer stands.
       const entered = withFacts(dash?.phase2_entered_conceded || [], dash);
       const lifted = [...byId.keys()].filter(id => !concedesThatStand(entered, checked.answers).has(id));
-      const asGiven = Array.isArray(obj?.links) ? obj.links.filter(l => lifted.includes(idUp((l as Record<string, unknown> | null)?.id))) : [];
+      const asGiven = Array.isArray(obj?.links) ? (obj!.links as unknown[]).filter(l => lifted.includes(idUp((l as Record<string, unknown> | null)?.id))) : [];
       const graded = asGiven.length > 0
         ? parseJudgeLedgerJson(JSON.stringify({ links: asGiven, answer_checks: [], collisions: [] }), checklist, { noDefaultGradeOnInvalid: true })
         : null;
