@@ -87,6 +87,25 @@ for (const [side, p, q, link] of [['DEFENDER', 'CR', 'DR', 'D1'], ['CHALLENGER',
   }));
 }
 
+for (const [side, link] of [['DEFENDER', 'D1'], ['CHALLENGER', 'C1']] as const)
+  test(`RR-7 ${side}: an item of the enforcer whose grade turns in the return keeps nothing of the first argument`, () => on(async () => {
+    const p = side === 'DEFENDER' ? 'CR' : 'DR';
+    const rounds: any = { CR1: 'x', DR1: 'x', CR2: 'x', DR2: 'x', CR3: 'x', DR3: 'x', CR4: 'x', DR4: 'x', [`${p}3`]: '## LINK 1 (premise 1): SUPPORTED\n\n[L1] Romans 1:3: "made of the seed of David"\n[L4] The seed is his.' };
+    const cl: any = { defender_links: [{ id: 'D1', side: 'DEFENDER', num: 1, claim: 'a' }], challenger_links: [{ id: 'C1', side: 'CHALLENGER', num: 1, claim: 'b' }], pressed_verses: [], collisions: [] };
+    const cp: any = { run_token: 't', rounds, canonical_checklist: cl, central_enforcer_ref: { items: [{ id: link, kind: 'link', side, grade: 'UNFOOTED_L4', layers: LAYERS, reason: 'It has no layer.' }] }, request: {}, seats: { judges: [], enforcer: null, reserve: null, alternates: [] }, call_costs: [], enforcer_log: [] };
+    const me: any = { seat: 'sol', role: 'panel', fam: 'openai', api_model: 'm', removed: false, conversation_messages: [], verdict_ledger: { links: [{ id: link, side, status: 'STANDS', layers: LAYERS, reason: 'x' }], answer_checks: [], collisions: [] } };
+    const first = { item_id: link, action: 'ACCEPT', new_grade: 'UNFOOTED_L4', layers: LAYERS, reason: 'It has no footing.', statement: 'It has no footing.', shown: [] };
+    const ask = async (second: object) => {
+      let n = 0;
+      const t: any = { llm: { async call() { return { text: JSON.stringify({ replies: [n++ ? { item_id: link, ...second } : first] }), usage: {}, elapsed_ms: 1, finish_reason: 'stop' }; } } };
+      return ((await runWaveBjReconPhaseForOutcomes(cp, [me], t, Date.now() + 600_000)) as any).repliesBySeat.sol[0];
+    };
+    const turned = await ask({ action: 'HOLD', shown: LOWER });
+    assert.deepEqual([turned.action, turned.reason, turned.layers?.l1], ['HOLD', undefined, undefined]);
+    const kept = await ask({ shown: LOWER });
+    assert.deepEqual([kept.action, kept.reason, kept.layers.l1], ['ACCEPT', 'It has no footing.', LAYERS.l1]);
+  }));
+
 test('RR-4: a statement speaks of both sides by name or by link; an older one keeps its mark on the sheet', () => on(() => {
   for (const yes of [FULL, 'D5 stands; CK conceded.', 'Defender holds, Challenger falls.']) assert.equal(namesBothSides(yes), true, yes);
   for (const no of ['C2 remains STANDS and V7 remains MEETS. The [DR3] paragraph is quoted.', 'D3 stands.', '', undefined]) assert.equal(namesBothSides(no), false, String(no));

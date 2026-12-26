@@ -156,6 +156,7 @@ const askMarked = async (answers: object[]) => {
   const out = applyReconsiderationAndOversight(o.verdict_ledger, 'sol', { items: [] }, res.repliesBySeat.sol, [], undefined, { rounds: cp.rounds, checklist: cp.canonical_checklist } as any, { oversightFindingsToJudgeOnly: true });
   return {
     sent,
+    replies: res.repliesBySeat.sol,
     grades: [out.ledger.collisions[0].grade, out.ledger.answer_checks[0].grade],
     log: Object.fromEntries(res.logs.filter(l => l.rule === 'E-WITHDRAWN-ANSWER').map(l => [l.item, l.cure_status])),
   };
@@ -202,4 +203,44 @@ test('UNANSWERED is offered only where the sheet check would enter it: no answer
   };
   assert.match(await form('Romans 1:3'), /\{"item_id":"V1","new_grade":"MEETS\|MISSES","quoted_answer"/);
   assert.match(await form('Acts 2:30'), /\{"item_id":"V1","new_grade":"MEETS\|MISSES\|UNANSWERED","quoted_answer"/);
+});
+
+test('a return that gives only what was missing keeps the rest of the first reply, for the collision and for the mark (Wall 19340 C)', async () => {
+  await on(async () => {
+    // The mark lacks its layers; the return brings them alone. The break is named by its reason alone and keeps its grade and layers.
+    const r = await askMarked([{ replies: [BREAK, { ...MARK, layers: { l4: 'x' } }] }, { replies: [{ item_id: 'P1', reason: 'It names no carrier.' }, { item_id: 'V1', layers: LAYERS }] }]);
+    assert.match(r.sent[1], /ITEM V1 \[MISSING_FOUR_PARTS\]/);
+    assert.match(r.sent[1], /ITEM P1 /);
+    assert.deepEqual(r.grades, ['DEFENDER_LINK_BROKEN', 'MISSES']);
+    assert.deepEqual(r.log, { P1: 'NEW_GRADE', V1: 'NEW_GRADE' });
+    // A grade given in the return takes the place of the first.
+    const other = await askMarked([{ replies: [BREAK, { ...MARK, layers: { l4: 'x' } }] }, { replies: [{ item_id: 'V1', new_grade: 'MEETS', layers: LAYERS }, { item_id: 'P1', new_grade: 'STANDS', statement: SAID, layers: LAYERS }] }]);
+    assert.deepEqual(other.grades, ['STANDS', 'MEETS']);
+  });
+});
+
+test('a return that changes the grade carries nothing of the first argument over, for the collision and for the mark (Wall 19391 A)', async () => {
+  const was = process.env.DECISION_STATEMENTS_ENABLED;
+  try {
+    for (const value of ['true', 'false']) {
+      process.env.DECISION_STATEMENTS_ENABLED = value;
+      await on(async () => {
+        const first = { replies: [{ ...BREAK, statement: 'The words are broken off from the loins.', layers: { l4: 'x' } }, { ...MARK, layers: { l4: 'x' } }] };
+        const bare = await askMarked([first, { replies: [{ item_id: 'P1', new_grade: 'STANDS' }, { item_id: 'V1', new_grade: 'UNANSWERED' }] }]);
+        assert.deepEqual(bare.grades, ['UNDERDETERMINED', 'MEETS'], 'another grade without its own layers is refused');
+        const P1 = bare.replies.find((r: any) => r.item_id === 'P1');
+        assert.deepEqual([P1.new_grade, P1.reason, P1.pressed_verse, P1.quoted_answer, P1.why_not_fit, P1.layers?.l1], ['STANDS', undefined, undefined, undefined, undefined, undefined]);
+        // With its layers and no statement: refused where a statement is asked for, as before.
+        const noWord = await askMarked([first, { replies: [{ item_id: 'P1', new_grade: 'STANDS', layers: LAYERS }, { item_id: 'V1', layers: LAYERS }] }]);
+        assert.deepEqual(noWord.grades, [value === 'true' ? 'UNDERDETERMINED' : 'STANDS', 'MISSES']);
+        const whole = await askMarked([first, { replies: [{ item_id: 'P1', new_grade: 'STANDS', statement: SAID, layers: LAYERS }, { item_id: 'V1', layers: LAYERS }] }]);
+        assert.deepEqual(whole.grades, ['STANDS', 'MISSES']);
+        const same = await askMarked([first, { replies: [{ item_id: 'P1', new_grade: 'defender_link_broken', layers: LAYERS }, { item_id: 'V1', new_grade: 'MISSES', layers: LAYERS }] }]);
+        assert.deepEqual(same.grades, ['DEFENDER_LINK_BROKEN', 'MISSES'], 'the same grade keeps the rest of the first reply');
+      });
+    }
+  } finally {
+    if (was === undefined) delete process.env.DECISION_STATEMENTS_ENABLED;
+    else process.env.DECISION_STATEMENTS_ENABLED = was;
+  }
 });
