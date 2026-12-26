@@ -12,3 +12,5 @@ JUDGE_SHEET_IN_PARTS_MODELS=gpt-6.1-terra,gpt-6.1-sol.
 without what the steps in between wrote. "answers on concedes the same: false" with the empty reply is of the trial: the stored debate still holds the old answers.
 
 proof3.ts, results3.txt: 19239 item 3, each judge alone against all three together, from the sheet to the enforcers (Wall 19239, 19244).
+
+proof4.ts, results4.txt: grants beside the readings of Rounds 2 and 3 with the stored replies in (Wall 19249 B 3).

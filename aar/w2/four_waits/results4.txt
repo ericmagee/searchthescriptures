@@ -1,0 +1,18 @@
+== a1329
+ROUND 2 READINGS: 4 prompts the same, 0 differ  | ASSUME_CHECK_R2|sol62 ASSUME_CHECK_R2|ember11 BAD_TESTIMONY_P1_R2_GLM|btd_admin BAD_TESTIMONY_P1_R2_LUNA|btd_backup
+   record the same: true | replies stored/empty 2 2 | ledger lines 0 > 1 | ends at ROUND_D3
+ROUND 2 GRANTS: 2 prompts the same, 0 differ  | MID_DEBATE_GRANTS_R2|ember11 FORFEIT_CHECK_R2|sol62
+   grants the same: true | stored reply 18793 characters
+ROUND 3 READINGS: 6 prompts the same, 0 differ  | ASSUME_CHECK|sol62 ASSUME_CHECK|ember11 BAD_TESTIMONY_P1_R3_GLM|btd_admin BAD_TESTIMONY_P1_R3_LUNA|btd_backup BAD_TESTIMONY_P2_R3_LUNA|btd_backup BAD_TESTIMONY_P3_R3_GLM|btd_admin
+   record the same: true | replies stored/empty 4 2 | ledger lines 1 > 3 | ends at ROUND_D4
+ROUND 3 GRANTS: 2 prompts the same, 0 differ  | MID_DEBATE_GRANTS_R3|ember11 FORFEIT_CHECK_R3|sol62
+   grants the same: true | stored reply 3485 characters
+== b2220
+ROUND 2 READINGS: 6 prompts the same, 0 differ  | ASSUME_CHECK_R2|sol62 ASSUME_CHECK_R2|ember11 BAD_TESTIMONY_P1_R2_GLM|btd_admin BAD_TESTIMONY_P1_R2_LUNA|btd_backup BAD_TESTIMONY_P2_R2_LUNA|btd_backup BAD_TESTIMONY_P2_R2_LUNA_LAYERS_SENDBACK|btd_backup
+   record the same: true | replies stored/empty 3 3 | ledger lines 0 > 2 | ends at ROUND_D3
+ROUND 2 GRANTS: 1 prompts the same, 0 differ  | MID_DEBATE_GRANTS_R2|ember11
+   grants the same: true | stored reply 9106 characters
+ROUND 3 READINGS: 6 prompts the same, 0 differ  | ASSUME_CHECK|sol62 ASSUME_CHECK|ember11 BAD_TESTIMONY_P1_R3_GLM|btd_admin BAD_TESTIMONY_P1_R3_LUNA|btd_backup BAD_TESTIMONY_P2_R3_LUNA|btd_backup BAD_TESTIMONY_P3_R3_GLM|btd_admin
+   record the same: true | replies stored/empty 4 2 | ledger lines 2 > 6 | ends at ROUND_D4
+ROUND 3 GRANTS: 2 prompts the same, 0 differ  | MID_DEBATE_GRANTS_R3|ember11 FORFEIT_CHECK_R3|sol62
+   grants the same: true | stored reply 27644 characters

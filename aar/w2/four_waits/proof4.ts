@@ -1,0 +1,21 @@
+// Free: no model is called. Wall 19249 B 3: grants beside the readings of Rounds 2 and 3, with the stored replies in.
+import { readFileSync } from 'node:fs'; import { createHash } from 'node:crypto';
+const E=process.env.ENGINE!; const D:any=await import(E+'/orchestrator/stages_dashboard.ts'); const R:any=await import(E+'/orchestrator/stages_rounds.ts');
+const md=(x:any)=>createHash('md5').update(JSON.stringify(x)??'').digest('hex').slice(0,10);
+const strip=(o:any):any=>Array.isArray(o)?o.map(strip):o&&typeof o==='object'?Object.fromEntries(Object.entries(o).filter(([k])=>!/^(at|.*elapsed_ms|.*_at)$/.test(k)).map(([k,v])=>[k,strip(v)])):o;
+const cmp=(n:string,a:any,b:any)=>{const ks=[...new Set([...Object.keys(a),...Object.keys(b)])];let s=0;const f:string[]=[];for(const k of ks)for(let i=0;i<Math.max(a[k]?.length??0,b[k]?.length??0);i++) a[k]?.[i]===b[k]?.[i]?s++:f.push(k+(i+1)); console.log(`${n}: ${s} prompts the same, ${f.length} differ ${f.join(' ')} | ${ks.join(' ')}`);};
+for(const r of [2,3] as const){
+  const base=JSON.parse(readFileSync(process.argv[2],'utf8')); const full=structuredClone(base); base.request.bad_testimony_dashboard={...base.bad_testimony_dashboard.config}; base.enforcer_log=[]; const d=base.bad_testimony_dashboard; const by=d.phase2_readings_by_round; const rr=by['R'+r]; let empty=0,filled=0;
+  for(const k of Object.keys(d)) if(/^(phase2_(p6_|judge_|oversight_|central_|call1|entered_conceded|refusal|reading_notes)|sign_offs$|override_threads$|admin_|backup_|final_entries|student_report|order7|keystone_grants|missed_class1|word_form_lines|class2_|completed_at)/.test(k)) delete d[k];
+  d.phase2_pending_step=null; d.warnings=[]; for(let n=r;n<=4;n++) delete by['R'+n]; d.phase2_ledger=d.phase2_ledger.filter((e:any)=>e.entered_after_round<r);
+  for(const s of ['C','D']) for(let n=r+1;n<=4;n++) base.rounds[s+'R'+n]=''; base.assume_check=null; base.canonical_checklist=null; base.panel_judgments=[]; base.central_enforcer_ref=null; base.call_costs=[]; base.warnings=[]; for(let n=r+1;n<4;n++) if(base.mid_debate_grants) delete base.mid_debate_grants['after_r'+n];
+  const names:any={P1_GLM:'p1_admin',P1_LUNA:'p1_backup',P5_GLM:'p5_admin',P5_LUNA:'p5_backup',P2_LUNA:'p2_backup_audit',P3_GLM:'p3_admin_sendback'};
+  const rep=(q:any)=>{const k=names[String(q.stage).replace(/^BAD_TESTIMONY_/,'').replace(`_R${r}`,'')]; const at=k&&rr?.[k]?.attempts; if(at?.length){filled++;return at.at(-1).raw_text;} empty++; return '{}';};
+  const tr=(sent:any,f:any)=>({db:new Proxy({},{get:()=>async()=>[]}),llm:{async call(q:any){(sent[`${q.stage}|${q.seat}`]??=[]).push(md(q.messages));return{text:f(q),finish_reason:'stop',prompt_tokens:1,completion_tokens:1,elapsed_ms:1};}}});
+  const read=async(cp:any)=>{const sent={};const s=tr(sent,rep);let c=cp,n=0;c.stage_cursor=`PHASE2_READINGS_R${r}_STEP1`;while(/PHASE2_READINGS/.test(c.stage_cursor)&&n++<9)c=/STEP1/.test(c.stage_cursor)?await D.stagePhase2ReadingsStep1(c,s,r):await D.stagePhase2ReadingsStep2(c,s,r);return{sent,c};};
+  const wo=structuredClone(base); if(wo.mid_debate_grants) delete wo.mid_debate_grants['after_r'+r]; for(const k of Object.keys(wo.enforcer_state||{})) if(Array.isArray(wo.enforcer_state[k])) wo.enforcer_state[k]=[]; wo.enforcer_seats_used=[];
+  const x=await read(structuredClone(base)); const y=await read(wo); cmp(`ROUND ${r} READINGS`,x.sent,y.sent);
+  const p=strip(x.c.bad_testimony_dashboard),q=strip(y.c.bad_testimony_dashboard); console.log('   record the same:',md(p)===md(q),'| replies stored/empty',filled/2,empty/2,'| ledger lines',base.bad_testimony_dashboard.phase2_ledger.length,'>',p.phase2_ledger.length,'| ends at',x.c.stage_cursor);
+  const g=structuredClone(base); if(g.mid_debate_grants) delete g.mid_debate_grants['after_r'+r]; const ga=structuredClone(g); ga.bad_testimony_dashboard=structuredClone(x.c.bad_testimony_dashboard); ga.assume_check=structuredClone(x.c.assume_check); const raw=full.mid_debate_grants?.['after_r'+r]; const text=raw?.raw_text??raw?.text??''; const s1={},s2={};
+  const o1=await R.stageMidDebateGrants(g,tr(s1,()=>text||'{}'),'R'+r), o2=await R.stageMidDebateGrants(ga,tr(s2,()=>text||'{}'),'R'+r); cmp(`ROUND ${r} GRANTS`,s1,s2); console.log('   grants the same:',md(strip(o1.mid_debate_grants))===md(strip(o2.mid_debate_grants)),'| stored reply',text.length,'characters');
+}
