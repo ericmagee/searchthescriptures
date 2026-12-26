@@ -44,6 +44,7 @@ import {
   sharedRuleDraft3,
 } from './circular_draft3.ts';
 import { answerKeyOf } from './circular_draft4.ts';
+import { linkQuestionRaisedEnabled, withLinkRaised, withNoSingleVerse } from './link_question_raised.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
 import { buildGrantsLists, extractNormalizedVerseRefs } from './panel_artifacts.ts';
 import {
@@ -166,9 +167,9 @@ export const ORDER7_LINKS_RULE_LINE =
   '`links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision;';
 
 export function getEffectiveOrder7SortSystemPrompt(enforced: boolean): string {
-  if (!enforced) return ORDER7_V2_SORT_SYSTEM_PROMPT;
+  if (!enforced) return withNoSingleVerse(ORDER7_V2_SORT_SYSTEM_PROMPT);
   const statementsOn = decisionStatementsEnabled();
-  return ORDER7_V2_SORT_SYSTEM_PROMPT
+  return withNoSingleVerse(ORDER7_V2_SORT_SYSTEM_PROMPT)
     .replace(
       'L4 field length MAX is 130 char.',
       `${ORDER7_LINKS_RULE_LINE} Where no row is laid and fewer than two lower layers are shown, \`l4\` reads NOT LAID and \`note\` holds the reason, with no links. ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char.${statementsOn ? ` ${READER_STATEMENT_RULE}` : ''}`,
@@ -198,14 +199,14 @@ export const KEYSTONE_OWN_WORDS_L4_CLAUSE =
   ', and, where `answer` is YES, why the line speaks against the keystone';
 
 export function getEffectiveOrder7KeystoneSystemPrompt(enforced: boolean, ownWords = false): string {
-  if (!enforced) return ORDER7_V2_KEYSTONE_SYSTEM_PROMPT;
+  if (!enforced) return withNoSingleVerse(ORDER7_V2_KEYSTONE_SYSTEM_PROMPT);
   const base = ownWords
     ? ORDER7_V2_KEYSTONE_SYSTEM_PROMPT.replace(
         'why `grants` and `fact` are answered so',
         `why \`grants\` and \`fact\` are answered so${KEYSTONE_OWN_WORDS_L4_CLAUSE}`,
       )
     : ORDER7_V2_KEYSTONE_SYSTEM_PROMPT;
-  return base
+  return withNoSingleVerse(base)
     .replace(
       'L4 field length MAX is 130 char.',
       `${ORDER7_LINKS_RULE_LINE} ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char.`,
@@ -1836,6 +1837,10 @@ export function resolveBadTestimonyPrompts(
         ),
       }
     : linkQuestionPrompts;
+  if (linkQuestionRaisedEnabled()) {
+    effectivePrompts.step1SystemPrompt = withLinkRaised(effectivePrompts.step1SystemPrompt);
+    effectivePrompts.adminSendBackSystemPrompt = withLinkRaised(effectivePrompts.adminSendBackSystemPrompt);
+  }
   if (refusedAnswerNamesLayerEnabled()) effectivePrompts.responseP5Prompt = withRefusedAnswerRule(String(effectivePrompts.responseP5Prompt || ''));
   return {
     prompts: effectivePrompts,
