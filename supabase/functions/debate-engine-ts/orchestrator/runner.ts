@@ -1,6 +1,7 @@
 import {
   stageBadTestimonyDashboard,
   stageBadTestimonyDashboardStep2,
+  stageGrantsBesideReadings,
   stagePhase2ReadingsStep1,
   stagePhase2ReadingsStep2,
 } from './stages_dashboard.ts';
@@ -59,7 +60,6 @@ import {
 export { resolveStageErrorEngine };
 import {
   stageGrounding,
-  stageMidDebateGrants,
   stagePrePanelAssumeAndSyn,
   stagePrePanelCloseChal,
   stagePrePanelCloseDef,
@@ -355,7 +355,7 @@ export async function stepDebate(
           next = await stageGuardOrRegradeLoad(cp, transports);
           break;
         case 'MID_DEBATE_GRANTS_R2':
-          next = await stageMidDebateGrants(cp, transports, 'R2');
+          next = await stageGrantsBesideReadings(cp, transports, 'R2');
           break;
         case 'PHASE2_READINGS_R2_STEP1':
           next = await stagePhase2ReadingsStep1(cp, transports, 2);
@@ -364,7 +364,7 @@ export async function stepDebate(
           next = await stagePhase2ReadingsStep2(cp, transports, 2);
           break;
         case 'MID_DEBATE_GRANTS_R3':
-          next = await stageMidDebateGrants(cp, transports, 'R3');
+          next = await stageGrantsBesideReadings(cp, transports, 'R3');
           break;
         case 'PHASE2_READINGS_R3_STEP1':
           next = await stagePhase2ReadingsStep1(cp, transports, 3);
