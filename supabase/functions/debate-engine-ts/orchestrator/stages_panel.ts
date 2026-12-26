@@ -206,8 +206,10 @@ import {
   type SheetPartsState,
 } from '../core/sheet_parts.ts';
 import {
+  LAST_PART_START_MS,
   added,
   auditsSideBySideEnabled,
+  judgeGoesOnWithPartsEnabled,
 } from '../core/side_by_side.ts';
 import {
   applyUnfinishedSheetReply,
@@ -11376,6 +11378,24 @@ export async function stagePanelCall1SendBack(
  * `statement_answers`) on its warm Call 1 thread, validates Pass 1 via `parseAndValidateWaveBjPass1`,
  * and advances to `PANEL_CURING`.
  */
+/**
+ * The parts of one judge, one after the other in one step, while there is room for a further one. A part begun beside the
+ * clock that has no reply is asked for in the next step as if for the first time, so that its two attempts stay whole.
+ */
+async function runOwnSheetParts(
+  ...[cp, j, seatCfg, transports, first, opts]: Parameters<typeof runSheetPartsStep>
+): ReturnType<typeof runSheetPartsStep> {
+  const lastStartMs = opts.stepDeadlineMs - PANEL_RESERVE_SUB_STEP_BUDGET_MS + LAST_PART_START_MS;
+  let got = await runSheetPartsStep(cp, j, seatCfg, transports, first, opts);
+  while (judgeGoesOnWithPartsEnabled() && !got.outcome && !got.failed && !got.state.call_failed && Date.now() < lastStartMs) {
+    const next = await runSheetPartsStep(cp, j, seatCfg, transports, got.state, opts);
+    const state = next.state.call_failed ? got.state : next.state;
+    got = { ...next, state, costs: [...got.costs, ...next.costs], logs: [...got.logs, ...next.logs] };
+    if (next.state.call_failed) break;
+  }
+  return got;
+}
+
 export async function stagePanelJudgingCall2(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
@@ -11414,7 +11434,7 @@ export async function stagePanelJudgingCall2(
         ...classRulesFor(cp),
       });
       if (sheetParts) {
-        const step = await runSheetPartsStep(cp, j, seatCfg, transports, sheetParts, {
+        const step = await runOwnSheetParts(cp, j, seatCfg, transports, sheetParts, {
           stage: 'PANEL_JUDGING_CALL2',
           convKey: `${cp.run_token}:judge:${j.seat}`,
           call2Prompt,
