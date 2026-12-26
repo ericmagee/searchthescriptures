@@ -13,11 +13,9 @@ const LAYER = '(?:\\[?L[1-3]\\b|layers?\\b|lexicon|cross-?references?\\b|Hebrew|
 const MISSING = '(?:missing|lack(?:s|ing)?|absent|wanting|needed|needs?|no|not|none|neither|nor|without)';
 const NAMES_MISSING_LAYER = new RegExp(`\\b${MISSING}\\b[^.;]{0,120}${LAYER}|${LAYER}[^.;]{0,120}\\b${MISSING}\\b`, 'i');
 
-/** What an open grade still lacks: the pressed verse quoted twice, once for each meaning, and the lower layer that is missing. */
+/** What an open grade still lacks: the pressed verse quoted twice, once for each meaning, and the lower layer that is missing. Read in `reason` alone, where the page orders them. */
 export function openGradeLacks(c: LedgerCollisionEntry, verseText: string): string[] {
-  const l = c.layers;
-  const links = l?.links && typeof l.links === 'object' ? Object.values(l.links) : [l?.links];
-  const said = [c.reason, c.both_agree, l?.l2, l?.l3, ...links, l?.l4, l?.statement].filter((x): x is string => typeof x === 'string').join('\n');
+  const said = String(c.reason ?? '');
   const verse = ` ${words(verseText)} `;
   const quotes = [...said.matchAll(/["\u201C]([^"\u201C\u201D\n]+)["\u201D]/g)].map(m => words(m[1])).filter(Boolean);
   const fromVerse = verse.trim() ? quotes.filter(q => verse.includes(` ${q} `)) : quotes;
