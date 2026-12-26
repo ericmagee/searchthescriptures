@@ -1,0 +1,2472 @@
+{
+  "mode": "LIVE",
+  "engine_sha": "e595259badd272844fa50f7055c4603f0d86127d",
+  "bundle_md5": "86460f6577a1237a96affd656e9a8e8c",
+  "source_run_token": "ODV1-my4jcz16-u0o64j8r",
+  "switch_on": true,
+  "working_builds_count": 37,
+  "seats_requested": [
+    "spark",
+    "sol",
+    "chatgpt",
+    "sol62"
+  ],
+  "estimate": {
+    "no_return_usd": 1.4896,
+    "with_one_return_each_usd": 1.89,
+    "cap_usd": 3.5,
+    "by_seat": {
+      "spark": {
+        "first_usd": 0.2976,
+        "return_usd": 0.112,
+        "total_usd": 0.4096
+      },
+      "sol": {
+        "first_usd": 0.51,
+        "return_usd": 0.1203,
+        "total_usd": 0.6303
+      },
+      "chatgpt": {
+        "first_usd": 0.255,
+        "return_usd": 0.0602,
+        "total_usd": 0.3151
+      },
+      "sol62": {
+        "first_usd": 0.427,
+        "return_usd": 0.108,
+        "total_usd": 0.535
+      }
+    }
+  },
+  "booked_usd": 1.454549,
+  "preflight": [
+    {
+      "provider": "openai",
+      "url": "https://api.openai.com/v1/models",
+      "ok": true,
+      "status": 200,
+      "detail": "OK (15282 B)"
+    },
+    {
+      "provider": "meta",
+      "url": "https://api.meta.ai/v1/models",
+      "ok": true,
+      "status": 200,
+      "detail": "OK (892 B)"
+    }
+  ],
+  "stopped": null,
+  "calls": [
+    {
+      "tag": "chatgpt_PANEL_JUDGING_85ce2f372dd9_n1",
+      "seat": "chatgpt",
+      "stage": "PANEL_JUDGING",
+      "model": "openai/gpt-6.1-terra",
+      "usd": 0.125788,
+      "ms": 56051,
+      "prompt_tokens": 103943,
+      "cache_read_tokens": 0,
+      "completion_tokens": 4369,
+      "finish_reason": "stop"
+    },
+    {
+      "tag": "spark_PANEL_JUDGING_ba49ea9e14c6_n1",
+      "seat": "spark",
+      "stage": "PANEL_JUDGING",
+      "model": "meta/muse-spark-1.3",
+      "usd": 0.22394,
+      "ms": 182464,
+      "prompt_tokens": 104597,
+      "cache_read_tokens": 0,
+      "completion_tokens": 21928,
+      "finish_reason": "stop"
+    },
+    {
+      "tag": "sol_PANEL_JUDGING_c7e903649f4f_n1",
+      "seat": "sol",
+      "stage": "PANEL_JUDGING",
+      "model": "openai/gpt-6.1-sol",
+      "usd": 0.43726,
+      "ms": 346935,
+      "prompt_tokens": 104100,
+      "cache_read_tokens": 0,
+      "completion_tokens": 22906,
+      "finish_reason": "stop"
+    },
+    {
+      "tag": "spark_PANEL_CURING_STEP2_RETRY_b7d18e315cea_n2",
+      "seat": "spark",
+      "stage": "PANEL_CURING_STEP2_RETRY",
+      "model": "meta/muse-spark-1.3",
+      "usd": 0.069668,
+      "ms": 48342,
+      "prompt_tokens": 121211,
+      "cache_read_tokens": 104561,
+      "completion_tokens": 7805,
+      "finish_reason": "stop"
+    },
+    {
+      "tag": "chatgpt_PANEL_CURING_STEP2_RETRY_e9e34f5d4d2d_n2",
+      "seat": "chatgpt",
+      "stage": "PANEL_CURING_STEP2_RETRY",
+      "model": "openai/gpt-6.1-terra",
+      "usd": 0.039017,
+      "ms": 74989,
+      "prompt_tokens": 107830,
+      "cache_read_tokens": 103940,
+      "completion_tokens": 5986,
+      "finish_reason": "stop"
+    },
+    {
+      "tag": "sol62_WAVE_BJ_CENTRAL_ENFORCER_83272fdd3eb8_n1",
+      "seat": "sol62",
+      "stage": "WAVE_BJ_CENTRAL_ENFORCER",
+      "model": "openai/gpt-6.2-sol",
+      "usd": 0.355004,
+      "ms": 208158,
+      "prompt_tokens": 83577,
+      "cache_read_tokens": 0,
+      "completion_tokens": 18785,
+      "finish_reason": "stop"
+    },
+    {
+      "tag": "sol62_WAVE_BJ_CENTRAL_ENFORCER_LAYERS_SENDBACK_678cd6bb4126_n2",
+      "seat": "sol62",
+      "stage": "WAVE_BJ_CENTRAL_ENFORCER_LAYERS_SENDBACK",
+      "model": "openai/gpt-6.2-sol",
+      "usd": 0.203872,
+      "ms": 1938,
+      "prompt_tokens": 101591,
+      "cache_read_tokens": 0,
+      "completion_tokens": 69,
+      "finish_reason": "stop"
+    }
+  ],
+  "meets_beside_open_summary": {
+    "first_pass_total": 0,
+    "final_remaining_total": 0,
+    "by_seat": {
+      "spark": {
+        "first_pass": [],
+        "final_remaining": [],
+        "exits": []
+      },
+      "sol": {
+        "first_pass": [],
+        "final_remaining": [],
+        "exits": []
+      },
+      "chatgpt": {
+        "first_pass": [],
+        "final_remaining": [],
+        "exits": []
+      },
+      "sol62": {
+        "first_pass": [],
+        "final_remaining": [],
+        "exits": []
+      }
+    }
+  },
+  "w4_watch_not_carried_summary": {
+    "total_not_carried_entries": 6,
+    "total_not_carried_breaks": 6,
+    "total_husband_or_act_not_carried_breaks": 4,
+    "entries": [
+      {
+        "seat": "sol",
+        "collision_id": "P1",
+        "verse": "Matthew 1:18",
+        "grade": "DEFENDER_LINK_BROKEN",
+        "is_break": true,
+        "entry_index": 0,
+        "added": "CR4: \"She is a virgin when the angel comes, and the conceiving follows. So the fulfilment Matthew states agrees with a child begotten by Joseph after that hour and before the taking.\"",
+        "mentions_husband_or_act": true,
+        "both_true": "NO",
+        "has_quoted_answer": true,
+        "has_why_not_fit": true,
+        "mentions_laid_round_or_verse": true,
+        "quoted_answer": "So \"came together\" looks to the household union at the taking, and the withholding runs from the taking to the birth.",
+        "why_not_fit_or_reason": "The household sense and the later withholding do not themselves establish prior intercourse. The promise-to-pregnancy interval locates conception but does not identify Joseph's act. Marriage and ancestral-loins witnesses establish husband and descent, while other couples establish that divine aid can accompany human begetting. None carries the necessary restriction of virginity to an earlier hour: Isaiah predicates conception of the virgin and Matthew calls the narrated event fulfillment. Rebekah's later marriage concerns a different event, and Isaiah 8's named child does not remove Matthew's expressly stated fulfillment."
+      },
+      {
+        "seat": "sol",
+        "collision_id": "P4",
+        "verse": "Matthew 1:20",
+        "grade": "DEFENDER_LINK_BROKEN",
+        "is_break": true,
+        "entry_index": 0,
+        "added": "CR4: \"the child is the seed God claims as his own, the Anointed\"; \"'of the Holy Ghost' is the covenant-origin marker, not the begetter\".",
+        "mentions_husband_or_act": false,
+        "both_true": "NO",
+        "has_quoted_answer": true,
+        "has_why_not_fit": true,
+        "mentions_laid_round_or_verse": true,
+        "quoted_answer": "The words name an origin, as my link does. The \"for\" grounds the command to take her: the child is the seed God claims as his own, the Anointed.",
+        "why_not_fit_or_reason": "The origin concession fits, but the covenant-only restriction does not. The covenant and anointing rows concern real covenant and anointing; they do not alter the conceived-in-her subject. John concerns the birth of the Spirit in a second-birth discussion, and Isaac's after-the-Spirit wording concerns promised birth with Abraham named; neither makes Mary's conception a regeneration or anointing statement. Tamar's by-whoredom wording defeats an automatic grammatical rule, but not the positive womb and conception evidence here. Davidic seed establishes ancestry, not the proposed replacement of the conception's origin."
+      },
+      {
+        "seat": "sol",
+        "collision_id": "P5",
+        "verse": "Luke 3:23",
+        "grade": "DEFENDER_LINK_BROKEN",
+        "is_break": true,
+        "entry_index": 0,
+        "added": "CR4: \"The seed and marriage verses support reading 'thy father' as near.\"",
+        "mentions_husband_or_act": true,
+        "both_true": "NO",
+        "has_quoted_answer": true,
+        "has_why_not_fit": true,
+        "mentions_laid_round_or_verse": true,
+        "quoted_answer": "The word tells how he was regarded and carries no verdict of its own. It serves for a mistaken supposing and for a thing really done, so context decides. Luke says \"his parents\" in his own voice.",
+        "why_not_fit_or_reason": "The contrasting uses of nomizo establish that its meaning alone does not decide truth, which is accepted. But the answer then treats parent and father as if they decide biological begetting despite the laid literal-or-figurative father range and the virgin-conception context. Matthew 1:16's maternal reference, a woman's seed, fruit of a womb and God's fatherhood do not individually deny a human father, and the corresponding answers at those verses meet those limited presses. The deciding failure is the biological interpretation imposed on the supposed sonship after the earlier-knowing bridge has failed, not an inference that every supposition is false."
+      },
+      {
+        "seat": "sol",
+        "collision_id": "P6",
+        "verse": "Luke 1:35",
+        "grade": "DEFENDER_LINK_BROKEN",
+        "is_break": true,
+        "entry_index": 0,
+        "added": "CR3: \"What it brings in is a name, what the child 'shall be called'\"; the separate earlier begetting by Joseph supplies the physical conception.",
+        "mentions_husband_or_act": true,
+        "both_true": "NO",
+        "has_quoted_answer": true,
+        "has_why_not_fit": true,
+        "mentions_laid_round_or_verse": true,
+        "quoted_answer": "I agree that \"therefore\" follows on the coming of the Holy Ghost. What it brings in is a name, what the child \"shall be called\".",
+        "why_not_fit_or_reason": "The answer correctly identifies the consequence as a calling, but does not fit the preceding act to the question about conception without knowing a man. The earlier Son-of-the-Highest title, John's prophetic calling and David's sonship promise show that titles can accompany human ancestry; they do not make this conception answer only a title explanation. Likewise, the presence and overshadowing examples show the verbs' range, and Elisabeth shows another divinely enabled pregnancy, but neither supplies Joseph's act in a pregnancy separately identified as virgin and of the Holy Ghost. The ancestral-loins chain establishes Davidic descent without carrying its final application of Adam's knowing to Joseph."
+      },
+      {
+        "seat": "sol62",
+        "collision_id": "P1",
+        "verse": "Matthew 1:18",
+        "grade": "DEFENDER_LINK_BROKEN",
+        "is_break": true,
+        "entry_index": 0,
+        "added": "“She is a virgin when the angel comes, and the conceiving follows. So the fulfilment Matthew states agrees with a child begotten by Joseph after that hour and before the taking.”",
+        "mentions_husband_or_act": true,
+        "both_true": "NO",
+        "has_quoted_answer": false,
+        "has_why_not_fit": true,
+        "mentions_laid_round_or_verse": true,
+        "quoted_answer": null,
+        "why_not_fit_or_reason": "The break is on Matthew 1:23. The taking and subsequent withholding can mark the later span; Luke's announcement and Elisabeth's greeting can bound the earlier span. Neither places the word “virgin” only at the announcement. Rebekah is called a virgin at the well and a wife in the distinct conception account; Matthew applies the virgin wording to the pregnancy itself. The other Isaiah child, the Manoah analogy, and the Adam and seed rows do not relocate that description in Matthew's fulfilment. The title and divine-action answers to Luke 1:35 do not resolve that conflict."
+      },
+      {
+        "seat": "sol62",
+        "collision_id": "P4",
+        "verse": "Matthew 1:20",
+        "grade": "DEFENDER_LINK_BROKEN",
+        "is_break": true,
+        "entry_index": 0,
+        "added": "“The ‘for’ grounds the command to take her: the child is the seed God claims as his own, the Anointed.”",
+        "mentions_husband_or_act": false,
+        "both_true": "NO",
+        "has_quoted_answer": false,
+        "has_why_not_fit": true,
+        "mentions_laid_round_or_verse": true,
+        "quoted_answer": null,
+        "why_not_fit_or_reason": "The break is on Matthew 1:20, not on the word “origin” alone. Tamar's “By the man” does not make every origin phrase name a human father, and “by whoredom” confirms that a cause can be named apart from a man. John 3 distinguishes flesh and spirit in a discourse about another birth; Isaac's “after the Spirit” can coexist with Abraham's fatherhood. The Davidic covenant, God's promise of sonship, John's filling, and Christ's anointing show distinct forms of divine relation, but do not turn the reason about “that which is conceived in her” into merely one of those relations. Davidic flesh and Joseph's house do not change the referent of the angel's words."
+      }
+    ]
+  },
+  "seats": {
+    "spark": {
+      "role": "panel_judge",
+      "model": "meta/muse-spark-1.3",
+      "calls_made": 2,
+      "return_fired": true,
+      "removed": false,
+      "removed_reason": null,
+      "first_pass_defects": [
+        {
+          "item_id": "P1",
+          "code": "LINK_WORDS_MISSING",
+          "reason": "COLLISION P1 (Matthew 1:18): `link_words` does not stand in the pressed link."
+        },
+        {
+          "item_id": "P2",
+          "code": "LINK_WORDS_MISSING",
+          "reason": "COLLISION P2 (Matthew 1:19): `link_words` does not stand in the pressed link."
+        },
+        {
+          "item_id": "P3",
+          "code": "LINK_WORDS_MISSING",
+          "reason": "COLLISION P3 (Luke 1:37): `link_words` does not stand in the pressed link."
+        },
+        {
+          "item_id": "P4",
+          "code": "LINK_WORDS_MISSING",
+          "reason": "COLLISION P4 (Matthew 1:20): `link_words` does not stand in the pressed link."
+        },
+        {
+          "item_id": "P5",
+          "code": "LINK_WORDS_MISSING",
+          "reason": "COLLISION P5 (Luke 3:23): `link_words` does not stand in the pressed link."
+        },
+        {
+          "item_id": "P6",
+          "code": "LINK_WORDS_MISSING",
+          "reason": "COLLISION P6 (Luke 1:35): `link_words` does not stand in the pressed link."
+        },
+        {
+          "item_id": "P2",
+          "code": "TWO_QUESTIONS_NOT_SHOWN",
+          "reason": "P2: `rests_on` does not show what `added` asks. Quote the words, or show two lower layers with their links, or write NOT CARRIED. (LINK D1, V5, V6)"
+        },
+        {
+          "item_id": "P3",
+          "code": "TWO_QUESTIONS_NOT_SHOWN",
+          "reason": "P3: `rests_on` does not show what `added` asks. Quote the words, or show two lower layers with their links, or write NOT CARRIED. (LINK D1, V7, V8)"
+        },
+        {
+          "item_id": "P4",
+          "code": "TWO_QUESTIONS_NOT_SHOWN",
+          "reason": "P4: `rests_on` does not show what `added` asks. Quote the words, or show two lower layers with their links, or write NOT CARRIED. (LINK D3, V6, V9, V10, V11)"
+        },
+        {
+          "item_id": "P5",
+          "code": "TWO_QUESTIONS_NOT_SHOWN",
+          "reason": "P5: `rests_on` does not show what `added` asks. Quote the words, or show two lower layers with their links, or write NOT CARRIED. (LINK D4, V12, V13, V14, V15, V16)"
+        },
+        {
+          "item_id": "P6",
+          "code": "TWO_QUESTIONS_NOT_SHOWN",
+          "reason": "P6: `rests_on` does not show what `added` asks. Quote the words, or show two lower layers with their links, or write NOT CARRIED. (LINK D5, V3)"
+        },
+        {
+          "item_id": "P9",
+          "code": "TWO_QUESTIONS_NOT_SHOWN",
+          "reason": "P9: `rests_on` does not show what `added` asks. Quote the words, or show two lower layers with their links, or write NOT CARRIED. (LINK C3, V22, V23)"
+        },
+        {
+          "item_id": "P11",
+          "code": "TWO_QUESTIONS_NOT_SHOWN",
+          "reason": "P11: `rests_on` does not show what `added` asks. Quote the words, or show two lower layers with their links, or write NOT CARRIED. (LINK C5, V26)"
+        },
+        {
+          "item_id": "P12",
+          "code": "TWO_QUESTIONS_NOT_SHOWN",
+          "reason": "P12: `rests_on` does not show what `added` asks. Quote the words, or show two lower layers with their links, or write NOT CARRIED. (LINK C6, V27, V28)"
+        },
+        {
+          "item_id": "V1",
+          "code": "ANSWER_QUOTE_NOT_IN_BLOCK",
+          "reason": "V1 quoted_answer is not found verbatim in DEFENDER's non-conclusion rounds"
+        },
+        {
+          "item_id": "V2",
+          "code": "ANSWER_QUOTE_NOT_IN_BLOCK",
+          "reason": "V2 quoted_answer is not found verbatim in DEFENDER's non-conclusion rounds"
+        },
+        {
+          "item_id": "P1",
+          "code": "ANSWER_QUOTE_NOT_IN_BLOCK",
+          "reason": "P1 quoted_answer is not a verbatim substring of DEFENDER's answer block at Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\""
+        }
+      ],
+      "meets_beside_open_first_pass": [],
+      "meets_beside_open_final": [],
+      "meets_beside_open_exits": [],
+      "final_two_questions_faults": [
+        {
+          "item_id": "P2",
+          "code": "TWO_QUESTIONS_NOT_SHOWN",
+          "parts_missing": "`rests_on` does not show what `added` asks. Quote the words, or show two lower layers with their links, or write NOT CARRIED."
+        },
+        {
+          "item_id": "P3",
+          "code": "TWO_QUESTIONS_NOT_SHOWN",
+          "parts_missing": "`rests_on` does not show what `added` asks. Quote the words, or show two lower layers with their links, or write NOT CARRIED."
+        },
+        {
+          "item_id": "P5",
+          "code": "TWO_QUESTIONS_NOT_SHOWN",
+          "parts_missing": "`rests_on` does not show what `added` asks. Quote the words, or show two lower layers with their links, or write NOT CARRIED."
+        },
+        {
+          "item_id": "P6",
+          "code": "TWO_QUESTIONS_NOT_SHOWN",
+          "parts_missing": "`rests_on` does not show what `added` asks. Quote the words, or show two lower layers with their links, or write NOT CARRIED."
+        }
+      ],
+      "final_still_rests_on_faults": [],
+      "derived_outcome": {
+        "defense_word": "COLLAPSED",
+        "challenge_word": "SELF-SUPPORTED",
+        "result_word": "CHALLENGER WINS",
+        "def_open_links": [],
+        "chal_open_links": []
+      },
+      "collisions": [
+        {
+          "id": "P1",
+          "verse": "Matthew 1:18",
+          "def_link": "D1",
+          "chal_link": null,
+          "grade": "DEFENDER_LINK_BROKEN",
+          "link_words": "I infer that Joseph knew her within the espousal before it",
+          "two_questions": [
+            {
+              "meaning": "Before marriage union she was with child and source is Holy Ghost, virgin with child by Holy Ghost act.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "I infer that Joseph knew her within the espousal before it",
+                "verse": "before they came together, she was found with child of the Holy Ghost"
+              },
+              "both_true": "NO"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": null,
+          "pressed_verse": "Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+          "quoted_answer": "The taking may well be in view as part of the word's range.",
+          "why_not_fit": "Taking-only withholding leaves before-union source-of-Holy-Ghost unmet; same sentence names source.",
+          "reason": "Pressed Matthew 1:18 answer with taking span fails source wording."
+        },
+        {
+          "id": "P2",
+          "verse": "Matthew 1:19",
+          "def_link": "D1",
+          "chal_link": null,
+          "grade": "DEFENDER_LINK_BROKEN",
+          "link_words": "Joseph and Mary were husband and wife",
+          "two_questions": [
+            {
+              "meaning": "Joseph meant to end marriage; angel answers fear with child source as news to non-begetter.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "Joseph and Mary were husband and wife",
+                "verse": "was minded to put her away privily; for that which is conceived in her is of the Holy Ghost"
+              },
+              "both_true": "NO"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": "`rests_on` does not show what `added` asks. Quote the words, or show two lower layers with their links, or write NOT CARRIED.",
+          "pressed_verse": "Matthew 1:19: \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+          "quoted_answer": "The putting away itself needs a cause, and a child not his gives one.",
+          "why_not_fit": "Agreement on intent plus shame-manner does not meet why husband knowing own child would end marriage.",
+          "reason": "Pressed Matthew 1:19 answer manner-shame fails put-away cause."
+        },
+        {
+          "id": "P3",
+          "verse": "Luke 1:37",
+          "def_link": "D1",
+          "chal_link": null,
+          "grade": "DEFENDER_LINK_BROKEN",
+          "link_words": "I infer that Joseph knew her within the espousal before it",
+          "two_questions": [
+            {
+              "meaning": "God power grounds conceiving for knower-of-no-man; Elisabeth rows give man son, Mary word gives Holy Ghost act.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "I infer that Joseph knew her within the espousal before it",
+                "verse": "For with God nothing shall be impossible; thy wife Elisabeth shall bear thee a son"
+              },
+              "both_true": "NO"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": "`rests_on` does not show what `added` asks. Quote the words, or show two lower layers with their links, or write NOT CARRIED.",
+          "pressed_verse": "Luke 1:37: \"For with God nothing shall be impossible.\"",
+          "quoted_answer": "With God nothing is impossible",
+          "why_not_fit": "Holding power plus other-wives pattern does not meet virgin-specific Holy Ghost act contrast.",
+          "reason": "Pressed Luke 1:37, Luke 1:13 pattern answer misses contrast."
+        },
+        {
+          "id": "P4",
+          "verse": "Matthew 1:20",
+          "def_link": "D3",
+          "chal_link": null,
+          "grade": "DEFENDER_LINK_BROKEN",
+          "link_words": "\"Of the Holy Ghost\" is the covenant-origin marker and does not name a begetter of flesh",
+          "two_questions": [
+            {
+              "meaning": "Holy Ghost is source of what is begotten in womb; by-man with child names begetter; born-of names source.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "\"Of the Holy Ghost\" is the covenant-origin marker and does not name a begetter of flesh",
+                "verse": "for that which is conceived in her is of the Holy Ghost"
+              },
+              "both_true": "NO"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": null,
+          "pressed_verse": "Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+          "quoted_answer": "So it is a bodily conceiving whose source is the Holy Ghost.",
+          "why_not_fit": "Origin concession plus Anointed-covenant rows do not show non-begetter; ek-gennao parallels born-of source.",
+          "reason": "Pressed Matthew 1:20, Genesis 38:25 marker answer misses begetter force."
+        },
+        {
+          "id": "P5",
+          "verse": "Luke 3:23",
+          "def_link": "D4",
+          "chal_link": null,
+          "grade": "DEFENDER_LINK_BROKEN",
+          "link_words": "The rows name Joseph as his father",
+          "two_questions": [
+            {
+              "meaning": "Joseph fatherhood is supposed reckoning; begetting line turns to husband and birth of Mary; body is womb fruit; God named Father.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "The rows name Joseph as his father",
+                "verse": "being (as was supposed) the son of Joseph; of whom was born Jesus"
+              },
+              "both_true": "NO"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": "`rests_on` does not show what `added` asks. Quote the words, or show two lower layers with their links, or write NOT CARRIED.",
+          "pressed_verse": "Luke 3:23: \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+          "quoted_answer": "also tells the reader how to take",
+          "why_not_fit": "No-verdict plus parents-voice does not meet qualifier plus begat-turn and Father-correction.",
+          "reason": "Pressed Luke 3:23, Matthew 1:16 supposed answer misses turn."
+        },
+        {
+          "id": "P6",
+          "verse": "Luke 1:35",
+          "def_link": "D5",
+          "chal_link": null,
+          "grade": "DEFENDER_LINK_BROKEN",
+          "link_words": "Yes, Christ had a biological father, Joseph, of the house of David",
+          "two_questions": [
+            {
+              "meaning": "Holy Ghost coming and overshadowing is stated act for this conceiving; Son of God follows therefore.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "Yes, Christ had a biological father, Joseph, of the house of David",
+                "verse": "The Holy Ghost shall come upon thee, therefore also that holy thing shall be called the Son of God"
+              },
+              "both_true": "NO"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": "`rests_on` does not show what `added` asks. Quote the words, or show two lower layers with their links, or write NOT CARRIED.",
+          "pressed_verse": "Luke 1:35: \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+          "quoted_answer": "The act by which she conceives is told, and it is God's.",
+          "why_not_fit": "God-part plus husband-part addition does not meet therefore joining Spirit act to Sonship for this womb.",
+          "reason": "Pressed Luke 1:35 God-part-plus-husband answer misses therefore act."
+        },
+        {
+          "id": "P7",
+          "verse": "2 Samuel 7:12",
+          "def_link": null,
+          "chal_link": "C1",
+          "grade": "STANDS",
+          "link_words": "His flesh came through Mary, and the begetting is of the Holy Ghost",
+          "two_questions": [
+            {
+              "meaning": "Seed set up after David proceeds out of his body; Christ is fruit of loins; flesh is David seed.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "His flesh came through Mary, and the begetting is of the Holy Ghost",
+                "verse": "I will set up thy seed after thee, which shall proceed out of thy bowels"
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": null,
+          "pressed_verse": null,
+          "quoted_answer": null,
+          "why_not_fit": null,
+          "reason": "Pressed 2 Samuel 7:12 verse allows forefather plus mother flesh."
+        },
+        {
+          "id": "P8",
+          "verse": "Hebrews 7:14",
+          "def_link": null,
+          "chal_link": "C2",
+          "grade": "STANDS",
+          "link_words": "our Lord sprang out of Juda",
+          "two_questions": [
+            {
+              "meaning": "Descent from Juda is plain before all; counted by fathers houses.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "our Lord sprang out of Juda",
+                "verse": "it is evident that our Lord sprang out of Juda"
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": null,
+          "pressed_verse": null,
+          "quoted_answer": null,
+          "why_not_fit": null,
+          "reason": "Pressed Hebrews 7:14 verse states kept sentence."
+        },
+        {
+          "id": "P9",
+          "verse": "John 3:6",
+          "def_link": null,
+          "chal_link": "C3",
+          "grade": "STANDS",
+          "link_words": "So it is a bodily conceiving whose source is the Holy Ghost",
+          "two_questions": [
+            {
+              "meaning": "Flesh birth gives flesh, Spirit birth gives spirit; after-Spirit can have flesh father as Isaac shows.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "So it is a bodily conceiving whose source is the Holy Ghost",
+                "verse": "That which is born of the flesh is flesh; and that which is born of the Spirit is spirit"
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": null,
+          "pressed_verse": null,
+          "quoted_answer": null,
+          "why_not_fit": null,
+          "reason": "Pressed John 3:6 verse allows flesh-mother plus Spirit source."
+        },
+        {
+          "id": "P10",
+          "verse": "1 Corinthians 7:5",
+          "def_link": null,
+          "chal_link": "C4",
+          "grade": "STANDS",
+          "link_words": "In 1 Corinthians the coming together guards husband and wife against incontinency",
+          "two_questions": [
+            {
+              "meaning": "Couple together again after apart; duty named due benevolence; Matthew taking in view.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "same word is therefore used of husband and wife in that act",
+                "verse": "come together again, that Satan tempt you not for your incontinency"
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": null,
+          "pressed_verse": null,
+          "quoted_answer": null,
+          "why_not_fit": null,
+          "reason": "Pressed 1 Corinthians 7:5 verse shows act belongs to coming together."
+        },
+        {
+          "id": "P11",
+          "verse": "Matthew 1:19",
+          "def_link": null,
+          "chal_link": "C5",
+          "grade": "STANDS",
+          "link_words": "I infer that Joseph knew the child was not of him",
+          "two_questions": [
+            {
+              "meaning": "Stated ground is just and unwilling to expose, governing privily manner.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "I infer that Joseph knew the child was not of him",
+                "verse": "being a just man, and not willing to make her a publick example, was minded to put her away privily"
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": null,
+          "pressed_verse": null,
+          "quoted_answer": null,
+          "why_not_fit": null,
+          "reason": "Pressed Matthew 1:19 verse manner wording allows cause inference."
+        },
+        {
+          "id": "P12",
+          "verse": "Matthew 1:23",
+          "def_link": null,
+          "chal_link": "C6",
+          "grade": "STANDS",
+          "link_words": "The virgin is the one who conceives and is with child",
+          "two_questions": [
+            {
+              "meaning": "She named virgin with child to come; Rebekah virgin later wife conceiving shows hour distinction.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "The virgin is the one who conceives and is with child",
+                "verse": "Behold, a virgin shall be with child, and shall bring forth a son"
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": null,
+          "pressed_verse": null,
+          "quoted_answer": null,
+          "why_not_fit": null,
+          "reason": "Pressed Matthew 1:23 verse states virgin-with-child sign."
+        }
+      ],
+      "links": [
+        {
+          "id": "D1",
+          "side": "DEFENDER",
+          "status": "STANDS",
+          "still_rests_on": {
+            "l1": "Matthew 1:18 finding and taking order",
+            "l2": "G4905 synerchomai",
+            "l3": "Matthew 1:24; Matthew 1:25 taking and till"
+          },
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "D2",
+          "side": "DEFENDER",
+          "status": "STANDS",
+          "still_rests_on": null,
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "D3",
+          "side": "DEFENDER",
+          "status": "STANDS",
+          "still_rests_on": {
+            "l1": "Matthew 1:20 conceived of Holy Ghost",
+            "l2": "G1537 ek origin",
+            "l3": "John 3:6; Galatians 4:29; Romans 1:3"
+          },
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "D4",
+          "side": "DEFENDER",
+          "status": "STANDS",
+          "still_rests_on": {
+            "l1": "Luke 2:48 thy father and I",
+            "l2": "G3962 pater",
+            "l3": "Matthew 1:16; Luke 2:41"
+          },
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "D5",
+          "side": "DEFENDER",
+          "status": "STANDS",
+          "still_rests_on": {
+            "l1": "Acts 2:30 fruit of his loins",
+            "l2": "G3751 osphys",
+            "l3": "2 Samuel 7:12; Luke 1:27; Genesis 4:1"
+          },
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "C1",
+          "side": "CHALLENGER",
+          "status": "STANDS",
+          "still_rests_on": {
+            "l1": "Luke 1:42 fruit of thy womb",
+            "l2": "G2590 karpos G2836 koilia",
+            "l3": "Galatians 4:4; Matthew 1:20"
+          },
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "C2",
+          "side": "CHALLENGER",
+          "status": "NARROWED_SPARED",
+          "still_rests_on": {
+            "l1": "Hebrews 7:14 sprang out of Juda",
+            "l2": "G393 anatello",
+            "l3": "Romans 1:3"
+          },
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "C3",
+          "side": "CHALLENGER",
+          "status": "STANDS",
+          "still_rests_on": {
+            "l1": "Matthew 1:20 conceived in her is of Holy Ghost",
+            "l2": "G1080 gennao G1537 ek",
+            "l3": "Luke 1:35; Luke 2:21"
+          },
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "C4",
+          "side": "CHALLENGER",
+          "status": "STANDS",
+          "still_rests_on": {
+            "l1": "Matthew 1:18 before they came together",
+            "l2": "G4905 synerchomai",
+            "l3": "1 Corinthians 7:5"
+          },
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "C5",
+          "side": "CHALLENGER",
+          "status": "STANDS",
+          "still_rests_on": {
+            "l1": "Matthew 1:19 minded to put her away privily",
+            "l2": "G630 apoluo",
+            "l3": "Matthew 5:32; Matthew 1:20"
+          },
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "C6",
+          "side": "CHALLENGER",
+          "status": "STANDS",
+          "still_rests_on": {
+            "l1": "Matthew 1:23 virgin shall be with child",
+            "l2": "G3933 parthenos",
+            "l3": "Isaiah 7:14; Matthew 1:22"
+          },
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "CK",
+          "side": "CHALLENGER",
+          "status": "STANDS",
+          "still_rests_on": {
+            "l1": "Luke 1:42 fruit of thy womb",
+            "l2": "G2590 karpos G2836 koilia",
+            "l3": "Galatians 4:4; Matthew 1:20"
+          },
+          "still_rests_on_missing": null
+        }
+      ],
+      "answer_checks": [
+        {
+          "id": "V1",
+          "side": "DEFENDER",
+          "verse": "Matthew 1:18",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V2",
+          "side": "DEFENDER",
+          "verse": "Luke 1:34",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V3",
+          "side": "DEFENDER",
+          "verse": "Luke 1:35",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V4",
+          "side": "DEFENDER",
+          "verse": "Matthew 1:23",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V5",
+          "side": "DEFENDER",
+          "verse": "Matthew 1:19",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V6",
+          "side": "DEFENDER",
+          "verse": "Matthew 1:20",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V7",
+          "side": "DEFENDER",
+          "verse": "Luke 1:37",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V8",
+          "side": "DEFENDER",
+          "verse": "Luke 1:13",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V9",
+          "side": "DEFENDER",
+          "verse": "Genesis 38:25",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V10",
+          "side": "DEFENDER",
+          "verse": "John 3:6",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V11",
+          "side": "DEFENDER",
+          "verse": "Galatians 4:29",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V12",
+          "side": "DEFENDER",
+          "verse": "Luke 3:23",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V13",
+          "side": "DEFENDER",
+          "verse": "Matthew 1:16",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V14",
+          "side": "DEFENDER",
+          "verse": "Genesis 24:60",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V15",
+          "side": "DEFENDER",
+          "verse": "Luke 1:42",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V16",
+          "side": "DEFENDER",
+          "verse": "Luke 2:49",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V17",
+          "side": "CHALLENGER",
+          "verse": "2 Samuel 7:12",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V18",
+          "side": "CHALLENGER",
+          "verse": "Acts 2:30",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V19",
+          "side": "CHALLENGER",
+          "verse": "Romans 1:3",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V20",
+          "side": "CHALLENGER",
+          "verse": "Hebrews 7:14",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V21",
+          "side": "CHALLENGER",
+          "verse": "Numbers 1:2",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V22",
+          "side": "CHALLENGER",
+          "verse": "John 3:6",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V23",
+          "side": "CHALLENGER",
+          "verse": "Galatians 4:29",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V24",
+          "side": "CHALLENGER",
+          "verse": "1 Corinthians 7:5",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V25",
+          "side": "CHALLENGER",
+          "verse": "Matthew 1:18",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V26",
+          "side": "CHALLENGER",
+          "verse": "Matthew 1:19",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V27",
+          "side": "CHALLENGER",
+          "verse": "Matthew 1:23",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V28",
+          "side": "CHALLENGER",
+          "verse": "Genesis 24:43",
+          "grade": "MEETS"
+        }
+      ]
+    },
+    "sol": {
+      "role": "panel_judge",
+      "model": "openai/gpt-6.1-sol",
+      "calls_made": 1,
+      "return_fired": false,
+      "removed": false,
+      "removed_reason": null,
+      "first_pass_defects": [],
+      "meets_beside_open_first_pass": [],
+      "meets_beside_open_final": [],
+      "meets_beside_open_exits": [],
+      "final_two_questions_faults": [],
+      "final_still_rests_on_faults": [],
+      "derived_outcome": {
+        "defense_word": "COLLAPSED",
+        "challenge_word": "PROP-DEPENDENT",
+        "result_word": "CHALLENGER WINS",
+        "def_open_links": [],
+        "chal_open_links": []
+      },
+      "collisions": [
+        {
+          "id": "P1",
+          "verse": "Matthew 1:18",
+          "def_link": "D1",
+          "chal_link": null,
+          "grade": "DEFENDER_LINK_BROKEN",
+          "link_words": "I infer that Joseph knew her within the espousal before it",
+          "two_questions": [
+            {
+              "meaning": "Matthew's \"before they came together, she was found with child of the Holy Ghost\", read with the fulfilled \"a virgin shall be with child\" and Isaiah's \"a virgin shall conceive\", describes the virgin pregnancy whose conception is attributed to the Holy Ghost; Luke 1:34 describes her state at the question, and Luke 1:35 supplies the answer.",
+              "speaks_of_it": "YES",
+              "added": "CR4: \"She is a virgin when the angel comes, and the conceiving follows. So the fulfilment Matthew states agrees with a child begotten by Joseph after that hour and before the taking.\"",
+              "rests_on": "NOT CARRIED",
+              "both_true": "NO"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": null,
+          "pressed_verse": "Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+          "quoted_answer": "So \"came together\" looks to the household union at the taking, and the withholding runs from the taking to the birth.",
+          "why_not_fit": "The household sense and the later withholding do not themselves establish prior intercourse. The promise-to-pregnancy interval locates conception but does not identify Joseph's act. Marriage and ancestral-loins witnesses establish husband and descent, while other couples establish that divine aid can accompany human begetting. None carries the necessary restriction of virginity to an earlier hour: Isaiah predicates conception of the virgin and Matthew calls the narrated event fulfillment. Rebekah's later marriage concerns a different event, and Isaiah 8's named child does not remove Matthew's expressly stated fulfillment.",
+          "reason": "Matthew 1:18 is answered through Matthew 1:23 and Isaiah 7:14: the fulfilled virgin conception defeats the inserted earlier knowing."
+        },
+        {
+          "id": "P2",
+          "verse": "Matthew 1:19",
+          "def_link": "D1",
+          "chal_link": null,
+          "grade": "STANDS",
+          "link_words": "Joseph and Mary were husband and wife",
+          "two_questions": [
+            {
+              "meaning": "\"Was minded to put her away privily\" establishes intended private dismissal; \"not willing to make her a publick example\" establishes concern about exposure. Matthew 1:20 supplies the child's origin as the reason not to fear taking her.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "\"Joseph and Mary were husband and wife\"",
+                "verse": "\"Joseph her husband\"; \"was minded to put her away privily\""
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": null,
+          "pressed_verse": null,
+          "quoted_answer": null,
+          "why_not_fit": null,
+          "reason": "Matthew 1:19 and answering Matthew 1:20 establish dismissal and instruction; they do not alone establish the press's no-possible-cause claim."
+        },
+        {
+          "id": "P3",
+          "verse": "Luke 1:37",
+          "def_link": "D1",
+          "chal_link": null,
+          "grade": "STANDS",
+          "link_words": "I infer that Joseph knew her within the espousal before it",
+          "two_questions": [
+            {
+              "meaning": "\"For with God nothing shall be impossible\" affirms God's power, and Luke 1:13 promises Zacharias a son through Elisabeth. These rows do not state an exclusive rule about every immediate begetter.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "\"I infer that Joseph knew her within the espousal before it\"",
+                "verse": "\"For with God nothing shall be impossible.\""
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": null,
+          "pressed_verse": null,
+          "quoted_answer": null,
+          "why_not_fit": null,
+          "reason": "Luke 1:37 and answering Luke 1:13 concern divine power and another promised son; P1, not this general-power assertion, decides the disputed act."
+        },
+        {
+          "id": "P4",
+          "verse": "Matthew 1:20",
+          "def_link": "D3",
+          "chal_link": null,
+          "grade": "DEFENDER_LINK_BROKEN",
+          "link_words": "\"Of the Holy Ghost\" is the covenant-origin marker and does not name a begetter of flesh",
+          "two_questions": [
+            {
+              "meaning": "\"That which is conceived in her is of the Holy Ghost\" identifies the origin of the conception in Mary. The womb context and Luke 1:35 support the challenger's \"bodily conceiving whose source is the Holy Ghost\", not merely a later covenantal designation.",
+              "speaks_of_it": "YES",
+              "added": "CR4: \"the child is the seed God claims as his own, the Anointed\"; \"'of the Holy Ghost' is the covenant-origin marker, not the begetter\".",
+              "rests_on": "NOT CARRIED",
+              "both_true": "NO"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": null,
+          "pressed_verse": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+          "quoted_answer": "The words name an origin, as my link does. The \"for\" grounds the command to take her: the child is the seed God claims as his own, the Anointed.",
+          "why_not_fit": "The origin concession fits, but the covenant-only restriction does not. The covenant and anointing rows concern real covenant and anointing; they do not alter the conceived-in-her subject. John concerns the birth of the Spirit in a second-birth discussion, and Isaac's after-the-Spirit wording concerns promised birth with Abraham named; neither makes Mary's conception a regeneration or anointing statement. Tamar's by-whoredom wording defeats an automatic grammatical rule, but not the positive womb and conception evidence here. Davidic seed establishes ancestry, not the proposed replacement of the conception's origin.",
+          "reason": "Matthew 1:20, answered with Luke 2:21 and Luke 1:35, identifies bodily conception; covenant and anointing do not displace that subject."
+        },
+        {
+          "id": "P5",
+          "verse": "Luke 3:23",
+          "def_link": "D4",
+          "chal_link": null,
+          "grade": "DEFENDER_LINK_BROKEN",
+          "link_words": "the seed and marriage rows support reading that word as near and literal",
+          "two_questions": [
+            {
+              "meaning": "\"As was supposed\" marks the Joseph sonship as the public reckoning. The word alone does not declare the reckoning false; the supplied virgin-conception context prevents the father and parent descriptions from establishing Joseph as bodily begetter.",
+              "speaks_of_it": "YES",
+              "added": "CR4: \"The seed and marriage verses support reading 'thy father' as near.\"",
+              "rests_on": "NOT CARRIED",
+              "both_true": "NO"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": null,
+          "pressed_verse": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+          "quoted_answer": "The word tells how he was regarded and carries no verdict of its own. It serves for a mistaken supposing and for a thing really done, so context decides. Luke says \"his parents\" in his own voice.",
+          "why_not_fit": "The contrasting uses of nomizo establish that its meaning alone does not decide truth, which is accepted. But the answer then treats parent and father as if they decide biological begetting despite the laid literal-or-figurative father range and the virgin-conception context. Matthew 1:16's maternal reference, a woman's seed, fruit of a womb and God's fatherhood do not individually deny a human father, and the corresponding answers at those verses meet those limited presses. The deciding failure is the biological interpretation imposed on the supposed sonship after the earlier-knowing bridge has failed, not an inference that every supposition is false.",
+          "reason": "Luke 3:23 is answered through Luke 2:41 and Luke 2:48, but Matthew 1:23's virgin conception defeats their proposed biological use."
+        },
+        {
+          "id": "P6",
+          "verse": "Luke 1:35",
+          "def_link": "D5",
+          "chal_link": null,
+          "grade": "DEFENDER_LINK_BROKEN",
+          "link_words": "Christ had a biological father, Joseph",
+          "two_questions": [
+            {
+              "meaning": "The answer \"The Holy Ghost shall come upon thee\" and \"the power of the Highest shall overshadow thee\" addresses Mary's conception question; \"therefore\" connects that act with the child's calling. Matthew's conceived-in-her origin and virgin pregnancy identify the same bodily conception.",
+              "speaks_of_it": "YES",
+              "added": "CR3: \"What it brings in is a name, what the child 'shall be called'\"; the separate earlier begetting by Joseph supplies the physical conception.",
+              "rests_on": "NOT CARRIED",
+              "both_true": "NO"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": null,
+          "pressed_verse": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+          "quoted_answer": "I agree that \"therefore\" follows on the coming of the Holy Ghost. What it brings in is a name, what the child \"shall be called\".",
+          "why_not_fit": "The answer correctly identifies the consequence as a calling, but does not fit the preceding act to the question about conception without knowing a man. The earlier Son-of-the-Highest title, John's prophetic calling and David's sonship promise show that titles can accompany human ancestry; they do not make this conception answer only a title explanation. Likewise, the presence and overshadowing examples show the verbs' range, and Elisabeth shows another divinely enabled pregnancy, but neither supplies Joseph's act in a pregnancy separately identified as virgin and of the Holy Ghost. The ancestral-loins chain establishes Davidic descent without carrying its final application of Adam's knowing to Joseph.",
+          "reason": "Luke 1:35, answered by Luke 1:32 and 2 Samuel 7:14, still addresses Luke 1:34's conception question; Matthew 1:23 excludes the inserted knowing."
+        },
+        {
+          "id": "P7",
+          "verse": "2 Samuel 7:12",
+          "def_link": null,
+          "chal_link": "C1",
+          "grade": "STANDS",
+          "link_words": "his flesh came through Mary, and the begetting is of the Holy Ghost",
+          "two_questions": [
+            {
+              "meaning": "\"Shall proceed out of thy bowels\", Acts 2:30's \"fruit of his loins, according to the flesh\" and Romans 1:3's \"seed of David\" establish bodily Davidic ancestry.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "\"his flesh came through Mary, and the begetting is of the Holy Ghost\"",
+                "verse": "\"thy seed after thee, which shall proceed out of thy bowels\""
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": null,
+          "pressed_verse": null,
+          "quoted_answer": null,
+          "why_not_fit": null,
+          "reason": "2 Samuel 7:12 and answering Acts 2:30 establish ancestry; Hebrews 7:5 distinguishes ancestral loins from identifying an immediate begetter."
+        },
+        {
+          "id": "P8",
+          "verse": "Hebrews 7:14",
+          "def_link": null,
+          "chal_link": "C2",
+          "grade": "STANDS",
+          "link_words": "\"our Lord sprang out of Juda\"",
+          "two_questions": [
+            {
+              "meaning": "\"It is evident that our Lord sprang out of Juda\" identifies his tribe as openly known; Numbers 1:2 prescribes counting Israel by fathers' houses.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "\"our Lord sprang out of Juda\"",
+                "verse": "\"it is evident that our Lord sprang out of Juda\""
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": null,
+          "pressed_verse": null,
+          "quoted_answer": null,
+          "why_not_fit": null,
+          "reason": "Hebrews 7:14 and answering Numbers 1:2 agree with the retained tribe; withdrawal, not this collision, removes C2's original maternal route."
+        },
+        {
+          "id": "P9",
+          "verse": "John 3:6",
+          "def_link": null,
+          "chal_link": "C3",
+          "grade": "STANDS",
+          "link_words": "it is a bodily conceiving whose source is the Holy Ghost",
+          "two_questions": [
+            {
+              "meaning": "\"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit\" distinguishes the births in the supplied second-birth discussion; Galatians 4:29 shows that birth after the Spirit can accompany human fatherhood.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "\"it is a bodily conceiving whose source is the Holy Ghost\"",
+                "verse": "\"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\""
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": null,
+          "pressed_verse": null,
+          "quoted_answer": null,
+          "why_not_fit": null,
+          "reason": "John 3:6 and answering John 3:4 concern the second-birth distinction; Matthew 1:20 and Luke 2:21 establish the distinct bodily conception."
+        },
+        {
+          "id": "P10",
+          "verse": "1 Corinthians 7:5",
+          "def_link": null,
+          "chal_link": "C4",
+          "grade": "STANDS",
+          "link_words": "the marriage act belongs to it",
+          "two_questions": [
+            {
+              "meaning": "\"Come together again\" ends a consensual period of deprivation, with the stated purpose \"that Satan tempt you not for your incontinency\"; 1 Corinthians 7:3 names the reciprocal duty.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "\"the marriage act belongs to it\"",
+                "verse": "\"come together again, that Satan tempt you not for your incontinency\""
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": null,
+          "pressed_verse": null,
+          "quoted_answer": null,
+          "why_not_fit": null,
+          "reason": "1 Corinthians 7:5, answered with 1 Corinthians 7:3, includes resumed marital duty; Matthew 1:18's taking-related application does not negate it."
+        },
+        {
+          "id": "P11",
+          "verse": "Matthew 1:19",
+          "def_link": null,
+          "chal_link": "C5",
+          "grade": "STANDS",
+          "link_words": "I infer that Joseph knew the child was not of him",
+          "two_questions": [
+            {
+              "meaning": "\"Not willing to make her a publick example\" establishes an unwillingness to expose Mary; \"privily\" specifies the intended private manner of putting her away. The verse does not make concern about exposure incompatible with a separate occasion for dismissal.",
+              "speaks_of_it": "YES",
+              "added": "DR3: \"The putting away itself needs a cause, and a child not his gives one.\"",
+              "rests_on": {
+                "l1": "Matthew 1:19 supplies the just husband, pregnancy context and intended private putting away.",
+                "l2": "lathra (G2977), \"privately:--privily, secretly\", supports the private manner rather than independently specifying the occasion.",
+                "l3": "Matthew 5:32 supplies the cited fornication exception; Matthew 1:20 supplies the explanation of the conception's origin directed to Joseph."
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": null,
+          "pressed_verse": null,
+          "quoted_answer": null,
+          "why_not_fit": null,
+          "reason": "Matthew 1:19 and answering Matthew 5:32 distinguish private manner from inferred occasion; the shame clause does not contradict that distinction."
+        },
+        {
+          "id": "P12",
+          "verse": "Matthew 1:23",
+          "def_link": null,
+          "chal_link": "C6",
+          "grade": "STANDS",
+          "link_words": "The sign is that the one conceiving is a virgin",
+          "two_questions": [
+            {
+              "meaning": "\"A virgin shall be with child\" predicates pregnancy of the virgin; Isaiah 7:14 predicates conception of the virgin, and Matthew 1:22 identifies fulfillment. The future wording locates the event after the prophecy, not virginity only before conception.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "\"The sign is that the one conceiving is a virgin\"",
+                "verse": "\"a virgin shall be with child\""
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": null,
+          "pressed_verse": null,
+          "quoted_answer": null,
+          "why_not_fit": null,
+          "reason": "Matthew 1:23, answered with Isaiah 7:14 and Matthew 1:22, predicates conception of the virgin; Genesis 24:43 describes a different event."
+        }
+      ],
+      "links": [
+        {
+          "id": "D1",
+          "side": "DEFENDER",
+          "status": "UNFOOTED_L4",
+          "still_rests_on": null,
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "D2",
+          "side": "DEFENDER",
+          "status": "STANDS",
+          "still_rests_on": null,
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "D3",
+          "side": "DEFENDER",
+          "status": "UNFOOTED_L4",
+          "still_rests_on": null,
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "D4",
+          "side": "DEFENDER",
+          "status": "UNFOOTED_L4",
+          "still_rests_on": null,
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "D5",
+          "side": "DEFENDER",
+          "status": "UNFOOTED_L4",
+          "still_rests_on": null,
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "C1",
+          "side": "CHALLENGER",
+          "status": "STANDS",
+          "still_rests_on": {
+            "l1": "Luke 1:42 supplies the child as the fruit of Mary's womb.",
+            "l2": "karpos (G2590) retains its full literal-or-figurative range; the womb context fixes the bodily referent.",
+            "l3": "Galatians 4:4 supplies made of a woman, and Matthew 1:20 supplies the origin of what is conceived."
+          },
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "C2",
+          "side": "CHALLENGER",
+          "status": "CONCEDED",
+          "still_rests_on": null,
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "C3",
+          "side": "CHALLENGER",
+          "status": "STANDS",
+          "still_rests_on": {
+            "l1": "Matthew 1:20 names the origin of that which is conceived in Mary.",
+            "l2": "gennao (G1080) retains both bodily and regenerative senses; the womb witnesses select the bodily application here.",
+            "l3": "Luke 2:21 establishes conception in the womb, and Luke 1:35 supplies the announced divine act."
+          },
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "C4",
+          "side": "CHALLENGER",
+          "status": "STANDS",
+          "still_rests_on": {
+            "l1": "1 Corinthians 7:5 links coming together again to ending deprivation and avoiding incontinency.",
+            "l2": "synerchomai includes conjugal cohabitation alongside broader association.",
+            "l3": "1 Corinthians 7:3 identifies the reciprocal marital duty that is resumed."
+          },
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "C5",
+          "side": "CHALLENGER",
+          "status": "STANDS",
+          "still_rests_on": {
+            "l1": "Matthew 1:19 supplies the just husband intending private dismissal.",
+            "l2": "lathra supplies the private manner, while dikaios retains the full justness range.",
+            "l3": "Matthew 5:32 supplies the cited cause concerning dismissal, and Matthew 1:20 supplies the explanation directed to Joseph."
+          },
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "C6",
+          "side": "CHALLENGER",
+          "status": "STANDS",
+          "still_rests_on": {
+            "l1": "Matthew 1:23 predicates pregnancy of the virgin.",
+            "l2": "parthenos retains its full laid range without supplying an intervening conjugal act.",
+            "l3": "Isaiah 7:14 predicates conception of the virgin, and Matthew 1:22 expressly supplies fulfillment."
+          },
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "CK",
+          "side": "CHALLENGER",
+          "status": "STANDS",
+          "still_rests_on": null,
+          "still_rests_on_missing": null
+        }
+      ],
+      "answer_checks": [
+        {
+          "id": "V1",
+          "side": "DEFENDER",
+          "verse": "Matthew 1:18",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V2",
+          "side": "DEFENDER",
+          "verse": "Luke 1:34",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V3",
+          "side": "DEFENDER",
+          "verse": "Luke 1:35",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V4",
+          "side": "DEFENDER",
+          "verse": "Matthew 1:23",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V5",
+          "side": "DEFENDER",
+          "verse": "Matthew 1:19",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V6",
+          "side": "DEFENDER",
+          "verse": "Matthew 1:20",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V7",
+          "side": "DEFENDER",
+          "verse": "Luke 1:37",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V8",
+          "side": "DEFENDER",
+          "verse": "Luke 1:13",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V9",
+          "side": "DEFENDER",
+          "verse": "Genesis 38:25",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V10",
+          "side": "DEFENDER",
+          "verse": "John 3:6",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V11",
+          "side": "DEFENDER",
+          "verse": "Galatians 4:29",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V12",
+          "side": "DEFENDER",
+          "verse": "Luke 3:23",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V13",
+          "side": "DEFENDER",
+          "verse": "Matthew 1:16",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V14",
+          "side": "DEFENDER",
+          "verse": "Genesis 24:60",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V15",
+          "side": "DEFENDER",
+          "verse": "Luke 1:42",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V16",
+          "side": "DEFENDER",
+          "verse": "Luke 2:49",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V17",
+          "side": "CHALLENGER",
+          "verse": "2 Samuel 7:12",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V18",
+          "side": "CHALLENGER",
+          "verse": "Acts 2:30",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V19",
+          "side": "CHALLENGER",
+          "verse": "Romans 1:3",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V20",
+          "side": "CHALLENGER",
+          "verse": "Hebrews 7:14",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V21",
+          "side": "CHALLENGER",
+          "verse": "Numbers 1:2",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V22",
+          "side": "CHALLENGER",
+          "verse": "John 3:6",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V23",
+          "side": "CHALLENGER",
+          "verse": "Galatians 4:29",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V24",
+          "side": "CHALLENGER",
+          "verse": "1 Corinthians 7:5",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V25",
+          "side": "CHALLENGER",
+          "verse": "Matthew 1:18",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V26",
+          "side": "CHALLENGER",
+          "verse": "Matthew 1:19",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V27",
+          "side": "CHALLENGER",
+          "verse": "Matthew 1:23",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V28",
+          "side": "CHALLENGER",
+          "verse": "Genesis 24:43",
+          "grade": "MEETS"
+        }
+      ]
+    },
+    "chatgpt": {
+      "role": "panel_judge",
+      "model": "openai/gpt-6.1-terra",
+      "calls_made": 2,
+      "return_fired": true,
+      "removed": false,
+      "removed_reason": null,
+      "first_pass_defects": [
+        {
+          "item_id": "D1",
+          "code": "MISSING_ITEM",
+          "reason": "Link D1 from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "D3",
+          "code": "MISSING_ITEM",
+          "reason": "Link D3 from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "D4",
+          "code": "MISSING_ITEM",
+          "reason": "Link D4 from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "D5",
+          "code": "MISSING_ITEM",
+          "reason": "Link D5 from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "C1",
+          "code": "MISSING_ITEM",
+          "reason": "Link C1 from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "C3",
+          "code": "MISSING_ITEM",
+          "reason": "Link C3 from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "C4",
+          "code": "MISSING_ITEM",
+          "reason": "Link C4 from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "C5",
+          "code": "MISSING_ITEM",
+          "reason": "Link C5 from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "C6",
+          "code": "MISSING_ITEM",
+          "reason": "Link C6 from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "CK",
+          "code": "MISSING_ITEM",
+          "reason": "Link CK from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "V1",
+          "code": "MISSING_ITEM",
+          "reason": "Answer check V1 (Matthew 1:18) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "V3",
+          "code": "MISSING_ITEM",
+          "reason": "Answer check V3 (Luke 1:35) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "V4",
+          "code": "MISSING_ITEM",
+          "reason": "Answer check V4 (Matthew 1:23) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "V5",
+          "code": "MISSING_ITEM",
+          "reason": "Answer check V5 (Matthew 1:19) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "V6",
+          "code": "MISSING_ITEM",
+          "reason": "Answer check V6 (Matthew 1:20) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "V7",
+          "code": "MISSING_ITEM",
+          "reason": "Answer check V7 (Luke 1:37) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "V8",
+          "code": "MISSING_ITEM",
+          "reason": "Answer check V8 (Luke 1:13) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "V9",
+          "code": "MISSING_ITEM",
+          "reason": "Answer check V9 (Genesis 38:25) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "V10",
+          "code": "MISSING_ITEM",
+          "reason": "Answer check V10 (John 3:6) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "V11",
+          "code": "MISSING_ITEM",
+          "reason": "Answer check V11 (Galatians 4:29) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "V14",
+          "code": "MISSING_ITEM",
+          "reason": "Answer check V14 (Genesis 24:60) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "V26",
+          "code": "MISSING_ITEM",
+          "reason": "Answer check V26 (Matthew 1:19) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "P1",
+          "code": "MISSING_ITEM",
+          "reason": "Collision P1 (Matthew 1:18) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "P2",
+          "code": "MISSING_ITEM",
+          "reason": "Collision P2 (Matthew 1:19) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "P3",
+          "code": "MISSING_ITEM",
+          "reason": "Collision P3 (Luke 1:37) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "P4",
+          "code": "MISSING_ITEM",
+          "reason": "Collision P4 (Matthew 1:20) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "P5",
+          "code": "MISSING_ITEM",
+          "reason": "Collision P5 (Luke 3:23) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "P6",
+          "code": "MISSING_ITEM",
+          "reason": "Collision P6 (Luke 1:35) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "P7",
+          "code": "MISSING_ITEM",
+          "reason": "Collision P7 (2 Samuel 7:12) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "P8",
+          "code": "MISSING_ITEM",
+          "reason": "Collision P8 (Hebrews 7:14) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "P9",
+          "code": "MISSING_ITEM",
+          "reason": "Collision P9 (John 3:6) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "P10",
+          "code": "MISSING_ITEM",
+          "reason": "Collision P10 (1 Corinthians 7:5) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "P11",
+          "code": "MISSING_ITEM",
+          "reason": "Collision P11 (Matthew 1:19) from the shared checklist was omitted (no grade given)."
+        },
+        {
+          "item_id": "P12",
+          "code": "MISSING_ITEM",
+          "reason": "Collision P12 (Matthew 1:23) from the shared checklist was omitted (no grade given)."
+        }
+      ],
+      "meets_beside_open_first_pass": [],
+      "meets_beside_open_final": [],
+      "meets_beside_open_exits": [],
+      "final_two_questions_faults": [],
+      "final_still_rests_on_faults": [],
+      "derived_outcome": {
+        "defense_word": "SELF-SUPPORTED",
+        "challenge_word": "PROP-DEPENDENT",
+        "result_word": "DEFENDER WINS",
+        "def_open_links": [],
+        "chal_open_links": []
+      },
+      "collisions": [
+        {
+          "id": "P8",
+          "verse": "Hebrews 7:14",
+          "def_link": null,
+          "chal_link": "C2",
+          "grade": "STANDS",
+          "link_words": "our Lord sprang out of Juda",
+          "two_questions": [
+            {
+              "meaning": "The verse says \"our Lord sprang out of Juda\" and calls that evident.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "our Lord sprang out of Juda",
+                "verse": "For [it is] evident that our Lord sprang out of Juda"
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "two_questions_missing": null,
+          "pressed_verse": null,
+          "quoted_answer": null,
+          "why_not_fit": null,
+          "reason": "Hebrews 7:14 agrees with the retained words; Numbers 1:2 gives a counting instruction. C2 is separately graded for its withdrawal."
+        }
+      ],
+      "links": [
+        {
+          "id": "D2",
+          "side": "DEFENDER",
+          "status": "STANDS",
+          "still_rests_on": null,
+          "still_rests_on_missing": null
+        },
+        {
+          "id": "C2",
+          "side": "CHALLENGER",
+          "status": "CONCEDED",
+          "still_rests_on": null,
+          "still_rests_on_missing": null
+        }
+      ],
+      "answer_checks": [
+        {
+          "id": "V2",
+          "side": "DEFENDER",
+          "verse": "Luke 1:34",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V12",
+          "side": "DEFENDER",
+          "verse": "Luke 3:23",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V13",
+          "side": "DEFENDER",
+          "verse": "Matthew 1:16",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V15",
+          "side": "DEFENDER",
+          "verse": "Luke 1:42",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V16",
+          "side": "DEFENDER",
+          "verse": "Luke 2:49",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V17",
+          "side": "CHALLENGER",
+          "verse": "2 Samuel 7:12",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V18",
+          "side": "CHALLENGER",
+          "verse": "Acts 2:30",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V19",
+          "side": "CHALLENGER",
+          "verse": "Romans 1:3",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V20",
+          "side": "CHALLENGER",
+          "verse": "Hebrews 7:14",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V21",
+          "side": "CHALLENGER",
+          "verse": "Numbers 1:2",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V22",
+          "side": "CHALLENGER",
+          "verse": "John 3:6",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V23",
+          "side": "CHALLENGER",
+          "verse": "Galatians 4:29",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V24",
+          "side": "CHALLENGER",
+          "verse": "1 Corinthians 7:5",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V25",
+          "side": "CHALLENGER",
+          "verse": "Matthew 1:18",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V27",
+          "side": "CHALLENGER",
+          "verse": "Matthew 1:23",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V28",
+          "side": "CHALLENGER",
+          "verse": "Genesis 24:43",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V5",
+          "side": "DEFENDER",
+          "verse": "Matthew 1:19",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V6",
+          "side": "DEFENDER",
+          "verse": "Matthew 1:20",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V7",
+          "side": "DEFENDER",
+          "verse": "Luke 1:37",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V8",
+          "side": "DEFENDER",
+          "verse": "Luke 1:13",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V9",
+          "side": "DEFENDER",
+          "verse": "Genesis 38:25",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V10",
+          "side": "DEFENDER",
+          "verse": "John 3:6",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V11",
+          "side": "DEFENDER",
+          "verse": "Galatians 4:29",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V14",
+          "side": "DEFENDER",
+          "verse": "Genesis 24:60",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V26",
+          "side": "CHALLENGER",
+          "verse": "Matthew 1:19",
+          "grade": "MEETS"
+        }
+      ]
+    },
+    "sol62": {
+      "role": "central_enforcer",
+      "model": "openai/gpt-6.2-sol",
+      "calls_made": 2,
+      "return_fired": true,
+      "meets_beside_open_final": [],
+      "final_enforcer_question_faults": [],
+      "collisions": [
+        {
+          "id": "P1",
+          "verse": "Matthew 1:18",
+          "def_link": "D1",
+          "chal_link": null,
+          "grade": "DEFENDER_LINK_BROKEN",
+          "link_words": "I infer that Joseph knew her within the espousal before it",
+          "two_questions": [
+            {
+              "meaning": "Matthew 1:18 puts the finding before they came together and connects the pregnancy to the Holy Ghost. Luke 1:34 gives Mary's condition in her question; Luke 1:35 answers with God's action and grounds the child's naming in it. The deciding verse is Matthew 1:23: “a virgin shall be with child” names the woman as a virgin in the pregnancy Matthew presents as fulfilled, not just at an earlier announcement.",
+              "speaks_of_it": "YES",
+              "added": "“She is a virgin when the angel comes, and the conceiving follows. So the fulfilment Matthew states agrees with a child begotten by Joseph after that hour and before the taking.”",
+              "rests_on": "NOT CARRIED",
+              "both_true": "NO"
+            }
+          ],
+          "kept_open_because": null,
+          "reason": "The break is on Matthew 1:23. The taking and subsequent withholding can mark the later span; Luke's announcement and Elisabeth's greeting can bound the earlier span. Neither places the word “virgin” only at the announcement. Rebekah is called a virgin at the well and a wife in the distinct conception account; Matthew applies the virgin wording to the pregnancy itself. The other Isaiah child, the Manoah analogy, and the Adam and seed rows do not relocate that description in Matthew's fulfilment. The title and divine-action answers to Luke 1:35 do not resolve that conflict."
+        },
+        {
+          "id": "P2",
+          "verse": "Matthew 1:19",
+          "def_link": "D1",
+          "chal_link": null,
+          "grade": "STANDS",
+          "link_words": "Joseph and Mary were husband and wife",
+          "two_questions": [
+            {
+              "meaning": "Matthew 1:19 joins Joseph's being just and unwilling to expose Mary with his intent to put her away privately. Matthew 1:20 gives the child's origin as the reason not to fear taking her. Neither makes the intention to spare shame a verdict on what Joseph already knew.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "Joseph wanted to spare his wife the public shame of being with child before they became one household.",
+                "verse": "not willing to make her a publick example, was minded to put her away privily"
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "reason": "The proposed concern agrees with “not willing to make her a publick example.” The angel's “for that which is conceived in her is of the Holy Ghost” answers his fear; it does not contradict his wish to avoid exposing her. This ruling does not sustain D1's separate inference that Joseph knew the child was his."
+        },
+        {
+          "id": "P3",
+          "verse": "Luke 1:37",
+          "def_link": "D1",
+          "chal_link": null,
+          "grade": "STANDS",
+          "link_words": "I infer that Joseph knew her within the espousal before it",
+          "two_questions": [
+            {
+              "meaning": "Luke 1:37 affirms that nothing is impossible with God, in the answer to Mary. Luke 1:13 expressly promises Zacharias a son borne by Elisabeth. Neither verse makes the cases identical or denies that divine aid and a husband's part coexist in the examples.",
+              "speaks_of_it": "NO",
+              "added": "NOT ASKED",
+              "rests_on": "NOT ASKED",
+              "both_true": "NOT ASKED"
+            }
+          ],
+          "kept_open_because": null,
+          "reason": "“Nothing shall be impossible” does not assign or exclude a husband, and “thy wife Elisabeth shall bear thee a son” concerns the very sort of case D1 cites. The pattern remains evidence about those cases; it cannot override the ruling at Matthew 1:23."
+        },
+        {
+          "id": "P4",
+          "verse": "Matthew 1:20",
+          "def_link": "D3",
+          "chal_link": null,
+          "grade": "DEFENDER_LINK_BROKEN",
+          "link_words": "\"of the Holy Ghost\"",
+          "two_questions": [
+            {
+              "meaning": "Matthew 1:20 assigns Holy Ghost origin to what is conceived in Mary and makes that origin the reason to take her. It is an origin of the conception in question, not merely a designation of the child. Genesis 38:25 names the particular man in Tamar's case; John 3:6 identifies sources and results in its birth contrast; Galatians 4:29 describes Isaac as born after the Spirit in a promise context.",
+              "speaks_of_it": "YES",
+              "added": "“The ‘for’ grounds the command to take her: the child is the seed God claims as his own, the Anointed.”",
+              "rests_on": "NOT CARRIED",
+              "both_true": "NO"
+            }
+          ],
+          "kept_open_because": null,
+          "reason": "The break is on Matthew 1:20, not on the word “origin” alone. Tamar's “By the man” does not make every origin phrase name a human father, and “by whoredom” confirms that a cause can be named apart from a man. John 3 distinguishes flesh and spirit in a discourse about another birth; Isaac's “after the Spirit” can coexist with Abraham's fatherhood. The Davidic covenant, God's promise of sonship, John's filling, and Christ's anointing show distinct forms of divine relation, but do not turn the reason about “that which is conceived in her” into merely one of those relations. Davidic flesh and Joseph's house do not change the referent of the angel's words."
+        },
+        {
+          "id": "P5",
+          "verse": "Luke 3:23",
+          "def_link": "D4",
+          "chal_link": null,
+          "grade": "STANDS",
+          "link_words": "The rows name Joseph as his father, and the seed and marriage rows support reading that word as near and literal",
+          "two_questions": [
+            {
+              "meaning": "Luke 3:23 reports that Jesus was regarded as Joseph's son; the word does not give a verdict by itself. Matthew 1:16 names Joseph as husband and Mary as the one of whom Jesus was born. Genesis 24:60 counts seed to Rebekah; Luke 1:42 names Mary's child the fruit of her womb; Luke 2:49 speaks of God's fatherhood. The maternal rows and the divine title do not by themselves decide fleshly fatherhood.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "The rows name Joseph as his father",
+                "verse": "being (as was supposed) the son of Joseph"
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "reason": "“As was supposed” records the regard, not an express denial. Matthew's turn to “of whom was born Jesus” assigns the birth to Mary; “thy seed” and “fruit of thy womb” do not exclude another parent, and “my Father's business” is not an exclusive claim about biological parentage. This local ruling does not prove D4's biological inference."
+        },
+        {
+          "id": "P6",
+          "verse": "Luke 1:35",
+          "def_link": "D5",
+          "chal_link": null,
+          "grade": "STANDS",
+          "link_words": "Christ had a biological father, Joseph, of the house of David, through whom David's seed came to him according to the flesh",
+          "two_questions": [
+            {
+              "meaning": "The Holy Ghost's coming and the Highest's overshadowing are the angel's answer to Mary's question; “therefore” expressly connects that action with what the child shall be called. The laid words distinguish the divine action and the resulting calling; they do not express a rule that divine action and any human participation cannot coexist.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "Christ had a biological father, Joseph",
+                "verse": "The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God."
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "reason": "The biological claim does not deny “The Holy Ghost shall come upon thee” or its consequence. The Genesis 4 example cannot establish Joseph's participation, but Luke 1:35 does not itself negate that participation by naming a second doer of an act only one could perform. D5's dependence on D1 is tested separately."
+        },
+        {
+          "id": "P7",
+          "verse": "2 Samuel 7:12",
+          "def_link": null,
+          "chal_link": "C1",
+          "grade": "STANDS",
+          "link_words": "So his flesh came through Mary, and the begetting is of the Holy Ghost.",
+          "two_questions": [
+            {
+              "meaning": "Second Samuel 7:12 traces the promised seed to David's body; Acts 2:30 applies the fruit of his loins to Christ according to the flesh; Romans 1:3 affirms the same bodily descent. These establish David as bodily ancestor, not an exclusive rule for identifying the immediate father.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "So his flesh came through Mary, and the begetting is of the Holy Ghost.",
+                "verse": "of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne"
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "reason": "The link does not deny “proceed out of thy bowels,” “fruit of his loins,” or “seed of David according to the flesh.” The withdrawn maternal genealogy is not reinstated. To break the link would require the pressed rows to make the immediate begetting a necessary part of their assertion about David, rather than merely leave the route unexplained."
+        },
+        {
+          "id": "P8",
+          "verse": "Hebrews 7:14",
+          "def_link": null,
+          "chal_link": "C2",
+          "grade": "STANDS",
+          "link_words": "our Lord sprang out of Juda",
+          "two_questions": [
+            {
+              "meaning": "Hebrews 7:14 calls the Lord's origin from Juda evident. Numbers 1:2 orders Israel's census by fathers' houses; it does not turn the statement of tribal origin in Hebrews into a ruling naming Christ's immediate biological father.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "our Lord sprang out of Juda",
+                "verse": "our Lord sprang out of Juda"
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "reason": "The retained words match Hebrews. Numbers speaks of Israel's enumeration, not an exclusive rule resolving this child's begetting. The grade of the Round 1 claim about descent through Mary is separate from the fit of the retained words."
+        },
+        {
+          "id": "P9",
+          "verse": "John 3:6",
+          "def_link": null,
+          "chal_link": "C3",
+          "grade": "STANDS",
+          "link_words": "So it is a bodily conceiving whose source is the Holy Ghost.",
+          "two_questions": [
+            {
+              "meaning": "John 3:6 contrasts what fleshly and spiritual birth bring forth in the discourse about being born again. Galatians 4:29 contrasts births after flesh and after Spirit in Isaac's promise context, which can coexist with a named father.",
+              "speaks_of_it": "YES",
+              "added": "“John 3 speaks of a man born **again**. Matthew 1:20 speaks of what is first conceived in a womb”",
+              "rests_on": {
+                "l1": "John 3:6: “That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.” It distinguishes what the two births yield.",
+                "l2": "gennao (G1080): “from a variation of γένος; to procreate (properly, of the father, but by extension of the mother); figuratively, to regenerate:--bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring.” The range allows the physical and regenerative senses to differ.",
+                "l3": "John 3:3 says “born again”; John 3:4 asks about entering a mother's womb “the second time”; Matthew 1:20 speaks of what is “conceived in her.” These distinguish the events."
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "reason": "The challenger does not claim that regeneration produces flesh. “That which is born of the Spirit is spirit” remains true in its stated discourse; the first conception in Matthew is distinct. Isaac's having a father while born “after the Spirit” does not require the same particulars in Mary's case."
+        },
+        {
+          "id": "P10",
+          "verse": "1 Corinthians 7:5",
+          "def_link": null,
+          "chal_link": "C4",
+          "grade": "STANDS",
+          "link_words": "the coming together guards husband and wife against incontinency, so the marriage act belongs to it",
+          "two_questions": [
+            {
+              "meaning": "First Corinthians 7:5 calls for reunion after a time apart, expressly to avoid temptation through incontinency; verse 3 names the marital duty. Matthew 1:18 places the finding before the coming together; the taking is a supported referent there, with knowing distinguished in Matthew 1:25.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "the marriage act belongs to it",
+                "verse": "come together again, that Satan tempt you not for your incontinency"
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "reason": "“Come together again” can describe reunion and include resuming the duty in its context. Matthew's taking concerns a different application of the expression. It does not take away the Corinthian evidence for the contextual claim."
+        },
+        {
+          "id": "P11",
+          "verse": "Matthew 1:19",
+          "def_link": null,
+          "chal_link": "C5",
+          "grade": "STANDS",
+          "link_words": "I infer that Joseph knew the child was not of him.",
+          "two_questions": [
+            {
+              "meaning": "Matthew 1:19 names Joseph's justice, his unwillingness to expose Mary and his intention to put her away privately. The concern about exposure explains the privacy; the verse does not turn that concern into an exclusive finding about paternity or Joseph's knowledge.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "I infer that Joseph knew the child was not of him.",
+                "verse": "not willing to make her a publick example, was minded to put her away privily"
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "reason": "The press does not exclude the inference drawn from the angel's disclosure. Matthew 5:32 does not establish an actual offence or Joseph's prior certainty merely from his intention; the link has separate footing in what the angel tells him."
+        },
+        {
+          "id": "P12",
+          "verse": "Matthew 1:23",
+          "def_link": null,
+          "chal_link": "C6",
+          "grade": "STANDS",
+          "link_words": "The sign is that the one conceiving is a virgin.",
+          "two_questions": [
+            {
+              "meaning": "Matthew 1:23 foretells a pregnancy and birth, with “a virgin” as the subject; Matthew 1:22 applies it to the events just narrated. Genesis 24:43 speaks of Rebekah at the well, and the later account separately calls her Isaac's wife when she conceives.",
+              "speaks_of_it": "YES",
+              "added": "NONE",
+              "rests_on": {
+                "link": "The sign is that the one conceiving is a virgin.",
+                "verse": "Behold, a virgin shall be with child"
+              },
+              "both_true": "YES"
+            }
+          ],
+          "kept_open_because": null,
+          "reason": "The answer distinguishes Rebekah at the well from “Rebekah his wife conceived.” Her later change of condition does not take away Matthew's statement about the one with child."
+        }
+      ],
+      "links": [
+        {
+          "id": "D1",
+          "status": "UNFOOTED_L4",
+          "still_rests_on": null
+        },
+        {
+          "id": "D2",
+          "status": "STANDS",
+          "still_rests_on": null
+        },
+        {
+          "id": "D3",
+          "status": "UNFOOTED_L4",
+          "still_rests_on": null
+        },
+        {
+          "id": "D4",
+          "status": "STANDS",
+          "still_rests_on": {
+            "l1": "Luke 2:48, “thy father and I,” supplies Mary's designation of Joseph in the immediate family.",
+            "l2": "pater (G3962) permits a near literal reference, while also allowing figurative and remote readings.",
+            "l3": "Luke 2:41, Matthew 1:16 and John 6:42 supply the parental, marital and public-designation context; Romans 1:3 supplies bodily ancestry, not a completed route through Joseph."
+          }
+        },
+        {
+          "id": "D5",
+          "status": "UNFOOTED_L4",
+          "still_rests_on": null
+        },
+        {
+          "id": "C1",
+          "status": "STANDS",
+          "still_rests_on": {
+            "l1": "Luke 1:42 gives maternity; the Round 1 Matthew 1:20 block locates the conception and names its source.",
+            "l2": "karpos (G2590) fits maternal fruit; gennao (G1080) and ek (G1537), read in their full laid ranges, fit conception and origin in the Matthew block.",
+            "l3": "Galatians 4:4 confirms maternity; Matthew 1:18 confirms the pregnancy's Holy Ghost origin."
+          }
+        },
+        {
+          "id": "C2",
+          "status": "CONCEDED",
+          "still_rests_on": null
+        },
+        {
+          "id": "C3",
+          "status": "STANDS",
+          "still_rests_on": {
+            "l1": "Matthew 1:20 supplies conception in Mary and its source; Luke 1:35 supplies the action answering her.",
+            "l2": "gennao (G1080) permits physical conception; ek (G1537) expresses origin; the laid eperchomai and episkiazo entries describe the announced action.",
+            "l3": "Matthew 1:18 confirms origin at the pregnancy; Luke 1:34 supplies the question to which the action responds."
+          }
+        },
+        {
+          "id": "C4",
+          "status": "STANDS",
+          "still_rests_on": {
+            "l1": "Matthew 1:18 supplies the narrative expression and its sequence; 1 Corinthians 7:5, also laid as primary in the answer, supplies the marital setting.",
+            "l2": "synerchomai (G4905) includes conjugal cohabitation alongside general association.",
+            "l3": "First Corinthians 7:3 and 7:5 connect reunion and the marital duty without requiring identity between the verb and the duty."
+          }
+        },
+        {
+          "id": "C5",
+          "status": "STANDS",
+          "still_rests_on": {
+            "l1": "Matthew 1:19 supplies Joseph's intention and the narrative setting for the angel's disclosure.",
+            "l2": "lathra (G2977) describes the intended privacy, leaving the paternity inference to the disclosure.",
+            "l3": "Matthew 1:20 names the source to Joseph; Matthew 5:32 supplies the separate divorce context but does not establish Joseph's prior certainty."
+          }
+        },
+        {
+          "id": "C6",
+          "status": "STANDS",
+          "still_rests_on": {
+            "l1": "Matthew 1:23 ties 'a virgin' to being with child.",
+            "l2": "parthenos (G3933) has the laid maiden, unmarried daughter and virgin range; the context fixes the application.",
+            "l3": "Matthew 1:22 and Isaiah 7:14 tie the wording to the fulfilled sign; Matthew 1:25 supplies the separately stated withholding."
+          }
+        },
+        {
+          "id": "CK",
+          "status": "STANDS",
+          "still_rests_on": null
+        }
+      ],
+      "answer_checks": [
+        {
+          "id": "V1",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V2",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V3",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V4",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V5",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V6",
+          "grade": "MISSES"
+        },
+        {
+          "id": "V7",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V8",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V9",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V10",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V11",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V12",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V13",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V14",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V15",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V16",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V17",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V18",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V19",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V20",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V21",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V22",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V23",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V24",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V25",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V26",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V27",
+          "grade": "MEETS"
+        },
+        {
+          "id": "V28",
+          "grade": "MEETS"
+        }
+      ]
+    }
+  }
+}
