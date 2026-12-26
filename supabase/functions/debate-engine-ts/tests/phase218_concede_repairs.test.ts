@@ -191,12 +191,22 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
       assert.deepEqual(got, { kind: 'link', ...fresh, ...own }, 'nothing of the old entry stays');
       assert.equal(rest, other);
     }
+    for (const name of [`LINK ${id}`, `link ${id.toLowerCase()}`, ` Link ${id} `]) assert.deepEqual(take({ ...fresh, id: name, statement: SAID })[0], { kind: 'link', ...fresh, statement: SAID }, name);
+    assert.deepEqual(take({ link_id: `LINK ${id}`, grade: 'CONCEDED', layers: OWN, statement: SAID })[0].grade, 'CONCEDED');
     for (const blank of [undefined, null, '', 'null', 'none', 'n/a', '-', '\u2013'])
       assert.equal(take({ ...fresh, statement: blank, reason: blank })[0], old, `blank ${blank}`);
     for (const grade of [undefined, null, '', 'BROKEN', '-']) assert.equal(take({ ...fresh, grade, statement: SAID })[0], old, `grade ${grade}`);
     assert.equal(take({ ...fresh, layers: {}, statement: SAID })[0], old);
     assert.equal(take()[0], old);
     assert.equal(take({ ...fresh, statement: SAID }, { ...fresh, statement: SAID })[0], old, 'two answers for one link');
+  });
+
+  test(`CR-20 ${side}: the judge's answer and grade are read under "LINK ${id}" as well (Wall 19545 B)`, async () => {
+    on();
+    const named = lift({}, { id: `LINK ${id}` });
+    named.concede_answers[0].id = `LINK ${id}`;
+    const r = await go(make().cp, named);
+    assert.deepEqual([r.asked.length, r.ca.answer, r.link.status], [1, 'OVERRIDE', 'STANDS']);
   });
 
   test(`CR-16 ${side}: an AGREE kept after the return is charged by no later check; the first sheet still goes back (BUG-CR-1)`, () => {

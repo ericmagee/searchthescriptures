@@ -4985,7 +4985,7 @@ async function showApprovedGrounds(cp: DebateCheckpoint, transports: Orchestrato
       // With an OVERRIDE that lifts the concede the judge grades the link; without a whole grade the first answer stands.
       const entered = withFacts(dash?.phase2_entered_conceded || [], dash);
       const lifted = [...byId.keys()].filter(id => !concedesThatStand(entered, checked.answers).has(id));
-      const asGiven = Array.isArray(obj?.links) ? (obj!.links as unknown[]).filter(l => lifted.includes(idUp((l as Record<string, unknown> | null)?.id))) : [];
+      const asGiven = Array.isArray(obj?.links) ? (obj!.links as Array<Record<string, unknown> | null>).filter(l => lifted.includes(idUp(l?.id))).map(l => ({ ...l, id: idUp(l!.id) })) : [];
       const graded = asGiven.length > 0
         ? parseJudgeLedgerJson(JSON.stringify({ links: asGiven, answer_checks: [], collisions: [] }), checklist, { noDefaultGradeOnInvalid: true })
         : null;
@@ -6272,8 +6272,12 @@ async function runWaveBjCentralEnforcer(
 /** The grade that a send-back gives again, with the layers and the reason given for it: all of the new entry, or none of it. */
 export function takeGradeWithLayers(items: unknown[], reply: Record<string, unknown> | null, asked: string[]): unknown[] {
   const id = (x: unknown): string => String((x as Record<string, unknown> | null)?.id || '').trim().toUpperCase();
-  const given = Array.isArray(reply?.items) ? (reply!.items as unknown[]) : [];
-  const graded = takeEnforcerGrades(items, reply, asked);
+  // The return names the link as "LINK D2", and so may the reply; its answer beside the grade is read so too.
+  const given = (Array.isArray(reply?.items) ? (reply!.items as unknown[]) : []).map(g => {
+    const x = g as Record<string, unknown> | null;
+    return x && typeof x === 'object' ? { ...x, id: String(x.id || x.link_id || '').trim().replace(/^LINK\s+/i, '') } : g;
+  });
+  const graded = takeEnforcerGrades(items, { items: given }, asked);
   return graded.map((x, i) => {
     const again = given.filter(g => id(g) === id(x));
     // A grade that cannot be read leaves the entry as it was, its layers too.
@@ -6282,7 +6286,7 @@ export function takeGradeWithLayers(items: unknown[], reply: Record<string, unkn
     if (!hasValidDecisionLayers(parseLayersRecord(g.layers), true)) return items[i];
     if (decisionStatementsEnabled() && !statementOf(g) && !statementText(g.reason)) return items[i];
     const { layers: _layers, statement: _statement, reason: _reason, ...rest } = items[i] as Record<string, unknown>;
-    return { ...rest, ...g, kind: (x as Record<string, unknown>).kind, grade: (x as Record<string, unknown>).grade };
+    return { ...rest, ...g, id: rest.id, kind: (x as Record<string, unknown>).kind, grade: (x as Record<string, unknown>).grade };
   });
 }
 
