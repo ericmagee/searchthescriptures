@@ -107,9 +107,13 @@ function stateOf(d: Row, name: string, topic: string, rounds: Row, after: 2 | 3 
 }
 const upTo = (rounds: Row, n: number): Row => Object.fromEntries(Object.entries(rounds).filter(([k]) => roundNo(k) <= n));
 /** The entry as it stands open before its side has answered it: laid once, counted once. */
+/** Open, counted once. Under its [L4] stands the reason that the reader copied; what the reader wrote on it under the old rule is left out (Wall 19608 f). */
 function openEntry(e: Row): Row {
+  const copied = String(e.card.l4_footing.disputed_ground_used);
+  const said = copied.replace(/^DR1: /, '').replace(/\.$/, '');
+  assert(said.length > 20, 'the entry holds no copied reason');
   const { dispute_note: _, laid_sightings: __, response_quote: ___, response_round: ____, ...rest } = e;
-  return { ...rest, status: 'OPEN', dispute_kind: null, count: 1, laid_quotes: [e.laid_quotes[0]], laid_in_rounds: [e.laid_in_rounds[0]], laid_line_positions: [e.laid_line_positions[0]] };
+  return { ...rest, card: OFF ? e.card : { ...e.card, establishment: copied }, status: 'OPEN', dispute_kind: null, count: 1, laid_quotes: [e.laid_quotes[0]], laid_in_rounds: [e.laid_in_rounds[0]], laid_line_positions: [e.laid_line_positions[0]] };
 }
 function cases(): Case[] {
   const list: Case[] = [];
@@ -241,6 +245,10 @@ async function asks(req: Row): Promise<Row> {
   const text = req.messages.filter((m: Msg) => m.role !== 'assistant').map((m: Msg) => m.content).join('\n');
   for (const w of OFF ? words.gone : words.added) assert(text.includes(w), `${req.stage}: words are missing: ${w}`);
   for (const w of OFF ? words.added : words.gone) assert(!text.includes(w), `${req.stage}: words stand that may not: ${w}`);
+  if (CASE.kind === 'ANSWER') {
+    const old = STORED[CASE.name === 'ANSWER-I' ? 'line_i' : 'line_ii'].entry.card.establishment;
+    assert.equal(text.includes(old), OFF, `${req.stage}: the reading of the old rule`);
+  }
   if (CASE.kind === 'ENTRY') assert.equal(text.includes('"same_step":'), !OFF, `${req.stage}: the field same_step`);
   assert(!/\bCP-\d|LINE-I|ANSWER-I/.test(text), `${CASE.name}: its name stands in the request`);
   const posture = CASE.state.reader_posture_exchanges[reader === 'glm' ? 'btd_admin' : 'btd_backup'].exchange;
