@@ -6558,7 +6558,9 @@ export async function runWaveBjReconPhaseForOutcomes(
                 .map(x => {
                   if (!x || typeof x !== 'object') return x;
                   const item_id = x.item_id ?? x.id;
-                  const new_grade = x.new_grade ?? x.grade ?? x.status;
+                  // A blank, "null" or "-" is an absence (Wall 19418 B 1).
+                  const filled = (v: unknown): boolean => (typeof v === 'string' ? !/^\s*(?:null|undefined|-*)\s*$/i.test(v) : v !== undefined && v !== null);
+                  const new_grade = [x.new_grade, x.grade, x.status].find(filled);
                   const idUp = String(item_id || '').trim().toUpperCase();
                   const sent = diffById.get(idUp);
                   // A sentence given in the return, in either field, takes the place of the first (Wall 19282, 3).
@@ -6568,12 +6570,12 @@ export async function runWaveBjReconPhaseForOutcomes(
                   const saidNow = decisionStatementsEnabled() && said ? { reason: said } : {};
                   // The return asks for what was missing: the rest of the first reply stands, for an own item too (Wall 19340 C).
                   const before = parsedReplies.find(r => r.item_id.trim().toUpperCase() === idUp);
-                  const given = Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined && v !== null && v !== ''));
+                  const given = Object.fromEntries(Object.entries(x).filter(([, v]) => filled(v)));
                   const norm = (g: unknown): string => (g && kind ? String(normalizeWaveBjGradeByKind(kind, String(g)) ?? '') : '');
                   const same = new_grade && sent && norm(new_grade) === norm(sent.enforcer_grade);
-                  const action = x.action ?? (new_grade ? (same ? 'ACCEPT' : 'HOLD') : before?.action);
-                  // With another grade than the first reply ends on, nothing of its argument is carried over (Wall 19391 A).
-                  const ends = sent ? (/^HOLD$/i.test(String(action ?? '')) ? sent.judge_grade : new_grade ?? sent.enforcer_grade) : new_grade ?? before?.new_grade;
+                  const action = filled(x.action) ? x.action : (new_grade ? (same ? 'ACCEPT' : 'HOLD') : before?.action);
+                  // With another grade than the first reply ends on, nothing of its argument is carried over (Wall 19391 A). The action is read as the reader of a reply reads it: ACCEPT, else HOLD (Wall 19418 B 2).
+                  const ends = sent ? finalGrade(toReply({ item_id, action, new_grade })) : new_grade ?? before?.new_grade;
                   const first = before && norm(ends) === norm(finalGrade(before)) ? before : undefined;
                   const layers = given.layers && typeof given.layers === 'object' && !Array.isArray(given.layers) ? { ...first?.layers, ...given.layers } : first?.layers;
                   return { ...first, ...given, layers, item_id, new_grade: new_grade ?? first?.new_grade, action, ...saidNow };
