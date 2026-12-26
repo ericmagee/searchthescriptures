@@ -41,9 +41,21 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
     assert.deepEqual([r.calls, r.j.removed, r.j.framework_verdict], [2, false, r.before.verdict_tag]);
   });
 
-  test(`P205-3 ${side}: a ruling without layers, or a check without its statement, still ends the judge as before`, async () => {
-    for (const r of [await run({ grade: 'MEETS', statement: GOOD }, { layers: undefined }), await run({ grade: 'MISSES', layers: LAYERS })]) {
+  test(`P205-3 ${side}: a ruling without layers still ends the judge as before, with or without its statement`, async () => {
+    for (const d of [{ layers: undefined }, { layers: undefined, statement: undefined }]) {
+      const r = await run({ grade: 'MEETS', statement: GOOD }, d);
       assert.deepEqual([r.calls, r.j.removed, r.j.framework_verdict], [2, true, 'UNKNOWN']);
     }
+  });
+
+  test(`P205-4 ${side}: a ruling that lacks only its statement is not entered, and the judge keeps its seat (Wall 19312, 2)`, async () => {
+    const check = await run({ grade: 'MISSES', layers: LAYERS });
+    assert.deepEqual([check.calls, check.j.removed, check.log.cure_status], [2, false, 'NOT_ENTERED_NO_LAYERS']);
+    const c = check.j.verdict_ledger!.answer_checks[0];
+    assert.deepEqual([c.grade, c.not_entered_no_layers, c.not_entered_reason], ['MISSES', true, 'NOT ENTERED: NO STATEMENT']);
+    const link = await run({ grade: 'MEETS', statement: GOOD }, { statement: undefined });
+    assert.equal(link.j.removed, false);
+    const l = link.j.verdict_ledger!.links.find((x: any) => x.id === (side === 'DEFENDER' ? 'D1' : 'C1'))!;
+    assert.deepEqual([l.status, l.not_entered_no_layers, l.not_entered_reason], ['STANDS', true, 'NOT ENTERED: NO STATEMENT']);
   });
 }
