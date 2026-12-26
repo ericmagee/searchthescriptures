@@ -5,10 +5,10 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { LINK_WORDS_RULE, linkWordsFault, linkWordsOf } from '../core/link_words.ts';
+import { LINK_WORDS_RULE, linkWordsFault, linkWordsOf, soundLinkWords } from '../core/link_words.ts';
 import { partsMissingLines } from '../core/open_grade_parts.ts';
 import { TWO_QUESTIONS } from '../core/signed_words.ts';
-import { deriveSeatOutcome, renderLedgerMarkdown, stampUnresolvedWeighFirstLacks, validateJudgeLedger } from '../core/verdict_ledger.ts';
+import { applyReconsiderationAndOversight, deriveSeatOutcome, renderLedgerMarkdown, stampUnresolvedWeighFirstLacks, validateJudgeLedger } from '../core/verdict_ledger.ts';
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import { runWaveBjReconPhaseForOutcomes, runWaveBjStep2RetryInFreshStep, stageEnforcers, stagePanelOversightAnswers } from '../orchestrator/stages_panel.ts';
 import {
@@ -131,8 +131,33 @@ for (const [side, id, pressed, good, wrong] of SIDES) {
     const at4 = side === 'DEFENDER' ? 'The espousal stood before the taking' : 'The oath is of the throne alone';
     const fault = (s: string) => linkWordsFault(col('STANDS', s), CHECKLIST, ROUNDS);
     await on(() => {
-      for (const s of [good, `"${good}"`, `\u201C${good}\u201D.`, good.toUpperCase(), `${pressed}: "${good}"`, `LINK ${pressed}: ${good}`, at4, `"${good}" and "${at4}"`, `${good.split(' ').slice(0, 3).join(' ')} ... ${good.split(' ').slice(-2).join(' ')}`]) assert.equal(fault(s), null, s);
-      for (const s of [pressed, `LINK ${pressed}`, 'words that nobody wrote', `"${good}" and "words that nobody wrote"`, 'The link says so.']) assert.ok(fault(s), s);
+      for (const s of [good, `"${good}"`, `\u201C${good}\u201D.`, good.toUpperCase(), `${pressed}: "${good}"`, `LINK ${pressed}: ${good}`, at4, `"${good}" and "${at4}"`, `${good.split(' ').slice(0, 3).join(' ')} ... ${good.split(' ').slice(-2).join(' ')}`, `LINK 2: ${good}`, `The link says "${good}"`, `LINK 2 (KEYSTONE): "${good}" and "${at4}"`]) assert.equal(fault(s), null, s);
+      for (const s of [pressed, `LINK ${pressed}`, 'words that nobody wrote', `"${good}" and "words that nobody wrote"`, 'The link says so.', 'LINK 2', 'LINK 2 (KEYSTONE)', '## LINK 2:', `${pressed} (keystone)`, '**LINK 2**']) assert.ok(fault(s), s);
+      // Of a field that does not stand there whole, the quoted words alone are checked and kept.
+      const kept = (s: string, list = CHECKLIST) => soundLinkWords(col('STANDS', s), list, ROUNDS).link_words;
+      for (const s of [`The link says "${good}"`, `He was never born at all, "${good}"`, `"${good}" which shows that no man was there`]) assert.equal(kept(s), `"${good}"`, s);
+      assert.equal(kept(`It says "${good}", and then "${at4}".`), `"${good}" ... "${at4}"`);
+      // A link that holds quotation marks of its own.
+      const claim = side === 'DEFENDER' ? '"Of the Holy Ghost" and the angel\'s words mark the origin of the child' : '"By the oath" and the words of the prophet carry the throne';
+      const key = side === 'DEFENDER' ? 'defender_links' : 'challenger_links';
+      const list = { ...CHECKLIST, [key]: CHECKLIST[key].map((l: any) => (l.id === pressed ? { ...l, claim } : l)) };
+      for (const s of [claim, `LINK 2: ${claim}`, claim.replace(/"/g, ''), claim.split(' ').slice(0, 9).join(' ')]) assert.equal(kept(s, list), s, s);
+      const bad = claim.replace('words', 'silence');
+      assert.equal(kept(bad, list), claim.slice(0, claim.indexOf('"', 1) + 1), 'words that are not the link\'s are not kept beside the quoted ones');
+    });
+  });
+
+  test(`LW-11 ${side}: the list says which link is pressed, not the reply; a side with no link there has the other's (AG, Wall 19561 B 2)`, async () => {
+    await on(() => {
+      const key = side === 'DEFENDER' ? 'def_link' : 'chal_link';
+      const first = side === 'DEFENDER' ? ['D1', 'The seed is his'] : ['C1', 'The birth is told'];
+      assert.ok(linkWordsFault({ ...col(broken, first[1]), [key]: first[0] }, CHECKLIST, ROUNDS), 'words of a link that the reply names in place of the pressed one');
+      const single = { ...own, def_link: null, chal_link: null, [key]: pressed };
+      const list = { ...CHECKLIST, collisions: [single] };
+      for (const grade of GRADES) {
+        assert.ok(linkWordsFault({ ...single, grade, link_words: 'nonsense that nobody wrote' } as any, list, ROUNDS), grade);
+        assert.equal(linkWordsFault({ ...single, grade, link_words: good } as any, list, ROUNDS), null, grade);
+      }
     });
   });
 
@@ -157,6 +182,13 @@ for (const [side, id, pressed, good, wrong] of SIDES) {
         assert.ok(asked.includes(line) && asked.includes('holds only these items') && !asked.includes('complete strict JSON object'), asked);
         c = await run(sheet(grade), { links: [], answer_checks: [], collisions: [{ ...col(grade), link_words: `"${good}"` }] }, parts, defects);
         assert.deepEqual([c.grade, c.link_words], [grade, `"${good}"`]);
+        for (const name of [`COLLISION ${id}`, `${id}:`]) {
+          c = await run(sheet(grade), { collisions: [{ id: name, link_words: good }] }, parts, defects);
+          assert.deepEqual([c.grade, c.link_words], [grade, good], name);
+        }
+        const to = grade === 'STANDS' ? 'UNDERDETERMINED' : 'STANDS';
+        c = await run(sheet(grade, good), { links: [], answer_checks: [], collisions: [col(to)] }, parts, [{ item_id: id, code: 'MISSING_FOUR_PARTS', reason: `${id}: no layers` }]);
+        assert.deepEqual([c.grade, c.link_words], [to, undefined], 'words chosen for another grade are not kept');
         c = await run(sheet('UNREADABLE', good), { links: [], answer_checks: [], collisions: [col(grade)] }, parts, [{ item_id: id, code: 'MISSING_GRADE', reason: `${id}: no grade` }]);
         assert.deepEqual([c.grade, c.link_words], [grade, good], 'a grade alone');
         for (const raw of ABSENT.slice(1)) {
@@ -183,6 +215,13 @@ for (const [side, id, pressed, good, wrong] of SIDES) {
       assert.ok(!/link_words|LINK WORDS: *\n/.test(renderLedgerMarkdown('sol', none, deriveSeatOutcome(none)).split('\n').filter(x => x.startsWith(`- ${id}:`)).join('\n')));
       stampUnresolvedWeighFirstLacks(none, []);
       assert.deepEqual(partsMissingLines(none.collisions), []);
+      const led = sheet('STANDS', `nonsense around "${good}"`);
+      assert.deepEqual(back(led), []);
+      assert.ok(renderLedgerMarkdown('sol', led, deriveSeatOutcome(led)).includes(` -- LINK WORDS: "${good}"`) && !JSON.stringify(led).includes('nonsense'));
+      const bad = sheet('STANDS', 'nonsense that nobody wrote');
+      stampUnresolvedWeighFirstLacks(bad, back(bad));
+      assert.ok(!renderLedgerMarkdown('sol', bad, deriveSeatOutcome(bad)).includes('nonsense'), 'words that are not the link\'s are read by no one');
+      assert.equal(partsMissingLines(bad.collisions).length, 1);
     });
   });
 
@@ -219,6 +258,22 @@ for (const [side, id, pressed, good, wrong] of SIDES) {
         assert.deepEqual([r.asked.length, r.x], [1, ['STANDS', undefined]], String(raw));
         assert.match(r.note, new RegExp(`link_words_missing=\\[${id}\\]`));
       }
+      r = await run(item({ link_words: `nonsense around "${good}"` }), {});
+      assert.deepEqual([r.asked.length, r.x], [0, ['STANDS', `"${good}"`]], 'the quoted words alone are printed');
+      r = await run(item({ link_words: 'nonsense one' }), { items: [{ id, link_words: 'nonsense two' }] });
+      assert.deepEqual([r.asked.length, r.x], [1, ['STANDS', undefined]], 'words that are not the link\'s reach no judge');
+      assert.match(r.note, new RegExp(`link_words_missing=\\[${id}\\]`));
+      for (const name of [`COLLISION ${id}`, `${id}:`, `collision ${id.toLowerCase()} :`]) assert.deepEqual((await run(item({}), { items: [{ id: name, link_words: good }] })).x, ['STANDS', good], name);
+      for (const n of ['LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED', 'READERS_ENFORCERS_LAYERS_RULE_ENABLED']) {
+        process.env[n] = 'false';
+        r = await run(item({}), { items: [{ id, link_words: good }] });
+        assert.deepEqual([r.asked.length, r.x], [1, ['STANDS', good]], `the return needs no ${n}`);
+        r = await run(item({ link_words: good, layers: undefined }), {});
+        assert.equal(r.asked.length, 0, 'and asks for nothing else');
+        r = await run(item({ layers: undefined }), { items: [{ id, link_words: good }] });
+        assert.ok(r.asked.length === 1 && !/layers/i.test(r.asked[0]), r.asked[0]);
+        process.env[n] = 'true';
+      }
       r = await run(item({ grade: undefined }), { items: [{ id, grade: 'STANDS', link_words: good }] });
       assert.deepEqual([r.asked.length, r.x], [1, ['STANDS', good]], 'grade and words in one return');
       r = await run(item({ layers: undefined }), { 'items[0]': { layers: LAYERS }, items: [{ id, link_words: good }] });
@@ -236,7 +291,7 @@ for (const [side, id, pressed, good, wrong] of SIDES) {
       const sent: string[] = [];
       const llm = { async call(q: any) { sent.push(q.messages.at(-1).content); return { text: JSON.stringify(sent.length > 1 ? second : { replies: [{ item_id: id, layers: LAYERS, reason: `"${verse}" ${SAID}`, statement: SAID, ...first }] }), usage: {}, elapsed_ms: 1, finish_reason: 'stop' }; } };
       const res: any = await runWaveBjReconPhaseForOutcomes(cp, [me], { llm } as any, Date.now() + 600_000);
-      return { sent, reply: res.repliesBySeat.sol[0] };
+      return { sent, reply: res.repliesBySeat.sol[0], after: applyReconsiderationAndOversight(me.verdict_ledger, 'sol', cp.central_enforcer_ref, res.repliesBySeat.sol, [], undefined, { rounds: ROUNDS, checklist: CHECKLIST, kjvCheckFn: () => true } as any).ledger.collisions.find((x: any) => x.id === id)! };
     };
     const accept = { action: 'ACCEPT', new_grade: 'UNDERDETERMINED' };
     const other = side === 'DEFENDER' ? 'The espousal stood' : 'The oath is of the throne';
@@ -251,15 +306,16 @@ for (const [side, id, pressed, good, wrong] of SIDES) {
         assert.ok(r.sent[1].includes(`COLLISION ${id} (${verse}): \`link_words\``), r.sent[1]);
         r = await run({ ...accept, link_words: raw }, { collisions: [{ id, link_words: raw }] });
         assert.deepEqual([r.sent.length, r.reply.action, r.reply.new_grade], [2, 'ACCEPT', 'UNDERDETERMINED'], `blank twice: ${String(raw)}`);
+        assert.deepEqual([r.after.grade, r.after.link_words === good, Boolean(r.after.link_words_missing)], ['UNDERDETERMINED', false, true], 'words chosen for the old grade do not stand beside the new one');
       }
     });
     const r = await off(() => run(accept, {}));
     assert.equal(r.sent.length, 1);
   });
 
-  test(`LW-10 ${side}, answers to Final Oversight: CORRECTED takes the words it gives and keeps the others`, async () => {
-    const run = async (answer: object) => {
-      const ledger = sheet('UNDERDETERMINED', good);
+  test(`LW-10 ${side}, answers to Final Oversight: a corrected collision with another grade brings its own words, with one return; the answer is kept as given`, async () => {
+    const run = async (answer: object, second: unknown = {}, sheetWords: string | undefined = good) => {
+      const ledger = sheet('UNDERDETERMINED', sheetWords);
       const config = { enabled: true, partAEnabled: true, phase2Enabled: true, violationStatementsEnabled: true };
       const cp: any = {
         run_token: 'T219', stage_cursor: 'PANEL_OVERSIGHT_ANSWERS', request: { topic: 'T', bad_testimony_dashboard: config }, flags: {}, rounds: ROUNDS, call_costs: [], enforcer_log: [], stage_times: {}, canonical_checklist: CHECKLIST,
@@ -267,16 +323,48 @@ for (const [side, id, pressed, good, wrong] of SIDES) {
         bad_testimony_dashboard: { enabled: true, config, phase2_oversight_pending_findings: { sol: [{ ...finding('collision', id), current_grade: 'UNDERDETERMINED' }] } },
         seats: { judges: [{ seat: 'sol', fam: 'openai', api_model: 'm', active: true }], alternates: [], enforcer: null, enforcer2: null },
       };
-      let sent = '';
-      const out: any = await stagePanelOversightAnswers(cp, { llm: { async call(q: any) { sent ||= q.messages.at(-1).content; return { text: JSON.stringify({ oversight_answers: [{ item_id: id, layers: LAYERS, answer: 'CORRECTED', grade: 'STANDS', words: SAID, ...answer }] }), usage: {}, elapsed_ms: 1, finish_reason: 'stop' }; } }, db: { readVersesByRefs: async () => ROWS } } as any);
+      const sent: string[] = [];
+      const out: any = await stagePanelOversightAnswers(cp, { llm: { async call(q: any) {
+        sent.push(q.messages.at(-1).content);
+        if (sent.length > 1 && second instanceof Error) throw second;
+        return { text: sent.length > 1 ? (typeof second === 'string' ? second : JSON.stringify(second)) : JSON.stringify({ oversight_answers: [{ item_id: id, layers: LAYERS, answer: 'CORRECTED', grade: 'STANDS', words: SAID, ...answer }] }), usage: {}, elapsed_ms: 1, finish_reason: 'stop' };
+      } }, db: { readVersesByRefs: async () => ROWS } } as any);
       const c = out.panel_judgments[0].verdict_ledger.collisions.find((x: any) => x.id === id);
-      return [c.grade, c.link_words, sent.includes('"link_words":"')];
+      return { got: [c.grade, c.link_words, Boolean(c.link_words_missing), sent.length], c, sent, page: renderLedgerMarkdown('sol', out.panel_judgments[0].verdict_ledger, deriveSeatOutcome(out.panel_judgments[0].verdict_ledger)), viol: JSON.stringify(out.bad_testimony_dashboard) };
     };
     const other = side === 'DEFENDER' ? 'The espousal stood' : 'The oath is of the throne';
+    const again = (words: unknown, over: object = {}) => ({ oversight_answers: [{ item_id: id, link_words: words, ...over }] });
     await on(async () => {
-      assert.deepEqual(await run({ link_words: other }), ['STANDS', other, true]);
-      for (const raw of ABSENT) assert.deepEqual(await run({ link_words: raw }), ['STANDS', good, true], String(raw));
+      let r = await run({ link_words: other });
+      assert.deepEqual(r.got, ['STANDS', other, false, 1]);
+      assert.ok(r.sent[0].includes('"link_words":"'));
+      for (const raw of [...ABSENT, 'nonsense that nobody wrote']) {
+        const lack = raw === 'nonsense that nobody wrote' ? 'does not stand in the pressed link.' : 'is missing.';
+        for (const reply of [again(other), again(other, { item_id: `COLLISION ${id}` }), again(other, { answer: 'CORRECTED', grade: 'STANDS', words: SAID, layers: LAYERS }), again(other, { answer: 'KEPT' }), { collisions: [{ id, link_words: other }] }]) {
+          r = await run({ link_words: raw }, reply);
+          assert.deepEqual(r.got, ['STANDS', other, false, 2], `${String(raw)} ${JSON.stringify(reply)}`);
+          assert.equal(r.sent[1], `COLLISION ${id} (${verse}): \`link_words\` ${lack}\n${LINK_WORDS_RULE}\nGive \`link_words\` for each: {"oversight_answers":[{"item_id":"${id}","link_words":"..."}]}`);
+          assert.deepEqual(r.c.layers.l1, LAYERS.l1);
+        }
+        for (const lost of [again(raw), {}, 'no json', new Error('504')]) {
+          r = await run({ link_words: raw }, lost);
+          assert.deepEqual([r.got[0], r.got[2], r.got[3]], ['STANDS', true, 2], `the grade is entered: ${String(raw)} ${String(lost)}`);
+          assert.ok(r.c.link_words !== good && !r.page.includes('nonsense') && !new RegExp(`- ${id}[^\\n]*LINK WORDS`).test(r.page), r.page);
+        }
+      }
+      r = await run({ link_words: `nonsense around "${other}"` });
+      assert.deepEqual(r.got, ['STANDS', `"${other}"`, false, 1], 'the quoted words alone are kept');
+      assert.ok(!r.page.includes('nonsense'));
+      // The same grade keeps the words of the sheet, and nothing goes back.
+      assert.deepEqual((await run({ grade: 'UNDERDETERMINED' })).got.slice(0, 2), ['UNDERDETERMINED', good]);
+      // Another fault of the same answer and the words go back together, once; the whole answer is then taken.
+      r = await run({ layers: null }, again(other, { answer: 'CORRECTED', grade: 'STANDS', words: SAID, layers: LAYERS }));
+      assert.deepEqual(r.got, ['STANDS', other, false, 2]);
+      assert.ok(r.sent[1].includes('`link_words` is missing.') && r.sent[1].includes('"layers":{'), r.sent[1]);
+      r = await run({ layers: null, link_words: other }, again(undefined, { answer: 'CORRECTED', grade: 'STANDS', words: SAID, layers: LAYERS }));
+      assert.deepEqual(r.got, ['STANDS', other, false, 2], 'words given at first are kept');
     });
-    assert.equal((await off(() => run({})))[2], false);
+    const r = await off(() => run({}));
+    assert.deepEqual([r.sent.length, r.sent[0].includes('"link_words":"'), r.c.grade], [1, false, 'STANDS']);
   });
 }

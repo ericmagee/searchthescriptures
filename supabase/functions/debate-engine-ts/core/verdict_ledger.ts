@@ -9,7 +9,7 @@
 
 import type { ReconShown } from './recon_shown.ts';
 import { keystoneStatementEnabled, parseKeystoneEntries, type KeystoneEntry } from './keystone_statement.ts';
-import { collisionsWithoutLinkWords, linkWordsOf } from './link_words.ts';
+import { collisionName, collisionsWithoutLinkWords, linkWordsOf, setLinkWords, wordsBesideGrade } from './link_words.ts';
 import { openGradesWithoutTheirParts } from './open_grade_parts.ts';
 import { judgesNewSignedWordsEnabled, unprovenCannotWin } from './signed_words.ts';
 import { breakRuleSignedWordsEnabled, NO_OTHER_LINK_NAMED, openCollisionsWithoutOtherLink } from './break_rule.ts';
@@ -1461,7 +1461,7 @@ export function parseJudgeLedgerJson(
     .filter(x => x && typeof x === 'object')
     .map((rawItem, idx) => {
       const it = rawItem as Record<string, unknown>;
-      const id = String(it.id || `P${idx + 1}`).trim();
+      const id = collisionName(it.id || `P${idx + 1}`);
       const defLinkRaw = named(it.def_link).toUpperCase();
       const chalLinkRaw = named(it.chal_link).toUpperCase();
       const listed = listedAs(checklist?.collisions, id);
@@ -3700,8 +3700,10 @@ export function mergeLedgerPreservingEarlierValidGrades(
     x => x.grade === 'UNREADABLE',
   ).map(c => {
     // The words of the link are kept when only the grade comes back, and the grade when only the words do.
-    const said = [incoming.collisions, prior.collisions].map(list => before(list, c)?.link_words).find(Boolean);
-    return said && said !== c.link_words ? { ...c, link_words: said } : c;
+    const said = wordsBesideGrade(before(prior.collisions, c), c.grade, before(incoming.collisions, c)?.link_words);
+    if (said === c.link_words) return c;
+    const { link_words: _other, ...rest } = c;
+    return said ? { ...rest, link_words: said } : rest;
   });
   const concede_answers = mergeByKey(
     prior.concede_answers,
@@ -4780,7 +4782,7 @@ export function renderLedgerMarkdown(
           ? `${c.def_link} (DEFENDER)`
           : `${c.chal_link || '?'} (CHALLENGER)`;
     const ne = c.not_entered_no_layers ? ` [${c.not_entered_reason || 'NOT ENTERED: NO LAYERS'}]` : '';
-    const lw = c.link_words ? ` -- LINK WORDS: ${c.link_words}` : '';
+    const lw = c.link_words && !c.link_words_missing ? ` -- LINK WORDS: ${c.link_words}` : '';
     const q = c.quoted_answer ? ` -- ANSWER: "${c.quoted_answer}"` : '';
     const why = c.why_not_fit ? ` -- WHY: ${c.why_not_fit}` : '';
     const mText = fmtMeanings(c.meanings);
@@ -5522,8 +5524,8 @@ export function applyReconsiderationAndOversight(
     }
     const c = candidate.collisions.find(x => x.id.toUpperCase() === idKey);
     if (c && (targetGrade !== c.grade || r.own_grade)) {
+      setLinkWords(c, wordsBesideGrade(c, targetGrade, r.link_words));
       c.grade = targetGrade as CollisionGrade;
-      if (r.link_words) c.link_words = r.link_words;
       c.layers = r.layers;
       if (r.meanings && r.meanings.length > 0) {
         c.meanings = r.meanings.map(m => ({ ...m, ...(m.laid ? { laid: [...m.laid] } : {}) }));
@@ -6074,8 +6076,8 @@ export function applyJudgeOversightAnswers(
       } else {
         const c = cand.collisions.find(x => x.id.toUpperCase() === item.idKey);
         if (c) {
+          setLinkWords(c, wordsBesideGrade(c, item.normGrade, item.ans.link_words));
           c.grade = item.normGrade as CollisionGrade;
-          if (item.ans.link_words) c.link_words = item.ans.link_words;
           if (item.ans.layers) c.layers = item.ans.layers;
           if (item.ans.meanings && item.ans.meanings.length > 0) {
             c.meanings = item.ans.meanings.map(m => ({ ...m, ...(m.laid ? { laid: [...m.laid] } : {}) }));
