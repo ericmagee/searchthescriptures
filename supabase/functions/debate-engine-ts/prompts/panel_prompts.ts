@@ -36,7 +36,8 @@ import {
 import { OVERRIDE_COUNTS_FORM, OVERRIDE_LINES_RULE } from '../core/override_approval.ts';
 import { OVERRIDE_V2_DRAFT2_RULE, OVERRIDE_V2_REPLY_FORM_FIELDS } from '../core/override_ground_checker.ts';
 import { overrideKeystoneFactEnabled, overrideTwoApproversEnabled } from '../core/panel_pipeline.ts';
-import { answersWordsWithGround, CIRCULAR_GROUND_STATEMENT_RULE, circularGroundQuoted, gradeWordsWithGround, statementWordsWithGround } from '../core/circular_ground.ts';
+import { faultWordsDraft3, gradeWordsDraft3, reconWordsDraft3 } from '../core/circular_draft3.ts';
+import { answersWordsWithGround, circularGroundQuoted, circularGroundStatementRule, gradeWordsWithGround, statementWordsWithGround } from '../core/circular_ground.ts';
 import { acceptWords, collisionWords, enforcerIsNoGround, findingWords, linkGradeWords, meetsWords, otherCollisionWords, otherLinkWords, oversightVetoWords, silenceWords } from '../core/break_rule.ts';
 import { BARRED_L4_PHRASES_TEXT } from '../core/panel_cure_audit.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
@@ -69,6 +70,7 @@ import {
   PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE,
   PHASE2_N5_INSPECTION_ADDITION,
   PHASE2_S1_STATEMENT_ADDITION,
+  circularAnswerRule,
   PHASE2_S2_LAST_SENTENCE_NEW,
   PHASE2_S3_SEALED_ECHO,
   PHASE2_S4_STATEMENT_ANSWERS_RULE,
@@ -1144,8 +1146,11 @@ export const WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5 =
 
 export function getWaveBjL4FootingAndExclusionRule(): string {
   return collisionWords(
-    gradeWordsWithGround(
-      commit12GroundADraft5Enabled() ? WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5 : WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
+    gradeWordsDraft3(
+      gradeWordsWithGround(
+        commit12GroundADraft5Enabled() ? WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5 : WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
+      ),
+      circularAnswerRule(),
     ),
   );
 }
@@ -1643,7 +1648,9 @@ const STATEMENT_DEFECT_S1_CLAUSE: Record<StatementDefect['code'], string> = {
   MISSING_AGAINST: 'Each STRONGEST point gives `against`, the link of the other side that it presses hardest.',
   INVALID_FAULT:
     'Each WEAKEST point gives `fault`, exactly one of: CIRCULAR, UNFOOTED, CHANGED, OWN WORDS, or NONE.',
-  CIRCULAR_GROUND_NOT_QUOTED: CIRCULAR_GROUND_STATEMENT_RULE,
+  get CIRCULAR_GROUND_NOT_QUOTED() {
+    return circularGroundStatementRule();
+  },
   MISSING_SAME_TEST:
     'Each WEAKEST point also gives `same_test`: `line`, `weakens`, YES or NO, and `why`, from the words of the two lines.',
   SAME_TEST_WHY_TOO_LONG: '`passed_over` and `why` field length MAX is 160 char.',
@@ -1835,7 +1842,7 @@ export function buildPhase2StatementRuleText(): string {
   const afterSecondAnchor = 'For each side, name its strongest point and its weakest point in this debate.';
   const oldLast = 'The statement is not a grade, changes no grade and names no side as holding.';
   return PHASE1_STATEMENT_RULE_S1
-    .replace(afterSecondAnchor, `${afterSecondAnchor} ${statementWordsWithGround(PHASE2_S1_STATEMENT_ADDITION)}`)
+    .replace(afterSecondAnchor, `${afterSecondAnchor} ${faultWordsDraft3(statementWordsWithGround(PHASE2_S1_STATEMENT_ADDITION))}`)
     .replace(oldLast, PHASE2_S2_LAST_SENTENCE_NEW);
 }
 
@@ -2509,7 +2516,7 @@ export function buildReconsiderationUserPrompt(
       ? '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists, `rows_answered` answering every printed row of that side, and `missed_half` (words of the pressed verse left out) when that side\'s meaning is not ruled against.'
       : '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists.',
     ...(prints.length > 0
-      ? [RECON_SHOWN_WORDS, ...(prints.some(p => p.lift) ? [LIFT_WORDS] : []), reconShownForms(prints)]
+      ? [reconWordsDraft3(RECON_SHOWN_WORDS), ...(prints.some(p => p.lift) ? [LIFT_WORDS] : []), reconShownForms(prints)]
       : ['- `HOLD`: keep your grade ONLY by directly refuting the Enforcer\'s cited `[L1]-[L3]` rows across all four layers (`layers.l1`..`layers.l4`).']),
     ...enforcerIsNoGround(),
     '- KEYSTONE CONCEDE RULE (both sides): a side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it. On a keystone the Central Enforcer grades `CONCEDED` on that ground, `HOLD` stands only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.',

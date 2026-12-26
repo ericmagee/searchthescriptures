@@ -1,0 +1,238 @@
+/**
+ * The circular entry rule, draft 3 (words: W3, Wall 19393 A and 19411 B; YES of W1, 19394 A, and W4, 19395 A). One
+ * question is asked of the reason that a side gives for its step: is it a row, or that side's answer? It takes the place
+ * of the TEST of draft 5 on every page that a reader, a judge or an approver has. Both sides alike. Off unless
+ * CIRCULAR_RULE_DRAFT3_ENABLED is set; it stands inside the rule of CIRCULAR_STEP_DRAFT5_ENABLED and needs it.
+ */
+const isOn = (name: string): boolean => {
+  const e = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {};
+  return /^(?:1|true|yes|on)$/i.test(String(e[name] ?? '').trim());
+};
+export const circularDraft3Enabled = (): boolean => isOn('CIRCULAR_RULE_DRAFT3_ENABLED') && isOn('CIRCULAR_STEP_DRAFT5_ENABLED');
+
+/** Between the first paragraph of the live rule and its paragraph "Not circular". */
+export const CIRCULAR_D3_MIDDLE = [
+  "Read the quoted rows of the block whole, each for its meaning, and then together. Then find the reason: the words that the side gives for the step, in the same block or in a place that the block names for it. One question is asked of every step alike, whether it is that side's answer, an act by which that answer is true, or a further fact: are the words of the reason a row, or are they that side's answer?",
+  'A ROW. A verse or a lexicon line laid in the record says the words, or the words say it again in short and add no fact to it; or the words name that verse or line and say what it means, what a word of it carries in context, or the order of events that the passage states. The step is then not circular. It is tested by its footing. No row has to state it, and it is not circular because the other side reads a row in another way.',
+  "THAT SIDE'S ANSWER. No verse or lexicon line laid says the words, and, set beside the topic, they state its yes or its no itself, in those words or in others, and not a fact from which it would follow. The step is then circular. A row or a link named beside such words does not change this.",
+  "Words that state what the step reaches are its conclusion, not its reason. A fact that no row laid names, given as the reason, is a step of that side, and the question is asked of its own reason. The same is done where the words name another link of that side for what it concludes. What a link concludes is its line in the declared chain. If that line is that side's answer, the step is circular; if not, the question is asked of the reason of that link. A link named for the rows laid under it is a naming of those rows.",
+].join('\n');
+
+const NAMED_LINK_GROUND =
+  'Where the reason only names a link, `disputed_ground_used` is that name and the declared line of that link, both copied.';
+/** The last paragraph, for the readers who enter; the reader of an answer has no such field. */
+export const CIRCULAR_D3_LAST =
+  "A CLASS 1 entry gives `disputed_ground_used`, with its round tag: the words of the reason, copied, that are that side's answer. They may be a clause of the charged line, never the whole line. " +
+  NAMED_LINK_GROUND +
+  ' The same reason makes one entry, however many lines or steps carry it. A line that holds two steps is entered only for the step that has such a reason. Where the side gives no reason in words, or the reason is a row, there is no CLASS 1 entry.';
+
+/** The live rule with draft 3 in its place: the first paragraph and "Not circular" stay word for word. */
+export function draft3Of(rule: string): string {
+  const paragraphs = rule.split('\n');
+  const kept = paragraphs.filter(p => p.startsWith('Not circular: '));
+  if (kept.length !== 1 || !paragraphs[paragraphs.length - 1].startsWith('A CLASS 1 entry gives')) {
+    throw new Error('CIRCULAR RULE DRAFT 3: the live rule has another form than the one it was written for');
+  }
+  return [paragraphs[0], CIRCULAR_D3_MIDDLE, kept[0], CIRCULAR_D3_LAST].join('\n');
+}
+
+/** The second reader's check (d): Walls 19489 1, 19491 (the named link) and 19493 E 1 (a link named for its rows). */
+export const CIRCULAR_D3_P2_CHECK_D =
+  "   - (d) CLASS 1 where the reason that the side gives for the step is a row: quote that reason and name the row; or names a link whose declared line is not that side's answer and whose own reason is a row; or names a link for the rows laid under it: quote those rows. Also where the words given in `disputed_ground_used` state what the step reaches: they are its conclusion, not its reason. Also where the side gives no reason in words: say so. That the reason says that side's answer in other words is no reason to flag. That the other side reads a row in another way is no reason to flag.";
+
+/** The ground of a judge's strike (Wall 19489, 4 c). */
+export const CIRCULAR_D3_GROUND =
+  "the words of the reason, copied, that are that side's answer; where the reason only names a link, that name and the declared line of that link, both copied. Where the side gives no reason in words, or the reason is a row, the step is not circular";
+
+const put = (text: string, from: string, to: string): string => {
+  const parts = text.split(from);
+  if (parts.length !== 2) throw new Error(`CIRCULAR RULE DRAFT 3: a place was not found once (${parts.length - 1}): ${from.slice(0, 60)}`);
+  return parts[0] + to + parts[1];
+};
+
+/** The judges' weakest point (W3, Wall 19494 B 4 a). */
+export const faultWordsDraft3 = (text: string): string =>
+  circularDraft3Enabled()
+    ? put(text, 'CIRCULAR, its [L4] is reached only by taking the matter in dispute as given;', "CIRCULAR, the reason that the side gives for the step is that side's answer to the topic, and not a row;")
+    : text;
+
+/** The judges' grade: the rule as the reader of an answer has it (Wall 19489, 3). `rule` is that text. */
+export function gradeWordsDraft3(text: string, rule: string): string {
+  if (!circularDraft3Enabled()) return text;
+  const from = text.indexOf('(b) CIRCULAR FOOTING: ');
+  const to = [text.indexOf('Quote the circular step in `reason`.'), text.indexOf('For a circular step, the `reason` of the strike')].filter(i => i > from).sort((a, b) => a - b)[0];
+  if (from < 0 || to === undefined) throw new Error("CIRCULAR RULE DRAFT 3: the judges' rule on a circular step was not found");
+  return `${text.slice(0, from)}(b) CIRCULAR FOOTING: ${rule.replace(/^- CLASS 1, circular footing: /, '')}\n${text.slice(to)}`;
+}
+
+/** The approvers' page: a counted CLASS 1 line, and the old test kept to the other classes (Walls 19489 5, 19491, 19494 B 5). */
+export const approverWordsDraft3 = (text: string): string =>
+  circularDraft3Enabled()
+    ? put(
+        put(
+          text,
+          'CLASS 1: SHOWN where, by the TEST of that rule, the step is not circular; quote the rows that carry it.',
+          "CLASS 1: SHOWN where, by that rule, the reason that the side gives for the step is a row, or names a link whose declared line is not that side's answer and whose own reason is a row, or no reason is given in words; quote the reason, where one is given, and the rows that it names.",
+        ),
+        "or where it holds only with that side's answer to the topic taken as given.",
+        "or, for CLASS 2, 3 and 4, where it holds only with that side's answer to the topic taken as given.",
+      )
+    : text;
+
+/** The readers' rule on inference (Wall 19497 C, YES of W3 19498 3). */
+export const inferenceRuleDraft3 = (text: string): string =>
+  put(
+    text,
+    "circularity if the step borrows a ground needing that side's own final answer to be true already.)",
+    "circularity where the reason that the side gives for the step is that side's answer.)",
+  );
+
+const SET_ASIDE = /for a circular line( or a marked inference)?,? (?:the layers quoted carry it )?with that side's own answer to the topic set aside/;
+const toBoth = (text: string, reason: string): string => {
+  const m = text.match(SET_ASIDE);
+  if (!m) throw new Error('CIRCULAR RULE DRAFT 3: the words on a circular line were not found');
+  const marked = m[1] ? 'and for a marked inference the layers quoted, two or more together, lead to it; ' : '';
+  return put(text, `${/ and $/.test(text.slice(0, m.index)) ? 'and ' : ''}${m[0]}`, `${marked}${reason}`).replace(', for a circular line, instead,', '; for a circular line, instead,');
+};
+const ANSWERED_BY_REASON = 'for a circular line, instead, it quotes, from its own rounds before the entry, the reason that it gave for the step, and that reason is a row laid';
+const CURED_BY_REASON = 'for a circular line, instead, it now gives a row as the reason for the step in place of its answer';
+
+/** The reader of an answer (W4, Wall 19491 6; `carries`, W3, 19494 B 6). A line entered for its reason is cleared by its reason. */
+export function answerWordsDraft3(text: string): string {
+  if (!circularDraft3Enabled()) return text;
+  const [before, answered, shown, after] = text.split(/(?=\nANSWERED: |\nLAYERS SHOWN: |\nWITHDRAWN: )/);
+  if (!after) throw new Error('CIRCULAR RULE DRAFT 3: the page of the reader of an answer has another form');
+  const carries = after.match(/how each of the two layers carries the line, for a circular line(?: or a marked inference)? with that side's own answer to the topic set aside;/);
+  if (!carries) throw new Error('CIRCULAR RULE DRAFT 3: the field `carries` was not found');
+  return (
+    before + toBoth(answered, ANSWERED_BY_REASON) + toBoth(shown, CURED_BY_REASON) +
+    put(
+      put(after, carries[0], 'how each of the two layers carries the line; for a circular line, which row laid the reason quoted is;'),
+      'response rests on two lower layers:',
+      'response rests on two lower layers, or is to a circular line:',
+    )
+  );
+}
+
+/** CLASS 2 beside it: the book's own words on the link, and beside them that no sentence of its own is asked (W3 and W4, Walls 19494 B 11, 19495 C 1, 19498 1, 19499 B 1). */
+export const CIRCULAR_D3_CLASS2 =
+  '(2) relies on a fact no quoted row states, where the step is not marked as inference, or shows fewer than two lower layers, or does not show the link from each of two of them to the inference;';
+export const CIRCULAR_D3_LINK_NEEDS_NO_SENTENCE = 'The link need not stand in a sentence of its own.';
+
+/** The rule on bad testimony that both sides, the judges and the enforcers read (W1, Wall 19493 E 7). */
+export function sharedRuleDraft3(text: string): string {
+  if (!circularDraft3Enabled()) return text;
+  let out = put(text, '(1) is circular: its [L4] is reached only by taking the matter in dispute as given;', "(1) is circular: the reason for its step is that side's answer to the topic, and not a row;");
+  const second = out.split('\n').find(l => l.startsWith('(2) '))!;
+  if (/set aside/.test(second)) {
+    out = put(out, second, CIRCULAR_D3_CLASS2);
+    const stands = 'with the link from each to the inference, is not bad testimony for want of a verse that states it.';
+    out = put(out, stands, `${stands} ${CIRCULAR_D3_LINK_NEEDS_NO_SENTENCE}`);
+  }
+  return out
+    .split('\n')
+    .map(l => (l.startsWith('ANSWERED: ') ? toBoth(l, ANSWERED_BY_REASON) : l.startsWith('CURED: ') ? toBoth(l, CURED_BY_REASON) : l))
+    .join('\n');
+}
+
+/** The head of a side's open entries (W4, Wall 19491 9: it goes with the shared rule). */
+export function openEntriesDraft3(text: string): string {
+  if (!circularDraft3Enabled()) return text;
+  const m = text.match(/ \(for a circular line( or a marked inference)?, layers that carry it with your own answer to the topic set aside\), quote them from your round:/);
+  if (!m) throw new Error('CIRCULAR RULE DRAFT 3: the head of the open entries has another form');
+  const marked = m[1] ? ' (for a marked inference, layers that, two or more together, lead to it)' : '';
+  return put(
+    put(text, m[0], `${marked}, quote them from your round; for a circular line, instead, quote from your round the reason that you gave for the step, where that reason is a row laid:`),
+    'or show now the lower layers it lacked, by the same test:',
+    'or show now the lower layers it lacked, by the same test, or, for a circular line, now give a row as the reason for the step in place of your answer:',
+  );
+}
+
+/** The question of the CLASS 2 door (W4, Wall 19495 C 2). */
+export const linkQuestionDraft3 = (text: string): string =>
+  circularDraft3Enabled()
+    ? put(
+        text,
+        "THE QUESTION, for each step: set that side's own answer to the topic aside. Do the lower layers shown, two or more together, lead to the step? Where the step is itself that answer, ask whether the layers lead to it without taking it as given.",
+        'THE QUESTION, for each step: do the lower layers shown, two or more together, lead to the step?',
+      )
+    : text;
+
+/** The page of Reconsideration (W4, Wall 19491 8). */
+export const reconWordsDraft3 = (text: string): string =>
+  circularDraft3Enabled()
+    ? put(
+        text,
+        "quote the circular step, set that side's own answer to the topic aside, and say whether the quoted rows still support the step. If they do, the link is not UNFOOTED_L4.",
+        'quote the circular step and the reason that the side gives for it. Where that reason is a row, or no reason is given in words, the link is not UNFOOTED_L4 on this ground.',
+      )
+    : text;
+
+const flat = (s: string): string =>
+  s.toLowerCase().replace(/["'\u2018\u2019\u201c\u201d`*_~()[\]{}.,;:!?]/g, ' ').replace(/\s+/g, ' ').trim();
+const LINK_NAME = /\b(?:link )?([dc]\d+|ck)\b/g;
+
+/** Every link that words name, with each one between the two ends of "C1 to C3". */
+export function linksNamedIn(words: string, side: string): string[] {
+  const letter = side === 'DEFENDER' ? 'd' : 'c';
+  const t = flat(words.replace(/[\u2010-\u2015]/g, '-')).replace(/ ?- ?/g, ' - ');
+  const ids = [...t.matchAll(LINK_NAME)].map(m => m[1]).filter(x => x.startsWith(letter));
+  for (const m of t.matchAll(new RegExp(`\\b${letter}(\\d+) (?:to|through|-) (?:${letter})?(\\d+)\\b`, 'g'))) {
+    for (let n = Number(m[1]); n <= Number(m[2]) && n - Number(m[1]) < 20; n++) ids.push(`${letter}${n}`);
+  }
+  return [...new Set(ids)].map(x => x.toUpperCase());
+}
+
+/**
+ * A ground that only names a link: the name, which stands in the charged block, and the declared line of that link, both
+ * copied (Wall 19411 B). `null` where the words are no such ground; the older check then judges them.
+ */
+export function namedLinkGround(
+  ground: string,
+  side: string,
+  block: string,
+  declared: ReadonlyMap<string, string>,
+): { valid: boolean; reject_code?: string } | null {
+  const g = flat(ground.replace(/\[(?:CR|DR)[1-4]\]/gi, ' '));
+  const inBlock = flat(block);
+  // What the link claims: its line without its number and without the rows named after it.
+  const lineOf = (id: string): string =>
+    flat((declared.get(id) || '').replace(/\s*(?:\bFooting\s*:|[(:]?\s*\[L[1-3]\]).*$/i, '')).replace(/^(?:(?:link )?(?:[dc]?\d+|ck)\b ?){1,2}(?:keystone\b ?)?/, '');
+  const quoted = [...declared.keys()].filter(id => lineOf(id).split(' ').length >= 3 && g.includes(lineOf(id)));
+  if (quoted.length > 0) {
+    // Words of the charged block itself are its own reason, whatever a declared line says too.
+    if (inBlock.includes(g)) return null;
+    const named = linksNamedIn(block.replace(/^[^\n]*/, first => first.replace(/^\s*(?:#+\s*)?(?:\**)(?:LINK\s+)?(?:[DC]\d+|CK)\b/i, '')), side);
+    const beside = quoted.filter(id => linksNamedIn(g.split(lineOf(id)).join(' | '), side).includes(id));
+    if (beside.length === 0) return { valid: false, reject_code: 'CLASS1_GROUND_LINK_NOT_NAMED' };
+    return beside.some(id => named.includes(id)) ? { valid: true } : { valid: false, reject_code: 'CLASS1_GROUND_LINK_NOT_IN_BLOCK' };
+  }
+  const left = g.replace(LINK_NAME, ' ').replace(/\b(?:with|from|by|and|to|through|read|see|as|in|on|the|link|links|above|also|or|together|keystone)\b|-/g, ' ').trim();
+  return left === '' && linksNamedIn(g, side).length > 0 ? { valid: false, reject_code: 'CLASS1_GROUND_LINK_NAME_ALONE' } : null;
+}
+
+/** The declared line of each link of a side, by the latest of these rounds that declares it. */
+export function declaredLinesOf(roundTexts: string[], side: string): Map<string, string> {
+  return new Map(roundTexts.flatMap(t => [...declaredIn(t, side)]));
+}
+function declaredIn(roundText: string, side: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const letter = side === 'DEFENDER' ? 'D' : 'C';
+  let open = false;
+  for (const raw of String(roundText || '').split(/\r?\n/)) {
+    const line = raw.replace(/[*_`#]+/g, '').trim();
+    if (/^DECLARED\s+CHAIN\b/i.test(line)) open = true;
+    else if (open && /^\s*#/.test(raw)) open = false;
+    else if (open && line) {
+      const m = line.match(new RegExp(`^(?:[-\\u2022]\\s*)?(?:LINK\\s+)?(?:(${letter}\\d+|CK)\\b|(\\d+)\\s*[.):])`, 'i'));
+      if (!m) {
+        if (/^(?:LINK\b|\[L[1-4]\])/i.test(line)) open = false;
+        continue;
+      }
+      const id = (m[1] || `${letter}${m[2]}`).toUpperCase();
+      if (/^LINK\s+\S+\s*(?:\(.*\))?$/i.test(line)) open = false;
+      else if (!out.has(id)) out.set(id, line);
+    }
+  }
+  return out;
+}

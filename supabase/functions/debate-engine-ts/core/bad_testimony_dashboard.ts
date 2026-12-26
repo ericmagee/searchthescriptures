@@ -26,6 +26,18 @@ import { concededByBoth, enteredConcedeStands, latestWithdrawalOf, withdrawalLin
 import type { CircularChecks } from './circular_checks.ts';
 import { declaredLinksBlock, linkOf, linkOfTwo, linkSaid, withLinkField } from './reader_link.ts';
 import { bindsNoGrade } from './circular_ground.ts';
+import {
+  answerWordsDraft3,
+  CIRCULAR_D3_P2_CHECK_D,
+  circularDraft3Enabled,
+  declaredLinesOf,
+  draft3Of,
+  inferenceRuleDraft3,
+  linkQuestionDraft3,
+  namedLinkGround,
+  openEntriesDraft3,
+  sharedRuleDraft3,
+} from './circular_draft3.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
 import { buildGrantsLists, extractNormalizedVerseRefs } from './panel_artifacts.ts';
 import {
@@ -339,7 +351,13 @@ export const CIRCULAR_STEP_D5_CLASS1_RULE =
   'A CLASS 1 entry gives `disputed_ground_used`, with its round tag: the words, copied, that the side gives as the reason for the step. They stand in the same block as the step, or in a link that block names. They may be a clause of the charged line, never the whole line. They need not say that side\'s answer in so many words; part (2) of the TEST shows that they carry it. Where the side gives no reason in words, there is no CLASS 1 entry.';
 
 /** The same rule without its last paragraph, which orders a field that the reader of an answer does not have (Walls 19222 E, 19223 C). */
-export const CIRCULAR_STEP_D5_ANSWER_RULE = CIRCULAR_STEP_D5_CLASS1_RULE.slice(0, CIRCULAR_STEP_D5_CLASS1_RULE.lastIndexOf('\n'));
+const withoutLastParagraph = (rule: string): string => rule.slice(0, rule.lastIndexOf('\n'));
+export const CIRCULAR_STEP_D5_ANSWER_RULE = withoutLastParagraph(CIRCULAR_STEP_D5_CLASS1_RULE);
+
+/** The rule on a circular step that every page prints: draft 5, or draft 3 of W3 in its place (Wall 19393 A). */
+export const circularClass1Rule = (): string =>
+  circularDraft3Enabled() ? draft3Of(CIRCULAR_STEP_D5_CLASS1_RULE) : CIRCULAR_STEP_D5_CLASS1_RULE;
+export const circularAnswerRule = (): string => withoutLastParagraph(circularClass1Rule());
 
 /** Verbatim `97926f155` s3 P2 check (d). */
 export const CIRCULAR_STEP_D5_P2_CHECK_D =
@@ -372,7 +390,7 @@ export function applyCircularStepDraft5ToPrompt(
 ): string {
   let out = basePrompt;
   if (out.includes(LIVE_CLASS1_BULLET_ANCHOR)) {
-    out = out.replace(LIVE_CLASS1_BULLET_ANCHOR, CIRCULAR_STEP_D5_CLASS1_RULE);
+    out = out.replace(LIVE_CLASS1_BULLET_ANCHOR, () => circularClass1Rule());
   }
   if (out.includes(LIVE_CLASS2_TAIL_ANCHOR)) {
     out = out.replace(
@@ -381,15 +399,16 @@ export function applyCircularStepDraft5ToPrompt(
     );
   }
   if (role === 'P2' && out.includes(LIVE_P2_CHECK_C_ANCHOR)) {
-    out = out.replace(LIVE_P2_CHECK_C_ANCHOR, `${LIVE_P2_CHECK_C_ANCHOR}\n${CIRCULAR_STEP_D5_P2_CHECK_D}`);
+    out = out.replace(LIVE_P2_CHECK_C_ANCHOR, `${LIVE_P2_CHECK_C_ANCHOR}\n${circularDraft3Enabled() ? CIRCULAR_D3_P2_CHECK_D : CIRCULAR_STEP_D5_P2_CHECK_D}`);
   }
-  if (role === 'P1' && out.includes(LIVE_P1_SCHEMA_ANCHOR)) {
+  // `link_steps` asks the TEST that draft 3 takes away, and no entry or count rests on it: it is not asked then.
+  if (role === 'P1' && !circularDraft3Enabled() && out.includes(LIVE_P1_SCHEMA_ANCHOR)) {
     out = out.replace(
       LIVE_P1_SCHEMA_ANCHOR,
       `- ${CIRCULAR_STEP_D5_P1_LINK_STEPS_RULE}\n- Respond with STRICT JSON ONLY (no markdown code fence, no prose before or after) matching this exact schema:\n{"link_steps":[{"side":"DEFENDER|CHALLENGER","link":<n>,"further_fact":"<the fact the link adds beside that side's yes or no, in ten words or fewer, or NONE>","shown_with_topic_open":"YES|NO|NONE","shown_by":["<Book Ch:V or [L2] word that shows the fact with the topic open>"],"why_not":"<ten words or fewer, or NONE>"}],"entries":[`,
     );
   }
-  return out;
+  return circularDraft3Enabled() ? inferenceRuleDraft3(out) : out;
 }
 
 /**
@@ -477,7 +496,7 @@ export const CLASS2_LINK_QUESTION_LAYERS_ENDING =
   'A decision without layers is sent back once. After that, the step is held and counts nothing.';
 
 export function getClass2LinkQuestionSystemPrompt(): string {
-  return [
+  return linkQuestionDraft3([
     'A side of a debate laid the numbered steps below, each marked as its own inference. The question is the same for both sides.',
     '',
     `The rule: "${CHAPTER2_LAYER4_RULE_VERBATIM}"`,
@@ -502,7 +521,7 @@ export function getClass2LinkQuestionSystemPrompt(): string {
     ),
     '',
     'Return strict JSON and nothing else: {"items":[{"num":<n>,"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"answer":"LEADS|NO LINK SHOWN","unlinked":"<words of the step, whole, or null>"}]}',
-  ].join('\n');
+  ].join('\n'));
 }
 
 /**
@@ -512,7 +531,7 @@ export function getClass2LinkQuestionSystemPrompt(): string {
 export function getEffectivePhase2BadTestimonyRule(
   envOverride?: Record<string, string | undefined>,
 ): string {
-  if (!class2LinkQuestionEnabled(envOverride)) return PHASE2_B1_BAD_TESTIMONY_RULE;
+  if (!class2LinkQuestionEnabled(envOverride)) return sharedRuleDraft3(PHASE2_B1_BAD_TESTIMONY_RULE);
   let out = PHASE2_B1_BAD_TESTIMONY_RULE;
   out = out.replace(
     '(2) relies on a fact no quoted row states, where the step is not marked as inference or shows fewer than two lower layers;',
@@ -542,7 +561,7 @@ export function getEffectivePhase2BadTestimonyRule(
     );
   }
   out = out.replaceAll('for a circular line', 'for a circular line or a marked inference');
-  return out;
+  return sharedRuleDraft3(out);
 }
 
 /**
@@ -1789,7 +1808,7 @@ export function resolveBadTestimonyPrompts(
     : { ...circularPrompts };
   // The reader of an answer has the rule of the readers who enter, once: with the three checks it already holds it.
   if (circularStepDraft5Enabled() && !circularChecksEnabled()) {
-    linkQuestionPrompts.responseP5Prompt = String(linkQuestionPrompts.responseP5Prompt || '').replace('\nNONE: none of these.', at => `\n${CIRCULAR_STEP_D5_ANSWER_RULE}${at}`);
+    linkQuestionPrompts.responseP5Prompt = answerWordsDraft3(String(linkQuestionPrompts.responseP5Prompt || '')).replace('\nNONE: none of these.', at => `\n${circularAnswerRule()}${at}`);
   }
   // The three checks stand in the rule of CIRCULAR_STEP_DRAFT5; without that rule there is no place for them.
   const effectivePrompts: BadTestimonyDashboardPrompts = circularStepDraft5Enabled()
@@ -1799,7 +1818,7 @@ export function resolveBadTestimonyPrompts(
         backupAuditSystemPrompt: readerPromptWithChecks(linkQuestionPrompts.backupAuditSystemPrompt, 'P2'),
         adminSendBackSystemPrompt: readerPromptWithChecks(linkQuestionPrompts.adminSendBackSystemPrompt, 'P3'),
         responseP5Prompt: withLinkField(
-          responsePromptWithChecks(String(linkQuestionPrompts.responseP5Prompt || ''), CIRCULAR_STEP_D5_CLASS1_RULE),
+          responsePromptWithChecks(String(linkQuestionPrompts.responseP5Prompt || ''), circularClass1Rule()),
           '"why":"<one sentence from the words of the round>"',
         ),
       }
@@ -4525,7 +4544,18 @@ export function validateCardsDeterministic(
       );
       const disputedGround =
         typeof cL4.disputed_ground_used === 'string' ? cL4.disputed_ground_used : null;
-      let c1Check = validateClass1DisputedGround(
+      const byName = circularDraft3Enabled()
+        ? namedLinkGround(
+            disputedGround || '',
+            side,
+            blk,
+            declaredLinesOf(
+              SIDE_ROUNDS[side as BadTestimonySide].filter(k => PHASE2_ROUND_ORDER[k] <= PHASE2_ROUND_ORDER[rk]).map(k => String(rounds[k] || '')),
+              side,
+            ),
+          )
+        : null;
+      let c1Check = byName || validateClass1DisputedGround(
         effectiveQuote,
         disputedGround,
         blk,
@@ -9566,10 +9596,9 @@ const PHASE2_C2_OPEN_ENTRIES_HEADER =
 export function getEffectiveOpenEntriesHeader(
   envOverride?: Record<string, string | undefined>,
 ): string {
-  if (!class2LinkQuestionEnabled(envOverride)) return PHASE2_C2_OPEN_ENTRIES_HEADER;
-  return PHASE2_C2_OPEN_ENTRIES_HEADER.replaceAll(
-    'for a circular line',
-    'for a circular line or a marked inference',
+  if (!class2LinkQuestionEnabled(envOverride)) return openEntriesDraft3(PHASE2_C2_OPEN_ENTRIES_HEADER);
+  return openEntriesDraft3(
+    PHASE2_C2_OPEN_ENTRIES_HEADER.replaceAll('for a circular line', 'for a circular line or a marked inference'),
   );
 }
 
