@@ -358,7 +358,7 @@ import {
 } from './override_check.ts';
 import { toCallCostEntry, toFailedCallCostEntry } from './transports.ts';
 import { OVERRIDE_GROUND_NOT_CHECKED_LABEL } from '../core/override_ground_checker.ts';
-import { sideBySide, watchCalls, withPaid } from './watched_calls.ts';
+import { sideBySide, toItsEnd, watchCalls, withPaid } from './watched_calls.ts';
 import type {
   ActiveAlternatePassState,
   CallCostEntry,
@@ -5467,7 +5467,7 @@ async function readCentralEnforcerEarly(
   }
   const prompt = centralEnforcerPrompt(cp, seat);
   const calls = watchCalls(transports, stepDeadlineMs);
-  const read = await runWaveBjCentralEnforcer(cp, calls.transports, stepDeadlineMs).catch(() => null);
+  const read = await toItsEnd(runWaveBjCentralEnforcer(cp, calls.transports, stepDeadlineMs), calls).catch(() => null);
   const failed =
     !read ||
     calls.lostIn.some(stage => !OVERRIDE_CHECK_STAGE_RE.test(stage)) ||
@@ -11501,7 +11501,7 @@ export async function stagePanelJudgingCall2(
   let paidEarly: CallCostEntry[] = [];
   const own = watchCalls(transports);
   const [next, early] = await sideBySide(
-    judgesGiveSheets(cp, own.transports, stepDeadlineMs),
+    toItsEnd(judgesGiveSheets(cp, own.transports, stepDeadlineMs), own),
     readCentralEnforcerEarly(cp, transports, stepDeadlineMs).then(r => ((paidEarly = r?.call_costs ?? []), r)),
     () => own.paid,
     () => paidEarly,
@@ -11817,7 +11817,7 @@ export async function stagePanelP6Audit(
   const alone = await Promise.allSettled(
     waiting.map((seat, i) => {
       const done = [...audited, ...waiting.filter(s => s !== seat)];
-      return auditNextSeat({ ...cp, bad_testimony_dashboard: { ...base, phase2_p6_audited_seats: done } }, calls[i].transports);
+      return toItsEnd(auditNextSeat({ ...cp, bad_testimony_dashboard: { ...base, phase2_p6_audited_seats: done } }, calls[i].transports), calls[i]);
     }),
   );
   // An audit that threw runs again in a step of its own, as when they ran one by one; the finished ones are kept.

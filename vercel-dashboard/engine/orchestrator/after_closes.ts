@@ -5,7 +5,7 @@
 import { resolveBadTestimonyDashboardConfig } from '../core/bad_testimony_dashboard.ts';
 import { added, changesOf, lastReadingAfterCloseEnabled, withChanges } from '../core/side_by_side.ts';
 import type { DebateCheckpoint, OrchestratorTransports, StageId } from './types.ts';
-import { sideBySide, watchCalls, withPaid } from './watched_calls.ts';
+import { sideBySide, toItsEnd, watchCalls, withPaid } from './watched_calls.ts';
 
 export type StageRun = (cp: DebateCheckpoint, transports: OrchestratorTransports, stepDeadlineMs?: number) => Promise<DebateCheckpoint>;
 type Runs = Partial<Record<StageId, StageRun>>;
@@ -52,7 +52,7 @@ async function runChain(from: DebateCheckpoint, stages: Runs, transports: Orches
     const calls = watchCalls(transports, deadlineMs);
     const left = (): DebateCheckpoint => ({ ...cp, call_costs: [...cp.call_costs, ...calls.paid] });
     try {
-      const next = await stages[stage]!(cp, calls.transports, deadlineMs);
+      const next = await toItsEnd(stages[stage]!(cp, calls.transports, deadlineMs), calls);
       if (n > 0 && calls.cut) return left();
       cp = next;
     } catch (err) {

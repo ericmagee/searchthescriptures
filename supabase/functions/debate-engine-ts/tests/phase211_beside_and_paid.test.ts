@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { lastReadingRunsBeside, stageAfterCloses } from '../orchestrator/after_closes.ts';
 import { createInitialCheckpoint, stepDebate } from '../orchestrator/runner.ts';
-import { paidBefore, sideBySide, watchCalls } from '../orchestrator/watched_calls.ts';
+import { paidBefore, sideBySide, toItsEnd, watchCalls } from '../orchestrator/watched_calls.ts';
 
 const SWITCH = 'LAST_READING_AFTER_CLOSE_ENABLED';
 const wait = (ms: number) => new Promise(done => setTimeout(done, ms));
@@ -187,4 +187,40 @@ test('P211-8: whichever of two pieces of work throws, the cost rows of both go w
   assert.deepEqual(await paidOf(sideBySide(no(), Promise.resolve(1), () => [row('a')], () => [row('b')])), ['a', 'b']);
   assert.deepEqual(await paidOf(sideBySide(Promise.resolve('done'), no(), v => (v === 'done' ? [row('a')] : []), () => [row('b')])), ['a', 'b']);
   assert.deepEqual(await sideBySide(Promise.resolve(1), Promise.resolve(2), () => [], () => []), [1, 2]);
+});
+
+test('P211-9: where a piece of work throws while calls of it are still out, they are waited for and each leaves its cost row (Wall 19471)', async () => {
+  const llm = { call: async (r: any) => {
+    await wait(r.stage === 'FIRST' ? 1 : 25);
+    if (r.stage === 'LOST') throw new Error('socket hang up');
+    return { text: 'x', finish_reason: 'stop' };
+  } };
+  const ask = (t: any, stage: string) => t.llm.call({ stage, seat: 's', model: 'm', messages: [] });
+  const broken = async (t: any) => {
+    await Promise.all([
+      ask(t, 'FIRST').then(() => { throw new Error('broken'); }),
+      ask(t, 'SECOND').then(() => ask(t, 'AFTER IT')),
+      ask(t, 'LOST'),
+    ]);
+  };
+  const all = ['AFTER IT', 'FIRST', 'LOST', 'SECOND'];
+  const w = watchCalls({ db: {}, llm } as any);
+  await assert.rejects(toItsEnd(broken(w.transports), w), /broken/);
+  assert.deepEqual(stages(w.paid), all);
+  assert.equal(w.lost, 1);
+  // Work that ends well is not held up, and one that made no call neither.
+  const none = watchCalls({ db: {}, llm } as any);
+  assert.equal(await toItsEnd(Promise.resolve(7), none), 7);
+  await assert.rejects(toItsEnd(Promise.reject(new Error('early')), none), /early/);
+  // In the chains after the last close: the first check throws, or a stage of the reading does.
+  for (const breaks of ['SYNTHESIS', 'BAD_TESTIMONY_DASHBOARD']) {
+    await withMade({}, async m => {
+      const stage = async (_cp: any, t: any) => { await broken(t); return _cp; };
+      const [checks, reading] = [{ ...m.checks }, { ...m.reading }];
+      (breaks === 'SYNTHESIS' ? checks : reading)[breaks] = stage;
+      const run = stageAfterCloses(cpAt(), { db: {}, llm } as any, checks, reading);
+      const costs = breaks === 'SYNTHESIS' ? await run.then(() => assert.fail('it throws'), err => paidBefore(err)) : (await run).call_costs;
+      assert.deepEqual(stages(costs).filter(s => all.includes(s)), all, breaks);
+    });
+  }
 });

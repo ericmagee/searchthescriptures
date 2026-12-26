@@ -363,7 +363,9 @@ test('WAL-1a3: the grants of Round 3 beside the first step of its readings, with
         call: async (req: LlmCallRequest) => {
           sent.push(`${req.stage}|${req.seat}`);
           const own = /GRANTS|FORFEIT/.test(req.stage);
-          await new Promise(done => setTimeout(done, own === (slow === 'grants') ? 20 : 1));
+          // Where the reading breaks, its other calls are still out when the grants end (Wall 19471).
+          const late = breaks && !own && sent.filter(s => !/GRANTS|FORFEIT/.test(s)).length > 1;
+          await new Promise(done => setTimeout(done, late ? 80 : own === (slow === 'grants') ? 20 : 1));
           if (/^MID_DEBATE_GRANTS_R3/.test(req.stage)) return { text: 'GRANT-LEDGER: NONE', finish_reason: 'stop' };
           // A failure that the reading itself does not forgive: it can be read once and no more.
           let read = 0;
@@ -403,7 +405,7 @@ test('WAL-1a3: the grants of Round 3 beside the first step of its readings, with
     }
     const lost = await run('true', 'grants', true);
     assert.equal(lost.first.stage_cursor, 'PHASE2_READINGS_R3_STEP1', 'the reading is made in the next step');
-    assert.ok(lost.sent.some(s => !/GRANTS/.test(s)), 'the reading had paid for a call');
+    assert.ok(lost.sent.filter(s => !/GRANTS/.test(s)).length > 1, 'the reading had paid for more than one call');
     assert.equal(lost.first.assume_check, null);
     assert.deepEqual(rows(lost.first), [...lost.sent].sort());
   } finally {

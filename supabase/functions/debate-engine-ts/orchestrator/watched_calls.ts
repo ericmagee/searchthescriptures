@@ -15,16 +15,26 @@ export interface WatchedCalls {
   lostIn: string[];
   /** Whether the end of the step took a call. */
   cut: boolean;
+  /** Resolves when no call is out any more. */
+  over: () => Promise<void>;
 }
 
 export function watchCalls(transports: OrchestratorTransports, stepDeadlineMs?: number): WatchedCalls {
-  const w: WatchedCalls = { transports, paid: [], lost: 0, lostIn: [], cut: false };
+  const out = new Set<Promise<unknown>>();
+  const over = async (): Promise<void> => {
+    while (out.size > 0) {
+      await Promise.allSettled(out);
+      // What waited for a call may send the next one at once.
+      await new Promise(done => setTimeout(done, 0));
+    }
+  };
+  const w: WatchedCalls = { transports, paid: [], lost: 0, lostIn: [], cut: false, over };
   const losing = (stage: string): void => {
     w.lost++;
     w.lostIn.push(stage);
   };
   if (!transports?.llm) return w;
-  const call = async (req: LlmCallRequest): Promise<LlmCallResponse> => {
+  const send = async (req: LlmCallRequest): Promise<LlmCallResponse> => {
     const t0 = Date.now();
     const ends = Math.min(req.stepDeadlineMs ?? Infinity, stepDeadlineMs ?? Infinity);
     try {
@@ -40,9 +50,23 @@ export function watchCalls(transports: OrchestratorTransports, stepDeadlineMs?: 
       throw err;
     }
   };
+  const call = (req: LlmCallRequest): Promise<LlmCallResponse> => {
+    const sent = send(req);
+    out.add(sent);
+    const ended = (): boolean => out.delete(sent);
+    sent.then(ended, ended);
+    return sent;
+  };
   w.transports = { ...transports, llm: { call } };
   return w;
 }
+
+/** The same work; where it throws, its calls that are still out are waited for, so that each leaves its cost row (Wall 19471). */
+export const toItsEnd = <T>(work: Promise<T>, calls: WatchedCalls): Promise<T> =>
+  work.catch(async err => {
+    await calls.over();
+    throw err;
+  });
 
 /** The cost rows that a step had paid for when it threw. */
 export const paidBefore = (err: unknown): CallCostEntry[] => (err as { paid?: CallCostEntry[] } | null)?.paid ?? [];

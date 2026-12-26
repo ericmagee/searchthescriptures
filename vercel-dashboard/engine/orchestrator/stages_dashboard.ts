@@ -134,7 +134,7 @@ import { parseLayersRecord } from '../core/verdict_ledger.ts';
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
 import { runEarlyAssumeCheckForPhase2, stageMidDebateGrants } from './stages_rounds.ts';
 import { added, grantsBesideReadingsEnabled, joined } from '../core/side_by_side.ts';
-import { sideBySide, watchCalls } from './watched_calls.ts';
+import { sideBySide, toItsEnd, watchCalls } from './watched_calls.ts';
 import type {
   CallCostEntry,
   DebateCheckpoint,
@@ -3221,8 +3221,8 @@ export async function stageGrantsBesideReadings(
   const t0 = Date.now();
   let readMs = 0;
   const [grants, reading] = await sideBySide(
-    stageMidDebateGrants(cp, own.transports, phase),
-    stagePhase2ReadingsStep1(base, calls.transports, afterRound)
+    toItsEnd(stageMidDebateGrants(cp, own.transports, phase), own),
+    toItsEnd(stagePhase2ReadingsStep1(base, calls.transports, afterRound), calls)
       .catch(() => null)
       .finally(() => (readMs = Date.now() - t0)),
     () => own.paid,
