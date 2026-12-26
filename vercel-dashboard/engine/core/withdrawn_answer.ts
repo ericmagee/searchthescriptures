@@ -85,6 +85,10 @@ export function headBindsSets(block: string): boolean {
 /** The head line of a block. A title without a verse above the head of the answer is not that head (Wall 19462, LOW 1). */
 const headLine = (block: string): string => {
   const lines = block.trim().split('\n').filter(l => l.trim());
+  const first = lines.findIndex(l => FIRST_LAYER.test(l));
+  // A sentence that leads to the head is not the head (Wall 19663 B 1).
+  const head = lines.slice(0, first < 0 ? undefined : first).find(l => !MEANS_LINE.test(l) && (headBindsSets(l) || (/^\W*ANSWERED\b/i.test(l) && refsOf(l).length > 0)));
+  if (head) return head;
   return lines.find(l => !/^\s*#{1,6}\s/.test(l) || refsOf(l).length > 0) ?? lines[0];
 };
 /** Whether a piece of a round belongs to the block before it: a set of layers under its head, or a MEANS line under the head of an answer (Walls 19448 B 2, 19449 WA-1, RR-8a). */
@@ -108,7 +112,7 @@ const headVerses = (block: string): string[] => {
   const lines = block.trim().split('\n');
   // The head is the line that `belongsTo` reads as the head (Wall 19618 C 3).
   const head = headLine(block);
-  return refsOf([headBindsSets(head) ? head : lines[0], ...lines.slice(1).filter(l => /\[L1\]/i.test(l))].join('\n'));
+  return refsOf([headBindsSets(head) || /^\W*ANSWERED\b/i.test(head) ? head : lines[0], ...lines.slice(1).filter(l => /\[L1\]/i.test(l))].join('\n'));
 };
 
 /** One item for each collision, the latest withdrawal first. Quoted words of the other side are not a side's own. */

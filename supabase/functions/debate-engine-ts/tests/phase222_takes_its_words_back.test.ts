@@ -70,5 +70,8 @@ for (const [side, p, id] of [['DEFENDER', 'CR', 'D5'], ['CHALLENGER', 'DR', 'C5'
       const asked: any = [{ item_id: id, kind: 'link', judge_grade: 'STANDS', enforcer_grade: 'UNFOOTED_L4', ref: { reason: `CIRCULAR: "${W}"` } }];
       const print = (r: Record<string, string>) => reconPrints(r, checklist, asked)[0].blocks.filter(b => b.text.includes(W)).length;
       assert.equal(print(rounds), 0);
+      // So does one that stands as the [L4] of a set of layers, with any space between its words (Wall 19660 A 2).
+      for (const said of [`I ${verb}`, `I  now ${verb.replaceAll(' ', '  ')}`])
+        assert.equal(print({ ...rounds, [`${p}4`]: `**[L1]** Romans 1:3: "made of the seed of David according to the flesh;"\n**[L4]** ${said} "${W}"` }), 0, said);
       assert.equal(print({ ...rounds, [`${p}3`]: 'x', [`${p}4`]: 'x' }), 1);
     }));

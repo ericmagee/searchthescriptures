@@ -1,5 +1,5 @@
 import { answerRefused, refusedLineOf, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
-import { refusalForm, refusedAnswerNamesLayerEnabled, withRefusedAnswerRule, type RefusalForm, type RefusalSentBack } from './refused_answer.ts';
+import { notCarried, refusalForm, refusedAnswerNamesLayerEnabled, withRefusedAnswerRule, type RefusalForm, type RefusalSentBack } from './refused_answer.ts';
 import type { AnswerRefused } from './entry_reply.ts';
 import { decisionStatementsEnabled, READER_STATEMENT_RULE, STATEMENT_FORM, withStatementOf } from './decision_statements.ts';
 import { parseDeclaredLinks } from './round_audit.ts';
@@ -8967,17 +8967,7 @@ function withOneStepCountedOnce(
 /** What the response of an admin comes to: without layers that carry the line it is NONE. */
 function effectiveResponse(r: Phase2P5ResponseItem, e: Phase2LedgerEntry): Phase2P5ResponseItem['response'] {
   if (r.response === 'NOT CIRCULAR' && (e.class !== 'CLASS 1' || !r.check)) return 'NONE';
-  const carriesUp = String(r.carries || '').trim().toUpperCase();
-  if (r.response === 'ANSWERED' || r.response === 'LAYERS SHOWN') {
-    if (
-      !carriesUp ||
-      carriesUp === 'NOT CARRIED' ||
-      /^(?:NOT\s+LAID|NONE|N\/A|NA|NULL|OMITTED)(?:[\s.,:;!?\-\u2013\u2014()[\]]*)$/.test(carriesUp)
-    ) {
-      return 'NONE';
-    }
-  }
-  return r.response;
+  return (r.response === 'ANSWERED' || r.response === 'LAYERS SHOWN') && notCarried(r.carries) ? 'NONE' : r.response;
 }
 
 /** The form of an admin's refusal of the reply to an entry; NOT NEEDED where it did not refuse, or there is no such reply. */

@@ -6,6 +6,7 @@
 import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
 import { extractMeansHeaderQuote } from './panel_artifacts.ts';
 import type { CanonicalChecklist, LedgerSide } from './verdict_ledger.ts';
+import { TAKES_BACK_VERB } from './entry_reply.ts';
 import { belongsTo, isRuleLine, wordsWithdrawn } from './withdrawn_answer.ts';
 
 type Rounds = Record<string, string | null | undefined>;
@@ -124,8 +125,9 @@ export function linkBlocks(rounds: Rounds, checklist: CanonicalChecklist, id: st
 const roundsOf = (side: LedgerSide, rounds: Rounds): Array<{ round: string; text: string }> =>
   [1, 2, 3, 4].map(n => ({ round: `${prefix(side)}${n}`, text: String(rounds[`${prefix(side)}${n}`] || '') }));
 
-const WITHDRAWS = /\b(?:withdr[ae]w(?:n|s|al)?|I (?:(?:also|now|therefore) )?retract)\b/i;
-const TAKES_BACK = /\b(?:withdr[ae]w(?:n|s|al)?|I (?:(?:also|now|therefore) )?retract|no longer|g[ai]ve(?:n|s)? up)\b/i;
+const OWN_WORDS_BACK = `withdr[ae]w(?:n|s|al)?|I\\s+(?:(?:also|now|therefore)\\s+)?${TAKES_BACK_VERB}`;
+const WITHDRAWS = new RegExp(`\\b(?:${OWN_WORDS_BACK})\\b`, 'i');
+const TAKES_BACK = new RegExp(`\\b(?:${OWN_WORDS_BACK}|no\\s+longer|g[ai]ve(?:n|s)?\\s+up)\\b`, 'i');
 const unquoted = (s: string): string => s.replace(/["\u201C][^"\u201C\u201D]*["\u201D]/g, ' ');
 /**
  * The words of a round that lay something: its paragraphs, each read with its head and the lead of its list, that speak of

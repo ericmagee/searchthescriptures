@@ -75,6 +75,24 @@ for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const) {
     assert.deepEqual([relaid.status, relaid.count], ['OPEN', 2]);
   });
 
+  test(`P224-11 ${side}: an address, a number or a layer mark is no word of the layer; a verse only named in a step is no quoted layer (Wall 19663 B)`, () => {
+    for (const x of [{ layer: 'Genesis 24:54', words: 'Genesis 24:54' }, { layer: 'H5650', words: 'H5650' }, { layer: 'H5650', words: 'L2' }, { layer: 'Genesis 24:54', words: '[L3] Genesis 24:54:' }]) assert.equal(form(x), 'MISSING', JSON.stringify(x));
+    const prose = reply().replace('[L4] The rows', '[L4] Matthew 1:25 cannot undo the servant. Because Genesis 24:54 says "they did eat and drink", he had gone. The rows');
+    assert.equal(form({ layer: 'Matthew 1:25', words: 'cannot undo the servant' }, prose), 'MISSING');
+    assert.equal(form({ layer: 'OWN ANSWER', words: 'Because Genesis 24:54 says "they did eat and drink", he had gone' }, prose), 'GIVEN');
+    assert.equal(form({ layer: 'OWN ANSWER', words: 'He says "they did eat and drink"' }, prose), 'MISSING');
+    const list = reply(`${ROWS}\n- Matthew 1:25: "And knew her not till she had brought forth her firstborn son"`);
+    assert.equal(form({ layer: 'Matthew 1:25', words: 'knew her not till' }, list), 'GIVEN', 'a row of a list');
+  });
+
+  test(`P224-12 ${side}: disputed after Round 3, a later mention without layers does not bring the count back; a refusal with its form does`, () => {
+    const e = read(says(), says());
+    const r4 = { ...rounds(), [`${p}4`]: `Entry 6: "${LINE}" I stand on my Round 3 layers above.` };
+    const four = (fails?: unknown) => applyP5ResponseUpdates([e], [says({ laid_again: 'NO', fails })], [says({ laid_again: 'NO' })], 4, r4)[0];
+    assert.deepEqual([four().status, four().count], ['DISPUTED', 0]);
+    assert.deepEqual([four(good).status, four(good).count], ['OPEN', 1]);
+  });
+
   test(`P224-6 ${side}: disputed after Round 3; a refusal with its form after Round 4 brings the count back`, () => {
     const e = read(says(), says());
     const r4 = { ...rounds(), [`${p}4`]: reply() };
@@ -152,4 +170,11 @@ test('P224-10: the return names the items, and says of NOT SHOWN where two layer
   const t = refusalSendBackText([{ num: 1, form: 'MISSING' }, { num: 3, form: 'TWO LAYERS SHOWN' }]);
   assert.ok(t.includes('in its form: 1, 3.') && t.includes('The reply to 3 quotes at least two lower layers;'));
   assert.deepEqual(withItemsGivenAgain({ items: [{ num: 1, response: 'NONE' }] }, { 'items[0]': { fails: good } }, [1], () => false).items, [{ num: 1, response: 'NONE', fails: good, layers: undefined }]);
+});
+test('P224-13: an answer that is carried now is another decision than one that was not: it needs layers of its own (Wall 19663 B, P2-D)', () => {
+  const old = { num: 1, response: 'ANSWERED', carries: 'NOT CARRIED', layers: LAYERS };
+  const again = (x: any): any => (withItemsGivenAgain({ items: [old] }, { items: [{ num: 1, ...x }] }, [1], l => Boolean(l)) as any).items[0];
+  assert.equal(again({ response: 'ANSWERED', carries: 'both lead there' }).layers, undefined);
+  assert.deepEqual(again({ response: 'NONE', fails: good }).layers, LAYERS, 'still a refusal');
+  assert.deepEqual(again({ fails: good }).layers, LAYERS);
 });

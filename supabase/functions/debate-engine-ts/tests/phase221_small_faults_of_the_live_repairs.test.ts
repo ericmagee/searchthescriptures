@@ -124,6 +124,9 @@ for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const)
           assert.equal(more.length, 0);
           assert.ok(text?.includes(head) && text.includes('[L4] So the word'), `${title}${head}`);
         }
+      // A sentence that leads to the head does not hide it (Wall 19663 B 1).
+      for (const head of ['Answer to Matthew 1:20', '1. Answer to Matthew 1:20']) assert.ok(found(`Here is my reply:\n${head}\n\n${layers}`)[0]?.includes('[L4] So the word'), head);
+      assert.equal(found('Here is my reply:\nANSWERED \u2014 Entry 6 (Matthew 1:20)\nSo the word tells whose seed the child is.').length, 1);
       // Prose under a title is no head: it takes up no verse.
       assert.deepEqual(found('# ROUND 2\n\nI come to Matthew 1:20 later. So the word tells whose seed the child is.'), []);
     } finally {

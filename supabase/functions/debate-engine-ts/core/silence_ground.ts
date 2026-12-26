@@ -35,7 +35,8 @@ const clausesOf = (text: string): string[] =>
   text.split(/[;:]\s*|\.(?:\s+|$)|,\s+(?=(?:so|thus|therefore|hence|and|but|while|yet|because|since)\b)/i).filter(c => c.replace(GRADE_AGAIN, '') !== '');
 
 /** A verse named only to say that it does not state the point is silence too: "Matthew 1:18 does not narrate his begetting." (Wall 19602 A 2) */
-const VERSE_IS_SILENT = new RegExp(`(?:\\b[1-3] )?\\b[A-Z][a-z]+ \\d+:\\d+(?:[-\\u2013]\\d+)?(?= (?:(?:do|does|did) not (?:\\w+ly )?${TELL}|(?:never|nowhere) ${TELL}|${TELL}(?:e|es|s)? no\\b))`, 'g');
+const ONE_VERSE = '(?:\\b[1-3] )?\\b[A-Z][a-z]+(?: of [A-Z][a-z]+)? \\d+:\\d+(?:[-\\u2013]\\d+)?(?:,? (?:and )?\\d+(?![\\d:]| [A-Z]))*';
+const VERSE_IS_SILENT = new RegExp(`${ONE_VERSE}(?:(?:,? (?:and|or|nor) |, )${ONE_VERSE})*(?= (?:(?:do|does|did) not (?:\\w+ly )?${TELL}|(?:never|nowhere) ${TELL}|${TELL}(?:e|es|s)? no\\b))`, 'g');
 
 /** Whether the words given for a decision say nothing but that no verse states the point. */
 export function onlyGroundIsSilence(words: Array<string | undefined>): boolean {

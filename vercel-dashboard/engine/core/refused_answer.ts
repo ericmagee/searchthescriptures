@@ -42,10 +42,13 @@ export interface RefusedEntry {
 }
 export type RefusalForm = 'NOT NEEDED' | 'GIVEN' | 'MISSING' | 'TWO LAYERS SHOWN';
 
+const STRONGS = /\b[GH]\d{1,5}\b/gi;
 /** Letters and figures only, marks off the letters; with the words that the KJV sets in brackets, or without them. */
 const plain = (s: string, brackets: boolean): string => {
   const text = brackets ? s : s.replace(/\[[^\]\n]*\]/g, ' ');
-  const bare = text.normalize('NFD').replace(/[\u0300-\u036f\u0591-\u05c7]/g, '').toLowerCase().replace(/['\u2018\u2019`]/g, '');
+  // A layer mark, a verse's address and a word's number are no words of the layer (Wall 19663 B, P2-B).
+  const words = text.replace(/\[L[1-4]\]|\bL[1-4]\b/g, ' ').replace(/(?:\b[1-3]\s+)?\b[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+(?:\s*[-\u2013,]\s*\d+(?::\d+)?)*/g, ' ').replace(STRONGS, ' ');
+  const bare = words.normalize('NFD').replace(/[\u0300-\u036f\u0591-\u05c7]/g, '').toLowerCase().replace(/['\u2018\u2019`]/g, '');
   return bare.replace(/[^a-z0-9\u0370-\u03ff\u0590-\u05ff]+/g, ' ').trim();
 };
 const partsOf = (words: string): string[] => words.split(/\.\s?\.\s?\.|\u2026/).filter(p => plain(p, true) !== '');
@@ -55,20 +58,23 @@ const standsIn = (words: string, texts: string[]): boolean => {
   return parts.length > 0 && parts.every(p => texts.some(t => [true, false].some(b => plain(p, b) !== '' && ` ${plain(t, b)} `.includes(` ${plain(p, b)} `))));
 };
 
-const STRONGS = /\b[GH]\d{1,5}\b/gi;
 /** The lower layers that a text quotes: the kind, and what stands in it. A layer that quotes nothing is none. */
 const layersIn = (text: string): Array<{ kind: string; row: string }> =>
   [...text.matchAll(/\[L([1-3])\][\s*_:>-]*([^\n]*?)(?=\[L[1-4]\]|\n|$)/g)]
     .map(m => ({ kind: m[1], row: m[2] }))
     .filter(l => /["\u201c][^"\u201d\n]{3,}/.test(l.row) || l.row.search(STRONGS) >= 0);
 
+/** A verse laid on a line of its own, with its words, in a list without a layer mark. */
+const ROW_OF_ITS_OWN = /^[\s>*_\u2022\d.)-]*(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+[^"\u201c\n]{0,12}["\u201c]/;
 const NOTHING = /^\W*(?:none|null|n\/?a|nil|not laid|omitted)?\W*$/i;
 const textOf = (v: unknown): string => (Array.isArray(v) ? v.filter(x => typeof x === 'string').join(' ... ') : typeof v === 'string' ? v : '').trim();
 
 /** The form of one refusal. Callers ask only for a response that comes to NONE. */
 export function refusalForm(fails: unknown, e: RefusedEntry): RefusalForm {
   if (e.class !== 'CLASS 1' && e.class !== 'CLASS 2') return 'NOT NEEDED';
-  const reply = e.reply_rounds.map(r => replyToEntry(e.quotes, r.replace(/\r\n/g, '\n'))).find(Boolean) || '';
+  // The newest reply that quotes layers is the one refused; a later mention without layers does not take its place (P2-A).
+  const replies = e.reply_rounds.map(r => replyToEntry(e.quotes, r.replace(/\r\n/g, '\n'))).filter(Boolean);
+  const reply = replies.find(r => layersIn(r).length > 0) || '';
   const shown = layersIn(reply);
   if (shown.length === 0 || !/\[L4\]|\binfer/i.test([...e.quotes, reply].join('\n'))) return 'NOT NEEDED';
   let form: RefusalForm = 'MISSING';
@@ -86,9 +92,10 @@ export function refusalForm(fails: unknown, e: RefusedEntry): RefusalForm {
       continue;
     }
     const lines = e.side_rounds.flatMap(r => r.split(/\r?\n/));
+    const rows = [...e.side_rounds.flatMap(r => layersIn(r).map(l => l.row)), ...lines.filter(l => ROW_OF_ITS_OWN.test(l))];
     if (/^\W*OWN\s+ANSWER\b/i.test(layer)) {
-      const rows = e.side_rounds.flatMap(r => layersIn(r).map(l => l.row));
-      if (stands(2, lines) && !stands(2, rows)) return 'GIVEN';
+      // The words as given: a sentence of the side that quotes a verse is still its own (P2-C).
+      if ([given, inner].some(w => countOf(w) >= 2 && standsIn(w, lines) && !standsIn(w, rows))) return 'GIVEN';
       continue;
     }
     const verses = new Set(extractNormalizedVerseRefs(layer).flatMap(v => v.keys));
@@ -96,7 +103,7 @@ export function refusalForm(fails: unknown, e: RefusedEntry): RefusalForm {
     const kinds: string[] = [...layer.matchAll(/\bL([1-3])\b/gi)].map(m => m[1]);
     const named =
       verses.size > 0 || numbers.length > 0
-        ? lines.filter(l => (l.toUpperCase().match(STRONGS) || []).some(n => numbers.includes(n)) || (verses.size > 0 && extractNormalizedVerseRefs(l).some(v => v.keys.some(k => verses.has(k)))))
+        ? rows.filter(l => (l.toUpperCase().match(STRONGS) || []).some(n => numbers.includes(n)) || (verses.size > 0 && extractNormalizedVerseRefs(l).some(v => v.keys.some(k => verses.has(k)))))
         : shown.filter(l => kinds.includes(l.kind)).map(l => l.row);
     if (stands(numbers.length > 0 ? 1 : 2, named)) return 'GIVEN';
   }
@@ -118,6 +125,16 @@ export function refusalSendBackText(items: RefusalSentBack[]): string {
 }
 
 const has = (v: unknown): boolean => v !== null && v !== undefined && (typeof v !== 'string' || v.trim() !== '');
+/** Whether `carries` says that the layers do not carry the line. */
+export function notCarried(carries: unknown): boolean {
+  const c = String(carries || '').trim().toUpperCase();
+  return !c || c === 'NOT CARRIED' || /^(?:NOT\s+LAID|NONE|N\/A|NA|NULL|OMITTED)(?:[\s.,:;!?\-\u2013\u2014()[\]]*)$/.test(c);
+}
+/** What a response comes to: an answer that is NOT CARRIED is a refusal. */
+const decisionOf = (x: Record<string, unknown>): string => {
+  const said = String(x.response ?? '').trim().toUpperCase();
+  return (said === 'ANSWERED' || said === 'LAYERS SHOWN') && notCarried(x.carries) ? 'NONE' : said;
+};
 const RESPONSES = /^(?:ANSWERED|LAYERS SHOWN|WITHDRAWN|NARROWED|NOT CIRCULAR|NONE)$/i;
 
 /** Puts each item given again in the place of the first; a field that the return leaves blank stays as it was. */
@@ -147,7 +164,7 @@ export function withItemsGivenAgain(
         if (k === 'laid_again' && !/^(?:YES|NO)$/i.test(String(v).trim())) continue;
         out[k] = v;
       }
-      const same = String(out.response ?? '').trim().toUpperCase() === String(old.response ?? '').trim().toUpperCase();
+      const same = decisionOf(out) === decisionOf(old);
       // Layers belong to the decision they were given for: another decision needs its own.
       if (!layersAreWhole(now.layers, num)) {
         if (same) out.layers = old.layers;
