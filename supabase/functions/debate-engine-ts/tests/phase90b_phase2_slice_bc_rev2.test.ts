@@ -861,20 +861,20 @@ test('Rev 2 Test 5: #7..#15 deterministic core & formatter fixes', () => {
   });
   assert.ok(dollarViols[0].why_breaks_rule.includes("Cost is $& and $' and $1 literally."));
 
-  // #8: one_fault_two_measures skips when either link is CK with non-'OWN WORDS' fault
+  // #8 (`WALL-19070 A/B`, `A5`): CK now accepts UNFOOTED_L4 symmetrically, so one_fault_two_measures fires on CK UNFOOTED when CK is left STANDS while D2 is UNFOOTED_L4
   const stmtCk = makeCleanStatement();
   stmtCk[1] = { ...stmtCk[1], id: 'D2', fault: 'UNFOOTED' };
   stmtCk[3] = { ...stmtCk[3], id: 'CK', fault: 'UNFOOTED' };
   const ledgerCk = makeCleanLedger();
   ledgerCk.links.find(l => l.id === 'D2')!.status = 'UNFOOTED_L4';
   ledgerCk.links.find(l => l.id === 'CK')!.status = 'STANDS';
-  const violsCkSkip = checkJudgeCodeViolations({
+  const violsCk = checkJudgeCodeViolations({
     seat: 'sol',
     ledger: ledgerCk,
     sealedStatement: stmtCk,
     rounds: SAMPLE_ROUNDS,
   });
-  assert.ok(!violsCkSkip.some(v => v.kind === 'one_fault_two_measures'));
+  assert.ok(violsCk.some(v => v.kind === 'one_fault_two_measures'));
 
   // #9: reject keep/stand phrasing on ALL fields & require explicit take-back wording
   assert.equal(

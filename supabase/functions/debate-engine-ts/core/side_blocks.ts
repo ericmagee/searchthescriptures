@@ -1,7 +1,7 @@
 /** The blocks in which a side lays its layers, and what stands in them. Code reads; it judges nothing. */
 import { normalizeForVerbatimMatch } from './factual_appeal.ts';
 import { extractNormalizedVerseRefs } from './panel_artifacts.ts';
-import { ownLinkNum } from './verdict_ledger.ts';
+import { hasDeclaredChallengerChain, ownLinkNum } from './verdict_ledger.ts';
 import type { CanonicalLink, LedgerSide } from './verdict_ledger.ts';
 
 export type Rounds = Record<string, string | null | undefined>;
@@ -17,16 +17,22 @@ export const OPPONENTS_WORDS = /^(?:GAPS\s+LEFT\s+OPEN|OPPONENT['\u2019]?S\s+(?:
  * The links of its own that a line names. A Challenger's links are numbered in his first two rounds by his own
  * chain and after that by the premise of the link round, so his names count from the third round on.
  */
-export function ownLinksNamed(line: string, side: LedgerSide, round: string, isHeading = false): string[] {
+export function ownLinksNamed(
+  line: string,
+  side: LedgerSide,
+  round: string,
+  isHeading = false,
+  chalDeclaredInDr1 = false,
+): string[] {
   const p = side === 'DEFENDER' ? 'D' : 'C';
   const linkRound = Number(round[2]) >= 3;
-  if (side === 'CHALLENGER' && !linkRound) return [];
+  if (side === 'CHALLENGER' && !chalDeclaredInDr1 && !linkRound) return [];
   const out = [...line.matchAll(new RegExp(`\\b${p}(\\d{1,2}|K)\\b`, 'g'))].map(m => `${p}${m[1]}`);
   const range = line.match(new RegExp(`\\b${p}(\\d{1,2})\\s*(?:to|through|-|\\u2013)\\s*${p}(\\d{1,2})\\b`));
   if (range) for (let k = Number(range[1]); k <= Math.min(Number(range[2]), 12); k++) out.push(`${p}${k}`);
   if (linkRound || isHeading) {
     for (const m of line.matchAll(/\bLINK\s+(\d{1,2})((?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))*)/gi)) {
-      const n = ownLinkNum(side, Number(m[1]), m[2]);
+      const n = ownLinkNum(side, Number(m[1]), m[2], chalDeclaredInDr1);
       if (n) out.push(`${p}${n}`);
     }
   }
@@ -35,6 +41,7 @@ export function ownLinksNamed(line: string, side: LedgerSide, round: string, isH
 
 /** The blocks of a side: a heading or an ANSWER line opens one, and a paragraph that names a link belongs to it too. */
 export function blocksOfSide(rounds: Rounds, side: LedgerSide): Block[] {
+  const chalDeclared = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
   const out: Block[] = [];
   for (const round of roundsOf(side)) {
     const open: Array<{ level: number; links: string[]; skip: boolean }> = [];
@@ -51,18 +58,18 @@ export function blocksOfSide(rounds: Rounds, side: LedgerSide): Block[] {
         while (open.length > 0 && open[open.length - 1].level >= level) open.pop();
         const head = line.replace(/^#+\s*/, '');
         const above = open[open.length - 1];
-        const named = ownLinksNamed(head, side, round, true);
+        const named = ownLinksNamed(head, side, round, true, chalDeclared);
         open.push({ level, links: named.length > 0 ? named : above?.links || [], skip: OPPONENTS_WORDS.test(head) || !!above?.skip });
         close(open[open.length - 1].links);
       } else if (/^(?:[-\u2022]\s*)?ANSWER\s*:/i.test(line)) {
-        const named = ownLinksNamed(line, side, round);
+        const named = ownLinksNamed(line, side, round, false, chalDeclared);
         close(named.length > 0 ? named : open[open.length - 1]?.links || []);
       } else if (!line && block.links.size === 0 && (!/\[L[1-3]\]/.test(block.text) || /\[L4\]/.test(block.text))) {
         // The layers of one claim may stand in paragraphs of their own: they stay together until its [L4].
         close([]);
         continue;
       } else if (block.links.size === 0) {
-        const named = ownLinksNamed(line, side, round);
+        const named = ownLinksNamed(line, side, round, false, chalDeclared);
         if (named.length > 0) for (const id of named) block.links.add(id);
       }
       if (!open[open.length - 1]?.skip) block.text += `${raw}\n`;

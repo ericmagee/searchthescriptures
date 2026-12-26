@@ -221,14 +221,14 @@ test('P88-2 (DEFECT-SLICE-A-1 REAL LINK BINDING): Binds real ts75 & ts76 CR1/CR2
     resolveLinkIdForQuotedLine('CHALLENGER', 'DR2', findL4UnderHeading(ts75.rounds.DR2, 'Romans 1:3 -- C1'), ts75PreDr3, null).link_id,
     'C1',
   );
-  // Post-DR3 check on ts75 DR2: Numbers 1:18 (unmatched in DR3) -> null; Matthew 1:18 (DR3 LINK 3) -> C3
+  // Post-DR3 check on ts75 DR2 (`A5` Case A: ts75 declared C1..C6 in DR1, so explicit C2/C3 headers stay C2/C3!)
   assert.equal(
     resolveLinkIdForQuotedLine('CHALLENGER', 'DR2', findL4UnderHeading(ts75.rounds.DR2, 'Matthew 1:18 -- C3'), ts75.rounds, cl75).link_id,
     'C3',
   );
   assert.equal(
     resolveLinkIdForQuotedLine('CHALLENGER', 'DR2', findL4UnderHeading(ts75.rounds.DR2, 'Numbers 1:18 -- C2'), ts75.rounds, cl75).link_id,
-    null,
+    'C2',
   );
 
   // ts75 DR3 (`### LINK 1: SUPPORTED` .. `### LINK 6: SUPPORTED`)
@@ -912,16 +912,13 @@ test('P88-7 (ITEMS 1, 2, 3, 4): Run 74 DR1 C3->DR3 C6 unconditional re-bind, DR1
     laid_quotes: ['Totally unrelated synthetic sentence with zero DR3 overlap tokens.'],
   };
   const afterR3 = matchDualReaderEntries([], [], [r2Entry, unmatchableEntry], 3, r74R3, null);
-  assert.equal(afterR3[0].link_id, 'C6', 'Item 1: Run 74 R2 Challenger C3 MUST re-bind to DR3 C6');
-  assert.equal(afterR3[0].bound_from_dr3, true);
-  assert.equal(afterR3[0].count, 2, 'Item 1: count must be preserved across DR3 re-bind');
-  assert.equal(afterR3[1].link_id, null, 'Item 1: unmatched R2 Challenger entry must clear stale DR1 link_id to null');
-  assert.equal(afterR3[1].bound_from_dr3, true);
+  // `A5` Case A: Run 74 declared C1..C5 in DR1, so DR1 C3 stays C3 (NEVER corrupted to C2 or wiped to null)!
+  assert.equal(afterR3[0].link_id, 'C3', 'A5 Case A: Run 74 R2 Challenger DR1 C3 MUST keep its declared DR1 link C3');
+  assert.equal(afterR3[0].count, 2, 'Item 1: count must be preserved');
+  assert.equal(afterR3[1].link_id, 'C3', 'A5 Case A: already-bound DR1 C3 entry is not wiped by DR3 when DR1 declares a chain');
 
-  // DEFECT-SLICE-A4-1: fresh DR1/DR2 Challenger entry entered AFTER DR3 already exists MUST bind directly
-  // via DR3 (never stale DR1 DECLARED CHAIN numbers)!
   const directDr1AtR3 = resolveLinkIdForQuotedLine('CHALLENGER', 'DR1', dr1C3Line, r74R3, null);
-  assert.equal(directDr1AtR3.link_id, 'C6', 'DEFECT-SLICE-A4-1: resolveLinkIdForQuotedLine on DR1 C3 with DR3 present MUST return C6');
+  assert.equal(directDr1AtR3.link_id, 'C3', 'A5 Case A: resolveLinkIdForQuotedLine on DR1 C3 with DR3 present keeps declared C3');
   const freshAtR3 = matchDualReaderEntries(
     [mkEntry('CHALLENGER', 'DR1', dr1C3Line)],
     [mkEntry('CHALLENGER', 'DR1', dr1C3Line)],
@@ -930,23 +927,15 @@ test('P88-7 (ITEMS 1, 2, 3, 4): Run 74 DR1 C3->DR3 C6 unconditional re-bind, DR1
     r74R3,
     null,
   );
-  assert.equal(freshAtR3[0].link_id, 'C6', 'DEFECT-SLICE-A4-1: fresh DR1 C3 entered at R3 MUST bind to C6');
-  assert.equal(freshAtR3[0].bound_from_dr3, true);
-  const dr2L4Lines74 = String(ts74.rounds.DR2 || '')
-    .split(/\r?\n/)
-    .filter(l => /\[L4\]/i.test(l) && l.trim().length > 40)
-    .slice(0, 4);
-  for (const ln of dr2L4Lines74) {
-    const bPre = resolveLinkIdForQuotedLine('CHALLENGER', 'DR2', ln.trim(), r74R2, null);
-    const bPost = resolveLinkIdForQuotedLine('CHALLENGER', 'DR2', ln.trim(), r74R3, null);
-    if (bPost.link_id) {
-      assert.notEqual(
-        bPost.link_id,
-        'C4',
-        `DEFECT-SLICE-A4-1: DR2 line "${ln.slice(0, 50)}" with DR3 present must use DR3 numbering (pre=${bPre.link_id}, post=${bPost.link_id})`,
-      );
-    }
-  }
+  assert.equal(freshAtR3[0].link_id, 'C3', 'A5 Case A: fresh DR1 C3 entered at R3 keeps declared C3');
+
+  // Case B (no declared DR1 chain): unconditional DR3 re-bind still works identically!
+  const r74CaseB = { ...r74R3, DR1: String(ts74.rounds.DR1).replace(/DECLARED\s+CHAIN/gi, 'OPENING NOTES') };
+  const afterR3CaseB = matchDualReaderEntries([], [], [r2Entry, unmatchableEntry], 3, r74CaseB, null);
+  assert.equal(afterR3CaseB[0].link_id, 'C6', 'Case B: R2 Challenger entry re-binds to DR3 C6 when DR1 declares no chain');
+  assert.equal(afterR3CaseB[0].bound_from_dr3, true);
+  assert.equal(afterR3CaseB[1].link_id, null, 'Case B: unmatched R2 Challenger entry clears to null when DR1 declares no chain');
+  assert.equal(afterR3CaseB[1].bound_from_dr3, true);
 
   // Item 2: In DR1/DR2, `## LINK 2` presses Defender's D2, NOT Challenger's C2 -> must NOT bind to C2!
   const dr2Synth = {
@@ -963,22 +952,30 @@ test('P88-7 (ITEMS 1, 2, 3, 4): Run 74 DR1 C3->DR3 C6 unconditional re-bind, DR1
   );
   assert.equal(boundDr2Unmatched.link_id, null, 'Item 2: DR2 ## LINK 2 press heading must NOT bind Challenger line to C2');
 
-  // Item 3: Run 70 DR3 `## LINK n [premise m]: SUPPORTED` -> ALL 6/6 bind strictly to C<m>!
+  // Item 3 (`A5` Case A + Case B): Run 70 DR3 `## LINK n [premise m]: SUPPORTED` ->
+  // Case A (DR1 declares C1..C6) binds to declared `C<n>`, Case B (no DR1 declared chain) binds 6/6 to `C<m>`.
   const dr3Lines70 = String(ts70.rounds.DR3 || '').split(/\r?\n/);
-  const checkedPremises: string[] = [];
+  const checkedLinkNums: string[] = [];
+  const checkedPremisesCaseB: string[] = [];
+  const ts70CaseB = { ...ts70.rounds, DR1: '' };
   for (let i = 0; i < dr3Lines70.length; i++) {
-    const hm = dr3Lines70[i].match(/^##\s+LINK\s+\d+\s+\[premise\s+(\d+)\]/i);
+    const hm = dr3Lines70[i].match(/^##\s+LINK\s+(\d+)\s+\[premise\s+(\d+)\]/i);
     if (!hm) continue;
-    const expectedId = `C${hm[1]}`;
+    const expectedCaseA = `C${hm[1]}`;
+    const expectedCaseB = `C${hm[2]}`;
     const sampleLine = dr3Lines70
       .slice(i + 1, i + 10)
       .find(l => l.trim().length > 35 && !/^#/.test(l.trim()));
     assert.ok(sampleLine, `Expected sample body line under ${dr3Lines70[i]}`);
-    const bound = resolveLinkIdForQuotedLine('CHALLENGER', 'DR3', sampleLine.trim(), ts70.rounds, null);
-    assert.equal(bound.link_id, expectedId, `Item 3: "${dr3Lines70[i]}" must bind to ${expectedId}`);
-    checkedPremises.push(expectedId);
+    const boundA = resolveLinkIdForQuotedLine('CHALLENGER', 'DR3', sampleLine.trim(), ts70.rounds, null);
+    assert.equal(boundA.link_id, expectedCaseA, `Item 3 Case A: "${dr3Lines70[i]}" must bind to declared ${expectedCaseA}`);
+    checkedLinkNums.push(expectedCaseA);
+    const boundB = resolveLinkIdForQuotedLine('CHALLENGER', 'DR3', sampleLine.trim(), ts70CaseB, null);
+    assert.equal(boundB.link_id, expectedCaseB, `Item 3 Case B: "${dr3Lines70[i]}" must bind to premise ${expectedCaseB}`);
+    checkedPremisesCaseB.push(expectedCaseB);
   }
-  assert.deepEqual(checkedPremises, ['C1', 'C2', 'C3', 'C4', 'C5', 'C6'], 'Item 3: all 6 Run 70 DR3 premise links must bind 6/6');
+  assert.equal(checkedLinkNums.length, 6, 'Item 3 Case A: all 6 Run 70 DR3 blocks bind to declared C<n>');
+  assert.deepEqual(checkedPremisesCaseB, ['C1', 'C2', 'C3', 'C4', 'C5', 'C6'], 'Item 3 Case B: all 6 Run 70 DR3 premise links bind 6/6');
 
   // Item 4: Empty canonical_checklist falls back deterministically to extractCanonicalChecklist
   const emptyChecklist = { defender_links: [], challenger_links: [], pressed_verses: [], collisions: [] };

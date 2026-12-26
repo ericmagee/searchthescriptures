@@ -164,7 +164,7 @@ await test('T1 (WALL-16382): Conceded Defender keystone collapses Defender (CHAL
 // ---------------------------------------------------------------------------
 // T2: Challenger Keystone `CK` Extraction + Closed-Enum Validation
 // ---------------------------------------------------------------------------
-await test('T2 (Part 4 Item 1): extractCanonicalChecklist emits CK without C1..Cm collision; validator & Central Enforcer reject non-STANDS/CONCEDED on CK', () => {
+await test('T2 (Part 4 Item 1 + WALL-19974 C / 19997 C / 19070 B): symmetric DR1 Challenger chain + fallback CK + symmetric link grades on CK', () => {
   const roundsWithChain = {
     CR1: 'DECLARED CHAIN\n1. Premise one.\n2. Defender conclusion keystone.',
     DR1: 'Opening prose.\nDECLARED CHAIN\n1. Davidic seed is according to the flesh.\n2. Joseph is the biological father of Jesus.',
@@ -174,11 +174,10 @@ await test('T2 (Part 4 Item 1): extractCanonicalChecklist emits CK without C1..C
   const cl = extractCanonicalChecklist(roundsWithChain);
   assert.deepEqual(cl.defender_links.map(l => l.id), ['D1', 'D2']);
   assert.equal(cl.defender_links[1].is_keystone, true);
-  assert.deepEqual(cl.challenger_links.map(l => l.id), ['C1', 'CK']);
-  const ck = cl.challenger_links.find(l => l.id === 'CK')!;
-  assert.equal(ck.num, 0);
-  assert.equal(ck.is_keystone, true);
-  assert.equal(ck.claim, 'Joseph is the biological father of Jesus.');
+  assert.deepEqual(cl.challenger_links.map(l => l.id), ['C1', 'C2']);
+  const cKs = cl.challenger_links.find(l => l.is_keystone)!;
+  assert.equal(cKs.id, 'C2');
+  assert.equal(cKs.claim, 'Joseph is the biological father of Jesus.');
   assert.equal(cl.challenger_links.find(l => l.id === 'C1')!.is_keystone, false);
 
   // Fallback when DR1 has no DECLARED CHAIN heading
@@ -191,14 +190,14 @@ await test('T2 (Part 4 Item 1): extractCanonicalChecklist emits CK without C1..C
   assert.ok(ckFallback && ckFallback.is_keystone === true);
   assert.ok(ckFallback.claim.includes('Joseph is the father'));
 
-  // parseJudgeLedgerJson preserves is_keystone on CK
+  // parseJudgeLedgerJson preserves is_keystone on C2 and CK
   const parsed = parseJudgeLedgerJson(
     JSON.stringify({
       links: [
         { id: 'D1', side: 'DEFENDER', status: 'STANDS' },
         { id: 'D2', side: 'DEFENDER', status: 'STANDS' },
         { id: 'C1', side: 'CHALLENGER', status: 'STANDS' },
-        { id: 'CK', side: 'CHALLENGER', status: 'STANDS' },
+        { id: 'C2', side: 'CHALLENGER', status: 'STANDS' },
       ],
       answer_checks: [],
       collisions: [],
@@ -206,45 +205,40 @@ await test('T2 (Part 4 Item 1): extractCanonicalChecklist emits CK without C1..C
     cl,
   )!;
   assert.equal(parsed.links.find(l => l.id === 'D2')?.is_keystone, true);
-  assert.equal(parsed.links.find(l => l.id === 'CK')?.is_keystone, true);
+  assert.equal(parsed.links.find(l => l.id === 'C2')?.is_keystone, true);
 
-  // validateJudgeLedger rejects NARROWED_SPARED and UNFOOTED_L4 on CK
-  for (const badStatus of ['NARROWED_SPARED', 'UNFOOTED_L4'] as const) {
-    const val = validateJudgeLedger(
-      {
-        links: [
-          { id: 'D2', side: 'DEFENDER', status: 'STANDS', is_keystone: true },
-          { id: 'CK', side: 'CHALLENGER', status: badStatus, is_keystone: true },
-        ],
-        answer_checks: [],
-        collisions: [],
-      },
-      roundsWithChain,
-      undefined,
-      cl,
-    );
-    assert.equal(val.valid, false, `CK=${badStatus} must fail validation`);
-    assert.ok(
-      val.defects.some(d => d.item_id === 'CK' && d.code === 'INVALID_ENUM'),
-      `CK=${badStatus} must emit INVALID_ENUM`,
-    );
-  }
+  // WALL-19070 B: validateJudgeLedger accepts NARROWED_SPARED and guarded UNFOOTED_L4 on CK symmetrically with Defender keystone
+  const valNarrowCk = validateJudgeLedger(
+    {
+      links: [
+        { id: 'D2', side: 'DEFENDER', status: 'STANDS', is_keystone: true },
+        { id: 'CK', side: 'CHALLENGER', status: 'NARROWED_SPARED', is_keystone: true },
+      ],
+      answer_checks: [],
+      collisions: [],
+    },
+    roundsWithChain,
+    undefined,
+    clNoChain,
+  );
+  assert.equal(valNarrowCk.defects.filter(d => d.item_id === 'CK' && d.code === 'INVALID_ENUM').length, 0);
 
-  // filterCentralEnforcerReference infers kind='link' for CK and drops non-STANDS/CONCEDED
+  // filterCentralEnforcerReference infers kind='link' for CK and accepts all 4 link statuses symmetrically
   const filtered = filterCentralEnforcerReference(
     [
-      { id: 'CK', kind: '' as 'link', grade: 'NARROWED_SPARED', layers: VALID_4L, reason: 'bad' },
+      { id: 'CK', kind: '' as 'link', grade: 'NARROWED_SPARED', layers: VALID_4L, reason: 'ok' },
       { id: 'D2', kind: 'link', grade: 'CONCEDED', layers: VALID_4L, reason: 'ok' },
     ],
-    cl,
+    clNoChain,
   );
-  assert.equal(filtered.items.length, 1);
-  assert.equal(filtered.items[0].id, 'D2');
-  assert.ok(filtered.droppedInvalidEnums.some(s => s.startsWith('CK:link:NARROWED_SPARED')));
+  assert.equal(filtered.items.length, 2);
+  assert.equal(filtered.items[0].id, 'CK');
+  assert.equal(filtered.items[0].kind, 'link');
+  assert.equal(filtered.items[0].grade, 'NARROWED_SPARED');
 
   const filteredOk = filterCentralEnforcerReference(
     [{ id: 'CK', kind: '' as 'link', grade: 'CONCEDED', layers: VALID_4L, reason: 'ok' }],
-    cl,
+    clNoChain,
   );
   assert.equal(filteredOk.items.length, 1);
   assert.equal(filteredOk.items[0].kind, 'link');
@@ -866,36 +860,36 @@ await test('T8 (WALL-16406 K1 + ADD 1 + #4838): Challenger CK extraction across 
   // (a) ADD 1a: ODV1-mxtmotid-6mivg8gw has "## PRESSES ON THE DECLARED CHAIN" BEFORE "## DECLARED CHAIN"
   //     and uses "**C7** (em-dash) Therefore Christ had no biological father..."
   const clMotid = extractCanonicalChecklist(fixtures['ODV1-mxtmotid-6mivg8gw'].rounds);
-  const ckMotid = clMotid.challenger_links.find(l => l.id === 'CK');
-  assert.ok(ckMotid && ckMotid.is_keystone, 'ODV1-mxtmotid-6mivg8gw must emit CK keystone');
+  const ckMotid = clMotid.challenger_links.find(l => l.is_keystone);
+  assert.ok(ckMotid && ckMotid.is_keystone, 'ODV1-mxtmotid-6mivg8gw must emit Challenger keystone');
   assert.ok(
     ckMotid.claim.startsWith('Therefore Christ had no biological father:'),
-    `ODV1-mxtmotid-6mivg8gw CK must extract C7 (not presses/beasts [L4]); got: ${ckMotid.claim}`,
+    `ODV1-mxtmotid-6mivg8gw keystone must extract C7 (not presses/beasts [L4]); got: ${ckMotid.claim}`,
   );
-  assert.ok(!/coupling of beasts/i.test(ckMotid.claim), 'ODV1-mxtmotid-6mivg8gw CK must NOT pick beasts [L4]');
+  assert.ok(!/coupling of beasts/i.test(ckMotid.claim), 'ODV1-mxtmotid-6mivg8gw keystone must NOT pick beasts [L4]');
   assert.equal(clMotid.defender_links.length, 6, 'ODV1-mxtmotid-6mivg8gw Defender chain stays D1..D6');
   assert.equal(clMotid.defender_links[5].is_keystone, true);
 
   // (b) ADD 1b (Run 64 / ODV1-mxw9b270-ybclnm8o): has "### DECLARED CHAIN" (titles only) AND
   //     "### DECLARED CHAIN RESTATED" (full line 6 ending in "[L4] Davidic flesh without Joseph begetting, therefore no biological father.")
   const clRun64 = extractCanonicalChecklist(fixtures['ODV1-mxw9b270-ybclnm8o'].rounds);
-  const ckRun64 = clRun64.challenger_links.find(l => l.id === 'CK');
-  assert.ok(ckRun64 && ckRun64.is_keystone, 'Run 64 must emit CK keystone');
+  const ckRun64 = clRun64.challenger_links.find(l => l.is_keystone);
+  assert.ok(ckRun64 && ckRun64.is_keystone, 'Run 64 must emit Challenger keystone');
   assert.ok(
     ckRun64.claim.includes('[L4] Davidic flesh without Joseph begetting, therefore no biological father.'),
-    `Run 64 CK must carry full restated line 6 including topic answer; got: ${ckRun64.claim}`,
+    `Run 64 keystone must carry full restated line 6 including topic answer; got: ${ckRun64.claim}`,
   );
   assert.equal(clRun64.defender_links.length, 6, 'Run 64 Defender chain stays D1..D6');
 
   // (c) Other 4 runs in inputs/hf13_k1_n1_fixtures.json
-  const ckMxt6 = extractCanonicalChecklist(fixtures['ODV1-mxt6j1a2-to85867j'].rounds).challenger_links.find(l => l.id === 'CK');
-  assert.ok(ckMxt6?.claim.includes('C8. Therefore: No.'), `ODV1-mxt6j1a2 CK mismatch: ${ckMxt6?.claim}`);
-  const ckRun62 = extractCanonicalChecklist(fixtures['ODV1-mxw15nzo-m201sbeu'].rounds).challenger_links.find(l => l.id === 'CK');
-  assert.ok(ckRun62?.claim.includes('Therefore Christ had no biological father'), `ODV1-mxw15nzo CK mismatch: ${ckRun62?.claim}`);
-  const ckRun63 = extractCanonicalChecklist(fixtures['ODV1-mxw3kdvn-3g7caeed'].rounds).challenger_links.find(l => l.id === 'CK');
-  assert.ok(ckRun63?.claim.includes('No, Christ had no biological father'), `ODV1-mxw3kdvn CK mismatch: ${ckRun63?.claim}`);
-  const ckRun65 = extractCanonicalChecklist(fixtures['ODV1-mxwdhsn3-cv3ljxo3'].rounds).challenger_links.find(l => l.id === 'CK');
-  assert.ok(ckRun65?.claim.includes('Made of seed of David according to flesh'), `ODV1-mxwdhsn3 CK mismatch: ${ckRun65?.claim}`);
+  const ckMxt6 = extractCanonicalChecklist(fixtures['ODV1-mxt6j1a2-to85867j'].rounds).challenger_links.find(l => l.is_keystone);
+  assert.ok(ckMxt6?.claim.includes('C8. Therefore: No.'), `ODV1-mxt6j1a2 keystone mismatch: ${ckMxt6?.claim}`);
+  const ckRun62 = extractCanonicalChecklist(fixtures['ODV1-mxw15nzo-m201sbeu'].rounds).challenger_links.find(l => l.is_keystone);
+  assert.ok(ckRun62?.claim.includes('Therefore Christ had no biological father'), `ODV1-mxw15nzo keystone mismatch: ${ckRun62?.claim}`);
+  const ckRun63 = extractCanonicalChecklist(fixtures['ODV1-mxw3kdvn-3g7caeed'].rounds).challenger_links.find(l => l.is_keystone);
+  assert.ok(ckRun63?.claim.includes('No, Christ had no biological father'), `ODV1-mxw3kdvn keystone mismatch: ${ckRun63?.claim}`);
+  const ckRun65 = extractCanonicalChecklist(fixtures['ODV1-mxwdhsn3-cv3ljxo3'].rounds).challenger_links.find(l => l.is_keystone);
+  assert.ok(ckRun65?.claim.includes('Made of seed of David according to flesh'), `ODV1-mxwdhsn3 keystone mismatch: ${ckRun65?.claim}`);
 
   // (d) Run 66 (ts66): "## MY DECLARED CHAIN" with numbered lines 1..8 followed by closing "[L4] Christ had no biological father..."
   const loadCpRounds = (dir: string): Record<string, string> => {
@@ -904,48 +898,48 @@ await test('T8 (WALL-16406 K1 + ADD 1 + #4838): Challenger CK extraction across 
     return (obj.checkpoint || obj).rounds;
   };
   const clRun66 = extractCanonicalChecklist(loadCpRounds('ts66'));
-  const ckRun66 = clRun66.challenger_links.find(l => l.id === 'CK');
+  const ckRun66 = clRun66.challenger_links.find(l => l.is_keystone);
   assert.ok(
     ckRun66?.claim.startsWith('[L4] Christ had no biological father.'),
-    `Run 66 CK must capture closing [L4] line under line 8; got: ${ckRun66?.claim}`,
+    `Run 66 keystone must capture closing [L4] line under line 8; got: ${ckRun66?.claim}`,
   );
   assert.equal(clRun66.defender_links.length, 6, 'Run 66 Defender chain stays D1..D6');
 
   // (e) Run 67 (ts67): NO own declared chain ("## SUMMARY AGAINST THE DECLARED CHAIN" is opponent-chain heading);
   //     must pick closing topic answer line ("Christ had no human biological father"), NOT earlier Point 10 [L4] on Matthew 1:22!
   const clRun67 = extractCanonicalChecklist(loadCpRounds('ts67'));
-  const ckRun67 = clRun67.challenger_links.find(l => l.id === 'CK');
+  const ckRun67 = clRun67.challenger_links.find(l => l.is_keystone);
   assert.ok(
     ckRun67?.claim.includes('Christ had no human biological father'),
-    `Run 67 CK must extract closing conclusion (not Matthew 1:22 [L4]); got: ${ckRun67?.claim}`,
+    `Run 67 keystone must extract closing conclusion (not Matthew 1:22 [L4]); got: ${ckRun67?.claim}`,
   );
-  assert.ok(!/Matthew 1:22 ties/i.test(ckRun67?.claim || ''), 'Run 67 CK must NOT pick earlier Matthew 1:22 [L4]');
+  assert.ok(!/Matthew 1:22 ties/i.test(ckRun67?.claim || ''), 'Run 67 keystone must NOT pick earlier Matthew 1:22 [L4]');
 
   // (f) Run 69 (ts69) + Run 72 (ts72)
   const clRun69 = extractCanonicalChecklist(loadCpRounds('ts69'));
-  const ckRun69 = clRun69.challenger_links.find(l => l.id === 'CK');
+  const ckRun69 = clRun69.challenger_links.find(l => l.is_keystone);
   assert.ok(
     ckRun69?.claim.includes('Christ had no biological father. His Father is God.'),
-    `Run 69 CK must capture trailing **Conclusion.** line; got: ${ckRun69?.claim}`,
+    `Run 69 keystone must capture trailing **Conclusion.** line; got: ${ckRun69?.claim}`,
   );
   const clRun72 = extractCanonicalChecklist(loadCpRounds('ts72'));
-  const ckRun72 = clRun72.challenger_links.find(l => l.id === 'CK');
+  const ckRun72 = clRun72.challenger_links.find(l => l.is_keystone);
   assert.ok(
     ckRun72?.claim.includes('Yes, Christ had a biological father, Joseph'),
-    `Run 72 CK must continue extracting C6 cleanly; got: ${ckRun72?.claim}`,
+    `Run 72 keystone must continue extracting C6 cleanly; got: ${ckRun72?.claim}`,
   );
   assert.equal(clRun72.defender_links.length, 5, 'Run 72 Defender chain stays D1..D5');
 
   // (g) #4838 Edges: **C1:** / **C2**: bold before delimiter, non-# ALL-CAPS section break, bare CONCLUSION: header
   const clBold = extractCanonicalChecklist({
     CR1: '## DECLARED CHAIN\n**D1:** First claim.\n**D2**: Final defender keystone.\nEVIDENCE SUMMARY\n7. Trailing note that must not overwrite D2.',
-    DR1: '## DECLARED CHAIN\n**C1:** Mary was espoused.\n**C2**: Joseph knew her not.\nEVIDENCE SUMMARY\n8. Trailing note that must not overwrite CK.',
+    DR1: '## DECLARED CHAIN\n**C1:** Mary was espoused.\n**C2**: Joseph knew her not.\nEVIDENCE SUMMARY\n8. Trailing note that must not overwrite C2.',
     DR3: 'LINK 1: SUPPORTED -- premise one.',
   });
   assert.equal(clBold.defender_links.length, 2, 'Non-# EVIDENCE SUMMARY must stop Defender chain before item 7');
   assert.equal(clBold.defender_links[0].claim, 'First claim.');
   assert.equal(clBold.defender_links[1].claim, 'Final defender keystone.');
-  assert.equal(clBold.challenger_links.find(l => l.id === 'CK')?.claim, 'Joseph knew her not.');
+  assert.equal(clBold.challenger_links.find(l => l.is_keystone)?.claim, 'Joseph knew her not.');
 
   const clBareLabel = extractCanonicalChecklist({
     CR1: '## DECLARED CHAIN\n1. Def claim.',
@@ -969,24 +963,34 @@ await test('T9 (WALL-16406 N1 + ADD 2 + #4838): extractDeclaredNarrowedLinkIds k
     { rounds: Record<string, string> }
   >;
 
-  // (a) Real stored known-bad case: ODV1-mxt6j1a2-to85867j [DR3]
-  //     Has: LINK 2: NARROWED TO, LINK 6: NARROWED TO, LINK 4 [premise 3]: SUPPORTED,
-  //     LINK 4 [premise 4]: NARROWED TO, LINK 3 [premise 5]: NARROWED TO, LINK 3 [premise 6]: NARROWED TO
+  // (a) Real stored fixture ODV1-mxt6j1a2-to85867j:
+  //     Has DR1 declared chain -> WALL-19974 C / 19997 C symmetric numbering keys on LINK n (C2, C3, C4, C6).
+  //     When DR1 declares no chain, legacy [premise m] fallback keys on premise (C2, C4, C5, C6).
   const chalNarrowedReal = [...extractDeclaredNarrowedLinkIds(fixtures['ODV1-mxt6j1a2-to85867j'].rounds, 'CHALLENGER')].sort();
   assert.deepEqual(
     chalNarrowedReal,
-    ['C2', 'C4', 'C5', 'C6'],
-    `ODV1-mxt6j1a2 CHAL narrowed must be C2/C4/C5/C6 (NOT C3!); got: ${JSON.stringify(chalNarrowedReal)}`,
+    ['C2', 'C3', 'C4', 'C6'],
+    `ODV1-mxt6j1a2 CHAL narrowed (DR1 chain declared) must be C2/C3/C4/C6; got: ${JSON.stringify(chalNarrowedReal)}`,
   );
-  assert.ok(!chalNarrowedReal.includes('C3'), 'LINK 4 [premise 3]: SUPPORTED must NOT cause C3 to be flagged as narrowed');
+  const chalNarrowedLegacy = [
+    ...extractDeclaredNarrowedLinkIds(
+      { ...fixtures['ODV1-mxt6j1a2-to85867j'].rounds, DR1: 'Conclusion: No human biological father.' },
+      'CHALLENGER',
+    ),
+  ].sort();
+  assert.deepEqual(
+    chalNarrowedLegacy,
+    ['C2', 'C4', 'C5', 'C6'],
+    `ODV1-mxt6j1a2 CHAL narrowed (no DR1 chain fallback) must key on [premise m]: C2/C4/C5/C6; got: ${JSON.stringify(chalNarrowedLegacy)}`,
+  );
 
-  // (b) ADD 2: Leave [DR2] OUT for Challenger (DR2 numbers Challenger's own chain, not DR3 checklist)
+  // (b) ADD 2: When DR1 has NO declared chain, leave [DR2] OUT and key on [premise m]; when DR1 declares a chain, include DR2 symmetrically!
   const roundsWithDr2 = {
     CR1: '## DECLARED CHAIN\n1. Def 1.\n2. Def 2.',
     CR2: 'LINK 1: NARROWED TO: defender narrowed own link 1 in CR2.',
     CR3: 'LINK 2 [premise 5]: NARROWED TO: defender link 2 keeps linkNum D2 (not premise 5).',
-    DR1: '## DECLARED CHAIN\n1. Chal 1.',
-    DR2: 'LINK 1: NARROWED TO: challenger own chain item in DR2 must be ignored.\nC2: NARROWED TO: also ignored in DR2.',
+    DR1: 'Conclusion: Chal conclusion without declared chain.',
+    DR2: 'LINK 1: NARROWED TO: challenger own chain item in DR2 must be ignored when no DR1 chain.\nC2: NARROWED TO: also ignored in DR2.',
     DR3: [
       'LINK 3 (point a) [premise 2]: NARROWED TO: multi-annotation maps to C2.',
       'LINK 4 -- NARROWED TO: double-dash delimiter maps to C4.',
@@ -1002,7 +1006,7 @@ await test('T9 (WALL-16406 N1 + ADD 2 + #4838): extractDeclaredNarrowedLinkIds k
   assert.deepEqual(
     [...extractDeclaredNarrowedLinkIds(roundsWithDr2, 'CHALLENGER')].sort(),
     ['C2', 'C4', 'C5'],
-    'Challenger ignores DR2, keys on [premise 2] -> C2 across multi-annotations, and parses -- and em-dash delimiters',
+    'Challenger without DR1 chain ignores DR2, keys on [premise 2] -> C2 across multi-annotations, and parses -- and em-dash delimiters',
   );
 
   // (c) Validate end-to-end with validateJudgeLedger: C2=STANDS fires UNREPORTED_NARROWING on C2 (not C3!)
@@ -1038,8 +1042,8 @@ await test('T10 (WALL-16412 K1 Rev 3): All 8 December runs, ODV1-45081 C5 vs tra
 
   const assertRunCk = (token: string, expectedSubstr: string, expectedDefCount: number, forbiddenSubstr?: string) => {
     const cl = extractCanonicalChecklist(fixtures[token].rounds);
-    const ck = cl.challenger_links.find(l => l.id === 'CK');
-    assert.ok(ck && ck.is_keystone, `${token} must emit CK keystone`);
+    const ck = cl.challenger_links.find(l => l.is_keystone);
+    assert.ok(ck && ck.is_keystone, `${token} must emit Challenger keystone (C<last> or CK)`);
     assert.ok(
       ck.claim.includes(expectedSubstr),
       `${token} CK expected to include "${expectedSubstr}"; got: ${ck.claim}`,

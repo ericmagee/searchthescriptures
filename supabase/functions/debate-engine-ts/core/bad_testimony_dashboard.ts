@@ -85,6 +85,7 @@ import {
   extractCanonicalChecklist,
   extractComparableChargeLines,
   formatOverrideOutcome,
+  hasDeclaredChallengerChain,
   hasFourValidLayers,
   judgesLeftOutLayersConsequenceEnabled,
   overrideStands,
@@ -7397,6 +7398,7 @@ function parseLinkHeaderLine(
   inDeclaredChain: boolean,
   validIds: Set<string>,
   keystoneId: string | null,
+  chalDeclaredInDr1 = false,
 ): { matched: boolean; linkId: string | null; isSectionReset: boolean; enteredDeclaredChain?: boolean } {
   const trimmed = String(rawLine || '').trim();
   if (!trimmed) return { matched: false, linkId: null, isSectionReset: false };
@@ -7406,7 +7408,7 @@ function parseLinkHeaderLine(
   const headingLevel = mdMatch ? mdMatch[1].length : 0;
   const plain = (mdMatch ? mdMatch[2] : trimmed).replace(/[*_`]+/g, '').trim();
 
-  if (/^DECLARED\s+CHAIN\b/i.test(plain)) {
+  if (/^(?:DECLARED\s+(?:(?:DEFENSE|CHALLENGE)\s+)?CHAIN|MY\s+CHAIN)\b/i.test(plain)) {
     return { matched: true, linkId: null, isSectionReset: true, enteredDeclaredChain: true };
   }
 
@@ -7471,7 +7473,7 @@ function parseLinkHeaderLine(
     // `[premise m]` FIRST for Challenger; for Defender CR3 `## LINK 6 [premise 1]`, `LINK 6` is D6!
     const skipLinkNumInDr1Dr2 = side === 'CHALLENGER' && (roundKey === 'DR1' || roundKey === 'DR2');
     if (!skipLinkNumInDr1Dr2) {
-      if (side === 'CHALLENGER') {
+      if (side === 'CHALLENGER' && !chalDeclaredInDr1) {
         const mPremise = plain.match(/\[premise\s+(\d+)\]/i);
         if (mPremise) {
           const id = validate(`${sideLetter}${mPremise[1]}`);
@@ -7578,6 +7580,7 @@ export function extractNamedLinkBlocksUpToRound(
   const sideOrder = SIDE_ROUNDS[side].filter(rk => (PHASE2_ROUND_ORDER[rk] || 99) <= maxOrder);
   const out: string[] = [];
 
+  const chalDeclaredInDr1ForBlocks = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
   for (const rk of sideOrder) {
     const raw = String(rounds[rk] || '');
     if (!raw.trim()) continue;
@@ -7593,7 +7596,7 @@ export function extractNamedLinkBlocksUpToRound(
     };
 
     for (const line of lines) {
-      const parsed = parseLinkHeaderLine(line, side, rk, inDeclaredChain, new Set(), null);
+      const parsed = parseLinkHeaderLine(line, side, rk, inDeclaredChain, new Set(), null, chalDeclaredInDr1ForBlocks);
       if (parsed.enteredDeclaredChain) {
         flush();
         inDeclaredChain = true;
@@ -7699,17 +7702,19 @@ export function resolveLinkIdForQuotedLine(
     sideLinks.find(l => l.is_keystone)?.id?.trim().toUpperCase() ||
     (side === 'CHALLENGER' && validIds.has('CK') ? 'CK' : null);
 
-  // Item 4 (`WALL-16899`): at Round 2 (before DR3 exists), extractCanonicalChecklist only holds `CK`
-  // for Challenger; allow DR1 DECLARED CHAIN temporary C1..Ck IDs until DR3 re-binds them in Item 1.
-  const isChallengerPreDr3 = side === 'CHALLENGER' && (round === 'DR1' || round === 'DR2') && !String(rounds.DR3 || '').trim();
+  const chalDeclaredInDr1 = hasDeclaredChallengerChain(rounds);
+  // Item 4 (`WALL-16899`) + `A5`: when Challenger has NO declared [DR1] chain (Case B) and DR3 does not
+  // exist yet, allow temporary DR1 C1..Ck IDs until DR3 re-binds them. When [DR1] declares a chain (Case A),
+  // [DR1] C1..Ck ARE the canonical IDs from Round 1 onward.
+  const isChallengerPreDr3 =
+    side === 'CHALLENGER' && !chalDeclaredInDr1 && (round === 'DR1' || round === 'DR2') && !String(rounds.DR3 || '').trim();
   const headerValidIds = isChallengerPreDr3 ? new Set<string>() : validIds;
 
   const loc = findQuoteLineAndPos(roundText, quote);
   const line_pos = loc.line_pos;
 
-  // DEFECT-SLICE-A4-1 (Item 1): once DR3 exists, ANY Challenger DR1/DR2 line MUST bind strictly
-  // via DR3's C1..Cm headings (never stale DR1 DECLARED CHAIN numbers).
-  if (side === 'CHALLENGER' && (round === 'DR1' || round === 'DR2') && String(rounds.DR3 || '').trim()) {
+  // DEFECT-SLICE-A4-1 (Item 1) + `A5`: Case B ONLY (no declared [DR1] chain) re-binds DR1/DR2 via DR3.
+  if (side === 'CHALLENGER' && !chalDeclaredInDr1 && (round === 'DR1' || round === 'DR2') && String(rounds.DR3 || '').trim()) {
     const dr3LinkId = resolveChallengerLinkFromDr3(
       {
         num: 0,
@@ -7749,7 +7754,7 @@ export function resolveLinkIdForQuotedLine(
     let inDeclaredChain = false;
     let currentLinkId: string | null = null;
     for (let i = 0; i <= loc.lineIdx; i++) {
-      const parsed = parseLinkHeaderLine(lines[i], side, round, inDeclaredChain, headerValidIds, keystoneId);
+      const parsed = parseLinkHeaderLine(lines[i], side, round, inDeclaredChain, headerValidIds, keystoneId, chalDeclaredInDr1);
       if (parsed.enteredDeclaredChain) {
         inDeclaredChain = true;
         currentLinkId = null;
@@ -7847,7 +7852,7 @@ function resolveChallengerLinkFromDr3(
   const blockByLink = new Map<string, string[]>();
   let activeId: string | null = null;
   for (const ln of lines) {
-    const p = parseLinkHeaderLine(ln, 'CHALLENGER', 'DR3', false, validIds, keystoneId);
+    const p = parseLinkHeaderLine(ln, 'CHALLENGER', 'DR3', false, validIds, keystoneId, hasDeclaredChallengerChain(rounds));
     if (p.matched && p.linkId) {
       activeId = p.linkId;
       if (!blockByLink.has(activeId)) blockByLink.set(activeId, []);
@@ -8127,6 +8132,7 @@ function isEntryAlreadyDualSoloAgreed(
   }
 
   const hasDr3 = Boolean(String(rounds.DR3 || '').trim());
+  const chalDeclaredInDr1Mismatch = hasDeclaredChallengerChain(rounds);
   for (const ex of existingLedger) {
     if (!isEntryMismatchLedgerRow(ex)) continue;
     if (ex.side !== entry.side || ex.class !== entry.class) continue;
@@ -8135,7 +8141,7 @@ function isEntryAlreadyDualSoloAgreed(
     if (entriesOverlapSameLine(entry.quote, exQuotes)) return true;
     if (gLinkId) {
       const effectiveExLinkId =
-        afterRound >= 3 && hasDr3 && ex.side === 'CHALLENGER' && ex.entered_after_round <= 2 && !ex.bound_from_dr3
+        afterRound >= 3 && hasDr3 && !chalDeclaredInDr1Mismatch && ex.side === 'CHALLENGER' && ex.entered_after_round <= 2 && !ex.bound_from_dr3
           ? resolveChallengerLinkFromDr3(ex, rounds, effectiveChecklist)
           : ex.link_id;
       if (normCanonicalLinkId(effectiveExLinkId) === gLinkId) return true;
@@ -8180,17 +8186,26 @@ export function matchDualReaderEntries(
     ...(Array.isArray(e.laid_sightings) ? { laid_sightings: e.laid_sightings.map(s => ({ ...s })) } : {}),
   }));
 
-  // Item 1 (`WALL-16899` / Part Three #12): after Round 3, unconditionally re-bind ALL Round 2
-  // Challenger entries not yet bound against DR3 (`!e.bound_from_dr3`), replacing any temporary
-  // [DR1] DECLARED CHAIN numbering with the true DR3 C1..Cm link (or `null` if unmatched),
-  // without resetting `e.count` or double-entering.
+  // Item 1 (`WALL-16899` / Part Three #12) + `A5`:
+  // - Case B (no declared [DR1] chain): after Round 3 unconditionally re-bind Round 2 Challenger entries via DR3.
+  // - Case A ([DR1] declares a chain): [DR1] C1..Ck are canonical; NEVER overwrite a non-null DR1 link_id,
+  //   only bind still-null Round 1/2 entries (e.g. unheaded DR2 prose) via DR3 if matched.
   const hasDr3 = Boolean(String(rounds.DR3 || '').trim());
+  const chalDeclaredInDr1AtMerge = hasDeclaredChallengerChain(rounds);
   if (afterRound >= 3 && hasDr3) {
     for (const e of ledger) {
       if (e.side === 'CHALLENGER' && e.entered_after_round <= 2 && !e.bound_from_dr3) {
-        const reboundId = resolveChallengerLinkFromDr3(e, rounds, effectiveChecklist);
-        e.link_id = reboundId ?? null;
-        e.bound_from_dr3 = true;
+        if (!chalDeclaredInDr1AtMerge) {
+          const reboundId = resolveChallengerLinkFromDr3(e, rounds, effectiveChecklist);
+          e.link_id = reboundId ?? null;
+          e.bound_from_dr3 = true;
+        } else if (!e.link_id) {
+          const boundId = resolveChallengerLinkFromDr3(e, rounds, effectiveChecklist);
+          if (boundId) {
+            e.link_id = boundId;
+            e.bound_from_dr3 = true;
+          }
+        }
       }
     }
   }
@@ -10912,11 +10927,8 @@ function expectedGradesForWeakestFault(
   isKeystone: boolean,
 ): { allowed: string[]; label: string } | null {
   const f = fault.toUpperCase().trim();
-  const isCk = linkId.toUpperCase() === 'CK';
+  const ks = isKeystone || linkId.toUpperCase() === 'CK';
   if (f === 'NONE') return null;
-  if (isCk) {
-    return f === 'OWN WORDS' ? { allowed: ['CONCEDED'], label: 'CONCEDED' } : null;
-  }
   if (f === 'CIRCULAR' || f === 'UNFOOTED') {
     return { allowed: ['UNFOOTED_L4'], label: 'UNFOOTED_L4' };
   }
@@ -10924,7 +10936,7 @@ function expectedGradesForWeakestFault(
     return { allowed: ['NARROWED_SPARED', 'CONCEDED'], label: 'NARROWED_SPARED or CONCEDED' };
   }
   if (f === 'OWN WORDS') {
-    return isKeystone
+    return ks
       ? { allowed: ['CONCEDED'], label: 'CONCEDED' }
       : { allowed: ['NARROWED_SPARED', 'CONCEDED'], label: 'NARROWED_SPARED or CONCEDED' };
   }
@@ -11089,12 +11101,8 @@ export function findStatementVsGradePartings(
     const sameFault =
       Boolean(defWk.fault && chalWk.fault && defWk.fault !== 'NONE' && defWk.fault === chalWk.fault);
     const sameTestYes = defWk.same_test?.weakens === 'YES' || chalWk.same_test?.weakens === 'YES';
-    // Rev 2 Item 8 (S4): "On CK, OWN WORDS alone moves the grade."
-    const ckBlocked =
-      (defId === 'CK' && defWk.fault !== 'OWN WORDS') ||
-      (chalId === 'CK' && chalWk.fault !== 'OWN WORDS');
     const concedeSettles = concedeSettlesTwoMeasures([defId, defWk.fault, defLnk], [chalId, chalWk.fault, chalLnk], enteredConcededLinks);
-    if (!ckBlocked && !concedeSettles && defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
+    if (!concedeSettles && defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
       const defSa = findSa('DEFENDER', 'WEAKEST');
       const chalSa = findSa('CHALLENGER', 'WEAKEST');
       const quotedSetApart =
@@ -11306,12 +11314,8 @@ export function checkJudgeCodeViolations(params: {
     const sameFault =
       Boolean(defWk.fault && chalWk.fault && defWk.fault !== 'NONE' && defWk.fault === chalWk.fault);
     const sameTestYes = defWk.same_test?.weakens === 'YES' || chalWk.same_test?.weakens === 'YES';
-    // Rev 2 Item 8 (S4): "On CK, OWN WORDS alone moves the grade."
-    const ckBlocked =
-      (defId === 'CK' && defWk.fault !== 'OWN WORDS') ||
-      (chalId === 'CK' && chalWk.fault !== 'OWN WORDS');
     const concedeSettles = concedeSettlesTwoMeasures([defId, defWk.fault, defLnk], [chalId, chalWk.fault, chalLnk], params.enteredConcededLinks);
-    if (!ckBlocked && !concedeSettles && defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
+    if (!concedeSettles && defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
       const defSa = findStmtAnswer('DEFENDER', 'WEAKEST');
       const chalSa = findStmtAnswer('CHALLENGER', 'WEAKEST');
       const quotedSetApart =

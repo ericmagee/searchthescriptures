@@ -261,6 +261,7 @@ import {
   parseLedgerDetailLine,
   parseMeaningsField,
   parseRowsAnsweredField,
+  parseSameAsFields,
   parseStatementAnswersArray,
   parseStatementOnlyJson,
   parseTempLayerStatementReply,
@@ -6584,6 +6585,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             ...(typeof o.both_agree === 'string' && o.both_agree.trim() ? { both_agree: o.both_agree.trim() } : {}),
             ...(parsedRowsAns ? { rows_answered: parsedRowsAns } : {}),
             ...(typeof o.missed_half === 'string' && o.missed_half.trim() ? { missed_half: o.missed_half.trim() } : {}),
+            ...parseSameAsFields(o),
             ...(prints.length > 0 && Array.isArray(o.shown) ? { shown: parseReconShown(o.shown) } : {}),
             layers: parseLayersRecord(o.layers),
             reason: reasonGiven(o),
@@ -12630,11 +12632,17 @@ async function applyV2ViolationReplyToSeat(
           const changed =
             target.status !== item.status ||
             (Boolean(item.reason) && item.reason !== target.reason) ||
+            (Boolean(item.same_as) && item.same_as !== target.same_as) ||
+            (Boolean(item.same_as_ck_quote) && item.same_as_ck_quote !== target.same_as_ck_quote) ||
+            (Boolean(item.same_as_link_quote) && item.same_as_link_quote !== target.same_as_link_quote) ||
             (Boolean(item.layers) && JSON.stringify(item.layers) !== JSON.stringify(target.layers));
           if (!changed) return false;
           clearStaleGradeWordsOnChange('link', target as unknown as Record<string, unknown>, target.status, item.status);
           target.status = item.status;
           if (item.reason) target.reason = item.reason;
+          if (item.same_as) target.same_as = item.same_as;
+          if (item.same_as_ck_quote) target.same_as_ck_quote = item.same_as_ck_quote;
+          if (item.same_as_link_quote) target.same_as_link_quote = item.same_as_link_quote;
           if (item.layers) target.layers = item.layers;
           return true;
         },

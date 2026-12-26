@@ -23,7 +23,10 @@ const line = 'Unrecognized collision grade "" on P5 (allowed: STANDS, DEFENDER_L
 test('the items without a readable grade are named with the line that a judge gets', () => {
   assert.deepEqual(enforcerItemsWithoutGrade([D1, P5, C2, null, 'x', { id: '' }]).map(x => x.id), ['P5', 'C2']);
   assert.equal(enforcerItemsWithoutGrade([P5])[0].line, line);
-  assert.match(enforcerItemsWithoutGrade([{ id: 'CK', grade: 'NARROWED_SPARED' }])[0].line, /allowed: STANDS, CONCEDED\)$/);
+  assert.match(
+    enforcerItemsWithoutGrade([{ id: 'CK', grade: 'UNDERDETERMINED' }])[0].line,
+    /allowed: STANDS, NARROWED_SPARED, CONCEDED, UNFOOTED_L4\)$/,
+  );
   assert.deepEqual(enforcerItemsWithoutGrade(undefined), []);
 });
 

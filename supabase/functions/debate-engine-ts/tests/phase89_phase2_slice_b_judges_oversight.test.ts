@@ -295,7 +295,7 @@ function makeCleanStatement(): JudgeStatementEntry[] {
       side: 'CHALLENGER',
       point: 'WEAKEST',
       id: 'CK',
-      fault: 'UNFOOTED',
+      fault: 'NONE',
       round: 'DR1',
       line: 'C2: Therefore no human father was involved.',
       passed_over: 'Line 5 is answered in DR3.',

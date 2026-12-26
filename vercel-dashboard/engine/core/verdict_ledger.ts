@@ -155,6 +155,11 @@ export function clearStaleGradeWordsOnChange(
   if (oldGrade === newGrade) return;
   if (kind === 'link') {
     delete target.reason;
+    if (newGrade !== 'UNFOOTED_L4') {
+      delete target.same_as;
+      delete target.same_as_ck_quote;
+      delete target.same_as_link_quote;
+    }
     return;
   }
   if (kind === 'answer_check') {
@@ -189,6 +194,12 @@ export interface LedgerLinkEntry {
   not_entered_reason?: string;
   /** The keystone statement (`KEYSTONE_STATEMENT_ENABLED`): this side's words beside each printed line, given before the grade. */
   keystone_lines?: KeystoneEntry[];
+  /** WALL-19070 B 1 / WALL-19081 Point 3: on separate CK graded UNFOOTED_L4, names the same Challenger link ("C<k>") or "NONE". */
+  same_as?: string;
+  /** Quoted line of CK when same_as names a Challenger link. */
+  same_as_ck_quote?: string;
+  /** Quoted line of the named Challenger link when same_as names it. */
+  same_as_link_quote?: string;
 }
 
 export interface LedgerAnswerCheck {
@@ -284,6 +295,9 @@ export interface JudgeOversightAnswer {
   both_agree?: string | null;
   rows_answered?: LedgerRowAnsweredEntry[] | null;
   missed_half?: string | null;
+  same_as?: string | null;
+  same_as_ck_quote?: string | null;
+  same_as_link_quote?: string | null;
   words: string;
   layers?: FourLayers | null;
   not_applied?: boolean;
@@ -728,6 +742,9 @@ export interface ReconsiderationReply {
   both_agree?: string;
   rows_answered?: LedgerRowAnsweredEntry[];
   missed_half?: string;
+  same_as?: string;
+  same_as_ck_quote?: string;
+  same_as_link_quote?: string;
   layers?: FourLayers;
   reason?: string;
   /** The withdrawn answer at the collision: the judge gives its own grade, the same or another, never the Enforcer's. */
@@ -992,6 +1009,344 @@ function countQuotedSpans(text?: string | null): number {
  * and target-side per-premise canonical collisions (`<= 12` max, zero cross-side `C1`/`D1` fallbacks,
  * fail-closed with `skipped_unlinked` audit notes when target link is missing/undeclared).
  */
+const BARE_CONCLUSION_LABEL_RE =
+  /^[*_`>\-\u2022\s]*(?:CONCLUSION|FINAL\s+ANSWER|ANSWER\s+TO\s+THE\s+TOPIC|(?:MY\s+|CHALLENGER(?:'|\u2019)?S\s+|DEFENDER(?:'|\u2019)?S\s+)?POSITION|THESIS|KEYSTONE|SUMMARY(?:\s+OF\s+(?:POSITION|CASE))?)\s*[:.\-\u2014\u2013]*[*_`\s]*$/i;
+
+function isNonHashSectionBreakLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed) return false;
+  if (
+    /^[*_`]*\s*(?:PRESSES\s*:|PRESSING\s+(?:THE\s+)?(?:DEFENDER|CHALLENGER|DECLARED)|UNSUPPORTED-?\[?L4\]?\s*PREMISES\b|THE\s+(?:DEFENDER|CHALLENGER)(?:'|\u2019)?S\s+UNSUPPORTED\b)/i.test(
+      trimmed,
+    )
+  ) {
+    return true;
+  }
+  const plain = trimmed.replace(/[*_`]+/g, '').trim();
+  if (!plain || plain.length > 80) return false;
+  if (/[a-z]/.test(plain)) return false;
+  if (!/^[A-Z]/.test(plain) || !/[A-Z]{4,}/.test(plain)) return false;
+  if (/^(?:LINK\s+\d+|D\d+|C\d+|\[L[1-4]\])/i.test(plain)) return false;
+  if (/^(?:CONCLUSION|FINAL\s+ANSWER|ANSWER\s+TO\s+THE\s+TOPIC)\s*:/i.test(plain)) return false;
+  return true;
+}
+
+export function parseDeclaredChainSection(
+  text: string,
+  prefix: 'D' | 'C',
+  side: LedgerSide,
+): { links: CanonicalLink[]; trailingConclusion: string | null } {
+  const ownRoleWord =
+    side === 'DEFENDER'
+      ? "(?:DEFENDER(?:'|\u2019)?S?|DEFENSE|DEFENCE)"
+      : "(?:CHALLENGER(?:'|\u2019)?S?|CHALLENGE)";
+  const oppRoleWordRe =
+    side === 'DEFENDER'
+      ? /\b(?:CHALLENGER|CHALLENGE|OPPONENT)(?:'|\u2019)?S?\b/i
+      : /\b(?:DEFENDER|DEFENSE|DEFENCE|OPPONENT)(?:'|\u2019)?S?\b/i;
+  const ownOwner = `MY|OUR|${ownRoleWord}`;
+  const optionalLabelPrefix = `(?:(?:(?:PART|SECTION)\\s+)?(?:[A-Z]|[IVX]+|\\d+)\\s*[.):\\-]\\s+)?`;
+  const ownChainHeadingRe = new RegExp(
+    `^\\s*(?:#{1,6}\\s*)?[*_\`]*\\s*${optionalLabelPrefix}(?:(?:(?:${ownOwner})\\s+)?DECLARED(?:\\s+${ownRoleWord})?\\s+CHAIN|(?:${ownOwner})\\s+CHAIN)(?:\\s+RESTATED)?(?:(?:\\s+(?:OF|FOR)\\b[^\\n]*)|[*_\`]*\\s*[:\\-\u2014\u2013(][^\\n]*|[*_\`]*\\s*$)`,
+    'i',
+  );
+  const lines = String(text || '').split(/\r?\n/);
+  const headingIndices: number[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i];
+    if (!ownChainHeadingRe.test(ln)) continue;
+    if (oppRoleWordRe.test(ln)) continue;
+    if (/\b(?:AGAINST|PRESS(?:ES|ING)?\s+ON)\b|\bCHAIN\s+ON\b/i.test(ln)) continue;
+    headingIndices.push(i);
+  }
+  if (headingIndices.length === 0) return { links: [], trailingConclusion: null };
+
+  const parseFromHeading = (
+    startIdx: number,
+  ): { links: CanonicalLink[]; trailingConclusion: string | null } => {
+    const found: CanonicalLink[] = [];
+    let lastLinkLineIdx = startIdx;
+    let endIdx = lines.length;
+    for (let i = startIdx + 1; i < lines.length; i++) {
+      const line = lines[i];
+      if (/^\s*#{1,6}\s+/.test(line)) {
+        endIdx = i;
+        break;
+      }
+      if (found.length > 0 && /^\s*(?:---+|\*\*\*+|___+)\s*$/.test(line)) {
+        endIdx = i;
+        break;
+      }
+      if (found.length > 0 && isNonHashSectionBreakLine(line)) {
+        endIdx = i;
+        break;
+      }
+      const m = line.match(
+        /^\s*(?:[>\-\u2022]+\s*)?([*_`]*)?(?:LINK\s+|D|C)?(\d+)(?:\s*\([^)\n]{1,30}\))?\s*[*_`]*\s*([.):]|--|[\u2014\u2013-])\s*(.+)$/i,
+      );
+      if (!m) continue;
+      const openMd = m[1] || '';
+      const num = Number(m[2]);
+      const delim = m[3];
+      let claim = m[4].trim();
+      if (delim === ':' && /^\d/.test(claim)) continue;
+      if (openMd) {
+        if (claim.startsWith(openMd)) {
+          claim = claim.slice(openMd.length).trim();
+        } else {
+          const firstIdx = claim.indexOf(openMd);
+          if (firstIdx >= 0 && claim.indexOf(openMd, firstIdx + openMd.length) < 0) {
+            claim = (claim.slice(0, firstIdx) + claim.slice(firstIdx + openMd.length)).trim();
+          }
+        }
+      }
+      if (!Number.isInteger(num) || num < 1 || num > 12 || !claim) continue;
+      if (found.some(x => x.num === num)) continue;
+      found.push({
+        id: `${prefix}${num}`,
+        side,
+        num,
+        claim,
+        is_keystone: false,
+      });
+      lastLinkLineIdx = i;
+    }
+
+    let trailingConclusion: string | null = null;
+    if (found.length > 0) {
+      const trailingLines: string[] = [];
+      for (let i = lastLinkLineIdx + 1; i < endIdx; i++) {
+        const t = lines[i].trim();
+        if (!t || /^\s*(?:---+|\*\*\*+|___+)\s*$/.test(t) || BARE_CONCLUSION_LABEL_RE.test(t)) continue;
+        if (/^(?:[-*\u2022]\s*)?[*_`]*(\[L[123]\]|PRESSED\s+WITH\b)/i.test(t)) break;
+        trailingLines.push(t);
+      }
+      const explicitTrailing = [...trailingLines]
+        .reverse()
+        .find(l =>
+          /^(?:[*_`>\-\u2022\s]*)(?:\[L4\]|(?:CONCLUSION|FINAL\s+ANSWER|ANSWER\s+TO\s+THE\s+TOPIC|MY\s+POSITION|THESIS|THEREFORE)\b)/i.test(
+            l,
+          ),
+        );
+      if (explicitTrailing) {
+        trailingConclusion = explicitTrailing;
+      }
+    }
+
+    return { links: found.sort((a, b) => a.num - b.num), trailingConclusion };
+  };
+
+  // Prefer the last non-empty explicit `DECLARED ... CHAIN` section over an earlier prose `MY CHAIN` heading.
+  let bestDeclared: { links: CanonicalLink[]; trailingConclusion: string | null } | null = null;
+  let bestAny: { links: CanonicalLink[]; trailingConclusion: string | null } = {
+    links: [],
+    trailingConclusion: null,
+  };
+  for (const hIdx of headingIndices) {
+    const parsed = parseFromHeading(hIdx);
+    if (parsed.links.length > 0) {
+      bestAny = parsed;
+      if (/\bDECLARED\b/i.test(lines[hIdx])) bestDeclared = parsed;
+    }
+  }
+  return bestDeclared ?? bestAny;
+}
+
+export function hasDeclaredChallengerChain(
+  rounds: Record<string, string | null | undefined>,
+): boolean {
+  const dr1 = String(rounds.DR1 || rounds.gr1 || '');
+  return dr1.trim().length > 0 && parseDeclaredChainSection(dr1, 'C', 'CHALLENGER').links.length > 0;
+}
+
+function normClaimForMatch(s: string): string {
+  return String(s || '')
+    .replace(/\[L[1-4]\]/gi, ' ')
+    .replace(/[*_`]+/g, ' ')
+    .replace(/["\u201C\u201D'\u2018\u2019]/g, ' ')
+    .replace(/[^a-z0-9]+/gi, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * WALL-19070 B 2: locates the `[DR1]` block whose `[L4]` states the Challenger's keystone line
+ * (returning null when the line is only a stray last sentence with no `[L4]` block).
+ */
+export function findDr1KeystoneL4Block(dr1Text: string, ckClaim: string): string | null {
+  const raw = String(dr1Text || '');
+  if (!raw.trim()) return null;
+  const sections = raw
+    .split(/\n(?=\s*(?:#{1,6}\s+|(?:---+|\*\*\*+)\s*$))/m)
+    .map(s => s.trim())
+    .filter(Boolean);
+  const claimNorm = normClaimForMatch(ckClaim);
+  const claimWords = claimNorm.split(' ').filter(w => w.length >= 4);
+  const l4Blocks = sections.filter(s => /\[L4\]/i.test(s));
+  if (l4Blocks.length === 0) return null;
+
+  const matchesClaim = (sec: string): boolean => {
+    const l4Lines = sec
+      .split(/\r?\n/)
+      .filter(ln => /\[L4\]/i.test(ln))
+      .map(ln => normClaimForMatch(ln))
+      .join(' ');
+    if (!l4Lines) return false;
+    if (claimNorm.length >= 12 && (l4Lines.includes(claimNorm) || claimNorm.includes(l4Lines))) {
+      return true;
+    }
+    if (claimWords.length >= 3) {
+      const hits = claimWords.filter(w => l4Lines.includes(w)).length;
+      if (hits >= Math.min(4, Math.ceil(claimWords.length * 0.5))) return true;
+    }
+    return false;
+  };
+
+  for (let i = l4Blocks.length - 1; i >= 0; i--) {
+    if (matchesClaim(l4Blocks[i])) return l4Blocks[i];
+  }
+  return null;
+}
+
+/**
+ * WALL-19081 Point 1(b): locates a `[DR1]` block headed by the Challenger itself with chain number `linkNum`
+ * (e.g. `### LINK 5`, `### C5`). Returns null when no block carries that head.
+ */
+function findDr1HeadedLinkBlock(dr1Text: string, linkNum: number): string | null {
+  const raw = String(dr1Text || '');
+  if (!raw.trim() || !Number.isInteger(linkNum) || linkNum < 1) return null;
+  const sections = raw
+    .split(/\n(?=\s*#{1,6}\s+)/m)
+    .map(s => s.trim())
+    .filter(Boolean);
+  const headRe = new RegExp(`^#{1,6}\\s+[^\\n]*\\b(?:LINK\\s+${linkNum}|C${linkNum})\\b`, 'i');
+  for (let i = sections.length - 1; i >= 0; i--) {
+    if (headRe.test(sections[i])) return sections[i];
+  }
+  return null;
+}
+
+function premiseQuotesTargetText(
+  premiseHeader: string,
+  keystoneClaim: string,
+  headedBlock?: string | null,
+): boolean {
+  const hdr = String(premiseHeader || '').trim();
+  if (!hdr) return true;
+  const targets = [normClaimForMatch(keystoneClaim), ...(headedBlock ? [normClaimForMatch(headedBlock)] : [])].filter(
+    Boolean,
+  );
+  if (targets.length === 0) return false;
+  const quoted = [...hdr.matchAll(/["\u201C]([^"\u201C\u201D]{8,})["\u201D]/g)]
+    .map(m => normClaimForMatch(m[1]))
+    .filter(q => q.split(' ').filter(Boolean).length >= 3);
+  if (quoted.length > 0) {
+    return quoted.some(q => targets.some(t => t.includes(q) || q.includes(t)));
+  }
+  const hdrNorm = normClaimForMatch(hdr);
+  const words = normClaimForMatch(keystoneClaim)
+    .split(' ')
+    .filter(w => w.length >= 4);
+  if (words.length >= 3) {
+    const hits = words.filter(w => hdrNorm.includes(w)).length;
+    if (hits >= Math.min(4, Math.ceil(words.length * 0.5))) return true;
+  }
+  return false;
+}
+
+function extractFallbackCkFromDr1(dr1: string): string {
+  const dr1RawLines = dr1.split(/\r?\n/);
+  let lastHeadingIdx = -1;
+  for (let i = 0; i < dr1RawLines.length; i++) {
+    if (/^\s*#{1,6}\s+/.test(dr1RawLines[i])) lastHeadingIdx = i;
+  }
+  const filterSubstantive = (slice: string[]): string[] =>
+    slice
+      .map(l => l.trim())
+      .filter(
+        l =>
+          l &&
+          !/^(?:---+|\*\*\*+|___+)$/.test(l) &&
+          !/^#{1,6}\s+/.test(l) &&
+          !BARE_CONCLUSION_LABEL_RE.test(l),
+      );
+  const tailLines = filterSubstantive(lastHeadingIdx >= 0 ? dr1RawLines.slice(lastHeadingIdx + 1) : dr1RawLines);
+  const fullLines = filterSubstantive(dr1RawLines);
+  const labelledOwnPositionRe =
+    /^(?:[*_`>\-\u2022\s]*)(?:(?:MY\s+|CHALLENGER(?:'|\u2019)?S\s+)?POSITION|STANDARD\s+READING\s*\(\s*CHALLENGER\s*\)|CONCLUSION|THESIS|FINAL\s+ANSWER|ANSWER\s+TO\s+THE\s+TOPIC|KEYSTONE)[*_`]*\s*(?:[:.\-\u2014\u2013])\s*[*_`]*\S/i;
+  const explicitConclusionLine =
+    [...tailLines].reverse().find(l => labelledOwnPositionRe.test(l)) ||
+    [...fullLines].reverse().find(l => labelledOwnPositionRe.test(l));
+  const fallbackPool = tailLines.length > 0 ? tailLines : fullLines;
+  const rawCk = (
+    explicitConclusionLine ||
+    fallbackPool[fallbackPool.length - 1] ||
+    '(Challenger Round 1 conclusion)'
+  ).trim();
+  return rawCk.replace(/^\s*[-*\u2022]\s+/, '').trim() || rawCk;
+}
+
+export function parseSameAsFields(rec: Record<string, unknown>): {
+  same_as?: string;
+  same_as_ck_quote?: string;
+  same_as_link_quote?: string;
+} {
+  let sameAs: string | undefined;
+  let sameAsCkQuote: string | undefined;
+  let sameAsLinkQuote: string | undefined;
+  if (typeof rec.same_as === 'string' && rec.same_as.trim()) {
+    sameAs = rec.same_as.trim();
+  } else if (rec.same_as && typeof rec.same_as === 'object' && !Array.isArray(rec.same_as)) {
+    const sa = rec.same_as as Record<string, unknown>;
+    const saLink = String(sa.link || sa.id || sa.item_id || '').trim();
+    if (saLink) sameAs = saLink;
+    if (typeof sa.ck_line === 'string' && sa.ck_line.trim()) sameAsCkQuote = sa.ck_line.trim();
+    if (typeof sa.link_line === 'string' && sa.link_line.trim()) sameAsLinkQuote = sa.link_line.trim();
+  }
+  if (typeof rec.same_as_ck_quote === 'string' && rec.same_as_ck_quote.trim()) {
+    sameAsCkQuote = rec.same_as_ck_quote.trim();
+  }
+  if (typeof rec.same_as_link_quote === 'string' && rec.same_as_link_quote.trim()) {
+    sameAsLinkQuote = rec.same_as_link_quote.trim();
+  }
+  return {
+    ...(sameAs ? { same_as: sameAs } : {}),
+    ...(sameAsCkQuote ? { same_as_ck_quote: sameAsCkQuote } : {}),
+    ...(sameAsLinkQuote ? { same_as_link_quote: sameAsLinkQuote } : {}),
+  };
+}
+
+function parseSameAsLinkId(sameAs?: string): string | null {
+  const raw = String(sameAs || '').trim();
+  if (!raw || /^NONE$/i.test(raw)) return null;
+  const m = raw.match(/\b(C\d+)\b/i) || raw.match(/^\s*(?:LINK\s+)?(\d{1,2})\b/i);
+  if (!m) return null;
+  const token = m[1].toUpperCase();
+  return token.startsWith('C') ? token : `C${token}`;
+}
+
+function hasBothSameAsQuotes(l: LedgerLinkEntry): boolean {
+  if (
+    typeof l.same_as_ck_quote === 'string' &&
+    l.same_as_ck_quote.trim().length >= 6 &&
+    typeof l.same_as_link_quote === 'string' &&
+    l.same_as_link_quote.trim().length >= 6
+  ) {
+    return true;
+  }
+  const combined = [l.same_as || '', l.reason || '', l.layers?.l4 || ''].join(' ');
+  const quotes = [...combined.matchAll(/["\u201C]([^"\u201C\u201D]{6,})["\u201D]/g)];
+  return quotes.length >= 2;
+}
+
+function normLayerDedupKey(v?: string): string {
+  return String(v || '')
+    .toLowerCase()
+    .replace(/["\u201C\u201D'\u2018\u2019.,;:()\[\]]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function extractCanonicalChecklist(
   rounds: Record<string, string | null | undefined>,
 ): CanonicalChecklist {
@@ -999,150 +1354,6 @@ export function extractCanonicalChecklist(
   const dr1 = String(rounds.DR1 || '');
   const cr3 = String(rounds.CR3 || '');
   const dr3 = String(rounds.DR3 || '');
-
-  const isBareConclusionLabel = (line: string): boolean =>
-    /^[*_`>\-\u2022\s]*(?:CONCLUSION|FINAL\s+ANSWER|ANSWER\s+TO\s+THE\s+TOPIC|(?:MY\s+|CHALLENGER(?:'|\u2019)?S\s+|DEFENDER(?:'|\u2019)?S\s+)?POSITION|THESIS|KEYSTONE|SUMMARY(?:\s+OF\s+(?:POSITION|CASE))?)\s*[:.\-\u2014\u2013]*[*_`\s]*$/i.test(
-      line.trim(),
-    );
-
-  const isNonHashSectionBreak = (line: string): boolean => {
-    const trimmed = line.trim();
-    if (!trimmed) return false;
-    if (
-      /^[*_`]*\s*(?:PRESSES\s*:|PRESSING\s+(?:THE\s+)?(?:DEFENDER|CHALLENGER|DECLARED)|UNSUPPORTED-?\[?L4\]?\s*PREMISES\b|THE\s+(?:DEFENDER|CHALLENGER)(?:'|\u2019)?S\s+UNSUPPORTED\b)/i.test(
-        trimmed,
-      )
-    ) {
-      return true;
-    }
-    const plain = trimmed.replace(/[*_`]+/g, '').trim();
-    if (!plain || plain.length > 80) return false;
-    if (/[a-z]/.test(plain)) return false;
-    if (!/^[A-Z]/.test(plain) || !/[A-Z]{4,}/.test(plain)) return false;
-    if (/^(?:LINK\s+\d+|D\d+|C\d+|\[L[1-4]\])/i.test(plain)) return false;
-    if (/^(?:CONCLUSION|FINAL\s+ANSWER|ANSWER\s+TO\s+THE\s+TOPIC)\s*:/i.test(plain)) return false;
-    return true;
-  };
-
-  const parseDeclaredChainSection = (
-    text: string,
-    prefix: 'D' | 'C',
-    side: LedgerSide,
-  ): { links: CanonicalLink[]; trailingConclusion: string | null } => {
-    const ownRoleWord =
-      side === 'DEFENDER' ? "DEFENDER(?:'|\u2019)?S?" : "CHALLENGER(?:'|\u2019)?S?";
-    const oppRoleWordRe =
-      side === 'DEFENDER'
-        ? /\b(?:CHALLENGER|OPPONENT)(?:'|\u2019)?S?\b/i
-        : /\b(?:DEFENDER|OPPONENT)(?:'|\u2019)?S?\b/i;
-    const ownOwner = `MY|OUR|${ownRoleWord}`;
-    const optionalLabelPrefix = `(?:(?:(?:PART|SECTION)\\s+)?(?:[A-Z]|[IVX]+|\\d+)\\s*[.):\\-]\\s+)?`;
-    const ownChainHeadingRe = new RegExp(
-      `^\\s*(?:#{1,6}\\s*)?[*_\`]*\\s*${optionalLabelPrefix}(?:(?:(?:${ownOwner})\\s+)?DECLARED\\s+CHAIN|${ownRoleWord}\\s+CHAIN)(?:\\s+RESTATED)?(?:(?:\\s+(?:OF|FOR)\\b[^\\n]*)|[*_\`]*\\s*[:\\-\u2014\u2013(][^\\n]*|[*_\`]*\\s*$)`,
-      'i',
-    );
-    const lines = text.split(/\r?\n/);
-    const headingIndices: number[] = [];
-    for (let i = 0; i < lines.length; i++) {
-      const ln = lines[i];
-      if (!ownChainHeadingRe.test(ln)) continue;
-      if (oppRoleWordRe.test(ln)) continue;
-      if (/\b(?:AGAINST|PRESS(?:ES|ING)?\s+ON)\b|\bCHAIN\s+ON\b/i.test(ln)) continue;
-      headingIndices.push(i);
-    }
-    if (headingIndices.length === 0) return { links: [], trailingConclusion: null };
-
-    const parseFromHeading = (
-      startIdx: number,
-    ): { links: CanonicalLink[]; trailingConclusion: string | null } => {
-      const found: CanonicalLink[] = [];
-      let lastLinkLineIdx = startIdx;
-      let endIdx = lines.length;
-      for (let i = startIdx + 1; i < lines.length; i++) {
-        const line = lines[i];
-        // Stop cleanly at the next markdown section heading, horizontal rule, or section header
-        if (/^\s*#{1,6}\s+/.test(line)) {
-          endIdx = i;
-          break;
-        }
-        if (found.length > 0 && /^\s*(?:---+|\*\*\*+|___+)\s*$/.test(line)) {
-          endIdx = i;
-          break;
-        }
-        if (found.length > 0 && isNonHashSectionBreak(line)) {
-          endIdx = i;
-          break;
-        }
-        const m = line.match(
-          /^\s*(?:[>\-\u2022]+\s*)?([*_`]*)?(?:LINK\s+|D|C)?(\d+)\s*[*_`]*\s*([.):]|--|[\u2014\u2013-])\s*(.+)$/i,
-        );
-        if (!m) continue;
-        const openMd = m[1] || '';
-        const num = Number(m[2]);
-        const delim = m[3];
-        let claim = m[4].trim();
-        if (delim === ':' && /^\d/.test(claim)) continue;
-        if (openMd) {
-          if (claim.startsWith(openMd)) {
-            claim = claim.slice(openMd.length).trim();
-          } else {
-            const firstIdx = claim.indexOf(openMd);
-            if (firstIdx >= 0 && claim.indexOf(openMd, firstIdx + openMd.length) < 0) {
-              claim = (claim.slice(0, firstIdx) + claim.slice(firstIdx + openMd.length)).trim();
-            }
-          }
-        }
-        if (!Number.isInteger(num) || num < 1 || num > 12 || !claim) continue;
-        if (found.some(x => x.num === num)) continue;
-        found.push({
-          id: `${prefix}${num}`,
-          side,
-          num,
-          claim,
-          is_keystone: false,
-        });
-        lastLinkLineIdx = i;
-      }
-
-      let trailingConclusion: string | null = null;
-      if (found.length > 0) {
-        const trailingLines: string[] = [];
-        for (let i = lastLinkLineIdx + 1; i < endIdx; i++) {
-          const t = lines[i].trim();
-          if (!t || /^\s*(?:---+|\*\*\*+|___+)\s*$/.test(t) || isBareConclusionLabel(t)) continue;
-          // WALL-16414 ADD 2: stop at the first line beginning with [L1], [L2], [L3], or PRESSED WITH
-          // so per-link layer sub-lines or following presses never override the last chain line,
-          // while an immediate unnumbered closing [L4] / Conclusion (e.g. Run 66 / Run 69) is kept.
-          if (/^(?:[-*\u2022]\s*)?[*_`]*(\[L[123]\]|PRESSED\s+WITH\b)/i.test(t)) break;
-          trailingLines.push(t);
-        }
-        const explicitTrailing = [...trailingLines]
-          .reverse()
-          .find(l =>
-            /^(?:[*_`>\-\u2022\s]*)(?:\[L4\]|(?:CONCLUSION|FINAL\s+ANSWER|ANSWER\s+TO\s+THE\s+TOPIC|MY\s+POSITION|THESIS|THEREFORE)\b)/i.test(
-              l,
-            ),
-          );
-        if (explicitTrailing) {
-          trailingConclusion = explicitTrailing;
-        }
-      }
-
-      return { links: found.sort((a, b) => a.num - b.num), trailingConclusion };
-    };
-
-    // If a speech repeats its own DECLARED CHAIN (e.g. `### DECLARED CHAIN` followed later by
-    // `### DECLARED CHAIN RESTATED`), prefer the LAST non-empty own declared chain section.
-    let best: { links: CanonicalLink[]; trailingConclusion: string | null } = {
-      links: [],
-      trailingConclusion: null,
-    };
-    for (const hIdx of headingIndices) {
-      const parsed = parseFromHeading(hIdx);
-      if (parsed.links.length > 0) best = parsed;
-    }
-    return best;
-  };
 
   const parseDeclaredChain = (text: string, prefix: 'D' | 'C', side: LedgerSide): CanonicalLink[] =>
     parseDeclaredChainSection(text, prefix, side).links;
@@ -1260,66 +1471,50 @@ export function extractCanonicalChecklist(
     defLinks[defLinks.length - 1].is_keystone = true;
   }
 
-  // WALL-16027 1b/1c: DR3 is the SINGLE source for Challenger premise IDs (C1..Cm) AND claims (NEVER DR1).
-  // Wave BJ Hotfix 13 (Part 4 Item 1, Block G): add one separate Challenger keystone item `CK`
-  // (`num: 0`, `is_keystone: true`) from the last line of `[DR1]` DECLARED CHAIN (or `[DR1]` topic-answer
-  // conclusion sentence when `[DR1]` has no DECLARED CHAIN) so `CK` never collides with `C1..Cm`.
-  const chalLinks = parseLinkRoundBlocks(dr3, 'C', 'CHALLENGER');
-  if (dr1.trim().length > 0) {
-    const dr1Chain = parseDeclaredChainSection(dr1, 'C', 'CHALLENGER');
-    let ckClaim = '';
-    if (dr1Chain.links.length > 0) {
-      ckClaim = dr1Chain.trailingConclusion || dr1Chain.links[dr1Chain.links.length - 1].claim;
-    } else {
-      const dr1RawLines = dr1.split(/\r?\n/);
-      // Scope fallback to the final section (after the last markdown heading) when non-empty,
-      // skipping bare label-only headers (`CONCLUSION:`, `ANSWER TO THE TOPIC:`) and never
-      // pulling an earlier body `[L4]` line from a preceding `## POINT` section.
-      let lastHeadingIdx = -1;
-      for (let i = 0; i < dr1RawLines.length; i++) {
-        if (/^\s*#{1,6}\s+/.test(dr1RawLines[i])) lastHeadingIdx = i;
-      }
-      const filterSubstantive = (slice: string[]): string[] =>
-        slice
-          .map(l => l.trim())
-          .filter(
-            l =>
-              l &&
-              !/^(?:---+|\*\*\*+|___+)$/.test(l) &&
-              !/^#{1,6}\s+/.test(l) &&
-              !isBareConclusionLabel(l),
-          );
-      const tailLines = filterSubstantive(lastHeadingIdx >= 0 ? dr1RawLines.slice(lastHeadingIdx + 1) : dr1RawLines);
-      const fullLines = filterSubstantive(dr1RawLines);
-      const labelledOwnPositionRe =
-        /^(?:[*_`>\-\u2022\s]*)(?:(?:MY\s+|CHALLENGER(?:'|\u2019)?S\s+)?POSITION|STANDARD\s+READING\s*\(\s*CHALLENGER\s*\)|CONCLUSION|THESIS|FINAL\s+ANSWER|ANSWER\s+TO\s+THE\s+TOPIC|KEYSTONE)[*_`]*\s*(?:[:.\-\u2014\u2013])\s*[*_`]*\S/i;
-      // Prefer an explicitly labelled own-position/conclusion line anywhere in `[DR1]`
-      // (checking the final section first, then anywhere in `[DR1]`), before falling back to
-      // the final substantive line of the last section.
-      const explicitConclusionLine =
-        [...tailLines].reverse().find(l => labelledOwnPositionRe.test(l)) ||
-        [...fullLines].reverse().find(l => labelledOwnPositionRe.test(l));
-      const fallbackPool = tailLines.length > 0 ? tailLines : fullLines;
-      const rawCk = (
-        explicitConclusionLine ||
-        fallbackPool[fallbackPool.length - 1] ||
-        '(Challenger Round 1 conclusion)'
-      ).trim();
-      ckClaim = rawCk.replace(/^\s*[-*\u2022]\s+/, '').trim() || rawCk;
-    }
-    if (ckClaim) {
+  // WALL-19974 C / 19987 B / 19997 C / 20001 B: symmetric Challenger link source.
+  // Read Challenger links from [DR1] declared chain FIRST (before Round 3 withdrawals),
+  // symmetric with Defender [CR1]. When [DR1] declares numbered links with no separate trailing
+  // Conclusion, the last numbered link IS the keystone (no separate duplicate CK). When [DR1] has
+  // a trailing Conclusion under the numbered links, CK holds that conclusion as keystone. Only when
+  // [DR1] declares NO chain at all do we fall back to [DR3] blocks + separate CK from [DR1].
+  const dr1Chain = dr1.trim().length > 0
+    ? parseDeclaredChainSection(dr1, 'C', 'CHALLENGER')
+    : { links: [] as CanonicalLink[], trailingConclusion: null as string | null };
+  const chalDeclaredInDr1 = dr1Chain.links.length > 0;
+  let chalLinks: CanonicalLink[] = [];
+  if (chalDeclaredInDr1) {
+    chalLinks = dr1Chain.links.map(l => ({ ...l, is_keystone: false }));
+    if (dr1Chain.trailingConclusion) {
       chalLinks.push({
         id: 'CK',
         side: 'CHALLENGER',
         num: 0,
-        claim: ckClaim,
+        claim: dr1Chain.trailingConclusion,
         is_keystone: true,
       });
+    } else {
+      chalLinks[chalLinks.length - 1].is_keystone = true;
+    }
+  } else {
+    chalLinks = parseLinkRoundBlocks(dr3, 'C', 'CHALLENGER');
+    if (dr1.trim().length > 0) {
+      const ckClaim = extractFallbackCkFromDr1(dr1);
+      if (ckClaim) {
+        chalLinks.push({
+          id: 'CK',
+          side: 'CHALLENGER',
+          num: 0,
+          claim: ckClaim,
+          is_keystone: true,
+        });
+      }
     }
   }
 
   const defIdSet = new Set(defLinks.map(l => l.id.toUpperCase()));
   const chalIdSet = new Set(chalLinks.map(l => l.id.toUpperCase()));
+  const chalKeystoneLink = chalLinks.find(l => l.is_keystone);
+  const chalKeystoneId = chalKeystoneLink?.id.toUpperCase() || '';
 
   // Reuse battle-tested buildPressedWitnessLedger (Rulings 392/393: proven, <=8/premise, slices strictly inside UNSUPPORTED-L4 PREMISES)
   const pwl = buildPressedWitnessLedger(rounds);
@@ -1337,6 +1532,9 @@ export function extractCanonicalChecklist(
     GroupKey,
     { side: LedgerSide; premise: number; targetLink: string; verses: string[] }
   >();
+
+  let ckPromotedId: string | null = null;
+  let ckBoundToSeparateCk = false;
 
   for (const e of provenEntries) {
     const isDef = e.side === 'DEFENDER';
@@ -1356,15 +1554,60 @@ export function extractCanonicalChecklist(
           skippedUnlinked.push(note);
         }
       }
+    } else if (chalDeclaredInDr1) {
+      // Case A (WALL-19974 C / 19987 B / 19997 C / 19081 Points 1-2): Challenger declared a [DR1] chain.
+      const linkRawUp = String(e.link_raw || '').trim().toUpperCase();
+      if (linkRawUp === 'CK') {
+        if (chalKeystoneLink) {
+          const headedBlock =
+            chalKeystoneLink.num > 0 ? findDr1HeadedLinkBlock(dr1, chalKeystoneLink.num) : null;
+          if (!e.premise_header || premiseQuotesTargetText(e.premise_header, chalKeystoneLink.claim, headedBlock)) {
+            targetId = chalKeystoneId;
+          }
+        }
+      } else if (linkRawUp && linkRawUp !== 'NONE' && e.link !== null && Number.isInteger(e.link)) {
+        const cand = `C${e.link}`;
+        if (chalIdSet.has(cand)) targetId = cand;
+      } else if (!linkRawUp) {
+        // Legacy unlabelled premise fallback
+        const cand = `C${e.premise}`;
+        if (chalIdSet.has(cand)) targetId = cand;
+      }
+      if (!targetId) {
+        const note = `[AUDIT: CHECKLIST_UNNAMED_TARGET -- CR3 premise ${e.premise} has no declared Challenger link (link=${e.link_raw ?? e.link ?? 'none'})]`;
+        if (!skippedSeen.has(note)) {
+          skippedSeen.add(note);
+          skippedUnlinked.push(note);
+        }
+      }
     } else {
-      // 1b/1c: CR3 premise k -> C<k> ONLY iff C<k> exists in DR3-parsed challenger_links.
-      // C<k> is the Challenger's answer to list number k. A number after LINK in that list names a
-      // link of the Challenger's own chain, not an answer, and never aims a premise (WALL-19073 B).
-      const cand = `C${e.premise}`;
-      if (chalIdSet.has(cand)) {
-        targetId = cand;
-      } else {
-        const note = `[AUDIT: CHECKLIST_UNNAMED_TARGET -- CR3 premise ${e.premise} has no matching DR3 link ${cand}]`;
+      // Case B (no declared [DR1] chain): fallback to DR3 link blocks + WALL-19081 Points 1-2 CK aim.
+      const linkRawUp = String(e.link_raw || '').trim().toUpperCase();
+      const aimsAtCk =
+        linkRawUp === 'CK' &&
+        chalKeystoneLink &&
+        (!e.premise_header || premiseQuotesTargetText(e.premise_header, chalKeystoneLink.claim, null));
+      const premCand = `C${e.premise}`;
+      if (aimsAtCk) {
+        if (ckPromotedId) {
+          targetId = ckPromotedId;
+        } else if (!ckBoundToSeparateCk && chalIdSet.has(premCand)) {
+          // WALL-19081 Point 2: DR3 link answering the CK premise IS the keystone; drop separate duplicate CK.
+          const ansLink = chalLinks.find(l => l.id.toUpperCase() === premCand);
+          if (ansLink) ansLink.is_keystone = true;
+          chalLinks = chalLinks.filter(l => l.id.toUpperCase() !== 'CK');
+          chalIdSet.delete('CK');
+          ckPromotedId = premCand;
+          targetId = premCand;
+        } else if (chalIdSet.has('CK')) {
+          ckBoundToSeparateCk = true;
+          targetId = 'CK';
+        }
+      } else if (chalIdSet.has(premCand)) {
+        targetId = premCand;
+      }
+      if (!targetId) {
+        const note = `[AUDIT: CHECKLIST_UNNAMED_TARGET -- CR3 premise ${e.premise} has no matching DR3 link ${premCand}]`;
         if (!skippedSeen.has(note)) {
           skippedSeen.add(note);
           skippedUnlinked.push(note);
@@ -1598,6 +1841,7 @@ export function parseJudgeLedgerJson(
             ? defKeystoneIds.has(id)
             : it.is_keystone === true
           : id === 'CK' || (chalKeystoneIds.size > 0 ? chalKeystoneIds.has(id) : it.is_keystone === true);
+      const sameAsFields = parseSameAsFields(it);
       return {
         id,
         side,
@@ -1606,6 +1850,7 @@ export function parseJudgeLedgerJson(
         ...(isKs && keystoneStatementEnabled() && Array.isArray(it.keystone_lines)
           ? { keystone_lines: parseKeystoneEntries(it.keystone_lines) }
           : {}),
+        ...sameAsFields,
         ...(typeof it.reason === 'string' ? { reason: it.reason.trim() } : {}),
         ...layersField(it, normLayers(it.layers, it.links)),
       };
@@ -2058,6 +2303,7 @@ export function parseJudgeOversightAnswersJson(
       rows_answered: parseRowsAnsweredField(it.rows_answered) || null,
       missed_half:
         typeof it.missed_half === 'string' && it.missed_half.trim() ? it.missed_half.trim() : null,
+      ...parseSameAsFields(it),
       words: String(it.words ?? '').trim(),
       layers: parseLayersRecord(it.layers) || null,
     });
@@ -3044,21 +3290,27 @@ export function extractDeclaredNarrowedLinkIds(
     `^(?:LINK\\s+(\\d+)|${sidePrefix}(\\d+))((?:\\s*(?:\\[[^\\]\\n]*\\]|\\([^)\\n]*\\)))*)\\s*(?::|--|\\u2014|\\u2013)\\s*NARROWED\\s+TO\\b`,
     'i',
   );
+  const chalDeclared = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
   forEachOwnRoundLine(rounds, side, (headingStripped, clean) => {
     const m = headingStripped.match(narrowedHeadRe);
     if (!m) return;
     const beforeMatch = clean.slice(0, clean.search(/NARROWED\s+TO/i));
     if (oppTagRe.test(beforeMatch)) return;
-    const keyNum = ownLinkNum(side, Number(m[1] || m[2]), m[3]);
+    const keyNum = ownLinkNum(side, Number(m[1] || m[2]), m[3], chalDeclared);
     if (keyNum) out.add(`${sidePrefix}${keyNum}`);
   });
   return out;
 }
 
-/** The checklist number of a link that a side heads by its own number: a Challenger link goes by its premise. */
-export function ownLinkNum(side: LedgerSide, linkNum: number, annotRaw: string | undefined): number | null {
+/** The checklist number of a link that a side heads by its own number: when Challenger declared a DR1 chain, LINK <n> governs directly; otherwise legacy [premise m] governs. */
+export function ownLinkNum(
+  side: LedgerSide,
+  linkNum: number,
+  annotRaw: string | undefined,
+  chalDeclaredInDr1 = false,
+): number | null {
   const annot = (annotRaw || '').trim();
-  const pm = side === 'CHALLENGER' ? annot.match(/\bpremise\s+(\d+)\b/i) : null;
+  const pm = side === 'CHALLENGER' && !chalDeclaredInDr1 ? annot.match(/\bpremise\s+(\d+)\b/i) : null;
   const premiseNum = pm ? Number(pm[1]) : NaN;
   const keyNum =
     Number.isInteger(premiseNum) && premiseNum >= 1 && premiseNum <= 12
@@ -3073,7 +3325,8 @@ function forEachOwnRoundLine(
   side: LedgerSide,
   visit: (headingStripped: string, clean: string, roundKey: string) => void,
 ): void {
-  const roundKeys = side === 'DEFENDER' ? ['CR2', 'CR3', 'CR4'] : ['DR3', 'DR4'];
+  const chalDeclared = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
+  const roundKeys = side === 'DEFENDER' ? ['CR2', 'CR3', 'CR4'] : chalDeclared ? ['DR2', 'DR3', 'DR4'] : ['DR3', 'DR4'];
   const skipHeadingRe =
     /^(?:GAPS\s+LEFT\s+OPEN|OPPONENT['\u2019]?S\s+GRANTS|OPPONENT['\u2019]?S\s+CONTRADICTIONS)\b/i;
   const ownStructuralHeadingRe =
@@ -3125,11 +3378,12 @@ export function findLastRoundOfOwnLinks(
   const ownIdsRe = new RegExp(`^${p}(?:\\d+|K)\\b(?:\\s*(?:,|and|&|to|through|-|\\u2013)\\s*(?:and\\s+)?${p}(?:\\d+|K)\\b)*`);
   // "D1: [DR2] ..." and "D1: "..."" list the other side's words under this side's link.
   const otherSpeechRe = /^\s*(?:of\s+)?(?:[:.]|--|\u2014|\u2013)?\s*\[\s*(?:CR|DR)[1-4]\s*\]/i;
+  const chalDeclaredLast = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
   forEachOwnRoundLine(rounds, side, (line, _clean, rk) => {
     const n = Number(rk[2]);
     const lm = line.match(linkHeadRe);
     if (lm) {
-      const num = ownLinkNum(side, Number(lm[1]), lm[2]);
+      const num = ownLinkNum(side, Number(lm[1]), lm[2], chalDeclaredLast);
       if (num) out.set(`${p}${num}`, n);
       return;
     }
@@ -3942,14 +4196,42 @@ export function validateJudgeLedger(
 
   for (const l of ledger.links || []) {
     const id = l.id.trim().toUpperCase();
-    // Wave BJ Hotfix 13 (Part 4 Item 1, Block G): Challenger keystone CK accepts STANDS or CONCEDED only.
-    if (id === 'CK' && l.status !== 'STANDS' && l.status !== 'CONCEDED') {
-      defects.push({
-        item_id: l.id,
-        code: 'INVALID_ENUM',
-        reason: `Challenger keystone CK allows only STANDS or CONCEDED (got ${l.status})`,
-      });
-      continue;
+    // WALL-19070 B 1-2 & WALL-19081 Point 3: CK allows the same link grades as Defender's keystone.
+    // When separate CK is graded UNFOOTED_L4:
+    // (a) [DR1] must hold an [L4]-bearing block stating that line (not a stray last sentence, 19070 B 2);
+    // (b) when separate C<k> links exist, CK must provide same_as = "C<k>" (with both lines quoted) or "NONE" (19081 Point 3).
+    if (id === 'CK' && l.status === 'UNFOOTED_L4') {
+      const dr1Raw = String(rounds.DR1 || rounds.gr1 || '');
+      if (dr1Raw.trim().length > 0) {
+        const ckClaim =
+          checklist?.challenger_links?.find(cl => cl.id.trim().toUpperCase() === 'CK')?.claim ||
+          extractFallbackCkFromDr1(dr1Raw);
+        if (!findDr1KeystoneL4Block(dr1Raw, ckClaim)) {
+          defects.push({
+            item_id: l.id,
+            code: 'MISSING_FOUR_PARTS',
+            reason: 'Challenger keystone CK cannot be graded UNFOOTED_L4 without a [DR1] block whose [L4] states that keystone line (not a stray last sentence).',
+          });
+        }
+      }
+      const chalNumberedIds = new Set(
+        (ledger.links || [])
+          .filter(x => x.side === 'CHALLENGER' && /^C\d+$/i.test(x.id.trim()))
+          .map(x => x.id.trim().toUpperCase()),
+      );
+      if (chalNumberedIds.size > 0) {
+        const rawSameAs = String(l.same_as || '').trim();
+        const isExplicitNone = /^NONE$/i.test(rawSameAs);
+        const namedId = parseSameAsLinkId(rawSameAs);
+        const validNamed = Boolean(namedId && chalNumberedIds.has(namedId) && hasBothSameAsQuotes(l));
+        if (!isExplicitNone && !validNamed) {
+          defects.push({
+            item_id: l.id,
+            code: 'MISSING_FOUR_PARTS',
+            reason: 'CK graded UNFOOTED_L4 must set same_as to a Challenger link ID (e.g. "C3") with both lines quoted, or "NONE".',
+          });
+        }
+      }
     }
     if (l.status === 'STANDS') {
       const narrowedSet = l.side === 'DEFENDER' ? declaredNarrowedDef : declaredNarrowedChal;
@@ -4465,6 +4747,42 @@ export function deriveSeatOutcome(
     }
     for (const ecId of enteredConcededSet) {
       if (!brokenSet.has(ecId) && !unfootedSet.has(ecId)) concededSet.add(ecId);
+    }
+
+    // WALL-19070 B 1 & WALL-19081 Point 3: when separate CK is UNFOOTED_L4, count ONE failed link
+    // (never double-count CK) if either:
+    // (a) CK.same_as names an already-failed Challenger link C<k> with both lines quoted, OR
+    // (b) CK and some C<k> are BOTH graded UNFOOTED_L4 with the same normalized Layer 1 and Layer 2
+    //     (strictly both UNFOOTED_L4 so a collision break on C<k> never hides a distinct UNFOOTED_L4 fault on CK).
+    if (side === 'CHALLENGER' && unfootedSet.has('CK')) {
+      const ckEntry = sideLinks.find(x => x.id.trim().toUpperCase() === 'CK');
+      if (ckEntry) {
+        const preFailedSet = new Set<string>([...brokenSet, ...unfootedSet, ...concededSet]);
+        const sameAsId = parseSameAsLinkId(ckEntry.same_as);
+        const dedupBySameAs = Boolean(
+          sameAsId &&
+            sameAsId !== 'CK' &&
+            preFailedSet.has(sameAsId) &&
+            hasBothSameAsQuotes(ckEntry),
+        );
+        const ckL1 = normLayerDedupKey(ckEntry.layers?.l1);
+        const ckL2 = normLayerDedupKey(ckEntry.layers?.l2);
+        const dedupByBothUnfootedLayers = Boolean(
+          ckL1 &&
+            ckL2 &&
+            sideLinks.some(other => {
+              const oId = other.id.trim().toUpperCase();
+              if (oId === 'CK' || !unfootedSet.has(oId)) return false;
+              return (
+                normLayerDedupKey(other.layers?.l1) === ckL1 &&
+                normLayerDedupKey(other.layers?.l2) === ckL2
+              );
+            }),
+        );
+        if (dedupBySameAs || dedupByBothUnfootedLayers) {
+          unfootedSet.delete('CK');
+        }
+      }
     }
 
     const failedSet = new Set<string>([...brokenSet, ...unfootedSet, ...concededSet]);
@@ -5261,7 +5579,7 @@ const ENFORCER_GRADES_ALLOWED: Record<EnforcerReferenceItem['kind'], [string, st
 /** The line that a judge gets on its own sheet for a grade that cannot be read. */
 function unrecognizedGradeLine(id: string, kind: EnforcerReferenceItem['kind'], grade: unknown): string {
   const [name, allowed] = ENFORCER_GRADES_ALLOWED[kind];
-  return `Unrecognized ${name} "${String(grade ?? '')}" on ${id} (allowed: ${id.toUpperCase() === 'CK' ? 'STANDS, CONCEDED' : allowed})`;
+  return `Unrecognized ${name} "${String(grade ?? '')}" on ${id} (allowed: ${allowed})`;
 }
 
 /** An item that the Enforcer names as our page prints it, "COLLISION P1:" or "LINK D2 (KEYSTONE)", is the item P1 or D2 (Walls 19575 A 5, 19585 C). */
@@ -5278,9 +5596,8 @@ export function enforcerItemKind(id: string, kindRaw: unknown): EnforcerReferenc
   return /^(?:[DC]\d+|CK)$/i.test(id) ? 'link' : /^V\d+$/i.test(id) ? 'answer_check' : 'collision';
 }
 
-function enforcerItemGrade(id: string, kind: EnforcerReferenceItem['kind'], grade: unknown): string | null {
-  const g = normalizeWaveBjGradeByKind(kind, grade);
-  return g && (id.toUpperCase() !== 'CK' || g === 'STANDS' || g === 'CONCEDED') ? g : null;
+function enforcerItemGrade(_id: string, kind: EnforcerReferenceItem['kind'], grade: unknown): string | null {
+  return normalizeWaveBjGradeByKind(kind, grade);
 }
 
 /** The Enforcer's items whose grade cannot be read, each with the line that a judge gets for the same fault (Wall 18994, 6 a). */
@@ -5414,6 +5731,9 @@ export function extractWholeLedgerReconFallback(
           item_id: d.item_id,
           action: 'ACCEPT',
           new_grade: l.status,
+          ...(l.same_as ? { same_as: l.same_as } : {}),
+          ...(l.same_as_ck_quote ? { same_as_ck_quote: l.same_as_ck_quote } : {}),
+          ...(l.same_as_link_quote ? { same_as_link_quote: l.same_as_link_quote } : {}),
           layers: l.layers,
           reason: l.reason,
         });
@@ -5507,9 +5827,6 @@ export function resolveValidatedReconAcceptGrade(
   const refGrade = normalizeWaveBjGradeByKind(refItem.kind, refItem.grade);
   const targetGrade = normalizeWaveBjGradeByKind(refItem.kind, reply.new_grade || refItem.grade);
   if (!refGrade || !targetGrade || targetGrade !== refGrade) return null;
-  if (refItem.id.trim().toUpperCase() === 'CK' && targetGrade !== 'STANDS' && targetGrade !== 'CONCEDED') {
-    return null;
-  }
   return refGrade;
 }
 
@@ -5666,6 +5983,11 @@ export function applyReconsiderationAndOversight(
         l.status = targetGrade as LinkStatus;
         l.layers = r.layers;
         if (r.reason && r.reason.trim()) l.reason = r.reason.trim();
+        if (targetGrade === 'UNFOOTED_L4') {
+          if (r.same_as && r.same_as.trim()) l.same_as = r.same_as.trim();
+          if (r.same_as_ck_quote && r.same_as_ck_quote.trim()) l.same_as_ck_quote = r.same_as_ck_quote.trim();
+          if (r.same_as_link_quote && r.same_as_link_quote.trim()) l.same_as_link_quote = r.same_as_link_quote.trim();
+        }
         const res = tryCommitCandidate(candidate, idKey);
         return res.ok ? 'APPLIED' : { deferredReason: res.reason || `${idKey}:VALIDATE_FAIL`, defects: res.defects };
       }
@@ -6173,15 +6495,6 @@ export function applyJudgeOversightAnswers(
       });
       continue;
     }
-    if (idKey === 'CK' && normGrade !== 'STANDS' && normGrade !== 'CONCEDED') {
-      formInvalid.push({
-        item_id: finding.item_id,
-        kind: 'LEFT_OUT',
-        code: 'INVALID KEYSTONE GRADE',
-        reason: `Challenger keystone CK allows only STANDS or CONCEDED (got ${normGrade}).`,
-      });
-      continue;
-    }
     if (
       finding.kind === 'collision' &&
       (normGrade === 'DEFENDER_LINK_BROKEN' || normGrade === 'CHALLENGER_LINK_BROKEN')
@@ -6228,6 +6541,15 @@ export function applyJudgeOversightAnswers(
           l.status = item.normGrade as LinkStatus;
           if (item.ans.layers) l.layers = item.ans.layers;
           if (item.ans.words) l.reason = item.ans.words;
+          if (item.normGrade === 'UNFOOTED_L4') {
+            if (item.ans.same_as && item.ans.same_as.trim()) l.same_as = item.ans.same_as.trim();
+            if (item.ans.same_as_ck_quote && item.ans.same_as_ck_quote.trim()) {
+              l.same_as_ck_quote = item.ans.same_as_ck_quote.trim();
+            }
+            if (item.ans.same_as_link_quote && item.ans.same_as_link_quote.trim()) {
+              l.same_as_link_quote = item.ans.same_as_link_quote.trim();
+            }
+          }
         }
       } else if (item.finding.kind === 'answer_check') {
         const a = cand.answer_checks.find(x => x.id.toUpperCase() === item.idKey);
@@ -6518,6 +6840,9 @@ export interface ParsedTempLayerStatementReply {
   coupled_links: Array<{
     id: string;
     status: string;
+    same_as?: string;
+    same_as_ck_quote?: string;
+    same_as_link_quote?: string;
     reason?: string;
     layers?: FourLayers;
   }>;
@@ -6923,6 +7248,7 @@ export function parseTempLayerStatementReply(
     coupled_links.push({
       id,
       status,
+      ...parseSameAsFields(r),
       ...(typeof r.reason === 'string' && r.reason.trim() ? { reason: r.reason.trim() } : {}),
       ...(layers ? { layers } : {}),
     });
@@ -7612,6 +7938,9 @@ export function applyTempLayerStatementReply(params: {
     const targetLink = trial.links.find(l => l.id.trim().toUpperCase() === idUp)!;
     clearStaleGradeWordsOnChange('link', targetLink as unknown as Record<string, unknown>, targetLink.status, normStatus);
     targetLink.status = normStatus;
+    if (cl.same_as) targetLink.same_as = cl.same_as;
+    if (cl.same_as_ck_quote) targetLink.same_as_ck_quote = cl.same_as_ck_quote;
+    if (cl.same_as_link_quote) targetLink.same_as_link_quote = cl.same_as_link_quote;
     if (cl.reason) targetLink.reason = cl.reason;
     if (cl.layers) targetLink.layers = { ...cl.layers };
 
