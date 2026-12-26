@@ -6565,25 +6565,57 @@ export async function runWaveBjReconPhaseForOutcomes(
             Object.entries(w.own_marks).map(([id, grade]) => [id.toUpperCase(), { kind: 'answer_check' as const, grade }] as const),
           ),
         ]);
+        // WALL-19991 C 4 / WALL-19997 D / WALL-19999 C 4 (0 vs 0 Alarm clapper):
+        // Keep alarm-eligible own items strictly separate from withdrawn ownItems so untouched items
+        // are never flagged MISSING_ITEM or logged under E-WITHDRAWN-ANSWER.
+        const alarmOwnItems = new Map<string, { kind: EnforcerReferenceItem['kind']; grade: string }>();
+        if (dualAlarm && j.verdict_ledger) {
+          for (const l of j.verdict_ledger.links || []) {
+            const idUp = l.id.trim().toUpperCase();
+            if (idUp && !diffById.has(idUp) && !ownItems.has(idUp)) {
+              alarmOwnItems.set(idUp, { kind: 'link', grade: l.status });
+            }
+          }
+          for (const a of j.verdict_ledger.answer_checks || []) {
+            const idUp = a.id.trim().toUpperCase();
+            if (idUp && !diffById.has(idUp) && !ownItems.has(idUp)) {
+              alarmOwnItems.set(idUp, { kind: 'answer_check', grade: a.grade });
+            }
+          }
+          for (const c of j.verdict_ledger.collisions || []) {
+            const idUp = c.id.trim().toUpperCase();
+            if (idUp && !diffById.has(idUp) && !ownItems.has(idUp)) {
+              alarmOwnItems.set(idUp, { kind: 'collision', grade: c.grade });
+            }
+          }
+        }
         let usedWholeLedgerFallback = false;
         let resultGiven = resultStatementOf(obj);
         let parsedReplies: ReconsiderationReply[] = [];
         const toReply = (o: Record<string, unknown>): ReconsiderationReply => {
           const itemId = String(o.item_id || '').trim();
-          const diffMatch = diffById.get(itemId.toUpperCase());
-          const own = ownItems.get(itemId.toUpperCase());
+          const idUp = itemId.toUpperCase();
+          const diffMatch = diffById.get(idUp);
+          const own = ownItems.get(idUp);
+          const alarmOwn = !diffMatch && !own ? alarmOwnItems.get(idUp) : undefined;
           const rawNg = o.new_grade ? String(o.new_grade).trim() : own?.grade || '';
           const normNg = rawNg
             ? (diffMatch ? normalizeWaveBjGradeByKind(diffMatch.kind, rawNg) : null) ||
               (own ? normalizeWaveBjGradeByKind(own.kind, rawNg) : null) ||
+              (alarmOwn ? normalizeWaveBjGradeByKind(alarmOwn.kind, rawNg) : null) ||
               rawNg.replace(/\s*\([^)]*\)\s*$/, '').trim().toUpperCase().replace(/\s+/g, '_')
             : undefined;
+          const rawAction = String(o.action || '').trim().toUpperCase();
+          const alarmOrigNorm = alarmOwn
+            ? normalizeWaveBjGradeByKind(alarmOwn.kind, alarmOwn.grade) || alarmOwn.grade
+            : undefined;
+          const alarmChanged = Boolean(alarmOwn && rawAction !== 'HOLD' && normNg && normNg !== alarmOrigNorm);
           const parsedMeanings = parseMeaningsField(o.meanings);
           const parsedRowsAns = parseRowsAnsweredField(o.rows_answered);
           return {
             item_id: itemId,
-            action: own || String(o.action || '').trim().toUpperCase() === 'ACCEPT' ? 'ACCEPT' : 'HOLD',
-            ...(own ? { own_grade: own.kind } : {}),
+            action: own || alarmChanged || rawAction === 'ACCEPT' ? 'ACCEPT' : 'HOLD',
+            ...(own ? { own_grade: own.kind } : alarmChanged && alarmOwn ? { own_grade: alarmOwn.kind } : {}),
             ...(normNg ? { new_grade: normNg } : {}),
             ...(typeof o.pressed_verse === 'string' && o.pressed_verse.trim() ? { pressed_verse: o.pressed_verse.trim() } : {}),
             ...(typeof o.quoted_answer === 'string' && o.quoted_answer.trim() ? { quoted_answer: o.quoted_answer.trim() } : {}),
@@ -6605,9 +6637,15 @@ export async function runWaveBjReconPhaseForOutcomes(
         if (Array.isArray(obj?.replies)) {
           parsedReplies = repliesOf(obj.replies);
         } else if (obj && Array.isArray(obj.links) && Array.isArray(obj.answer_checks) && Array.isArray(obj.collisions)) {
-          // Hotfix 2 (`v0.73.2`, `B3`): diff-restricted whole-ledger fallback (only sent diffs that changed with valid 4L)
+          // Hotfix 2 (`v0.73.2`, `B3`) + 0 vs 0 Alarm clapper: diff-restricted whole-ledger fallback
+          // (plus grounded grade changes on alarm-eligible items when `dualAlarm` is active).
           usedWholeLedgerFallback = true;
-          parsedReplies = extractWholeLedgerReconFallback(obj, diffs, cp.canonical_checklist);
+          parsedReplies = extractWholeLedgerReconFallback(
+            obj,
+            diffs,
+            cp.canonical_checklist,
+            dualAlarm ? j.verdict_ledger : null,
+          );
         }
         // The quotes for the grade a judge ends on (Wall 19052): what is missing is asked for in the one return.
         const notShown = (): LedgerDefect[] =>
@@ -6733,7 +6771,10 @@ export async function runWaveBjReconPhaseForOutcomes(
         }
         // An own grade that cannot be entered goes back once, with the reason; the judge learns which of its grades was refused (Wall 19016 B 1).
         const refusedOwn = async (): Promise<LedgerDefect[]> => {
-          if (withdrawn.length === 0) return [];
+          const hasAlarmOwn =
+            dualAlarm &&
+            parsedReplies.some(r => Boolean(r.own_grade) && alarmOwnItems.has(r.item_id.trim().toUpperCase()));
+          if (withdrawn.length === 0 && !hasAlarmOwn) return [];
           const breaks = reconBreakCollisions(j.verdict_ledger, parsedReplies, new Map());
           const hydrated = await hydrateWaveBjKjvMap(cp, [{ links: [], answer_checks: [], collisions: breaks }], transports);
           const left = withdrawn
@@ -6755,7 +6796,7 @@ export async function runWaveBjReconPhaseForOutcomes(
         const faults = ownRefused.filter(d => !returnedForLinks.has(d.item_id.toUpperCase()));
         // A break refused for the judge's own mark on its verse goes back with that mark: either of the two may be changed.
         const firstVerse = (s: string): string => extractAllCanonicalKjvRefs(s)[0]?.key || '';
-        const marksBeside = withdrawn.flatMap((w): LedgerDefect[] => {
+        const marksBesideWithdrawn = withdrawn.flatMap((w): LedgerDefect[] => {
           const at = (id: string): boolean => faults.some(d => d.item_id.toUpperCase() === id.toUpperCase());
           if (!faults.some(d => d.code === 'INTERNAL_CONTRADICTION' && d.item_id.toUpperCase() === w.item_id.toUpperCase())) return [];
           const verse = firstVerse(parsedReplies.find(r => r.item_id.toUpperCase() === w.item_id.toUpperCase())?.pressed_verse || '');
@@ -6763,6 +6804,34 @@ export async function runWaveBjReconPhaseForOutcomes(
             .filter(p => w.own_marks[p.id] && firstVerse(p.verse) === verse && !at(p.id))
             .map(p => ({ item_id: p.id, code: 'INTERNAL_CONTRADICTION', reason: WITHDRAWN_ANSWER_MARKS }));
         });
+        const marksBesideIds = new Set(marksBesideWithdrawn.map(d => d.item_id.toUpperCase()));
+        const marksBesideAlarm: LedgerDefect[] = [];
+        if (dualAlarm && j.verdict_ledger) {
+          for (const f of faults) {
+            if (f.code !== 'INTERNAL_CONTRADICTION') continue;
+            const cIdUp = f.item_id.toUpperCase();
+            if (!alarmOwnItems.has(cIdUp)) continue;
+            const r = parsedReplies.find(x => x.item_id.trim().toUpperCase() === cIdUp);
+            const verse = firstVerse(r?.pressed_verse || '');
+            if (!verse) continue;
+            const sideTarget =
+              r?.new_grade === 'DEFENDER_LINK_BROKEN'
+                ? 'DEFENDER'
+                : r?.new_grade === 'CHALLENGER_LINK_BROKEN'
+                  ? 'CHALLENGER'
+                  : null;
+            for (const a of j.verdict_ledger.answer_checks || []) {
+              const aIdUp = a.id.trim().toUpperCase();
+              if (!alarmOwnItems.has(aIdUp)) continue;
+              if (sideTarget && a.side !== sideTarget) continue;
+              if (firstVerse(a.verse) !== verse) continue;
+              if (faults.some(d => d.item_id.toUpperCase() === aIdUp) || marksBesideIds.has(aIdUp)) continue;
+              marksBesideIds.add(aIdUp);
+              marksBesideAlarm.push({ item_id: a.id, code: 'INTERNAL_CONTRADICTION', reason: WITHDRAWN_ANSWER_MARKS });
+            }
+          }
+        }
+        const marksBeside = [...marksBesideWithdrawn, ...marksBesideAlarm];
         const toReturn = [...faults, ...marksBeside, ...notShown(), ...sentenceFaults()];
         // The grades that the kept statement speaks of; where one of them ends otherwise, the statement is an older one (Wall 19387 D 2).
         const gradesNow = (): string => parsedReplies.map(r => `${r.item_id.trim().toUpperCase()} ${finalGrade(r) ?? r.action}`).sort().join('|');
@@ -6804,7 +6873,7 @@ export async function runWaveBjReconPhaseForOutcomes(
                   const idUp = String(item_id || '').trim().toUpperCase();
                   const sent = diffById.get(idUp);
                   // A sentence given in the return, in either field, takes the place of the first (Wall 19282, 3).
-                  const kind = (sent ?? ownItems.get(idUp))?.kind;
+                  const kind = (sent ?? ownItems.get(idUp) ?? alarmOwnItems.get(idUp))?.kind;
                   const isCheck = kind === 'answer_check';
                   const said = isCheck ? statementOf(x) ?? statementText(x.reason) : statementText(x.reason) ?? statementOf(x);
                   const saidNow = decisionStatementsEnabled() && said ? { reason: said } : {};
@@ -6813,11 +6882,17 @@ export async function runWaveBjReconPhaseForOutcomes(
                   const given = Object.fromEntries(Object.entries(x).filter(([, v]) => filled(v)));
                   const norm = (g: unknown): string => (g && kind ? String(normalizeWaveBjGradeByKind(kind, String(g)) ?? '') : '');
                   // A grade that is not the judge's own is an ACCEPT of it, a third grade too (Wall 19437 C).
-                  const taken = sent && norm(new_grade) && norm(new_grade) !== norm(sent.judge_grade);
+                  // On a 0 vs 0 alarm send-back, ledger-shaped items (`answer_checks`/`collisions`/`links` with no `action` field)
+                  // that change an alarm-eligible item's grade are also ACCEPT (never dropped as HOLD).
+                  const alarmItem = !sent && !ownItems.has(idUp) ? alarmOwnItems.get(idUp) : undefined;
+                  const taken = Boolean(
+                    (sent && norm(new_grade) && norm(new_grade) !== norm(sent.judge_grade)) ||
+                      (alarmItem && norm(new_grade) && norm(new_grade) !== norm(alarmItem.grade)),
+                  );
                   const again = before && norm(new_grade) === norm(finalGrade(before));
                   const action = filled(x.action) ? x.action : (new_grade && !again ? (taken ? 'ACCEPT' : 'HOLD') : before?.action);
                   // ACCEPT without a grade, after an ACCEPT, stays on the grade of the first reply (Wall 19430 AG-1).
-                  const grade = new_grade ?? (before?.action === 'ACCEPT' && toReply({ item_id, action }).action === 'ACCEPT' ? before.new_grade : undefined);
+                  const grade = new_grade ?? (before?.action === 'ACCEPT' && (before.own_grade || toReply({ item_id, action }).action === 'ACCEPT') ? before.new_grade : undefined);
                   // With another grade than the first reply ends on, nothing of its argument is carried over (Wall 19391 A). The action is read as the reader of a reply reads it: ACCEPT, else HOLD (Wall 19418 B 2).
                   const ends = sent ? finalGrade(toReply({ item_id, action, new_grade: grade })) : grade;
                   const first = before && norm(ends) === norm(finalGrade(before)) ? before : undefined;
@@ -6835,7 +6910,7 @@ export async function runWaveBjReconPhaseForOutcomes(
               seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
               judge_model: j.api_model,
               kind: 'sendback',
-              rule: shownFaultsAtFirst.size > 0 ? 'E-RECON-SHOWN-SENDBACK' : 'E-WITHDRAWN-ANSWER-SENDBACK',
+              rule: shownFaultsAtFirst.size > 0 ? 'E-RECON-SHOWN-SENDBACK' : withdrawn.length > 0 ? 'E-WITHDRAWN-ANSWER-SENDBACK' : 'E-ALARM-OWN-GRADE-SENDBACK',
               item: [...new Set(toReturn.map(d => d.item_id))].join(',').slice(0, 200),
               cure_status: ownRefused.length === 0 && notShown().length === 0 && sentenceFaults().length === 0 ? 'FILLED' : 'NOT_ENTERED',
               cure_reason: toReturn.map(d => `${d.item_id}[${d.code}]: ${d.reason}`).join(' ; ').slice(0, 600),
@@ -6900,8 +6975,10 @@ export async function runWaveBjReconPhaseForOutcomes(
         const repliedIdSet = new Set(parsedReplies.map(r => r.item_id.trim().toUpperCase()));
         const askedIds = [...diffs, ...withdrawn].map(d => d.item_id);
         const missingIds = askedIds.filter(id => !repliedIdSet.has(id.trim().toUpperCase()));
+        const validEmptyAlarmReply =
+          dualAlarm && askedIds.length === 0 && Boolean(obj && Array.isArray(obj.replies));
         const reconStatus =
-          parsedReplies.length === 0 && (askedIds.length > 0 || dualAlarm)
+          parsedReplies.length === 0 && (askedIds.length > 0 || (dualAlarm && !validEmptyAlarmReply))
             ? 'UNPARSEABLE'
             : missingIds.length > 0
               ? 'PARTIAL_REPLY'
@@ -6934,6 +7011,24 @@ export async function runWaveBjReconPhaseForOutcomes(
             item: id,
             cure_status: given ? (given === own.grade ? 'SAME_GRADE' : 'NEW_GRADE') : r ? 'REFUSED' : 'MISSING',
             cure_reason: given ? `${own.grade} -> ${given}` : `The sheet is unchanged (${own.grade}): ${fault || 'no reply'}`.slice(0, 600),
+            at: new Date().toISOString(),
+          });
+        }
+        for (const [id, alarmOwn] of alarmOwnItems) {
+          const r = parsedReplies.find(x => x.item_id.trim().toUpperCase() === id && Boolean(x.own_grade));
+          if (!r) continue;
+          const fault = ownRefused.filter(d => d.item_id.toUpperCase() === id).map(d => d.reason).join(' ; ');
+          const given = fault ? null : resolveValidatedReconAcceptGrade(r, undefined);
+          addedLogs.push({
+            run_token: cp.run_token,
+            seat: j.seat,
+            seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+            judge_model: j.api_model,
+            kind: 'sendback',
+            rule: 'E-ALARM-OWN-GRADE',
+            item: id,
+            cure_status: given ? (given === alarmOwn.grade ? 'SAME_GRADE' : 'NEW_GRADE') : 'REFUSED',
+            cure_reason: given ? `${alarmOwn.grade} -> ${given}` : `The sheet is unchanged (${alarmOwn.grade}): ${fault || 'refused'}`.slice(0, 600),
             at: new Date().toISOString(),
           });
         }
