@@ -730,8 +730,8 @@ export interface ReconsiderationReply {
   missed_half?: string;
   layers?: FourLayers;
   reason?: string;
-  /** The withdrawn answer at the collision: the judge gives its own grade, the same or another, never the Enforcer's. */
-  own_grade?: 'collision' | 'answer_check';
+  /** The judge's own grade (withdrawn answer or 0 vs 0 alarm review), never forced to match the Enforcer's. */
+  own_grade?: EnforcerReferenceItem['kind'];
   /** The quotes for the grade (`RECON_ANSWERS_SHOWN_ENABLED`). */
   shown?: ReconShown[];
 }
@@ -5389,6 +5389,7 @@ export function extractWholeLedgerReconFallback(
     ref: EnforcerReferenceItem;
   }>,
   checklist?: CanonicalChecklist,
+  alarmOwnLedger?: VerdictLedger | null,
 ): ReconsiderationReply[] {
   if (
     !rawObj ||
@@ -5402,6 +5403,9 @@ export function extractWholeLedgerReconFallback(
   if (!parsed) return [];
   const invalidIds = new Set<string>(
     (parsed.parse_defects || []).map(d => String(d.item_id || '').trim().toUpperCase()),
+  );
+  const diffIdSet = new Set<string>(
+    (diffs || []).map(d => d.item_id.trim().toUpperCase()),
   );
   const out: ReconsiderationReply[] = [];
   for (const d of diffs || []) {
@@ -5447,6 +5451,65 @@ export function extractWholeLedgerReconFallback(
           ...(c.rows_answered ? { rows_answered: c.rows_answered } : {}),
           layers: c.layers,
           reason: statementText(c.reason) ?? whyOfBreak(c.grade, c.why_not_fit),
+        });
+      }
+    }
+  }
+  if (alarmOwnLedger) {
+    for (const orig of alarmOwnLedger.links || []) {
+      const idUpper = orig.id.trim().toUpperCase();
+      if (!idUpper || diffIdSet.has(idUpper) || invalidIds.has(idUpper)) continue;
+      const l = parsed.links.find(x => x.id.toUpperCase() === idUpper);
+      const lReason = statementText(l?.reason) ?? statementText(l?.layers?.statement);
+      if (l && l.status !== orig.status && decisionIsGrounded('link', l.status, l.layers, lReason)) {
+        out.push({
+          item_id: orig.id,
+          action: 'ACCEPT',
+          own_grade: 'link',
+          new_grade: l.status,
+          layers: l.layers,
+          reason: l.reason,
+        });
+      }
+    }
+    for (const orig of alarmOwnLedger.answer_checks || []) {
+      const idUpper = orig.id.trim().toUpperCase();
+      if (!idUpper || diffIdSet.has(idUpper) || invalidIds.has(idUpper)) continue;
+      const a = parsed.answer_checks.find(x => x.id.toUpperCase() === idUpper);
+      const aStmt = statementText(a?.layers?.statement);
+      if (a && a.grade !== orig.grade && decisionIsGrounded('answer_check', a.grade, a.layers, aStmt)) {
+        out.push({
+          item_id: orig.id,
+          action: 'ACCEPT',
+          own_grade: 'answer_check',
+          new_grade: a.grade,
+          quoted_answer: a.quoted_answer,
+          ...(a.rows_answered ? { rows_answered: a.rows_answered } : {}),
+          ...(a.missed_half ? { missed_half: a.missed_half } : {}),
+          layers: a.layers,
+          ...(aStmt ? { reason: aStmt } : {}),
+        });
+      }
+    }
+    for (const orig of alarmOwnLedger.collisions || []) {
+      const idUpper = orig.id.trim().toUpperCase();
+      if (!idUpper || diffIdSet.has(idUpper) || invalidIds.has(idUpper)) continue;
+      const c = parsed.collisions.find(x => x.id.toUpperCase() === idUpper);
+      const cReason = statementText(c?.reason) ?? (c ? whyOfBreak(c.grade, c.why_not_fit) : undefined);
+      if (c && c.grade !== orig.grade && decisionIsGrounded('collision', c.grade, c.layers, cReason)) {
+        out.push({
+          item_id: orig.id,
+          action: 'ACCEPT',
+          own_grade: 'collision',
+          new_grade: c.grade,
+          pressed_verse: c.pressed_verse,
+          quoted_answer: c.quoted_answer,
+          why_not_fit: c.why_not_fit,
+          ...(c.meanings ? { meanings: c.meanings } : {}),
+          ...(c.both_agree ? { both_agree: c.both_agree } : {}),
+          ...(c.rows_answered ? { rows_answered: c.rows_answered } : {}),
+          layers: c.layers,
+          reason: cReason,
         });
       }
     }
@@ -5498,9 +5561,14 @@ export function resolveValidatedReconAcceptGrade(
   refItem: EnforcerReferenceItem | undefined,
 ): string | null {
   if (reply?.own_grade) {
-    return decisionIsGrounded(reply.own_grade, reply.new_grade, reply.layers, sentenceOfReply(reply, reply.new_grade))
+    const norm = decisionIsGrounded(reply.own_grade, reply.new_grade, reply.layers, sentenceOfReply(reply, reply.new_grade))
       ? normalizeWaveBjGradeByKind(reply.own_grade, reply.new_grade)
       : null;
+    if (!norm) return null;
+    if (reply.own_grade === 'link' && reply.item_id.trim().toUpperCase() === 'CK' && norm !== 'STANDS' && norm !== 'CONCEDED') {
+      return null;
+    }
+    return norm;
   }
   if (!reply || reply.action !== 'ACCEPT' || !refItem) return null;
   if (!decisionIsGrounded(refItem.kind, reply.new_grade || refItem.grade, reply.layers, sentenceOfReply(reply, reply.new_grade || refItem.grade))) return null;
@@ -5758,7 +5826,7 @@ export function applyReconsiderationAndOversight(
       refused++;
       refusedReasons.push(`${idKey}:${onlySentence ? 'MISSING_STATEMENT' : 'MISSING_4L'}`);
       if (r.own_grade) {
-        const missingSentence = `missing \`${r.own_grade === 'collision' ? 'reason' : 'statement'}\``;
+        const missingSentence = `missing \`${r.own_grade === 'answer_check' ? 'statement' : 'reason'}\``;
         const { reason } = onlySentence || needsNoLayers(r.own_grade, r.new_grade)
           ? { reason: missingSentence }
           : inspectSingleDecisionLayers(idKey, r.own_grade, r.layers, {
