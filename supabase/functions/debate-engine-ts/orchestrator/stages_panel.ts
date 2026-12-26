@@ -6561,10 +6561,14 @@ export async function runWaveBjReconPhaseForOutcomes(
                   const saidNow = decisionStatementsEnabled() && said ? { reason: said } : {};
                   if (!sent) return { ...x, item_id, new_grade, ...saidNow };
                   // The return asks for what was missing: the rest of the first reply stands.
-                  const first = parsedReplies.find(r => r.item_id.trim().toUpperCase() === sent.item_id.trim().toUpperCase());
+                  const before = parsedReplies.find(r => r.item_id.trim().toUpperCase() === sent.item_id.trim().toUpperCase());
                   const given = Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined && v !== null && v !== ''));
-                  const same = new_grade && normalizeWaveBjGradeByKind(sent.kind, String(new_grade)) === normalizeWaveBjGradeByKind(sent.kind, sent.enforcer_grade);
-                  const action = x.action ?? (new_grade ? (same ? 'ACCEPT' : 'HOLD') : first?.action);
+                  const norm = (g: unknown): string => (g ? String(normalizeWaveBjGradeByKind(sent.kind, String(g)) ?? '') : '');
+                  const same = new_grade && norm(new_grade) === norm(sent.enforcer_grade);
+                  const action = x.action ?? (new_grade ? (same ? 'ACCEPT' : 'HOLD') : before?.action);
+                  // With another grade than the first reply ends on, nothing of its argument is carried over (Wall 19391 A).
+                  const ends = /^HOLD$/i.test(String(action ?? '')) ? sent.judge_grade : new_grade ?? sent.enforcer_grade;
+                  const first = before && norm(ends) === norm(finalGrade(before)) ? before : undefined;
                   const layers = given.layers && typeof given.layers === 'object' && !Array.isArray(given.layers) ? { ...first?.layers, ...given.layers } : first?.layers;
                   return { ...first, ...given, layers, item_id, new_grade: new_grade ?? first?.new_grade, action, ...saidNow };
                 }),

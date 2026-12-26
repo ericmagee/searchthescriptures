@@ -1384,11 +1384,16 @@ export function parseJudgeLedgerJson(
       .map(l => String(l.id || '').trim().toUpperCase()),
   );
 
+  // What an item is about stands in the shared checklist: a reply that leaves it out does not change it (Wall 19399, SW-3).
+  const listedAs = <T extends { id: string }>(list: T[] | undefined, id: unknown): T | undefined =>
+    (list || []).find(x => String(x.id || '').trim().toUpperCase() === String(id ?? '').trim().toUpperCase());
+  const allListed = [...(checklist?.defender_links || []), ...(checklist?.challenger_links || [])];
+
   const links: LedgerLinkEntry[] = obj.links
     .filter(x => x && typeof x === 'object')
     .map((rawItem, idx) => {
       const it = rawItem as Record<string, unknown>;
-      const side = normSide(it.side);
+      const side = it.side ? normSide(it.side) : listedAs(allListed, it.id)?.side ?? normSide(it.side);
       const id = String(it.id || `${side === 'DEFENDER' ? 'D' : 'C'}${idx + 1}`).trim().toUpperCase();
       const isKs =
         side === 'DEFENDER'
@@ -1420,10 +1425,11 @@ export function parseJudgeLedgerJson(
         grade === 'MISSES' && typeof it.missed_half === 'string' && it.missed_half.trim()
           ? it.missed_half.trim()
           : undefined;
+      const listed = listedAs(checklist?.pressed_verses, id);
       return {
         id,
-        side: normSide(it.side),
-        verse: String(it.verse || '').trim(),
+        side: it.side ? normSide(it.side) : listed?.side ?? normSide(it.side),
+        verse: String(it.verse || listed?.verse || '').trim(),
         grade,
         ...(typeof it.quoted_answer === 'string' ? { quoted_answer: it.quoted_answer.trim() } : {}),
         ...(rowsAnswered ? { rows_answered: rowsAnswered } : {}),
@@ -1439,7 +1445,8 @@ export function parseJudgeLedgerJson(
       const id = String(it.id || `P${idx + 1}`).trim();
       const defLinkRaw = it.def_link === null || it.def_link === undefined ? '' : String(it.def_link).trim().toUpperCase();
       const chalLinkRaw = it.chal_link === null || it.chal_link === undefined ? '' : String(it.chal_link).trim().toUpperCase();
-      const targetSideRaw = typeof it.target_side === 'string' ? normSide(it.target_side) : undefined;
+      const listed = listedAs(checklist?.collisions, id);
+      const targetSideRaw = typeof it.target_side === 'string' ? normSide(it.target_side) : listed?.target_side;
       const grade = normColGrade(it.grade, id, gradeTwice(it));
       const meanings = parseMeaningsField(it.meanings);
       const bothAgree = typeof it.both_agree === 'string' && it.both_agree.trim() ? it.both_agree.trim() : undefined;
@@ -1447,9 +1454,9 @@ export function parseJudgeLedgerJson(
       return {
         id,
         ...(targetSideRaw ? { target_side: targetSideRaw } : {}),
-        def_link: defLinkRaw || null,
-        chal_link: chalLinkRaw || null,
-        verse: String(it.verse || it.pressed_verse || '').trim(),
+        def_link: defLinkRaw || (listed?.target_side === 'DEFENDER' && listed.def_link) || null,
+        chal_link: chalLinkRaw || (listed?.target_side === 'CHALLENGER' && listed.chal_link) || null,
+        verse: String(it.verse || listed?.verse || it.pressed_verse || '').trim(),
         grade,
         ...(typeof it.pressed_verse === 'string' ? { pressed_verse: it.pressed_verse.trim() } : {}),
         ...(typeof it.quoted_answer === 'string' ? { quoted_answer: it.quoted_answer.trim() } : {}),
@@ -3619,9 +3626,15 @@ export function mergeLedgerPreservingEarlierValidGrades(
     return out;
   };
 
+  // What an item is about stands on the earlier sheet: a reply that leaves it out does not change it (Wall 19401 B 1).
+  const before = <T extends { id: string }>(list: T[] | undefined, x: T): T | undefined =>
+    (list || []).find(y => String(y.id || '').trim().toUpperCase() === String(x.id || '').trim().toUpperCase());
   const links = mergeByKey(
     prior.links,
-    incoming.links,
+    (incoming.links || []).map(l => {
+      const was = before(prior.links, l);
+      return was ? { ...l, side: was.side, ...(was.is_keystone ? { is_keystone: true } : {}) } : l;
+    }),
     x => String(x.id || '').trim().toUpperCase(),
     x => x.status === 'UNREADABLE',
   ).map(l => {
@@ -3631,7 +3644,10 @@ export function mergeLedgerPreservingEarlierValidGrades(
   });
   const answer_checks = mergeByKey(
     prior.answer_checks,
-    incoming.answer_checks,
+    (incoming.answer_checks || []).map(a => {
+      const was = before(prior.answer_checks, a);
+      return was ? { ...a, side: was.side, verse: a.verse || was.verse } : a;
+    }),
     x => String(x.id || '').trim().toUpperCase(),
     x => x.grade === 'UNREADABLE',
   ).map(a => {
@@ -3645,7 +3661,11 @@ export function mergeLedgerPreservingEarlierValidGrades(
   });
   const collisions = mergeByKey(
     prior.collisions,
-    incoming.collisions,
+    (incoming.collisions || []).map(c => {
+      const was = before(prior.collisions, c);
+      const target = c.target_side ?? was?.target_side;
+      return was ? { ...c, ...(target ? { target_side: target } : {}), def_link: c.def_link || was.def_link, chal_link: c.chal_link || was.chal_link, verse: c.verse || was.verse } : c;
+    }),
     x => String(x.id || '').trim().toUpperCase(),
     x => x.grade === 'UNREADABLE',
   );
