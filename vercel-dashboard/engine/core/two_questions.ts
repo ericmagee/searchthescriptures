@@ -115,7 +115,7 @@ export function twoQuestionsOf(raw: unknown): { two_questions?: TwoQuestionsEntr
 }
 export function keptOpenOf(raw: unknown): { kept_open_because?: string } {
   const why = on() ? text(raw) : undefined;
-  return why ? { kept_open_because: why } : {};
+  return why && words(why).includes(' ') ? { kept_open_because: why } : {};
 }
 export function stillRestsOnOf(raw: unknown): { still_rests_on?: StillRestsOn } {
   if (!on() || !isRecord(raw)) return {};
@@ -184,13 +184,24 @@ function standsInVerses(said: string, verses: string[], rounds: Rounds, kjv: Kjv
   if (stand(said, texts.flatMap(t => [t.whole, t.laid]).filter((t): t is string => Boolean(t)).map(words))) return true;
   return texts.every(t => t.whole) ? false : null;
 }
-/** The laid [L2] rows of the parts of the rounds that name one of the verses. */
+/** The laid [L2] rows of the parts of the rounds whose [L1] or heading names one of the verses (never [L3]/[L4]). */
 function laidGrammar(verses: string[], rounds: Rounds): string[] {
   const keys = new Set(verses.map(id));
   return Object.values(rounds).flatMap(t =>
-    String(t || '').split(/\n(?=\s*(?:#{1,6}\s|\*{2}[^*\n]+\*{2}))/)
-      .filter(part => refsOf(part).some(r => keys.has(id(r))))
-      .flatMap(part => [...part.matchAll(/(?:\[L2\]|\bL2(?=[\s:]))([\s\S]*?)(?=\[L[134]\]|\bL[134](?=[\s:])|\n\s*#|$)/g)].map(m => words(m[1]))),
+    String(t || '')
+      .split(/\n(?=\s*(?:#{1,6}\s|\*{2}[^*\n]+\*{2}|(?:ANSWER|LINK|PRESSED WITH)\b|\[L1\]))/)
+      .flatMap(part => {
+        const out: string[] = [];
+        const l2Re = /(?:\[L2\]|\bL2(?=[\s:]))([\s\S]*?)(?=\[L[134]\]|\bL[134](?=[\s:])|\n\s*#|$)/g;
+        for (const m of part.matchAll(l2Re)) {
+          const before = part.slice(0, m.index ?? 0);
+          const prev = before.replace(/[\s\S]*(?:\[L[34]\]|\bL[34](?=[\s:]))[^\n]*\n?/, '');
+          const afterL2 = prev.replace(/[\s\S]*(?:\[L2\]|\bL2(?=[\s:]))[^\n]*\n/, '');
+          const scope = refsOf(afterL2).length > 0 ? afterL2 : prev;
+          if (refsOf(`${scope}\n${m[1]}`).some(r => keys.has(id(r)))) out.push(words(m[1]));
+        }
+        return out;
+      }),
   ).filter(Boolean);
 }
 
@@ -206,7 +217,10 @@ function shown(e: Required<TwoQuestionsEntry>, link: string[], verses: string[],
   const r = e.rests_on;
   if (NONE_ADDED(e)) {
     if (typeof r === 'string' || !r.link || !r.verse) return false;
-    const inVerse = standsInVerses(r.verse, verses, rounds, kjv) !== false || stand(r.verse, laidGrammar(verses, rounds));
+    const isL2 = /\[L2\]|\bL2(?=[\s:])/.test(r.verse);
+    const inVerse = isL2
+      ? (stand(r.verse, laidGrammar(verses, rounds)) || standsInVerses(r.verse, verses, rounds, kjv) === true)
+      : (standsInVerses(r.verse, verses, rounds, kjv) !== false || stand(r.verse, laidGrammar(verses, rounds)));
     return (link.length === 0 || stand(r.link, link)) && inVerse;
   }
   if (r === 'NOT CARRIED') return true;
@@ -215,7 +229,11 @@ function shown(e: Required<TwoQuestionsEntry>, link: string[], verses: string[],
     const named = refsOf(r.stated).filter(v => laid.has(id(v)));
     // The words are what stands after the verse and its mark; quotation marks inside the row do not hide them.
     const said = /["\u201C]/.test(r.stated) ? r.stated : '';
-    if (named.length > 0 && said && (standsInVerses(said, named, rounds, kjv) !== false || stand(said, laidGrammar(named, rounds)))) return true;
+    const isL2 = /\[L2\]|\bL2(?=[\s:])/.test(r.stated);
+    const ok = isL2
+      ? (stand(said, laidGrammar(named, rounds)) || standsInVerses(said, named, rounds, kjv) === true)
+      : (standsInVerses(said, named, rounds, kjv) !== false || stand(said, laidGrammar(named, rounds)));
+    if (named.length > 0 && said && ok) return true;
   }
   return lowerLayers(r) >= 2;
 }
@@ -239,12 +257,16 @@ const pressedLinkOf = (c: Pick<Ruled, 'id' | 'def_link' | 'chal_link' | 'target_
   return id(at.target_side === 'CHALLENGER' ? at.chal_link || at.def_link : at.def_link || at.chal_link);
 };
 
+const refKeysOf = (v: string | null | undefined): string[] => {
+  const r = refsOf(String(v ?? '')).map(id);
+  return r.length > 0 ? r : [id(v)].filter(Boolean);
+};
 /** The answer checks of the pressed side at a collision's verses: a new ruling there may change them, so a return takes them too. */
 export const checksAt = (c: Pick<Ruled, 'id' | 'verse' | 'def_link' | 'chal_link' | 'target_side'>, checklist: CanonicalChecklist | null | undefined): string[] => {
   const at = checklist?.collisions?.find(x => id(x.id) === id(c.id)) ?? { ...c, verses: [c.verse] };
   const side = at.target_side || (at.def_link ? 'DEFENDER' : 'CHALLENGER');
-  const verses = new Set((at.verses?.length ? at.verses : [at.verse]).map(id));
-  return (checklist?.pressed_verses || []).filter(p => p.side === side && verses.has(id(p.verse))).map(p => id(p.id));
+  const verses = new Set((at.verses?.length ? at.verses : [at.verse]).flatMap(refKeysOf));
+  return (checklist?.pressed_verses || []).filter(p => p.side === side && refKeysOf(p.verse).some(r => verses.has(r))).map(p => id(p.id));
 };
 /** What the answers of one collision still lack: Text 4 (a), or (b) and (c). */
 export function twoQuestionsFaults(c: Ruled, checklist: CanonicalChecklist | null | undefined, rounds: Rounds, kjv?: Kjv): string[] {

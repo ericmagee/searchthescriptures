@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { startSheetParts, takeSheetPartReply, joinSheetParts } from '../core/sheet_parts.ts';
-import { MEETS_BESIDE_OPEN_RULE, QUESTIONS_CLOSING, RESTS_ON_FORMS, STILL_RESTS_ON_RULE, TWO_QUESTIONS_RULE, askTwoQuestions, enforcerItemsWithoutQuestions, isTwoQuestionsDefect, twoQuestionsFaults, twoQuestionsMissingLines, twoQuestionsOf, stillRestsOnFault, stillRestsOnOf, takeEnforcerQuestions } from '../core/two_questions.ts';
+import { MEETS_BESIDE_OPEN_RULE, QUESTIONS_CLOSING, RESTS_ON_FORMS, STILL_RESTS_ON_RULE, TWO_QUESTIONS_RULE, askTwoQuestions, checksAt, enforcerItemsWithoutQuestions, isTwoQuestionsDefect, keptOpenOf, twoQuestionsFaults, twoQuestionsMissingLines, twoQuestionsOf, stillRestsOnFault, stillRestsOnOf, takeEnforcerQuestions } from '../core/two_questions.ts';
 import { WITHDRAWN_ANSWER_MARKS } from '../core/withdrawn_answer.ts';
 import { applyReconsiderationAndOversight, deriveSeatOutcome, renderLedgerMarkdown, stampUnresolvedWeighFirstLacks, validateJudgeLedger } from '../core/verdict_ledger.ts';
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
@@ -455,4 +455,94 @@ test('TQ-12: the return names each lack, and its closing line stands once', () =
   const page = buildVerdictLedgerRetryUserPrompt(defects, true, { onlyItemsAtFault: true });
   assert.equal(count(page, QUESTIONS_CLOSING), 1);
   assert.ok(!page.includes('(LINK D2)'), 'the name of the link is for the engine');
+}));
+
+test('TQ-13: hardening (laidGrammar scoping, checksAt canonical refs/ranges, keptOpenOf minimum words)', () => on(() => {
+  // 1. laidGrammar must not leak [L2] from an ANSWER block into verses cited only in [L3]/[L4] or another PRESSED WITH line.
+  const crossRounds: any = {
+    CR1: 'D1: Joseph knew Mary.',
+    DR2: [
+      'PRESSED WITH:',
+      'Matthew 1:20 "for that which is conceived in her" -- MEANS: origin -- [L2] ek (G1537, out of) | [L3] Matthew 1:18 "she was found with child"',
+      'Luke 1:35 "The Holy Ghost shall come upon thee" -- MEANS: power -- [L2] eperchomai (G1904, come upon) | [L3] Luke 1:34 "seeing I know not a man"',
+    ].join('\n'),
+    CR3: [
+      'ANSWER: Matthew 1:18',
+      '[L1] Matthew 1:18 "before they came together, she was found with child of the Holy Ghost."',
+      '[L2] synerchomai (G4905, to convene, come together)',
+      '[L3] Matthew 1:20 "fear not to take unto thee Mary thy wife"',
+      '[L4] Luke 1:35 and Matthew 1:20 stand together with Matthew 1:18.',
+    ].join('\n'),
+  };
+  const crossList: any = {
+    defender_links: [link('DEFENDER', 'D1', 1, 'Joseph knew Mary.')],
+    challenger_links: [],
+    pressed_verses: [
+      { id: 'V1', side: 'DEFENDER', verse: 'Matthew 1:20' },
+      { id: 'V2', side: 'DEFENDER', verse: 'Luke 1:35' },
+      { id: 'V3', side: 'DEFENDER', verse: 'Luke 1:34' },
+    ],
+    collisions: [
+      { id: 'P4', target_side: 'DEFENDER', def_link: 'D1', chal_link: null, premise: 1, verse: 'Matthew 1:20', verses: ['Matthew 1:20'] },
+      { id: 'P6', target_side: 'DEFENDER', def_link: 'D1', chal_link: null, premise: 1, verse: 'Luke 1:35', verses: ['Luke 1:35'] },
+    ],
+  };
+  const crossKjv = new Map([
+    ...KJV.entries(),
+    ['Matthew 1:20', 'But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.'],
+    ['Luke 1:35', 'And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.'],
+  ]);
+  const leakP4 = twoQuestionsFaults({
+    ...crossList.collisions[0],
+    grade: 'STANDS',
+    ...twoQuestionsOf([{ meaning: 'm', speaks_of_it: 'YES', added: 'a limit', rests_on: { stated: 'Matthew 1:20 [L2] "synerchomai G4905"' }, both_true: 'YES' }]),
+  } as any, crossList, crossRounds, crossKjv);
+  assert.equal(which(leakP4), 'b', 'Matthew 1:20 must not borrow G4905 from Matthew 1:18 ANSWER block');
+
+  const leakP4NoKjv = twoQuestionsFaults({
+    ...crossList.collisions[0],
+    grade: 'STANDS',
+    ...twoQuestionsOf([{ meaning: 'm', speaks_of_it: 'YES', added: 'a limit', rests_on: { stated: 'Matthew 1:20 [L2] "synerchomai G4905"' }, both_true: 'YES' }]),
+  } as any, crossList, crossRounds, KJV);
+  assert.equal(which(leakP4NoKjv), 'b', 'explicit [L2] claim must not bypass laidGrammar when KJV map lacks the verse');
+
+  const leakP6 = twoQuestionsFaults({
+    ...crossList.collisions[1],
+    grade: 'STANDS',
+    ...twoQuestionsOf([{ meaning: 'm', speaks_of_it: 'YES', added: 'a limit', rests_on: { stated: 'Luke 1:35 [L2] "synerchomai G4905"' }, both_true: 'YES' }]),
+  } as any, crossList, crossRounds, crossKjv);
+  assert.equal(which(leakP6), 'b', 'Luke 1:35 must not borrow G4905 from Matthew 1:18 [L4] mention');
+
+  const validP4 = twoQuestionsFaults({
+    ...crossList.collisions[0],
+    grade: 'STANDS',
+    ...twoQuestionsOf([{ meaning: 'm', speaks_of_it: 'YES', added: 'a limit', rests_on: { stated: 'Matthew 1:20 [L2] "G1537, out of"' }, both_true: 'YES' }]),
+  } as any, crossList, crossRounds, crossKjv);
+  assert.equal(which(validP4), '', 'Matthew 1:20 must accept its own PRESSED WITH [L2]');
+
+  const validP6 = twoQuestionsFaults({
+    ...crossList.collisions[1],
+    grade: 'STANDS',
+    ...twoQuestionsOf([{ meaning: 'm', speaks_of_it: 'YES', added: 'a limit', rests_on: { stated: 'Luke 1:35 [L2] "G1904, come upon"' }, both_true: 'YES' }]),
+  } as any, crossList, crossRounds, crossKjv);
+  assert.equal(which(validP6), '', 'Luke 1:35 must accept its own PRESSED WITH [L2] after prior line [L3]');
+
+  // 2. checksAt resolves abbreviated refs and verse ranges canonically.
+  const abbrList: any = {
+    defender_links: crossList.defender_links,
+    challenger_links: [],
+    pressed_verses: crossList.pressed_verses,
+    collisions: [
+      { id: 'P4', target_side: 'DEFENDER', def_link: 'D1', chal_link: null, premise: 1, verse: 'Matt 1:20', verses: ['Matt 1:20'] },
+      { id: 'P6', target_side: 'DEFENDER', def_link: 'D1', chal_link: null, premise: 1, verse: 'Luke 1:34-35', verses: ['Luke 1:34-35'] },
+    ],
+  };
+  assert.deepEqual(checksAt(abbrList.collisions[0], abbrList), ['V1'], 'abbreviated Matt 1:20 matches Matthew 1:20');
+  assert.deepEqual(checksAt(abbrList.collisions[1], abbrList), ['V2', 'V3'], 'range Luke 1:34-35 matches both Luke 1:34 and Luke 1:35');
+
+  // 3. keptOpenOf rejects punctuation and 1-word stubs while accepting >=2 real words.
+  for (const stub of ['?', '!', 'x', 'ok', 'yes', 'open', 'kept', '  ...  ']) {
+    assert.deepEqual(keptOpenOf(stub), {}, `stub rejected: ${JSON.stringify(stub)}`);
+  }
+  assert.deepEqual(keptOpenOf('Two meanings stand.'), { kept_open_because: 'Two meanings stand.' });
 }));
