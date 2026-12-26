@@ -6,12 +6,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { evaluateOption1ChainSurvival } from '../core/contracts.ts';
 import { openGradeLacks, openLinkCauseLines, partsMissingLines } from '../core/open_grade_parts.ts';
-import { GRADES_LEFT_OPEN, judgesNewSignedWordsEnabled, noFailedLink } from '../core/signed_words.ts';
+import { LINK_WORDS_RULE } from '../core/link_words.ts';
+import { RECON_SHOWN_WORDS, reconShownFaults, reconShownForms } from '../core/recon_shown.ts';
+import { startSheetParts } from '../core/sheet_parts.ts';
+import { COMMITMENT_13, GRADES_LEFT_OPEN, judgesNewSignedWordsEnabled, noFailedLink, reconStepWords } from '../core/signed_words.ts';
 import { deriveSeatOutcome, renderLedgerMarkdown, stampUnresolvedWeighFirstLacks, validateJudgeLedger } from '../core/verdict_ledger.ts';
 import { stagePreChecks } from '../orchestrator/stages_intake.ts';
 import { runWaveBjStep2RetryInFreshStep } from '../orchestrator/stages_panel.ts';
 import {
-  buildCentralEnforcerMessages, buildFinalOversightMessages, buildPanelPosturePrompt, buildReconsiderationUserPrompt,
+  buildCentralEnforcerMessages, buildFinalOversightMessages, buildPanelPosturePrompt, buildPhase2OversightFindingPrompt, buildReconsiderationUserPrompt, buildSheetPartUserPrompt, buildUnfinishedSheetUserPrompt,
   buildVerdictLedgerJudgeMessages, buildVerdictLedgerRetryUserPrompt, JUDGE_ENFORCER_JAGR, POSTURE_PART2, PANEL_POSTURE_PROMPT,
 } from '../prompts/panel_prompts.ts';
 
@@ -82,17 +85,19 @@ test('NS-2: no page of a judge, of the Central Enforcer or of Final Oversight sa
       assert.ok(!/[^.!?"'] A verse that the meaning you ruled/.test(now), `${name}: the sentence before ends with a stop`);
     }
   }
-  const quotes = 'field length MAX is 160 char. On a collision, `reason` names the pressed verse and the answering verse by book, chapter and verse. On an `UNDERDETERMINED` collision `reason` quotes the words of the pressed verse that support each meaning and names the missing layer; the quotes stand whole.';
+  const quotes = 'field length MAX is 160 char. On a collision, `reason` names the pressed verse and the answering verse by book, chapter and verse. On an `UNDERDETERMINED` collision `reason` quotes the words of the pressed verse that support each meaning and names the missing layer. The quotes stand whole; the rest of `reason` has its 160 characters.';
+  const length = 'On these items, outside any quotes required below, `reason` field length MAX is 160 char.';
   const ruled = Object.entries(pages).filter(([, page]) => off(page).includes(' REASON RULE: every `UNDERDETERMINED` collision'));
   assert.ok(ruled.length > 0);
-  for (const [name, page] of ruled) assert.deepEqual([count(on(page), quotes), count(off(page), 'the quotes stand whole')], [1, 0], name);
+  for (const [name, page] of ruled) assert.deepEqual([count(on(page), quotes), count(on(page), length), count(on(page), 'On these items `reason` field length'), count(off(page), length)], [1, 1, 0, 0], name);
   assert.equal(count(on(pages.oversight), 'that rests on silence alone, or whose layers do not show'), 1);
 });
 
 test('NS-2b: an enforcer, who signs its own agreement, is shown every commitment that its rule names, as the judges signed it', () => {
   const signed = on(() => buildPanelPosturePrompt(true, true, true, true));
   const commitment = (n: number) => signed.slice(signed.indexOf(`### Commitment ${n}. `), signed.indexOf(`### Commitment ${n + 1}. `)).trim();
-  const shown = `COMMITMENTS 2, 3 AND 7 OF THE JUDGES' AGREEMENT, as the judges signed them:\n${[2, 3, 7].map(commitment).join('\n')}\n`;
+  const shown = `COMMITMENTS 2, 3 AND 7 OF THE JUDGES' AGREEMENT, as the judges signed them:\n${[2, 3, 7].map(commitment).join('\n')}\nFROM COMMITMENT 13, the proof of an adverse grade, as the judges signed it:\n${COMMITMENT_13[1]}\n`;
+  assert.ok(commitment(13).includes(COMMITMENT_13[1]));
   for (const page of [pages.enforcer, pages.oversight]) {
     const now = on(page);
     assert.equal(count(now, shown), 1);
@@ -134,6 +139,10 @@ function sheet(def: Mark[], chal: Mark[]) {
     });
   return { ledger, cl };
 }
+/** With the statements on, a return names the statement beside the layers. */
+const statementsOn = (): boolean => /^(?:1|true|yes|on)$/i.test(process.env.DECISION_STATEMENTS_ENABLED || '');
+const TOO = ' and its `statement` (or `reason` where required)';
+const leftOpen = statementsOn() ? GRADES_LEFT_OPEN.replace('with its `layers`', at => at + TOO) : GRADES_LEFT_OPEN;
 const S: Mark = 'STANDS', X: Mark = 'CONCEDED', O: Mark = 'OPEN';
 const derive = (def: Mark[], chal: Mark[]) => {
   const { ledger, cl } = sheet(def, chal);
@@ -201,13 +210,13 @@ for (const [side, id, p, d] of [['DEFENDER', 'P1', 'V1', 'D2'], ['CHALLENGER', '
     assert.equal(more.length, 0);
     const page = on(() => buildVerdictLedgerRetryUserPrompt([defect], true, { onlyItemsAtFault: true }));
     assert.ok(page.includes(`COLLISION ${id}: you left it UNDERDETERMINED. Rule first which shown meaning the verse's own layers support: its words, the lexicon line quoted whole, its cross-references. If they support one, grade the link by that meaning. If they support both alike, quote the words of the pressed verse that support each and name the missing layer. The same words may stand for both meanings. Write the quotes and the missing layer in \`reason\`. The quotes stand whole; the rest of \`reason\` has its 160 characters.`));
-    assert.ok(page.includes(`${GRADES_LEFT_OPEN}\n1. COLLISION`) && !/MECHANICAL|Fix ONLY|Do not repeat them/.test(page), 'its own opening, and no fault of form');
+    assert.ok(page.includes(`${leftOpen}\n1. COLLISION`) && !/MECHANICAL|Fix ONLY|Do not repeat them/.test(page), 'its own opening, and no fault of form');
     const kinds = 'Where there is no item of a kind, that array is empty.';
     assert.ok(page.includes('holds only these items, and each link whose grade your ruling changes, each in the form required before') && page.includes(kinds), 'the close of the page leaves room for the changed link');
     const formOnly = on(() => buildVerdictLedgerRetryUserPrompt([{ item_id: 'D1', code: 'MISSING_FOUR_PARTS', reason: 'no layers' }], true, { onlyItemsAtFault: true }));
     assert.ok(formOnly.includes('holds only these items, each in the form required before') && formOnly.includes('Where the list has no item of a kind') && !formOnly.includes('your ruling changes'));
     const both = on(() => buildVerdictLedgerRetryUserPrompt([{ item_id: 'D1', code: 'MISSING_FOUR_PARTS', reason: 'no layers' }, defect], true, { onlyItemsAtFault: true }));
-    assert.ok(/MECHANICAL VALIDATION FAILED on [^\n]*\n1\. D1: no layers\n\nAnswer the open grade\(s\) and fix the mechanical\/citation\/schema defect\(s\) listed above\. Return/.test(both) && !both.includes('Fix ONLY') && both.includes(`${GRADES_LEFT_OPEN}\n1. COLLISION`));
+    assert.ok(/MECHANICAL VALIDATION FAILED on [^\n]*\n1\. D1: no layers\n\nAnswer the open grade\(s\) and fix the mechanical\/citation\/schema defect\(s\) listed above\. Return/.test(both) && !both.includes('Fix ONLY') && both.includes(`${leftOpen}\n1. COLLISION`));
     const sheetNow = ledger('Both stand.');
     stampUnresolvedWeighFirstLacks(sheetNow, [defect]);
     assert.deepEqual(partsMissingLines(sheetNow.collisions).map(x => x.replace(/^.*?PARTS/, 'PARTS')), ['PARTS MISSING: the words of the pressed verse; the missing layer']);
@@ -301,3 +310,86 @@ for (const [side, d] of [['DEFENDER', 'D'], ['CHALLENGER', 'C']] as const)
       assert.deepEqual(lines, [`- ${side === 'DEFENDER' ? 'Defender' : 'Challenger'} links open for want of a grade: ${d}2. Links that the judge left open: none.`]);
     }
   });
+
+// --- The five places of the second review (Walls 19727, 19728 C) ---
+const FEW: any = { ...CHECKLIST, collisions: CHECKLIST.collisions };
+const partPages = (first: boolean): string[] => {
+  const s = startSheetParts(FEW, first)!;
+  return s.parts.map((_, index) => buildSheetPartUserPrompt({ ...s, index }, FEW));
+};
+const COME_FIRST = 'The links come first in this sheet: change the link in `changed` at the part of the collisions.';
+
+test('NS-10: the rule on a verse taken away fits every page: no array is named, and a sheet asked with its links first says where the link is changed', () => {
+  for (const [name, page] of Object.entries(pages)) assert.equal(count(on(page), 'before you write `links[]`'), 0, name);
+  for (const page of [pages.judge, pages.enforcer, pages.oversight]) assert.ok(count(on(page), "rule the collisions before you grade the links, so that the link's grade there carries it.") >= 1);
+  const kinds = startSheetParts(FEW, false)!.parts.map(p => p.kind);
+  assert.deepEqual([...new Set(kinds)], ['links', 'collisions']);
+  on(() => partPages(false)).forEach((p, i) => assert.deepEqual(
+    [count(p, COME_FIRST), count(p, 'A link that loses a verse under (a) by a ruling of this part is changed here.')], kinds[i] === 'links' ? [1, 0] : [0, 1], `part ${i + 1}`));
+  assert.ok(on(() => partPages(true)).every(p => !p.includes(COME_FIRST)), 'collisions first: nothing to say');
+  assert.ok(off(() => partPages(false)).every(p => !p.includes(COME_FIRST)));
+});
+
+test('NS-11: the returns name the statement beside the layers, and an unfinished sheet asks for the words of the link', () => {
+  const said = process.env.DECISION_STATEMENTS_ENABLED;
+  try {
+    for (const statements of ['true', 'false']) {
+      process.env.DECISION_STATEMENTS_ENABLED = statements;
+      const items = (kind: string) => [{ id: kind === 'collision' ? 'P1' : 'D1', kind, side: 'DEFENDER', verse: 'Matthew 1:18' }] as any;
+      const unfinished = (kind: string) => buildUnfinishedSheetUserPrompt(items(kind), true);
+      const retry = () => buildVerdictLedgerRetryUserPrompt([{ item_id: 'D1', code: 'MISSING_FOUR_PARTS', reason: 'no layers' }] as any, true, { onlyItemsAtFault: true });
+      const open = () => buildVerdictLedgerRetryUserPrompt([{ item_id: 'P1', code: 'OPEN_WITHOUT_ITS_PARTS', reason: 'x' }] as any, true, { onlyItemsAtFault: true });
+      const n = statements === 'true' ? 1 : 0;
+      assert.deepEqual([on(() => unfinished('link')), on(retry), on(open)].map(p => count(p, `with its \`layers\`${TOO}`)), [n, n, 2 * n]);
+      assert.deepEqual([unfinished('link'), retry()].map(p => count(off(() => p), TOO)), [0, 0].map(() => (judgesNewSignedWordsEnabled() ? n : 0)));
+      assert.deepEqual([on(() => unfinished('collision')), on(() => unfinished('link')), off(() => unfinished('collision'))].map(p => count(p, LINK_WORDS_RULE)), [1, 0, 0]);
+    }
+  } finally {
+    if (said === undefined) delete process.env.DECISION_STATEMENTS_ENABLED; else process.env.DECISION_STATEMENTS_ENABLED = said;
+  }
+});
+
+for (const [side, p, q, id] of [['DEFENDER', 'CR', 'DR', 'D2'], ['CHALLENGER', 'DR', 'CR', 'C2']] as const) test(`NS-12 ${side}: at Reconsideration a layer counts only where its verse still stands`, () => {
+  const rounds: Record<string, string> = {
+    [`${p}3`]: '## LINK 2\n\n[L1] Matthew 1:18 "before they came together"\n[L3] Luke 2:5 "his espoused wife"\n[L3] Acts 2:30 "of the fruit of his loins"\n[L4] The first row tells the time, and the second names the wife.',
+    [`${q}3`]: 'MEANS: the coming together is the taking into one house.',
+  };
+  const print = (judge_grade: string, enforcer_grade: string): any => ({
+    item_id: id, kind: 'link', judge_grade, enforcer_grade, sides: [side], means: [], lift: judge_grade === 'UNFOOTED_L4' && enforcer_grade === 'STANDS',
+    blocks: [{ side, round: `${p}3`, text: rounds[`${p}3`] }],
+  });
+  const row = (layer: string, words: string, link: string) => ({ layer, words: `[${p}3] "${words}"`, link: `"${link}"` });
+  const shown = [row('[L1]', 'Matthew 1:18 "before they came together"', 'The first row tells the time'), row('[L3]', 'Luke 2:5 "his espoused wife"', 'the second names the wife'), { layer: 'OWN WORDS', words: `[${p}3] "The first row tells the time"` }];
+  const gone = (verse: string, words = `[${q}3] "the coming together is the taking into one house"`) => ({ layer: 'TAKEN AWAY', words, verse });
+  const lift = print('UNFOOTED_L4', 'STANDS');
+  const faults = (at: typeof on, extra: any[], pr = lift, grade = 'STANDS') => at(() => reconShownFaults(pr, grade, [...shown, ...extra], rounds));
+  const FEWER = 'STANDS is given, and fewer than two of the lower layers are quoted, each with its link to the step';
+  assert.deepEqual(faults(on, []), []);
+  assert.deepEqual(faults(on, [gone('Matthew 1:18, [L1]')]), [FEWER], 'with its [L1] the block loses its [L3]');
+  assert.deepEqual(faults(on, [gone('Luke 2:5, [L3]')]), [FEWER]);
+  assert.deepEqual(faults(on, [gone('Acts 2:30, [L3]')]), [], 'another [L3] verse still carries the layer');
+  assert.deepEqual(faults(off, [gone('Matthew 1:18, [L1]')]), [], 'off: as today');
+  // The grade that rests on the loss.
+  const press = print('STANDS', 'UNFOOTED_L4');
+  assert.deepEqual(faults(on, [gone('Matthew 1:18, [L1]')], press, 'UNFOOTED_L4'), []);
+  for (const b of [undefined, '', 'null', 'none', 'n/a', '-', '\u2014']) {
+    assert.deepEqual(faults(on, [gone(b as any)], press, 'UNFOOTED_L4'), ['the verse taken away and its layer are not named'], String(b));
+    assert.deepEqual(faults(on, [{ ...gone('Matthew 1:18, [L1]'), words: b }], press, 'UNFOOTED_L4'), ['the words that take the verse away are not quoted from the rounds'], String(b));
+  }
+  // The page.
+  const form = '{"layer":"TAKEN AWAY"';
+  assert.deepEqual([on, off].map(at => count(at(() => reconShownForms([press])), form)), [1, 0]);
+  assert.equal(count(on(() => reconShownForms([print('CONCEDED', 'STANDS')])), form), 0, 'asked for only where the footing is in question');
+  const still = 'Where two or more still stand, each with its link, ground (a) does not stand.';
+  assert.deepEqual([on, off].map(at => at(() => [count(reconStepWords(RECON_SHOWN_WORDS), still), count(reconStepWords(RECON_SHOWN_WORDS), 'Where two or more are shown')])), [[1, 0], [0, 1]]);
+});
+
+test('NS-13: where the words of the link are owed, on the pages that do not ask for every collision whole', () => {
+  const diff = (kind: string): any => ({ item_id: 'P1', kind, judge_grade: 'STANDS', enforcer_grade: 'DEFENDER_LINK_BROKEN', ref: { reason: 'r', layers: LAYERS } });
+  const owed = `${LINK_WORDS_RULE} (required on ACCEPT at a collision; on HOLD your sheet's words stand)`;
+  assert.equal(count(on(() => buildReconsiderationUserPrompt([diff('collision')], false)), owed), 1);
+  assert.equal(count(on(() => buildReconsiderationUserPrompt([{ ...diff('link'), item_id: 'D2', enforcer_grade: 'UNFOOTED_L4' }], false)), LINK_WORDS_RULE), 0);
+  const finding: any = { item_id: 'P1', kind: 'collision', seat: 'sol', action: 'VETO', reason: 'r', layers: LAYERS, judge_grade: 'STANDS' };
+  assert.equal(count(on(() => buildPhase2OversightFindingPrompt([finding])), `${LINK_WORDS_RULE} (required on a corrected collision)`), 1);
+  assert.equal(count(off(() => buildPhase2OversightFindingPrompt([finding])), LINK_WORDS_RULE), 0);
+});

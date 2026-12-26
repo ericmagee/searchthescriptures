@@ -72,8 +72,10 @@ const TAKEN_AWAY =
   ' A verse that the meaning you ruled at a pressed verse takes away does not count for it, and a block that loses its [L1] verse loses its [L2] and its [L3] with it. Count every lower layer the link still has in the record, not only those at this verse; several [L3] verses are one lower layer. Quote the words that take the verse away, and name the verse and its layer, in `reason`; your own `layers` for that grade show the ruling that takes it away, not the rows the link lost';
 const COLLISIONS: Swap = [
   'Grade "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" ONLY when the pressed 1611 KJV witnesses read together actually contradict or exclude the link -- never merely because a verse does not state the link or leaves an inferred act unstated (when both readings remain open on the quoted text, grade "UNDERDETERMINED").',
-  'COLLISIONS are graded by Commitment 7. The pressed link "STANDS" when it agrees with the meaning that each pressed verse\'s own layers support; name that meaning. It is broken ("DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN") when it cannot agree with one of those meanings (settled by the two questions of Commitment 7) and each step of the answer laid there is met. That a verse does not state the link, or leaves an inferred act unstated, is no ground for a break, and no ground for "UNDERDETERMINED". Where the ruled meaning takes away a verse the link stood on, (a) is applied: rule the collisions before you write `links[]`, so that the link\'s grade there carries it.',
+  'COLLISIONS are graded by Commitment 7. The pressed link "STANDS" when it agrees with the meaning that each pressed verse\'s own layers support; name that meaning. It is broken ("DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN") when it cannot agree with one of those meanings (settled by the two questions of Commitment 7) and each step of the answer laid there is met. That a verse does not state the link, or leaves an inferred act unstated, is no ground for a break, and no ground for "UNDERDETERMINED". Where the ruled meaning takes away a verse the link stood on, (a) is applied: rule the collisions before you grade the links, so that the link\'s grade there carries it.',
 ];
+/** On a page asked in parts with the links first (W1, Wall 19728 C, P2-1). */
+const LINKS_COME_FIRST = 'The links come first in this sheet: change the link in `changed` at the part of the collisions.';
 const CHANGED_HERE = ' A link that loses a verse under (a) by a ruling of this part is changed here.';
 const OVERSIGHT: Swap = [
   'that relies on mere non-statement rather than proved textual exclusion.',
@@ -87,10 +89,16 @@ const RECON_STEP: Swap = [
   'A step left unmet makes the collision UNDERDETERMINED at most.',
   'A break that leaves a laid step unmet is not finished: weigh that step, and then grade the collision.',
 ];
+/** The same page counts a layer only where its verse still stands (W1, Wall 19728 C, P2-2). */
+const RECON_STILL_STAND: Swap = [
+  'Where two or more are shown, each with its link, ground (a) does not stand.',
+  'Where two or more still stand, each with its link, ground (a) does not stand. A layer on a verse that is taken away under Commitment 7 does not stand, and a block that loses its [L1] loses its [L2] and [L3] with it. Where the grade rests on that, quote the words that take the verse away, and name the verse and its layer.',
+];
 
 /** At the end of the REASON RULE on the page of the judges (W4, Wall 19354 A 3 b). */
 const OPEN_REASON =
-  ' On an `UNDERDETERMINED` collision `reason` quotes the words of the pressed verse that support each meaning and names the missing layer; the quotes stand whole.';
+  ' On an `UNDERDETERMINED` collision `reason` quotes the words of the pressed verse that support each meaning and names the missing layer. The quotes stand whole; the rest of `reason` has its 160 characters.';
+const REASON_LENGTH: Swap = ['On these items `reason` field length MAX is 160 char.', 'On these items, outside any quotes required below, `reason` field length MAX is 160 char.'];
 
 /** The opening over the grades left open, on the page of the one return (W1, Wall 19351 A 4). */
 export const GRADES_LEFT_OPEN =
@@ -122,9 +130,10 @@ export const silenceLeavesNothingOpen = (line: string, tick: '"' | '`'): string 
   ]);
 export const oversightMeaningWords = (line: string): string => when(line, OVERSIGHT);
 export const engineComputesWords = (line: string): string => when(line, ENGINE_COMPUTES);
-export const reconStepWords = (page: string): string => when(page, RECON_STEP);
+export const reconStepWords = (page: string): string => when(page, RECON_STEP, RECON_STILL_STAND);
 export const changedHereWords = (line: string): string => (judgesNewSignedWordsEnabled() ? line + CHANGED_HERE : line);
-export const openReasonWords = (rule: string): string => (judgesNewSignedWordsEnabled() ? rule + OPEN_REASON : rule);
+export const openReasonWords = (rule: string): string => (judgesNewSignedWordsEnabled() ? put(rule, REASON_LENGTH) + OPEN_REASON : rule);
+export const linksComeFirst = (): string[] => (judgesNewSignedWordsEnabled() ? [LINKS_COME_FIRST] : []);
 export const alarmWords = (line: string): string => (judgesNewSignedWordsEnabled() ? line + ALARM_NO_GROUND : line);
 
 /**

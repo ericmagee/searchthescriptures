@@ -7,6 +7,7 @@ import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
 import { extractMeansHeaderQuote } from './panel_artifacts.ts';
 import type { CanonicalChecklist, LedgerSide } from './verdict_ledger.ts';
 import { TAKES_BACK_VERB } from './entry_reply.ts';
+import { judgesNewSignedWordsEnabled } from './signed_words.ts';
 import { belongsTo, isRuleLine, wordsWithdrawn } from './withdrawn_answer.ts';
 
 type Rounds = Record<string, string | null | undefined>;
@@ -256,9 +257,13 @@ const FORMS: Record<Kind, string> = {
   link: 'for a link: "shown":[{"layer":"[L1]|[L2]|[L3]|CIRCULAR STEP|OWN WORDS","words":"[ROUND] \\"...\\"","link":"\\"...\\"|NO LINK"}]',
   collision: 'for a broken link: "shown":[{"step":"[ROUND] \\"...\\"","verse":"Book Ch:V \\"...\\""}]',
 };
+/** Under the new signed words a verse that a ruled meaning takes away has its own entry (Wall 19728 C, P2-2). */
+const TAKEN_AWAY_FORM = ', and one entry more for each verse taken away under Commitment 7: {"layer":"TAKEN AWAY","words":"[ROUND] \\"...\\"","verse":"Book Ch:V, [L1]|[L3]"}';
+const asksFooting = (p: ReconPrint): boolean => p.kind === 'link' && [p.judge_grade, p.enforcer_grade].map(upper).includes('UNFOOTED_L4');
 export function reconShownForms(prints: ReconPrint[]): string {
+  const takenAway = judgesNewSignedWordsEnabled() && prints.some(asksFooting) ? TAKEN_AWAY_FORM : '';
   const kinds = (['answer_check', 'link', 'collision'] as const).filter(k => prints.some(p => p.kind === k));
-  return `In each reply, before \`layers\`, ${kinds.map(k => FORMS[k]).join('; ')}.`;
+  return `In each reply, before \`layers\`, ${kinds.map(k => FORMS[k] + (k === 'link' ? takenAway : '')).join('; ')}.`;
 }
 
 export type ReconShown = Record<string, string>;
@@ -316,10 +321,18 @@ export function reconShownFaults(p: ReconPrint, finalGrade: string, shown: Recon
         if (!given.some(s => stands(s.words || '', own))) faults.add(`the [${layer}] of the block is not quoted`);
         else if (!given.some(s => NO_LINK.test(s.link || '') || stands(s.link || '', own))) faults.add(`the link from [${layer}] to the step is not quoted, and NO LINK is not written`);
       }
+      const gone = judgesNewSignedWordsEnabled() ? at(/TAKEN\s*AWAY/i) : [];
+      const everyRound = [...roundsOf('DEFENDER', rounds), ...roundsOf('CHALLENGER', rounds)].map(r => r.text);
+      for (const s of gone) {
+        if (!stands(s.words || '', everyRound)) faults.add('the words that take the verse away are not quoted from the rounds');
+        if (!refsOf(s.verse || '')[0] || !/\bL[13]\b/i.test(s.verse || '')) faults.add('the verse taken away and its layer are not named');
+      }
+      const goneVerses = gone.flatMap(s => refsOf(s.verse || ''));
+      const counts = (s: ReconShown): boolean => !gone.includes(s) && !gone.some(g => /\bL1\b/i.test(g.verse || '')) && !refsOf(s.words || '').some(v => goneVerses.includes(v));
       // Ground (a) falls only where two or more are shown, each with its link (Wall 19167 C).
       if (p.lift && grade === 'STANDS' && upper(p.judge_grade) === 'UNFOOTED_L4' && circular.length === 0) {
         const linked = ['L1', 'L2', 'L3'].filter(l =>
-          at(new RegExp(`\\b${l}\\b`, 'i')).some(s => stands(s.words || '', own) && !NO_LINK.test(s.link || '') && stands(s.link || '', own)));
+          at(new RegExp(`\\b${l}\\b`, 'i')).some(s => counts(s) && stands(s.words || '', own) && !NO_LINK.test(s.link || '') && stands(s.link || '', own)));
         if (linked.length < 2) faults.add('STANDS is given, and fewer than two of the lower layers are quoted, each with its link to the step');
       }
     }

@@ -26,7 +26,8 @@ export const withLinkWordsRule = (line: string): string =>
     : line;
 /** Final Oversight reads the field with the others of a break. */
 export const readsLinkWords = (line: string): string => (judgesNewSignedWordsEnabled() ? line.replace('`why_not_fit`, and the answering', '`why_not_fit`, `link_words`, and the answering') : line);
-export const linkWordsRuleLine = (start = ''): string[] => (judgesNewSignedWordsEnabled() ? [`${start}${LINK_WORDS_RULE}`] : []);
+/** `owed` says where the field is required, on a page that does not ask for every collision whole (Wall 19727, P2-5 b). */
+export const linkWordsRuleLine = (start = '', owed = ''): string[] => (judgesNewSignedWordsEnabled() ? [`${start}${LINK_WORDS_RULE}${owed && ` (${owed})`}`] : []);
 
 /** The field as a reply gives it; a blank, "null", "none", "n/a" or a dash is an absence. */
 export function linkWordsOf(raw: unknown): { link_words?: string } {

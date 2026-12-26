@@ -42,7 +42,7 @@ import { faultWordsDraft3, gradeWordsDraft3, reconWordsDraft3 } from '../core/ci
 import { answersWordsWithGround, circularGroundQuoted, circularGroundStatementRule, gradeWordsWithGround, statementWordsWithGround } from '../core/circular_ground.ts';
 import { acceptWords, collisionWords, enforcerIsNoGround, findingWords, linkGradeWords, meetsWords, otherCollisionWords, otherLinkWords, oversightVetoWords, silenceWords } from '../core/break_rule.ts';
 import { linkWordsField, linkWordsRuleLine, readsLinkWords, withLinkWordsInForms, withLinkWordsRule } from '../core/link_words.ts';
-import { alarmWords, changedHereWords, engineComputesWords, GRADES_LEFT_OPEN, liveRuleWords, openReasonWords, oversightMeaningWords, reconStepWords, signedWords, silenceLeavesNothingOpen, judgesNewSignedWordsEnabled } from '../core/signed_words.ts';
+import { alarmWords, changedHereWords, COMMITMENT_13, engineComputesWords, GRADES_LEFT_OPEN, linksComeFirst, liveRuleWords, openReasonWords, oversightMeaningWords, reconStepWords, signedWords, silenceLeavesNothingOpen, judgesNewSignedWordsEnabled } from '../core/signed_words.ts';
 import { BARRED_L4_PHRASES_TEXT } from '../core/panel_cure_audit.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 import {
@@ -1497,17 +1497,20 @@ export function buildVerdictLedgerRetryUserPrompt(
     '',
     JUDGE_FOUR_LAYER_CORE,
     '',
-    ...(open.length > 0 ? [GRADES_LEFT_OPEN, listOf(open), ''] : []),
+    ...(open.length > 0 ? [GRADES_LEFT_OPEN.replace('with its `layers`', at => at + statementToo()), listOf(open), ''] : []),
     ...(form.length > 0 ? ['STEP 2 MECHANICAL VALIDATION FAILED on the following item(s) in your Verdict Ledger JSON:', listOf(form), ''] : []),
     `${
       opts?.onlyItemsAtFault
-        ? `${fix ? `${fix}. ` : ''}Return one strict JSON object that holds only these items,${open.length > 0 ? ' and each link whose grade your ruling changes,' : ''} each in the form required before, with its \`layers\`: \`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]${resultForm}}\`. Where ${open.length > 0 ? 'there is' : 'the list has'} no item of a kind, that array is empty.${open.length > 0 ? '' : ' Your other grades stay as given. Do not repeat them or change them.'}`
+        ? `${fix ? `${fix}. ` : ''}Return one strict JSON object that holds only these items,${open.length > 0 ? ' and each link whose grade your ruling changes,' : ''} each in the form required before, with its \`layers\`${statementToo()}: \`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]${resultForm}}\`. Where ${open.length > 0 ? 'there is' : 'the list has'} no item of a kind, that array is empty.${open.length > 0 ? '' : ' Your other grades stay as given. Do not repeat them or change them.'}`
         : `${fix ? `${fix} and re-emit` : 'Re-emit'} the complete strict JSON object (\`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]${resultForm}}\`) and nothing else.`
     } Every \`*_LINK_BROKEN\` MUST carry exact KJV \`pressed_verse\`, verbatim \`quoted_answer\` inside that side's laid answer block at that verse, \`why_not_fit\`, and \`layers\` (\`l1\`..\`l4\` with >=2 lower layers).${judgesWeighFirstOverrideEnabled() ? ' Every collision MUST carry `meanings` (and `both_agree` when both are AGREES), matching its grade, and `rows_answered` covering every printed row for any RULED AGAINST or UNFOOTED side with `words` quoted from a printed row; every `MISSES` MUST carry `rows_answered` covering every printed row of that side (and `missed_half` from the pressed verse on a half-answer MISSES).' : ''}${linkWordsRuleLine(' ').join('')} Never grade \`UNANSWERED\` when an answer block exists at that verse.`,
     ...(defects.some(d => /^V\d+$/i.test(d.item_id.trim())) ? checkConditionLines(CHECK_FIELD_ORDER) : []),
   ];
   return lines.join('\n');
 }
+
+/** A return under the new signed words names the statement beside the layers (Wall 19727, P2-4). */
+const statementToo = (): string => (judgesNewSignedWordsEnabled() && decisionStatementsEnabled() ? ' and its `statement` (or `reason` where required)' : '');
 
 /** `result_statement` at the end of a form that asks for grades again; nothing while its switch is off. */
 const resultStatementTail = (asked = true): string => (asked && decisionStatementsEnabled() ? `,${RESULT_STATEMENT_FORM}` : '');
@@ -1546,8 +1549,9 @@ export function buildUnfinishedSheetUserPrompt(
     'YOUR SHEET IS NOT FINISHED. These items of the shared checklist have no grade from you:',
     list,
     '',
-    `Grade every item in this list. Return one strict JSON object that holds only these items, each in the form required before, with its \`layers\`: \`{"links":[...],"answer_checks":[...],"collisions":[...]${resultStatementTail(resultStatement)}}\`. Where the list has no item of a kind, that array is empty.`,
+    `Grade every item in this list. Return one strict JSON object that holds only these items, each in the form required before, with its \`layers\`${statementToo()}: \`{"links":[...],"answer_checks":[...],"collisions":[...]${resultStatementTail(resultStatement)}}\`. Where the list has no item of a kind, that array is empty.`,
     ...(items.some(i => i.kind === 'answer_check') ? checkConditionLines(CHECK_FIELD_ORDER) : []),
+    ...(items.some(i => i.kind === 'collision') ? linkWordsRuleLine() : []),
     'Your other grades stay as given. Do not repeat them or change them.',
     'If an item in this list has no grade after this reply, your sheet is not counted.',
   ].join('\n');
@@ -1627,6 +1631,7 @@ export function buildSheetPartUserPrompt(state: SheetPartsState, checklist: Cano
       ? ['Your grades from the earlier parts, as you gave them:', ...given.filter(i => i.kind !== 'collision').map(gradeLine), '']
       : []),
     'Grade every item in this list, and no other. Where the rules above speak of every item of the checklist, they speak of your whole sheet, over all its parts. Where they ask for `concede_answers` or `statement_answers`, give here those whose `id` is in this list.',
+    ...(part.kind === 'links' && !state.collisions_first ? linksComeFirst() : []),
     ...(part.items.some(i => i.kind === 'answer_check') ? checkConditionLines(CHECK_FIELD_ORDER) : []),
     ...resultRule,
     part.kind === 'collisions'
@@ -2297,7 +2302,7 @@ export function buildPhase2OversightFindingPrompt(findings: OversightPendingFind
   }
   if (findings.some(f => f.kind === 'collision')) {
     body = body
-      .replace('\nWrite ONLY what is owed above', at => linkWordsRuleLine('\n').join('') + at)
+      .replace('\nWrite ONLY what is owed above', at => linkWordsRuleLine('\n', 'required on a corrected collision').join('') + at)
       .replace('"words":"<your words, whole>",', at => at + linkWordsField('a corrected collision'));
   }
   if (findings.some(f => f.kind === 'answer_check')) {
@@ -2474,9 +2479,9 @@ const signedCommitment = (n: number): string => {
   return signed.slice(from, to).trim();
 };
 
-/** An enforcer signs its own agreement, so Commitment 7, which its rule on collisions names, is printed with the two that it names (Wall 19482 A). */
+/** An enforcer signs its own agreement, so Commitment 7, which its rule on collisions names, is printed with the two that it names (Wall 19482 A), and of Commitment 13 the proof of an adverse grade (Wall 19727, P2-5 a): the rest of it is the form of a judge's own lines, which an enforcer does not write. */
 const commitmentsForEnforcers = (): string[] =>
-  judgesNewSignedWordsEnabled() ? ["COMMITMENTS 2, 3 AND 7 OF THE JUDGES' AGREEMENT, as the judges signed them:", ...[2, 3, 7].map(signedCommitment)] : [];
+  judgesNewSignedWordsEnabled() ? ["COMMITMENTS 2, 3 AND 7 OF THE JUDGES' AGREEMENT, as the judges signed them:", ...[2, 3, 7].map(signedCommitment), 'FROM COMMITMENT 13, the proof of an adverse grade, as the judges signed it:', COMMITMENT_13[1]] : [];
 
 /** The withdrawn answer at the collision (Wall 18906 A 6, plan 18990): the record and Commitment 7, and no grade named but the judge's own. */
 function formatWithdrawnAnswers(items: AskedWithdrawnAnswer[]): string {
@@ -2610,7 +2615,7 @@ export function buildReconsiderationUserPrompt(
     ...enforcerIsNoGround(),
     '- KEYSTONE CONCEDE RULE (both sides): a side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it. On a keystone the Central Enforcer grades `CONCEDED` on that ground, `HOLD` stands only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.',
     ...(conseqOn ? [`- ${VERBATIM_LINKS_RULE_LINE}`] : []),
-    ...(diffs.some(d => d.kind === 'collision') || withdrawn.length > 0 ? linkWordsRuleLine('- ') : []),
+    ...(diffs.some(d => d.kind === 'collision') || withdrawn.length > 0 ? linkWordsRuleLine('- ', diffs.some(d => d.kind === 'collision') ? `required on ACCEPT at a collision${withdrawn.length > 0 ? ' and on an item that is your own to grade' : ''}; on HOLD your sheet's words stand` : '') : []),
     '- Any layerless, malformed, contradictory, or mismatched-grade reply is automatically refused and your prior grade stands unchanged.',
     ...(diffs.some(d => d.kind === 'answer_check') || markIds.length > 0 ? checkConditionLines(checkStatementIs('reason'), ...(prints.some(p => p.kind === 'answer_check') ? [CHECK_SHOWN_TOO] : [])).map(l => `- ${l}`) : []),
     alarmNote,
