@@ -6,6 +6,7 @@ import { runWaveBjReconPhaseForOutcomes } from '../orchestrator/stages_panel.ts'
 const LAYERS = { l1: 'Romans 1:3 "made of the seed of David"', l2: 'sperma, G4690, "seed"', l3: 'Galatians 4:4 "made of a woman"', l4: 'The step stands on the rows.', links: { l1: 'It says so.', l2: 'It says so.', l3: 'It says so.' } };
 const LOWER = [{ layer: '[L1]', words: 'made of the seed of David', link: 'NO LINK', step: 'The seed is his.', verse: 'Romans 1:3 "made of the seed of David"' }];
 const FIRST = 'It has no footing.';
+const NOTHING = [undefined, null, '', '  ', 'null', 'None', 'n/a', '-', '\u2014'];
 
 async function on(value: string, f: () => Promise<void>): Promise<void> {
   const keys = ['RECON_ANSWERS_SHOWN_ENABLED', 'DECISION_STATEMENTS_ENABLED'];
@@ -40,9 +41,9 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const)
         },
       });
       const first = { item_id: id, action: 'ACCEPT', new_grade: its, layers: { l4: 'The first step.' }, reason: FIRST, statement: FIRST, shown: [] };
-      const ask = async (second: object): Promise<any> => {
+      const ask = async (second: object, begins: object = {}): Promise<any> => {
         let n = 0;
-        const t: any = { llm: { async call() { return { text: JSON.stringify({ replies: [n++ ? { item_id: id, ...second } : first] }), usage: {}, elapsed_ms: 1, finish_reason: 'stop' }; } } };
+        const t: any = { llm: { async call() { return { text: JSON.stringify({ replies: [n++ ? { item_id: id, ...second } : { ...first, ...begins }] }), usage: {}, elapsed_ms: 1, finish_reason: 'stop' }; } } };
         const reply = ((await runWaveBjReconPhaseForOutcomes(cp, [judge('sol', own), judge('spark', its)], t, Date.now() + 600_000)) as any).repliesBySeat.sol[0];
         assert.equal(n, 2, 'the first reply went back for what was missing');
         return reply;
@@ -61,12 +62,24 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const)
             assert.deepEqual([other.action, other.reason, other.layers?.l4], ['HOLD', undefined, undefined], action);
           }
           // A blank is an absence: the first reply stands where the return gives nothing else (Wall 19418 B 1).
-          for (const none of ['', '  ', 'null', '-', null]) {
+          for (const none of NOTHING) {
             const same = await ask({ new_grade: none, action: none, reason: none, shown: LOWER, layers: { ...LAYERS, l4: undefined } });
             assert.deepEqual([same.action, same.new_grade, same.reason, same.layers.l4], ['ACCEPT', its, FIRST, 'The first step.'], String(none));
           }
           const loud = await ask({ action: ' accept ', shown: LOWER, layers: { ...LAYERS, l4: undefined } });
           assert.deepEqual([loud.action, loud.reason], ['ACCEPT', FIRST]);
+          // A first reply may end on a grade of neither: a return that names no grade stays on it (Wall 19430 AG-1).
+          const third = kind === 'link' ? 'NARROWED_SPARED' : 'UNDERDETERMINED';
+          const rest = { shown: LOWER, layers: { ...LAYERS, l4: undefined } };
+          for (const none of NOTHING)
+            for (const action of [none, 'ACCEPT']) {
+              const kept = await ask({ ...rest, action, new_grade: none }, { new_grade: third });
+              assert.deepEqual([kept.action, kept.new_grade, kept.reason, kept.layers.l4], ['ACCEPT', third, FIRST, 'The first step.'], `${action} ${none}`);
+            }
+          const again = await ask({ ...rest, new_grade: third }, { new_grade: third });
+          assert.deepEqual([again.action, again.new_grade, again.reason], ['ACCEPT', third, FIRST]);
+          const its3 = await ask({ ...rest, new_grade: its }, { new_grade: third });
+          assert.deepEqual([its3.action, its3.new_grade, its3.reason], ['ACCEPT', its, undefined]);
           const said = await ask({ new_grade: own, shown: LOWER, layers: LAYERS, reason: 'It stands on the row.' });
           assert.equal(said.reason, 'It stands on the row.');
         });
