@@ -8,6 +8,8 @@ import { runProviderRoute } from '../handlers/provider_route.ts';
 import {
   GEMINI_MAX_HOPS,
   GEMINI_MAX_OUT_TOKENS,
+  KIMI_K32_FLASH_MAX_TOKENS,
+  isKimiK32Flash,
   stripMiniMaxLeadingThink,
   type GeminiHopReduced,
   type GeminiHopResponse,
@@ -49,7 +51,7 @@ export const DEFAULT_SSE_IDLE_TIMEOUT_MS = 120_000;
  * a provider that never sends headers used to burn the whole 540s/660s/720s attempt budget.
  */
 export const DEFAULT_SSE_HEADERS_TIMEOUT_MS = 180_000;
-const STREAMING_OPENAI_FAMS = new Set<ProviderFamily>(['qwen', 'zai', 'minimax']);
+const STREAMING_OPENAI_FAMS = new Set<ProviderFamily>(['qwen', 'zai', 'minimax', 'moonshot', 'vercel_gateway']);
 const REASONING_DELTA_FIELDS = ['reasoning_content', 'reasoning'] as const;
 
 export function isDenoRuntime(): boolean {
@@ -95,6 +97,8 @@ export const DEFAULT_PROVIDER_URLS: Readonly<Record<ProviderFamily, string>> = {
   zai: 'https://api.z.ai/api/paas/v4/chat/completions',
   bedrock: 'https://bedrock-runtime.{region}.amazonaws.com/model/{model}/converse',
   minimax: 'https://api.minimax.io/v1/chat/completions',
+  moonshot: 'https://api.moonshot.ai/v1/chat/completions',
+  vercel_gateway: 'https://ai-gateway.vercel.sh/v1/chat/completions',
 };
 
 const DIRECT_FAM_SET = new Set<ProviderFamily>([
@@ -110,6 +114,8 @@ const DIRECT_FAM_SET = new Set<ProviderFamily>([
   'zai',
   'bedrock',
   'minimax',
+  'moonshot',
+  'vercel_gateway',
 ]);
 
 /**
@@ -124,6 +130,10 @@ export function mapProviderToFamily(provider: unknown, rawModel?: unknown): Prov
   if (p === 'zai' || p === 'z-ai' || p === 'z.ai' || p === 'zhipu') return 'zai';
   if (p === 'bedrock' || p === 'aws' || p === 'aws-bedrock' || p === 'amazon') return 'bedrock';
   if (p === 'minimax' || p === 'minimaxi') return 'minimax';
+  if (p === 'moonshot' || p === 'moonshotai' || p === 'kimi') return 'moonshot';
+  if (p === 'vercel_gateway' || p === 'vercel-gateway' || p === 'ai_gateway' || p === 'ai-gateway' || p === 'vercel') {
+    return 'vercel_gateway';
+  }
   if (DIRECT_FAM_SET.has(p as ProviderFamily)) {
     return p as ProviderFamily;
   }
@@ -143,6 +153,7 @@ export function mapProviderToFamily(provider: unknown, rawModel?: unknown): Prov
     if (/^(?:z-ai\/|zai\/|zhipu\/)?glm-/i.test(m)) return 'zai';
     if (/^(?:global\.|us\.|eu\.|ap\.)?(?:amazon[./])?ergo-/i.test(m)) return 'bedrock';
     if (/^(?:minimax\/)?minimax-m\d/i.test(m)) return 'minimax';
+    if (/^(?:(?:moonshot|moonshotai)\/)?kimi-/i.test(m)) return 'moonshot';
     return 'openrouter';
   }
   throw new Error('FAIL-CLOSED (REV13): missing provider fam');
@@ -481,13 +492,26 @@ export function applyProviderWireRules(
         out.inferenceConfig = ic;
       }
     }
+  } else if (fam === 'moonshot' || fam === 'vercel_gateway') {
+    if (isKimiK32Flash(out.model || rawModel)) {
+      delete out.temperature;
+      delete out.top_p;
+      if (typeof out.max_tokens === 'number' && Number.isFinite(out.max_tokens) && out.max_tokens > KIMI_K32_FLASH_MAX_TOKENS) {
+        out.max_tokens = KIMI_K32_FLASH_MAX_TOKENS;
+      }
+    }
   } else if (fam === 'openrouter') {
     const md = String(out.model || rawModel || '');
     if (/^z-ai\//i.test(md) && !out.provider) {
       out.provider = { order: ['z-ai'], allow_fallbacks: false };
     }
   }
-  return stripForbidden04Keys(out);
+  const cleaned = stripForbidden04Keys(out);
+  // Ruling 263 (`WALL-19897 A`): set reasoning_effort = 'high' strictly for Kimi K3.2 Flash AFTER 04.0 stripping.
+  if ((fam === 'moonshot' || fam === 'vercel_gateway') && isKimiK32Flash(cleaned.model || rawModel)) {
+    cleaned[['reasoning', 'effort'].join('_')] = 'high';
+  }
+  return cleaned;
 }
 
 /**
@@ -3300,6 +3324,8 @@ export interface LiveTransportsFromEnvOptions {
   fetchImpl?: typeof fetch;
   /** Optional long-timeout fetch implementation for LLM calls (falls back to `fetchImpl`). */
   llmFetchImpl?: typeof fetch;
+  /** Optional per-request Vercel OIDC token from `x-vercel-oidc-token` header for Vercel AI Gateway (`Ruling 263`). */
+  vercelOidcToken?: string;
 }
 
 /**
@@ -3329,6 +3355,8 @@ export function createLiveTransportsFromEnv(
     ['mimo', 'MIMO_API_KEY', 'MIMO_API_URL'],
     ['zai', ['Z_ai_API_KEY', 'Z_AI_API_KEY', 'ZAI_API_KEY'], ['ZAI_API_URL', 'Z_AI_API_URL']],
     ['minimax', 'MINIMAX_API_KEY', 'MINIMAX_API_URL'],
+    ['moonshot', ['KIMI_API_KEY', 'KIMI_API', 'MOONSHOT_API_KEY'], ['MOONSHOT_API_URL', 'KIMI_API_URL']],
+    ['vercel_gateway', ['AI_GATEWAY_API_KEY', 'VERCEL_OIDC_TOKEN'], ['AI_GATEWAY_API_URL', 'VERCEL_AI_GATEWAY_URL']],
     ['openrouter', 'OPENROUTER_API_KEY', 'OPENROUTER_API_URL'],
   ];
   const firstEnv = (names: string | readonly string[]): string | undefined => {
@@ -3347,6 +3375,12 @@ export function createLiveTransportsFromEnv(
         apiKey,
       };
     }
+  }
+  if (!endpoints.vercel_gateway && options.vercelOidcToken && options.vercelOidcToken.trim()) {
+    endpoints.vercel_gateway = {
+      url: firstEnv(['AI_GATEWAY_API_URL', 'VERCEL_AI_GATEWAY_URL']) || DEFAULT_PROVIDER_URLS.vercel_gateway,
+      apiKey: options.vercelOidcToken.trim(),
+    };
   }
   const anthropicWorkspaceId = firstEnv('ANTHROPIC_WORKSPACE_ID');
   if (anthropicWorkspaceId && endpoints.anthropic) {

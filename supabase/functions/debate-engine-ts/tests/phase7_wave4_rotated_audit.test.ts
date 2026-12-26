@@ -1902,20 +1902,20 @@ async function runSection5Checks(): Promise<void> {
 
   await runCase(
     'S5',
-    'W4-S5-V0122-MOONSHOT',
-    'v0.12.2: readActiveModels skips unsupported provider rows (kimi/moonshot) while RESOLVE_SEATS & mapProviderToFamily stay fail-closed',
+    'W4-S5-V0122-UNSUPPORTED-PROVIDER',
+    'v0.12.2: readActiveModels skips unsupported provider rows while RESOLVE_SEATS & mapProviderToFamily stay fail-closed',
     async () => {
-      // 1) mapProviderToFamily('moonshot') MUST still throw FAIL-CLOSED (REV13)
+      // 1) mapProviderToFamily('bogus_vendor') MUST still throw FAIL-CLOSED (REV13)
       let mapThrew = false;
       try {
-        mapProviderToFamily('moonshot', 'kimi-k3');
+        mapProviderToFamily('bogus_vendor', 'bogus-model');
       } catch (e: any) {
         mapThrew = /FAIL-CLOSED \(REV13\)/i.test(String(e?.message || e));
       }
 
-      // 2) createLiveDbTransport().readActiveModels() skips unsupported moonshot row & returns supported seats
+      // 2) createLiveDbTransport().readActiveModels() skips unsupported bogus_vendor row & returns supported seats
       const liveRows = [
-        { seat: 'kimi', provider: 'moonshot', api_model: 'kimi-k3', active: true, role: 'engine', family: 'moonshot' },
+        { seat: 'bogus_seat', provider: 'bogus_vendor', api_model: 'bogus-model', active: true, role: 'engine', family: 'bogus' },
         { seat: 'minimax4', provider: 'openrouter', api_model: 'minimax/minimax-m4', active: true, role: 'both', family: 'minimax' },
         { seat: 'spark', provider: 'openrouter', api_model: 'meta/muse-spark', active: true, role: 'both', family: 'meta' },
         { seat: 'sol', provider: 'openai', api_model: 'gpt-6.1-sol', active: true, role: 'judge', family: 'openai' },
@@ -1944,10 +1944,10 @@ async function runSection5Checks(): Promise<void> {
         console.warn = origWarn;
       }
       const seatsReturned = activeModels.map(m => m.seat);
-      const skippedKimi = !seatsReturned.includes('kimi') && seatsReturned.length === liveRows.length - 1;
-      const warnedKimi = warnings.some(w => /kimi/i.test(w) && /moonshot/i.test(w));
+      const skippedUnsupported = !seatsReturned.includes('bogus_seat') && seatsReturned.length === liveRows.length - 1;
+      const warnedUnsupported = warnings.some(w => /bogus_seat/i.test(w) && /bogus_vendor/i.test(w));
 
-      // 3) Explicitly selecting kimi as debater or judge STILL fails closed at RESOLVE_SEATS
+      // 3) Explicitly selecting bogus_seat as debater or judge STILL fails closed at RESOLVE_SEATS
       const { transports } = createMockTransports();
       transports.db.readActiveModels = async () => activeModels;
       transports.db.readJudgeOrderDetailed = async () => ({
@@ -1956,52 +1956,52 @@ async function runSection5Checks(): Promise<void> {
       });
       transports.db.readJudgeOrder = async () => ['qwen4max', 'sol', 'chatgpt', 'ergo', 'grok'];
 
-      const cpDebKimi = createInitialCheckpoint({
-        run_token: 'ODV1-99122-debkimi',
+      const cpDebUnsupported = createInitialCheckpoint({
+        run_token: 'ODV1-99122-debbogus',
         topic: 'Test topic',
-        defender: { engine: 'kimi', profile: 'oracle' },
+        defender: { engine: 'bogus_seat', profile: 'oracle' },
         challenger: { engine: 'spark', profile: 'plain' },
       });
       let debaterFailedClosed = false;
       try {
-        cpDebKimi.model_catalog = activeModels;
-        cpDebKimi.judge_order = ['qwen4max', 'sol', 'chatgpt', 'ergo', 'grok'];
-        cpDebKimi.judge_order_panel = ['qwen4max', 'sol', 'chatgpt'];
-        stageResolveSeats(cpDebKimi);
+        cpDebUnsupported.model_catalog = activeModels;
+        cpDebUnsupported.judge_order = ['qwen4max', 'sol', 'chatgpt', 'ergo', 'grok'];
+        cpDebUnsupported.judge_order_panel = ['qwen4max', 'sol', 'chatgpt'];
+        stageResolveSeats(cpDebUnsupported);
       } catch (e: any) {
         const msg = String(e?.message || e);
-        debaterFailedClosed = /kimi/i.test(msg) && /moonshot/i.test(msg) && /unsupported/i.test(msg);
+        debaterFailedClosed = /bogus_seat/i.test(msg) && /bogus_vendor/i.test(msg) && /unsupported/i.test(msg);
       }
 
-      const cpJudgeKimi = createInitialCheckpoint({
-        run_token: 'ODV1-99122-jdgkimi',
+      const cpJudgeUnsupported = createInitialCheckpoint({
+        run_token: 'ODV1-99122-jdgbogus',
         topic: 'Test topic',
         defender: { engine: 'minimax4', profile: 'oracle' },
         challenger: { engine: 'spark', profile: 'plain' },
         flags: { lazy_accept: false },
       });
-      cpJudgeKimi.model_catalog = activeModels;
-      cpJudgeKimi.judge_order = ['kimi', 'sol', 'chatgpt'];
-      cpJudgeKimi.judge_order_panel = ['kimi', 'sol', 'chatgpt'];
+      cpJudgeUnsupported.model_catalog = activeModels;
+      cpJudgeUnsupported.judge_order = ['bogus_seat', 'sol', 'chatgpt'];
+      cpJudgeUnsupported.judge_order_panel = ['bogus_seat', 'sol', 'chatgpt'];
       let judgeFailedClosed = false;
       let judgeErrMsg = '';
       try {
-        await stageAcceptPosture(cpJudgeKimi, transports);
+        await stageAcceptPosture(cpJudgeUnsupported, transports);
       } catch (e: any) {
         judgeErrMsg = String(e?.message || e);
         judgeFailedClosed =
           /FAIL-CLOSED:\s*Accept Build/i.test(judgeErrMsg) &&
-          /kimi/i.test(judgeErrMsg) &&
-          /moonshot/i.test(judgeErrMsg) &&
+          /bogus_seat/i.test(judgeErrMsg) &&
+          /bogus_vendor/i.test(judgeErrMsg) &&
           /unsupported/i.test(judgeErrMsg);
       }
 
       check(
         'S5',
-        'W4-S5-V0122-MOONSHOT',
-        'v0.12.2 + WALL-14621 N2: mapProviderToFamily throws REV13 on moonshot; readActiveModels skips kimi with warning; RESOLVE_SEATS & ACCEPT_POSTURE fail closed surfacing moonshot unsupported reason',
-        mapThrew && skippedKimi && warnedKimi && debaterFailedClosed && judgeFailedClosed,
-        `mapThrew=${mapThrew}, skippedKimi=${skippedKimi} (len=${seatsReturned.length}), warnedKimi=${warnedKimi}, debaterFail=${debaterFailedClosed}, judgeFail=${judgeFailedClosed} (${judgeErrMsg.slice(0, 70)})`,
+        'W4-S5-V0122-UNSUPPORTED-PROVIDER',
+        'v0.12.2 + WALL-14621 N2: mapProviderToFamily throws REV13 on unsupported vendor; readActiveModels skips seat with warning; RESOLVE_SEATS & ACCEPT_POSTURE fail closed surfacing unsupported reason',
+        mapThrew && skippedUnsupported && warnedUnsupported && debaterFailedClosed && judgeFailedClosed,
+        `mapThrew=${mapThrew}, skippedUnsupported=${skippedUnsupported} (len=${seatsReturned.length}), warnedUnsupported=${warnedUnsupported}, debaterFail=${debaterFailedClosed}, judgeFail=${judgeFailedClosed} (${judgeErrMsg.slice(0, 70)})`,
       );
     },
   );

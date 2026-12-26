@@ -44,7 +44,7 @@ export function priceRowName(model: string): string {
     .trim()
     .toLowerCase()
     .replace(/^models\//, '')
-    .replace(/^(?:openai|google|anthropic|x-ai|xiaomi|deepseek|qwen|meta)\//, '')
+    .replace(/^(?:openai|google|anthropic|x-ai|xiaomi|deepseek|qwen|meta|moonshotai|moonshot)\//, '')
     .replace(/^(claude-[a-z-]+-)(\d+)\.(\d+)/, '$1$2-$3');
 }
 
@@ -107,6 +107,7 @@ const DISPLAY_ACRONYMS: Record<string, string> = {
   gpt: 'GPT',
   deepseek: 'DeepSeek',
   minimax: 'MiniMax',
+  kimi: 'Kimi',
 };
 
 const DISPLAY_FALLBACK: Record<string, string> = {
@@ -128,6 +129,7 @@ const DISPLAY_FALLBACK: Record<string, string> = {
   argon: 'Argon',
   neon: 'Neon',
   helium: 'Google Gemini Helium',
+  kimi32flash: 'Kimi K3.2 Flash',
 };
 
 /**

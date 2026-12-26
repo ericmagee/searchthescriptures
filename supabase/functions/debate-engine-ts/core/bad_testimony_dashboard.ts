@@ -1540,6 +1540,7 @@ export function inferDashboardProviderFamily(model: string): ProviderFamily {
   if (/^(?:meta\/)?muse-/.test(m)) return 'meta';
   if (/^(?:global\.|us\.|eu\.|ap\.)?(?:amazon[./])?ergo-/.test(m)) return 'bedrock';
   if (/^(?:minimax\/)?minimax-m\d/.test(m)) return 'minimax';
+  if (/^(?:(?:moonshot|moonshotai)\/)?kimi-/.test(m)) return 'moonshot';
   return 'openrouter';
 }
 

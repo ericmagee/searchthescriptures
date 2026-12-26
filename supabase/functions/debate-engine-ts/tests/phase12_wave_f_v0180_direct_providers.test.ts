@@ -37,7 +37,9 @@ test('WF-0: SERVICE_VERSION >= 0.18.0, /api/debate/health reports SERVICE_VERSIO
     'https://bedrock-runtime.{region}.amazonaws.com/model/{model}/converse',
   );
   assert.equal(DEFAULT_PROVIDER_URLS.minimax, 'https://api.minimax.io/v1/chat/completions');
-  assert.equal(Object.keys(DEFAULT_PROVIDER_URLS).length, 12);
+  assert.equal(DEFAULT_PROVIDER_URLS.moonshot, 'https://api.moonshot.ai/v1/chat/completions');
+  assert.equal(DEFAULT_PROVIDER_URLS.vercel_gateway, 'https://ai-gateway.vercel.sh/v1/chat/completions');
+  assert.equal(Object.keys(DEFAULT_PROVIDER_URLS).length, 14);
 
   const resp = await handleRequest(new Request('https://example.test/api/debate/health'), {
     engineSha: 'wave-f-offline-sha',
@@ -84,8 +86,8 @@ test('WF-1: mapProviderToFamily maps bedrock/minimax aliases & model fallbacks, 
 
   // Fail-closed REV13 on unknown provider strings
   assert.throws(
-    () => mapProviderToFamily('moonshot', 'kimi-k3'),
-    /FAIL-CLOSED \(REV13\): unsupported provider fam "moonshot"/,
+    () => mapProviderToFamily('bogus-provider', 'kimi-k3'),
+    /FAIL-CLOSED \(REV13\): unsupported provider fam "bogus-provider"/,
   );
   assert.throws(
     () => mapProviderToFamily(''),
