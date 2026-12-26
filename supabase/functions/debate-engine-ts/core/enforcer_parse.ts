@@ -1,3 +1,4 @@
+import { withoutStatement } from './enforcer_statements.ts';
 import { __RL } from './rl.ts';
 
 export const ENF_RIGHT_WORDS =
@@ -464,7 +465,7 @@ export function trimQuotedL4Segment(rawSeg: string): string {
  * (`Wave AD v1 / D1 / BUG-TS25-1A / DEF-WAD1-3`).
  */
 export function parseFourLayerWhy(why: unknown): FourLayerWhy {
-  const sWithNl = String(why == null ? '' : why)
+  const sWithNl = withoutStatement(String(why == null ? '' : why))
     .replace(/(?:\*\*|__|`)+\s*(\[\s*L[1-4]\s*\])\s*(?:\*\*|__|`)*/gi, '$1')
     .replace(/(\[\s*L[1-4]\s*\])\s*(?:\*\*|__|`)+/gi, '$1')
     .replace(/\[\s*L\s*([1-4])\s*\]/gi, '[L$1]');

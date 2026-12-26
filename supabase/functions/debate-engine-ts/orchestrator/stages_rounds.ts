@@ -1,3 +1,4 @@
+import { enforcerLineStatementsEnabled, enforcerStatementPlace, enforcerStatementRetryClause, enforcerStatementRule, statementLacking, withoutStatement } from '../core/enforcer_statements.ts';
 import {
   applyReadersLayersRuleToSystemMessage,
   blankGrantLayersLine,
@@ -4376,7 +4377,7 @@ export function buildForfeitFormatRetryPrompt(held: Array<{ raw: string; reason:
   return (
     'MECHANICAL ENFORCER FORMAT RETRY: Your previous FORFEIT line(s) below failed deterministic four-layer/cap validation. ' +
     'Fix these violations. Do not change a grade over a length or verse-count cap. ' +
-    `Keep your own substantive CONFIRMED / NOT CONFIRMED ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | ${ENFORCER_L2_SPEC_LINE} | [L3] MAX 6 verses${enforcerLinksRetryClause()} | [L4] <inference; L4 field length MAX is 130 char.>) and reply with ONLY those corrected FORFEIT line(s):\n\n` +
+    `Keep your own substantive CONFIRMED / NOT CONFIRMED ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | ${ENFORCER_L2_SPEC_LINE} | [L3] MAX 6 verses${enforcerLinksRetryClause()} | [L4] <inference; L4 field length MAX is 130 char.>${enforcerStatementRetryClause()}) and reply with ONLY those corrected FORFEIT line(s):\n\n` +
     held.map(h => `- ${h.raw}\n  ${h.reason}`).join('\n')
   );
 }
@@ -4464,8 +4465,10 @@ export async function runMidDebateConcededGroundForfeitCheck(
     // One form, with the links in their place (L8-4 a, Wall 19767 C).
     (enforcerLinksForm()
       ? 'FORFEIT: <id> -- CONFIRMED | NOT CONFIRMED -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [LINKS] L1: <the link from [L1] to the inference> L2: <the link from [L2] to the inference> L3: <the link from [L3] to the inference> | [L4] <inference; L4 field length MAX is 130 char.>' +
+        enforcerStatementPlace() +
         enforcerLinksForm().slice(enforcerLinksForm().lastIndexOf('\n'))
-      : 'FORFEIT: <id> -- CONFIRMED | NOT CONFIRMED -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word (Strong\'s) when at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>') +
+      : 'FORFEIT: <id> -- CONFIRMED | NOT CONFIRMED -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word (Strong\'s) when at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>' + enforcerStatementPlace()) +
+    enforcerStatementRule() +
     '\n\n' +
     itemsText;
 
@@ -9416,7 +9419,8 @@ export function getCloseEnforcerFourLayerAppendix(): string {
         ENFORCER_L2_SPEC_LINE,
       )
     : CLOSE_ENFORCER_FOUR_LAYER_APPENDIX;
-  return closeEnforcerLinksEnabled() ? `${base}${CLOSE_ENFORCER_LINKS_APPENDIX_ADD}` : base;
+  const form = closeEnforcerLinksEnabled() ? `${base}${CLOSE_ENFORCER_LINKS_APPENDIX_ADD}` : base;
+  return `${form.replace(/ \| \[L4\] <inference>/, m => m + enforcerStatementPlace())}${enforcerStatementRule()}`;
 }
 
 const DET_CLOSE_REJ_RE = /\((?:ovsGov:|Check [ABC]:|__occ:|BUG-TS9-ECLOSECON-GAP:|already stated in )/i;
@@ -9443,12 +9447,8 @@ export function applyCloseFourLayerGate(
     const linksChk = closeEnforcerLinksEnabled()
       ? checkCloseEnforcerLinks(row.note, cecRoundsText, kjvMapArg)
       : null;
-    if (!chk.ok || (linksChk && !linksChk.ok)) {
-      const reasonText = !chk.ok
-        ? linksChk && !linksChk.ok
-          ? `${chk.reason}; ${linksChk.missing.join('; ')}`
-          : chk.reason
-        : linksChk!.reason;
+    const reasonText = [chk.ok ? '' : chk.reason, ...(linksChk?.missing || []), statementLacking(row.raw_line)].filter(Boolean).join('; ');
+    if (reasonText) {
       return {
         ...row,
         four_layer_held: true,
@@ -9469,7 +9469,7 @@ export function buildCloseFormatRetryPrompt(
   return (
     'MECHANICAL ENFORCER FORMAT RETRY (WALL-15609 F1): Your previous CLOSE-CONTRADICTION line(s) below failed deterministic four-layer/cap validation. ' +
     'Fix these violations. Do not change a grade over a length or verse-count cap. ' +
-    `Keep your own substantive CONFIRMED / REVERSED READING / NOT A CONTRADICTION ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | ${l2Spec} | [L3] MAX 6 verses${linksSpec} | [L4] <inference; L4 field length MAX is 130 char.>) and reply with ONLY those corrected CLOSE-CONTRADICTION line(s):\n\n` +
+    `Keep your own substantive CONFIRMED / REVERSED READING / NOT A CONTRADICTION ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | ${l2Spec} | [L3] MAX 6 verses${linksSpec} | [L4] <inference; L4 field length MAX is 130 char.>${enforcerStatementRetryClause()}) and reply with ONLY those corrected CLOSE-CONTRADICTION line(s):\n\n` +
     heldForSide.map(r => `- ${r.id} (${r.side} LINK ${r.link}): ${r.note}`).join('\n')
   );
 }
@@ -10951,7 +10951,7 @@ export async function stagePrePanelCloseChal(
         }
       }
       if (st === 'CONFIRMED') {
-        if (/\b(?:added\s+reference|margin\s+note\s+only|differs\s+only\s+by\s+an?\s+added\s+reference)\b/i.test(note)) {
+        if (/\b(?:added\s+reference|margin\s+note\s+only|differs\s+only\s+by\s+an?\s+added\s+reference)\b/i.test(withoutStatement(note))) {
           st = 'NOT A CONTRADICTION';
           note = `${note} (__occ: added reference only)`.trim();
         }
@@ -11053,7 +11053,7 @@ export async function stagePrePanelCloseChal(
     baseMsgs[lastIdx] = {
       ...baseMsgs[lastIdx],
       content:
-        `${baseMsgs[lastIdx].content}\n\nMANDATORY ACKNOWLEDGMENT RETRY (OP-ENF-ACK): You omitted or left an ungrounded statement for candidate ID(s): ${missingIds.join(', ')}. Explicitly answer EVERY missing ID with CONFIRMED, REVERSED READING (VERSE only), or NOT A CONTRADICTION plus a grounded four-layer statement (never NO ANSWER). Each answer is one CLOSE-CONTRADICTION line in the form above, with [L1], [L2], [L3]${closeEnforcerLinksEnabled() ? ', [LINKS]' : ''} and [L4]. L4 field length MAX is 130 char.`,
+        `${baseMsgs[lastIdx].content}\n\nMANDATORY ACKNOWLEDGMENT RETRY (OP-ENF-ACK): You omitted or left an ungrounded statement for candidate ID(s): ${missingIds.join(', ')}. Explicitly answer EVERY missing ID with CONFIRMED, REVERSED READING (VERSE only), or NOT A CONTRADICTION plus a grounded four-layer statement (never NO ANSWER). Each answer is one CLOSE-CONTRADICTION line in the form above, with [L1], [L2], [L3]${closeEnforcerLinksEnabled() ? ', [LINKS]' : ''}${enforcerLineStatementsEnabled() ? ', [L4] and [STATEMENT]' : ' and [L4]'}. L4 field length MAX is 130 char.`,
     };
     try {
       const retryRes = await transports.llm.call({
