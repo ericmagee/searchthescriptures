@@ -1,4 +1,4 @@
-# Trials of the speed build, branch speed-waits-w2, on two stored debates. No model is called.
+# Trials of the speed build, branch speed-waits-3-w2 at 245013cb7, on two stored debates. No model is called.
 
 Input: `SELECT checkpoint - ARRAY['panel_prompt','panel_prompts','panel_meta','conversation_history','enforcer_log','arsenal_raw','grounding_full','round_records'] FROM debate_checkpoints WHERE run_token=...`
 for ODV1-my3dwmzj-ffcirydb (12-25, 13:29 CST, file a1329.json) and ODV1-my2hfldr-33vzisqg (12-24, 22:20 CST, file b2220.json), the newest row of each.
