@@ -681,7 +681,7 @@ export const terraAs = (seat: string): Asked => ({
 });
 
 /** One request. A call that fails is an empty reply. */
-async function ask(c: OverrideCheckCalls, who: Asked, stage: string, messages: Turn[], json: boolean): Promise<{ text: string; error?: string }> {
+export async function ask(c: OverrideCheckCalls, who: Asked, stage: string, messages: Turn[], json: boolean): Promise<{ text: string; error?: string; cut?: boolean }> {
   const at = Date.now();
   const { seat, fam, model } = who;
   const stream = who.stream ? { stream: true, stream_options: { include_usage: true } } : {};
@@ -702,7 +702,8 @@ async function ask(c: OverrideCheckCalls, who: Asked, stage: string, messages: T
   try {
     const res = await c.llm.call(req);
     c.onCall?.(stage, seat, model, Date.now() - at, res);
-    return { text: String(res.text || '') };
+    const cut = /length|max_tokens/i.test(`${res.finish_reason || ''} ${res.normalized_finish_reason || ''}`);
+    return { text: String(res.text || ''), ...(cut ? { cut } : {}) };
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);
     c.onCall?.(stage, seat, model, Date.now() - at, null, error);
@@ -710,7 +711,7 @@ async function ask(c: OverrideCheckCalls, who: Asked, stage: string, messages: T
   }
 }
 
-function signedPosture(c: OverrideCheckCalls, who: Asked): Promise<Turn[]> {
+export function signedPosture(c: OverrideCheckCalls, who: Asked): Promise<Turn[]> {
   // Two models may take one place, the second where the first gives no answer: each signs for itself.
   const key = `${who.seat}|${who.model}`;
   const before = c.postures.get(key);

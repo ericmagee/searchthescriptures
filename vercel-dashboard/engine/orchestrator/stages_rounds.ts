@@ -1,3 +1,4 @@
+import { entryFactsBlock, entryFactsEnabled } from '../core/entry_facts.ts';
 import {
   applyReadersLayersRuleToSystemMessage,
   blankGrantLayersLine,
@@ -2646,7 +2647,7 @@ function getPhase2CommitmentFlagsForRoundsCp(cp: DebateCheckpoint): Phase2Commit
   };
 }
 
-function getInitPromptsForCheckpoint(cp: DebateCheckpoint) {
+export function getInitPromptsForCheckpoint(cp: DebateCheckpoint) {
   const formatted = cp.arsenal_raw
     ? {
         guardsText: cp.arsenal_raw.guards_text,
@@ -2845,7 +2846,7 @@ export async function stageSingleRound(
         }
       }
       const ownOpenEntries = (cp.bad_testimony_dashboard?.phase2_ledger || []).filter(
-        e => e.side === sideUpper && e.status === 'OPEN',
+        e => e.side === sideUpper && (e.status === 'OPEN' || (entryFactsEnabled() && e.count > 0)),
       );
       if (ownOpenEntries.length > 0 && transports.db.readVersesByRefs) {
         const missingRefs: VerseRef[] = [];
@@ -2882,6 +2883,8 @@ export async function stageSingleRound(
         lexMap,
         cp.rounds,
       );
+      const facts = entryFactsEnabled() ? entryFactsBlock(cp.bad_testimony_dashboard, sideUpper, cp.rounds, { page: roundNum, kjv: kjvMap, lexicon: lexMap }) : '';
+      if (facts) openEntriesBlock += `\n\n${facts}`;
     }
   }
 

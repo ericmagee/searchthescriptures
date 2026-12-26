@@ -5,6 +5,7 @@ import {
   stagePhase2ReadingsStep2,
 } from './stages_dashboard.ts';
 import { withRowsOf, withStepCalls } from './failed_tries.ts';
+import { stageTestimonyAppeal, withAppealNext } from './testimony_appeal.ts';
 import { withFourLayers } from './four_layers_request.ts';
 import {
   DEFAULT_REV45_FLAGS,
@@ -111,6 +112,7 @@ const POST_ROUND_STAGES = new Set<StageId>([
   'EARLY_SAVE',
   'BAD_TESTIMONY_DASHBOARD',
   'BAD_TESTIMONY_DASHBOARD_STEP2',
+  'TESTIMONY_APPEAL',
   'PANEL_BUILD',
   'QR_ROUND',
   'EARLY_ALTERNATE',
@@ -402,6 +404,9 @@ export async function stepDebate(
         case 'BAD_TESTIMONY_DASHBOARD_STEP2':
           next = await stageBadTestimonyDashboardStep2(cp, transports);
           break;
+        case 'TESTIMONY_APPEAL':
+          next = await stageTestimonyAppeal(cp, transports);
+          break;
         case 'PANEL_BUILD':
           next = await runStageCompat(stagePanelBuild, cp, transports);
           break;
@@ -525,6 +530,7 @@ export async function stepDebate(
       }
     }
     next = withRowsOf(beforeCp, next, calls);
+    if (current === 'BAD_TESTIMONY_DASHBOARD' || current === 'BAD_TESTIMONY_DASHBOARD_STEP2') next = withAppealNext(next);
   } catch (err) {
     cp = withRowsOf(beforeCp, cp, calls, true);
     if (await isRunCancelled(cp, transports)) {
