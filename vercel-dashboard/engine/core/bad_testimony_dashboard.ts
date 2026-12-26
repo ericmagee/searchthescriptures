@@ -1,6 +1,7 @@
 import { answerRefused, refusedLineOf, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
 import { notCarried, refusalForm, refusedAnswerNamesLayerEnabled, twoLayersStoodBefore, withRefusedAnswerRule, type RefusalForm, type RefusalSentBack } from './refused_answer.ts';
 import type { AnswerRefused } from './entry_reply.ts';
+import { lacksReportStatement, needsReportStatement, withReportAnswerStatement } from './report_answer_statements.ts';
 import { decisionStatementsEnabled, READER_STATEMENT_RULE, STATEMENT_FORM, withStatementOf } from './decision_statements.ts';
 import { parseDeclaredLinks } from './round_audit.ts';
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
@@ -30,7 +31,8 @@ import { bindsNoGrade } from './circular_ground.ts';
 import { agreeWithNoLine, concedeRepairsEnabled } from './concede_repairs.ts';
 import {
   answerWordsDraft3,
-  CIRCULAR_D3_P2_CHECK_D,
+  cardKeyName,
+  circularCheckD,
   circularDraft3Enabled,
   classTwoDoorDraft3,
   declaredLinesOf,
@@ -42,6 +44,8 @@ import {
   sameStepStands,
   sharedRuleDraft3,
 } from './circular_draft3.ts';
+import { answerKeyOf } from './circular_draft4.ts';
+import { linkQuestionRaisedEnabled, withLinkRaised, withLinkRaisedP2, withNoSingleVerse } from './link_question_raised.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
 import { buildGrantsLists, extractNormalizedVerseRefs } from './panel_artifacts.ts';
 import {
@@ -164,9 +168,9 @@ export const ORDER7_LINKS_RULE_LINE =
   '`links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision;';
 
 export function getEffectiveOrder7SortSystemPrompt(enforced: boolean): string {
-  if (!enforced) return ORDER7_V2_SORT_SYSTEM_PROMPT;
+  if (!enforced) return withNoSingleVerse(ORDER7_V2_SORT_SYSTEM_PROMPT);
   const statementsOn = decisionStatementsEnabled();
-  return ORDER7_V2_SORT_SYSTEM_PROMPT
+  return withNoSingleVerse(ORDER7_V2_SORT_SYSTEM_PROMPT)
     .replace(
       'L4 field length MAX is 130 char.',
       `${ORDER7_LINKS_RULE_LINE} Where no row is laid and fewer than two lower layers are shown, \`l4\` reads NOT LAID and \`note\` holds the reason, with no links. ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char.${statementsOn ? ` ${READER_STATEMENT_RULE}` : ''}`,
@@ -196,14 +200,14 @@ export const KEYSTONE_OWN_WORDS_L4_CLAUSE =
   ', and, where `answer` is YES, why the line speaks against the keystone';
 
 export function getEffectiveOrder7KeystoneSystemPrompt(enforced: boolean, ownWords = false): string {
-  if (!enforced) return ORDER7_V2_KEYSTONE_SYSTEM_PROMPT;
+  if (!enforced) return withNoSingleVerse(ORDER7_V2_KEYSTONE_SYSTEM_PROMPT);
   const base = ownWords
     ? ORDER7_V2_KEYSTONE_SYSTEM_PROMPT.replace(
         'why `grants` and `fact` are answered so',
         `why \`grants\` and \`fact\` are answered so${KEYSTONE_OWN_WORDS_L4_CLAUSE}`,
       )
     : ORDER7_V2_KEYSTONE_SYSTEM_PROMPT;
-  return base
+  return withNoSingleVerse(base)
     .replace(
       'L4 field length MAX is 130 char.',
       `${ORDER7_LINKS_RULE_LINE} ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char.`,
@@ -285,9 +289,11 @@ export const REPORT_ANSWER_REASON_RULE = 'Every other entry gives `reason`, why,
 export const REPORT_ANSWER_LAYERS_RULE =
   'Every other entry gives `layers` in the same form: `l1`, the verse the numbered line rests on, whole; where that line quotes no verse, the [L1] verse of the link it belongs to, whole; where it belongs to no link, the verse quoted in the block in which it stands that the line most nearly speaks of, whole; `l2`, the Hebrew or Greek of that verse, as laid in the record or on the served sheet; `l3`, the supporting verses of that block or link, whole; where it shows none, another verse laid in the record that bears on the line, whole; `links`, one sentence for each lower layer your answer is argued from, at least two; `l4`, why `against` is answered so.';
 export function acknowledgmentRule(): string {
-  return reportAnswerLayersEnabled()
-    ? PHASE2_A1_ACKNOWLEDGMENT_RULE.replace(REPORT_ANSWER_REASON_RULE, () => REPORT_ANSWER_LAYERS_RULE)
-    : PHASE2_A1_ACKNOWLEDGMENT_RULE;
+  return withReportAnswerStatement(
+    reportAnswerLayersEnabled()
+      ? PHASE2_A1_ACKNOWLEDGMENT_RULE.replace(REPORT_ANSWER_REASON_RULE, () => REPORT_ANSWER_LAYERS_RULE)
+      : PHASE2_A1_ACKNOWLEDGMENT_RULE,
+  );
 }
 export function phase2CompactnessRule(): string {
   return reportAnswerLayersEnabled()
@@ -406,7 +412,7 @@ export function applyCircularStepDraft5ToPrompt(
     );
   }
   if (role === 'P2' && out.includes(LIVE_P2_CHECK_C_ANCHOR)) {
-    out = out.replace(LIVE_P2_CHECK_C_ANCHOR, `${LIVE_P2_CHECK_C_ANCHOR}\n${circularDraft3Enabled() ? CIRCULAR_D3_P2_CHECK_D : CIRCULAR_STEP_D5_P2_CHECK_D}`);
+    out = out.replace(LIVE_P2_CHECK_C_ANCHOR, `${LIVE_P2_CHECK_C_ANCHOR}\n${circularDraft3Enabled() ? circularCheckD() : CIRCULAR_STEP_D5_P2_CHECK_D}`);
   }
   // `link_steps` asks the TEST that draft 3 takes away, and no entry or count rests on it: it is not asked then.
   if (role === 'P1' && !circularDraft3Enabled() && out.includes(LIVE_P1_SCHEMA_ANCHOR)) {
@@ -416,7 +422,7 @@ export function applyCircularStepDraft5ToPrompt(
     );
   }
   if (!circularDraft3Enabled()) return out;
-  return classTwoDoorDraft3(inferenceRuleDraft3(out), role === 'P2' ? null : role === 'P1' ? LIVE_P1_REASON_ANCHOR : LIVE_P3_REASON_ANCHOR);
+  return cardKeyName(classTwoDoorDraft3(inferenceRuleDraft3(out), role === 'P2' ? null : role === 'P1' ? LIVE_P1_REASON_ANCHOR : LIVE_P3_REASON_ANCHOR));
 }
 
 /**
@@ -1840,6 +1846,11 @@ export function resolveBadTestimonyPrompts(
         ),
       }
     : linkQuestionPrompts;
+  if (linkQuestionRaisedEnabled()) {
+    effectivePrompts.step1SystemPrompt = withLinkRaised(effectivePrompts.step1SystemPrompt);
+    effectivePrompts.backupAuditSystemPrompt = withLinkRaisedP2(effectivePrompts.backupAuditSystemPrompt);
+    effectivePrompts.adminSendBackSystemPrompt = withLinkRaised(effectivePrompts.adminSendBackSystemPrompt);
+  }
   if (refusedAnswerNamesLayerEnabled()) effectivePrompts.responseP5Prompt = withRefusedAnswerRule(String(effectivePrompts.responseP5Prompt || ''));
   return {
     prompts: effectivePrompts,
@@ -4027,7 +4038,7 @@ export function buildBackupAuditUserPrompt(
     `TOPIC: ${cp.request?.topic || ''}`,
     '',
     '==================== ADMIN STEP 1 VALIDATED OPEN ENTRIES ====================',
-    JSON.stringify(adminOpenEntries, null, 2),
+    cardKeyName(JSON.stringify(adminOpenEntries, null, 2)),
     '',
     '==================== SERVED LEXICON SHEET (DEDUPLICATED) ====================',
     lex.text,
@@ -4064,7 +4075,7 @@ export function buildAdminSendBackUserPrompt(
     `TOPIC: ${cp.request?.topic || ''}`,
     '',
     '==================== ADMIN STEP 1 VALIDATED ENTRIES ====================',
-    JSON.stringify(step1Validated, null, 2),
+    cardKeyName(JSON.stringify(step1Validated, null, 2)),
     '',
     '==================== DETERMINISTIC CODE VALIDATOR DIAGNOSTICS ====================',
     JSON.stringify(validatorDiagnostics, null, 2),
@@ -4073,7 +4084,7 @@ export function buildAdminSendBackUserPrompt(
     JSON.stringify(backupFlags, null, 2),
     '',
     '==================== BACKUP STEP 1 MISSED CLASS 1 CANDIDATES (ADVISORY) ====================',
-    JSON.stringify(circularChecksEnabled() ? missedClass1Candidates.map(withoutChecks) : missedClass1Candidates, null, 2),
+    cardKeyName(JSON.stringify(circularChecksEnabled() ? missedClass1Candidates.map(withoutChecks) : missedClass1Candidates, null, 2)),
     '',
     ...(circularChecksEnabled() && opts?.ownLinkSteps?.length
       ? ['==================== ADMIN STEP 1 LINK STEPS ====================', JSON.stringify(opts.ownLinkSteps, null, 2), '']
@@ -4515,7 +4526,7 @@ export function validateCardsDeterministic(
         typeof cL4 === 'object' &&
         typeof cL4.tagged_l4 === 'boolean' &&
         typeof cL4.lower_layers_shown === 'number' &&
-        typeof cL4.presupposes_final_answer === 'boolean' &&
+        typeof answerKeyOf(cL4) === 'boolean' &&
         typeof c.establishment === 'string' &&
         c.establishment.trim(),
     );
@@ -4650,7 +4661,7 @@ export function validateCardsDeterministic(
         l4_footing: {
           tagged_l4: Boolean(cL4.tagged_l4),
           lower_layers_shown: Number(cL4.lower_layers_shown),
-          presupposes_final_answer: Boolean(cL4.presupposes_final_answer),
+          presupposes_final_answer: Boolean(answerKeyOf(cL4)),
           disputed_ground_used: cL4.disputed_ground_used != null ? String(cL4.disputed_ground_used) : null,
         },
         establishment: String(c.establishment),
@@ -6834,6 +6845,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
           state.phase2_oversight_ack || [],
           state.phase2_oversight_ack_missing || [],
           state.phase2_oversight_sendback_not_reached ? 'NOT REACHED' : 'DID NOT ACKNOWLEDGE',
+          state,
         );
         if (ackText) lines.push(ackText);
       }
@@ -10314,6 +10326,7 @@ export interface AcknowledgmentDefect {
     | 'UNKNOWN_LINE_NUM'
     | 'MISSING_LAYERS'
     | 'MISSING_LINE_OR_GROUND'
+    | 'MISSING_STATEMENT'
     | 'MISSING_REASON'
     | 'REASON_TOO_LONG'
     | 'L4_TOO_LONG'
@@ -10419,6 +10432,13 @@ export function validateJudgeAcknowledgment(
         const f = layersFaults(e.num, e.layers).filter(c => c.code === 'MISSING_LINKS' || c.code === 'VERSE_NOT_IN_ROUNDS');
         if (f.length > 0) defects.push({ num: e.num, code: 'MISSING_LAYERS', reason: `Line ${e.num}: ${f.map(c => c.reason).join('; ')}.`, left_blank: layersNotGivenText(e.layers) });
       }
+      if (needsReportStatement(meta?.kind) && lacksReportStatement(e)) {
+        defects.push({
+          num: e.num,
+          code: 'MISSING_STATEMENT',
+          reason: `Line ${e.num}: its statement left out, how the words and rows in its layers lead to the decision.`,
+        });
+      }
       // B-3: check ALL canonical KJV references in layers.l1 via extractAllCanonicalKjvRefs & surface ENGINE_FAULT telemetry.
       if (l1 && kjvCheckFn) {
         const refs = extractAllCanonicalKjvRefs(l1);
@@ -10519,6 +10539,7 @@ export function formatAcknowledgmentTranscriptSection(
   entries: JudgeAcknowledgmentItem[],
   missingNums: number[] = [],
   missingHeading: 'DID NOT ACKNOWLEDGE' | 'NOT REACHED' = 'DID NOT ACKNOWLEDGE',
+  state?: BadTestimonyDashboardState | null,
 ): string {
   const lines: string[] = [];
   if (missingNums.length > 0) {
@@ -10530,6 +10551,9 @@ export function formatAcknowledgmentTranscriptSection(
     const without = entries.filter(e => faults(e.num, e.layers).some(c => c.code !== 'L4_TOO_LONG')).map(e => e.num);
     if (without.length > 0) lines.push(`LAYERS LEFT OUT (${seat}): lines ${without.join(', ')}`);
   }
+  const owed = new Set(state ? collectPageNumberedItems(state).all_items.filter(it => needsReportStatement(it.kind)).map(it => it.num) : []);
+  const unsaid = entries.filter(e => owed.has(e.num) && lacksReportStatement(e)).map(e => e.num);
+  if (unsaid.length > 0) lines.push(`STATEMENT LEFT OUT (${seat}): lines ${unsaid.join(', ')}`);
   const counts = new Map<string, number>();
   for (const e of entries) {
     const key = normalizeOverlapText(e.layers?.l4 || e.reason || '');
@@ -10542,7 +10566,7 @@ export function formatAcknowledgmentTranscriptSection(
       const quoted = layered && !e.line && !e.ground ? '' : ` | line=${e.line || ''} | ground=${e.ground || 'NONE STATED'}`;
       const links = layered ? ` | [LINKS] ${layerLinksText(e.layers.links)}` : '';
       lines.push(
-        `${e.num}. against=${e.against}${sameTag}${quoted} | [L1] ${e.layers.l1 || ''} | [L2] ${e.layers.l2 || ''} | [L3] ${e.layers.l3 || ''}${links} | [L4] ${e.layers.l4 || ''}`,
+        `${e.num}. against=${e.against}${sameTag}${quoted} | [L1] ${e.layers.l1 || ''} | [L2] ${e.layers.l2 || ''} | [L3] ${e.layers.l3 || ''}${links} | [L4] ${e.layers.l4 || ''}${e.layers.statement ? ` | statement=${e.layers.statement}` : ''}`,
       );
     } else {
       lines.push(`${e.num}. against=${e.against}${sameTag} | reason=${e.reason || ''}`);

@@ -12,6 +12,7 @@
  * Pure Web Standard TypeScript (zero node:* imports, zero raw em/en dashes, zero CRLF).
  */
 
+import { statementLacking, withoutStatement } from './enforcer_statements.ts';
 import { evaluateOption1ChainSurvival } from './contracts.ts';
 import {
   b7Diff,
@@ -2568,7 +2569,7 @@ export function checkCloseEnforcerLinks(
     requiredKeys.push('l1', 'l3');
   }
 
-  const linksRaw = extractCloseEnforcerLinksSegment(note);
+  const linksRaw = extractCloseEnforcerLinksSegment(withoutStatement(note));
   const parsedLinks = linksRaw ? coerceLinksToObject(linksRaw) : null;
   const missing: string[] = [];
 
@@ -2708,8 +2709,9 @@ export function checkCloseEnforcerLinks(
 
 /**
  * The four-layer check and, beside it, the check of the links (words: git 3ffe3ce80). `linksOnly`: the layers stand and
- * only a link is missing, so the send-back may not change the verdict.
+ * only a link, or the statement of the line, is missing.
  */
+const STATEMENT_RULES = new Set(['E-FORFEIT', 'E-ERGO-OVERSIGHT', 'E-CLOSECON']);
 export function checkEnforcerLine(
   why: string,
   rule: string,
@@ -2718,14 +2720,14 @@ export function checkEnforcerLine(
   opts?: EnforcerFourLayerSubstanceOptions,
 ): EnforcerFourLayerCheck & { linksOnly?: boolean } {
   const chk = checkEnforcerFourLayerSubstance(why, rule, roundsText, kjvMap, opts);
-  if (!enforcerLinksEverywhereEnabled()) return chk;
-  const links = checkCloseEnforcerLinks(why, roundsText, kjvMap);
-  if (links.ok) return chk;
+  const links = enforcerLinksEverywhereEnabled() ? checkCloseEnforcerLinks(why, roundsText, kjvMap).missing : [];
+  const lacking = [...links, ...(STATEMENT_RULES.has(rule) ? [statementLacking(why)] : [])].filter(Boolean);
+  if (lacking.length === 0) return chk;
   return {
     ...chk,
     ok: false,
-    missing: [...chk.missing, ...links.missing],
-    reason: chk.ok ? links.reason : `${chk.reason}; ${links.reason}`,
+    missing: [...chk.missing, ...lacking],
+    reason: [chk.ok ? '' : chk.reason, ...lacking].filter(Boolean).join('; '),
     linksOnly: chk.ok,
   };
 }

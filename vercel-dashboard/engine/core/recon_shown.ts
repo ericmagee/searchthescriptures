@@ -7,6 +7,7 @@ import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
 import { extractMeansHeaderQuote } from './panel_artifacts.ts';
 import type { CanonicalChecklist, LedgerSide } from './verdict_ledger.ts';
 import { TAKES_BACK_VERB } from './entry_reply.ts';
+import { circularDraft4Enabled } from './circular_draft3.ts';
 import { belongsTo, isRuleLine, wordsWithdrawn } from './withdrawn_answer.ts';
 
 type Rounds = Record<string, string | null | undefined>;
@@ -258,7 +259,11 @@ const FORMS: Record<Kind, string> = {
 };
 export function reconShownForms(prints: ReconPrint[]): string {
   const kinds = (['answer_check', 'link', 'collision'] as const).filter(k => prints.some(p => p.kind === k));
-  return `In each reply, before \`layers\`, ${kinds.map(k => FORMS[k]).join('; ')}.`;
+  const form = (k: Kind): string =>
+    k === 'link' && circularDraft4Enabled()
+      ? FORMS.link.replace('CIRCULAR STEP|', () => 'CIRCULAR STEP|CIRCULAR REASON|').replace('"words":"[ROUND] \\"...\\""', at => `${at.slice(0, -1)}|NO REASON GIVEN"`)
+      : FORMS[k];
+  return `In each reply, before \`layers\`, ${kinds.map(form).join('; ')}.`;
 }
 
 export type ReconShown = Record<string, string>;
@@ -269,6 +274,9 @@ export function parseReconShown(raw: unknown): ReconShown[] {
 }
 
 const NO_SENTENCE = /^["'\s]*NO SENTENCE\b/i;
+const NO_REASON = /^["'\s]*NO REASON GIVEN\b/i;
+const NO_REASON_AND_UNFOOTED =
+  'You wrote NO REASON GIVEN for the circular step, and the grade is UNFOOTED_L4. A step without a reason in words is not UNFOOTED_L4 on the ground of a circle. If the grade stands on another ground, name that ground with its layers from the rounds. If it stands on the circle alone, grade the link again.';
 const NO_LINK = /^["'\s]*NO LINK\b/i;
 /** A quote stands in a text when every piece of it does; an ellipsis parts it. */
 function stands(quote: string, texts: string[]): boolean {
@@ -303,10 +311,31 @@ export function reconShownFaults(p: ReconPrint, finalGrade: string, shown: Recon
     const grades = [p.judge_grade, p.enforcer_grade].map(upper);
     const at = (re: RegExp) => shown.filter(s => re.test(s.layer || ''));
     if (grades.includes('UNFOOTED_L4')) {
+      const laid = ['L1', 'L2', 'L3'].filter(l => own.some(t => t.includes(`[${l}]`)));
+      const quoted = (l: string) => at(new RegExp(`\\b${l}\\b`, 'i')).filter(s => stands(s.words || '', own));
+      const linkGiven = (l: string): boolean => quoted(l).some(s => !NO_LINK.test(s.link || '') && stands(s.link || '', own));
+      // Ground (a): every lower layer of the block is quoted with its link or NO LINK, and fewer than two have a link
+      // (AG, Wall 19809 A 1; W4, 19806 B). A block without a lower layer shows it of itself.
+      const groundA = laid.every(l => linkGiven(l) || quoted(l).some(s => NO_LINK.test(s.link || ''))) && laid.filter(linkGiven).length < 2;
       const circular = at(/CIRCULAR/i);
       const said = roundsOf(p.sides[0], rounds).map(r => r.text);
       // The ground may stand in another round of that side than the block printed (Wall 19377 C 1).
-      for (const s of circular) {
+      const four = circularDraft4Enabled();
+      const steps = four ? at(/\bCIRCULAR[\s_-]+STEP\b/i) : circular;
+      const reasons = four ? at(/\bCIRCULAR[\s_-]+REASON\b/i) : [];
+      // Each of the two is looked for by its whole name; the reason alone does not stand for the step (AG, P4-4).
+      if (four && circular.length > 0) {
+        if (steps.length === 0) faults.add('the CIRCULAR STEP is not quoted');
+        if (reasons.length === 0) faults.add('the CIRCULAR REASON is not quoted, and NO REASON GIVEN is not written');
+      }
+      // A step without a reason in words is not UNFOOTED_L4 on a circle; another ground is shown by its layers (W4, Wall 19798 A 4).
+      if (grade === 'UNFOOTED_L4' && reasons.some(x => NO_REASON.test(x.words || '')) && !groundA) faults.add(NO_REASON_AND_UNFOOTED);
+      for (const s of reasons.filter(x => !NO_REASON.test(x.words || ''))) {
+        const back = takenBackIn(s.words || '', p.sides[0], rounds);
+        if (!stands(s.words || '', said)) faults.add('the circular reason is not quoted from the rounds of that side');
+        else if (back) faults.add(`that side withdrew the quoted reason in [${back}]`);
+      }
+      for (const s of steps) {
         const back = takenBackIn(s.words || '', p.sides[0], rounds);
         if (!stands(s.words || '', said)) faults.add('the circular step is not quoted from the rounds of that side');
         else if (back) faults.add(`that side withdrew the quoted step in [${back}]`);
@@ -318,8 +347,7 @@ export function reconShownFaults(p: ReconPrint, finalGrade: string, shown: Recon
       }
       // Ground (a) falls only where two or more are shown, each with its link (Wall 19167 C).
       if (p.lift && grade === 'STANDS' && upper(p.judge_grade) === 'UNFOOTED_L4' && circular.length === 0) {
-        const linked = ['L1', 'L2', 'L3'].filter(l =>
-          at(new RegExp(`\\b${l}\\b`, 'i')).some(s => stands(s.words || '', own) && !NO_LINK.test(s.link || '') && stands(s.link || '', own)));
+        const linked = ['L1', 'L2', 'L3'].filter(linkGiven);
         if (linked.length < 2) faults.add('STANDS is given, and fewer than two of the lower layers are quoted, each with its link to the step');
       }
     }

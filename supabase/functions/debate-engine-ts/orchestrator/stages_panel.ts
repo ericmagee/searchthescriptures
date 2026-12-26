@@ -1,5 +1,7 @@
+import { enforcerLineStatementsEnabled, enforcerReturnRuling, enforcerStatementPlace, enforcerStatementRetryClause, enforcerStatementRule } from '../core/enforcer_statements.ts';
 import { answerCheckConditionEnabled, checkConditionLines, checkStatementIs, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from '../core/answer_check_condition.ts';
 import { answerBesideAnotherGrade, answerBesideGradeLine, approvedKey, concedeRepairsEnabled, linkIdOf } from '../core/concede_repairs.ts';
+import { mergeReportAnswers } from '../core/report_answer_statements.ts';
 import { decisionStatementsEnabled, namesBothSides, RESULT_STATEMENT_FORM, resultStatementOf, statementOf, statementText, withStatementOf } from '../core/decision_statements.ts';
 import { mendedLine, readWholeSheet, unreadableSheetReason } from '../core/sheet_mend.ts';
 import {
@@ -1508,7 +1510,7 @@ function renderSeatLedgerWithPhase2Extras(
     resolvedPass === 0 ? 'NOT REACHED' : 'DID NOT ACKNOWLEDGE';
   const ackBlock =
     dashCfg.acknowledgmentEnabled && (ackEntries.length > 0 || missingNums.length > 0)
-      ? formatAcknowledgmentTranscriptSection(seat, ackEntries, missingNums, missingHeading)
+      ? formatAcknowledgmentTranscriptSection(seat, ackEntries, missingNums, missingHeading, cp.bad_testimony_dashboard)
       : undefined;
   return renderLedgerMarkdown(seat, ledger, derived, {
     ...(ackBlock ? { acknowledgmentBlock: ackBlock } : {}),
@@ -7843,10 +7845,7 @@ async function runWaveBjOversightPhaseForOutcomes(
               ovSendbackReached = true;
               const ovSbObj = parseWaveBjJsonObject(ovSbRes.text);
               if (Array.isArray(ovSbObj?.dashboard_acknowledgment)) {
-                const sbAck = parseAcknowledgmentArray(ovSbObj.dashboard_acknowledgment);
-                const byNum = new Map(ovAck.map(x => [x.num, x]));
-                for (const it of sbAck) byNum.set(it.num, it);
-                ovAck = Array.from(byNum.values()).sort((a, b) => a.num - b.num);
+                ovAck = mergeReportAnswers(ovAck, parseAcknowledgmentArray(ovSbObj.dashboard_acknowledgment) || []);
               }
               if (Array.isArray(ovSbObj?.concede_answers)) {
                 const sbCon = parseConcedeAnswersArray(ovSbObj.concede_answers);
@@ -11423,9 +11422,7 @@ export async function stagePanelCall1SendBack(
         const parsed = parseCall1AckAndStatementJson(replyText);
         if (parsed) {
           if (parsed.dashboard_acknowledgment.length > 0) {
-            const byNum = new Map(mergedAck.map(a => [a.num, a]));
-            for (const a of parsed.dashboard_acknowledgment) byNum.set(a.num, a);
-            mergedAck = Array.from(byNum.values()).sort((a, b) => a.num - b.num);
+            mergedAck = mergeReportAnswers(mergedAck, parsed.dashboard_acknowledgment);
           }
           if (parsed.statement.length > 0) {
             const faultySlots = (j.statement_defects || []).map(d => d.slot);
@@ -14244,6 +14241,7 @@ export async function runErgoOversightGate(
   // and `WALL-15642 item 1` scope sentence with the explicit `E-LAY RE-EVALUATE` branch so
   // Oversight checks ONLY whether the flagged line lacks/carries the named layer on `E-LAY` items
   // instead of applying substantive scriptural-override Checks 1-3 (fixing TS55 `38/38` `E-LAY` vetoes).
+  const statementPlace = opts?.withLinks ? enforcerStatementPlace() : '';
   const userPrompt =
     'SECOND-ENFORCER OVERSIGHT GATE (E-ERGO-OVERSIGHT): A Primary Enforcer issued DISAGREE override(s) below. ' +
     'Audit EACH Primary Enforcer override strictly against the DEBATE ROUNDS record above (suspend all outside training knowledge, creeds, commentaries, and external sources). ' +
@@ -14257,9 +14255,10 @@ export async function runErgoOversightGate(
     '2. Does the Primary Enforcer override weigh the collective witness honestly (Isaiah 28:10) with zero outside training defaults or self-contradiction?\n' +
     '3. Do the Primary Enforcer layers satisfy at most 6 supporting [L3] verses (6 verses MAX) and L4 field length MAX is 130 char.?\n\n' +
     'Reply with ONE line per REPLY LINE DUE in exact form:\n' +
-    '- If the Primary Enforcer override passes (for an E-LAY RE-EVALUATE item: the flagged line lacks the named layer; for a non-E-LAY item: passes all three checks): OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; for E-LAY, cite the record verses from [L1]/[L3] and confirm the flagged line lacks the named layer; for non-E-LAY, state what [L1]-[L3] establish from the record.>\n' +
+    '- If the Primary Enforcer override passes (for an E-LAY RE-EVALUATE item: the flagged line lacks the named layer; for a non-E-LAY item: passes all three checks): OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; for E-LAY, cite the record verses from [L1]/[L3] and confirm the flagged line lacks the named layer; for non-E-LAY, state what [L1]-[L3] establish from the record.>' +
+    `${statementPlace}\n` +
     '- If the Primary Enforcer override fails (for an E-LAY RE-EVALUATE item: the flagged line already carries the named layer; for a non-E-LAY item: fails ANY check): OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; for E-LAY, cite the record verses from [L1]/[L3] and confirm the flagged line already carries the named layer; for non-E-LAY, state from [L1]-[L3] why the primary override fails.>' +
-    `${opts?.withLinks ? enforcerLinksForm() : ''}\n\n` +
+    `${statementPlace}${opts?.withLinks ? enforcerLinksForm().replace(/ \| \[L4\] <inference>/, m => m + enforcerStatementPlace()) + enforcerStatementRule('an APPROVE or a VETO line without it is held and enters no forfeit') : ''}\n\n` +
     itemsText;
 
   const p2CommitFlags: Phase2CommitmentFlags | undefined = (() => {
@@ -14421,13 +14420,17 @@ export async function runErgoOversightGate(
   if (retryTargets.length > 0) {
     const hasBoilerplateTarget = retryTargets.some(r => /both-readings/i.test(r.reason));
     const retryLines = retryTargets.map(r => `- ${r.promptId} (${r.item.rule}): ${r.reason}`).join('\n');
+    const FIX_ONLY = 'Fix ONLY the validator error(s) listed below ';
     const retryUserPrompt =
       'MECHANICAL OVERSIGHT FORMAT RETRY (E-ERGO-OVERSIGHT-RETRY): Fix these violations. Do not change a grade over a length or verse-count cap. ' +
       `Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] Inference: ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char. ${BARRED_L4_PHRASES_TEXT} Nor does a rule-only, count-only, or commitment-only [L4] (citing a rule, Commitment number, or premise/tally count without textual [L1]-[L3] exclusion or support). This binds every override, send-back, APPROVAL, and VETO alike. ` +
       (hasBoilerplateTarget
         ? `Where your OVERSIGHT APPROVE [L4] used barred "both-readings" or restatement prose (e.g., "does not exclude/force/settle", "leaves open", "both readings") that fails to reach the override grade, either prove the override grade directly from [L1]-[L3] (${L4_MAX_CHARS_RULE}) OR switch your decision to VETO. `
-        : 'Keep your own APPROVE/VETO decision unchanged; ') +
-      `Fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | ${L3_MAX_VERSES_RULE}${opts?.withLinks ? enforcerLinksRetryClause() : ''} | ${L4_MAX_CHARS_RULE}) and reply with ONE OVERSIGHT: <id> -- APPROVE|VETO -- ... line per listed ID:\n\n` +
+        : opts?.withLinks && enforcerLineStatementsEnabled()
+          ? ''
+          : 'Keep your own APPROVE/VETO decision unchanged; ') +
+      (opts?.withLinks ? enforcerReturnRuling(FIX_ONLY, { omitSwitchSentence: hasBoilerplateTarget }) : FIX_ONLY) +
+      `([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | ${L3_MAX_VERSES_RULE}${opts?.withLinks ? enforcerLinksRetryClause() : ''} | ${L4_MAX_CHARS_RULE}${opts?.withLinks ? enforcerStatementRetryClause() : ''}) and reply with ONE OVERSIGHT: <id> -- APPROVE|VETO -- ... line per listed ID:\n\n` +
       retryLines;
     const retryMsgs = [
       ...messages,
@@ -14475,7 +14478,8 @@ export async function runErgoOversightGate(
               rChk = { ...rChk, ok: false, missing: [...rChk.missing, rBp.reason], reason: rBp.reason };
             }
           }
-          const linksOnly = checks.get(key)?.linksOnly;
+          // With the statements, a whole return may give either ruling (Wall 19817 C 2).
+          const linksOnly = checks.get(key)?.linksOnly && !enforcerLineStatementsEnabled();
           if (rChk.ok && !(linksOnly && rh.decision !== parsedMap.get(key)?.decision)) {
             parsedMap.set(key, rh);
             checks.set(key, rChk);
@@ -19117,9 +19121,7 @@ export async function stageAltCure(
             const parsed = parseCall1AckAndStatementJson(replyText);
             if (parsed) {
               if (parsed.dashboard_acknowledgment.length > 0) {
-                const byNum = new Map(mergedAck.map(a => [a.num, a]));
-                for (const a of parsed.dashboard_acknowledgment) byNum.set(a.num, a);
-                mergedAck = Array.from(byNum.values()).sort((a, b) => a.num - b.num);
+                mergedAck = mergeReportAnswers(mergedAck, parsed.dashboard_acknowledgment);
               }
               if (parsed.statement.length > 0) {
                 const faultySlots = (j.statement_defects || []).map(d => d.slot);
@@ -20741,6 +20743,7 @@ export async function stageJudgeContradiction(
     };
   }
 
+  const JCC_L4_PLACE = '| [L4] <inference; L4 field length MAX is 130 char.>';
   const JCC_FOUR_LAYER_APPENDIX =
     '\n\nFOUR-LAYER REASONING REQUIREMENT: Every CONFIRMED or NOT A CONTRADICTION line must carry all four layers in its trailing reason (drawn ONLY from the quoted debate record): ' +
     `[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong's) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX) | [L4] Inference: ${CHAPTER2_LAYER4_RULE_VERBATIM} Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. L4 field length MAX is 130 char. ` +
@@ -20748,7 +20751,7 @@ export async function stageJudgeContradiction(
   const buildJccCopyMessages = (copySpec: (typeof build.copies)[number], targetSeat: ModelSeatConfig) => {
     const withAppendix = copySpec.messages.map((m, idx) =>
       idx === copySpec.messages.length - 1 && m.role === 'user'
-        ? { ...m, content: `${m.content}${JCC_FOUR_LAYER_APPENDIX}${enforcerLinksForm()}` }
+        ? { ...m, content: `${m.content.replace(JCC_L4_PLACE, x => x + enforcerStatementPlace())}${JCC_FOUR_LAYER_APPENDIX}${enforcerLinksForm().replace(/ \| \[L4\] <inference>/, m => m + enforcerStatementPlace())}${enforcerStatementRule('a CONFIRMED or a NOT A CONTRADICTION line without it is held and counts nothing')}` }
         : m,
     );
     return injectEnforcerPostureTurns(
@@ -20825,7 +20828,7 @@ export async function stageJudgeContradiction(
         flaggedLine: `${c.earlier_q} || ${c.closing_q}`,
       });
       if (!chk.ok) {
-        out.push({ id: cid, reason: chk.reason, ...(chk.linksOnly ? { verdict: hit.verdict } : {}) });
+        out.push({ id: cid, reason: chk.reason, ...(chk.linksOnly && !enforcerLineStatementsEnabled() ? { verdict: hit.verdict } : {}) });
       }
     }
     return out;
@@ -20850,8 +20853,9 @@ export async function stageJudgeContradiction(
         {
           role: 'user' as const,
           content:
-            `MANDATORY ACKNOWLEDGMENT / MECHANICAL FORMAT RETRY (OP-ENF-ACK / WALL-15609 F1): Fix these violations. Do not change a grade over a length or verse-count cap. Fix ONLY the missing or four-layer/cap error(s) below while keeping your substantive CONFIRMED / NOT A CONTRADICTION ruling unchanged. ` +
-            `Answer EVERY listed candidate ID in exact CLOSE-CONTRADICTION four-layer form ([L1] one KJV verse quoted verbatim | ${readersLayersRuleEnabled() ? ENFORCER_L2_SPEC_LINE : "[L2] Hebrew/Greek & Strong's when at issue"} | ${L3_MAX_VERSES_RULE}${enforcerLinksRetryClause()} | ${L4_MAX_CHARS_RULE}; never NO ANSWER):\n\n` +
+            `MANDATORY ACKNOWLEDGMENT / MECHANICAL FORMAT RETRY (OP-ENF-ACK / WALL-15609 F1): Fix these violations. Do not change a grade over a length or verse-count cap. ` +
+            enforcerReturnRuling('Fix ONLY the missing or four-layer/cap error(s) below while keeping your substantive CONFIRMED / NOT A CONTRADICTION ruling unchanged. ', { omitUseForm: true }) +
+            `Answer EVERY listed candidate ID in exact CLOSE-CONTRADICTION four-layer form ([L1] one KJV verse quoted verbatim | ${readersLayersRuleEnabled() ? ENFORCER_L2_SPEC_LINE : "[L2] Hebrew/Greek & Strong's when at issue"} | ${L3_MAX_VERSES_RULE}${enforcerLinksRetryClause()} | ${L4_MAX_CHARS_RULE}${enforcerStatementRetryClause()}; never NO ANSWER):\n\n` +
             retryItems.map(it => `- ${it.id}: ${it.reason}`).join('\n'),
         },
       ];

@@ -5,7 +5,7 @@
  */
 import { loose, quotationsOf, quotedPieces, blocksOfLink, blocksOfSide, underTags, versesOf, wordCount } from './side_blocks.ts';
 import type { Block, Rounds } from './side_blocks.ts';
-import { CIRCULAR_D3_GROUND, circularDraft3Enabled, linksNamedIn, withoutHeadName } from './circular_draft3.ts';
+import { circularDraft3Enabled, circularGroundWords, linksNamedIn, withoutHeadName } from './circular_draft3.ts';
 import { normalizeForVerbatimMatch } from './factual_appeal.ts';
 import type { CanonicalChecklist, CanonicalLink, LedgerDefect, LedgerLinkEntry } from './verdict_ledger.ts';
 
@@ -28,10 +28,10 @@ export const CIRCULAR_GROUND_GRADE_RULE = `For a circular step, the \`reason\` o
 /** The same two with draft 3 of the rule: no TEST, and the ground is the reason that is that side's answer (Wall 19489, 4). */
 export const circularGroundStatementRule = (): string =>
   circularDraft3Enabled()
-    ? `The reason is the words that the side gives for the step, in the same block or in a place that the block names for it. With CIRCULAR, \`circular_ground\` quotes, whole with its round tag, ${CIRCULAR_D3_GROUND}, and \`fault\` does not read CIRCULAR.`
+    ? `The reason is the words that the side gives for the step, in the same block or in a place that the block names for it. With CIRCULAR, \`circular_ground\` quotes, whole with its round tag, ${circularGroundWords()}, and \`fault\` does not read CIRCULAR.`
     : CIRCULAR_GROUND_STATEMENT_RULE;
 const circularGroundGradeRule = (): string =>
-  circularDraft3Enabled() ? CIRCULAR_GROUND_GRADE_RULE.replace(THE_GROUND, () => CIRCULAR_D3_GROUND) : CIRCULAR_GROUND_GRADE_RULE;
+  circularDraft3Enabled() ? CIRCULAR_GROUND_GRADE_RULE.replace(THE_GROUND, () => circularGroundWords()) : CIRCULAR_GROUND_GRADE_RULE;
 const NOT_THE_GROUND = (): string =>
   circularDraft3Enabled() ? "not the words of the reason that are that side's answer" : 'not the ground that takes the matter in dispute as given';
 

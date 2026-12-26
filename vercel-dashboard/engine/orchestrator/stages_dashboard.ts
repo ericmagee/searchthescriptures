@@ -1,6 +1,7 @@
 import { decisionStatementsEnabled, READER_STATEMENT_RULE } from '../core/decision_statements.ts';
 import { withoutChargesNotAsked } from '../core/record_repairs.ts';
 import { circularChecksEnabled } from '../core/circular_checks.ts';
+import { linkQuestionRaisedEnabled, linkQuestionReturn } from '../core/link_question_raised.ts';
 import { linkFieldFor } from '../core/reader_link.ts';
 import { refusalSendBackText, refusedAnswerNamesLayerEnabled, withItemsGivenAgain, type RefusalSentBack } from '../core/refused_answer.ts';
 import {
@@ -2177,7 +2178,19 @@ export async function runClass2LinkQuestionCall(params: {
       params.warnings,
     );
     const sbPrompt =
-      buildLayersSendBackPrompt(initialMissing.map(c => `step ${c.num}`)) +
+      (linkQuestionRaisedEnabled()
+        ? linkQuestionReturn(
+            initialMissing.map(c => {
+              const item = parsedMap.get(c.num);
+              return {
+                num: c.num,
+                reason: checkClass2LinkQuestionItem(item, c.held.entry.quote, c.blockAndNamedLinksText).reason,
+                layersValid: hasValidDecisionLayers(item?.raw_layers, true),
+              };
+            }),
+            ids => buildLayersSendBackPrompt(ids),
+          )
+        : buildLayersSendBackPrompt(initialMissing.map(c => `step ${c.num}`))) +
       blankLayersLine(
         Object.fromEntries(initialMissing.map(c => [`step ${c.num}`, parsedMap.get(c.num)?.raw_layers])),
         initialMissing.map(c => `step ${c.num}`),
@@ -2228,6 +2241,8 @@ export async function runClass2LinkQuestionCall(params: {
             const unl = typeof keyed.unlinked === 'string' && keyed.unlinked.trim() ? keyed.unlinked.trim() : prevItem.unlinked;
             if (parsedL) {
               parsedMap.set(num, { ...prevItem, unlinked: unl, raw_layers: rawL, layers: parsedL });
+            } else if (linkQuestionRaisedEnabled()) {
+              parsedMap.set(num, { ...prevItem, unlinked: unl });
             }
           }
         }
