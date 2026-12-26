@@ -573,7 +573,7 @@ export async function callDashboardModelWithRetry(
         })
       : [];
     const sendText = [
-      ...(layersAlone.length > 0 ? [buildLayersSendBackPrompt(layersAlone, baseObj) + blankLayersLine(baseObj, layersAlone)] : []),
+      ...(layersAlone.length > 0 ? [buildLayersSendBackPrompt(layersAlone, baseObj, refused.length > 0) + blankLayersLine(baseObj, layersAlone)] : []),
       ...(refused.length > 0 ? [refusalSendBackText(refused)] : []),
     ].join('\n');
     const named = [...(sendLayers ? missing : []), ...refusedNums.map(n => `entry ${n}`)].join(', ');

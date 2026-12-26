@@ -17,7 +17,7 @@ export const SILENCE_IS_NO_GROUND =
 
 const ROW = '(?:rows?|verses?|texts?|lines?|passages?|scriptures?|records?|accounts?|witness(?:es)?|patterns?)';
 const TELL = '(?:stat|narrat|say|tell|mention)';
-const IS_SILENT = '(?:is|are|was|were|remains?|stays?) (?:(?:\\w+ly|still|altogether|quite) )?silent';
+const IS_SILENT = '(?:is|are|was|were|remains?|stays?) (?:(?:(?!hardly|scarcely)\\w+ly|still|altogether|quite) )?silent';
 const SILENT = new RegExp(
   [
     `\\bno (?:\\w+ ){0,3}?${ROW}(?:'s own words)?(?: \\w+){0,3}? ${TELL}(?:e|es|s|ing)?\\b`,
@@ -25,7 +25,8 @@ const SILENT = new RegExp(
     '\\b(?:not|never|nowhere) (?:\\w+ly )?(?:stated|narrated|told|mentioned)\\b',
     '\\b(?:is|are|was|were|be|remains?|left|leaves?) (?:\\w+ ){0,4}?unstated\\b',
     // "says nothing", "is silent" (Wall 19674 A), where a row is what says nothing (Wall 19700 A 2).
-    `\\b${ROW}\\b(?: \\w+){0,4}? (?:${TELL}(?:e|es|s)? nothing(?! (?:less|short|but|other|false|wrong|contrary|more)\\b)|${IS_SILENT})\\b`,
+    `\\b${ROW}\\b(?: \\w+){0,4}? (?:${TELL}(?:e|es|s)? nothing(?! (?:less|short|but|other|false|wrong|contrary|more than)\\b))\\b`,
+    `\\b${ROW}\\b(?: (?!(?:not|never|cannot|neither|nor|hardly|scarcely|that|who|${TELL}(?:e|es|s)?)\\b)\\w+){0,4}? ${IS_SILENT}\\b`,
   ].join('|'),
   'i',
 );

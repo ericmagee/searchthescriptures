@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { applyP5ResponseUpdates, refusalFormOf, refusalsWithoutForm, resolveBadTestimonyPrompts } from '../core/bad_testimony_dashboard.ts';
 import { refusedLineOf } from '../core/entry_reply.ts';
 import { FAILS_FIELD_RULE, REFUSED_ANSWER_RULE, refusalSendBackText, withItemsGivenAgain } from '../core/refused_answer.ts';
+import { buildLayersSendBackPrompt } from '../core/readers_layers_rule.ts';
 import { callDashboardModelWithRetry } from '../orchestrator/stages_dashboard.ts';
 
 process.env.REFUSED_ANSWER_NAMES_LAYER_ENABLED = 'true';
@@ -42,6 +43,11 @@ for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const) {
     assert.equal(form(f, one), 'GIVEN');
     assert.equal(form(f), 'TWO LAYERS SHOWN');
     assert.equal(form({ layer: 'NOT SHOWN', words: '' }, one), 'MISSING');
+    const V = 'Genesis 24:10: "And the servant took ten camels, and departed"';
+    for (const [l, want] of [
+      ['[L3] Genesis 24:10: "and departed"', 'GIVEN'], ['[L3] "and departed" (Genesis 24:10)', 'GIVEN'], ['[L3] "as I have said, he went out"', 'GIVEN'], ['[L2] "and departed"', 'GIVEN'],
+      ['[L2] ebed (H5650), servant', 'TWO LAYERS SHOWN'], ['[L3] Genesis 24:54: "And they did eat and drink"', 'TWO LAYERS SHOWN'], ['[L3] Genesis 24:10: "and departed"; Genesis 24:54: "And they did eat and drink"', 'TWO LAYERS SHOWN'],
+    ] as const) assert.equal(form(f, reply(`[L1] ${V}\n${l}`)), want, l);
   });
 
   test(`P224-4 ${side}: not asked of classes 3 and 4, of silence, of a reply without layers, of a step not marked, of an answer that is taken`, () => {
@@ -143,7 +149,7 @@ for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const) {
     const asked: string[] = [];
     const llm = { call: async (req: any) => {
       asked.push(req.messages.at(-1).content);
-      const r = asked.length === 1 ? { items: [first] } : returns[asked.length - 2];
+      const r = asked.length === 1 ? (first.items ? first : { items: [first] }) : returns[asked.length - 2];
       if (r instanceof Error) throw r;
       return { text: typeof r === 'string' ? r : JSON.stringify(r), finish_reason: 'stop', prompt_tokens: 1, completion_tokens: 1 };
     } };
@@ -172,6 +178,23 @@ for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const) {
     assert.ok(named.asked[1].includes(REFUSED_ANSWER_RULE) && named.asked[1].includes(FAILS_FIELD_RULE));
   });
 
+  test(`P224-14 ${side}: layers by ID and an item given again are read from one object, and the two parts do not forbid each other (Wall 19717, P1-M1)`, async () => {
+    const names = ['LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED', 'READERS_LAYERS_RULE_ENABLED', 'READERS_ENFORCERS_LAYERS_RULE_ENABLED'];
+    const was = names.map(n => process.env[n]);
+    names.forEach(n => { process.env[n] = 'true'; });
+    try {
+      const taken = { ...says({ num: 7, response: 'WITHDRAWN', carries: null }), layers: undefined };
+      const first: any = { items: [says(), taken] };
+      for (const back of [{ items: [says({ fails: good, why: 'now said' })], 'items[1]': { layers: LAYERS } }, { items: [says({ fails: good, why: 'now said' }), { id: 'items[1]', layers: LAYERS }] }]) {
+        const r = await run(first, [back]);
+        const [a, b] = (r.res.parsedObj as any).items;
+        assert.deepEqual([r.asked.length, a.fails, a.why, b.response, b.layers?.l1], [2, good, 'now said', 'WITHDRAWN', LAYERS.l1]);
+        assert.ok(r.asked[1].includes('for those IDs only, without changing their decision') && !/nothing else\.|Do not add, change/.test(r.asked[1]), r.asked[1]);
+      }
+    } finally { names.forEach((n, i) => (was[i] === undefined ? delete process.env[n] : (process.env[n] = was[i]))); }
+    assert.ok(/"why":/.test(String(resolveBadTestimonyPrompts({} as any).prompts.responseP5Prompt)), '`why` is the name in the form');
+  });
+
   test(`P224-8 ${side}: a return that fails is made once more; where that fails too, the entry is held as it was`, async () => {
     for (const bad of [new Error('cut'), '', 'no json']) {
       const second = await run(says(), [bad, { items: [{ num: 6, fails: good }] }]);
@@ -195,6 +218,11 @@ test('P224-9: the page holds the rule and the field once, before and at the end 
 
 test('P224-10: the return names the items, and says of NOT SHOWN where two layers are quoted', () => {
   const t = refusalSendBackText([{ num: 1, form: 'MISSING' }, { num: 3, form: 'TWO LAYERS SHOWN' }]);
+  assert.ok(t.includes('with its `layers` and `why`: {"items"') && t.endsWith('For these items, you may keep your `response` or change it.'));
+  for (const ask of [buildLayersSendBackPrompt(['items[0]'], undefined, true), buildLayersSendBackPrompt(['items[0]'], { items: [{ num: 1, layers: LAYERS }] }, true)]) {
+    assert.ok(ask.includes('for those IDs only, without changing their decision, in the same JSON object as the items asked again below.'), ask);
+    assert.ok(!/nothing else|Do not add, change/.test(ask), ask);
+  }
   assert.ok(t.includes('in its form: 1, 3.') && t.includes('The reply to 3 quotes at least two lower layers;'));
   assert.deepEqual(withItemsGivenAgain({ items: [{ num: 1, response: 'NONE' }] }, { 'items[0]': { fails: good } }, [1], () => false).items, [{ num: 1, response: 'NONE', fails: good, layers: undefined }]);
 });

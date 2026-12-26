@@ -102,8 +102,11 @@ const itemAt = (obj: unknown, id: string): { key: string; item: Record<string, u
   return item && typeof item === 'object' && !Array.isArray(item) ? { key: m![1], item: item as Record<string, unknown> } : null;
 };
 
+/** Beside items that are asked again whole, the ban on every other word and change holds for these IDs only (Wall 19717, P1-M1). */
+const BESIDE_ITEMS = 'for those IDs only, without changing their decision, in the same JSON object as the items asked again below.';
+
 /** Exact verbatim send-back text for missing/under-footed layers (`WALL-17550 #4`). `obj`: the reply, to name a statement left blank. */
-export function buildLayersSendBackPrompt(ids: string[], obj?: unknown): string {
+export function buildLayersSendBackPrompt(ids: string[], obj?: unknown, besideItems = false): string {
   const blank = ids.filter(id => {
     const at = itemAt(obj, id);
     return Boolean(at && (isMeetsCheck(at.key, at.item) || (needsStatement(at.key, at.item) && !saidWith(at.key, at.item))));
@@ -116,15 +119,17 @@ export function buildLayersSendBackPrompt(ids: string[], obj?: unknown): string 
     blank.length > 0
       ? `These decisions came without their \`statement\`: ${blank.join(', ')}. Give \`statement\` for each, by its ID. ${rules.filter(Boolean).join(' ')}`
       : '';
-  if (noLayers.length === 0 && statementPart) return `${statementPart} Do not add, change or take back a decision.`;
-  return layersSendBackText(noLayers) + (statementPart ? `\n${statementPart}` : '');
+  if (noLayers.length === 0 && statementPart) return `${statementPart} ${besideItems ? `Give it ${BESIDE_ITEMS}` : 'Do not add, change or take back a decision.'}`;
+  return layersSendBackText(noLayers, besideItems) + (statementPart ? `\n${statementPart}` : '');
 }
 
-function layersSendBackText(ids: string[]): string {
+function layersSendBackText(ids: string[], besideItems: boolean): string {
   return (
     `These decisions came without their layers, or their layers do not meet this rule: "${CHAPTER2_LAYER4_RULE_VERBATIM}" The decisions are: ${ids.join(', ')}. ` +
-    'Give `layers` for each, by its ID, in the same form, and nothing else. ' +
-    'Do not add, change or take back a decision. Quote only what the record or the served sheet holds. ' +
+    (besideItems
+      ? `Give \`layers\` for each, by its ID, in the same form, ${BESIDE_ITEMS} `
+      : 'Give `layers` for each, by its ID, in the same form, and nothing else. Do not add, change or take back a decision. ') +
+    'Quote only what the record or the served sheet holds. ' +
     'Where you cannot give them, write NONE for that ID.'
   );
 }

@@ -66,6 +66,27 @@ for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const) {
     assert.equal(run(SUM, { reply: of('Genesis 24:54: "And they did eat and drink"; Genesis 24:33: "And there was set meat before him to eat"') }), 'ANSWERED', 'the first row again, and another beside it');
   });
 
+  test(`P225-5 ${side}: a layer stood before only inside a quotation of a row, under its own verse (Walls 19714 A, 19717 A)`, () => {
+    const L1 = '[L1] Genesis 24:54: "And they did eat and drink, he and the men that were with him, and tarried all night;"';
+    const of = (l3: string) => `**Entry on my first line:** "${LINE}"\n\nANSWERED.\n${L1}\n${l3}\n${SUM}`;
+    const PROSE = 'the feast was set by his brother and by his mother';
+    const first = `${R1}\nI hold that ${PROSE}.\n[L4] I say "${PROSE}".\nRomans 1:3: "which was made of the seed of David according to the flesh"`;
+    for (const [l3, want] of [
+      [`[L3] "${PROSE}"`, 'OPEN'], [`[L3] Genesis 24:33: "${PROSE}"`, 'OPEN'], [`[L3] ${PROSE} "And they did eat and drink"`, 'OPEN'],
+      ['[L3] Genesis 4:1: "which was made of the seed of David according to the flesh"', 'OPEN'],
+      ['[L3] Romans 1:3: "which was made of the seed of David according to the flesh"', 'ANSWERED'],
+      ['[L3] "which was made of the seed of David according to the flesh" (Romans 1:3)', 'ANSWERED'],
+      ['[L3] "which was made of the seed of David according to the flesh"', 'ANSWERED'],
+      ['[L3] "which was made of the seed of David according to the flesh" (Genesis 4:1)', 'OPEN'],
+      ['[L2] Genesis 24:54: "and tarried all night"', 'OPEN'], ['[L2] "and tarried all night"', 'OPEN'],
+      ['[L3] "and tarried all night" (Genesis 24:54)', 'OPEN'], ['[L3] "and tarried all night"', 'OPEN'],
+      ['[L3] Genesis 24:53-54: "and tarried all night"', 'OPEN'],
+      ['[L3] "And they did eat and drink" (Genesis 24:54); "And there was set meat before him to eat" (Genesis 24:33)', 'ANSWERED'],
+    ] as const) assert.equal(run(SUM, { reply: of(l3), first }), want, l3);
+    const short = of('[L3] Genesis 24:54: "and tarried all night"').replace(L1, '[L1] "And they did eat and drink" (Genesis 24:54)');
+    assert.equal(run(SUM, { reply: short, first }), 'OPEN', 'one verse in two parts, its address behind it');
+  });
+
   test(`P225-3 ${side}: an outside sense and a silent change keep their own rule`, () => {
     for (const cls of ['CLASS 3', 'CLASS 4']) assert.equal(run(GOOD, { cls }), 'OPEN', cls);
   });

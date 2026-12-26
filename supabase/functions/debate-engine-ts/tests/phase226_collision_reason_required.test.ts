@@ -23,10 +23,11 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
   const find = (l: any) => findJudgeDecisionsMissingLayers(l, { consequenceEnabled: true });
   const GRADES = ['STANDS', 'DEFENDER_LINK_BROKEN', 'CHALLENGER_LINK_BROKEN', 'UNDERDETERMINED'];
 
-  test(`P226-1 ${side}: without a sentence it is found, at every grade; a reason, a statement or why_not_fit is its sentence`, () => with_('true', () => {
+  test(`P226-1 ${side}: without a sentence it is found, at every grade; a reason or a statement is its sentence, and why_not_fit on a break only`, () => with_('true', () => {
     for (const g of GRADES) {
       for (const bare of [{}, { reason: '' }, { reason: '   ' }, { reason: '-' }, { reason: 'none' }]) assert.deepEqual(find(sheet(g, bare)).map(m => [m.id, m.codes]), [['P1', ['MISSING_STATEMENT']]], `${g} ${JSON.stringify(bare)}`);
-      for (const said of [{ reason: SAID }, { layers: { ...LAYERS, statement: SAID } }, { why_not_fit: SAID }]) assert.deepEqual(find(sheet(g, said)), [], g);
+      for (const said of [{ reason: SAID }, { layers: { ...LAYERS, statement: SAID } }]) assert.deepEqual(find(sheet(g, said)), [], g);
+      for (const why of [SAID, 'It does not say how.', 'Not applicable']) assert.equal(find(sheet(g, { why_not_fit: why, reason: '' })).length, /_BROKEN$/.test(g) ? 0 : 1, `${g} ${why}`);
     }
     assert.match(buildJudgeLayersSendBackPrompt(find(sheet('STANDS', {}))), /P1 \([A-Z]+\)?[^\n]*missing `statement`/);
   }));
@@ -44,6 +45,14 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
       assert.deepEqual(find(k).map(m => m.id), [link.id]);
       const kr = applyJudgeLayersSendBackReply({ seat: 'sol', ledger: k, missingItems: find(k), rawReply: JSON.stringify({ items: [{ id: link.id, ...back }] }), consequenceEnabled: true });
       assert.deepEqual([kr.report.still_missing_ids, kr.ledger.links!.find(l => l.id === link.id)!.reason], [[], SAID], 'a link the same');
+    }
+  }));
+
+  test(`P226-5 ${side}: the return may name the item as the list that was sent names it`, () => with_('true', () => {
+    for (const [id, taken] of [['COLLISION P1', true], ['Collision  p1', true], ['P1', true], ['COLLISION D1', false], ['COLLISION P2', false]] as const) {
+      const l = sheet('UNDERDETERMINED', {});
+      const r = applyJudgeLayersSendBackReply({ seat: 'sol', ledger: l, missingItems: find(l), rawReply: JSON.stringify({ items: [{ id, reason: SAID }] }), consequenceEnabled: true });
+      assert.deepEqual([r.report.still_missing_ids, r.ledger.links!.map(x => x.reason)], [taken ? [] : ['P1'], [SAID, SAID]], id);
     }
   }));
 
