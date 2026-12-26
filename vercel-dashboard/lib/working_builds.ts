@@ -78,6 +78,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'AUDITS_SIDE_BY_SIDE_ENABLED',
   // A judge goes on with the next part of its own sheet without waiting for the other judges.
   'JUDGE_GOES_ON_WITH_PARTS_ENABLED',
+  // The grants of Rounds 2 and 3 run beside the first dashboard readings of the same round.
+  'GRANTS_BESIDE_READINGS_ENABLED',
 ];
 
 /**

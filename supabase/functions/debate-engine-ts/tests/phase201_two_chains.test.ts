@@ -1,0 +1,38 @@
+/** Two pieces of work side by side, joined as if one followed the other (list Wall 19248, guards 19262, 19263). No model is called. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { joined } from '../core/side_by_side.ts';
+import { stageGrantsBesideReadings } from '../orchestrator/stages_dashboard.ts';
+
+test('P201-1: joined gives the record of one after the other', () => {
+  const base: any = { a: 1, cursor: 'x', list: ['0'], names: ['n'], state: { notes: ['0'], log: [], checks: ['old'] }, gone: null };
+  const first = (c: any) => ({ ...c, a: 2, list: [...c.list, 'f'], names: [...new Set([...c.names, 'p', 'q'])], state: { ...c.state, notes: [...c.state.notes, 'f'] } });
+  const second = (c: any) => ({ ...c, cursor: 'y', list: [...c.list, 's', 'f'], names: [...new Set([...c.names, 'q', 'r'])], state: { ...c.state, log: ['s'], checks: ['new'] }, gone: { made: 1 } });
+  const kept = JSON.stringify(base);
+  assert.deepEqual(joined(base, first(base), second(base), ['names']), second(first(base)));
+  assert.equal(JSON.stringify(base), kept);
+  // A record that neither had at the start, and one that only the first wrote.
+  assert.deepEqual(joined({} as any, { s: { a: ['f'], b: [] } }, { s: { a: [], b: ['s'] } }), { s: { a: ['f'], b: ['s'] } });
+  assert.deepEqual(joined(base, first(base), { ...base }, ['names']), first(base));
+});
+
+test('P201-2: a reading that throws keeps nothing, and the readings of the round run in the next step, as before', async () => {
+  const was = process.env.GRANTS_BESIDE_READINGS_ENABLED;
+  const cp: any = {
+    run_token: 'T', stage_cursor: 'MID_DEBATE_GRANTS_R2', rounds: { CR1: 'a', DR1: 'b', CR2: 'c', DR2: 'd' }, call_costs: [], enforcer_log: [], warnings: [],
+    request: { topic: 'T', bad_testimony_dashboard: { enabled: true, partAEnabled: true, readingsEnabled: true } }, seats: { judges: [] }, flags: {},
+    // The dashboard of an earlier round that cannot be read: the reading throws before it asks anything.
+    get bad_testimony_dashboard() { return this.broken; }, broken: { get phase2_ledger() { throw new Error('broken'); } },
+  };
+  try {
+    process.env.GRANTS_BESIDE_READINGS_ENABLED = 'false';
+    const off = await stageGrantsBesideReadings(cp, { db: {} } as any, 'R2');
+    process.env.GRANTS_BESIDE_READINGS_ENABLED = 'true';
+    const on = await stageGrantsBesideReadings(cp, { db: {}, llm: { call: async () => { throw new Error('none'); } } } as any, 'R2');
+    assert.equal(on.stage_cursor, 'PHASE2_READINGS_R2_STEP1');
+    assert.deepEqual(on.mid_debate_grants, off.mid_debate_grants);
+    assert.deepEqual(on.enforcer_state, off.enforcer_state);
+  } finally {
+    was === undefined ? delete process.env.GRANTS_BESIDE_READINGS_ENABLED : (process.env.GRANTS_BESIDE_READINGS_ENABLED = was);
+  }
+});

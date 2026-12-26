@@ -132,7 +132,8 @@ import {
 } from '../core/readers_layers_rule.ts';
 import { parseLayersRecord } from '../core/verdict_ledger.ts';
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
-import { runEarlyAssumeCheckForPhase2 } from './stages_rounds.ts';
+import { runEarlyAssumeCheckForPhase2, stageMidDebateGrants } from './stages_rounds.ts';
+import { added, grantsBesideReadingsEnabled, joined } from '../core/side_by_side.ts';
 import type {
   CallCostEntry,
   DebateCheckpoint,
@@ -3198,6 +3199,31 @@ export async function stagePhase2ReadingsStep1(
  *   clamped to `stepDeadlineMs`, worst-case `<= 600s` inside Vercel Pro's 800s ceiling).
  * - Item 14: includes `other_side_called_grants` in `P4` `candidateLines` and prompt.
  */
+/**
+ * The grants of Round 2 or 3 with the first step of the dashboard readings of that round beside them: neither reads
+ * what the other writes. A forfeit found by the grants ends the debate, and the reading is thrown away; its paid calls
+ * keep their cost rows. A reading that throws keeps nothing and runs in the next step, as before.
+ */
+export async function stageGrantsBesideReadings(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+  phase: 'R2' | 'R3',
+): Promise<DebateCheckpoint> {
+  const cfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  if (!grantsBesideReadingsEnabled() || !cfg.enabled || !cfg.readingsEnabled) return stageMidDebateGrants(cp, transports, phase);
+  const afterRound = phase === 'R2' ? 2 : 3;
+  const base: DebateCheckpoint = { ...cp, stage_cursor: phase2NextStages(afterRound).step1 };
+  const [grants, reading] = await Promise.all([
+    stageMidDebateGrants(cp, transports, phase),
+    stagePhase2ReadingsStep1(base, transports, afterRound).catch(() => null),
+  ]);
+  if (!reading) return grants;
+  if (grants.mid_debate_forfeit) {
+    return { ...grants, call_costs: [...grants.call_costs, ...added(cp.call_costs, reading.call_costs)] };
+  }
+  return joined(base, grants, reading);
+}
+
 export async function stagePhase2ReadingsStep2(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,

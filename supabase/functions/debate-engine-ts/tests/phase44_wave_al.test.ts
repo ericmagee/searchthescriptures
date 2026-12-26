@@ -256,6 +256,7 @@ function makeCp(overrides: Partial<DebateCheckpoint> = {}): DebateCheckpoint {
   } as DebateCheckpoint;
 }
 
+import { stageGrantsBesideReadings } from '../orchestrator/stages_dashboard.ts';
 // ============================================================================
 // WAL-0: Version bump, Plain csys lock, hygiene, and F6 zero-hit check
 // ============================================================================
@@ -297,6 +298,46 @@ test('WAL-0: SERVICE_VERSION is >= 0.48.0, Plain csys locked (9384 B / dccd71ee3
 // ============================================================================
 // WAL-1: W-AL-1 Live Mid-Debate Conceded-Ground Forfeit + Clean Persist + Negative Controls
 // ============================================================================
+
+test('WAL-1a2: grants beside the readings (Wall 19262): a forfeit throws the reading away and keeps the cost rows of its calls', async () => {
+  const names = ['GRANTS_BESIDE_READINGS_ENABLED'];
+  const was = names.map(n => process.env[n]);
+  const run = async (value: string, slow: 'grants' | 'reading') => {
+    process.env.GRANTS_BESIDE_READINGS_ENABLED = value;
+    const sent: string[] = [];
+    const transports = {
+      llm: {
+        call: async (req: LlmCallRequest) => {
+          sent.push(`${req.stage}|${req.seat}`);
+          const own = /GRANTS|FORFEIT/.test(req.stage);
+          await new Promise(done => setTimeout(done, own === (slow === 'grants') ? 20 : 1));
+          if (req.stage === 'MID_DEBATE_GRANTS_R2') return { text: 'GRANT-LEDGER: DEFENDER -- [CR1] -- WITHDRAWAL -- "I withdraw John 1:13 as a witness for the begetting."', finish_reason: 'stop' };
+          if (req.stage === 'FORFEIT_CHECK_R2') return { text: `FORFEIT: F1 -- CONFIRMED -- ${VALID_4L_FORFEIT}`, finish_reason: 'stop' };
+          if (req.stage === 'FORFEIT_CHECK_R2_OVERSIGHT') return { text: `OVERSIGHT: O1.1 -- APPROVE -- ${VALID_4L_FORFEIT}`, finish_reason: 'stop' };
+          return { text: '{"entries":[],"items":[]}', finish_reason: 'stop' };
+        },
+      },
+      db: { readVersesByRefs: async () => KJV_ROWS },
+    } as unknown as OrchestratorTransports;
+    const cp = makeCp();
+    cp.request = { ...cp.request, bad_testimony_dashboard: { enabled: true, partAEnabled: true, readingsEnabled: true, concedeByCountEnabled: true } } as DebateCheckpoint['request'];
+    cp.bad_testimony_dashboard = { enabled: true, phase2_ledger: [], phase2_pending_step: { after_round: 2, step1_p5_done: true, pre_reading_ledger: [], facts_marked_not_stated: [] } } as unknown as DebateCheckpoint['bad_testimony_dashboard'];
+    return { cp: await stageGrantsBesideReadings(cp, transports, 'R2'), sent };
+  };
+  const plain = (c: DebateCheckpoint) => JSON.stringify({ ...c, call_costs: null }, (k, v) => (/(^at|_at|_ms)$/.test(k) ? null : v));
+  try {
+    const off = await run('false', 'reading');
+    assert.equal(off.cp.stage_cursor, 'PERSIST_AND_DRIVE');
+    for (const slow of ['grants', 'reading'] as const) {
+      const r = await run('true', slow);
+      assert.ok(r.sent.some(s => /ASSUME_CHECK|_P1_/.test(s)), 'the reading ran');
+      assert.equal(plain(r.cp), plain(off.cp), 'the record of the forfeit is that of today');
+      assert.deepEqual(r.cp.call_costs.map(c => `${c.stage}|${c.seat}`).sort(), [...r.sent].sort(), 'every call has its cost row');
+    }
+  } finally {
+    names.forEach((n, i) => (was[i] === undefined ? delete process.env[n] : (process.env[n] = was[i])));
+  }
+});
 
 test('WAL-1a: Defender mid-debate conceded-ground cheat passes 3-gate chain -> BROKEN / CHALLENGER PREVAILS & short-circuits to PERSIST_AND_DRIVE', async () => {
   const calls: string[] = [];
