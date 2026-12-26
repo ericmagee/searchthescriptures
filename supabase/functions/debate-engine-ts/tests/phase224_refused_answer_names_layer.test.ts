@@ -114,6 +114,10 @@ for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const) {
     }
     const bare = applyP5ResponseUpdates([e], [says({ laid_again: 'NO' })], [says({ laid_again: 'NO' })], 4, { ...rounds(), [`${p}4`]: `Entry 6: **"${LINE}"** I hold it still.` })[0];
     assert.equal(bare.answer_refused!.round, `${p}3`, 'a bare mention');
+    // The same where only one of the two named no layer (Wall 19703 A 1).
+    const half = read(says({ fails: good }), says());
+    const r4b = applyP5ResponseUpdates([half], [says({ laid_again: 'NO' })], [says({ laid_again: 'NO' })], 4, { ...rounds(), [`${p}4`]: `Entry 6: "${LINE}" I hold it still.` })[0];
+    assert.equal(r4b.answer_refused!.round, `${p}3`);
   });
 
   test(`P224-6 ${side}: disputed after Round 3; a refusal with its form after Round 4 brings the count back`, () => {

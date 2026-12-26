@@ -77,7 +77,7 @@ const textOf = (v: unknown): string => (Array.isArray(v) ? v.filter(x => typeof 
 /**
  * Whether the side's own reply to the entry shows two different lower layers that stood in the earlier round (Walls
  * 19674 D, 19689 B). A layer counts where each quotation on its line, split at "...", stands there word for word, by one
- * of at least 12 letters that is not the charge itself. Which words the reader copied does not decide it, only that it copied some.
+ * unbroken part of at least 12 letters that is not the charge itself. Which words the reader copied does not decide it, only that it copied some.
  */
 export function twoLayersStoodBefore(copied: string, quotes: string[], replyRound: string, earlierRound: string): boolean {
   if (!answerOnTwoLayersEnabled() || NOTHING.test(copied)) return false;
@@ -89,9 +89,9 @@ export function twoLayersStoodBefore(copied: string, quotes: string[], replyRoun
     const said = [...row.matchAll(/["\u201c]([^"\u201d]+)(?:["\u201d]|$)/g)];
     if (!said.every(m => standsIn(m[1], [earlierRound]))) continue;
     for (const m of said) {
-      const words = partsOf(m[1]).map(p => plain(p, true)).filter(p => !isCharge(p)).join(' ');
-      if (words.replace(/ /g, '').length < 12) continue;
-      shown.push({ kind, words, verse: extractNormalizedVerseRefs(row.slice(0, m.index)).at(-1)?.keys.at(-1) ?? '' });
+      const verse = extractNormalizedVerseRefs(row.slice(0, m.index)).at(-1)?.keys.at(-1) ?? '';
+      const parts = partsOf(m[1]).map(p => plain(p, true));
+      for (const words of parts) if (words.replace(/ /g, '').length >= 12 && !isCharge(words)) shown.push({ kind, words, verse });
     }
   }
   // Two lengths, or two parts, of one verse are one layer; a word of that verse is another.

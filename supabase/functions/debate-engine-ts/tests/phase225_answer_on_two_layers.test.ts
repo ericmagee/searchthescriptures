@@ -58,6 +58,7 @@ for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const) {
     const of = (l3: string) => `**Entry on my first line:** "${LINE}"\n\nANSWERED.\n${L1}\n[L3] ${l3}\n${SUM}`;
     for (const l3 of [
       'Genesis 24:54: "And they did eat and drink"', 'Genesis 24:54: "and tarried all night"', `"${LINE}"`, '"the servant had no man of that house"', 'Genesis 24:33: "no man of that house before the feast was set"',
+      'Genesis 24:33: "And ... was ... meat ... before ... him ... eat"',
     ]) assert.equal(run(SUM, { reply: of(l3) }), 'OPEN', l3);
     const parts = of('Genesis 24:54: "and tarried all night"').replace(L1, '[L1] Genesis 24:54: "And they did eat and drink"');
     assert.equal(run(SUM, { reply: parts }), 'OPEN', 'two parts of one verse');

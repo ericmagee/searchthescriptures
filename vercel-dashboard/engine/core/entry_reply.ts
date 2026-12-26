@@ -104,7 +104,7 @@ export function answerRefused(round: string, quotes: string[], text: string, adm
   });
   const now = { round, words, admin: of(admin), backup: of(backup) };
   // A bare mention of the entry does not take the place of the reply that quoted layers (Walls 19684, 19700 A 1).
-  if (words && !(had?.words && had.admin.no_layer_named && had.backup.no_layer_named && LAID.test(had.words) && isBareMention(words, quotes))) return now;
+  if (words && !(had?.words && (had.admin.no_layer_named || had.backup.no_layer_named) && LAID.test(had.words) && isBareMention(words, quotes))) return now;
   if (!had?.words) return now;
   // No words found in this round: those of the round before stay, with what a reader takes them for now.
   // So they do where the refusal of that reply named no layer, and is read again now.
