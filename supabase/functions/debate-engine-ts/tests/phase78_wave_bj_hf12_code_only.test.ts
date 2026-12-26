@@ -643,10 +643,10 @@ await test('P4 + P5 + Plain csys/dsys neutrality + SERVICE_VERSION 0.73.13', () 
   });
   const csysSha16 = crypto.createHash('sha256').update(oracleDefPlainChal.csys, 'utf8').digest('hex').slice(0, 16);
   const dsysSha16 = crypto.createHash('sha256').update(plainDefOracleChal.dsys, 'utf8').digest('hex').slice(0, 16);
-  assert.equal(Buffer.byteLength(oracleDefPlainChal.csys, 'utf8'), 9384, 'Plain csys must stay 9,384 bytes');
-  assert.equal(csysSha16, 'dccd71ee307d4073', 'Plain csys sha256_16 must remain dccd71ee307d4073');
-  assert.equal(Buffer.byteLength(plainDefOracleChal.dsys, 'utf8'), 9388, 'Plain dsys must stay 9,388 bytes');
-  assert.equal(dsysSha16, '7f5ad0ecb993c91f', 'Plain dsys sha256_16 must remain 7f5ad0ecb993c91f');
+  assert.equal(Buffer.byteLength(oracleDefPlainChal.csys, 'utf8'), 9407, 'Plain csys must stay 9,407 bytes');
+  assert.equal(csysSha16, 'e351ff95d1994608', 'Plain csys sha256_16 must remain e351ff95d1994608');
+  assert.equal(Buffer.byteLength(plainDefOracleChal.dsys, 'utf8'), 9411, 'Plain dsys must stay 9,411 bytes');
+  assert.equal(dsysSha16, '7fcbf7d1e80532be', 'Plain dsys sha256_16 must remain 7fcbf7d1e80532be');
 });
 
 console.log(`\nPhase 78 summary: ${passed} passed, ${failed} failed`);

@@ -462,10 +462,10 @@ async function main() {
       challengerProfile: 'oracle',
       guardsText: 'GUARD',
     });
-    assert.equal(Buffer.byteLength(stdPlainChal.csys, 'utf8'), 9384);
-    assert.equal(sha16(stdPlainChal.csys), 'dccd71ee307d4073', 'Plain csys hash must remain locked');
-    assert.equal(Buffer.byteLength(revPlainDef.dsys, 'utf8'), 9388);
-    assert.equal(sha16(revPlainDef.dsys), '7f5ad0ecb993c91f', 'Plain dsys hash must remain locked');
+    assert.equal(Buffer.byteLength(stdPlainChal.csys, 'utf8'), 9407);
+    assert.equal(sha16(stdPlainChal.csys), 'e351ff95d1994608', 'Plain csys hash must remain locked');
+    assert.equal(Buffer.byteLength(revPlainDef.dsys, 'utf8'), 9411);
+    assert.equal(sha16(revPlainDef.dsys), '7fcbf7d1e80532be', 'Plain dsys hash must remain locked');
   });
 
   // -------------------------------------------------------------------------

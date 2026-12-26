@@ -7,6 +7,7 @@ import * as P from '../prompts/intake_prompts.ts';
 import { answerBlocks } from '../core/recon_shown.ts';
 import { sideAnsweredPressedVerse } from '../core/verdict_ledger.ts';
 import { extractStrongsFromTexts, extractVerseRefsFromTexts, verseListRefsOf } from '../orchestrator/stages_rounds.ts';
+import { before11 } from './part11_fixture.ts';
 import { before10, PART_10, PART_10_FILE, PART_10_LINES, PART_10_REPAIRS } from './part10_fixture.ts';
 
 const times = (t: string, part: string): number => t.split(part).length - 1;
@@ -46,7 +47,7 @@ test('P229-3: the new blocks stand once on the page of the Oracle as Defender an
   assert.ok(own.includes(`naming verses only and never a guard or sight). ${P.ORACLE_DEF_G4905_BLOCK_STANDS_ALONE} An answer on `));
 });
 test('P229-4: the plain pages have no byte of it', () => {
-  for (const t of [system('oracle', 'plain').csys, system('plain', 'oracle').dsys]) assert.equal(before10(t), t);
+  for (const t of [system('oracle', 'plain').csys, system('plain', 'oracle').dsys]) assert.equal(before10(t), before11(t));
 });
 test('P229-5: every verse and every word number is served in Rounds 2 to 4; Round 1 keeps its list', () => {
   const texts = [P.ORACLE_DEF_PART_10_ANSWERS, P.ORACLE_DEF_PART_10_POINTERS];

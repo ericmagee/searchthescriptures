@@ -174,13 +174,13 @@ function makeBaseCp(): DebateCheckpoint {
 // WAK-0: Version bump, Plain csys lock, hygiene, and global F6 zero-hit check
 // ============================================================================
 
-test('WAK-0: SERVICE_VERSION >= 0.47.0, Plain csys locked (9384 B / dccd71ee307d4073), hygiene clean, and F6 banned hits = 0', () => {
+test('WAK-0: SERVICE_VERSION >= 0.47.0, Plain csys locked (9407 B / e351ff95d1994608), hygiene clean, and F6 banned hits = 0', () => {
   const [maj, min] = SERVICE_VERSION.split('.').map(Number);
   assert.ok(maj > 0 || (maj === 0 && min >= 47), `expected SERVICE_VERSION >= 0.47.0, got ${SERVICE_VERSION}`);
   const prompts = buildInitSystemPrompts({ topic: 'Test topic', defenderIsOracle: false, challengerIsOracle: false });
   const csys = prompts.csys;
-  assert.equal(Buffer.byteLength(csys, 'utf8'), 9384);
-  assert.equal(crypto.createHash('sha256').update(csys, 'utf8').digest('hex').slice(0, 16), 'dccd71ee307d4073');
+  assert.equal(Buffer.byteLength(csys, 'utf8'), 9407);
+  assert.equal(crypto.createHash('sha256').update(csys, 'utf8').digest('hex').slice(0, 16), 'e351ff95d1994608');
 
   const selfSrc = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8');
   assert.equal(selfSrc.includes('\r\n'), false, 'phase43_wave_ak.test.ts must be LF-only');

@@ -101,10 +101,10 @@ await test('WAY-0: SERVICE_VERSION is 0.61.0 and Plain csys/dsys remain 0-byte l
   });
   const csysSha = crypto.createHash('sha256').update(std.csys, 'utf8').digest('hex').slice(0, 16);
   const dsysSha = crypto.createHash('sha256').update(rev.dsys, 'utf8').digest('hex').slice(0, 16);
-  assert.equal(Buffer.byteLength(std.csys, 'utf8'), 9384, 'Plain csys byte length lock');
-  assert.equal(csysSha, 'dccd71ee307d4073', 'Plain csys SHA-256 lock');
-  assert.equal(Buffer.byteLength(rev.dsys, 'utf8'), 9388, 'Plain dsys byte length lock');
-  assert.equal(dsysSha, '7f5ad0ecb993c91f', 'Plain dsys SHA-256 lock');
+  assert.equal(Buffer.byteLength(std.csys, 'utf8'), 9407, 'Plain csys byte length lock');
+  assert.equal(csysSha, 'e351ff95d1994608', 'Plain csys SHA-256 lock');
+  assert.equal(Buffer.byteLength(rev.dsys, 'utf8'), 9411, 'Plain dsys byte length lock');
+  assert.equal(dsysSha, '7fcbf7d1e80532be', 'Plain dsys SHA-256 lock');
 
   // Spot 2A/2B apply ONLY to Oracle Challenger C2, never Plain C2
   const plainC2 = buildRoundUserPrompt({

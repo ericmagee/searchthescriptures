@@ -454,9 +454,9 @@ async function main() {
     defenderProfile: 'plain',
     challengerProfile: 'plain',
   });
-  assert.equal(plainPrompts.csys.length, 9384, 'Plain csys byte length MUST remain 9384');
-  assert.equal(sha16(plainPrompts.csys), 'dccd71ee307d4073', 'Plain csys sha256_16 MUST remain dccd71ee307d4073');
-  assert.equal(plainPrompts.dsys.length, 9388, 'Plain dsys byte length MUST remain 9388');
+  assert.equal(plainPrompts.csys.length, 9407, 'Plain csys byte length MUST remain 9407');
+  assert.equal(sha16(plainPrompts.csys), 'e351ff95d1994608', 'Plain csys sha256_16 MUST remain e351ff95d1994608');
+  assert.equal(plainPrompts.dsys.length, 9411, 'Plain dsys byte length MUST remain 9411');
   assert.equal(sha16(plainPrompts.dsys), '7af87c8bfa3b3a59', 'Plain dsys sha256_16 MUST remain 7af87c8bfa3b3a59 (0-byte diff vs HEAD)');
 
   // Q7

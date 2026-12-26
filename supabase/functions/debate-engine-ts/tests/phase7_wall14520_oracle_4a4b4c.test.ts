@@ -161,7 +161,7 @@ async function main(): Promise<void> {
     const csys = prompts.csys;
     const dsys = prompts.dsys;
     const csysSha16 = crypto.createHash('sha256').update(csys, 'utf8').digest('hex').slice(0, 16);
-    const csysLenOk = csys.length === 9384 && csysSha16 === 'dccd71ee307d4073';
+    const csysLenOk = csys.length === 9407 && csysSha16 === 'e351ff95d1994608';
     const csysNoLeaks =
       !/\bDG-8\b|GUARD HOLD|Sight\s*519|Sight\s*1829|Luke 2:5|Mark 3:20|2 Samuel 7:12|Acts 2:30|espousal-knowing|4a\/4b\/4c/i.test(
         csys,

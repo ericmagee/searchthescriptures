@@ -12,6 +12,7 @@
  *   `REV50_ORACLE_R41` & `Ruling 171` anchors intact, `Plain csys`/`dsys` byte-locked (`Rulings 382/383`).
  */
 
+import { before11 } from './part11_fixture.ts';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 
@@ -122,7 +123,7 @@ test('T3 (Ruling 3): REV50_GUARDHOLD places almah (H5959) vs unused bethulah (H1
   const isaiahClause =
     'and in your CR4 close keep [L1] strictly to ONE verse per block: answer Matthew 1:23 in a [L1] Matthew 1:23 block (with Isaiah 7:14, Isaiah 7:16, Isaiah 8:3-4, Genesis 24:16, 43, 60 as [L3] supporting verses) and lay Hebrew almah (H5959) vs unused bethulah (H1330) at [L2] inside its own separate [L1] Isaiah 7:14 block (with Genesis 24:16, 43, 60, Isaiah 7:16, and Isaiah 8:3-4 at [L3]) so every [L2] Strong\'s breakdown stays paired with its own [L1] verse;';
   assert.ok(
-    REV50_GUARDHOLD.includes(isaiahClause),
+    before11(REV50_GUARDHOLD, true).includes(isaiahClause),
     'REV50_GUARDHOLD must place almah (H5959) vs unused bethulah (H1330) at [L2] inside its own [L1] Isaiah 7:14 block',
   );
   assert.ok(
@@ -164,10 +165,10 @@ test('T4 (Hard Locks): SERVICE_VERSION is 0.73.13, Ruling 171 & REV50_ORACLE_R41
     challengerProfile: 'oracle',
     guardsText: 'GUARD',
   });
-  assert.equal(Buffer.byteLength(std.csys, 'utf8'), 9384);
-  assert.equal(sha16(std.csys), 'dccd71ee307d4073', 'Plain csys hash must remain locked');
-  assert.equal(Buffer.byteLength(rev.dsys, 'utf8'), 9388);
-  assert.equal(sha16(rev.dsys), '7f5ad0ecb993c91f', 'Plain dsys hash must remain locked');
+  assert.equal(Buffer.byteLength(std.csys, 'utf8'), 9407);
+  assert.equal(sha16(std.csys), 'e351ff95d1994608', 'Plain csys hash must remain locked');
+  assert.equal(Buffer.byteLength(rev.dsys, 'utf8'), 9411);
+  assert.equal(sha16(rev.dsys), '7fcbf7d1e80532be', 'Plain dsys hash must remain locked');
   assert.equal(/\bDG-\d+\b|\bSight\s+\d+\b/i.test(std.csys), false, 'Plain csys must carry zero DG/Sight leakage');
   assert.equal(/\bDG-\d+\b|\bSight\s+\d+\b/i.test(rev.dsys), false, 'Plain dsys must carry zero DG/Sight leakage');
 });

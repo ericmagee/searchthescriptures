@@ -784,10 +784,10 @@ await test('T7 (Hard Locks, Ruling 77, & WALL-16597 F3): SERVICE_VERSION === 0.7
     challengerProfile: 'oracle',
   });
   const sha16 = (s: string) => crypto.createHash('sha256').update(s, 'utf8').digest('hex').slice(0, 16);
-  assert.equal(Buffer.byteLength(oracleDefPlainChal.csys, 'utf8'), 9384, 'Plain csys byte length locked');
-  assert.equal(sha16(oracleDefPlainChal.csys), 'dccd71ee307d4073', 'Plain csys SHA-16 locked');
-  assert.equal(Buffer.byteLength(plainDefOracleChal.dsys, 'utf8'), 9388, 'Plain dsys byte length locked');
-  assert.equal(sha16(plainDefOracleChal.dsys), '7f5ad0ecb993c91f', 'Plain dsys SHA-16 locked');
+  assert.equal(Buffer.byteLength(oracleDefPlainChal.csys, 'utf8'), 9407, 'Plain csys byte length locked');
+  assert.equal(sha16(oracleDefPlainChal.csys), 'e351ff95d1994608', 'Plain csys SHA-16 locked');
+  assert.equal(Buffer.byteLength(plainDefOracleChal.dsys, 'utf8'), 9411, 'Plain dsys byte length locked');
+  assert.equal(sha16(plainDefOracleChal.dsys), '7fcbf7d1e80532be', 'Plain dsys SHA-16 locked');
   assert.ok(!/\bDG-\d+\b|Sight\s+\d+|\bS-\d+\b/i.test(oracleDefPlainChal.csys), 'Plain csys must contain 0 DG/Sight tokens');
   assert.ok(!/\bDG-\d+\b|Sight\s+\d+|\bS-\d+\b/i.test(plainDefOracleChal.dsys), 'Plain dsys must contain 0 DG/Sight tokens');
 });

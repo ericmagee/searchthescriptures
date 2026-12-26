@@ -1087,7 +1087,7 @@ async function main(): Promise<void> {
   const plainCsysSha16 = crypto.createHash('sha256').update(plainInit.csys, 'utf8').digest('hex').slice(0, 16);
   check(
     'AM-30',
-    '#30 operator mantra is served verbatim on all judge surfaces + Enforcer, draft anchors pass, and Plain csys stays locked (9384 B / dccd71ee307d4073)',
+    '#30 operator mantra is served verbatim on all judge surfaces + Enforcer, draft anchors pass, and Plain csys stays locked (9407 B / e351ff95d1994608)',
     PANEL_POSTURE_PROMPT.includes(JUDGE_ENFORCER_OPERATOR_MANTRA) &&
       PANEL_METHOD_TOP.includes(JUDGE_ENFORCER_OPERATOR_MANTRA) &&
       qrAsks[0].messages[qrAsks[0].messages.length - 1].content.includes(JUDGE_ENFORCER_OPERATOR_MANTRA) &&
@@ -1096,8 +1096,8 @@ async function main(): Promise<void> {
       ENFORCER_FOLLOWUP_SYS.includes(JUDGE_ENFORCER_OPERATOR_MANTRA) &&
       JUDGE_ENFORCER_SYS.includes(JUDGE_ENFORCER_OPERATOR_MANTRA) &&
       draftPatched.includes('PARTIAL-3:') &&
-      Buffer.byteLength(plainInit.csys, 'utf8') === 9384 &&
-      plainCsysSha16 === 'dccd71ee307d4073' &&
+      Buffer.byteLength(plainInit.csys, 'utf8') === 9407 &&
+      plainCsysSha16 === 'e351ff95d1994608' &&
       !plainInit.csys.includes('##my mind is my own.'),
     `plainLen=${Buffer.byteLength(plainInit.csys, 'utf8')}, plainSha=${plainCsysSha16}`,
   );

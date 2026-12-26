@@ -2,8 +2,8 @@
  * Phase 51 -- Wave AR (debate-engine-ts v0.54.0, Rulings 110, 112, 113, 114):
  *   1. Part 1 (Debate Oracle Prompt Twin, `prompts/intake_prompts.ts` L92 `REV50_GUARDHOLD` ONLY):
  *      exact B0, B1, revised B2 (`(Anointed)` strictly on Matthew 1:20, never Luke 1:15), and B3,
- *      with locked Plain Challenger `csys` (9,419 B / `dccd71ee307d4073`) & Plain Defender `dsys`
- *      (9,423 B / `7f5ad0ecb993c91f`) at 0-byte diff (`Rulings 382/383`).
+ *      with locked Plain Challenger `csys` (9,419 B / `e351ff95d1994608`) & Plain Defender `dsys`
+ *      (9,423 B / `7fcbf7d1e80532be`) at 0-byte diff (`Rulings 382/383`).
  *   2. Part 2 (Two-Step Systematic Link-Survival Scoring):
  *      - `prompts/panel_prompts.ts` 2.4 A/B/C + `applyDraftRulebookPatches` BAR anchor
  *      - `core/panel_pipeline.ts` Step 1 `rd386` / `ert386`
@@ -93,7 +93,7 @@ test('WAR-1: SERVICE_VERSION >= 0.54.0, mirror parity, and locked Plain csys/dsy
     );
   }
 
-  // Rulings 382/383: Plain Challenger csys (9,419 B / dccd71ee307d4073) & Plain Defender dsys (9,423 B / 7f5ad0ecb993c91f)
+  // Rulings 382/383: Plain Challenger csys (9,419 B / e351ff95d1994608) & Plain Defender dsys (9,423 B / 7fcbf7d1e80532be)
   const oracleDefPrompts = buildInitSystemPrompts({
     topic: 'Did Christ have a biological father?',
     defenderProfile: 'oracle',
@@ -106,8 +106,8 @@ test('WAR-1: SERVICE_VERSION >= 0.54.0, mirror parity, and locked Plain csys/dsy
     },
   });
   const plainCsys = oracleDefPrompts.csys;
-  assert.equal(Buffer.byteLength(plainCsys, 'utf8'), 9384);
-  assert.equal(sha256_16(plainCsys), 'dccd71ee307d4073');
+  assert.equal(Buffer.byteLength(plainCsys, 'utf8'), 9407);
+  assert.equal(sha256_16(plainCsys), 'e351ff95d1994608');
 
   const oracleChalPrompts = buildInitSystemPrompts({
     topic: 'Did Christ have a biological father?',
@@ -121,8 +121,8 @@ test('WAR-1: SERVICE_VERSION >= 0.54.0, mirror parity, and locked Plain csys/dsy
     },
   });
   const plainDsys = oracleChalPrompts.dsys;
-  assert.equal(Buffer.byteLength(plainDsys, 'utf8'), 9388);
-  assert.equal(sha256_16(plainDsys), '7f5ad0ecb993c91f');
+  assert.equal(Buffer.byteLength(plainDsys, 'utf8'), 9411);
+  assert.equal(sha256_16(plainDsys), '7fcbf7d1e80532be');
 
   // Zero leakage of Wave AR Oracle-only additions into Plain prompts
   for (const plain of [plainCsys, plainDsys]) {

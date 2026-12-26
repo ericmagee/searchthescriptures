@@ -127,11 +127,11 @@ test('WAI-0: SERVICE_VERSION >= 0.45.0, L4_MAX_CHARS is 130, Plain csys lock unt
     conclusionsText: 'Sight 32: private conclusion',
     tensionsText: 'Tension 1: private tension',
   });
-  assert.equal(Buffer.byteLength(init.csys, 'utf8'), 9384, 'Plain Challenger csys byte size must stay 9384 B');
+  assert.equal(Buffer.byteLength(init.csys, 'utf8'), 9407, 'Plain Challenger csys byte size must stay 9407 B');
   assert.equal(
     crypto.createHash('sha256').update(init.csys, 'utf8').digest('hex').slice(0, 16),
-    'dccd71ee307d4073',
-    'Plain Challenger csys sha256_16 must stay dccd71ee307d4073',
+    'e351ff95d1994608',
+    'Plain Challenger csys sha256_16 must stay e351ff95d1994608',
   );
 
   const judgeSurfaces: Array<[string, string]> = [

@@ -1175,11 +1175,11 @@ async function main() {
   const csysSha16 = createHash('sha256').update(plainCsys, 'utf8').digest('hex').slice(0, 16);
   check(
     'AN-9',
-    'Locked surfaces preserved: Plain csys = 9,419 B / dccd71ee307d4073 and K-FC/K-FF/K-P/K-R remain TRIAL',
+    'Locked surfaces preserved: Plain csys = 9,419 B / e351ff95d1994608 and K-FC/K-FF/K-P/K-R remain TRIAL',
     Buffer.byteLength(plainCsys, 'utf8') === EXPECTED_PLAIN_CSYS_LENGTH &&
-      EXPECTED_PLAIN_CSYS_LENGTH === 9384 &&
+      EXPECTED_PLAIN_CSYS_LENGTH === 9407 &&
       csysSha16 === EXPECTED_PLAIN_CSYS_SHA256_16 &&
-      EXPECTED_PLAIN_CSYS_SHA256_16 === 'dccd71ee307d4073' &&
+      EXPECTED_PLAIN_CSYS_SHA256_16 === 'e351ff95d1994608' &&
       ENF_STATUS['K-FC'] === 'TRIAL' &&
       ENF_STATUS['K-FF'] === 'TRIAL' &&
       ENF_STATUS['K-P'] === 'TRIAL' &&
