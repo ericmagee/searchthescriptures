@@ -23,6 +23,9 @@ const SILENT = new RegExp(
     `\\b${ROW}\\b(?: \\w+){0,4}? (?:${TELL}(?:e|es|s)? no|(?:do|does|did) not (?:\\w+ly )?${TELL}e?|(?:never|nowhere) ${TELL}(?:e|es|s)?)\\b`,
     '\\b(?:not|never|nowhere) (?:\\w+ly )?(?:stated|narrated|told|mentioned)\\b',
     '\\b(?:is|are|was|were|be|remains?|left|leaves?) (?:\\w+ ){0,4}?unstated\\b',
+    // "says nothing", "is silent on" (Wall 19674 A): beside a named row or another ground they do no harm, as for the words above.
+    `\\b${TELL}(?:e|es|s)? nothing\\b`,
+    '\\b(?:is|are|was|were|be|remains?|stays?) (?:\\w+ ){0,2}?silent\\b',
   ].join('|'),
   'i',
 );
@@ -35,8 +38,8 @@ const clausesOf = (text: string): string[] =>
   text.split(/[;:]\s*|\.(?:\s+|$)|,\s+(?=(?:so|thus|therefore|hence|and|but|while|yet|because|since)\b)/i).filter(c => c.replace(GRADE_AGAIN, '') !== '');
 
 /** A verse named only to say that it does not state the point is silence too: "Matthew 1:18 does not narrate his begetting." (Wall 19602 A 2) */
-const ONE_VERSE = '(?:\\b[1-3] )?\\b[A-Z][a-z]+(?: of [A-Z][a-z]+)? \\d+:\\d+(?:[-\\u2013]\\d+)?(?:,? (?:and )?\\d+(?![\\d:]| [A-Z]))*';
-const VERSE_IS_SILENT = new RegExp(`${ONE_VERSE}(?:(?:,? (?:and|or|nor) |, )${ONE_VERSE})*(?= (?:(?:do|does|did) not (?:\\w+ly )?${TELL}|(?:never|nowhere) ${TELL}|${TELL}(?:e|es|s)? no\\b))`, 'g');
+const ONE_VERSE = '(?:\\b[1-3] )?\\b[A-Z][a-z]+(?: of [A-Z][a-z]+)? \\d+:\\d+(?:[-\\u2013]\\d+)?(?:,? (?:and |or |nor )?(?:\\d+:\\d+(?:[-\\u2013]\\d+)?|\\d+(?![\\d:]| [A-Z])))*';
+const VERSE_IS_SILENT = new RegExp(`${ONE_VERSE}(?:(?:,? (?:and|or|nor) |, )${ONE_VERSE})*(?= (?:(?:do|does|did) not (?:\\w+ly )?${TELL}|(?:never|nowhere) ${TELL}|${TELL}(?:e|es|s)? (?:no|nothing)\\b|(?:is|are|was|were|remains?|stays?) (?:\\w+ly )?silent\\b))`, 'g');
 
 /** Whether the words given for a decision say nothing but that no verse states the point. */
 export function onlyGroundIsSilence(words: Array<string | undefined>): boolean {
