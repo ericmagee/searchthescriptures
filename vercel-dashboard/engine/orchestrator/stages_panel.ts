@@ -1,5 +1,5 @@
 import { answerCheckConditionEnabled, checkConditionLines, checkStatementIs, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from '../core/answer_check_condition.ts';
-import { decisionStatementsEnabled, RESULT_STATEMENT_FORM, resultStatementOf, statementOf, statementText, withStatementOf } from '../core/decision_statements.ts';
+import { decisionStatementsEnabled, namesBothSides, RESULT_STATEMENT_FORM, resultStatementOf, statementOf, statementText, withStatementOf } from '../core/decision_statements.ts';
 import { mendedLine, readWholeSheet, unreadableSheetReason } from '../core/sheet_mend.ts';
 import {
   applyReadersLayersRule,
@@ -6234,7 +6234,7 @@ export async function runWaveBjReconPhaseForOutcomes(
 
   const repliesBySeat: Record<string, ReconsiderationReply[]> = {};
   const threadsBySeat = new Map<string, Array<{ role: string; content: string }>>();
-  const resultAfterRecon = new Map<string, string>();
+  const resultAfterRecon = new Map<string, { text: string; older: boolean }>();
   const reconRepliesRaw: Array<{
     seat: string;
     fam: ModelSeatConfig['fam'];
@@ -6524,6 +6524,9 @@ export async function runWaveBjReconPhaseForOutcomes(
             .map(p => ({ item_id: p.id, code: 'INTERNAL_CONTRADICTION', reason: WITHDRAWN_ANSWER_MARKS }));
         });
         const toReturn = [...faults, ...marksBeside, ...notShown(), ...sentenceFaults()];
+        // The grades that the kept statement speaks of; where one of them ends otherwise, the statement is an older one (Wall 19387 D 2).
+        const gradesNow = (): string => parsedReplies.map(r => `${r.item_id.trim().toUpperCase()} ${finalGrade(r) ?? r.action}`).sort().join('|');
+        let stated = gradesNow();
         if (toReturn.length > 0 && Date.now() < stepDeadlineMs - 15_000) {
           const returnPrompt = buildVerdictLedgerRetryUserPrompt(toReturn, phase2Notice, { onlyItemsAtFault: true });
           const returnMsgs = [...(threadsBySeat.get(j.seat) || []), { role: 'user', content: returnPrompt }];
@@ -6545,32 +6548,46 @@ export async function runWaveBjReconPhaseForOutcomes(
             addedCosts.push(toCallCostEntry(returnStage, j.seat, j.api_model, again));
             threadsBySeat.set(j.seat, [...returnMsgs, { role: 'assistant', content: again.text }]);
             const o = parseWaveBjJsonObject(again.text);
-            resultGiven = resultStatementOf(o) ?? resultGiven;
+            // This reply answers only what was sent back: its statement takes the place of the first where it speaks of both sides (Wall 19382 B).
+            const resultNow = resultStatementOf(o);
+            const takesPlace = Boolean(resultNow && (!resultGiven || namesBothSides(resultNow)));
+            if (takesPlace) resultGiven = resultNow;
             const given = repliesOf(
               [o?.links, o?.answer_checks, o?.collisions, o?.replies]
                 .flatMap(list => (Array.isArray(list) ? list : []))
                 .map(x => {
                   if (!x || typeof x !== 'object') return x;
                   const item_id = x.item_id ?? x.id;
-                  const new_grade = x.new_grade ?? x.grade ?? x.status;
+                  // A blank, "null", "none" or "-" is an absence (Walls 19418 B 1, 19430 AG-6).
+                  const filled = (v: unknown): boolean => (typeof v === 'string' ? !/^\s*(?:null|undefined|none|n\/a|[-\u2013\u2014]*)\s*$/i.test(v) : v !== undefined && v !== null);
+                  const new_grade = [x.new_grade, x.grade, x.status].find(filled);
                   const idUp = String(item_id || '').trim().toUpperCase();
                   const sent = diffById.get(idUp);
                   // A sentence given in the return, in either field, takes the place of the first (Wall 19282, 3).
-                  const isCheck = (sent ?? ownItems.get(idUp))?.kind === 'answer_check';
+                  const kind = (sent ?? ownItems.get(idUp))?.kind;
+                  const isCheck = kind === 'answer_check';
                   const said = isCheck ? statementOf(x) ?? statementText(x.reason) : statementText(x.reason) ?? statementOf(x);
                   const saidNow = decisionStatementsEnabled() && said ? { reason: said } : {};
-                  if (!sent) return { ...x, item_id, new_grade, ...saidNow };
-                  // The return asks for what was missing: the rest of the first reply stands.
-                  const first = parsedReplies.find(r => r.item_id.trim().toUpperCase() === sent.item_id.trim().toUpperCase());
-                  const given = Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined && v !== null && v !== ''));
-                  const same = new_grade && normalizeWaveBjGradeByKind(sent.kind, String(new_grade)) === normalizeWaveBjGradeByKind(sent.kind, sent.enforcer_grade);
-                  const action = x.action ?? (new_grade ? (same ? 'ACCEPT' : 'HOLD') : first?.action);
+                  // The return asks for what was missing: the rest of the first reply stands, for an own item too (Wall 19340 C).
+                  const before = parsedReplies.find(r => r.item_id.trim().toUpperCase() === idUp);
+                  const given = Object.fromEntries(Object.entries(x).filter(([, v]) => filled(v)));
+                  const norm = (g: unknown): string => (g && kind ? String(normalizeWaveBjGradeByKind(kind, String(g)) ?? '') : '');
+                  // A grade that is not the judge's own is an ACCEPT of it, a third grade too (Wall 19437 C).
+                  const taken = sent && norm(new_grade) && norm(new_grade) !== norm(sent.judge_grade);
+                  const again = before && norm(new_grade) === norm(finalGrade(before));
+                  const action = filled(x.action) ? x.action : (new_grade && !again ? (taken ? 'ACCEPT' : 'HOLD') : before?.action);
+                  // ACCEPT without a grade, after an ACCEPT, stays on the grade of the first reply (Wall 19430 AG-1).
+                  const grade = new_grade ?? (before?.action === 'ACCEPT' && toReply({ item_id, action }).action === 'ACCEPT' ? before.new_grade : undefined);
+                  // With another grade than the first reply ends on, nothing of its argument is carried over (Wall 19391 A). The action is read as the reader of a reply reads it: ACCEPT, else HOLD (Wall 19418 B 2).
+                  const ends = sent ? finalGrade(toReply({ item_id, action, new_grade: grade })) : grade;
+                  const first = before && norm(ends) === norm(finalGrade(before)) ? before : undefined;
                   const layers = given.layers && typeof given.layers === 'object' && !Array.isArray(given.layers) ? { ...first?.layers, ...given.layers } : first?.layers;
-                  return { ...first, ...given, layers, item_id, new_grade: new_grade ?? first?.new_grade, action, ...saidNow };
+                  return { ...first, ...given, layers, item_id, new_grade: grade ?? first?.new_grade, action, ...saidNow };
                 }),
             ).filter(r => toReturn.some(d => d.item_id.toUpperCase() === r.item_id.toUpperCase()));
             const givenIds = new Set(given.map(r => r.item_id.toUpperCase()));
             parsedReplies = [...parsedReplies.filter(r => !givenIds.has(r.item_id.toUpperCase())), ...given];
+            if (takesPlace) stated = gradesNow();
             ownRefused = await refusedOwn();
             addedLogs.push({
               run_token: cp.run_token,
@@ -6617,7 +6634,7 @@ export async function runWaveBjReconPhaseForOutcomes(
           }
         }
         repliesBySeat[j.seat] = parsedReplies;
-        if (resultGiven) resultAfterRecon.set(j.seat, resultGiven);
+        if (resultGiven) resultAfterRecon.set(j.seat, { text: resultGiven, older: gradesNow() !== stated });
         const repliedIdSet = new Set(parsedReplies.map(r => r.item_id.trim().toUpperCase()));
         const askedIds = [...diffs, ...withdrawn].map(d => d.item_id);
         const missingIds = askedIds.filter(id => !repliedIdSet.has(id.trim().toUpperCase()));
@@ -6704,7 +6721,7 @@ export async function runWaveBjReconPhaseForOutcomes(
       ? {
           ...j,
           conversation_messages: threadsBySeat.get(j.seat),
-          ...(resultAfterRecon.has(j.seat) ? { recon_result_statement: resultAfterRecon.get(j.seat) } : {}),
+          ...(resultAfterRecon.has(j.seat) ? { recon_result_statement: resultAfterRecon.get(j.seat)!.text, ...(resultAfterRecon.get(j.seat)!.older ? { recon_result_statement_older: true } : {}) } : {}),
         }
       : j,
   );
@@ -7828,7 +7845,7 @@ async function runWaveBjOversightPhaseForOutcomes(
         oversightFindingsToJudgeOnly: dashCfg.violationStatementsEnabled,
       },
     );
-    applied.ledger = withResultStatementAfter(j.verdict_ledger, applied.ledger, j.recon_result_statement);
+    applied.ledger = withResultStatementAfter(j.verdict_ledger, applied.ledger, j.recon_result_statement, j.recon_result_statement_older);
     if (
       dashCfg.violationStatementsEnabled &&
       applied.pending_oversight_findings &&

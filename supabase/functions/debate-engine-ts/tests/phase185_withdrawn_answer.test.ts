@@ -156,6 +156,7 @@ const askMarked = async (answers: object[]) => {
   const out = applyReconsiderationAndOversight(o.verdict_ledger, 'sol', { items: [] }, res.repliesBySeat.sol, [], undefined, { rounds: cp.rounds, checklist: cp.canonical_checklist } as any, { oversightFindingsToJudgeOnly: true });
   return {
     sent,
+    replies: res.repliesBySeat.sol,
     grades: [out.ledger.collisions[0].grade, out.ledger.answer_checks[0].grade],
     log: Object.fromEntries(res.logs.filter(l => l.rule === 'E-WITHDRAWN-ANSWER').map(l => [l.item, l.cure_status])),
   };
@@ -202,4 +203,65 @@ test('UNANSWERED is offered only where the sheet check would enter it: no answer
   };
   assert.match(await form('Romans 1:3'), /\{"item_id":"V1","new_grade":"MEETS\|MISSES","quoted_answer"/);
   assert.match(await form('Acts 2:30'), /\{"item_id":"V1","new_grade":"MEETS\|MISSES\|UNANSWERED","quoted_answer"/);
+});
+
+test('a return that gives only what was missing keeps the rest of the first reply, for the collision and for the mark (Wall 19340 C)', async () => {
+  await on(async () => {
+    // The mark lacks its layers; the return brings them alone. The break is named by its reason alone and keeps its grade and layers.
+    const r = await askMarked([{ replies: [BREAK, { ...MARK, layers: { l4: 'x' } }] }, { replies: [{ item_id: 'P1', reason: 'It names no carrier.' }, { item_id: 'V1', layers: LAYERS }] }]);
+    assert.match(r.sent[1], /ITEM V1 \[MISSING_FOUR_PARTS\]/);
+    assert.match(r.sent[1], /ITEM P1 /);
+    assert.deepEqual(r.grades, ['DEFENDER_LINK_BROKEN', 'MISSES']);
+    assert.deepEqual(r.log, { P1: 'NEW_GRADE', V1: 'NEW_GRADE' });
+    // A grade given in the return takes the place of the first.
+    const other = await askMarked([{ replies: [BREAK, { ...MARK, layers: { l4: 'x' } }] }, { replies: [{ item_id: 'V1', new_grade: 'MEETS', layers: LAYERS }, { item_id: 'P1', new_grade: 'STANDS', statement: SAID, layers: LAYERS }] }]);
+    assert.deepEqual(other.grades, ['STANDS', 'MEETS']);
+  });
+});
+
+test('a return that changes the grade carries nothing of the first argument over, for the collision and for the mark (Wall 19391 A)', async () => {
+  const was = process.env.DECISION_STATEMENTS_ENABLED;
+  try {
+    for (const value of ['true', 'false']) {
+      process.env.DECISION_STATEMENTS_ENABLED = value;
+      await on(async () => {
+        const first = { replies: [{ ...BREAK, statement: 'The words are broken off from the loins.', layers: { l4: 'x' } }, { ...MARK, layers: { l4: 'x' } }] };
+        const bare = await askMarked([first, { replies: [{ item_id: 'P1', new_grade: 'STANDS' }, { item_id: 'V1', new_grade: 'UNANSWERED' }] }]);
+        assert.deepEqual(bare.grades, ['UNDERDETERMINED', 'MEETS'], 'another grade without its own layers is refused');
+        const P1 = bare.replies.find((r: any) => r.item_id === 'P1');
+        assert.deepEqual([P1.new_grade, P1.reason, P1.pressed_verse, P1.quoted_answer, P1.why_not_fit, P1.layers?.l1], ['STANDS', undefined, undefined, undefined, undefined, undefined]);
+        // With its layers and no statement: refused where a statement is asked for, as before.
+        const noWord = await askMarked([first, { replies: [{ item_id: 'P1', new_grade: 'STANDS', layers: LAYERS }, { item_id: 'V1', layers: LAYERS }] }]);
+        assert.deepEqual(noWord.grades, [value === 'true' ? 'UNDERDETERMINED' : 'STANDS', 'MISSES']);
+        const whole = await askMarked([first, { replies: [{ item_id: 'P1', new_grade: 'STANDS', statement: SAID, layers: LAYERS }, { item_id: 'V1', layers: LAYERS }] }]);
+        assert.deepEqual(whole.grades, ['STANDS', 'MISSES']);
+        const same = await askMarked([first, { replies: [{ item_id: 'P1', new_grade: 'defender_link_broken', layers: LAYERS }, { item_id: 'V1', new_grade: 'MISSES', layers: LAYERS }] }]);
+        assert.deepEqual(same.grades, ['DEFENDER_LINK_BROKEN', 'MISSES'], 'the same grade keeps the rest of the first reply');
+      });
+    }
+  } finally {
+    if (was === undefined) delete process.env.DECISION_STATEMENTS_ENABLED;
+    else process.env.DECISION_STATEMENTS_ENABLED = was;
+  }
+});
+
+for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const)
+  for (const head of ['### ANSWER: Acts 2:30 and Luke 1:27', 'MEANS: "He is the fruit of the loins."', '**ANSWER: Acts 2:30**\nMEANS: "He is the fruit of the loins."', '### ANSWER: Acts 2:30\nI take it as it stands.\nMEANS: "He is the fruit of the loins."'])
+    test(`under the head "${head.split('\n').map(h => h.slice(0, 6)).join(' + ')}" every set of layers is printed, with its head: ${side} (Wall 19438 C 2)`, async () => {
+      const first = '[L1] Acts 2:30: "of the fruit of his loins"\n[L4] The first step.';
+      const third = '[L1] Luke 1:27: "of the house of David"\n[L4] The last step.';
+      const whole = [head, first, '', ANSWER, '', '---', third].join('\n');
+      const lines = (s: string): string => s.split('\n').filter(l => l && l !== '---').join('\n');
+      const rounds = { ...debate(p), [`${p}3`]: `## The answers\n\n[L1] Mark 1:1: "The beginning"\n\n${whole}\n\n### ANSWER: Mark 1:2\n[L1] Mark 1:2: "Behold"`, [`${p}4`]: `${CLOSE}\n\n${head}\n${first}\n\n${third}` };
+      const [item] = await on(() => withdrawnAnswerItems(rounds, checklist(side)));
+      assert.deepEqual([item.answer.round, lines(item.answer.text)], [`${p}3`, lines(whole)]);
+      assert.deepEqual(item.new_answers.map(lines), [`${head}\n${first}\n${third}`]);
+    });
+
+test('an answer is found by its head where a MEANS line stands between and the [L1] is another verse (Wall 19449 WA-1)', async () => {
+  const cl = checklist('DEFENDER');
+  cl.collisions = [{ ...cl.collisions[0], verse: 'Luke 1:27', verses: ['Luke 1:27'] }];
+  const whole = `### ANSWER: Luke 1:27\nMEANS: "It names the house of the man."\n${ANSWER}`;
+  const [item] = await on(() => withdrawnAnswerItems({ ...debate('CR'), CR3: `x\n\n${whole}` }, cl));
+  assert.equal(item.answer.text, whole);
 });

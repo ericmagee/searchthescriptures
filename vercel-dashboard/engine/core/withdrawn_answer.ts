@@ -67,7 +67,34 @@ export function wordsWithdrawn(paragraph: string, next = ''): string[] {
   return out.filter(q => plain(q).split(' ').length >= 5);
 }
 
-const BLOCK_START = /\n(?=\s*(?:#{1,6}\s|[*_]*ANSWER\s*:|[-*\s_]*\[L1\]))/i;
+const BLOCK_START = /\n(?=\s*(?:#{1,6}\s|[*_]*ANSWER\s*:|[-*_\u2022\s]*MEANS\b|[-*\s_]*\[L1\]))/i;
+
+const MEANS_LINE = /^[-*_\u2022\s]*MEANS\b/i;
+const FIRST_LAYER = /^[-*\s_]*\[L1\]/i;
+/** A rule line, or nothing: it ends no answer. */
+export const isRuleLine = (piece: string): boolean => /^[-*_\s]*$/.test(piece);
+/** Whether further sets of layers belong to this block: its head names a verse, or is a MEANS line that quotes the press (Walls 19438 C, 19443 A). */
+export function headBindsSets(block: string): boolean {
+  const lines = block.trim().split('\n');
+  const first = lines.findIndex(l => FIRST_LAYER.test(l));
+  return lines.slice(0, first < 0 ? undefined : first).some(l =>
+    (/^\s*#{1,6}\s|^\W*ANSWER\s*:|^\W*(?:\d+[.)]\s*)?Answers?\s+to\s/i.test(l) && refsOf(l).length > 0) || (MEANS_LINE.test(l) && /["\u201C]/.test(l)));
+}
+/** Whether a piece of a round belongs to the block before it: a set of layers under its head, or a MEANS line under the head of an answer (Walls 19448 B 2, 19449 WA-1, RR-8a). */
+export function belongsTo(piece: string, before: string | undefined): boolean {
+  if (!before) return false;
+  if (FIRST_LAYER.test(piece)) return headBindsSets(before);
+  const head = before.trim().split('\n')[0];
+  return MEANS_LINE.test(piece) && !MEANS_LINE.test(head) && headBindsSets(head);
+}
+
+/** The blocks of a round: every set of layers under such a head stands in the block of that head. */
+const blocksOf = (text: string): string[] =>
+  text.split(BLOCK_START).filter(x => !isRuleLine(x)).reduce<string[]>((out, piece) => {
+    if (belongsTo(piece, out[out.length - 1])) out[out.length - 1] += `\n${piece}`;
+    else out.push(piece);
+    return out;
+  }, []);
 
 /** The verses a block takes up: those of its head line and of its [L1]. */
 const headVerses = (block: string): string[] => {
@@ -99,7 +126,7 @@ export function withdrawnAnswerItems(rounds: Rounds, checklist: CanonicalCheckli
       let answer: WithdrawnAnswerItem['answer'] | null = null;
       let under: string[] = [];
       for (let k = w.n - 1; k >= 1 && !answer; k--) {
-        const blocks = String(rounds[`${w.tag}${k}`] || '').split(BLOCK_START);
+        const blocks = blocksOf(String(rounds[`${w.tag}${k}`] || ''));
         const at = blocks.filter(b => headVerses(b).some(r => verses.includes(r)) && w.words.some(q => ` ${plain(b)} `.includes(` ${plain(q)} `)));
         if (at.length === 0) continue;
         answer = { round: `${w.tag}${k}`, text: at[at.length - 1].trim() };
@@ -115,8 +142,7 @@ export function withdrawnAnswerItems(rounds: Rounds, checklist: CanonicalCheckli
           .map(v => ({ id: v.id, verse: v.verse, means: v.means, answered: sideAnsweredPressedVerse(rounds, v.side, v.verse) })),
         answer,
         withdrawal: { round: `${w.tag}${w.n}`, text: w.text },
-        new_answers: String(rounds[`${w.tag}${w.n}`] || '')
-          .split(BLOCK_START)
+        new_answers: blocksOf(String(rounds[`${w.tag}${w.n}`] || ''))
           .filter(b => b.trim().includes('\n') && headVerses(b).some(r => under.includes(r)) && !b.includes(w.text))
           .map(b => b.trim()),
       });

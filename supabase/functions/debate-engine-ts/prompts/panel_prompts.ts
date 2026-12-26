@@ -2442,7 +2442,10 @@ export function buildReconsiderationUserPrompt(
       const lastWordsLine = d.kind === 'link' ? formatLastWordsLine(lastWords, d.item_id) : null;
       return (
         `${i + 1}. ITEM ${d.item_id} (${d.kind}${scopeTag}): YOUR GRADE = ${d.judge_grade} | CENTRAL ENFORCER = ${d.enforcer_grade}\n` +
-        `   ENFORCER LAYERS: [L1] ${d.ref.layers.l1 || ''} | [L2] ${d.ref.layers.l2 || ''} | [L3] ${d.ref.layers.l3 || ''}${linksStr ? ` | [LINKS] ${linksStr}` : ''} | [L4] ${d.ref.layers.l4 || ''}\n` +
+        // A check graded MEETS needs no layers: where none are given, no empty line of them is printed (Wall 19377 C 4).
+        (d.kind === 'answer_check' && !['l1', 'l2', 'l3', 'l4'].some(k => String(d.ref.layers[k as 'l1'] || '').trim())
+          ? ''
+          : `   ENFORCER LAYERS: [L1] ${d.ref.layers.l1 || ''} | [L2] ${d.ref.layers.l2 || ''} | [L3] ${d.ref.layers.l3 || ''}${linksStr ? ` | [LINKS] ${linksStr}` : ''} | [L4] ${d.ref.layers.l4 || ''}\n`) +
         `   ENFORCER REASON: ${d.ref.reason}` +
         (lastWordsLine ? `\n   ${lastWordsLine}` : '') +
         (printed.has(d.item_id.trim().toUpperCase()) ? `\n${printed.get(d.item_id.trim().toUpperCase())}` : '')
