@@ -4827,6 +4827,10 @@ export async function stagePanelUnfinishedSheet(
   };
 }
 
+/** An answer to a concede given again: its layers, and with an AGREE its statement, as in the first reply (Wall 19282, 8). */
+const concedeAnswerIsWhole = (ca: JudgeConcedeAnswer): boolean =>
+  hasValidDecisionLayers(ca.layers, true) && !(decisionStatementsEnabled() && ca.answer === 'AGREE' && !statementOf(ca));
+
 /**
  * `PANEL_OVERRIDE_CHECK`: the override checks and send-backs for which their own step had no time. The runner puts it
  * between two steps, and `override_check_resume` holds the step that then follows.
@@ -4840,7 +4844,7 @@ export async function stagePanelOverrideCheck(cp: DebateCheckpoint, transports: 
   const base = { cp, dash, transports, costs, stepDeadlineMs: Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS };
   const readAnswers = (text: string): JudgeConcedeAnswer[] =>
     (parseConcedeAnswersArray(parseWaveBjJsonObject(text)?.concede_answers) || []).filter(
-      ca => !(readersLayersRuleEnabled() && leftOutLayersConsequenceEnabled()) || hasValidDecisionLayers(ca.layers, true),
+      ca => !(readersLayersRuleEnabled() && leftOutLayersConsequenceEnabled()) || concedeAnswerIsWhole(ca),
     );
 
   const judgesOf = <T extends JudgeSeatOutcome>(list: T[]): Promise<T[]> => Promise.all(
@@ -4867,7 +4871,7 @@ export async function stagePanelOverrideCheck(cp: DebateCheckpoint, transports: 
           conv_id: convKey,
           thread: j.conversation_messages || [],
           promptOf: defects =>
-            buildVerdictLedgerRetryUserPrompt(defects.map(toLedgerDefect), phase2Active, { n5Active, onlyItemsAtFault: true, resultStatement: false }),
+            buildVerdictLedgerRetryUserPrompt(defects.map(toLedgerDefect), phase2Active, { n5Active, onlyItemsAtFault: true, resultStatement: false, includeConcedeAnswers: true }),
           readAnswers,
         },
         // The seat's own send-back is still to come: the override goes with it.
@@ -7548,7 +7552,7 @@ async function runWaveBjOversightPhaseForOutcomes(
                 for (const it of sbCon) {
                   const k = normCid(it.id);
                   if (ovDroppedOrHeldConcedeIds.has(k)) continue;
-                  if (enforceLayersOnSbCon && !hasValidDecisionLayers(it.layers, true)) continue;
+                  if (enforceLayersOnSbCon && !concedeAnswerIsWhole(it)) continue;
                   byId.set(k, { ...it, id: k });
                 }
                 ovConcede = Array.from(byId.values());
