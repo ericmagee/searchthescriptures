@@ -25,10 +25,11 @@ export const KIMI_PREVIEW_MAX_TOKENS = 65_536;
 export const KIMI_PREVIEW_TIME_LIMIT_SEC = 720;
 export const KIMI_PREVIEW_HARD_CAP_USD = 0.35;
 export const KIMI_PREVIEW_RESULT_CHUNK_CHARS = 12_000;
-export const KIMI_PREVIEW_LOG_CHUNK_CHARS = 3_000;
+export const KIMI_PREVIEW_LOG_CHUNK_CHARS = 1_400;
+export const KIMI_PREVIEW_MAX_LOG_LINE_CHARS = 1_850;
 
 export const KIMI_PREVIEW_STORAGE_NOTE =
-  'Zero DB writes. State and raw replies are saved BEFORE parsing in per-instance memory and /tmp/kimi_check_<run>.json (readable via GET ?step=result&run=<word>&part=0), AND emitted in 3,000-char [KIMI_CHECK_CHUNK] lines to Vercel Function Runtime Logs so every byte remains readable via get_runtime_logs even if a later GET lands on a different instance.';
+  'Zero DB writes. State and raw replies are saved BEFORE parsing in per-instance memory and /tmp/kimi_check_<run>.json (readable via GET ?step=result&run=<word>&part=0), AND emitted in <=1,400-char (serialized <=1,850-byte) [KIMI_CHECK_CHUNK] lines to Vercel Function Runtime Logs so every byte remains readable via get_runtime_logs even if a later GET lands on a different instance. Use GET ?step=logtest (free, $0.00) to verify whole log readback before spending money.';
 
 export const KIMI_PRICE_ROWS = [
   {
@@ -46,7 +47,8 @@ export const KIMI_PRICE_ROWS = [
 ];
 
 export type KimiPreviewPaidStep = 'round' | 'judge';
-export type KimiPreviewStep = 'preflight' | 'round' | 'judge' | 'result';
+export type KimiPreviewLogStep = KimiPreviewPaidStep | 'logtest';
+export type KimiPreviewStep = 'preflight' | 'logtest' | 'round' | 'judge' | 'result';
 
 export interface KimiPreviewCallRecord {
   attempt: number;
@@ -210,16 +212,95 @@ function doesChargeMatchPriceRows(rec: KimiPreviewCallRecord): boolean {
   return true;
 }
 
+export function buildKimiPreviewLogtestSample(targetLen = KIMI_PREVIEW_LOG_CHUNK_CHARS): string {
+  const header = [
+    'KIMI_LOGTEST_BEGIN "double-quoted" and \'single-quoted\' sample line.',
+    'Greek words (WALL-20001 D): γινώσκω, πνεῦμα, σπέρμα, κατὰ σάρκα, παρθένος, συνέρχομαι.',
+    'JSON-escaped snippet: {"id":"P1","grade":"STANDS","quote":"\\"thy father and I\\" (Luke 2:48)","note":"line1\\nline2"}',
+    'Second Greek check: "γινώσκω" / \'πνεῦμα\' / "σπέρμα" / \'κατὰ σάρκα\' / "παρθένος" / \'συνέρχομαι\'.',
+  ].join('\n');
+  const footer = '\nKIMI_LOGTEST_END_EXACT_1400';
+  const fillerUnit =
+    '\nRecord check line: "seed of David" (Rom 1:3) and \'house of their fathers\' (Num 1:2) stay intact across log readback.';
+  let body = header;
+  while (body.length + footer.length < targetLen) {
+    body += fillerUnit;
+  }
+  const maxBodyLen = Math.max(0, targetLen - footer.length);
+  const out = (body.slice(0, maxBodyLen) + footer).slice(0, targetLen);
+  return out;
+}
+
+export function splitTextForRuntimeLogChunks(
+  rawText: string,
+  run: string,
+  step: KimiPreviewLogStep,
+  attempt: number,
+  maxRawChars = KIMI_PREVIEW_LOG_CHUNK_CHARS,
+  maxSerializedBytes = KIMI_PREVIEW_MAX_LOG_LINE_CHARS,
+): string[] {
+  if (!rawText.length) return [''];
+  const chunks: string[] = [];
+  // Reserve wrapper space using generous worst-case chunk_idx/chunk_total digits.
+  const probeLine = (slice: string): string =>
+    `[KIMI_CHECK_CHUNK] ${JSON.stringify({
+      run,
+      step,
+      attempt,
+      chunk_idx: 999,
+      chunk_total: 999,
+      text: slice,
+    })}`;
+
+  let pos = 0;
+  while (pos < rawText.length) {
+    let end = Math.min(rawText.length, pos + maxRawChars);
+    let slice = rawText.slice(pos, end);
+    let line = probeLine(slice);
+    while (
+      end > pos + 1 &&
+      (line.length > maxSerializedBytes || Buffer.byteLength(line, 'utf8') > maxSerializedBytes)
+    ) {
+      const over = Math.max(line.length - maxSerializedBytes, Buffer.byteLength(line, 'utf8') - maxSerializedBytes);
+      const shrink = Math.max(1, Math.ceil(over / 2));
+      end = Math.max(pos + 1, end - shrink);
+      slice = rawText.slice(pos, end);
+      line = probeLine(slice);
+    }
+    // Avoid splitting a UTF-16 surrogate pair across chunk boundaries.
+    if (end < rawText.length && end > pos + 1) {
+      const code = rawText.charCodeAt(end - 1);
+      if (code >= 0xd800 && code <= 0xdbff) {
+        end -= 1;
+        slice = rawText.slice(pos, end);
+      }
+    }
+    chunks.push(slice);
+    pos = end;
+  }
+  return chunks;
+}
+
 function emitRawChunksToRuntimeLog(
   logLine: (line: string) => void,
   run: string,
-  step: KimiPreviewPaidStep,
+  step: KimiPreviewLogStep,
   authSource: string,
   rec: KimiPreviewCallRecord,
-): void {
+): {
+  chunks: number;
+  raw_chars: number;
+  raw_utf8_bytes: number;
+  raw_md5: string;
+  max_serialized_log_line_chars: number;
+  max_serialized_log_line_utf8_bytes: number;
+} {
   const { raw_text, ...meta } = rec;
   const totalLen = raw_text.length;
-  const totalChunks = Math.max(1, Math.ceil(totalLen / KIMI_PREVIEW_LOG_CHUNK_CHARS));
+  const rawUtf8Bytes = Buffer.byteLength(raw_text, 'utf8');
+  const rawMd5 = md5Hex(raw_text);
+  const slices = splitTextForRuntimeLogChunks(raw_text, run, step, rec.attempt);
+  const totalChunks = slices.length;
   logLine(
     `[KIMI_CHECK_META] ${JSON.stringify({
       run,
@@ -227,25 +308,35 @@ function emitRawChunksToRuntimeLog(
       auth_source: authSource,
       ...meta,
       raw_chars: totalLen,
+      raw_utf8_bytes: rawUtf8Bytes,
+      raw_md5: rawMd5,
       chunk_total: totalChunks,
     })}`,
   );
+  let maxLineChars = 0;
+  let maxLineUtf8Bytes = 0;
   for (let idx = 0; idx < totalChunks; idx++) {
-    const slice = raw_text.slice(
-      idx * KIMI_PREVIEW_LOG_CHUNK_CHARS,
-      (idx + 1) * KIMI_PREVIEW_LOG_CHUNK_CHARS,
-    );
-    logLine(
-      `[KIMI_CHECK_CHUNK] ${JSON.stringify({
-        run,
-        step,
-        attempt: rec.attempt,
-        chunk_idx: idx,
-        chunk_total: totalChunks,
-        text: slice,
-      })}`,
-    );
+    const line = `[KIMI_CHECK_CHUNK] ${JSON.stringify({
+      run,
+      step,
+      attempt: rec.attempt,
+      chunk_idx: idx,
+      chunk_total: totalChunks,
+      text: slices[idx],
+    })}`;
+    if (line.length > maxLineChars) maxLineChars = line.length;
+    const lineBytes = Buffer.byteLength(line, 'utf8');
+    if (lineBytes > maxLineUtf8Bytes) maxLineUtf8Bytes = lineBytes;
+    logLine(line);
   }
+  return {
+    chunks: totalChunks,
+    raw_chars: totalLen,
+    raw_utf8_bytes: rawUtf8Bytes,
+    raw_md5: rawMd5,
+    max_serialized_log_line_chars: maxLineChars,
+    max_serialized_log_line_utf8_bytes: maxLineUtf8Bytes,
+  };
 }
 
 function md5Hex(text: string): string {
@@ -555,6 +646,7 @@ function parseRoundC1Output(rawText: string): {
   has_l1: boolean;
   has_l3_or_l4: boolean;
   link_count: number;
+  chain_status: string;
   char_len: number;
   defects: string[];
 } {
@@ -566,12 +658,13 @@ function parseRoundC1Output(rawText: string): {
   const linkHits = text.match(/^[ \t>*#_-]*(?:LINK\s+[CD]?\d+|C\d+\b|D\d+\b)/gim) || [];
   if (!hasL1) defects.push('missing [L1] verse tags');
   if (!hasL3OrL4) defects.push('missing [L3]/[L4] layer tags');
-  if (linkHits.length === 0) defects.push('missing declared chain links');
+  const chainStatus = linkHits.length > 0 ? 'declared_links_found' : 'no chain ordered';
   return {
     ok: defects.length === 0,
     has_l1: hasL1,
     has_l3_or_l4: hasL3OrL4,
     link_count: linkHits.length,
+    chain_status: chainStatus,
     char_len: text.length,
     defects,
   };
@@ -993,6 +1086,61 @@ export async function handleKimiPreviewCheckRequest(
     );
   }
 
+  if (stepRaw === 'logtest') {
+    const runParam = (url.searchParams.get('run') || '').trim();
+    const logRun = runParam || 'logtest';
+    if (!RUN_WORD_RE.test(logRun)) {
+      return jsonResponse(
+        {
+          ok: false,
+          error: 'Query parameter run=<word> must be 3 to 48 ASCII letters, digits, _ or -.',
+          code: 'INVALID_RUN_WORD',
+        },
+        400,
+      );
+    }
+    const logLine = opts.logLine ?? ((line: string) => console.log(line));
+    const sample = buildKimiPreviewLogtestSample(KIMI_PREVIEW_LOG_CHUNK_CHARS);
+    const rec: KimiPreviewCallRecord = {
+      attempt: 0,
+      stage: 'LOGTEST',
+      model: KIMI_PREVIEW_MODEL,
+      elapsed_sec: 0,
+      finish_reason: 'logtest',
+      normalized_finish_reason: 'logtest',
+      prompt_tokens: 0,
+      cache_read_tokens: 0,
+      completion_tokens: 0,
+      call_cost_usd: 0,
+      expected_price_row_usd: 0,
+      provider_cost_usd: 0,
+      provider_cost_delta_usd: 0,
+      raw_text: sample,
+    };
+    const logged = emitRawChunksToRuntimeLog(logLine, logRun, 'logtest', authSource, rec);
+    return jsonResponse(
+      {
+        ok: true,
+        step: 'logtest',
+        run: logRun,
+        paid_call_made: false,
+        cost_usd: 0,
+        db_reads: 0,
+        db_writes: 0,
+        log_chunk_chars: KIMI_PREVIEW_LOG_CHUNK_CHARS,
+        max_log_line_chars: KIMI_PREVIEW_MAX_LOG_LINE_CHARS,
+        length: logged.raw_chars,
+        utf8_bytes: logged.raw_utf8_bytes,
+        md5: logged.raw_md5,
+        chunks: logged.chunks,
+        max_serialized_log_line_chars: logged.max_serialized_log_line_chars,
+        max_serialized_log_line_utf8_bytes: logged.max_serialized_log_line_utf8_bytes,
+        sample,
+      },
+      200,
+    );
+  }
+
   const run = (url.searchParams.get('run') || '').trim();
   if (!RUN_WORD_RE.test(run)) {
     return jsonResponse(
@@ -1084,7 +1232,7 @@ export async function handleKimiPreviewCheckRequest(
 
   if (stepRaw !== 'round' && stepRaw !== 'judge') {
     return jsonResponse(
-      { ok: false, error: 'Invalid step: expected preflight, round, judge, or result.', code: 'INVALID_STEP' },
+      { ok: false, error: 'Invalid step: expected preflight, logtest, round, judge, or result.', code: 'INVALID_STEP' },
       400,
     );
   }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -6,11 +7,15 @@ import test from 'node:test';
 
 import {
   buildAndVerifyKimiPreviewInputs,
+  buildKimiPreviewLogtestSample,
   clearKimiPreviewMemoryStoreForTest,
   handleKimiPreviewCheckRequest,
   KIMI_PREVIEW_DEFAULT_RUN_TOKEN,
   KIMI_PREVIEW_HARD_CAP_USD,
+  KIMI_PREVIEW_LOG_CHUNK_CHARS,
+  KIMI_PREVIEW_MAX_LOG_LINE_CHARS,
   resolveJudgePromptMessages,
+  splitTextForRuntimeLogChunks,
 } from '../../../../vercel-dashboard/lib/kimi_preview_check.ts';
 import { KIMI_PREVIEW_RUN84_FIXTURE } from '../../../../vercel-dashboard/lib/kimi_preview_run84_fixture.ts';
 
@@ -668,4 +673,139 @@ test('KPC-8 (WALL-19982 A #2): broken or mismatched inputs fail closed on BOTH p
   const dWrongToken = (await rWrongToken.json()) as Record<string, unknown>;
   assert.equal(dWrongToken.paid_call_made, false);
   assert.equal(calls, 0);
+});
+
+test('KPC-9 (WALL-20000 D + WALL-20001 D): free step=logtest emits exact 1,400-char quotes/newlines/Greek sample through [KIMI_CHECK_CHUNK] safely under 1,850 bytes and fails closed on production', async () => {
+  assert.equal(KIMI_PREVIEW_LOG_CHUNK_CHARS, 1_400);
+  let outboundCalls = 0;
+  const neverFetch = (async () => {
+    outboundCalls++;
+    return new Response('{}');
+  }) as typeof fetch;
+
+  // Production fails closed with 403 and 0 logs/calls
+  const prodLogs: string[] = [];
+  const rProd = await handleKimiPreviewCheckRequest(
+    new Request('https://preview.local/api/preview/kimi-check?step=logtest&run=prodtest', { method: 'GET' }),
+    { env: { VERCEL_ENV: 'production' }, fetchImpl: neverFetch, logLine: l => prodLogs.push(l) },
+  );
+  assert.equal(rProd.status, 403);
+  assert.equal(prodLogs.length, 0);
+  assert.equal(outboundCalls, 0);
+
+  // Preview / zero-env free logtest succeeds with 0 outbound calls and $0.00 cost
+  const logs: string[] = [];
+  const rLog = await handleKimiPreviewCheckRequest(
+    new Request('https://preview.local/api/preview/kimi-check?step=logtest&run=kimi1226t', { method: 'GET' }),
+    { env: {}, fetchImpl: neverFetch, logLine: l => logs.push(l) },
+  );
+  assert.equal(rLog.status, 200);
+  assert.equal(outboundCalls, 0);
+  const data = (await rLog.json()) as Record<string, unknown>;
+  assert.equal(data.ok, true);
+  assert.equal(data.step, 'logtest');
+  assert.equal(data.run, 'kimi1226t');
+  assert.equal(data.paid_call_made, false);
+  assert.equal(data.cost_usd, 0);
+  assert.equal(data.db_reads, 0);
+  assert.equal(data.db_writes, 0);
+  assert.equal(data.log_chunk_chars, 1_400);
+  assert.equal(data.length, 1_400);
+  assert.equal(data.chunks, 1);
+
+  const sample = String(data.sample || '');
+  assert.equal(sample.length, 1_400);
+  assert.equal(sample, buildKimiPreviewLogtestSample(1_400));
+  assert.ok(sample.includes('"'), 'sample must include double quotes');
+  assert.ok(sample.includes("'"), 'sample must include single quotes');
+  assert.ok(sample.includes('\n'), 'sample must include line breaks');
+  for (const w of ['γινώσκω', 'πνεῦμα', 'σπέρμα', 'κατὰ σάρκα', 'παρθένος', 'συνέρχομαι']) {
+    assert.ok(sample.includes(w), `sample must include Greek word ${w}`);
+  }
+
+  const expectedMd5 = crypto.createHash('md5').update(sample, 'utf8').digest('hex');
+  assert.equal(data.md5, expectedMd5);
+  assert.equal(data.utf8_bytes, Buffer.byteLength(sample, 'utf8'));
+  assert.ok(Number(data.max_serialized_log_line_chars) <= KIMI_PREVIEW_MAX_LOG_LINE_CHARS);
+  assert.ok(Number(data.max_serialized_log_line_utf8_bytes) <= KIMI_PREVIEW_MAX_LOG_LINE_CHARS);
+
+  // Verify exact round-trip reconstruction from emitted [KIMI_CHECK_META] + [KIMI_CHECK_CHUNK] log lines
+  const metaLines = logs.filter(l => l.startsWith('[KIMI_CHECK_META] '));
+  const chunkLines = logs.filter(l => l.startsWith('[KIMI_CHECK_CHUNK] '));
+  assert.equal(metaLines.length, 1);
+  assert.equal(chunkLines.length, 1);
+  assert.ok(chunkLines[0].length <= KIMI_PREVIEW_MAX_LOG_LINE_CHARS);
+  assert.ok(Buffer.byteLength(chunkLines[0], 'utf8') <= KIMI_PREVIEW_MAX_LOG_LINE_CHARS);
+  const metaObj = JSON.parse(metaLines[0].slice('[KIMI_CHECK_META] '.length)) as Record<string, unknown>;
+  assert.equal(metaObj.raw_chars, 1_400);
+  assert.equal(metaObj.raw_md5, expectedMd5);
+  assert.equal(metaObj.chunk_total, 1);
+  const chunkObj = JSON.parse(chunkLines[0].slice('[KIMI_CHECK_CHUNK] '.length)) as { text: string };
+  assert.equal(chunkObj.text, sample);
+  assert.equal(chunkObj.text.length, 1_400);
+  assert.equal(crypto.createHash('md5').update(chunkObj.text, 'utf8').digest('hex'), expectedMd5);
+});
+
+test('KPC-10 (WALL-20000 D / 20001 D): dense JSON-escaped judge text with quotes, newlines, and Greek never exceeds 1,850 serialized log bytes per chunk', () => {
+  const dense = Array.from({ length: 80 }, (_, i) =>
+    `{"id":"P${i + 1}","quote":"\\"γινώσκω\\" / \\"πνεῦμα\\" / \\"κατὰ σάρκα\\"","note":"lineA\\nlineB\\n"}`,
+  ).join('\n');
+  const slices = splitTextForRuntimeLogChunks(dense, 'kimi1226d', 'judge', 1);
+  assert.ok(slices.length >= 2);
+  assert.equal(slices.join(''), dense);
+  for (let idx = 0; idx < slices.length; idx++) {
+    assert.ok(slices[idx].length <= KIMI_PREVIEW_LOG_CHUNK_CHARS);
+    const line = `[KIMI_CHECK_CHUNK] ${JSON.stringify({
+      run: 'kimi1226d',
+      step: 'judge',
+      attempt: 1,
+      chunk_idx: idx,
+      chunk_total: slices.length,
+      text: slices[idx],
+    })}`;
+    assert.ok(line.length <= KIMI_PREVIEW_MAX_LOG_LINE_CHARS, `chunk ${idx} line chars ${line.length} > ${KIMI_PREVIEW_MAX_LOG_LINE_CHARS}`);
+    assert.ok(
+      Buffer.byteLength(line, 'utf8') <= KIMI_PREVIEW_MAX_LOG_LINE_CHARS,
+      `chunk ${idx} line bytes ${Buffer.byteLength(line, 'utf8')} > ${KIMI_PREVIEW_MAX_LOG_LINE_CHARS}`,
+    );
+  }
+});
+
+test('KPC-11 (WALL-20000 B/D): plain Challenger round without LINK/C/D headings prints "no chain ordered" and does not fail parser_passed', async () => {
+  clearKimiPreviewMemoryStoreForTest();
+  const stateDir = makeTmpDir();
+  const plainRoundLikeKimi1226c = [
+    '## Opening Rebuttal',
+    '[L1] Luke 1:34 "Then said Mary unto the angel, How shall this be, seeing I know not a man?"',
+    '[L2] ginosko (G1097): to know.',
+    '[L3] Matthew 1:18 "before they came together, she was found with child of the Holy Ghost."',
+    '[L4] The text explicitly distinguishes the conception from human union.',
+    '## Declared challenge chain',
+    '1. [L4] Mary conceived of the Holy Ghost before human union.',
+    '2. [L4] Luke 3:23 qualifies Joseph as supposed father.',
+  ].join('\n');
+
+  const res = await handleKimiPreviewCheckRequest(
+    new Request('https://preview.local/api/preview/kimi-check?step=round&run=nochain1&sync=1', {
+      method: 'GET',
+      headers: { 'x-vercel-oidc-token': 'oidc-nochain' },
+    }),
+    {
+      env: {},
+      fetchImpl: (async () => makeSse(plainRoundLikeKimi1226c, 'stop', 10_000, 0, 1_000, 0.0042)) as typeof fetch,
+      stateDir,
+      logLine: () => {},
+    },
+  );
+  assert.equal(res.status, 200);
+  const data = (await res.json()) as Record<string, unknown>;
+  assert.equal(data.ok, true);
+  const st = data.step_state as Record<string, unknown>;
+  const pr = st.parse_result as Record<string, unknown>;
+  const pm = st.pass_mark as Record<string, unknown>;
+  assert.equal(pr.ok, true);
+  assert.equal(pr.link_count, 0);
+  assert.equal(pr.chain_status, 'no chain ordered');
+  assert.equal(pm.parser_passed, true);
+  assert.equal(pm.pass, true);
 });
