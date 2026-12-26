@@ -53,9 +53,11 @@ export interface GroundLike {
   shown?: Array<{ row: string; words: string; link?: string }>;
 }
 const flat = (s: unknown): string => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** The facts of an item: a word such as "null" in their place is none. */
+export const factsOf = (fact: unknown): string[] => [fact ?? []].flat().map(f => String(f ?? '').trim()).filter(f => !/^(?:|null|none|n a)$/.test(flat(f)));
 export function sameGround(a: GroundLike, b: GroundLike): boolean {
   const key = (g: GroundLike): string =>
-    JSON.stringify([[g.fact ?? []].flat().map(flat).filter(Boolean).sort(), flat(g.ground), [...new Set((g.shown || []).map(s => `${flat(s.row)}|${flat(s.words)}|${flat(s.link)}`))].sort()]);
+    JSON.stringify([factsOf(g.fact).map(flat).sort(), flat(g.ground), [...new Set((g.shown || []).map(s => `${flat(s.row)}|${flat(s.words)}|${flat(s.link)}`))].sort()]);
   return Boolean(flat(a.ground)) && key(a) === key(b);
 }
 

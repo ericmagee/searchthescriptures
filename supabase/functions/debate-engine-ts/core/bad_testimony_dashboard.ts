@@ -10724,7 +10724,8 @@ export function validateConcedeAnswersVsAcknowledgment(
           remainingCount += se.count;
         }
       }
-      if (anyNoEntry && remainingCount <= 2) {
+      // Kept after the one return it is a full answer, and no later check charges it (Walls 19363 A 3, 19530 B 1).
+      if (anyNoEntry && remainingCount <= 2 && (firstReply || role !== 'judge' || !concedeRepairsEnabled())) {
         defects.push({
           link_id: idUp,
           code: 'AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2',

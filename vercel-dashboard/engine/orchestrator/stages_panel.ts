@@ -2815,9 +2815,7 @@ export async function runWaveBjStep2RetryInFreshStep(
             stepDeadlineMs,
           });
           if (overrides.answers.length > 0) ledger.concede_answers = overrides.answers;
-          // An AGREE kept after the one return is a full answer: the vote is the judge's (Wall 19361 B 3, 19363 A 3).
-          const kept = concedeRepairsEnabled() ? concedeVal.defects.filter(d => d.code !== 'AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2') : concedeVal.defects;
-          for (const cd of [...kept, ...overrides.defects]) {
+          for (const cd of [...concedeVal.defects, ...overrides.defects]) {
             defects.push({
               item_id: cd.link_id,
               code: cd.code === 'OVERRIDE_GROUND_NOT_SHOWN' ? cd.code : 'MISSING_FOUR_PARTS',
@@ -4912,7 +4910,10 @@ async function showApprovedGrounds(cp: DebateCheckpoint, transports: Orchestrato
       const l4Fits = (l: { l4?: string } | null | undefined): boolean => String(l?.l4 || '').trim().length <= JUDGE_L4_MAX_CHARS;
       const answersIn = (o: Record<string, unknown> | null): JudgeConcedeAnswer[] =>
         (parseConcedeAnswersArray(o?.concede_answers) || []).filter(ca => links.includes(idUp(ca.id)));
-      const wholeIn = (o: Record<string, unknown> | null): JudgeConcedeAnswer[] => answersIn(o).filter(ca => concedeAnswerIsWhole(ca) && l4Fits(ca.layers));
+      /** An OVERRIDE is whole with each of its items: one that lacks its layers does not take the place of the first answer (Wall 19528, BUG-CR-2 b). */
+      const itemsWhole = (ca: JudgeConcedeAnswer): boolean =>
+        ca.answer !== 'OVERRIDE' || ((ca.counts || []).length > 0 && ca.counts!.every(it => hasValidDecisionLayers(it.layers, true) && l4Fits(it.layers)));
+      const wholeIn = (o: Record<string, unknown> | null): JudgeConcedeAnswer[] => answersIn(o).filter(ca => concedeAnswerIsWhole(ca) && l4Fits(ca.layers) && itemsWhole(ca));
       const gradeIn = (o: Record<string, unknown> | null, id: string): Record<string, unknown> | undefined =>
         (Array.isArray(o?.links) ? (o!.links as Array<Record<string, unknown> | null>) : []).find(l => idUp(l?.id) === id) || undefined;
       const readGrade = (l: Record<string, unknown> | undefined): string | undefined => {

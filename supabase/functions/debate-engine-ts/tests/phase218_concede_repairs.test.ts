@@ -6,7 +6,7 @@ import { validateConcedeAnswersVsAcknowledgment } from '../core/bad_testimony_da
 import { approvedGroundsOf, approvedGroundWaits, checkOverrides } from '../orchestrator/override_check.ts';
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import { runWaveBjReconPhaseForOutcomes, stagePanelOverrideCheck, takeGradeWithLayers } from '../orchestrator/stages_panel.ts';
-import { buildPhase2B3RuleText, formatPhase2ConcedeDefectLine } from '../prompts/panel_prompts.ts';
+import { buildApprovedGroundPrompt, buildPhase2B3RuleText, formatPhase2ConcedeDefectLine } from '../prompts/panel_prompts.ts';
 
 for (const n of ['OVERRIDE_KEYSTONE_FACT_ENABLED', 'OVERRIDE_TWO_APPROVERS_ENABLED', 'FOUR_LAYERS_REQUIRED_ENABLED', 'JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED', 'LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED', 'READERS_ENFORCERS_LAYERS_RULE_ENABLED', 'JUDGES_LAYERS_RULE_ENABLED', 'DECISION_STATEMENTS_ENABLED', 'CIRCULAR_STEP_DRAFT5_ENABLED', 'RECON_ANSWERS_SHOWN_ENABLED']) process.env[n] = 'true';
 const on = (yes = true): void => { if (yes) process.env.CONCEDE_REPAIRS_ENABLED = 'true'; else delete process.env.CONCEDE_REPAIRS_ENABLED; };
@@ -197,6 +197,49 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
     assert.equal(take({ ...fresh, layers: {}, statement: SAID })[0], old);
     assert.equal(take()[0], old);
     assert.equal(take({ ...fresh, statement: SAID }, { ...fresh, statement: SAID })[0], old, 'two answers for one link');
+  });
+
+  test(`CR-16 ${side}: an AGREE kept after the return is charged by no later check; the first sheet still goes back (BUG-CR-1)`, () => {
+    const check = (first: boolean, role: 'judge' | 'final_oversight' = 'judge') =>
+      validateConcedeAnswersVsAcknowledgment([{ id, answer: 'AGREE', layers: LAYERS, statement: SAID } as any], [{ num: 1, against: 'NO' }] as any, [{ id, side, source: 'COUNT', line_nums: [1] }], make().cp.bad_testimony_dashboard.phase2_ledger, null, role, first).defects.map(d => d.code);
+    on();
+    assert.deepEqual([check(true), check(false), check(false, 'final_oversight')], [['AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2'], [], ['AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2']]);
+    on(false);
+    assert.deepEqual([check(true), check(false)], [['AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2'], ['AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2']]);
+    on();
+  });
+
+  test(`CR-17 ${side}: an OVERRIDE whose item is not whole after the return leaves the first answer (BUG-CR-2 b)`, async () => {
+    on();
+    for (const over of [{ layers: null }, { layers: { ...OWN, l4: 'x '.repeat(121) } }, { layers: { ...OWN, links: {} } }]) {
+      const bad = lift(over);
+      const r = await go(make().cp, bad, () => vote('SHOWN'), () => bad);
+      assert.deepEqual([r.asked.length, r.ca.answer, r.link.status], [2, 'AGREE', 'CONCEDED'], JSON.stringify(over).slice(0, 60));
+    }
+    const none = { ...lift(), concede_answers: [{ ...lift().concede_answers[0], counts: [] }] };
+    assert.equal((await go(make().cp, none, () => vote('SHOWN'), () => none)).ca.answer, 'AGREE');
+  });
+
+  test(`CR-18 ${side}: a fact given as "null" is no fact, for the comparison and on the page (BUG-CR-3)`, async () => {
+    on();
+    for (const fact of ['null', 'NULL', 'none', 'n/a', '-', '', ['null']]) {
+      assert.equal(sameGround({ ...item(), fact }, item()), true, String(fact));
+      const { asked } = await go(make().cp, lift({ fact }));
+      assert.deepEqual(asked.map(r => r.stage), ['PANEL_APPROVED_GROUND'], String(fact));
+      const page = buildApprovedGroundPrompt([{ link_id: id, num: 1, kind: 'COUNT', line: LINE, item: { ...item(), fact } as any }]);
+      assert.doesNotMatch(page, /FACT:/);
+    }
+    assert.equal(sameGround({ ...item(), fact: 'the oath' }, item()), false);
+  });
+
+  test(`CR-19 ${side}: the link of each layer is printed in whatever form it was given (BUG-CR-4)`, () => {
+    on();
+    const L = LAYERS.links;
+    for (const links of [L, { L1: L.l1, L2: L.l2, L3: L.l3 }, [`l1: ${L.l1}`, `l2: ${L.l2}`, `l3: ${L.l3}`], `l1: ${L.l1}\nl2: ${L.l2}\nl3: ${L.l3}`]) {
+      const page = buildApprovedGroundPrompt([{ link_id: id, num: 1, kind: 'COUNT', line: LINE, item: { ...item(), layers: { ...LAYERS, links } } as any }]);
+      assert.doesNotMatch(page, /LINK: NONE/, JSON.stringify(links));
+      for (const s of Object.values(L)) assert.ok(page.includes(s), s);
+    }
   });
 
   test(`CR-5 ${side}: who is not asked: one whose own OVERRIDE stands, no approval, one with a send-back owed, before the Central Enforcer, the switch off`, () => {

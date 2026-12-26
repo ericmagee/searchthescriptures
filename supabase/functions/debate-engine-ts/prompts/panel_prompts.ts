@@ -34,7 +34,7 @@ import {
   L4_MAX_CHARS_RULE,
 } from '../core/cure.ts';
 import { OVERRIDE_COUNTS_FORM, OVERRIDE_LINES_RULE } from '../core/override_approval.ts';
-import { GRADE_FOLLOWS_ANSWER, overrideRuleNow } from '../core/concede_repairs.ts';
+import { factsOf, GRADE_FOLLOWS_ANSWER, overrideRuleNow } from '../core/concede_repairs.ts';
 import type { ApprovedGround } from '../core/concede_repairs.ts';
 import { closingSentences, OVERRIDE_V2_DRAFT2_RULE, OVERRIDE_V2_REPLY_FORM_FIELDS } from '../core/override_ground_checker.ts';
 import { overrideKeystoneFactEnabled, overrideTwoApproversEnabled } from '../core/panel_pipeline.ts';
@@ -1851,12 +1851,12 @@ export function buildApprovedGroundPrompt(grounds: ApprovedGround[], n5Active = 
   const quoted = (v: unknown): string => `"${said(v).replace(/^["\u201C]+|["\u201D]+$/g, '')}"`;
   const blocks = grounds.flatMap(g => [
     `LINK ${g.link_id}, line ${g.num}: ${g.line}`,
-    ...(g.item.fact ? [`FACT: ${[g.item.fact].flat().map(quoted).join(' and ')}`] : []),
+    ...(factsOf(g.item.fact).length > 0 ? [`FACT: ${factsOf(g.item.fact).map(quoted).join(' and ')}`] : []),
     `GROUND: ${said(g.item.ground)}`,
     'SHOWN:',
     ...(g.item.shown || []).map((s, i) => `${i + 1}. row: ${s.row}\n   words: ${quoted(s.words)}\n   link: ${s.link}`),
     'ITS LAYERS:',
-    ...(['l1', 'l2', 'l3'] as const).map(k => `[${k.toUpperCase()}] ${said(g.item.layers?.[k]) || 'NONE'} LINK: ${said((g.item.layers?.links as Record<string, unknown> | undefined)?.[k]) || 'NONE'}`),
+    ...(['l1', 'l2', 'l3'] as const).map(k => `[${k.toUpperCase()}] ${said(g.item.layers?.[k]) || 'NONE'} LINK: ${said(coerceLinksToObject(g.item.layers?.links)?.[k]) || 'NONE'}`),
     `[L4] ${said(g.item.layers?.l4) || 'NONE'}`,
     '',
   ]);
