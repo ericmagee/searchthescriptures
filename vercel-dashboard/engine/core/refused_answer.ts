@@ -141,7 +141,7 @@ export function twoLayersStoodBefore(copied: string, quotes: string[], replyRoun
   // A numbered row that is the charged line itself is no ground for it (Wall 19762 B 6).
   const isChargedRow = (numbers: string[], row: string): boolean =>
     whole.some(q => ` ${plain(row, true)} `.includes(` ${q} `)) ||
-    quotes.some(q => numbersOf('2', q).some(n => numbers.includes(n)) && quotationsOf(row).some(x => ` ${plain(q, true)} `.includes(` ${plain(x.words, true)} `)));
+    quotes.some(q => numbersOf('2', q).some(n => numbers.includes(n)) && quotationsOf(row).some(x => partsOf(x.words).some(p => ` ${plain(q, true)} `.includes(` ${plain(p, true)} `))));
   const lines = earlierRound.replace(/\r\n/g, '\n').split('\n');
   const stood = [...layersIn(lines.join('\n')), ...lines.filter(l => ROW_OF_ITS_OWN.test(l)).map(row => ({ kind: '', row }))]
     .flatMap(l => quotationsOf(l.row).map(q => (l.kind === '2' ? q : { ...q, numbers: [] })));

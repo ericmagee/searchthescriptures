@@ -76,7 +76,7 @@ export function wordsWithdrawn(paragraph: string, next = ''): string[] {
       own.push(...inside(listAfter(below)));
       if (i === sentences.length - 1) {
         const all = mask(next).split('\n');
-        own.push(...inside(/^\s*[-*\u2022]\s/.test(next) ? all.join('\n') : all.every(l => !l.trim() || ONLY_QUOTED.test(l)) ? all.join('\n') : ''));
+        own.push(...inside(/^\s*(?:[-*\u2022]\s|\d+[.)]\s)/.test(next) ? listAfter(all) : all.every(l => !l.trim() || ONLY_QUOTED.test(l)) ? all.join('\n') : ''));
       }
     }
     return own;

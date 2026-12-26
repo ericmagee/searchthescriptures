@@ -273,8 +273,8 @@ export function selectExitInterviewJudges(params: {
 export function expandExitInterviewRefs(text: string): string {
   let out = String(text || '');
   const re =
-    /\b((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?)\s+(\d{1,3}:\d{1,3}(?:\s*[-\u2013\u2014]\s*\d{1,3})?)\s*(?:,|\s+and\s+|\s*&\s*|;\s*)\s*(\d{1,3}:\d{1,3}(?:\s*[-\u2013\u2014]\s*\d{1,3})?)\b/g;
-  for (let pass = 0; pass < 4; pass++) {
+    /\b((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?)\s+(\d{1,3}:\d{1,3}(?:\s*[-\u2013\u2014]\s*\d{1,3})?)\s*(?:,\s*(?:and\s+|&\s*)?|\s+and\s+|\s*&\s*|;\s*(?:and\s+)?)\s*(\d{1,3}:\d{1,3}(?:\s*[-\u2013\u2014]\s*\d{1,3})?)\b/g;
+  for (let pass = 0; pass < 20; pass++) {
     const next = out.replace(
       re,
       (_m, book: string, first: string, second: string) => `${book} ${first}; ${book} ${second}`,
