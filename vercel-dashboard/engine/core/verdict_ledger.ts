@@ -1467,7 +1467,7 @@ export function parseJudgeLedgerJson(
         ...(targetSideRaw ? { target_side: targetSideRaw } : {}),
         def_link: defLinkRaw || (listed?.target_side === 'DEFENDER' && listed.def_link) || null,
         chal_link: chalLinkRaw || (listed?.target_side === 'CHALLENGER' && listed.chal_link) || null,
-        verse: named(it.verse) || String(listed?.verse || it.pressed_verse || '').trim(),
+        verse: named(it.verse) || String(listed?.verse || '').trim() || named(it.pressed_verse),
         grade,
         ...(typeof it.pressed_verse === 'string' ? { pressed_verse: it.pressed_verse.trim() } : {}),
         ...(typeof it.quoted_answer === 'string' ? { quoted_answer: it.quoted_answer.trim() } : {}),
@@ -3678,8 +3678,9 @@ export function mergeLedgerPreservingEarlierValidGrades(
     prior.collisions,
     (incoming.collisions || []).map(c => {
       const was = before(prior.collisions, c);
+      // Of the links only the one of the pressed side is kept from the earlier sheet (Walls 19428 B, 19430 AG-4).
       const target = was?.target_side ?? c.target_side;
-      return was ? { ...c, ...(target ? { target_side: target } : {}), def_link: c.def_link || was.def_link, chal_link: c.chal_link || was.chal_link, verse: c.verse || was.verse } : c;
+      return was ? { ...c, ...(target ? { target_side: target } : {}), def_link: c.def_link || (target === 'CHALLENGER' ? null : was.def_link), chal_link: c.chal_link || (target === 'DEFENDER' ? null : was.chal_link), verse: c.verse || was.verse } : c;
     }),
     x => String(x.id || '').trim().toUpperCase(),
     x => x.grade === 'UNREADABLE',
