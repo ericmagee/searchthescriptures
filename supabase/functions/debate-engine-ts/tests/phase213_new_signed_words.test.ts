@@ -154,16 +154,15 @@ test('NS-6: an UNPROVEN side with a failed link is no side without one', () => {
   assert.equal(on(() => noFailedLink('SELF-SUPPORTED')), true);
 });
 
-test('NS-7: an open grade has its parts only with two quotes of the pressed verse and the layer that is missing', () => {
+test('NS-7: an open grade has its parts only with the words of the pressed verse and the layer that is missing', () => {
   const verse = 'When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.';
   const c = (reason: string): any => ({ id: 'P1', grade: 'UNDERDETERMINED', reason, layers: null });
   const whole = '"before they came together" carries the one and "was espoused to Joseph" the other; no [L3] row decides.';
   assert.deepEqual(openGradeLacks(c(whole), verse), []);
-  assert.deepEqual(openGradeLacks({ ...c('Open.'), layers: { l2: 'no lexicon line decides', l3: whole, l4: whole, statement: whole } }, verse), ['two quotes of the pressed verse', 'the missing layer'], 'read in the reason alone');
-  // Two different quotes, neither inside the other, each of two words or more; and a layer that does not decide or is missing.
-  for (const bad of [
-    whole.replace('was espoused to Joseph', 'before they came together'), whole.replace('was espoused to Joseph', 'they came together'), whole.replace('was espoused to Joseph', 'she'),
-  ]) assert.deepEqual(openGradeLacks(c(bad), verse), ['two quotes of the pressed verse'], bad);
+  assert.deepEqual(openGradeLacks({ ...c('Open.'), layers: { l2: 'no lexicon line decides', l3: whole, l4: whole, statement: whole } }, verse), ['the words of the pressed verse', 'the missing layer'], 'read in the reason alone');
+  // One quote of two words or more is enough: both meanings may rest on the same words. One word, or words of another place, are none.
+  for (const good of [whole.replace('was espoused to Joseph', 'before they came together'), whole.replace('was espoused to Joseph', 'she'), whole.replace('was espoused to Joseph', 'words of another place')]) assert.deepEqual(openGradeLacks(c(good), verse), [], good);
+  for (const bad of ['"she" stands on both sides; no [L3] row decides.', '"words of another place" stand; no [L3] row decides.', 'Both stand; no [L3] row decides.']) assert.deepEqual(openGradeLacks(c(bad), verse), ['the words of the pressed verse'], bad);
   const says = (tail: string) => openGradeLacks(c(whole.replace('no [L3] row decides', tail)), verse);
   for (const good of ['the [L2] line does not settle it', 'an [L3] row is missing', 'missing layer: [L2]', 'neither the lexicon nor a cross-reference decides', "the Greek doesn't exclude either", 'no lexicon line is laid that settles it']) assert.deepEqual(says(good), [], good);
   for (const bad of ['no Greek word at issue', 'the lexicon is quoted', 'not of the flesh', '"not willing" stands in [L1]']) assert.deepEqual(says(bad), ['the missing layer'], bad);
@@ -171,8 +170,7 @@ test('NS-7: an open grade has its parts only with two quotes of the pressed vers
   for (const reason of ['P5 Matthew 1:23 with Isaiah 7:14 and Genesis 24:43 leaves timing open, UNDERDETERMINED.', "Luke 1:35 answers Luke 1:34; Genesis 21:1–2 supplies the compatibility analogy. V7's failure does not alone prove exclusion."])
     assert.equal(openGradeLacks({ ...c(reason), layers: { l2: 'not settled by lexicon', l3: whole } }, verse).length, 2);
   assert.deepEqual(openGradeLacks(c(whole.replace('no [L3] row decides', 'both stand')), verse), ['the missing layer']);
-  assert.deepEqual(openGradeLacks(c(whole.replace('was espoused to Joseph', 'words of another place')), verse), ['two quotes of the pressed verse']);
-  assert.deepEqual(openGradeLacks(c('Both readings remain open.'), verse), ['two quotes of the pressed verse', 'the missing layer']);
+  assert.deepEqual(openGradeLacks(c('Both readings remain open.'), verse), ['the words of the pressed verse', 'the missing layer']);
 });
 
 for (const [side, id, p, d] of [['DEFENDER', 'P1', 'V1', 'D2'], ['CHALLENGER', 'P2', 'V2', 'C2']] as const)
@@ -188,7 +186,7 @@ for (const [side, id, p, d] of [['DEFENDER', 'P1', 'V1', 'D2'], ['CHALLENGER', '
     const [defect, ...more] = on(() => back('Both stand.'));
     assert.equal(more.length, 0);
     const page = on(() => buildVerdictLedgerRetryUserPrompt([defect], true, { onlyItemsAtFault: true }));
-    assert.ok(page.includes(`COLLISION ${id}: you left it UNDERDETERMINED. Rule first which shown meaning the verse's own layers support: its words, the lexicon line quoted whole, its cross-references. If they support one, grade the link by that meaning. If they support both alike, quote the words of the pressed verse that support each and name the missing layer. Write the two quotes and the missing layer in \`reason\`. The quotes stand whole; the rest of \`reason\` has its 160 characters.`));
+    assert.ok(page.includes(`COLLISION ${id}: you left it UNDERDETERMINED. Rule first which shown meaning the verse's own layers support: its words, the lexicon line quoted whole, its cross-references. If they support one, grade the link by that meaning. If they support both alike, quote the words of the pressed verse that support each and name the missing layer. The same words may stand for both meanings. Write the quotes and the missing layer in \`reason\`. The quotes stand whole; the rest of \`reason\` has its 160 characters.`));
     assert.ok(page.includes(`${GRADES_LEFT_OPEN}\n1. COLLISION`) && !/MECHANICAL|Fix ONLY|Do not repeat them/.test(page), 'its own opening, and no fault of form');
     const kinds = 'Where there is no item of a kind, that array is empty.';
     assert.ok(page.includes('holds only these items, and each link whose grade your ruling changes, each in the form required before') && page.includes(kinds), 'the close of the page leaves room for the changed link');
@@ -198,7 +196,7 @@ for (const [side, id, p, d] of [['DEFENDER', 'P1', 'V1', 'D2'], ['CHALLENGER', '
     assert.ok(/MECHANICAL VALIDATION FAILED on [^\n]*\n1\. D1: no layers\n\nAnswer the open grade\(s\) and fix the mechanical\/citation\/schema defect\(s\) listed above\. Return/.test(both) && !both.includes('Fix ONLY') && both.includes(`${GRADES_LEFT_OPEN}\n1. COLLISION`));
     const sheetNow = ledger('Both stand.');
     stampUnresolvedWeighFirstLacks(sheetNow, [defect]);
-    assert.deepEqual(partsMissingLines(sheetNow.collisions).map(x => x.replace(/^.*?PARTS/, 'PARTS')), ['PARTS MISSING: two quotes of the pressed verse; the missing layer']);
+    assert.deepEqual(partsMissingLines(sheetNow.collisions).map(x => x.replace(/^.*?PARTS/, 'PARTS')), ['PARTS MISSING: the words of the pressed verse; the missing layer']);
     assert.doesNotMatch(on(() => renderLedgerMarkdown('sol', sheetNow, deriveSeatOutcome(sheetNow))), /PARTS MISSING/, 'no page that a model reads holds the mark');
     stampUnresolvedWeighFirstLacks(sheetNow, []);
     assert.deepEqual(partsMissingLines(sheetNow.collisions), []);

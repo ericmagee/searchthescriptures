@@ -23,15 +23,13 @@ const NAMES_MISSING_LAYER = new RegExp(
   'i',
 );
 
-/** What an open grade still lacks: the pressed verse quoted twice, once for each meaning, and the lower layer that is missing. Read in `reason` alone, where the page orders them. */
+/** What an open grade still lacks: the pressed verse quoted, in two words or more, and the lower layer that is missing. Both meanings may rest on the same words (Wall 19404 B). Read in `reason` alone, where the page orders them. */
 export function openGradeLacks(c: LedgerCollisionEntry, verseText: string): string[] {
   const said = String(c.reason ?? '');
   const QUOTED = /["\u201C]([^"\u201C\u201D\n]+)["\u201D]/g;
   const verse = ` ${words(verseText)} `;
   const quotes = [...said.matchAll(QUOTED)].map(m => words(m[1])).filter(q => q.includes(' ') && (!verse.trim() || verse.includes(` ${q} `)));
-  // Two different quotes, neither inside the other.
-  const two = quotes.some((q, i) => quotes.slice(i + 1).some(r => !` ${q} `.includes(` ${r} `) && !` ${r} `.includes(` ${q} `)));
-  return [...(two ? [] : ['two quotes of the pressed verse']), ...(NAMES_MISSING_LAYER.test(said.replace(QUOTED, ' ')) ? [] : ['the missing layer'])];
+  return [...(quotes.length > 0 ? [] : ['the words of the pressed verse']), ...(NAMES_MISSING_LAYER.test(said.replace(QUOTED, ' ')) ? [] : ['the missing layer'])];
 }
 
 export function openGradesWithoutTheirParts(
@@ -72,7 +70,7 @@ export function openGradesWithoutTheirParts(
   });
   const printed = formatReconPrints(prints);
   return back.map(({ c, lacks, link }) => {
-    const line = `COLLISION ${c.id}: you left it UNDERDETERMINED. Rule first which shown meaning the verse's own layers support: its words, the lexicon line quoted whole, its cross-references. If they support one, grade the link by that meaning. If they support both alike, quote the words of the pressed verse that support each and name the missing layer. Write the two quotes and the missing layer in \`reason\`. The quotes stand whole; the rest of \`reason\` has its 160 characters.`;
+    const line = `COLLISION ${c.id}: you left it UNDERDETERMINED. Rule first which shown meaning the verse's own layers support: its words, the lexicon line quoted whole, its cross-references. If they support one, grade the link by that meaning. If they support both alike, quote the words of the pressed verse that support each and name the missing layer. The same words may stand for both meanings. Write the quotes and the missing layer in \`reason\`. The quotes stand whole; the rest of \`reason\` has its 160 characters.`;
     return {
       item_id: c.id,
       code: 'OPEN_WITHOUT_ITS_PARTS' as const,
