@@ -88,7 +88,7 @@ export function refusalForm(fails: unknown, e: RefusedEntry): RefusalForm {
     const lines = e.side_rounds.flatMap(r => r.split(/\r?\n/));
     if (/^\W*OWN\s+ANSWER\b/i.test(layer)) {
       const rows = e.side_rounds.flatMap(r => layersIn(r).map(l => l.row));
-      if (stands(3, lines) && !stands(3, rows)) return 'GIVEN';
+      if (stands(2, lines) && !stands(2, rows)) return 'GIVEN';
       continue;
     }
     const verses = new Set(extractNormalizedVerseRefs(layer).flatMap(v => v.keys));
@@ -112,7 +112,7 @@ export function refusalSendBackText(items: RefusalSentBack[]): string {
     `These items came with \`response\` NONE, or with a response that is NOT CARRIED, and without \`fails\` in its form: ${items.map(i => i.num).join(', ')}.`,
     REFUSED_ANSWER_RULE,
     FAILS_FIELD_RULE,
-    ...(two.length > 0 ? [`The reply to ${two.join(', ')} quotes two lower layers; NOT SHOWN is not the form for it.`] : []),
+    ...(two.length > 0 ? [`The reply to ${two.join(', ')} quotes at least two lower layers; NOT SHOWN is not the form for it.`] : []),
     `Give each of these items again, whole, by its \`num\` and with its \`layers\`: {"items":[{"num":<n>, ... ,${FAILS_FORM}}]}. You may keep your \`response\` or change it.`,
   ].join(' ');
 }

@@ -26,13 +26,13 @@ for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const) {
       good, { layer: 'Genesis 24:54', words: '"And they did eat and drink, he and the men that [were] with him"' }, { layer: 'Genesis 24:54', words: 'he and the men that with him' },
       { layer: '[L3] Genesis 24:54', words: '\u201cthey did eat ... with him\u201d' }, { layer: 'H5650', words: 'servant' }, { layer: 'L3', words: 'they did eat and drink' },
       { layer: 'Genesis 24:61', words: 'took Rebekah, and went his way' }, { layer: 'Genesis 24:54', words: 'Genesis 24:54: "And they did eat"' },
-      { layer: 'OWN ANSWER', words: 'My answer is yes, he is the son' }, [good], { layer: 'Genesis 24:54', words: ['they did eat', 'with him'] },
+      { layer: 'OWN ANSWER', words: 'My answer is yes, he is the son' }, { layer: 'OWN ANSWER', words: 'My answer' }, [good], { layer: 'Genesis 24:54', words: ['they did eat', 'with him'] },
     ]) assert.equal(form(fails), 'GIVEN', JSON.stringify(fails));
   });
 
   test(`P224-2 ${side}: blank, a word for nothing, another verse, words that do not stand there: no form`, () => {
     for (const x of [undefined, null, '', {}, [], 'Genesis 24:54', ...['', 'null', 'none', 'N/A', '-', '\u2013', '\u2014', 'NOT LAID'].flatMap(b => [{ layer: b, words: 'they did eat and drink' }, { layer: 'Genesis 24:54', words: b }]),
-      { layer: 'Genesis 24:54', words: 'took ten camels' }, { layer: 'Genesis 1:1', words: 'they did eat and drink' }, { layer: 'OWN ANSWER', words: 'they did eat and drink' }, { layer: 'the rows', words: 'No row states it' },
+      { layer: 'Genesis 24:54', words: 'took ten camels' }, { layer: 'Genesis 1:1', words: 'they did eat and drink' }, { layer: 'OWN ANSWER', words: 'they did eat and drink' }, { layer: 'OWN ANSWER', words: 'they did' }, { layer: 'OWN ANSWER', words: 'answer' }, { layer: 'the rows', words: 'No row states it' },
     ]) assert.equal(form(x), 'MISSING', JSON.stringify(x));
   });
 
@@ -70,6 +70,9 @@ for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const) {
     // Withdrawn before: it stays as it was, and its count does not rise.
     const gone = read(says(), says(), { status: 'WITHDRAWN' });
     assert.deepEqual([gone.status, gone.count], ['WITHDRAWN', 1]);
+    // Laid again after the withdrawal, it counts where a refusal has its form (Wall 19650 B, D 8).
+    const relaid = read(says({ fails: good }), says({ fails: good }), { status: 'WITHDRAWN' });
+    assert.deepEqual([relaid.status, relaid.count], ['OPEN', 2]);
   });
 
   test(`P224-6 ${side}: disputed after Round 3; a refusal with its form after Round 4 brings the count back`, () => {
@@ -147,6 +150,6 @@ test('P224-9: the page holds the rule and the field once, before and at the end 
 
 test('P224-10: the return names the items, and says of NOT SHOWN where two layers are quoted', () => {
   const t = refusalSendBackText([{ num: 1, form: 'MISSING' }, { num: 3, form: 'TWO LAYERS SHOWN' }]);
-  assert.ok(t.includes('in its form: 1, 3.') && t.includes('The reply to 3 quotes two lower layers;'));
+  assert.ok(t.includes('in its form: 1, 3.') && t.includes('The reply to 3 quotes at least two lower layers;'));
   assert.deepEqual(withItemsGivenAgain({ items: [{ num: 1, response: 'NONE' }] }, { 'items[0]': { fails: good } }, [1], () => false).items, [{ num: 1, response: 'NONE', fails: good, layers: undefined }]);
 });
