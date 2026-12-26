@@ -185,3 +185,13 @@ test('BR-8: Chapter 2 is quoted by its own words, and a sentence that says no li
     });
   }
 });
+
+test('BR-9: the page of Reconsideration takes both the signed words and the condition on a check graded MEETS (Wall 19902)', () => {
+  const page = () => buildReconsiderationUserPrompt([{ item_id: 'V1', kind: 'answer_check', judge_grade: 'MEETS', enforcer_grade: 'MISSES', ref: { reason: 'r', layers: {} } } as any], true);
+  withEnv({ DECISION_STATEMENTS_ENABLED: 'true', ANSWER_CHECK_CONDITION_ENABLED: 'true' }, () => {
+    const accept = (p: string) => p.split('\n').find(l => l.startsWith('- `ACCEPT`'))!;
+    const end = '(`layers.l1`..`layers.l4`) (a check graded MEETS excepted).';
+    assert.ok(accept(on(page)).endsWith(`ONLY by directly refuting the \`[L1]-[L3]\` rows of your own grade across all four layers ${end}`));
+    assert.ok(accept(off(page)).endsWith(`with full 4-layer grounding ${end}`));
+  });
+});
