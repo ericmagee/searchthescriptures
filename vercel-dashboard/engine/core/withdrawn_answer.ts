@@ -4,7 +4,7 @@
  * before its vote is final. One rule for both sides. Code finds the case and prints it; it gives and changes no grade.
  */
 import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
-import { TAKES_BACK_VERB } from './entry_reply.ts';
+import { TAKES_BACK_VERB, withoutListMark } from './entry_reply.ts';
 import { sideAnsweredPressedVerse, type CanonicalChecklist, type LedgerSide } from './verdict_ledger.ts';
 
 type Rounds = Record<string, string | null | undefined>;
@@ -56,7 +56,7 @@ export function wordsWithdrawn(paragraph: string, next = ''): string[] {
   const masked = paragraph
     .replace(/\*+/g, '')
     .replace(QUOTE, (_m, q: string) => `\u0001${quotes.push(q) - 1}\u0002${/[.?!]\s*$/.test(q) ? '.' : ''}`);
-  const sentences = masked.split(/(?<=[.?!])\s+(?=[A-Z[\u0001])|\n+/).map(x => x.trim()).filter(Boolean);
+  const sentences = masked.split(/(?<=[.?!])\s+(?=[A-Z[\u0001])|\n+/).map(withoutListMark).filter(Boolean);
   const inside = (x: string): string[] => [...x.matchAll(/\u0001(\d+)\u0002/g)].map(m => quotes[Number(m[1])]);
   const out = sentences.flatMap((x, i) => {
     if (!WITHDRAWS.test(x) || REFUSED.test(x)) return [];

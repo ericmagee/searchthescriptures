@@ -7,7 +7,7 @@ import { latestWithdrawalOf } from '../core/record_repairs.ts';
 import { wordsWithdrawn } from '../core/withdrawn_answer.ts';
 
 const W = 'So the line of David runs through his mother.';
-const VERBS = ['withdraw', 'retract', 'no longer rely on', 'no longer rely upon'];
+const VERBS = ['withdraw', 'retract', 'no longer rely on', 'no longer rely upon', 'can no longer rely on'];
 function on<T>(names: string[], f: () => T): T {
   const was = names.map(n => process.env[n]);
   names.forEach(n => { process.env[n] = 'true'; });
@@ -41,6 +41,16 @@ for (const verb of VERBS) {
     assert.equal(replyIn(`"${W}"\n\nThe row gives it.`, W, norm), '');
   });
 }
+
+for (const verb of VERBS)
+  test(`TB-7 "I ${verb}" as an item of a list takes the words back; set after ">" it may be another's words (Wall 19653 B 3)`, () => on(['KEYSTONE_LATEST_WITHDRAWAL_ENABLED'], () => {
+    for (const [mark, n] of [['- ', 1], ['* ', 1], ['\u2022 ', 1], ['1. ', 1], ['2) ', 1], ['- **', 1], ['> ', 0]] as const) {
+      const x = `${mark}I ${verb} "${W}"`;
+      assert.equal(wordsWithdrawn(x).length, n, x);
+      assert.equal(latestWithdrawalOf({ round: 'CR2', line: W }, [{ num: 7, round: 'CR4', quote: x }]) !== null, n === 1, x);
+      assert.deepEqual(wordsWithdrawn(`${mark}I ${verb} nothing: "${W}" stands.`), []);
+    }
+  }));
 
 test('TB-5 "I do not rely on" and "retract" of another take back nothing', () => {
   assert.deepEqual(wordsWithdrawn(`I do not rely on "${W}"`), []);

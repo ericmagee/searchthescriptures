@@ -6,7 +6,9 @@ const isOn = (name: string): boolean =>
 export const answerNotLaidAgainEnabled = (): boolean => isOn('ANSWER_NOT_LAID_AGAIN_ENABLED');
 
 /** The words by which a side takes its own words back, after "I" (Walls 19591 C 3, 19596 E). "I do not rely on" takes back nothing. */
-export const TAKES_BACK_VERB = '(?:withdraw|retract|no\\s+longer\\s+rely\\s+(?:up)?on)';
+export const TAKES_BACK_VERB = '(?:withdraw|retract|(?:can\\s+)?no\\s+longer\\s+rely\\s+(?:up)?on)';
+/** A sentence without the mark of its list. A line set after ">" may be another's words and keeps its mark. */
+export const withoutListMark = (s: string): string => s.trim().replace(/^(?:(?:[-\u2022\u2013]|\d+[.)])\s+)+/, '');
 const ANSWERS_IT = new RegExp(`\\b(?:ANSWERED|LAYERS\\s+SHOWN|NOT\\s+CIRCULAR|CURED|withdraw[ns]?|withdrew|I\\s+(?:(?:also|now|therefore)\\s+)?${TAKES_BACK_VERB}|narrow(?:s|ed)?)\\b`, 'i');
 /** The debaters' own form: the line that quotes the entry, or the line that leads to it, begins with "Entry" and names it. */
 const ENTRY_FORM = /^[\s>#*_-]*Entry[\s*_]*(?:[#:\d]|on\b)/i;

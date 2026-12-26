@@ -2,7 +2,7 @@
  * Three small repairs of the record after the first debate of 12-24 (Wall 18565 R5 and R7, 18573 R10), both sides alike.
  */
 import type { EnteredConcededLinkRef } from './verdict_ledger.ts';
-import { TAKES_BACK_VERB } from './entry_reply.ts';
+import { TAKES_BACK_VERB, withoutListMark } from './entry_reply.ts';
 
 const on = (name: string): boolean =>
   /^(?:1|true|yes|on)$/i.test(
@@ -35,7 +35,7 @@ function withdrawnQuotes(text: string): string[] {
     quotes.push(q);
     return `\u0001${quotes.length - 1}\u0002${/[.?!]\s*$/.test(q) ? '.' : ''}`;
   });
-  const sentences = masked.replace(/\*+/g, '').split(/(?<=[.?!])\s+(?=[A-Z[\u0001])|\n+/).map(x => x.trim()).filter(Boolean);
+  const sentences = masked.replace(/\*+/g, '').split(/(?<=[.?!])\s+(?=[A-Z[\u0001])|\n+/).map(withoutListMark).filter(Boolean);
   const refused = (x: string | undefined): boolean => /\b(?:nothing|not|never|refuse[ds]?|cannot|none)\b|n['\u2019]t\b/i.test(x || '');
   return sentences.flatMap((x, i) => {
     const w = x.match(WITHDRAWS);
