@@ -4964,7 +4964,7 @@ export function attachDashboardDisplayMetadata(
 }
 
 export function extractDashboardJsonObject(raw: string): Record<string, unknown> | null {
-  const text = String(raw || '').trim();
+  const text = String(raw || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
   if (!text) return null;
   const tryParse = (s: string): Record<string, unknown> | null => {
     try {
@@ -4982,15 +4982,70 @@ export function extractDashboardJsonObject(raw: string): Record<string, unknown>
 
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
   if (fenced && fenced[1]) {
-    const fromFence = tryParse(fenced[1].trim());
+    const inner = fenced[1].trim();
+    const fromFence = tryParse(inner) ?? tryParse(closeInOrder(inner) ?? '');
     if (fromFence) return fromFence;
   }
 
   const start = text.indexOf('{');
-  const end = text.lastIndexOf('}');
+  const lastBrace = text.lastIndexOf('}');
+  if (start >= 0 && lastBrace > start) {
+    const fromBrace = tryParse(text.slice(start, lastBrace + 1));
+    if (fromBrace) return fromBrace;
+  }
+  const end = Math.max(lastBrace, text.lastIndexOf(']'));
   if (start >= 0 && end > start) {
     const cut = text.slice(start, end + 1);
     return tryParse(cut) ?? tryParse(closeInOrder(cut) ?? '');
+  }
+  return null;
+}
+
+/**
+ * Pure closing-bracket repair for a finished JSON reply whose trailing `}`/`]` run is out of order
+ * (e.g. Run 84 `chatgpt.glm` ending in `"}]}]` instead of `"}}]} `). Returns null if the reply already
+ * parses cleanly, is truncated, or has any interior syntax error before the trailing bracket run.
+ */
+export function mendTrailingClosingBrackets(
+  raw: string,
+): { obj: Record<string, unknown>; text: string; oldTail: string; newTail: string } | null {
+  const cleaned = String(raw || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  if (!cleaned) return null;
+  const fenced = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const src = fenced && fenced[1] ? fenced[1].trim() : cleaned;
+  const start = src.indexOf('{');
+  const lastBrace = src.lastIndexOf('}');
+  if (start >= 0 && lastBrace > start) {
+    try {
+      const strict = JSON.parse(src.slice(start, lastBrace + 1));
+      if (strict && typeof strict === 'object' && !Array.isArray(strict)) return null;
+    } catch {
+      // Expected when trailing brackets are malformed; proceed below.
+    }
+  }
+  const end = Math.max(lastBrace, src.lastIndexOf(']'));
+  if (start < 0 || end <= start) return null;
+  const cut = src.slice(start, end + 1);
+  try {
+    const strict = JSON.parse(cut);
+    if (strict && typeof strict === 'object' && !Array.isArray(strict)) return null;
+  } catch {
+    // Expected: proceed to trailing closing-bracket repair.
+  }
+  const tail = (/[\]}\s]+$/.exec(cut) || [''])[0];
+  const oldTail = tail.replace(/\s/g, '');
+  if (!oldTail) return null;
+  const fixed = closeInOrder(cut);
+  if (!fixed || fixed === cut) return null;
+  const newTail = (/[\]}\s]+$/.exec(fixed) || [''])[0].replace(/\s/g, '');
+  if (!newTail || newTail === oldTail) return null;
+  try {
+    const parsed = JSON.parse(fixed);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return { obj: parsed as Record<string, unknown>, text: fixed, oldTail, newTail };
+    }
+  } catch {
+    return null;
   }
   return null;
 }

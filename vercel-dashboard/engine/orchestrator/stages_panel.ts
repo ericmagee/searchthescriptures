@@ -45,6 +45,7 @@ import {
   computeJudgeAckDisagreementsForOversight,
   dedupP6AgainstCodeViolations,
   extractDashboardJsonObject,
+  mendTrailingClosingBrackets,
   extractTakenBackQuoteFromStatementAnswer,
   findStatementVsGradePartings,
   formatAcknowledgmentTranscriptSection,
@@ -217,6 +218,7 @@ import {
   applyJudgeOversightAnswers,
   applyJudgesLeftOutLayersConsequence,
   applyReconsiderationAndOversight,
+  clearStaleGradeWordsOnChange,
   concedesThatStand,
   enforcerItemKind,
   enforcerItemsWithoutGrade,
@@ -12096,10 +12098,69 @@ export async function stagePanelP6Audit(
             });
             const elapsedMs = Date.now() - rT0;
             addedCosts.push(toCallCostEntry(stageName, `p6_${readerTag.toLowerCase()}_${j.seat}`, model, res));
-            const rawText = String(res.text || '');
-            const fr = res.finish_reason ?? res.normalized_finish_reason ?? null;
-            const truncated = fr === 'length' || fr === 'max_tokens' || fr === 'MAX_TOKENS';
+            let rawText = String(res.text || '');
+            let fr = res.finish_reason ?? res.normalized_finish_reason ?? null;
+            let truncated = fr === 'length' || fr === 'max_tokens' || fr === 'MAX_TOKENS';
             let p6Obj = truncated ? null : extractDashboardJsonObject(rawText);
+            const mendedFirst = !truncated ? mendTrailingClosingBrackets(rawText) : null;
+            if (mendedFirst) {
+              if (!p6Obj) p6Obj = mendedFirst.obj;
+              warnings.push(`p6_closing_brackets_mended (${stageName}, ${j.seat}): ${mendedFirst.oldTail} -> ${mendedFirst.newTail}`);
+            }
+            if (!truncated && (!p6Obj || !parseP6AuditReply(p6Obj))) {
+              const retryOutOfTime = Boolean(stepDeadlineMs && Date.now() >= stepDeadlineMs - 30_000);
+              if (!retryOutOfTime) {
+                const retryT0 = Date.now();
+                try {
+                  const retryRes = await transports.llm.call({
+                    stage: `${stageName}_JSON_RETRY`,
+                    seat: `p6_${readerTag.toLowerCase()}_${j.seat}`,
+                    fam,
+                    model,
+                    max_tokens: 64000,
+                    timeout_ms: PANEL_CALL_TIMEOUT_MS,
+                    stepDeadlineMs,
+                    ...(fam === 'zai' ? { stream: true } : {}),
+                    messages: [
+                      ...p6Messages,
+                      { role: 'assistant', content: rawText },
+                      {
+                        role: 'user',
+                        content: 'Return valid JSON only: the previous reply did not parse.',
+                      },
+                    ],
+                  });
+                  addedCosts.push(
+                    toCallCostEntry(`${stageName}_JSON_RETRY`, `p6_${readerTag.toLowerCase()}_${j.seat}`, model, retryRes),
+                  );
+                  const retryRaw = String(retryRes.text || '');
+                  const retryFr = retryRes.finish_reason ?? retryRes.normalized_finish_reason ?? null;
+                  const retryTrunc = retryFr === 'length' || retryFr === 'max_tokens' || retryFr === 'MAX_TOKENS';
+                  const retryMended = !retryTrunc ? mendTrailingClosingBrackets(retryRaw) : null;
+                  const retryObj = retryTrunc ? null : (extractDashboardJsonObject(retryRaw) ?? retryMended?.obj ?? null);
+                  if (retryMended) {
+                    warnings.push(`p6_closing_brackets_mended (${stageName}_JSON_RETRY, ${j.seat}): ${retryMended.oldTail} -> ${retryMended.newTail}`);
+                  }
+                  if (retryObj && parseP6AuditReply(retryObj)) {
+                    rawText = retryRaw;
+                    fr = retryFr;
+                    truncated = retryTrunc;
+                    p6Obj = retryObj;
+                  }
+                } catch (retryErr) {
+                  const retryMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
+                  addedCosts.push(
+                    toFailedCallCostEntry(
+                      `${stageName}_JSON_RETRY`,
+                      `p6_${readerTag.toLowerCase()}_${j.seat}`,
+                      model,
+                      Date.now() - retryT0,
+                      retryMsg,
+                    ),
+                  );
+                }
+              }
+            }
             let droppedNoLayers = false;
             if (p6Obj && readersLayersRuleEnabled()) {
               let noLayers = listDecisionsWithoutLayers(p6Obj);
@@ -12571,6 +12632,7 @@ async function applyV2ViolationReplyToSeat(
             (Boolean(item.reason) && item.reason !== target.reason) ||
             (Boolean(item.layers) && JSON.stringify(item.layers) !== JSON.stringify(target.layers));
           if (!changed) return false;
+          clearStaleGradeWordsOnChange('link', target as unknown as Record<string, unknown>, target.status, item.status);
           target.status = item.status;
           if (item.reason) target.reason = item.reason;
           if (item.layers) target.layers = item.layers;
@@ -12594,6 +12656,7 @@ async function applyV2ViolationReplyToSeat(
             (Boolean(item.layers) && JSON.stringify(item.layers) !== JSON.stringify(target.layers));
           if (!changed) return false;
           if (answerCheckConditionEnabled() && target.grade !== item.grade && !(needsNoLayers('answer_check', item.grade) ? decisionIsGrounded('answer_check', item.grade, item.layers) : hasFourValidLayers(item.layers))) return false; // a statement left out here is asked for in the layers send-back that follows
+          clearStaleGradeWordsOnChange('answer_check', target as unknown as Record<string, unknown>, target.grade, item.grade);
           target.grade = item.grade;
           if (item.quoted_answer !== undefined) target.quoted_answer = item.quoted_answer;
           if (item.grade === 'MISSES') {
@@ -12634,6 +12697,7 @@ async function applyV2ViolationReplyToSeat(
             (Boolean(item.reason) && item.reason !== target.reason) ||
             (Boolean(item.layers) && JSON.stringify(item.layers) !== JSON.stringify(target.layers));
           if (!changed) return false;
+          clearStaleGradeWordsOnChange('collision', target as unknown as Record<string, unknown>, target.grade, item.grade);
           target.grade = item.grade;
           if (item.meanings && item.meanings.length > 0) {
             target.meanings = item.meanings.map(m => ({ ...m, ...(m.laid ? { laid: [...m.laid] } : {}) }));
@@ -12923,6 +12987,7 @@ export async function stagePanelV2ViolationReply(
       );
       violMap[j.seat] = appliedV2.updatedViols;
 
+      const sentCall2Count = Math.max(0, activeCall2Viols.length - notReached.length);
       addedLogs.push({
         run_token: cp.run_token,
         seat: j.seat,
@@ -12930,11 +12995,13 @@ export async function stagePanelV2ViolationReply(
         judge_model: j.api_model,
         kind: 'sendback',
         rule: 'V2-VIOLATION-REPLY',
-        item: `${appliedV2.updatedViols.length}_VIOLATIONS`,
+        item: `${sentCall2Count}_VIOLATIONS`,
         cure_status: appliedV2.parsedAnsCount > 0 ? 'REPLIED' : 'NO_ANSWER',
         cure_reason:
-          `V2 reply parsed ${appliedV2.parsedAnsCount}/${appliedV2.updatedViols.length} answers; ` +
-          `corrected=${appliedV2.updatedViols.filter(v => v.judge_action === 'CORRECTED IT').length}, ` +
+          `V2 reply parsed ${appliedV2.parsedAnsCount}/${sentCall2Count} answers` +
+          (notReached.length > 0 ? ` (${notReached.length} not reached)` : '') +
+          (settledCall1Viols.length > 0 ? ` (${settledCall1Viols.length} prior Call-1 settled)` : '') +
+          `; corrected=${appliedV2.updatedViols.filter(v => v.judge_action === 'CORRECTED IT').length}, ` +
           `taken_back=${appliedV2.updatedViols.filter(v => v.judge_action === 'TOOK BACK ITS POINT').length}`,
         ...cutEnforcerLogPrompt(prompt),
         ...cutEnforcerLogReply(rawReply),

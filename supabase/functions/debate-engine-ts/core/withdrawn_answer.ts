@@ -55,11 +55,16 @@ const listAfter = (lines: string[]): string => {
   return lines.slice(0, end < 0 ? undefined : end).join('\n');
 };
 
+/** Whether a paragraph is one quotation and nothing else. */
+const isOnlyQuoted = (paragraph: string): boolean =>
+  ONLY_QUOTED.test(paragraph.trim().replace(/\*+/g, '').replace(QUOTE, () => '\u00010\u0002'));
+
 /**
  * The words that a paragraph withdraws: the quotes in the sentence that withdraws, the quote that is the whole sentence
- * before "I withdraw it", and the list after a closing colon. A sentence that denies withdraws nothing.
+ * before "I withdraw it", the paragraph before it too where that one is only a quotation (AG, Wall 19832, BUG-R84-WA1),
+ * and the list after a closing colon. A sentence that denies withdraws nothing.
  */
-export function wordsWithdrawn(paragraph: string, next = ''): string[] {
+export function wordsWithdrawn(paragraph: string, next = '', previous = ''): string[] {
   const quotes: string[] = [];
   const mask = (t: string): string => t.replace(/\*+/g, '').replace(QUOTE, (_m, q: string) => `\u0001${quotes.push(q) - 1}\u0002${/[.?!]\s*$/.test(q) ? '.' : ''}`);
   const masked = mask(paragraph);
@@ -68,7 +73,7 @@ export function wordsWithdrawn(paragraph: string, next = ''): string[] {
   const out = sentences.flatMap((x, i) => {
     if (!WITHDRAWS.test(x) || REFUSED.test(x)) return [];
     const own = inside(x);
-    const before = sentences[i - 1] || '';
+    const before = sentences[i - 1] ?? (isOnlyQuoted(previous) ? withoutListMark(mask(previous).trim()) : '');
     if (WITHDRAWS_IT.test(x) && /^(?:\[[CD]R[1-4]\]\s*)?\u0001\d+\u0002\.?$/.test(before)) own.push(...inside(before));
     if (/:$/.test(x)) {
       const lines = masked.split('\n');
@@ -130,6 +135,9 @@ const headVerses = (block: string): string[] => {
   return refsOf([headBindsSets(head) || /^\W*ANSWERED\b/i.test(head) ? head : lines[0], ...lines.slice(1).filter(l => /\[L1\]/i.test(l))].join('\n'));
 };
 
+/** The verses that a block lays at [L3]. */
+const furtherVerses = (block: string): string[] => refsOf(block.split('\n').filter(l => /\[L3\]/i.test(l)).join('\n'));
+
 /** One item for each collision, the latest withdrawal first. Quoted words of the other side are not a side's own. */
 export function withdrawnAnswerItems(rounds: Rounds, checklist: CanonicalChecklist | null | undefined): WithdrawnAnswerItem[] {
   if (!withdrawnAnswerEnabled() || !checklist) return [];
@@ -139,28 +147,35 @@ export function withdrawnAnswerItems(rounds: Rounds, checklist: CanonicalCheckli
     return [4, 3, 2].flatMap(n => {
       const paras = String(rounds[`${tag}${n}`] || '').split(/\n\s*\n/);
       return paras.flatMap((para, i) => {
-        const words = wordsWithdrawn(para, paras[i + 1]);
+        const words = wordsWithdrawn(para, paras[i + 1], paras[i - 1]);
         if (words.length === 0) return [];
         const rest = paras.slice(i + 1);
         const end = rest.findIndex(p => /^\s*(?:#{1,6}\s|-{3,}\s*$)/.test(p));
-        return [{ side, tag, n, words, text: [para, ...(end < 0 ? rest : rest.slice(0, end))].join('\n\n').trim() }];
+        return [{ side, tag, n, words, text: [...(WITHDRAWS_IT.test(para.trim().split(/(?<=[.?!])/)[0]) && isOnlyQuoted(paras[i - 1] || '') ? [paras[i - 1]] : []), para, ...(end < 0 ? rest : rest.slice(0, end))].join('\n\n').trim() }];
       });
     });
   });
+  /** The last block before round `n` that holds withdrawn words and takes up one of the verses. */
+  const blockOf = (w: (typeof found)[number], words: string[], verses: string[], taken: (b: string) => string[]): { round: string; text: string } | null => {
+    for (let k = w.n - 1; k >= 1; k--) {
+      const at = blocksOf(String(rounds[`${w.tag}${k}`] || ''))
+        .filter(b => taken(b).some(r => verses.includes(r)) && words.some(q => ` ${plain(b)} `.includes(` ${plain(q)} `)));
+      if (at.length > 0) return { round: `${w.tag}${k}`, text: at[at.length - 1].trim() };
+    }
+    return null;
+  };
+  const versesOf = (c: { verse: string; verses?: string[] }): string[] => (c.verses?.length ? c.verses : [c.verse]).flatMap(refsOf);
+  // Withdrawn words whose block takes up no pressed verse at its head or [L1] are looked for at the verses of its [L3] (AG, Wall 19832, BUG-R84-WA2).
+  const further = new Map(found.map(w => [w, w.words.filter(q => !(checklist.collisions || []).some(c => c.target_side === w.side && blockOf(w, [q], versesOf(c), headVerses)))]));
   for (const c of checklist.collisions || []) {
-    const verses = (c.verses?.length ? c.verses : [c.verse]).flatMap(refsOf);
+    const verses = versesOf(c);
     for (const w of found) {
       if (w.side !== c.target_side || items.some(x => x.item_id === c.id)) continue;
-      let answer: WithdrawnAnswerItem['answer'] | null = null;
-      let under: string[] = [];
-      for (let k = w.n - 1; k >= 1 && !answer; k--) {
-        const blocks = blocksOf(String(rounds[`${w.tag}${k}`] || ''));
-        const at = blocks.filter(b => headVerses(b).some(r => verses.includes(r)) && w.words.some(q => ` ${plain(b)} `.includes(` ${plain(q)} `)));
-        if (at.length === 0) continue;
-        answer = { round: `${w.tag}${k}`, text: at[at.length - 1].trim() };
-        under = headVerses(answer.text).filter(r => verses.includes(r));
-      }
+      const own = blockOf(w, w.words, verses, headVerses);
+      const taken = own ? headVerses : furtherVerses;
+      const answer = own ?? blockOf(w, further.get(w)!, verses, furtherVerses);
       if (!answer) continue;
+      const under = taken(answer.text).filter(r => verses.includes(r));
       items.push({
         item_id: c.id,
         side: c.target_side,

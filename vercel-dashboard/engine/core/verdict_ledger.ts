@@ -119,6 +119,63 @@ export interface CanonicalChecklist {
   skipped_unlinked?: string[];
 }
 
+/**
+ * Parse every line number named in `passed_over`, supporting both standalone integers (`42`)
+ * and inclusive ranges (`40-42`, `40 to 42`, `40 through 42`, `40 thru 42`, guarded <= 50 span).
+ */
+export function passedOverNumbers(po: string): Set<number> {
+  const nums = new Set<number>();
+  // Strip Scripture chapter:verse(-verse) references so Bible verse ranges like "Matt 1:18-25"
+  // never expand into fake passed-over line numbers.
+  const s = String(po || '').replace(/\b\d+:\d+(?:\s*(?:[-\u2013\u2014]|\b(?:to|through|thru)\b)\s*\d+)?/gi, ' ');
+  for (const m of s.matchAll(/(\d+)\s*(?:[-\u2013\u2014]|\b(?:to|through|thru)\b)\s*(\d+)/gi)) {
+    const start = Number(m[1]);
+    const end = Number(m[2]);
+    if (Number.isFinite(start) && Number.isFinite(end) && end >= start && end - start <= 50) {
+      for (let k = start; k <= end; k++) nums.add(k);
+    }
+  }
+  for (const m of s.matchAll(/\b(\d+)\b/g)) {
+    const n = Number(m[1]);
+    if (Number.isFinite(n)) nums.add(n);
+  }
+  return nums;
+}
+
+/**
+ * Clear stale grade-specific wording whenever an item's grade changes so old words from a prior
+ * grade never remain beside the new grade (NEW-R84-5).
+ */
+export function clearStaleGradeWordsOnChange(
+  kind: 'link' | 'answer_check' | 'collision',
+  target: Record<string, unknown>,
+  oldGrade: string,
+  newGrade: string,
+): void {
+  if (oldGrade === newGrade) return;
+  if (kind === 'link') {
+    delete target.reason;
+    return;
+  }
+  if (kind === 'answer_check') {
+    if (newGrade !== 'MEETS') delete target.quote_not_found;
+    if (newGrade !== 'MISSES') {
+      delete target.rows_answered;
+      delete target.missed_half;
+      delete target.weigh_first_lacks;
+    }
+    if (newGrade === 'UNANSWERED') {
+      delete target.quoted_answer;
+    }
+    return;
+  }
+  delete target.pressed_verse;
+  delete target.quoted_answer;
+  delete target.why_not_fit;
+  delete target.rows_answered;
+  delete target.reason;
+}
+
 export interface LedgerLinkEntry {
   id: string;
   side: LedgerSide;
@@ -2715,7 +2772,8 @@ export function validateJudgeStatement(
           const matchesListedKsCharge = oppKsCharges.some(num => lineMatchesChargeNum(oppMeta, num));
           if (!matchesListedKsCharge) {
             const po = String(e.passed_over || '').trim();
-            const namesAll = po.length > 0 && oppKsCharges.every(n => new RegExp(`\\b${n}\\b`).test(po));
+            const poNums = passedOverNumbers(po);
+            const namesAll = po.length > 0 && oppKsCharges.every(n => poNums.has(n));
             if (!namesAll || !hasSubstantivePassedOverReason(po)) {
               defects.push({
                 slot: slotKey,
@@ -2823,7 +2881,8 @@ export function validateJudgeStatement(
           const matchesListed = listedNums.some(num => lineMatchesChargeNum(sideMeta, num));
           if (!matchesListed) {
             const po = String(e.passed_over || '').trim();
-            const namesAll = po.length > 0 && listedNums.every(n => new RegExp(`\\b${n}\\b`).test(po));
+            const poNums = passedOverNumbers(po);
+            const namesAll = po.length > 0 && listedNums.every(n => poNums.has(n));
             if (!namesAll || !hasSubstantivePassedOverReason(po)) {
               defects.push({
                 slot: slotKey,
@@ -5603,9 +5662,10 @@ export function applyReconsiderationAndOversight(
     if (refItem.kind === 'link') {
       const l = candidate.links.find(x => x.id.toUpperCase() === idKey);
       if (l && targetGrade !== l.status) {
+        clearStaleGradeWordsOnChange('link', l as unknown as Record<string, unknown>, l.status, targetGrade);
         l.status = targetGrade as LinkStatus;
         l.layers = r.layers;
-        if (r.reason) l.reason = r.reason;
+        if (r.reason && r.reason.trim()) l.reason = r.reason.trim();
         const res = tryCommitCandidate(candidate, idKey);
         return res.ok ? 'APPLIED' : { deferredReason: res.reason || `${idKey}:VALIDATE_FAIL`, defects: res.defects };
       }
@@ -5614,6 +5674,7 @@ export function applyReconsiderationAndOversight(
     if (refItem.kind === 'answer_check') {
       const a = candidate.answer_checks.find(x => x.id.toUpperCase() === idKey);
       if (a && (targetGrade !== a.grade || r.own_grade)) {
+        clearStaleGradeWordsOnChange('answer_check', a as unknown as Record<string, unknown>, a.grade, targetGrade);
         a.grade = targetGrade as AnswerGrade;
         a.layers = withStatementOf(r.layers, { statement: r.reason });
         if (r.quoted_answer && r.quoted_answer.trim()) {
@@ -5640,6 +5701,7 @@ export function applyReconsiderationAndOversight(
     }
     const c = candidate.collisions.find(x => x.id.toUpperCase() === idKey);
     if (c && (targetGrade !== c.grade || r.own_grade)) {
+      clearStaleGradeWordsOnChange('collision', c as unknown as Record<string, unknown>, c.grade, targetGrade);
       c.grade = targetGrade as CollisionGrade;
       c.layers = r.layers;
       if (r.meanings && r.meanings.length > 0) {
@@ -5880,6 +5942,7 @@ export function applyReconsiderationAndOversight(
             layers: ov.layers,
           });
         } else {
+          clearStaleGradeWordsOnChange('link', lnk as unknown as Record<string, unknown>, lnk.status, 'CONCEDED');
           lnk.status = 'CONCEDED';
           if (hasFourValidLayers(ov.layers)) lnk.layers = ov.layers;
           if (ov.reason) lnk.reason = `OVERSIGHT ENFORCE_CONCEDED: ${ov.reason}`;
@@ -5906,14 +5969,14 @@ export function applyReconsiderationAndOversight(
           layers: ov.layers,
         });
       } else {
+        clearStaleGradeWordsOnChange('collision', col as unknown as Record<string, unknown>, col.grade, 'UNDERDETERMINED');
         col.grade = 'UNDERDETERMINED';
         col.layers = ov.layers;
-        delete col.pressed_verse;
-        delete col.quoted_answer;
-        delete col.rows_answered;
         delete col.weigh_first_lacks;
-        if (ov.reason) col.why_not_fit = `OVERSIGHT VETO: ${ov.reason}`;
-        else delete col.why_not_fit;
+        if (ov.reason) {
+          col.why_not_fit = `OVERSIGHT VETO: ${ov.reason}`;
+          col.reason = `OVERSIGHT VETO: ${ov.reason}`;
+        }
         applied++;
       }
       continue;
@@ -5931,6 +5994,7 @@ export function applyReconsiderationAndOversight(
           layers: ov.layers,
         });
       } else {
+        clearStaleGradeWordsOnChange('link', lnk as unknown as Record<string, unknown>, lnk.status, 'STANDS');
         lnk.status = 'STANDS';
         lnk.layers = ov.layers;
         if (ov.reason) lnk.reason = `OVERSIGHT VETO: ${ov.reason}`;
@@ -6160,6 +6224,7 @@ export function applyJudgeOversightAnswers(
       if (item.finding.kind === 'link') {
         const l = cand.links.find(x => x.id.toUpperCase() === item.idKey);
         if (l) {
+          clearStaleGradeWordsOnChange('link', l as unknown as Record<string, unknown>, l.status, item.normGrade);
           l.status = item.normGrade as LinkStatus;
           if (item.ans.layers) l.layers = item.ans.layers;
           if (item.ans.words) l.reason = item.ans.words;
@@ -6167,6 +6232,7 @@ export function applyJudgeOversightAnswers(
       } else if (item.finding.kind === 'answer_check') {
         const a = cand.answer_checks.find(x => x.id.toUpperCase() === item.idKey);
         if (a) {
+          clearStaleGradeWordsOnChange('answer_check', a as unknown as Record<string, unknown>, a.grade, item.normGrade);
           a.grade = item.normGrade as AnswerGrade;
           if (item.ans.layers || needsNoLayers('answer_check', item.normGrade)) {
             a.layers = withStatementOf(item.ans.layers ?? undefined, { statement: item.ans.words });
@@ -6190,6 +6256,7 @@ export function applyJudgeOversightAnswers(
       } else {
         const c = cand.collisions.find(x => x.id.toUpperCase() === item.idKey);
         if (c) {
+          clearStaleGradeWordsOnChange('collision', c as unknown as Record<string, unknown>, c.grade, item.normGrade);
           c.grade = item.normGrade as CollisionGrade;
           if (item.ans.layers) c.layers = item.ans.layers;
           if (item.ans.meanings && item.ans.meanings.length > 0) {
@@ -7061,6 +7128,7 @@ export function applyTempLayerStatementReply(params: {
         const trial = cloneLedger(workingLedger);
         const ac = trial.answer_checks.find(a => a.id.trim().toUpperCase() === t.id.trim().toUpperCase());
         if (ac) {
+          clearStaleGradeWordsOnChange('answer_check', ac as unknown as Record<string, unknown>, ac.grade, normProposed);
           ac.grade = normProposed;
           if (!qCheck.isNone && qCheck.cleanedQuote) ac.quoted_answer = qCheck.cleanedQuote;
           if (item.layers) ac.layers = { ...item.layers };
@@ -7210,6 +7278,7 @@ export function applyTempLayerStatementReply(params: {
         const trial = cloneLedger(workingLedger);
         const col = trial.collisions.find(c => c.id.trim().toUpperCase() === t.id.trim().toUpperCase());
         if (col) {
+          clearStaleGradeWordsOnChange('collision', col as unknown as Record<string, unknown>, col.grade, normProposed);
           col.grade = normProposed;
           if (item.meanings && item.meanings.length > 0) {
             col.meanings = item.meanings.map(m => ({ ...m, ...(m.laid ? { laid: [...m.laid] } : {}) }));
@@ -7370,6 +7439,7 @@ export function applyTempLayerStatementReply(params: {
     const baseKeys = new Set(baseVal.defects.map(d => `${d.item_id.toUpperCase()}|${d.code}`));
     const trial = cloneLedger(workingLedger);
     const targetCol = trial.collisions.find(c => c.id.trim().toUpperCase() === idUp)!;
+    clearStaleGradeWordsOnChange('collision', targetCol as unknown as Record<string, unknown>, targetCol.grade, normGrade);
     targetCol.grade = normGrade;
     if (cc.meanings && cc.meanings.length > 0) {
       targetCol.meanings = cc.meanings.map(m => ({ ...m, ...(m.laid ? { laid: [...m.laid] } : {}) }));
@@ -7540,6 +7610,7 @@ export function applyTempLayerStatementReply(params: {
     const baseKeys = new Set(baseVal.defects.map(d => `${d.item_id.toUpperCase()}|${d.code}`));
     const trial = cloneLedger(workingLedger);
     const targetLink = trial.links.find(l => l.id.trim().toUpperCase() === idUp)!;
+    clearStaleGradeWordsOnChange('link', targetLink as unknown as Record<string, unknown>, targetLink.status, normStatus);
     targetLink.status = normStatus;
     if (cl.reason) targetLink.reason = cl.reason;
     if (cl.layers) targetLink.layers = { ...cl.layers };

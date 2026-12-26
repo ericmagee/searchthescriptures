@@ -636,13 +636,35 @@ export async function stepDebate(
     srgStepNum && srgStepNum > 0
       ? { [`SENDBACK_REREAD_GATE_STEP_${srgStepNum}`]: timingEntry }
       : {};
+  // NEW-R84-4: preserve per-step timing AND accumulate total duration on any multi-step stage
+  // (e.g. PANEL_P6_AUDIT per seat, PHASE2_READINGS_STEP1/2, PANEL_STEP2_RETRY) instead of overwriting.
+  const prevStageTiming = cp.stage_times?.[current];
+  const mergedCurrentTiming = prevStageTiming
+    ? {
+        started_at: prevStageTiming.started_at,
+        finished_at: timingEntry.finished_at,
+        elapsed_ms: (prevStageTiming.elapsed_ms || 0) + timingEntry.elapsed_ms,
+      }
+    : timingEntry;
+  const multiStepTiming: Record<string, { started_at: string; finished_at: string; elapsed_ms: number }> = {};
+  if (!enfStepNum && !srgStepNum && (prevStageTiming || next.stage_cursor === current)) {
+    const stepPrefix = `${current}_STEP_`;
+    const existingSteps = Object.keys(cp.stage_times || {}).filter(k => k.startsWith(stepPrefix)).length;
+    if (prevStageTiming && existingSteps === 0) {
+      multiStepTiming[`${stepPrefix}1`] = prevStageTiming;
+      multiStepTiming[`${stepPrefix}2`] = timingEntry;
+    } else {
+      multiStepTiming[`${stepPrefix}${existingSteps + 1}`] = timingEntry;
+    }
+  }
   const stamped: DebateCheckpoint = {
     ...next,
     completed_stages: [...cp.completed_stages, current],
     stage_times: {
       ...(cp.stage_times || {}),
       ...(next.stage_times || {}),
-      [current]: timingEntry,
+      [current]: mergedCurrentTiming,
+      ...multiStepTiming,
       ...altPassTiming,
       ...reserveSubTiming,
       ...altAcceptTiming,

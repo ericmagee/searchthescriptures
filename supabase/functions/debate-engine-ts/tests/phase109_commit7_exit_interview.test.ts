@@ -905,7 +905,7 @@ test('EI-10 (WALL-17540 F2 + W3 WALL-17569 #1): P6 reply without items OR with e
   const afterP6 = await stagePanelP6Audit(
     cp0,
     makeMockTransports(req => {
-      if (req.stage === 'PANEL_P6_AUDIT_GLM') {
+      if (req.stage.startsWith('PANEL_P6_AUDIT_GLM')) {
         return { text: '{"items":[],"violations":[]}', finish_reason: 'stop', prompt_tokens: 100, completion_tokens: 8 };
       }
       return {

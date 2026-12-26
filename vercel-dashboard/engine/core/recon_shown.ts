@@ -160,7 +160,7 @@ function takenBackIn(quote: string, side: LedgerSide, rounds: Rounds): string | 
   // The last word of that side decides: words laid again later stand; a withdrawal said again lays nothing (Wall 19443 A 3).
   for (const r of all.slice(laid + 1)) {
     const paragraphs = r.text.split(/\n\s*\n/);
-    const gone = paragraphs.flatMap((x, i) => wordsWithdrawn(x, paragraphs[i + 1]).map(plain));
+    const gone = paragraphs.flatMap((x, i) => wordsWithdrawn(x, paragraphs[i + 1], paragraphs[i - 1]).map(plain));
     const hit = (q: string): boolean => gone.some(w => ` ${w} `.includes(` ${q} `) || (long(w) && ` ${q} `.includes(` ${w} `)));
     if (parts.every(hit) || parts.some(q => long(q) && hit(q))) back = r.round;
     else if (back && stands(quote, [withoutWithdrawals(paragraphs)])) back = null;

@@ -1833,7 +1833,7 @@ test('Slice (b) Test 12: B-5a/b/c P6 (side,point) keying, judge_words guard, cod
     llm: {
       call: async () => {
         llmCalls++;
-        return { text: '{"items":[],"unequal":"NO","outside":"NO","taken_as_given":"NO","violations":[]}', ms: 1 };
+        return { text: '{"items":[{"side":"DEFENDER","point":"WEAKEST","named":"YES"}],"unequal":"NO","outside":"NO","taken_as_given":"NO","violations":[]}', ms: 1 };
       },
     } as any,
   };

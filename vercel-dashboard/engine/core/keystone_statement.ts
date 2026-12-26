@@ -94,7 +94,13 @@ export function parseKeystoneEntries(raw: unknown): KeystoneEntry[] {
   });
 }
 
-const plain = (s: string): string => s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9']+/g, ' ').trim();
+const plain = (s: string): string =>
+  s
+    .toLowerCase()
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/(?<=^|[^a-z0-9])'+|'+(?=[^a-z0-9]|$)/g, ' ')
+    .replace(/[^a-z0-9']+/g, ' ')
+    .trim();
 const blank = (s: string): boolean => !s || /^(?:NOT LAID|NONE|N\/A|-+|\.+)\.?$/i.test(s);
 
 export interface KeystoneFault {
