@@ -76,6 +76,8 @@ export const WORKING_BUILDS: readonly string[] = [
   // 4. Shorter debates: work that waited for a result it never reads runs beside it.
   // The audits of the judges' statements run at one time.
   'AUDITS_SIDE_BY_SIDE_ENABLED',
+  // A judge goes on with the next part of its own sheet without waiting for the other judges.
+  'JUDGE_GOES_ON_WITH_PARTS_ENABLED',
 ];
 
 /**
