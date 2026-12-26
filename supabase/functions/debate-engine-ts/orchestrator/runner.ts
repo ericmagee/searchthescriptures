@@ -330,6 +330,9 @@ export async function stepDebate(
   const current = cp.stage_cursor;
   const stageStartMs = Date.now();
   const stageStartedAt = new Date(stageStartMs).toISOString();
+  // Snapshot call_costs before the stage runs so in-place cp.call_costs mutations inside a stage
+  // never alias `before` with `after` in withRowsOf (DEF-FCCR-1).
+  const beforeCp: DebateCheckpoint = { ...cp, call_costs: [...(cp.call_costs || [])] };
   let next: DebateCheckpoint;
 
   try {
@@ -521,9 +524,9 @@ export async function stepDebate(
           throw new Error(`Unsupported stage_cursor: ${String(current)}`);
       }
     }
-    next = withRowsOf(cp, next, calls);
+    next = withRowsOf(beforeCp, next, calls);
   } catch (err) {
-    cp = withRowsOf(cp, cp, calls, true);
+    cp = withRowsOf(beforeCp, cp, calls, true);
     if (await isRunCancelled(cp, transports)) {
       return {
         ...cp,

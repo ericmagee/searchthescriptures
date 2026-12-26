@@ -285,6 +285,76 @@ test('FT-3: cancelled-run mid-step preserves failed + answered rows on both norm
     failed: [{ req: baseReq('ROUND_D1', 'claude', 'claude-sonnet-5-6', 'anthropic'), error: 'HTTP 502', elapsed_ms: 40, retried: true }],
   });
   assert.equal(afterNormal.call_costs.length, 2);
+
+  // DEF-FCCR-1 regression: real stepDebate must snapshot cp.call_costs before `try` so an in-place
+  // cp.call_costs.push(answered) followed by a stage throw never duplicates the answered row.
+  // SYNTHESIS calls llm.call (succeeds -> recorded in calls.answered, AND mutates cp.call_costs in place),
+  // then reading res.text throws straight into runner.ts catch (`withRowsOf(beforeCp, cp, calls, true)`).
+  // Without `beforeCp` snapshot in runner.ts, before===after causes withFailedTryRows to duplicate the answered row.
+  const mutateCp = makeCp('SYNTHESIS');
+  const origPush = mutateCp.call_costs.push.bind(mutateCp.call_costs);
+  let llmCalls = 0;
+  const mutRes = await stepDebate(
+    mutateCp,
+    {
+      llm: {
+        call: async (req: any) => {
+          llmCalls++;
+          const baseResp = { finish_reason: 'stop', prompt_tokens: 150, completion_tokens: 40, elapsed_ms: 10 };
+          origPush(toCallCostEntry(req.stage, req.seat, req.model, baseResp as any));
+          return Object.defineProperty({ ...baseResp }, 'text', {
+            enumerable: true,
+            get() {
+              throw new Error('simulated post-LLM stage throw');
+            },
+          });
+        },
+      },
+      db: {},
+    } as any,
+  );
+  assert.equal(llmCalls, 1);
+  assert.equal(mutRes.stage_cursor, 'FAILED', 'stage must actually enter runner.ts catch path');
+  assert.equal((mutRes.call_costs || []).filter(c => c.priced !== false).length, 1, 'in-place answered row must NOT be duplicated when stage throws after llm.call');
+
+  // Advisory #1 regression: OpenAI SSE emitting a usage chunk followed by an inline {"error":...} chunk
+  // must preserve usage on the failed try (priced failure row, not CHARGE NOT KNOWN).
+  const sseErrTransport = createLiveLlmTransport({
+    endpoints: { openai: { url: 'https://mock.openai.local/v1/chat/completions', apiKey: 'test-key' } },
+    maxTries: 1,
+    fetchImpl: async () => {
+      const enc = new TextEncoder();
+      const chunks = [
+        'data: {"id":"chatcmpl-err1","model":"gpt-6.1-sol","choices":[{"delta":{"content":"hi"}}],"usage":{"prompt_tokens":321,"completion_tokens":19}}\n\n',
+        'data: {"error":{"message":"backend inline stream error","type":"server_error"}}\n\n',
+      ];
+      let idx = 0;
+      const stream = new ReadableStream({
+        pull(ctrl) {
+          if (idx < chunks.length) ctrl.enqueue(enc.encode(chunks[idx++]));
+          else ctrl.close();
+        },
+      });
+      return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    },
+  });
+  const sseErrStep = withStepCalls({ llm: sseErrTransport } as any);
+  await assert.rejects(() =>
+    sseErrStep.transports.llm.call({
+      ...baseReq('PANEL_JUDGING', 'sol', 'gpt-6.1-sol', 'openai'),
+      messages: [{ role: 'user', content: 'judge' }],
+      max_tokens: 100,
+      timeout_ms: 5000,
+    }),
+  );
+  assert.equal(sseErrStep.calls.failed.length, 1);
+  assert.equal((sseErrStep.calls.failed[0].json as any)?.usage?.prompt_tokens, 321);
+  assert.equal((sseErrStep.calls.failed[0].json as any)?.usage?.completion_tokens, 19);
+  const sseErrRows = withFailedTryRows([], [], sseErrStep.calls, true);
+  assert.equal(sseErrRows.length, 1);
+  assert.notEqual(sseErrRows[0].priced, false, 'SSE usage+inline-error failure must stay priced');
+  assert.equal(sseErrRows[0].i, 321);
+  assert.equal(sseErrRows[0].o, 19);
 });
 
 test('FT-4: both switch states (TWO_QUESTIONS_RULE=0/1, READERS_LAYERS_RULE=0/1) preserve failed-try rows identically', () => {

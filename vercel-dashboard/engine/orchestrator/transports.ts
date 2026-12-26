@@ -1214,7 +1214,15 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
       `[debate-engine-ts] provider_stream_done label=${label} ttft_ms=${ttftMs ?? -1} chunks=${chunkCount} reasoning_chunks=${reasoningChunkCount} content_chars=${content.length} finish=${finishReason ?? 'null'} elapsed_ms=${nowFn() - attemptStart}`,
     );
     if (streamError) {
-      return streamError;
+      return finalUsage && !streamError.usage
+        ? {
+            ...(streamId ? { id: streamId } : {}),
+            ...(streamModel ? { model: streamModel } : {}),
+            ...(streamCreated !== null ? { created: streamCreated } : {}),
+            ...streamError,
+            usage: finalUsage,
+          }
+        : streamError;
     }
     // Wave K v3 (`WALL-14956 F2`): if the SSE stream ended cleanly WITHOUT `data: [DONE]`
     // AND WITHOUT a non-null `finish_reason`, treat it as a retryable premature EOF instead of
