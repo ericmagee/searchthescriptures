@@ -1,0 +1,18 @@
+== a1329
+ROUND 2: replies {"grants":1,"empty:FORFEIT_CHECK_R2":1,"assume":2,"reading":2} | steps 4 3 3 | at one time 2 3 3 | ends at ROUND_D3
+   prompts 6 | the same: true true | cost rows = calls: true | cost rows the same: true true
+   acx_log 0 press_checks 0 enforcer_log 5 seats ember11,sol62 warnings 1 notes 1 ledger 1
+   WHOLE RECORD differs at: ["/"]
+ROUND 3: replies {"grants":1,"empty:FORFEIT_CHECK_R3":1,"assume":2,"reading":4} | steps 5 4 4 | at one time 2 3 3 | ends at ROUND_D4
+   prompts 8 | the same: true true | cost rows = calls: true | cost rows the same: true true
+   acx_log 3 press_checks 2 enforcer_log 9 seats ember11,sol62 warnings 1 notes 1 ledger 3
+   WHOLE RECORD differs at: ["/"]
+== b2220
+ROUND 2: replies {"grants":1,"assume":4,"reading":3,"empty:BAD_TESTIMONY_P2_R2_LUNA_LAYERS_SENDBACK":1} | steps 4 3 3 | at one time 2 3 3 | ends at ROUND_D3
+   prompts 9 | the same: true true | cost rows = calls: true | cost rows the same: true true
+   acx_log 0 press_checks 0 enforcer_log 71 seats ember11,sol62 warnings 1 notes 1 ledger 2
+   WHOLE RECORD differs at: ["/"]
+ROUND 3: replies {"grants":1,"empty:FORFEIT_CHECK_R3":1,"assume":4,"reading":4} | steps 5 4 4 | at one time 2 3 3 | ends at ROUND_D4
+   prompts 10 | the same: true true | cost rows = calls: true | cost rows the same: true true
+   acx_log 71 press_checks 62 enforcer_log 73 seats ember11,sol62 warnings 1 notes 1 ledger 6
+   WHOLE RECORD differs at: ["/"]

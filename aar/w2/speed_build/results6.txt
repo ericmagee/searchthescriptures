@@ -1,0 +1,40 @@
+== a1329
+OFF: 13 steps: JUDGING_CALL2 x7 > CURING > P6_AUDIT x3 > V2_VIOLATION_REPLY > ENFORCERS > SENDBACK_REREAD_GATE  | calls 26 | override answers of the Central Enforcer: none | ref items 70
+ON, enforcer last: 5 steps: JUDGING_CALL2 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (26/26) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, judges last: 5 steps: JUDGING_CALL2 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (26/26) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, a part of Sol takes 90 s: 6 steps: JUDGING_CALL2 x2 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (26/26) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, a part of Sol takes 130 s: 6 steps: JUDGING_CALL2 x2 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (26/26) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, a part of Sol takes 260 s: 8 steps: JUDGING_CALL2 x4 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (26/26) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, a part of Sol takes 600 s: 11 steps: JUDGING_CALL2 x7 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (26/26) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, item 4 alone: 13 steps: JUDGING_CALL2 x7 > CURING > P6_AUDIT x3 > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (26/26) | cost rows = calls: true, the same rows: true | record differs at: []
+EARLY READING FAILS: central calls 2 | cost rows = calls: true | record differs at: []
+== a1329, the audit of Sol lost
+OFF: 13 steps: JUDGING_CALL2 x7 > CURING > P6_AUDIT x3 > V2_VIOLATION_REPLY > ENFORCERS > SENDBACK_REREAD_GATE  | calls 26 | override answers of the Central Enforcer: none | ref items 70
+ON, enforcer last: 5 steps: JUDGING_CALL2 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (26/26) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, judges last: 5 steps: JUDGING_CALL2 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (26/26) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, a part of Sol takes 90 s: 6 steps: JUDGING_CALL2 x2 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (26/26) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, a part of Sol takes 130 s: 6 steps: JUDGING_CALL2 x2 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (26/26) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, a part of Sol takes 260 s: 8 steps: JUDGING_CALL2 x4 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (26/26) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, a part of Sol takes 600 s: 11 steps: JUDGING_CALL2 x7 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (26/26) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, item 4 alone: 13 steps: JUDGING_CALL2 x7 > CURING > P6_AUDIT x3 > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (26/26) | cost rows = calls: true, the same rows: true | record differs at: []
+EARLY READING FAILS: central calls 2 | cost rows = calls: true | record differs at: []
+== b2220
+OFF: 12 steps: JUDGING_CALL2 x6 > CURING > P6_AUDIT x3 > V2_VIOLATION_REPLY > ENFORCERS > SENDBACK_REREAD_GATE  | calls 32 | override answers of the Central Enforcer: D5 OVERRIDE NO ANSWER TO THE SEND-BACK | ref items 80
+ON, enforcer last: 5 steps: JUDGING_CALL2 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (32/32) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, judges last: 5 steps: JUDGING_CALL2 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (32/32) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, a part of Sol takes 90 s: 6 steps: JUDGING_CALL2 x2 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (32/32) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, a part of Sol takes 130 s: 6 steps: JUDGING_CALL2 x2 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (32/32) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, a part of Sol takes 260 s: 8 steps: JUDGING_CALL2 x4 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (32/32) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, a part of Sol takes 600 s: 10 steps: JUDGING_CALL2 x6 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (32/32) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, item 4 alone: 12 steps: JUDGING_CALL2 x6 > CURING > P6_AUDIT x3 > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (32/32) | cost rows = calls: true, the same rows: true | record differs at: []
+EARLY READING FAILS: central calls 2 | cost rows = calls: true | record differs at: []
+== b2220, the audit of Sol lost
+OFF: 12 steps: JUDGING_CALL2 x6 > CURING > P6_AUDIT x3 > V2_VIOLATION_REPLY > ENFORCERS > SENDBACK_REREAD_GATE  | calls 32 | override answers of the Central Enforcer: D5 OVERRIDE NO ANSWER TO THE SEND-BACK | ref items 80
+ON, enforcer last: 5 steps: JUDGING_CALL2 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (32/32) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, judges last: 5 steps: JUDGING_CALL2 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (32/32) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, a part of Sol takes 90 s: 6 steps: JUDGING_CALL2 x2 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (32/32) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, a part of Sol takes 130 s: 6 steps: JUDGING_CALL2 x2 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (32/32) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, a part of Sol takes 260 s: 8 steps: JUDGING_CALL2 x4 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (32/32) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, a part of Sol takes 600 s: 10 steps: JUDGING_CALL2 x6 > CURING > P6_AUDIT > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (32/32) | cost rows = calls: true, the same rows: true | record differs at: []
+ON, item 4 alone: 12 steps: JUDGING_CALL2 x6 > CURING > P6_AUDIT x3 > V2_VIOLATION_REPLY > ENFORCERS | prompts the same: true (32/32) | cost rows = calls: true, the same rows: true | record differs at: []
+EARLY READING FAILS: central calls 2 | cost rows = calls: true | record differs at: []

@@ -1,0 +1,39 @@
+// Free: no model is called. Item 5 on a stored debate, by the runner itself, from the last close to the building of the panel: switch off, on in both
+// orders of finishing, and both chains cut by the clock at every step end. The stored replies of the last reading go in; the WHOLE record is compared.
+import { readFileSync } from 'node:fs'; import { createHash } from 'node:crypto';
+const R:any=await import(process.env.ENGINE+'/orchestrator/runner.ts');
+const md=(x:any)=>createHash('md5').update(JSON.stringify(x??null)).digest('hex').slice(0,10);
+const strip=(o:any):any=>Array.isArray(o)?o.map(strip):o&&typeof o==='object'?Object.fromEntries(Object.entries(o).filter(([k])=>!/(_at|^at|^m|elapsed_ms)$/.test(k)).sort(([a],[b])=>a<b?-1:1).map(([k,v])=>[k,strip(v)])):o;
+const diff=(a:any,b:any,p=''):string[]=>JSON.stringify(a)===JSON.stringify(b)?[]:a&&b&&typeof a==='object'&&typeof b==='object'?[...new Set([...Object.keys(a),...Object.keys(b)])].flatMap(k=>diff(a[k],b[k],p+'.'+k)):[p];
+const freeze=(o:any):any=>{if(o&&typeof o==='object'&&!Object.isFrozen(o)){Object.freeze(o);Object.values(o).forEach(freeze);}return o;};
+const base=JSON.parse(readFileSync(process.argv[2],'utf8')); base.request.bad_testimony_dashboard={...base.bad_testimony_dashboard.config}; const full=structuredClone(base);
+const d=base.bad_testimony_dashboard; const r4=full.bad_testimony_dashboard.phase2_readings_by_round.R4; const old=/^(phase2_(p6_|judge_|oversight_|central_|call1)|override_threads$|sign_offs$)/;
+for(const k of Object.keys(d)) if(old.test(k)||/^(admin_step1|backup_step1|backup_audit|admin_sendback|admin_step2|final_entries|student_report|order7|keystone_grants|phase2_entered_conceded|missed_class1|word_form_lines|class2_|completed_at|phase2_refusal|phase2_reading_notes)/.test(k)) delete d[k];
+d.phase2_pending_step=null; d.warnings=[]; delete d.phase2_readings_by_round.R4; d.phase2_ledger=d.phase2_ledger.filter((e:any)=>e.entered_after_round<4);
+for(const k of ['canonical_checklist','central_enforcer_ref','grounding_summary','close_enforcer','close_enforcer_partial','debate_id','l2chk_block','synthesis_posture_exchange','score_result','exit_interview','sendback_summary','mid_debate_forfeit','error']) base[k]=null;
+base.synthesis=''; base.panel_judgments=[]; base.panel_prompts=[]; base.call_costs=[]; base.enforcer_log=[]; base.warnings=['earlier']; base.completed_stages=[]; base.stage_times={}; base.done=false; base.enforcer_state={...base.enforcer_state,cec_log:[],jcc_log:[],sb_items:[],alt_tried:[],drv_removed:[],review_notes:['earlier']}; base.enforcer_seats_used=[];
+const by:any={P1_R4_GLM:'p1_admin',P1_R4_LUNA:'p1_backup',P5_R4_GLM:'p5_admin',P5_R4_LUNA:'p5_backup',P2_R4_LUNA:'p2_backup_audit',P3_R4_GLM:'p3_admin_sendback'};
+// A made clock: each call ends at its own time and calls made side by side share the time; the clock moves only when every call waits.
+const T0=1_790_000_000_000; let clock=0; Date.now=()=>T0+clock; let due:{at:number,f:()=>void}[]=[];
+const wait=(ms:number)=>new Promise<void>(f=>due.push({at:clock+ms,f}));
+const tick=()=>{ if(due.length){ due.sort((a,b)=>a.at-b.at); const x=due.shift()!; clock=Math.max(clock,x.at); x.f(); } }; const beat=setInterval(()=>tick(),2);
+// A pause of the engine itself (before a call is asked again) runs on the same clock.
+(globalThis as any).setTimeout=(f:any,ms=0,...a:any[])=>{const x={at:clock+ms,f:()=>f(...a)};due.push(x);return x;}; (globalThis as any).clearTimeout=(x:any)=>{due=due.filter(d=>d!==x);};
+type O={slow?:RegExp,took?:(id:string)=>number,fail?:RegExp};
+async function go(on:string,o:O={}){ process.env.LAST_READING_AFTER_CLOSE_ENABLED=on; clock=0; const sent:string[]=[]; let calls=0,now=0,most=0; const filled=new Set<string>(); const failed=new Set<string>(); const saves:string[]=[];
+  const tr:any={db:new Proxy({},{get:(_t,k)=>async()=>{ if(k==='recordDebateRow') saves.push('row'); return k==='recordDebateRow'?{debate_id:7,recorded:true}:[]; }}),llm:{async call(r:any){ calls++; const id=`${r.stage}|${r.seat}`; sent.push(`${id}|${md(r.messages)}|${r.model}|${r.max_tokens}`); most=Math.max(most,++now); await wait(Math.min(r.timeout_ms??1e9,o.took?.(id)??(o.slow?.test(id)?20:1))); now--; if(o.fail?.test(id)&&!failed.has(id)){failed.add(id);throw new Error('no reply');}
+    const at=r4[by[String(r.stage).replace('BAD_TESTIMONY_','')]]?.attempts; let t='{}'; if(at?.length){t=at.at(-1).raw_text;filled.add(r.stage);} else if(/^SYNTHESIS$/.test(r.stage)){t=full.synthesis||'A synthesis.';filled.add('SYNTHESIS');} else if(/^SYNTHESIS/.test(r.stage)&&!/ENFORCER/.test(r.stage)) t=full.synthesis||'A synthesis.';
+    return {text:t,finish_reason:'stop',prompt_tokens:1,completion_tokens:1,elapsed_ms:1}; }}};
+  due=[]; let c=structuredClone(base); c.stage_cursor='SYNTHESIS'; let k=0; const path:string[]=[]; while(!/PANEL_BUILD|FAILED|PERSIST/.test(c.stage_cursor)&&!c.done&&k++<40){ path.push(c.stage_cursor+(c.early_last_reading?`+${c.early_last_reading.cursor.replace('BAD_TESTIMONY_','')}`:'')); if(c.early_last_reading&&md(c.bad_testimony_dashboard)!==md(d)) console.log('EARLY READING SEEN in',path.at(-1)); c=JSON.parse(JSON.stringify(await R.stepDebate(freeze(c),tr))); } return {c,sent,path,calls,most,filled,saves,took:Math.round(clock/1000)}; }
+const drop=(c:any)=>{const {completed_stages,stage_times,call_costs,...r}=c;return strip(r);}; const cs=(q:any)=>md(q.c.call_costs.map((z:any)=>JSON.stringify([z.stage,z.seat,z.finish_reason])).sort());
+const off=await go('false'); console.log('OFF:',off.path.length,'steps:',off.path.join(' > '),'>',off.c.stage_cursor,off.c.error||'','| calls',off.calls,'at one time',off.most,'| stored replies used:',[...off.filled].join(' '),'| ledger',off.c.bad_testimony_dashboard.phase2_ledger.length,'| entered concedes',(off.c.bad_testimony_dashboard.phase2_entered_conceded||[]).map((e:any)=>e.id).join(',')||'none');
+const show=(n:string,x:any)=>console.log(`${n}: ${x.path.length} steps: ${x.path.join(' > ')} > ${x.c.stage_cursor} | ${x.took} s | at one time ${x.most} | prompts the same: ${md([...off.sent].sort())===md([...x.sent].sort())} (${x.sent.length}/${off.sent.length}) | cost rows = calls: ${x.c.call_costs.length===x.calls}, the same: ${cs(off)===cs(x)} | saves ${x.saves.length}/${off.saves.length} | early field left: ${'early_last_reading' in x.c} | record differs at: ${JSON.stringify(diff(drop(off.c),drop(x.c)).slice(0,12))}`);
+const read=/BAD_TESTIMONY|ORDER7/;
+show('ON, reading last',await go('true',{slow:read})); show('ON, checks last',await go('true',{slow:/^(?!.*(BAD_TEST|ORDER7))/}));
+for(const ms of [90_000,160_000,310_000]) { show(`ON, each call of the checks ${ms/1000} s`,await go('true',{took:id=>read.test(id)?0:ms})); show(`ON, each call of the reading ${ms/1000} s`,await go('true',{took:id=>read.test(id)?ms:0})); show(`ON, each call ${ms/1000} s`,await go('true',{took:()=>ms})); }
+const own=(id:string)=>/SYNTHESIS/.test(id)?30_000:/CLOSE_ENF|FORFEIT/.test(id)?25_000:/GLM/.test(id)?100_000:/LUNA/.test(id)?40_000:30_000;
+const o1=await go('false',{took:own}); console.log('SWITCH OFF with near true times:',o1.took,'s'); show('ON with near true times',await go('true',{took:own}));
+const f=await go('true',{fail:/_P1_R4_GLM/}), g=await go('false',{fail:/_P1_R4_GLM/}); console.log('A CALL OF THE READING LOST: record differs at',JSON.stringify(diff(drop(g.c),drop(f.c)).slice(0,9)),'| cost rows = calls',f.c.call_costs.length===f.calls,g.c.call_costs.length===g.calls);
+base.assume_check.skipped=true; const s1=await go('true'); console.log('ASSUMPTION CHECK OF ROUND 3 SKIPPED:',s1.path.length,'steps, one after the other'); base.assume_check.skipped=false; base.flags.regrade=true; const s2=await go('true'); console.log('REGRADE:',s2.path.length,'steps, one after the other:',s2.path.join(' > '));
+
+clearInterval(beat);
