@@ -5,6 +5,9 @@
   "functions": {
     "api/debate/*.ts": {
       "maxDuration": 800
+    },
+    "api/preview/*.ts": {
+      "maxDuration": 800
     }
   },
   "rewrites": [
