@@ -84,6 +84,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'AUDIT_NOTES_OFF_PAGES_ENABLED',
   // The Central Enforcer reads beside the parts of the judges' sheets; its result waits for its own step.
   'CENTRAL_ENFORCER_READS_EARLY_ENABLED',
+  // The last dashboard reading runs right after the last close, beside the checks of the closes.
+  'LAST_READING_AFTER_CLOSE_ENABLED',
 ];
 
 /**
