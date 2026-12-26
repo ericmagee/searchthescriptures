@@ -19,6 +19,10 @@ const SYSTEM: Array<[string, string]> = [
   [P.ORACLE_DEF_OF_THE_HOLY_GHOST, 'c7214915e374f461fd7c61ad9dd6e7e6'],
   [P.ORACLE_DEF_HOW_SHALL_THIS_BE, 'f7493ab38899a07d07034ee38cbac3c6'],
 ];
+/** Wall 19612 A, on the Defender's system page alone: the words of three older lines, and Part 9. */
+const AGAIN = 'and, where the block before it stands under an ANSWER: head, with that head written again above it; where it does not, with no heading';
+const before9 = (t: string): string => t.replaceAll(AGAIN, 'and with no heading');
+const PART9 = [P.ORACLE_DEF_WITH_CHILD_BY, P.ORACLE_DEF_GODS_PART_TOLD, P.ORACLE_DEF_OF_WHOM_WAS_BORN, P.ORACLE_DEF_WHOSE_HOUSE, P.ORACLE_DEF_EIGHT_REPLIES].map(p => `\n\n${p}`).join('');
 const ROUNDS = ['D1', 'D2', 'D3', 'D4', 'C1', 'C2', 'C3', 'C4'];
 const page = (k: string, isOracle: boolean, father = true): string =>
   P.buildRoundUserPrompt({ roundKey: k, topic: 'Did Christ have a biological father?', rounds: {}, isOracle, isBioFatherTopic: father, dpos: 'd', cpos: 'c', extras: {} } as any);
@@ -66,7 +70,7 @@ const BEFORE: Record<string, string> = {
 const times = (t: string, part: string): number => t.split(part).length - 1;
 
 test('P195-1: every text is the approved one', () => {
-  for (const [t, sum] of [...PARTS, ...SYSTEM]) assert.equal(md5(t), sum, t.slice(0, 60));
+  for (const [t, sum] of [...PARTS, ...SYSTEM]) assert.equal(md5(before9(t)), sum, t.slice(0, 60));
   for (const [t] of [...PARTS, ...SYSTEM]) assert.equal(t.includes('$'), false);
 });
 test('P195-2: each round part stands once on its own pages and on no other', () => {
@@ -100,8 +104,8 @@ test('P195-5: the pages without the parts are the pages that stood before', () =
   const sums: Record<string, string> = BEFORE;
   for (const k of ROUNDS) for (const o of [true, false]) for (const f of [true, false]) assert.equal(md5(bare(page(k, o, f), k)), sums[`${k}|${o}|${f}`], `${k} ${o} ${f}`);
   const own = system('oracle', 'plain');
-  const bareSystem = own.dsys.replace(` ${P.ORACLE_DEF_HOW_SHALL_THIS_BE}`, '').replace(`\n\n${P.ORACLE_DEF_JOINED_STEP}\n\n${P.ORACLE_DEF_OF_THE_HOLY_GHOST}`, '');
-  assert.equal(md5(bareSystem), sums['sys|od']);
+  const bareSystem = own.dsys.replace(` ${P.ORACLE_DEF_HOW_SHALL_THIS_BE}`, '').replace(`\n\n${P.ORACLE_DEF_JOINED_STEP}\n\n${P.ORACLE_DEF_HEAD_OF_EACH_BLOCK}\n\n${P.ORACLE_DEF_OF_THE_HOLY_GHOST}${PART9}`, '');
+  assert.equal(md5(before9(bareSystem)), sums['sys|od']);
   assert.equal(md5(own.csys), sums['sys|pc']);
   assert.equal(md5(system('plain', 'oracle').csys), sums['sys|oc']);
   assert.equal(md5(system('plain', 'oracle').dsys), sums['sys|pd']);
