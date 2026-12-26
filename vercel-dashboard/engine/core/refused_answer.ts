@@ -47,7 +47,7 @@ const STRONGS = /\b[GH]\d{1,5}\b/gi;
 const plain = (s: string, brackets: boolean): string => {
   const text = brackets ? s : s.replace(/\[[^\]\n]*\]/g, ' ');
   // A layer mark, a verse's address and a word's number are no words of the layer (Wall 19663 B, P2-B).
-  const words = text.replace(/\[L[1-4]\]|\bL[1-4]\b/g, ' ').replace(/(?:\b[1-3]\s+)?\b[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+(?:\s*[-\u2013,]\s*\d+(?::\d+)?)*/g, ' ').replace(STRONGS, ' ');
+  const words = text.replace(/\[L[1-4]\]|\bL[1-4]\b/g, ' ').replace(/(?:\b[1-3]\s+)?\b[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+(?:\s*[-\u2013,]\s*\d+(?::\d+)?)*/g, ' ').replace(STRONGS, ' ').replace(/\b\d+:\d+\b/g, ' ');
   const bare = words.normalize('NFD').replace(/[\u0300-\u036f\u0591-\u05c7]/g, '').toLowerCase().replace(/['\u2018\u2019`]/g, '');
   return bare.replace(/[^a-z0-9\u0370-\u03ff\u0590-\u05ff]+/g, ' ').trim();
 };
@@ -66,6 +66,11 @@ const layersIn = (text: string): Array<{ kind: string; row: string }> =>
 
 /** A verse laid on a line of its own, with its words, in a list without a layer mark. */
 const ROW_OF_ITS_OWN = /^[\s>*_\u2022\d.)-]*(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+[^"\u201c\n]{0,12}["\u201c]/;
+/** What such a line quotes, each quotation with the addresses and word numbers of its line; the side's own words between and after them are none of it (Wall 19684, A 5). */
+const quotedOn = (line: string): string[] => {
+  const names = [...line.matchAll(/(?:\b[1-3]\s+)?\b[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+(?:\s*[-\u2013,]\s*\d+(?::\d+)?)*|\b[GH]\d{1,5}\b/g)].map(m => m[0]).join('; ');
+  return [...line.matchAll(/["\u201c]([^"\u201d]+)(?:["\u201d]|$)/g)].map(m => `${names}: "${m[1]}"`);
+};
 const NOTHING = /^\W*(?:none|null|n\/?a|nil|not laid|omitted)?\W*$/i;
 const textOf = (v: unknown): string => (Array.isArray(v) ? v.filter(x => typeof x === 'string').join(' ... ') : typeof v === 'string' ? v : '').trim();
 
@@ -92,7 +97,7 @@ export function refusalForm(fails: unknown, e: RefusedEntry): RefusalForm {
       continue;
     }
     const lines = e.side_rounds.flatMap(r => r.split(/\r?\n/));
-    const rows = [...e.side_rounds.flatMap(r => layersIn(r).map(l => l.row)), ...lines.filter(l => ROW_OF_ITS_OWN.test(l))];
+    const rows = [...e.side_rounds.flatMap(r => layersIn(r).map(l => l.row)), ...lines.filter(l => ROW_OF_ITS_OWN.test(l)).flatMap(quotedOn)];
     if (/^\W*OWN\s+ANSWER\b/i.test(layer)) {
       // The words as given: a sentence of the side that quotes a verse is still its own (P2-C).
       if ([given, inner].some(w => countOf(w) >= 2 && standsIn(w, lines) && !standsIn(w, rows))) return 'GIVEN';

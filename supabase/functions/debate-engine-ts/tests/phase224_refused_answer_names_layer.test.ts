@@ -83,6 +83,20 @@ for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const) {
     assert.equal(form({ layer: 'OWN ANSWER', words: 'He says "they did eat and drink"' }, prose), 'MISSING');
     const list = reply(`${ROWS}\n- Matthew 1:25: "And knew her not till she had brought forth her firstborn son"`);
     assert.equal(form({ layer: 'Matthew 1:25', words: 'knew her not till' }, list), 'GIVEN', 'a row of a list');
+    // An argument that begins with an address and quotes a few words (Wall 19684, A 5).
+    for (const arg of ['- Matthew 1:25 says "knew her not till" and therefore the servant had gone out', '- Matthew 1:25: "knew her not till" and therefore the servant had gone out', '* **Matthew 1:25** (KJV) \u201cknew her not till\u201d and therefore the servant had gone out']) {
+      const said = reply(`${ROWS}\n${arg}`);
+      assert.equal(form({ layer: 'Matthew 1:25', words: 'therefore the servant had gone out' }, said), 'MISSING', arg);
+      assert.equal(form({ layer: 'OWN ANSWER', words: 'therefore the servant had gone out' }, said), 'GIVEN', arg);
+      assert.equal(form({ layer: 'Matthew 1:25', words: 'knew her not till' }, said), 'GIVEN', arg);
+      assert.equal(form({ layer: 'OWN ANSWER', words: 'knew her not till' }, said), 'MISSING', arg);
+    }
+    for (const row of ['- Matthew 1:25 says "And knew her not till"', '- Matthew 1:25 reads: "And knew her not till"', '- Matthew 1:25 (KJV): "And knew her not till"', '- Matthew 1:24-25, "And knew her not till"', '- Matthew 1:25, in part: "And knew her not till"', '**Matthew 1:25.** [L1] "And knew her not till"'])
+      assert.equal(form({ layer: 'Matthew 1:25', words: 'knew her not till' }, reply(`${ROWS}\n${row}`)), 'GIVEN', row);
+    const word = reply(`${ROWS}\n- Acts 2:29: "David is both dead and buried" *prod\u0113los* (G4271, "plain before all men"). I affirm it.`);
+    assert.equal(form({ layer: 'G4271', words: 'plain before all men' }, word), 'GIVEN', 'the word of such a line');
+    assert.equal(form({ layer: 'G4271', words: 'I affirm it' }, word), 'MISSING');
+    assert.equal(form({ layer: 'Genesis 24:54', words: 'and 24:55' }), 'MISSING');
   });
 
   test(`P224-12 ${side}: disputed after Round 3, a later mention without layers does not bring the count back; a refusal with its form does`, () => {
@@ -90,6 +104,8 @@ for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const) {
     const r4 = { ...rounds(), [`${p}4`]: `Entry 6: "${LINE}" I stand on my Round 3 layers above.` };
     const four = (fails?: unknown) => applyP5ResponseUpdates([e], [says({ laid_again: 'NO', fails })], [says({ laid_again: 'NO' })], 4, r4)[0];
     assert.deepEqual([four().status, four().count], ['DISPUTED', 0]);
+    assert.equal(four().answer_refused!.round, `${p}3`, 'the reply with its layers stays the one shown');
+    assert.match(refusedLineOf(four())!, /they did eat and drink/);
     assert.deepEqual([four(good).status, four(good).count], ['OPEN', 1]);
   });
 

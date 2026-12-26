@@ -94,7 +94,10 @@ export function answerRefused(round: string, quotes: string[], text: string, adm
     ...(r.no_layer_named ? { no_layer_named: true as const } : {}),
   });
   const now = { round, words, admin: of(admin), backup: of(backup) };
-  if (words || !had?.words) return now;
+  // A later mention that quotes no layer does not take the place of the reply that did (Wall 19684).
+  const LAID = /\[L[1-3]\]/;
+  if (words && !(had?.words && had.admin.no_layer_named && had.backup.no_layer_named && LAID.test(had.words) && !LAID.test(words))) return now;
+  if (!had?.words) return now;
   // No words found in this round: those of the round before stay, with what a reader takes them for now.
   // So they do where the refusal of that reply named no layer, and is read again now.
   return now.admin.taken || now.backup.taken || had.admin.no_layer_named || had.backup.no_layer_named ? { ...now, round: had.round, words: had.words } : had;
