@@ -418,7 +418,7 @@ function logSlotProgress(
   console.log(`[debate-engine-ts] stage=${stage} seat=${seat} phase=${phase} ms=${ms} ok=${ok}${extra}`);
 }
 
-type ErrorWithPartialCosts = Error & { partial_costs?: CallCostEntry[] };
+type ErrorWithPartialCosts = Error & { partial_costs?: CallCostEntry[]; nonRetryable?: boolean };
 
 function attachPartialCosts(err: unknown, costs: CallCostEntry[]): Error {
   const base = err instanceof Error ? err : new Error(String(err));
@@ -433,6 +433,9 @@ function attachPartialCosts(err: unknown, costs: CallCostEntry[]): Error {
   } catch {
     const wrapped = new Error(base.message) as ErrorWithPartialCosts;
     wrapped.partial_costs = merged;
+    if ((base as ErrorWithPartialCosts).nonRetryable === true) {
+      wrapped.nonRetryable = true;
+    }
     return wrapped;
   }
 }
@@ -18667,6 +18670,18 @@ export async function stageAltAccept(
   };
 }
 
+export function isNonRetryableAltJudgeError(err: unknown, errStr?: string): boolean {
+  if (err && typeof err === 'object' && (err as { nonRetryable?: unknown }).nonRetryable === true) {
+    return true;
+  }
+  const msg = errStr ?? (err instanceof Error ? err.message : String(err ?? ''));
+  return (
+    /\bHTTP\s*(?:401|403)\b/i.test(msg) ||
+    /\b(?:status|code)\s*[=:]\s*(?:401|403)\b/i.test(msg) ||
+    /\bstep_deadline_exceeded\b/i.test(msg)
+  );
+}
+
 /**
  * Wave A (`v0.13.0`) Granular Stage 17b (`ALT_JUDGE`):
  * Runs Early-Alt reuse check OR single judge LLM call (<= 540s) + parse + deterministic payload audit.
@@ -18768,6 +18783,7 @@ export async function stageAltJudge(
           if (
             !updatedAltRetryUsed[seatCfg.seat] &&
             elapsedMs < EMPTY_RETRY_ELAPSED_CAP_MS &&
+            !isNonRetryableAltJudgeError(err, errStr) &&
             !/\blength\b|\bmax_tokens\b/i.test(errStr)
           ) {
             updatedAltRetryUsed[seatCfg.seat] = true;
