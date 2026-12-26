@@ -136,12 +136,22 @@ for (const [side, r, link] of [['DEFENDER', 'CR', 'D1'], ['CHALLENGER', 'DR', 'C
     under(ON, () => {
       for (const grade of ['STANDS', 'UNFOOTED_L4']) {
         assert.deepEqual(faults([step, reason(`[${r}3] "${REASON}"`)], grade), []);
-        for (const said of ['NO REASON GIVEN', '"NO REASON GIVEN"', 'no reason given']) assert.deepEqual(faults([step, reason(said)], grade), [], said);
+        for (const said of ['NO REASON GIVEN', '"NO REASON GIVEN"', 'no reason given']) {
+          const got = faults([step, reason(said)], grade);
+          if (grade === 'STANDS') assert.deepEqual(got, [], said);
+          else {
+            // W4, Wall 19798 A 4: it goes back once; another ground, named with its layers, stands beside it.
+            assert.equal(got.length, 1, said);
+            assert.match(got[0], /^You wrote NO REASON GIVEN for the circular step, and the grade is UNFOOTED_L4\. .* grade the link again\.$/);
+            assert.deepEqual(faults([step, reason(said), { layer: '[L1]', words: `[${r}3] "Whom I have sent again"`, link: 'NO LINK' }], grade), [], said);
+            for (const none of ['', '-', 'none', '"He never came."']) assert.equal(faults([step, reason(said), { layer: '[L1]', words: none, link: 'NO LINK' }], grade).length, 1, `a layer that is not in the block names no ground: ${none}`);
+          }
+        }
         assert.deepEqual(faults([reason(`"${REASON}"`)], grade), ['the CIRCULAR STEP is not quoted']);
         assert.deepEqual(faults([step], grade), ['the CIRCULAR REASON is not quoted, and NO REASON GIVEN is not written']);
         assert.deepEqual(faults([{ layer: 'CIRCULAR', words: `"${STEP}"` }], grade).length, 2, 'the bare word names neither');
         for (const none of ['', 'null', 'none', 'n/a', '-', '---', '"He never came."']) assert.deepEqual(faults([step, reason(none)], grade), ['the circular reason is not quoted from the rounds of that side'], none);
-        assert.deepEqual(faults([{ ...step, words: 'NO REASON GIVEN' }, reason('NO REASON GIVEN')], grade), ['the circular step is not quoted from the rounds of that side'], 'the value is for the reason only');
+        assert.deepEqual(faults([{ ...step, words: 'NO REASON GIVEN' }, reason('NO REASON GIVEN')], grade).slice(-1), ['the circular step is not quoted from the rounds of that side'], 'the value is for the reason only');
       }
       assert.ok(faults([]).some(f => f.includes('[L1]')), 'no circular ground: the lower layers are asked for as before');
       const gone = { ...rounds, [`${r}4`]: `I withdraw the sentence "${REASON}"` };

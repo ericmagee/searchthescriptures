@@ -93,7 +93,7 @@ for (const [side, round] of [['DEFENDER', 'CR2'], ['CHALLENGER', 'DR2']] as cons
         for (const reply of [{ items: [{ num: 1, unlinked: 'alone to Philemon' }] }, { 'step 1': { unlinked: 'alone to Philemon' } }, { 1: { unlinked: 'alone to Philemon' } }]) {
           const r = await ask({ answer: 'NO LINK SHOWN', layers: LAYERS, unlinked: none }, () => reply);
           assert.equal(r.seen.length, 1);
-          assert.match(r.seen[0], /^These answers read NO LINK SHOWN, and `unlinked` holds no words of the step: step 1\. .*Do not change the answer\.\nReturn them in `items`, each by its `num`\.$/s, String(none));
+          assert.match(r.seen[0], /^These answers read NO LINK SHOWN, and `unlinked` is missing or not copied verbatim from the step: step 1\. .*Copy only what is there\. If what you copy no longer bears out your answer, give the answer that it does bear out\.\nReturn them in `items`, each by its `num`, in the same JSON form\.$/s, String(none));
           assert.doesNotMatch(r.seen[0], /nothing else|came without their layers/);
           assert.deepEqual([r.outcome, r.answer, r.entered], ['CONFIRMED_NO_LINK_SHOWN', 'NO LINK SHOWN', 1], `${none} ${JSON.stringify(reply)}`);
         }
@@ -105,13 +105,20 @@ for (const [side, round] of [['DEFENDER', 'CR2'], ['CHALLENGER', 'DR2']] as cons
   test(`P237-3 each other lack by its own name: ${side}`, () =>
     under(ON, async () => {
       const both = await ask({ answer: 'NO LINK SHOWN', layers: NONE, unlinked: '' }, () => ({ items: [{ num: 1, layers: LAYERS, unlinked: 'alone' }] }));
-      assert.match(both.seen[0], /came without their layers.*step 1.*`unlinked` holds no words of the step: step 1/s);
+      assert.match(both.seen[0], /came without their layers.*step 1.*`unlinked` is missing or not copied verbatim from the step: step 1/s);
       assert.doesNotMatch(both.seen[0], /nothing else/);
       assert.equal(both.outcome, 'CONFIRMED_NO_LINK_SHOWN');
       const few = await ask({ answer: 'LEADS', layers: OUTSIDE }, () => ({ items: [{ num: 1, layers: { ...LAYERS, l4: 'They lead to the step.' } }] }));
       assert.match(few.seen[0], /^These answers read LEADS, and fewer than two of their layers, each with its link, stand in the block or in a link it names: step 1\./);
       assert.deepEqual([few.answer, few.entered], ['LEADS', 0]);
       assert.notEqual(few.outcome, 'HELD');
+      assert.match(few.seen[0], /Copy only what is there\. If what you copy no longer bears out your answer, give the answer that it does bear out\./);
+      // The reader may end on the other answer, from either side (W4, Wall 19798 B 3).
+      const turned = await ask({ answer: 'LEADS', layers: OUTSIDE }, () => ({ items: [{ num: 1, answer: 'NO LINK SHOWN', layers: LAYERS, unlinked: 'alone' }] }));
+      assert.deepEqual([turned.outcome, turned.answer, turned.entered], ['CONFIRMED_NO_LINK_SHOWN', 'NO LINK SHOWN', 1]);
+      const back = await ask({ answer: 'NO LINK SHOWN', layers: LAYERS, unlinked: 'He never came.' }, () => ({ items: [{ num: 1, answer: 'LEADS', layers: { ...LAYERS, l4: 'They lead to the step.' } }] }));
+      assert.deepEqual([back.answer, back.entered], ['LEADS', 0]);
+      assert.notEqual(back.outcome, 'HELD');
       const silent = await ask({ layers: LAYERS }, () => ({ items: [{ num: 1, answer: 'NO LINK SHOWN', layers: LAYERS, unlinked: 'alone' }] }));
       assert.match(silent.seen[0], /^These steps came without `answer`: step 1\./);
       assert.equal(silent.outcome, 'CONFIRMED_NO_LINK_SHOWN');

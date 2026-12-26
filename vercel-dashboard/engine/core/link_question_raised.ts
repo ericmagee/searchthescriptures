@@ -36,6 +36,8 @@ export interface LinkQuestionLack {
   reason: string | undefined;
   layersValid: boolean;
 }
+/** W4, Wall 19798 B 3; AG, Wall 19800 B 2: a reader that finds none is not made to invent it. */
+const COPY_ONLY = 'Copy only what is there. If what you copy no longer bears out your answer, give the answer that it does bear out.';
 const named = (list: LinkQuestionLack[]): string => list.map(l => `step ${l.num}`).join(', ');
 /** The return, each lack by its own name. `layersReturn` is the return of the layers as it stands, for the steps that lack them. */
 export function linkQuestionReturn(lacks: LinkQuestionLack[], layersReturn: (ids: string[]) => string): string {
@@ -49,13 +51,13 @@ export function linkQuestionReturn(lacks: LinkQuestionLack[], layersReturn: (ids
       ? `These steps came without \`answer\`: ${named(noAnswer)}. Give for each \`answer\`, LEADS or NO LINK SHOWN, with its \`layers\`, and with \`unlinked\` where it is NO LINK SHOWN.`
       : '',
     unlinked.length > 0
-      ? `These answers read NO LINK SHOWN, and \`unlinked\` holds no words of the step: ${named(unlinked)}. \`unlinked\` holds the words of the step that no layer shown leads to, copied whole. Give \`unlinked\` for each. Do not change the answer.`
+      ? `These answers read NO LINK SHOWN, and \`unlinked\` is missing or not copied verbatim from the step: ${named(unlinked)}. \`unlinked\` holds the words of the step that no layer shown leads to, copied whole. Give \`unlinked\` for each. ${COPY_ONLY}`
       : '',
     few.length > 0
-      ? `These answers read LEADS, and fewer than two of their layers, each with its link, stand in the block or in a link it names: ${named(few)}. \`layers\` holds two or more of the lower layers shown there, copied, and in \`links\` how each leads to the step. Give \`layers\` for each. Do not change the answer.`
+      ? `These answers read LEADS, and fewer than two of their layers, each with its link, stand in the block or in a link it names: ${named(few)}. \`layers\` holds two or more of the lower layers shown there, copied, and in \`links\` how each leads to the step. Give \`layers\` for each. ${COPY_ONLY}`
       : '',
   ].filter(Boolean);
   const asked = layers.length > 0 ? layersReturn(layers.map(l => `step ${l.num}`)) : '';
   if (parts.length === 0) return asked;
-  return [asked.replace(', and nothing else', ''), ...parts, 'Return them in `items`, each by its `num`.'].filter(Boolean).join('\n');
+  return [asked.replace(', and nothing else', ''), ...parts, 'Return them in `items`, each by its `num`, in the same JSON form.'].filter(Boolean).join('\n');
 }

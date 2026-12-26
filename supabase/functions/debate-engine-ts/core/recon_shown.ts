@@ -275,6 +275,8 @@ export function parseReconShown(raw: unknown): ReconShown[] {
 
 const NO_SENTENCE = /^["'\s]*NO SENTENCE\b/i;
 const NO_REASON = /^["'\s]*NO REASON GIVEN\b/i;
+const NO_REASON_AND_UNFOOTED =
+  'You wrote NO REASON GIVEN for the circular step, and the grade is UNFOOTED_L4. A step without a reason in words is not UNFOOTED_L4 on the ground of a circle. If the grade stands on another ground, name that ground with its layers from the rounds. If it stands on the circle alone, grade the link again.';
 const NO_LINK = /^["'\s]*NO LINK\b/i;
 /** A quote stands in a text when every piece of it does; an ellipsis parts it. */
 function stands(quote: string, texts: string[]): boolean {
@@ -320,6 +322,8 @@ export function reconShownFaults(p: ReconPrint, finalGrade: string, shown: Recon
         if (steps.length === 0) faults.add('the CIRCULAR STEP is not quoted');
         if (reasons.length === 0) faults.add('the CIRCULAR REASON is not quoted, and NO REASON GIVEN is not written');
       }
+      // A step without a reason in words is not UNFOOTED_L4 on a circle; another ground is shown by its layers (W4, Wall 19798 A 4; AG, 19800 B 1).
+      if (grade === 'UNFOOTED_L4' && reasons.some(x => NO_REASON.test(x.words || '')) && !at(/\bL[123]\b/i).some(s => stands(s.words || '', own))) faults.add(NO_REASON_AND_UNFOOTED);
       for (const s of reasons.filter(x => !NO_REASON.test(x.words || ''))) {
         const back = takenBackIn(s.words || '', p.sides[0], rounds);
         if (!stands(s.words || '', said)) faults.add('the circular reason is not quoted from the rounds of that side');
