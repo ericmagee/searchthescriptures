@@ -5,17 +5,33 @@ const isOn = (name: string): boolean =>
   /^(?:1|true|yes|on)$/i.test(String(((globalThis as { process?: { env?: Env } }).process?.env || {})[name] ?? '').trim());
 export const answerNotLaidAgainEnabled = (): boolean => isOn('ANSWER_NOT_LAID_AGAIN_ENABLED');
 
-const ANSWERS_IT = /\b(?:ANSWERED|CURED|withdraw[ns]?|withdrew|narrow(?:s|ed)?)\b/i;
+const ANSWERS_IT = /\b(?:ANSWERED|LAYERS\s+SHOWN|NOT\s+CIRCULAR|CURED|withdraw[ns]?|withdrew|narrow(?:s|ed)?)\b/i;
+/** The debaters' own form: the line that quotes the entry, or the line that leads to it, begins with "Entry". */
+const ENTRY_FORM = /^[\s>#*_-]*Entry\b/i;
 const NEXT_PART = /^\s*(?:#{1,6}\s|-{3,}\s*$|\**Entry\b)/i;
 
-/** The reply in one round, whole: from the line that quotes the entry to the next part; or nothing. */
+/**
+ * The reply in one round, whole: from the line that quotes the entry to the next part; or nothing. The quote may run over
+ * up to four lines. It is a reply where its line begins with "Entry" or where a label stands within the four lines; two
+ * lower layers alone make none, for a line simply laid again has them too (Wall 19282, 7).
+ */
 export function replyIn(text: string, quote: string, norm: (s: string) => string): string {
   const q = norm(quote);
+  if (!q) return '';
   const lines = text.split(/\r?\n/);
-  const from = q ? lines.findIndex((l, i) => norm(l).includes(q) && ANSWERS_IT.test(lines.slice(i, i + 4).join('\n'))) : -1;
-  if (from < 0) return '';
-  const next = lines.findIndex((l, i) => i > from && NEXT_PART.test(l));
-  return lines.slice(from, next < 0 ? undefined : next).join('\n').trim();
+  const upTo = (a: number, b: number): string => norm(lines.slice(a, b + 1).join('\n'));
+  for (let i = 0; i < lines.length; i++) {
+    const over = [0, 1, 2, 3].find(w => i + w < lines.length && upTo(i, i + w).includes(q) && (w === 0 || !upTo(i + 1, i + w).includes(q)));
+    if (over === undefined) continue;
+    let lead = i - 1;
+    while (lead >= 0 && !lines[lead].trim()) lead--;
+    const led = lead >= 0 && ENTRY_FORM.test(lines[lead]) && /:[\s*_]*$/.test(lines[lead]);
+    const next = lines.findIndex((l, n) => n > i + over && NEXT_PART.test(l));
+    const end = next < 0 ? lines.length : next;
+    if (!led && !ENTRY_FORM.test(lines[i]) && !ANSWERS_IT.test(lines.slice(i, Math.min(i + over + 4, end)).join('\n'))) continue;
+    return lines.slice(led ? lead : i, end).join('\n').trim();
+  }
+  return '';
 }
 
 /** Letters and figures only: tags, marks and brackets fall away. */
