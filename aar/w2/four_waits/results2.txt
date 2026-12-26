@@ -1,0 +1,23 @@
+== a1329
+A1 CENTRAL ENFORCER, with the grades it gave: 0 prompts the same, 1 differ | calls: WAVE_BJ_CENTRAL_ENFORCER|sol62
+    WAVE_BJ_CENTRAL_ENFORCER|sol621 only late: ["P6 AUDIT (sol, GLM): NOT COMPLETE (unparseable JSON (finish_reason=stop))."] only early: []
+   its table the same: true | its answers on concedes the same: true | dashboard fields it writes: sign_offs
+A1 CENTRAL ENFORCER, with an empty reply: 0 prompts the same, 2 differ | calls: WAVE_BJ_CENTRAL_ENFORCER|sol62 WAVE_BJ_CENTRAL_ENFORCER_LAYERS_SENDBACK|sol62
+    WAVE_BJ_CENTRAL_ENFORCER|sol621 only late: ["P6 AUDIT (sol, GLM): NOT COMPLETE (unparseable JSON (finish_reason=stop))."] only early: []
+    WAVE_BJ_CENTRAL_ENFORCER_LAYERS_SENDBACK|sol621 only late: ["P6 AUDIT (sol, GLM): NOT COMPLETE (unparseable JSON (finish_reason=stop))."] only early: []
+   its table the same: true | its answers on concedes the same: true | dashboard fields it writes: warnings, sign_offs, dropped_layer_decisions
+A2 LAST READING: 12 prompts the same, 0 differ | calls: BAD_TESTIMONY_P1_R4_GLM|btd_admin BAD_TESTIMONY_P1_R4_LUNA|btd_backup BAD_TESTIMONY_P2_R4_LUNA|btd_backup BAD_TESTIMONY_P3_R4_GLM|btd_admin ACCEPT_READER_POSTURE_ORDER7_TERRA_C|terra-C ACCEPT_READER_POSTURE_ORDER7_TERRA_D|terra-D ORDER7_SORT_TERRA_C|terra-C ORDER7_SORT_TERRA_D|terra-D ORDER7_SORT_TERRA_C_RETRY|terra-C ORDER7_SORT_TERRA_D_RETRY|terra-D
+   record of the dashboard the same: true  | steps 4 ends at PANEL_BUILD | lines entered 3
+== b2220
+A1 CENTRAL ENFORCER, with the grades it gave: 0 prompts the same, 3 differ | calls: WAVE_BJ_CENTRAL_ENFORCER|sol62 WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK|sol62 WAVE_BJ_CENTRAL_ENFORCER_LAYERS_SENDBACK|sol62
+    WAVE_BJ_CENTRAL_ENFORCER|sol621 only late: ["P6 AUDIT (spark, GLM): NOT COMPLETE (unparseable JSON (finish_reason=stop)).","P6 AUDIT (chatgpt, GLM): NOT COMPLETE (unparseable JSON (finish_reason=stop))."] only early: []
+    WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK|sol621 only late: ["P6 AUDIT (spark, GLM): NOT COMPLETE (unparseable JSON (finish_reason=stop)).","P6 AUDIT (chatgpt, GLM): NOT COMPLETE (unparseable JSON (finish_reason=stop))."] only early: []
+    WAVE_BJ_CENTRAL_ENFORCER_LAYERS_SENDBACK|sol621 only late: ["P6 AUDIT (spark, GLM): NOT COMPLETE (unparseable JSON (finish_reason=stop)).","P6 AUDIT (chatgpt, GLM): NOT COMPLETE (unparseable JSON (finish_reason=stop))."] only early: []
+   its table the same: true | its answers on concedes the same: true | dashboard fields it writes: warnings, sign_offs, phase2_central_concede_answers, dropped_layer_decisions
+A1 CENTRAL ENFORCER, with an empty reply: 0 prompts the same, 3 differ | calls: WAVE_BJ_CENTRAL_ENFORCER|sol62 WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK|sol62 WAVE_BJ_CENTRAL_ENFORCER_LAYERS_SENDBACK|sol62
+    WAVE_BJ_CENTRAL_ENFORCER|sol621 only late: ["P6 AUDIT (spark, GLM): NOT COMPLETE (unparseable JSON (finish_reason=stop)).","P6 AUDIT (chatgpt, GLM): NOT COMPLETE (unparseable JSON (finish_reason=stop))."] only early: []
+    WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK|sol621 only late: ["P6 AUDIT (spark, GLM): NOT COMPLETE (unparseable JSON (finish_reason=stop)).","P6 AUDIT (chatgpt, GLM): NOT COMPLETE (unparseable JSON (finish_reason=stop))."] only early: []
+    WAVE_BJ_CENTRAL_ENFORCER_LAYERS_SENDBACK|sol621 only late: ["P6 AUDIT (spark, GLM): NOT COMPLETE (unparseable JSON (finish_reason=stop)).","P6 AUDIT (chatgpt, GLM): NOT COMPLETE (unparseable JSON (finish_reason=stop))."] only early: []
+   its table the same: true | its answers on concedes the same: false | dashboard fields it writes: warnings, sign_offs, phase2_central_concede_missing, dropped_layer_decisions
+A2 LAST READING: 14 prompts the same, 0 differ | calls: BAD_TESTIMONY_P5_R4_GLM|btd_admin BAD_TESTIMONY_P5_R4_LUNA|btd_backup BAD_TESTIMONY_P1_R4_GLM|btd_admin BAD_TESTIMONY_P1_R4_LUNA|btd_backup BAD_TESTIMONY_P2_R4_LUNA|btd_backup BAD_TESTIMONY_P3_R4_GLM|btd_admin ACCEPT_READER_POSTURE_ORDER7_TERRA_C|terra-C ACCEPT_READER_POSTURE_ORDER7_TERRA_D|terra-D ORDER7_SORT_TERRA_C|terra-C ORDER7_SORT_TERRA_D|terra-D ORDER7_SORT_TERRA_C_RETRY|terra-C ORDER7_SORT_TERRA_D_RETRY|terra-D
+   record of the dashboard the same: true  | steps 5 ends at PANEL_BUILD | lines entered 8
