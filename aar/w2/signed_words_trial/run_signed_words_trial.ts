@@ -51,6 +51,9 @@ assert(!BUILDS.includes('JUDGES_NEW_SIGNED_WORDS_ENABLED'), 'the words under tri
 /** --off, in a walk only: the same requests with the words of the live site, to read the two side by side. */
 const OFF = argv.includes('--off');
 assert(!(OFF && LIVE), '--off belongs to the walk');
+/** --money, in a walk only: the made replies go the way of paid ones, with files, booking and stops, each reckoned at a long reply. */
+const MONEY = argv.includes('--money');
+assert(!(MONEY && LIVE), '--money belongs to the walk');
 process.env.JUDGES_NEW_SIGNED_WORDS_ENABLED = String(!OFF);
 const load = (f: string) => import(pathToFileURL(path.join(WT, 'supabase/functions/debate-engine-ts', f)).href);
 const P = await load('prompts/panel_prompts.ts');
@@ -66,7 +69,7 @@ const { withFourLayers } = await load('orchestrator/four_layers_request.ts');
 const md5 = (s: string) => crypto.createHash('md5').update(s, 'utf8').digest('hex');
 const gz = (f: string) => JSON.parse(zlib.gunzipSync(fs.readFileSync(f)).toString('utf8'));
 const readJson = (f: string) => JSON.parse(fs.readFileSync(f, 'utf8'));
-const OUT = path.resolve(arg('--out') || path.join(HERE, LIVE ? 'raw' : OFF ? 'walk_off' : 'walk'));
+const OUT = path.resolve(arg('--out') || path.join(HERE, LIVE ? 'raw' : MONEY ? 'walk_money' : OFF ? 'walk_off' : 'walk'));
 fs.mkdirSync(OUT, { recursive: true });
 
 // ---------------------------------------------------------------- money
@@ -79,7 +82,9 @@ const PRICES: Array<[RegExp, { input: number; cache: number; output: number }]> 
 const priceOf = (model: string) => PRICES.find(([m]) => m.test(model))?.[1] ?? assert.fail(`no price for ${model}: it is not called`);
 /** The cap of the operator is reckoned at the largest reply; the stop of a stage, a pause, at a long one. */
 const CAP = 10;
-const STOP = STAGE === '2' ? 4.5 : STAGE === '3' ? CAP : 1.75;
+/** `--stop <dollars>`: the figure W1 names when it lifts a pause. The cap stands whatever is named. */
+const STOP = Number(arg('--stop') || (STAGE === '2' ? 4.5 : STAGE === '3' ? CAP : 1.75));
+assert(STOP > 0 && STOP <= CAP && argv.includes('--stop') === !!arg('--stop'), `--stop is a figure up to the cap of $${CAP}`);
 const LONG_REPLY = STAGE === '2' || STAGE === '3' ? 32_000 : 8_000;
 /** Measured on the two debates: 2.31 characters for a token in the first request of a judge. */
 const tokens = (chars: number) => Math.ceil(chars / 2.25);
@@ -171,12 +176,16 @@ function walkReply(req: Row): string {
 }
 
 // ---------------------------------------------------------------- the wire
+/** Refused with an error status and no reply begun: nothing is paid. Behind a time-out (408, 504, 524) the model may have worked: it stays booked. */
+const refused = (s: Row): boolean => s.status >= 400 && !s.replied && ![408, 504, 524].includes(s.status);
 /** Every call is streamed, so that the line is not silent for the whole of a long reply; what is asked stays the same. */
 function streamed(real: typeof fetch, seen: Row): typeof fetch {
   return (async (url: any, init: any) => {
     const from = Date.now();
     const res = await real(url, { ...init, body: JSON.stringify({ ...JSON.parse(init.body), stream: true, stream_options: { include_usage: true } }) });
     seen.ms_to_headers = Date.now() - from;
+    seen.status = res.status;
+    seen.replied ||= res.ok;
     if (!res.body || !String(res.headers.get('content-type')).includes('event-stream')) return res;
     let at = Date.now();
     seen.longest_silence_ms = seen.ms_to_headers;
@@ -202,7 +211,8 @@ async function liveCaller() {
     fetchImpl: streamed(createNodeLongTimeoutFetch(), seen), maxTries: 1, idleTimeoutMs: 1_200_000,
   });
 }
-const caller = LIVE ? await liveCaller() : null;
+const madeCaller = { call: async (req: Row) => ({ text: walkReply(req), prompt_tokens: tokens(req.messages.reduce((n: number, m: Msg) => n + m.content.length, 0)), completion_tokens: LONG_REPLY, finish_reason: 'stop' }) };
+const caller: Row | null = LIVE ? await liveCaller() : MONEY ? madeCaller : null;
 
 /** Every sentence of the judges' agreement that the new words replace: it may stand in no request. */
 const signedText = (on: boolean): string => {
@@ -244,7 +254,7 @@ const inner = {
     const tag = `s${STAGE}_${WHO}_${label}_${String(req.stage).replace(/[^\w-]/g, '_')}_r${REP}_${md5(JSON.stringify([req.model, req.messages])).slice(0, 12)}`;
     const file = path.join(OUT, `${tag}.raw.json`);
     if (first.length === 0 && !/ACCEPT_POSTURE/.test(req.stage)) first = req.messages;
-    if (!LIVE) {
+    if (!caller) {
       const reply = walkReply(req);
       calls.push({ label, stage: req.stage, chars, cached, last: req.messages.at(-1).content.length, max_tokens: maxOut, most: Number(most.toFixed(4)), long: Number(long.toFixed(4)) });
       fs.writeFileSync(path.join(OUT, `${tag}.request.txt`), req.messages.map((m: Msg) => `######## ${m.role}\n${m.content}`).join('\n\n'));
@@ -267,7 +277,7 @@ const inner = {
     const from = Date.now();
     try {
       const { stepDeadlineMs: _, ...rest } = req;
-      const reply = await caller!.call({ ...rest, timeout_ms: 1_800_000 });
+      const reply = await caller.call({ ...rest, timeout_ms: 1_800_000 });
       const read = Number(reply.cache_read_tokens || 0);
       const usd = (Math.max(0, Number(reply.prompt_tokens || 0) - read) * price.input + read * price.cache + Number(reply.completion_tokens || 0) * price.output) / 1e6;
       assert(usd > 0, 'the provider gave no count of tokens');
@@ -277,9 +287,10 @@ const inner = {
       return reply;
     } catch (err) {
       const why = err instanceof Error ? err.message : String(err);
-      save({ booked_usd: most, ms: Date.now() - from, line: { ...seen }, error: why });
+      const usd = refused(seen) ? 0 : most;
+      save({ booked_usd: usd, ms: Date.now() - from, line: { ...seen }, error: why });
       // A call that was lost ends the process: its time is read before anything more is asked.
-      stopped = `CALL LOST (${tag}) after ${Math.round((Date.now() - from) / 1000)} s: ${why.slice(0, 200)}`;
+      stopped = `${refused(seen) ? 'CALL REFUSED' : 'CALL LOST'} (${tag}), status ${seen.status ?? 'none'}, booked $${usd.toFixed(4)}, after ${Math.round((Date.now() - from) / 1000)} s: ${why.slice(0, 200)}`;
       throw new Error(stopped);
     }
   },
@@ -504,8 +515,8 @@ try {
   failed = err instanceof Error ? (stopped ? err.message : err.stack || err.message) : String(err);
 }
 const out = {
-  mode: LIVE ? 'LIVE' : 'WALK', stage: STAGE, who: WHO, model: cfg.api_model, engine_sha: SHA, builds: BUILDS.length, failed,
-  lacking: { verses: [...lacking.verses], numbers: [...lacking.numbers] }, booked_usd: LIVE ? booked() : 0, calls, compare: compare(), ...report,
+  mode: LIVE ? 'LIVE' : MONEY ? 'WALK OF THE MONEY' : 'WALK', stage: STAGE, who: WHO, model: cfg.api_model, engine_sha: SHA, builds: BUILDS.length, failed,
+  lacking: { verses: [...lacking.verses], numbers: [...lacking.numbers] }, booked_usd: caller ? booked() : 0, calls, compare: compare(), ...report,
 };
 const reportFile = path.join(OUT, `report_s${STAGE}_${WHO}_r${REP}${arg('--only') ? `_${arg('--only')!.replace(/,/g, '_')}` : ''}.json`);
 fs.writeFileSync(reportFile, JSON.stringify(out, null, 1));
