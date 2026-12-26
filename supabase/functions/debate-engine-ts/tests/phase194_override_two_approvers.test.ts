@@ -290,6 +290,47 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const)
     assert.ok(!JSON.stringify(clean.answers).includes('replies_not_taken'));
   });
 
+for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
+  on(`TA-21 ${side}: a vote whose form is not whole is asked for the missing part alone, and counts once its form is whole`, async () => {
+    const lift = (d: D) => [answer(d, [item(d, 3), item(d, 4)])];
+    const seat = (second: string | Error, first = finding('NOT SHOWN', 'statement'), asked: LlmCallRequest[] = []) =>
+      transports(r => (r.seat === 'btd_admin' ? (/ASK_AGAIN/.test(r.stage) ? second : first) : finding('SHOWN')), asked);
+    // The refusal stands when its statement comes; the next model is not asked.
+    const d = byCount(side);
+    const asked: LlmCallRequest[] = [];
+    const { answers, defects } = await run(d, lift(d), seat('{"statement":"No row shows it."}', undefined, asked));
+    const [admin] = answers[0].counts![0].checks!;
+    assert.deepEqual([admin.checker_seat, admin.answer, admin.statement, admin.votes_not_taken], ['btd_admin', 'NOT SHOWN', 'No row shows it.', undefined]);
+    assert.equal(admin.layers!.l4, JSON.parse(finding('NOT SHOWN')).layers.l4);
+    assert.ok(!asked.some(r => r.seat === 'btd_backup'));
+    assert.match(defects[0].send_line!, /STATEMENT: No row shows it\./);
+    const again = asked.find(r => /ASK_AGAIN/.test(r.stage))!.messages.at(-1)!.content;
+    assert.match(again, /^MISSING FROM YOUR ANSWER: statement\.\nYOUR VOTE, AS GIVEN: NOT SHOWN\.\nTHE PARTS YOU GAVE:\n\{.*"l4".*\}\nReturn strict JSON/);
+    // A layer that was missing is laid beside those given.
+    const short = JSON.parse(finding('SHOWN'));
+    const l4 = short.layers.l4;
+    delete short.layers.l4;
+    const filled = await run(d, lift(d), seat(JSON.stringify({ layers: { l4 } }), JSON.stringify(short)));
+    assert.deepEqual([filled.answers[0].counts![0].checks![0].checker_seat, filled.answers[0].counts![0].checks![0].layers!.l1], ['btd_admin', short.layers.l1]);
+    assert.equal(stands(d, filled.answers), false);
+    // Never whole, or lost: the next model is asked, and the page names the vote that did not count.
+    for (const second of ['{"statement":""}', '{"answer":"SHOWN","statement":"Now it is."}', 'no form', new Error('socket hang up')]) {
+      const { answers: b } = await run(d, lift(d), seat(second));
+      const c = b[0].counts![0].checks![0];
+      assert.deepEqual([c.checker_seat, c.answer, c.votes_not_taken!.length], ['btd_backup', 'SHOWN', 1]);
+      assert.equal(stands(d, b), false);
+      assert.match(formatOverrideOutcome(b[0]), /VOTE NOT TAKEN, its form was not whole: GLM 5\.3 FlashX Legal: (?:REFUSED|APPROVED)/);
+    }
+    // A changed vote counts where the second reply is whole by itself.
+    const turned = await run(d, lift(d), seat(finding('SHOWN')));
+    assert.deepEqual([turned.answers[0].counts![0].checks![0].checker_seat, turned.answers[0].counts![0].checks![0].answer], ['btd_admin', 'SHOWN']);
+    // No vote in the first reply: the whole form is asked for, as before.
+    const none: LlmCallRequest[] = [];
+    await run(d, lift(d), seat(finding('SHOWN'), finding('SHOWN', 'answer'), none));
+    assert.match(none.find(r => /ASK_AGAIN/.test(r.stage))!.messages.at(-1)!.content, /Answer again, whole, in the same form\.$/);
+  });
+}
+
 test('TA-13: with the switch off nothing of it is served', () => {
   delete process.env.OVERRIDE_TWO_APPROVERS_ENABLED;
   assert.doesNotMatch(buildPhase2B3RuleText('judge'), /answers each entered line apart/);
@@ -331,7 +372,7 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
       const { answers, defects } = await run(d, [answer(d, [item(d, 3), item(d, 4)])], t);
       const enforcer = asked.filter(r => r.seat === 'sol62' && /_ASK/.test(r.stage));
       assert.equal(enforcer.length, 4);
-      assert.match(enforcer.at(-1)!.messages.at(-1)!.content, /MISSING FROM YOUR ANSWER: statement\. Answer again, whole/);
+      assert.match(enforcer.at(-1)!.messages.at(-1)!.content, /^MISSING FROM YOUR ANSWER: statement\.\nYOUR VOTE, AS GIVEN: (?:NOT )?SHOWN\.\nTHE PARTS YOU GAVE:\n/);
       assert.ok(enforcer[0].messages[0].content.includes(`${APPROVER_STATEMENT_RULE}\nReturn strict JSON and nothing else:`));
       assert.ok(enforcer[0].messages[0].content.endsWith(`,${APPROVER_STATEMENT_FORM}}`));
       assert.equal(answers[0].counts![0].checks![1].answer, 'NOT CHECKED');
@@ -344,7 +385,7 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
     // A layer and the statement, both missing, are named in the one return.
     const asked: LlmCallRequest[] = [];
     await run(d, [answer(d, [item(d, 3), item(d, 4)])], transports(() => '{"answer":"SHOWN","fault":"x"}', asked));
-    assert.match(asked.at(-1)!.messages.at(-1)!.content, /layers[\s\S]*MISSING FROM YOUR ANSWER: statement/);
+    assert.match(asked.at(-1)!.messages.at(-1)!.content, /MISSING FROM YOUR ANSWER: layers[^\n]*; statement\.\nYOUR VOTE, AS GIVEN: SHOWN\./);
   });
 
   on(`TA-17 ${side}: the judge reads the class rule of the lines that make the count, and no other`, async () => {

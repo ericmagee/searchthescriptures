@@ -81,8 +81,9 @@ export function withStatement(q: OverrideQuestion): OverrideQuestion {
       const read = q.read(raw);
       const statement = String(objectIn(raw)?.statement || '').trim();
       if (statement) return read.sendBack !== null ? read : { sendBack: null, record: { ...read.record, statement } };
-      if (read.sendBack === null || !objectIn(raw)) return { sendBack: read.sendBack ?? askAgain(['statement']) };
-      return { sendBack: `${read.sendBack}\n${askAgain(['statement'])}` };
+      if (read.sendBack === null) return { sendBack: askAgain(['statement']), lacks: ['statement'] };
+      if (!objectIn(raw)) return read;
+      return { sendBack: `${read.sendBack}\n${askAgain(['statement'])}`, ...(read.lacks ? { lacks: [...read.lacks, 'statement'] } : {}) };
     },
   };
 }
@@ -288,9 +289,13 @@ export function lineQuestion(c: LineCase, rows: OverrideRows): OverrideQuestion 
     text,
     read: raw => {
       const read = readOverrideCheckReply(raw, 'LINE', [], held);
-      if (read.sendBack !== null) return read;
       const said = String(objectIn(raw)?.[first] || '').trim();
-      return said ? { sendBack: null, record: { ...read.record, [first]: said } } : { sendBack: askAgain([first]) };
+      if (read.sendBack !== null) {
+        if (said || !read.lacks) return read;
+        const lacks = [...read.lacks, first];
+        return { sendBack: askAgain(lacks), lacks };
+      }
+      return said ? { sendBack: null, record: { ...read.record, [first]: said } } : { sendBack: askAgain([first]), lacks: [first] };
     },
   };
 }

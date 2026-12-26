@@ -287,7 +287,10 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
                 lost.push(...(last.replies_not_taken || []));
                 if (last.answer !== 'NOT CHECKED') break;
               }
-              return named(lost.length > 0 ? { ...last, replies_not_taken: lost } : last, place);
+              // The last vote of each model whose form was never whole; a model that answers in the end has its vote counted.
+              const votes = new Map(lost.filter(x => x.vote && (last.answer === 'NOT CHECKED' || x.checker_seat !== last.checker_seat)).map(x => [x.checker_seat, x]));
+              const notTaken = [...votes.values()].map(x => `VOTE NOT TAKEN, its form was not whole: ${modelName(x.checker_model)}: ${x.vote === 'SHOWN' ? 'APPROVED' : 'REFUSED'}${x.lacks ? `, missing: ${x.lacks.join('; ')}` : ''}`);
+              return named(lost.length > 0 ? { ...last, replies_not_taken: lost, ...(notTaken.length > 0 ? { votes_not_taken: notTaken } : {}) } : last, place);
             }),
           );
         };
