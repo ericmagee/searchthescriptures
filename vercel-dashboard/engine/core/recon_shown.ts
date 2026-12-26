@@ -34,8 +34,10 @@ interface Asked {
   kind: Kind;
   judge_grade: string;
   enforcer_grade: string;
+  /** The enforcer's own reason; the words it quotes for a circular step are printed with their block. */
+  ref?: { reason?: string };
 }
-export interface ReconPrint extends Asked {
+export interface ReconPrint extends Omit<Asked, 'ref'> {
   /** The side whose words the item is about; at a collision, each side whose answers are printed. */
   sides: LedgerSide[];
   means: Array<{ side: LedgerSide; verse: string; text: string }>;
@@ -114,15 +116,37 @@ export function linkBlocks(rounds: Rounds, checklist: CanonicalChecklist, id: st
   return claim ? [{ side, round: `${p}1`, text: claim }] : [];
 }
 
+const roundsOf = (side: LedgerSide, rounds: Rounds): Array<{ round: string; text: string }> =>
+  [1, 2, 3, 4].map(n => ({ round: `${prefix(side)}${n}`, text: String(rounds[`${prefix(side)}${n}`] || '') }));
+
+/** The blocks of that side's rounds that hold words an enforcer quotes for a circular step, where no printed block holds them. */
+function quotedBlocks(rounds: Rounds, side: LedgerSide, reason: string, printed: ReconPrint['blocks']): ReconPrint['blocks'] {
+  if (!/\bCIRCULAR\b/i.test(reason)) return [];
+  const out: ReconPrint['blocks'] = [];
+  for (const m of reason.matchAll(/["\u201C]([^"\u201C\u201D]+)["\u201D]/g)) {
+    if (plain(m[1]).split(' ').length < 4 || stands(m[1], [...printed, ...out].map(b => b.text))) continue;
+    for (const r of roundsOf(side, rounds)) {
+      const text = blocksOfRound(r.text).find(t => stands(m[1], [t]));
+      if (!text) continue;
+      out.push({ side, round: r.round, text });
+      break;
+    }
+  }
+  return out;
+}
+
 /** What stands under each item of the page. */
 export function reconPrints(rounds: Rounds, checklist: CanonicalChecklist | null | undefined, asked: Asked[], noGround: string[] = []): ReconPrint[] {
   if (!reconShownEnabled() || !checklist) return [];
-  return asked.map(({ item_id, kind, judge_grade, enforcer_grade }) => {
+  return asked.map(({ item_id, kind, judge_grade, enforcer_grade, ref }) => {
     const item = { item_id, kind, judge_grade, enforcer_grade };
     if (kind === 'link') {
       // A strike without its ground (NO GROUND QUOTED) binds no grade, so nothing has to answer it.
       const lift = liftNeedsQuoteEnabled() && /^(?:CONCEDED|UNFOOTED_L4)$/.test(upper(judge_grade)) && upper(enforcer_grade) === 'STANDS' && !noGround.some(id => upper(id) === upper(item_id));
-      return { ...item, lift, sides: [/^D/i.test(item_id) ? 'DEFENDER' as const : 'CHALLENGER' as const], means: [], blocks: linkBlocks(rounds, checklist, item_id) };
+      const side = /^D/i.test(item_id) ? 'DEFENDER' as const : 'CHALLENGER' as const;
+      const own = linkBlocks(rounds, checklist, item_id);
+      const quoted = upper(enforcer_grade) === 'UNFOOTED_L4' ? quotedBlocks(rounds, side, ref?.reason || '', own) : [];
+      return { ...item, lift, sides: [side], means: [], blocks: [...own, ...quoted] };
     }
     let sides: LedgerSide[] = [];
     let verses: string[] = [];
@@ -231,7 +255,9 @@ export function reconShownFaults(p: ReconPrint, finalGrade: string, shown: Recon
     const at = (re: RegExp) => shown.filter(s => re.test(s.layer || ''));
     if (grades.includes('UNFOOTED_L4')) {
       const circular = at(/CIRCULAR/i);
-      for (const s of circular) if (!stands(s.words || '', own)) faults.add('the circular step is not quoted from the block');
+      const said = roundsOf(p.sides[0], rounds).map(r => r.text);
+      // The ground may stand in another round of that side than the block printed (Wall 19377 C 1).
+      for (const s of circular) if (!stands(s.words || '', said)) faults.add('the circular step is not quoted from the rounds of that side');
       for (const layer of circular.length > 0 ? [] : ['L1', 'L2', 'L3'].filter(l => own.some(t => t.includes(`[${l}]`)))) {
         const given = at(new RegExp(`\\b${layer}\\b`, 'i'));
         if (!given.some(s => stands(s.words || '', own))) faults.add(`the [${layer}] of the block is not quoted`);
@@ -245,7 +271,7 @@ export function reconShownFaults(p: ReconPrint, finalGrade: string, shown: Recon
       }
     }
     if (grades.includes('CONCEDED') || (p.lift && grade === 'STANDS')) {
-      const said = [1, 2, 3, 4].map(n => String(rounds[`${prefix(p.sides[0])}${n}`] || ''));
+      const said = roundsOf(p.sides[0], rounds).map(r => r.text);
       if (!at(/OWN/i).some(s => stands(s.words || '', said))) faults.add("the side's own words are not quoted");
     }
   } else if (/_LINK_BROKEN$/.test(grade)) {

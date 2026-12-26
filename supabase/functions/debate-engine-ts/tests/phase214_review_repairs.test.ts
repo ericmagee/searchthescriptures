@@ -1,0 +1,92 @@
+/** Repairs from the review of the debate of 12-25 20:39 CST (Walls 19377 C 1, C 2, C 4 and 19382 B). */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { namesBothSides } from '../core/decision_statements.ts';
+import { formatReconPrints, reconPrints, reconShownFaults } from '../core/recon_shown.ts';
+import { withResultStatementAfter } from '../core/verdict_ledger.ts';
+import { runWaveBjReconPhaseForOutcomes } from '../orchestrator/stages_panel.ts';
+import { buildReconsiderationUserPrompt } from '../prompts/panel_prompts.ts';
+
+const SWITCHES = ['RECON_ANSWERS_SHOWN_ENABLED', 'DECISION_STATEMENTS_ENABLED'];
+async function on<T>(f: () => T | Promise<T>): Promise<T> {
+  const was = SWITCHES.map(k => process.env[k]);
+  for (const k of SWITCHES) process.env[k] = 'true';
+  try {
+    return await f();
+  } finally {
+    SWITCHES.forEach((k, i) => { if (was[i] === undefined) delete process.env[k]; else process.env[k] = was[i]; });
+  }
+}
+const GROUND = 'With the first links showing his answer to be so, I infer the way of the descent.';
+const LAYERS = { l1: 'Romans 1:3 "made of the seed of David"', l2: 'sperma, G4690, "seed"', l3: 'Galatians 4:4 "made of a woman"', l4: 'The step stands on the rows.', links: { l1: 'It says so.', l2: 'It says so.', l3: 'It says so.' } };
+const FULL = 'DEFENDER: D1 stands on its rows. CHALLENGER: C1 falls, for its reason is its own answer.';
+
+for (const [side, p, q, link] of [['DEFENDER', 'CR', 'DR', 'D1'], ['CHALLENGER', 'DR', 'CR', 'C1']] as const) {
+  const rounds: Record<string, string> = {
+    CR1: 'x', DR1: 'x', CR2: 'x', DR2: 'x', CR3: 'x', DR3: 'x', CR4: 'x', DR4: 'x',
+    [`${p}1`]: `# ROUND 1\n\n[L1] Luke 1:34: "seeing I know not a man?"\n\n[L4] Another matter.\n\n[L1] Romans 1:3: "made of the seed of David"\n\n[L4] ${GROUND}`,
+    [`${p}3`]: '## LINK 1 (premise 1): SUPPORTED\n\n[L1] Romans 1:3: "made of the seed of David"\n[L4] The seed is his according to the flesh.',
+    [`${q}2`]: 'The other side alone wrote these words in its round.',
+  };
+  const cl: any = {
+    defender_links: [{ id: 'D1', side: 'DEFENDER', num: 1, claim: 'a' }], challenger_links: [{ id: 'C1', side: 'CHALLENGER', num: 1, claim: 'b' }], pressed_verses: [], collisions: [],
+  };
+  const reason = `CIRCULAR: [${p}1] "${GROUND}" makes the answer its ground.`;
+  const ask = (r: string, enforcer_grade = 'UNFOOTED_L4') => reconPrints(rounds, cl, [{ kind: 'link', item_id: link, judge_grade: 'STANDS', enforcer_grade, ref: { reason: r } }]);
+
+  test(`RR-1 ${side}: the circular ground is accepted from any round of that side, and its block is printed`, () => on(() => {
+    const [print] = ask(reason);
+    assert.deepEqual(print.blocks.map(b => b.round), [`${p}3`, `${p}1`]);
+    assert.ok(print.blocks[1].text.includes(GROUND) && !print.blocks[1].text.includes('Another matter'));
+    assert.match([...formatReconPrints([print]).values()][0], new RegExp(`BLOCK 2, LINK \\(${side}\\), \\[${p}1\\]:`));
+    const faults = (words: string) => reconShownFaults(print, 'UNFOOTED_L4', [{ layer: 'CIRCULAR STEP', words }], rounds);
+    assert.deepEqual(faults(`[${p}1] "${GROUND}"`), []);
+    assert.deepEqual(faults('"The seed is his according to the flesh."'), []);
+    for (const no of ['"The other side alone wrote these words in its round."', '"No round holds this."', '']) assert.equal(faults(no).length, 1);
+  }));
+
+  test(`RR-2 ${side}: no second block where the ground stands in the printed one, is not circular, is short, or is not found`, () => on(() => {
+    for (const r of ['CIRCULAR: "The seed is his according to the flesh."', `"${GROUND}" is weak.`, 'CIRCULAR: "I infer"', 'CIRCULAR: "words that no round of it holds"', '']) assert.equal(ask(r)[0].blocks.length, 1, r);
+    assert.equal(ask(reason, 'CONCEDED')[0].blocks.length, 1);
+  }));
+
+  const run = async (answers: object[]) => {
+    const items = [{ id: link, kind: 'link', side, grade: 'UNFOOTED_L4', layers: LAYERS, reason }];
+    const cp: any = { run_token: 't', rounds, canonical_checklist: cl, central_enforcer_ref: { items }, request: {}, seats: { judges: [], enforcer: null, reserve: null, alternates: [] }, call_costs: [], enforcer_log: [] };
+    const me: any = { seat: 'sol', role: 'panel', fam: 'openai', api_model: 'm', removed: false, conversation_messages: [], verdict_ledger: { links: [{ id: link, side, status: 'STANDS', layers: LAYERS, reason: 'x' }], answer_checks: [], collisions: [] } };
+    let n = 0;
+    const t: any = { llm: { async call() { return { text: JSON.stringify(answers[Math.min(++n, answers.length) - 1]), usage: {}, elapsed_ms: 1, finish_reason: 'stop' }; } } };
+    const res: any = await runWaveBjReconPhaseForOutcomes(cp, [me], t, Date.now() + 600_000);
+    const out = res.outcomesWithThreads.find((o: any) => o.seat === 'sol');
+    return { n, out, reply: res.repliesBySeat.sol[0] };
+  };
+  const reply = (words: string) => ({ item_id: link, action: 'ACCEPT', new_grade: 'UNFOOTED_L4', layers: LAYERS, reason: 'Its reason is its own answer.', statement: 'Its reason is its own answer.', shown: [{ layer: 'CIRCULAR STEP', words }] });
+
+  test(`RR-3 ${side}: a remark on what was sent back does not take the place of the statement of the result`, () => on(async () => {
+    const mended = await run([{ replies: [reply('no such words here')], result_statement: FULL }, { replies: [reply(GROUND)], result_statement: 'C1 is now quoted. No other grade is changed.' }]);
+    assert.deepEqual([mended.n, mended.reply.action, mended.out.recon_result_statement, mended.out.recon_result_statement_older], [2, 'ACCEPT', FULL, undefined]);
+    const whole = await run([{ replies: [reply('no such words here')], result_statement: 'Nothing.' }, { replies: [reply(GROUND)], result_statement: FULL }]);
+    assert.equal(whole.out.recon_result_statement, FULL);
+    // The grade was accepted and in the end not entered: the statement speaks of a grade that does not stand.
+    const lost = await run([{ replies: [reply('no such words here')], result_statement: FULL }, { replies: [reply('nor these')] }]);
+    assert.deepEqual([lost.reply.action, lost.out.recon_result_statement, lost.out.recon_result_statement_older], ['HOLD', FULL, true]);
+  }));
+}
+
+test('RR-4: a statement speaks of both sides by name or by link; an older one keeps its mark on the sheet', () => on(() => {
+  for (const yes of [FULL, 'D5 stands; CK conceded.', 'Defender holds, Challenger falls.']) assert.equal(namesBothSides(yes), true, yes);
+  for (const no of ['C2 remains STANDS and V7 remains MEETS. The [DR3] paragraph is quoted.', 'D3 stands.', '', undefined]) assert.equal(namesBothSides(no), false, String(no));
+  const sheet = (status: string): any => ({ links: [{ id: 'D1', status }], answer_checks: [], collisions: [], result_statement: 'first' });
+  const older = withResultStatementAfter(sheet('STANDS'), sheet('CONCEDED'), FULL, true);
+  assert.deepEqual([older.result_statement, older.result_statement_older], [FULL, true]);
+  assert.equal(withResultStatementAfter(sheet('STANDS'), sheet('CONCEDED'), FULL).result_statement_older, undefined);
+}));
+
+test('RR-5: a check graded MEETS without layers prints the reason and no empty line of layers', () => on(() => {
+  const page = (layers: object, kind = 'answer_check') =>
+    buildReconsiderationUserPrompt([{ item_id: 'V1', kind, judge_grade: 'MISSES', enforcer_grade: 'MEETS', ref: { id: 'V1', kind, grade: 'MEETS', layers, reason: 'The answer meets it.' } }] as any, false);
+  assert.doesNotMatch(page({}), /ENFORCER LAYERS/);
+  assert.match(page({}), /ENFORCER REASON: The answer meets it\./);
+  assert.match(page({ l1: 'Luke 1:35 "x"' }), /ENFORCER LAYERS: \[L1\] Luke 1:35 "x"/);
+  assert.match(page({}, 'link'), /ENFORCER LAYERS/);
+}));

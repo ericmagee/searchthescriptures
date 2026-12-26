@@ -1,5 +1,5 @@
 import { answerCheckConditionEnabled, checkConditionLines, checkStatementIs, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from '../core/answer_check_condition.ts';
-import { decisionStatementsEnabled, RESULT_STATEMENT_FORM, resultStatementOf, statementOf, statementText, withStatementOf } from '../core/decision_statements.ts';
+import { decisionStatementsEnabled, namesBothSides, RESULT_STATEMENT_FORM, resultStatementOf, statementOf, statementText, withStatementOf } from '../core/decision_statements.ts';
 import { mendedLine, readWholeSheet, unreadableSheetReason } from '../core/sheet_mend.ts';
 import {
   applyReadersLayersRule,
@@ -6234,7 +6234,7 @@ export async function runWaveBjReconPhaseForOutcomes(
 
   const repliesBySeat: Record<string, ReconsiderationReply[]> = {};
   const threadsBySeat = new Map<string, Array<{ role: string; content: string }>>();
-  const resultAfterRecon = new Map<string, string>();
+  const resultAfterRecon = new Map<string, { text: string; older: boolean }>();
   const reconRepliesRaw: Array<{
     seat: string;
     fam: ModelSeatConfig['fam'];
@@ -6545,7 +6545,9 @@ export async function runWaveBjReconPhaseForOutcomes(
             addedCosts.push(toCallCostEntry(returnStage, j.seat, j.api_model, again));
             threadsBySeat.set(j.seat, [...returnMsgs, { role: 'assistant', content: again.text }]);
             const o = parseWaveBjJsonObject(again.text);
-            resultGiven = resultStatementOf(o) ?? resultGiven;
+            // This reply answers only what was sent back: its statement takes the place of the first where it speaks of both sides (Wall 19382 B).
+            const resultNow = resultStatementOf(o);
+            if (resultNow && (!resultGiven || namesBothSides(resultNow))) resultGiven = resultNow;
             const given = repliesOf(
               [o?.links, o?.answer_checks, o?.collisions, o?.replies]
                 .flatMap(list => (Array.isArray(list) ? list : []))
@@ -6592,6 +6594,7 @@ export async function runWaveBjReconPhaseForOutcomes(
           }
         }
         // After the one return the first grade stands where a quote is still missing.
+        let notEntered = false;
         const stillNotShown = new Map(notShown().map(d => [d.item_id.trim().toUpperCase(), d.reason]));
         for (const p of prints) {
           const id = p.item_id.trim().toUpperCase();
@@ -6612,12 +6615,13 @@ export async function runWaveBjReconPhaseForOutcomes(
             at: new Date().toISOString(),
           });
           if (missing && r.action === 'ACCEPT') {
+            notEntered = true;
             const own = [...j.verdict_ledger!.links, ...j.verdict_ledger!.answer_checks, ...j.verdict_ledger!.collisions].find(x => x.id.trim().toUpperCase() === id);
             parsedReplies = parsedReplies.map(x => (x === r ? { item_id: r.item_id, action: 'HOLD', ...(own?.layers ? { layers: own.layers } : {}) } : x));
           }
         }
         repliesBySeat[j.seat] = parsedReplies;
-        if (resultGiven) resultAfterRecon.set(j.seat, resultGiven);
+        if (resultGiven) resultAfterRecon.set(j.seat, { text: resultGiven, older: notEntered });
         const repliedIdSet = new Set(parsedReplies.map(r => r.item_id.trim().toUpperCase()));
         const askedIds = [...diffs, ...withdrawn].map(d => d.item_id);
         const missingIds = askedIds.filter(id => !repliedIdSet.has(id.trim().toUpperCase()));
@@ -6704,7 +6708,7 @@ export async function runWaveBjReconPhaseForOutcomes(
       ? {
           ...j,
           conversation_messages: threadsBySeat.get(j.seat),
-          ...(resultAfterRecon.has(j.seat) ? { recon_result_statement: resultAfterRecon.get(j.seat) } : {}),
+          ...(resultAfterRecon.has(j.seat) ? { recon_result_statement: resultAfterRecon.get(j.seat)!.text, ...(resultAfterRecon.get(j.seat)!.older ? { recon_result_statement_older: true } : {}) } : {}),
         }
       : j,
   );
@@ -7828,7 +7832,7 @@ async function runWaveBjOversightPhaseForOutcomes(
         oversightFindingsToJudgeOnly: dashCfg.violationStatementsEnabled,
       },
     );
-    applied.ledger = withResultStatementAfter(j.verdict_ledger, applied.ledger, j.recon_result_statement);
+    applied.ledger = withResultStatementAfter(j.verdict_ledger, applied.ledger, j.recon_result_statement, j.recon_result_statement_older);
     if (
       dashCfg.violationStatementsEnabled &&
       applied.pending_oversight_findings &&
