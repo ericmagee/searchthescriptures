@@ -76,19 +76,28 @@ const textOf = (v: unknown): string => (Array.isArray(v) ? v.filter(x => typeof 
 
 /**
  * Whether the side's own reply to the entry shows two different lower layers that stood in the earlier round (Walls
- * 19674 D, 19689 B). A layer counts where each quotation on its line, split at "...", stands there word for word, one of
- * at least 12 letters among them. Which words the reader copied does not decide it, only that it copied some.
+ * 19674 D, 19689 B). A layer counts where each quotation on its line, split at "...", stands there word for word, by one
+ * of at least 12 letters that is not the charge itself. Which words the reader copied does not decide it, only that it copied some.
  */
 export function twoLayersStoodBefore(copied: string, quotes: string[], replyRound: string, earlierRound: string): boolean {
   if (!answerOnTwoLayersEnabled() || NOTHING.test(copied)) return false;
-  const stood = new Map<string, string>();
+  // What the charge says in the side's own words is no layer; a verse that the charge quotes is one (Wall 19700 A 3).
+  const [whole, own] = [quotes, quotes.flatMap(q => q.replace(/["\u201c][^"\u201d]*(?:["\u201d]|$)/g, '\n').split('\n'))].map(l => l.map(q => plain(q, true)).filter(Boolean));
+  const isCharge = (w: string): boolean => whole.some(q => ` ${w} `.includes(` ${q} `)) || own.some(q => ` ${q} `.includes(` ${w} `));
+  const shown: Array<{ kind: string; words: string; verse: string }> = [];
   for (const { kind, row } of layersIn(replyToEntry(quotes, replyRound.replace(/\r\n/g, '\n')) || '')) {
-    const said = [...row.matchAll(/["\u201c]([^"\u201d]+)(?:["\u201d]|$)/g)].map(m => m[1]);
-    if (!said.some(w => plain(w, true).replace(/ /g, '').length >= 12) || !said.every(w => standsIn(w, [earlierRound]))) continue;
-    const words = said.map(w => plain(w, true)).join(' ');
-    if (![...stood.values()].includes(words)) stood.set(kind, words);
+    const said = [...row.matchAll(/["\u201c]([^"\u201d]+)(?:["\u201d]|$)/g)];
+    if (!said.every(m => standsIn(m[1], [earlierRound]))) continue;
+    for (const m of said) {
+      const words = partsOf(m[1]).map(p => plain(p, true)).filter(p => !isCharge(p)).join(' ');
+      if (words.replace(/ /g, '').length < 12) continue;
+      shown.push({ kind, words, verse: extractNormalizedVerseRefs(row.slice(0, m.index)).at(-1)?.keys.at(-1) ?? '' });
+    }
   }
-  return stood.size >= 2;
+  // Two lengths, or two parts, of one verse are one layer; a word of that verse is another.
+  const sameRow = (x: (typeof shown)[number], y: (typeof shown)[number]): boolean =>
+    x.words.includes(y.words) || y.words.includes(x.words) || (x.kind !== '2' && y.kind !== '2' && x.verse !== '' && x.verse === y.verse);
+  return shown.some((x, i) => shown.slice(i + 1).some(y => x.kind !== y.kind && !sameRow(x, y)));
 }
 const answerOnTwoLayersEnabled = (): boolean =>
   /^(?:1|true|yes|on)$/i.test(String((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.ANSWER_ON_TWO_LAYERS_ENABLED ?? '').trim());

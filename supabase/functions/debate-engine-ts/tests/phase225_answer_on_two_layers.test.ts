@@ -53,6 +53,18 @@ for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const) {
     for (const blank of ['', 'null', 'none', 'n/a', '-']) assert.equal(run(blank), 'OPEN', blank);
   });
 
+  test(`P225-4 ${side}: one row at two lengths, two parts of one verse, or the charge itself is no second layer (Wall 19700 A 3)`, () => {
+    const L1 = '[L1] Genesis 24:54: "And they did eat and drink, he and the men that were with him, and tarried all night;"';
+    const of = (l3: string) => `**Entry on my first line:** "${LINE}"\n\nANSWERED.\n${L1}\n[L3] ${l3}\n${SUM}`;
+    for (const l3 of [
+      'Genesis 24:54: "And they did eat and drink"', 'Genesis 24:54: "and tarried all night"', `"${LINE}"`, '"the servant had no man of that house"', 'Genesis 24:33: "no man of that house before the feast was set"',
+    ]) assert.equal(run(SUM, { reply: of(l3) }), 'OPEN', l3);
+    const parts = of('Genesis 24:54: "and tarried all night"').replace(L1, '[L1] Genesis 24:54: "And they did eat and drink"');
+    assert.equal(run(SUM, { reply: parts }), 'OPEN', 'two parts of one verse');
+    assert.equal(run(SUM, { reply: of('Genesis 24:33: "And there was set meat before him to eat"') }), 'ANSWERED', 'another row');
+    assert.equal(run(SUM, { reply: of('Genesis 24:54: "And they did eat and drink"; Genesis 24:33: "And there was set meat before him to eat"') }), 'ANSWERED', 'the first row again, and another beside it');
+  });
+
   test(`P225-3 ${side}: an outside sense and a silent change keep their own rule`, () => {
     for (const cls of ['CLASS 3', 'CLASS 4']) assert.equal(run(GOOD, { cls }), 'OPEN', cls);
   });
