@@ -7,6 +7,7 @@ import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
 import { extractMeansHeaderQuote } from './panel_artifacts.ts';
 import type { CanonicalChecklist, LedgerSide } from './verdict_ledger.ts';
 import { TAKES_BACK_VERB } from './entry_reply.ts';
+import { circularDraft4Enabled } from './circular_draft3.ts';
 import { belongsTo, isRuleLine, wordsWithdrawn } from './withdrawn_answer.ts';
 
 type Rounds = Record<string, string | null | undefined>;
@@ -258,7 +259,11 @@ const FORMS: Record<Kind, string> = {
 };
 export function reconShownForms(prints: ReconPrint[]): string {
   const kinds = (['answer_check', 'link', 'collision'] as const).filter(k => prints.some(p => p.kind === k));
-  return `In each reply, before \`layers\`, ${kinds.map(k => FORMS[k]).join('; ')}.`;
+  const form = (k: Kind): string =>
+    k === 'link' && circularDraft4Enabled()
+      ? FORMS.link.replace('CIRCULAR STEP|', () => 'CIRCULAR STEP|CIRCULAR REASON|').replace('"words":"[ROUND] \\"...\\""', at => `${at.slice(0, -1)}|NO REASON GIVEN"`)
+      : FORMS[k];
+  return `In each reply, before \`layers\`, ${kinds.map(form).join('; ')}.`;
 }
 
 export type ReconShown = Record<string, string>;
@@ -269,6 +274,7 @@ export function parseReconShown(raw: unknown): ReconShown[] {
 }
 
 const NO_SENTENCE = /^["'\s]*NO SENTENCE\b/i;
+const NO_REASON = /^["'\s]*NO REASON GIVEN\b/i;
 const NO_LINK = /^["'\s]*NO LINK\b/i;
 /** A quote stands in a text when every piece of it does; an ellipsis parts it. */
 function stands(quote: string, texts: string[]): boolean {
@@ -306,7 +312,20 @@ export function reconShownFaults(p: ReconPrint, finalGrade: string, shown: Recon
       const circular = at(/CIRCULAR/i);
       const said = roundsOf(p.sides[0], rounds).map(r => r.text);
       // The ground may stand in another round of that side than the block printed (Wall 19377 C 1).
-      for (const s of circular) {
+      const four = circularDraft4Enabled();
+      const steps = four ? at(/\bCIRCULAR[\s_-]+STEP\b/i) : circular;
+      const reasons = four ? at(/\bCIRCULAR[\s_-]+REASON\b/i) : [];
+      // Each of the two is looked for by its whole name; the reason alone does not stand for the step (AG, P4-4).
+      if (four && circular.length > 0) {
+        if (steps.length === 0) faults.add('the CIRCULAR STEP is not quoted');
+        if (reasons.length === 0) faults.add('the CIRCULAR REASON is not quoted, and NO REASON GIVEN is not written');
+      }
+      for (const s of reasons.filter(x => !NO_REASON.test(x.words || ''))) {
+        const back = takenBackIn(s.words || '', p.sides[0], rounds);
+        if (!stands(s.words || '', said)) faults.add('the circular reason is not quoted from the rounds of that side');
+        else if (back) faults.add(`that side withdrew the quoted reason in [${back}]`);
+      }
+      for (const s of steps) {
         const back = takenBackIn(s.words || '', p.sides[0], rounds);
         if (!stands(s.words || '', said)) faults.add('the circular step is not quoted from the rounds of that side');
         else if (back) faults.add(`that side withdrew the quoted step in [${back}]`);

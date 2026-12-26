@@ -4,6 +4,24 @@
  * of the TEST of draft 5 on every page that a reader, a judge or an approver has. Both sides alike. Off unless
  * CIRCULAR_RULE_DRAFT3_ENABLED is set; it stands inside the rule of CIRCULAR_STEP_DRAFT5_ENABLED and needs it.
  */
+import {
+  D4_ANSWERED,
+  D4_APPROVER,
+  D4_CARRIES,
+  D4_CHECK_D,
+  D4_CURED,
+  D4_FAULT,
+  D4_GROUND,
+  D4_LAST,
+  D4_OPEN_QUOTE,
+  D4_OPEN_SHOW,
+  D4_QUESTION,
+  D4_RECON,
+  D4_ROWS_LAID,
+  D4_SIDES_ANSWER,
+  keyNameDraft4,
+} from './circular_draft4.ts';
+
 const isOn = (name: string): boolean => {
   const e = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {};
   return /^(?:1|true|yes|on)$/i.test(String(e[name] ?? '').trim());
@@ -14,6 +32,8 @@ export const circularDraft3Enabled = (): boolean => {
   if (isOn('CIRCULAR_THREE_CHECKS_ENABLED')) throw new Error('CIRCULAR_RULE_DRAFT3_ENABLED and CIRCULAR_THREE_CHECKS_ENABLED are both on: only one of them may run.');
   return true;
 };
+/** Draft 4 changes places of draft 3 and stands on it. */
+export const circularDraft4Enabled = (): boolean => circularDraft3Enabled() && isOn('CIRCULAR_RULE_DRAFT4_ENABLED');
 
 /** Between the first paragraph of the live rule and its paragraph "Not circular". */
 export const CIRCULAR_D3_MIDDLE = [
@@ -31,6 +51,17 @@ export const CIRCULAR_D3_LAST =
   NAMED_LINK_GROUND +
   ' The same reason makes one entry, however many lines or steps carry it. A line that holds two steps is entered only for the step that has such a reason. Where the side gives no reason in words, or the reason is a row, there is no CLASS 1 entry.';
 
+/** A text of draft 3 with the places that draft 4 changes in it. */
+const four = (text: string, ...edits: ReadonlyArray<readonly [string, string]>): string =>
+  circularDraft4Enabled() ? edits.reduce((t, [from, to]) => put(t, from, to), text) : text;
+export function circularMiddle(): string {
+  if (!circularDraft4Enabled()) return CIRCULAR_D3_MIDDLE;
+  return four(CIRCULAR_D3_MIDDLE, D4_QUESTION)
+    .split('\n')
+    .map(p => (p.startsWith('A ROW. ') ? D4_ROWS_LAID : p.startsWith("THAT SIDE'S ANSWER. ") ? D4_SIDES_ANSWER : p))
+    .join('\n');
+}
+
 /** The live rule with draft 3 in its place: the first paragraph and "Not circular" stay word for word. */
 export function draft3Of(rule: string): string {
   const paragraphs = rule.split('\n');
@@ -38,7 +69,7 @@ export function draft3Of(rule: string): string {
   if (kept.length !== 1 || !paragraphs[paragraphs.length - 1].startsWith('A CLASS 1 entry gives')) {
     throw new Error('CIRCULAR RULE DRAFT 3: the live rule has another form than the one it was written for');
   }
-  return [paragraphs[0], CIRCULAR_D3_MIDDLE, kept[0], CIRCULAR_D3_LAST].join('\n');
+  return [paragraphs[0], circularMiddle(), kept[0], four(CIRCULAR_D3_LAST, ...D4_LAST)].join('\n');
 }
 
 /** The second reader's check (d): Walls 19489 1, 19491 (the named link) and 19493 E 1 (a link named for its rows). */
@@ -49,6 +80,11 @@ export const CIRCULAR_D3_P2_CHECK_D =
 export const CIRCULAR_D3_GROUND =
   "the words of the reason, copied, that are that side's answer; where the reason only names a link, that name and the declared line of that link, both copied. Where the side gives no reason in words, or the reason is a row, the step is not circular";
 
+export const circularCheckD = (): string => four(CIRCULAR_D3_P2_CHECK_D, D4_CHECK_D);
+export const circularGroundWords = (): string => four(CIRCULAR_D3_GROUND, D4_GROUND);
+/** The entry cards that a model reads or fills, with the key name of draft 4. */
+export const cardKeyName = (text: string): string => (circularDraft4Enabled() ? keyNameDraft4(text) : text);
+
 const put = (text: string, from: string, to: string): string => {
   const parts = text.split(from);
   if (parts.length !== 2) throw new Error(`CIRCULAR RULE DRAFT 3: a place was not found once (${parts.length - 1}): ${from.slice(0, 60)}`);
@@ -58,7 +94,10 @@ const put = (text: string, from: string, to: string): string => {
 /** The judges' weakest point (W3, Wall 19494 B 4 a). */
 export const faultWordsDraft3 = (text: string): string =>
   circularDraft3Enabled()
-    ? put(text, 'CIRCULAR, its [L4] is reached only by taking the matter in dispute as given;', "CIRCULAR, the reason that the side gives for the step is that side's answer to the topic, and not a row;")
+    ? four(
+        put(text, 'CIRCULAR, its [L4] is reached only by taking the matter in dispute as given;', "CIRCULAR, the reason that the side gives for the step is that side's answer to the topic, and not a row;"),
+        D4_FAULT,
+      )
     : text;
 
 /** The judges' grade: the rule as the reader of an answer has it (Wall 19489, 3). `rule` is that text. */
@@ -73,7 +112,7 @@ export function gradeWordsDraft3(text: string, rule: string): string {
 /** The approvers' page: a counted CLASS 1 line, and the old test kept to the other classes (Walls 19489 5, 19491, 19494 B 5). */
 export const approverWordsDraft3 = (text: string): string =>
   circularDraft3Enabled()
-    ? put(
+    ? four(put(
         put(
           text,
           'CLASS 1: SHOWN where, by the TEST of that rule, the step is not circular; quote the rows that carry it.',
@@ -81,7 +120,7 @@ export const approverWordsDraft3 = (text: string): string =>
         ),
         "or where it holds only with that side's answer to the topic taken as given.",
         "or, for CLASS 2, 3 and 4, where it holds only with that side's answer to the topic taken as given.",
-      )
+      ), D4_APPROVER)
     : text;
 
 /** The readers' rule on inference (Wall 19497 C, YES of W3 19498 3). */
@@ -109,6 +148,7 @@ export function answerWordsDraft3(text: string): string {
   if (!after) throw new Error('CIRCULAR RULE DRAFT 3: the page of the reader of an answer has another form');
   const carries = after.match(/how each of the two layers carries the line, for a circular line(?: or a marked inference)? with that side's own answer to the topic set aside;/);
   if (!carries) throw new Error('CIRCULAR RULE DRAFT 3: the field `carries` was not found');
+  if (circularDraft4Enabled()) return before + toBoth(answered, D4_ANSWERED) + toBoth(shown, D4_CURED) + put(after, carries[0], D4_CARRIES);
   return (
     before + toBoth(answered, ANSWERED_BY_REASON) + toBoth(shown, CURED_BY_REASON) +
     put(
@@ -127,16 +167,20 @@ export const CIRCULAR_D3_LINK_NEEDS_NO_SENTENCE = 'The link need not stand in a 
 /** The rule on bad testimony that both sides, the judges and the enforcers read (W1, Wall 19493 E 7). */
 export function sharedRuleDraft3(text: string): string {
   if (!circularDraft3Enabled()) return text;
-  let out = put(text, '(1) is circular: its [L4] is reached only by taking the matter in dispute as given;', "(1) is circular: the reason for its step is that side's answer to the topic, and not a row;");
+  let out = four(
+    put(text, '(1) is circular: its [L4] is reached only by taking the matter in dispute as given;', "(1) is circular: the reason for its step is that side's answer to the topic, and not a row;"),
+    D4_FAULT,
+  );
   const second = out.split('\n').find(l => l.startsWith('(2) '))!;
   if (/set aside/.test(second)) {
     out = put(out, second, CIRCULAR_D3_CLASS2);
     const stands = 'with the link from each to the inference, is not bad testimony for want of a verse that states it.';
     out = put(out, stands, `${stands} ${CIRCULAR_D3_LINK_NEEDS_NO_SENTENCE}`);
   }
+  const [answered, cured] = circularDraft4Enabled() ? [D4_ANSWERED, D4_CURED] : [ANSWERED_BY_REASON, CURED_BY_REASON];
   return out
     .split('\n')
-    .map(l => (l.startsWith('ANSWERED: ') ? toBoth(l, ANSWERED_BY_REASON) : l.startsWith('CURED: ') ? toBoth(l, CURED_BY_REASON) : l))
+    .map(l => (l.startsWith('ANSWERED: ') ? toBoth(l, answered) : l.startsWith('CURED: ') ? toBoth(l, cured) : l))
     .join('\n');
 }
 
@@ -146,10 +190,13 @@ export function openEntriesDraft3(text: string): string {
   const m = text.match(/ \(for a circular line( or a marked inference)?, layers that carry it with your own answer to the topic set aside\), quote them from your round:/);
   if (!m) throw new Error('CIRCULAR RULE DRAFT 3: the head of the open entries has another form');
   const marked = m[1] ? ' (for a marked inference, at least two of the lower layers, shown, with the link from each to the inference)' : '';
+  const [quote, show] = circularDraft4Enabled()
+    ? [D4_OPEN_QUOTE, D4_OPEN_SHOW]
+    : ['quote from your round the reason that you gave for the step, where that reason is a row laid:', 'now give a row as the reason for the step in place of your answer:'];
   return put(
-    put(text, m[0], `${marked}, quote them from your round; for a circular line, instead, quote from your round the reason that you gave for the step, where that reason is a row laid:`),
+    put(text, m[0], `${marked}, quote them from your round; for a circular line, instead, ${quote}`),
     'or show now the lower layers it lacked, by the same test:',
-    'or show now the lower layers it lacked, by the same test, or, for a circular line, now give a row as the reason for the step in place of your answer:',
+    `or show now the lower layers it lacked, by the same test, or, for a circular line, ${show}`,
   );
 }
 
@@ -166,11 +213,11 @@ export const linkQuestionDraft3 = (text: string): string =>
 /** The page of Reconsideration (W4, Wall 19491 8). */
 export const reconWordsDraft3 = (text: string): string =>
   circularDraft3Enabled()
-    ? put(
+    ? four(put(
         text,
         "quote the circular step, set that side's own answer to the topic aside, and say whether the quoted rows still support the step. If they do, the link is not UNFOOTED_L4.",
         'quote the circular step and the reason that the side gives for it. Where that reason is a row, or no reason is given in words, the link is not UNFOOTED_L4 on this ground.',
-      )
+      ), D4_RECON)
     : text;
 
 const flat = (s: string): string =>

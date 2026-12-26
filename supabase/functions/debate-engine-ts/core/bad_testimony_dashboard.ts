@@ -30,7 +30,8 @@ import { bindsNoGrade } from './circular_ground.ts';
 import { agreeWithNoLine, concedeRepairsEnabled } from './concede_repairs.ts';
 import {
   answerWordsDraft3,
-  CIRCULAR_D3_P2_CHECK_D,
+  cardKeyName,
+  circularCheckD,
   circularDraft3Enabled,
   classTwoDoorDraft3,
   declaredLinesOf,
@@ -42,6 +43,7 @@ import {
   sameStepStands,
   sharedRuleDraft3,
 } from './circular_draft3.ts';
+import { answerKeyOf } from './circular_draft4.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
 import { buildGrantsLists, extractNormalizedVerseRefs } from './panel_artifacts.ts';
 import {
@@ -406,7 +408,7 @@ export function applyCircularStepDraft5ToPrompt(
     );
   }
   if (role === 'P2' && out.includes(LIVE_P2_CHECK_C_ANCHOR)) {
-    out = out.replace(LIVE_P2_CHECK_C_ANCHOR, `${LIVE_P2_CHECK_C_ANCHOR}\n${circularDraft3Enabled() ? CIRCULAR_D3_P2_CHECK_D : CIRCULAR_STEP_D5_P2_CHECK_D}`);
+    out = out.replace(LIVE_P2_CHECK_C_ANCHOR, `${LIVE_P2_CHECK_C_ANCHOR}\n${circularDraft3Enabled() ? circularCheckD() : CIRCULAR_STEP_D5_P2_CHECK_D}`);
   }
   // `link_steps` asks the TEST that draft 3 takes away, and no entry or count rests on it: it is not asked then.
   if (role === 'P1' && !circularDraft3Enabled() && out.includes(LIVE_P1_SCHEMA_ANCHOR)) {
@@ -416,7 +418,7 @@ export function applyCircularStepDraft5ToPrompt(
     );
   }
   if (!circularDraft3Enabled()) return out;
-  return classTwoDoorDraft3(inferenceRuleDraft3(out), role === 'P2' ? null : role === 'P1' ? LIVE_P1_REASON_ANCHOR : LIVE_P3_REASON_ANCHOR);
+  return cardKeyName(classTwoDoorDraft3(inferenceRuleDraft3(out), role === 'P2' ? null : role === 'P1' ? LIVE_P1_REASON_ANCHOR : LIVE_P3_REASON_ANCHOR));
 }
 
 /**
@@ -4021,7 +4023,7 @@ export function buildBackupAuditUserPrompt(
     `TOPIC: ${cp.request?.topic || ''}`,
     '',
     '==================== ADMIN STEP 1 VALIDATED OPEN ENTRIES ====================',
-    JSON.stringify(adminOpenEntries, null, 2),
+    cardKeyName(JSON.stringify(adminOpenEntries, null, 2)),
     '',
     '==================== SERVED LEXICON SHEET (DEDUPLICATED) ====================',
     lex.text,
@@ -4058,7 +4060,7 @@ export function buildAdminSendBackUserPrompt(
     `TOPIC: ${cp.request?.topic || ''}`,
     '',
     '==================== ADMIN STEP 1 VALIDATED ENTRIES ====================',
-    JSON.stringify(step1Validated, null, 2),
+    cardKeyName(JSON.stringify(step1Validated, null, 2)),
     '',
     '==================== DETERMINISTIC CODE VALIDATOR DIAGNOSTICS ====================',
     JSON.stringify(validatorDiagnostics, null, 2),
@@ -4067,7 +4069,7 @@ export function buildAdminSendBackUserPrompt(
     JSON.stringify(backupFlags, null, 2),
     '',
     '==================== BACKUP STEP 1 MISSED CLASS 1 CANDIDATES (ADVISORY) ====================',
-    JSON.stringify(circularChecksEnabled() ? missedClass1Candidates.map(withoutChecks) : missedClass1Candidates, null, 2),
+    cardKeyName(JSON.stringify(circularChecksEnabled() ? missedClass1Candidates.map(withoutChecks) : missedClass1Candidates, null, 2)),
     '',
     ...(circularChecksEnabled() && opts?.ownLinkSteps?.length
       ? ['==================== ADMIN STEP 1 LINK STEPS ====================', JSON.stringify(opts.ownLinkSteps, null, 2), '']
@@ -4509,7 +4511,7 @@ export function validateCardsDeterministic(
         typeof cL4 === 'object' &&
         typeof cL4.tagged_l4 === 'boolean' &&
         typeof cL4.lower_layers_shown === 'number' &&
-        typeof cL4.presupposes_final_answer === 'boolean' &&
+        typeof answerKeyOf(cL4) === 'boolean' &&
         typeof c.establishment === 'string' &&
         c.establishment.trim(),
     );
@@ -4644,7 +4646,7 @@ export function validateCardsDeterministic(
         l4_footing: {
           tagged_l4: Boolean(cL4.tagged_l4),
           lower_layers_shown: Number(cL4.lower_layers_shown),
-          presupposes_final_answer: Boolean(cL4.presupposes_final_answer),
+          presupposes_final_answer: Boolean(answerKeyOf(cL4)),
           disputed_ground_used: cL4.disputed_ground_used != null ? String(cL4.disputed_ground_used) : null,
         },
         establishment: String(c.establishment),
