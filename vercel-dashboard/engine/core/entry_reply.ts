@@ -49,7 +49,7 @@ export function standsInItsReply(laidQuote: string | null | undefined, quotes: s
   if (!answerNotLaidAgainEnabled()) return false;
   const round = text.replace(/\r\n/g, '\n');
   const reply = replyToEntry(quotes, round);
-  const layers = new Set([...reply.matchAll(/^\s*[-*\s]*\[L([1-3])\][^\n]*["\u201c][^"\u201d\n]{3,}/gim)].map(m => m[1]));
+  const layers = new Set([...reply.matchAll(/^\s*[-*>\s]*\[L([1-3])\][^\n]*["\u201c][^"\u201d\n]{3,}/gim)].map(m => m[1]));
   const said = String(laidQuote ?? '').split(/\.\s?\.\s?\.|\u2026/).map(plain).filter(Boolean);
   if (layers.size < 2 || said.length === 0) return false;
   const [inside, outside] = [plain(reply), plain(round.replace(reply, '\n'))].map(t => ` ${t} `);

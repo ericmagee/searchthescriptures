@@ -44,6 +44,8 @@ for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const) {
       assert.deepEqual([e.count, e.answer_refused!.words], [2, first], m);
       const whole = read(`${m}Entry 2: "Another line."\n${ROWS}\n${m}Entry 1: "${LINE}"\n${ROWS}\n[L4] ${STEP}`, LINE);
       assert.equal(whole.count, 1, `${m}: with layers of its own it is a reply`);
+      const marked = read(`${m}Entry 1: "${LINE}"\n${ROWS.replace(/^/gm, '> ')}\n> [L4] ${STEP}`, LINE);
+      assert.equal(marked.count, 1, `${m}: layers behind a quotation mark count too`);
     }
   });
 
