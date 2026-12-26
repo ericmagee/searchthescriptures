@@ -775,6 +775,10 @@ export function stripOtherSideQuotesForAnswerMatch(text: string, side: LedgerSid
     let lastQuote = -1;
     for (let i = qStart + 1; i < line.length; i++) {
       if (line[i] !== '"') continue;
+      // WALL-19979: pass over backslash-escaped inner quotes (\") when searching for the closing quote.
+      let bs = 0;
+      for (let j = i - 1; j >= qStart + 1 && line[j] === '\\'; j--) bs++;
+      if (bs % 2 === 1) continue;
       lastQuote = i;
       const prev = line[i - 1] ?? '';
       const next = line[i + 1] ?? '';

@@ -306,7 +306,26 @@ test('AQOS-5: DEF-AQOS-1 strips ASCII double-dash (--), 1-word attribution label
   assert.ok(strippedChal.includes('My reply cites Galatians 4:4.'), 'Challenger words after CR1 says kept');
   assert.ok(strippedChal.includes('My own reply cites Matthew 1:18.'), 'Challenger words after [CR1] (D1) kept');
   assert.ok(strippedChal.includes('My own answer cites Matthew 1:19.'), 'Challenger words after mixed quote kept');
-  assert.ok(strippedChal.includes('She was with child before the marriage union.'), 'Challenger own PRESSED WITH MEANS line kept');
+  assert.equal(
+    strippedChal.includes('She was with child before the marriage union.'),
+    true,
+    'Challenger own PRESSED WITH MEANS line kept',
+  );
+
+  // WALL-19979: escaped inner quotes (\") inside opponent quotation must not stop closing-quote search early
+  const defEscaped =
+    '[L4] [DR2] "Mary said \\"I know not a man\\" to the angel, proving no human father." My own answer stands on Luke 1:34 present tense.';
+  const strippedDefEsc = stripOtherSideQuotesForAnswerMatch(defEscaped, 'DEFENDER');
+  assert.ok(!strippedDefEsc.includes('I know not a man'), 'escaped inner quote words stripped');
+  assert.ok(!strippedDefEsc.includes('proving no human father'), 'tail after escaped inner quote stripped');
+  assert.ok(strippedDefEsc.includes('My own answer stands on Luke 1:34 present tense.'), 'Defender own words after closing quote kept');
+
+  const chalEscaped =
+    '[L4] [CR2] "Luke calls Joseph \\"thy father\\" in 2:48, establishing paternity." My own reply holds Luke 3:23.';
+  const strippedChalEsc = stripOtherSideQuotesForAnswerMatch(chalEscaped, 'CHALLENGER');
+  assert.ok(!strippedChalEsc.includes('thy father'), 'Challenger escaped inner quote words stripped');
+  assert.ok(!strippedChalEsc.includes('establishing paternity'), 'Challenger tail after escaped inner quote stripped');
+  assert.ok(strippedChalEsc.includes('My own reply holds Luke 3:23.'), 'Challenger own words after closing quote kept');
 });
 
 test('AQOS-6: WALL-19972 A whole line with embedded other-side quote passes at all 5 sites for BOTH sides, while other-side words alone with tag fail at all 5 sites', () => {
