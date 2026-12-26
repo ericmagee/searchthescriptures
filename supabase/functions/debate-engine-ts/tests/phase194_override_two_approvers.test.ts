@@ -1,4 +1,5 @@
 // An OVERRIDE of any concede, line by line, approved by the Dashboard admin and the Enforcer (Wall 19170 C, 19176, 19177 B).
+import { centralEnforcerReadsEarlyEnabled } from '../core/side_by_side.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -351,9 +352,12 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
 
 // --- the Central Enforcer reads beside the judges' sheets (Walls 19248 A 4, 19262 A and D, 19263 B 3) ---
 const READS_EARLY = 'CENTRAL_ENFORCER_READS_EARLY_ENABLED';
+const NOTES_OFF = 'AUDIT_NOTES_OFF_PAGES_ENABLED';
 /** From the judges' sheets (one judge, already given) to the end of the step of the Central Enforcer and of the check that waited. */
-async function readBeside(d: D, early: string, o: { took?: number; fail?: boolean; change?: (c: DebateCheckpoint) => DebateCheckpoint } = {}) {
+async function readBeside(d: D, early: string, o: { took?: number; fail?: boolean; firstIs?: { text: string; finish_reason: string }; change?: (c: DebateCheckpoint) => DebateCheckpoint } = {}) {
   process.env[READS_EARLY] = early;
+  const notesOff = process.env[NOTES_OFF];
+  process.env[NOTES_OFF] = 'true';
   const cp = JSON.parse(JSON.stringify(d.cp)) as DebateCheckpoint;
   cp.request.bad_testimony_dashboard = { ...cp.request.bad_testimony_dashboard, readingsEnabled: true, noticeEnabled: true, twoCallJudgesEnabled: true, violationStatementsEnabled: true } as never;
   cp.bad_testimony_dashboard!.config = { ...cp.bad_testimony_dashboard!.config, ...cp.request.bad_testimony_dashboard } as never;
@@ -372,6 +376,16 @@ async function readBeside(d: D, early: string, o: { took?: number; fail?: boolea
     now += o.took ?? 0;
     return REPLY;
   }, asked);
+  if (o.firstIs) {
+    const call = t.llm.call.bind(t.llm);
+    let given = false;
+    t.llm.call = async req => {
+      const res = await call(req);
+      if (given || !/^WAVE_BJ_CENTRAL_ENFORCER$/.test(req.stage)) return res;
+      given = true;
+      return { ...res, ...o.firstIs };
+    };
+  }
   try {
     const first = await stagePanelJudgingCall2(cp, t);
     const atSheets = asked.map(r => r.stage);
@@ -379,7 +393,11 @@ async function readBeside(d: D, early: string, o: { took?: number; fail?: boolea
     const second = await stageEnforcers({ ...(o.change ? o.change(first) : first), stage_cursor: 'ENFORCERS' }, t);
     const last = overrideChecksWait(second) ? await stagePanelOverrideCheck({ ...second, override_check_resume: second.stage_cursor }, t) : second;
     return { first, second, last, asked, atSheets, start };
-  } finally { Date.now = real; delete process.env[READS_EARLY]; }
+  } finally {
+    Date.now = real;
+    delete process.env[READS_EARLY];
+    notesOff === undefined ? delete process.env[NOTES_OFF] : (process.env[NOTES_OFF] = notesOff);
+  }
 }
 const plainRecord = (c: DebateCheckpoint) => JSON.parse(JSON.stringify({ ...c, call_costs: null }, (k, v) => (/(^at|_at|_ms)$/.test(k) ? null : k === 'cure_reason' ? String(v).replace(/in \d+ms/, '') : v)));
 const requests = (asked: LlmCallRequest[]) => asked.map(r => JSON.stringify([r.stage, r.seat, r.model, r.messages])).sort();
@@ -430,5 +448,34 @@ on('TA-21: where the page or the seat has changed since, the reading held is not
     assert.equal(r.asked.filter(x => isCentral(x.stage)).length, times);
     assert.equal(r.last.early_central_enforcer, undefined);
     assert.equal(r.last.call_costs.length, r.asked.length);
+  }
+});
+
+on('TA-22: a poor early reading (cut short, unreadable, without items) is thrown away and made in its own step', async () => {
+  const items = JSON.stringify({ items: [{ id: 'D1', kind: 'link', grade: 'STANDS', layers: LAYERS }], concede_answers: [] });
+  for (const firstIs of [{ text: items, finish_reason: 'length' }, { text: 'I cannot read it.', finish_reason: 'stop' }, { text: '{"items":[],"concede_answers":[]}', finish_reason: 'stop' }]) {
+    for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
+      const d = byCount(side);
+      const off = await readBeside(d, 'false');
+      const r = await readBeside(d, 'true', { firstIs });
+      assert.equal(r.first.early_central_enforcer!.changes, null, firstIs.text);
+      assert.equal(r.asked.filter(x => isCentral(x.stage)).length, 2);
+      assert.deepEqual(plainRecord(r.last), plainRecord(off.last));
+      assert.equal(r.last.call_costs.length, r.asked.length);
+    }
+  }
+});
+
+on('TA-23: with the notes of the audits still on the page, the Central Enforcer does not read early', async () => {
+  const notes = process.env[NOTES_OFF];
+  process.env[READS_EARLY] = 'true';
+  try {
+    for (const v of ['false', 'true']) {
+      process.env[NOTES_OFF] = v;
+      assert.equal(centralEnforcerReadsEarlyEnabled(), v === 'true');
+    }
+  } finally {
+    delete process.env[READS_EARLY];
+    notes === undefined ? delete process.env[NOTES_OFF] : (process.env[NOTES_OFF] = notes);
   }
 });

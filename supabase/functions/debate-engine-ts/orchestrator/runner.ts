@@ -1,4 +1,6 @@
+import { added } from '../core/side_by_side.ts';
 import { lastReadingRunsBeside, stageAfterCloses } from './after_closes.ts';
+import { paidBefore } from './watched_calls.ts';
 import type { StageRun } from './after_closes.ts';
 import {
   stageBadTestimonyDashboard,
@@ -191,18 +193,18 @@ async function runStageCompat(
 }
 
 /** The steps between the last close and the last dashboard reading, and that reading. */
-const checksAfterCloses = (t: OrchestratorTransports): Partial<Record<StageId, StageRun>> => ({
-  SYNTHESIS: cp => stageSynthesis(cp, t),
-  GROUNDING: cp => runStageCompat(stageGrounding, cp, t),
-  PRE_PANEL_ASSUME_AND_SYN: cp => stagePrePanelAssumeAndSyn(cp, t),
-  PRE_PANEL_CLOSE_DEF: cp => stagePrePanelCloseDef(cp, t),
-  PRE_PANEL_CLOSE_CHAL: cp => stagePrePanelCloseChal(cp, t),
-  EARLY_SAVE: cp => stageEarlySave(cp, t),
-});
-const lastReading = (t: OrchestratorTransports): Partial<Record<StageId, StageRun>> => ({
-  BAD_TESTIMONY_DASHBOARD: (cp, deadline) => stageBadTestimonyDashboard(cp, t, deadline),
-  BAD_TESTIMONY_DASHBOARD_STEP2: (cp, deadline) => stageBadTestimonyDashboardStep2(cp, t, deadline),
-});
+const CHECKS_AFTER_CLOSES: Partial<Record<StageId, StageRun>> = {
+  SYNTHESIS: (cp, t) => stageSynthesis(cp, t),
+  GROUNDING: (cp, t) => runStageCompat(stageGrounding, cp, t),
+  PRE_PANEL_ASSUME_AND_SYN: (cp, t) => stagePrePanelAssumeAndSyn(cp, t),
+  PRE_PANEL_CLOSE_DEF: (cp, t) => stagePrePanelCloseDef(cp, t),
+  PRE_PANEL_CLOSE_CHAL: (cp, t) => stagePrePanelCloseChal(cp, t),
+  EARLY_SAVE: (cp, t) => stageEarlySave(cp, t),
+};
+const LAST_READING: Partial<Record<StageId, StageRun>> = {
+  BAD_TESTIMONY_DASHBOARD: (cp, t, deadline) => stageBadTestimonyDashboard(cp, t, deadline),
+  BAD_TESTIMONY_DASHBOARD_STEP2: (cp, t, deadline) => stageBadTestimonyDashboardStep2(cp, t, deadline),
+};
 
 /**
  * Creates a fresh JSON-serializable `DebateCheckpoint` at `INIT_SEATS`.
@@ -353,8 +355,8 @@ export async function stepDebate(
       next = await stageSingleRound(cp, transports, roundKey);
     } else if (retryKey) {
       next = await stageSingleRoundRetry(cp, transports, retryKey);
-    } else if (lastReadingRunsBeside(cp, checksAfterCloses(transports))) {
-      next = await stageAfterCloses(cp, checksAfterCloses(transports), lastReading(transports));
+    } else if (lastReadingRunsBeside(cp, CHECKS_AFTER_CLOSES)) {
+      next = await stageAfterCloses(cp, transports, CHECKS_AFTER_CLOSES, LAST_READING, () => isRunCancelled(cp, transports));
     } else {
       switch (current) {
         case 'INIT_SEATS':
@@ -538,6 +540,9 @@ export async function stepDebate(
       }
     }
   } catch (err) {
+    // What was paid beside the stage that threw keeps its cost rows.
+    const paid = paidBefore(err);
+    if (paid.length > 0) cp = { ...cp, call_costs: [...cp.call_costs, ...paid] };
     if (await isRunCancelled(cp, transports)) {
       return {
         ...cp,
@@ -649,11 +654,12 @@ export async function stepDebate(
       : {};
   const stamped: DebateCheckpoint = {
     ...next,
-    completed_stages: [...cp.completed_stages, current],
+    completed_stages: [...cp.completed_stages, current, ...added(cp.completed_stages, next.completed_stages).filter(s => s !== current)],
     stage_times: {
       ...(cp.stage_times || {}),
       ...(next.stage_times || {}),
-      [current]: timingEntry,
+      // Where the step ran more than one stage, its own first stage has given its time already.
+      [current]: next.stage_times?.[current] && next.stage_times[current] !== cp.stage_times?.[current] ? next.stage_times[current] : timingEntry,
       ...altPassTiming,
       ...reserveSubTiming,
       ...altAcceptTiming,
@@ -667,6 +673,8 @@ export async function stepDebate(
   if (next.cancelled || (await isRunCancelled(cp, transports))) {
     return {
       ...cp,
+      // The calls of the step that was stopped are paid for and keep their cost rows.
+      call_costs: [...cp.call_costs, ...added(cp.call_costs, next.call_costs)],
       done: true,
       cancelled: true,
       error: next.error || cp.error || 'cancelled by operator',

@@ -5488,8 +5488,9 @@ export function formatDashboardPartBBlock(
       `  BACKUP_AUDIT=${e.backup_status || 'UNAUDITED'}${e.backup_audit_note ? ` (${e.backup_audit_note})` : ''} | ADMIN_SENDBACK=${e.admin_sendback_action || 'NONE'}${e.admin_sendback_note ? ` (${e.admin_sendback_note})` : ''}`,
     );
   }
-  if (state.warnings.length > 0) {
-    lines.push(`WARNINGS: ${state.warnings.join(' ; ')}`);
+  const notes = notesForPage(state.warnings);
+  if (notes.length > 0) {
+    lines.push(`WARNINGS: ${notes.join(' ; ')}`);
   }
   lines.push('=== END BAD TESTIMONY DASHBOARD -- PART B ===');
   return lines.join('\n');

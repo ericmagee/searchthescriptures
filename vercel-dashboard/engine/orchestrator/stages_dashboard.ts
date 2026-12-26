@@ -134,6 +134,7 @@ import { parseLayersRecord } from '../core/verdict_ledger.ts';
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
 import { runEarlyAssumeCheckForPhase2, stageMidDebateGrants } from './stages_rounds.ts';
 import { added, grantsBesideReadingsEnabled, joined } from '../core/side_by_side.ts';
+import { sideBySide, watchCalls } from './watched_calls.ts';
 import type {
   CallCostEntry,
   DebateCheckpoint,
@@ -3204,7 +3205,7 @@ export async function stagePhase2ReadingsStep1(
 /**
  * The grants of Round 2 or 3 with the first step of the dashboard readings of that round beside them: neither reads
  * what the other writes. A forfeit found by the grants ends the debate, and the reading is thrown away; its paid calls
- * keep their cost rows. A reading that throws keeps nothing and runs in the next step, as before.
+ * keep their cost rows. A reading that throws keeps only those and runs in the next step, as before.
  */
 export async function stageGrantsBesideReadings(
   cp: DebateCheckpoint,
@@ -3215,15 +3216,27 @@ export async function stageGrantsBesideReadings(
   if (!grantsBesideReadingsEnabled() || !cfg.enabled || !cfg.readingsEnabled) return stageMidDebateGrants(cp, transports, phase);
   const afterRound = phase === 'R2' ? 2 : 3;
   const base: DebateCheckpoint = { ...cp, stage_cursor: phase2NextStages(afterRound).step1 };
-  const [grants, reading] = await Promise.all([
+  const calls = watchCalls(transports);
+  const t0 = Date.now();
+  let readMs = 0;
+  const [grants, reading] = await sideBySide(
     stageMidDebateGrants(cp, transports, phase),
-    stagePhase2ReadingsStep1(base, transports, afterRound).catch(() => null),
-  ]);
-  if (!reading) return grants;
+    stagePhase2ReadingsStep1(base, calls.transports, afterRound)
+      .catch(() => null)
+      .finally(() => (readMs = Date.now() - t0)),
+    () => calls.paid,
+  );
+  if (!reading) return { ...grants, call_costs: [...grants.call_costs, ...calls.paid] };
   if (grants.mid_debate_forfeit) {
     return { ...grants, call_costs: [...grants.call_costs, ...added(cp.call_costs, reading.call_costs)] };
   }
-  return joined(base, grants, reading);
+  const both = joined(base, grants, reading);
+  const time = { started_at: new Date(t0).toISOString(), finished_at: new Date(t0 + readMs).toISOString(), elapsed_ms: readMs };
+  return {
+    ...both,
+    stage_times: { ...both.stage_times, [base.stage_cursor]: time },
+    completed_stages: [...(both.completed_stages || []), base.stage_cursor],
+  };
 }
 
 export async function stagePhase2ReadingsStep2(
