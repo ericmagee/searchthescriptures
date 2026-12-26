@@ -763,6 +763,8 @@ export function formatDebateMarkdown(
       totalLinks: defTot,
       notChallengedLinks: defNc,
       keystoneFailed: defKs === 'BROKEN',
+      keystoneStatus: defKs,
+      sideWon: defWon,
       noKeystoneNamed: dSum?.no_keystone_named,
       includeDefinition: true,
     });
@@ -771,6 +773,8 @@ export function formatDebateMarkdown(
       totalLinks: chalTot,
       notChallengedLinks: chalNc,
       keystoneFailed: chalKs === 'BROKEN',
+      keystoneStatus: chalKs,
+      sideWon: chalWon,
       noKeystoneNamed: cSum?.no_keystone_named,
       includeDefinition: true,
     });

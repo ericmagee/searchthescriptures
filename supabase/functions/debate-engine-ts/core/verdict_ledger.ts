@@ -64,11 +64,15 @@ export const STANDING_LEGACY_PROP_DEPENDENT = 'PROP-DEPENDENT' as const;
 export const KEYSTONE_STATUS_HELD = 'HELD' as const;
 export const KEYSTONE_STATUS_NOT_CHALLENGED = 'NOT CHALLENGED' as const;
 export const KEYSTONE_STATUS_CHALLENGED_NOT_BROKEN = 'challenged, not broken' as const;
+export const KEYSTONE_STATUS_NO_FOOTING = 'NO FOOTING' as const;
+export const KEYSTONE_STATUS_NARROWED_EXCESS = 'NARROWED (EXCESS)' as const;
 export const KEYSTONE_STATUS_BROKEN = 'BROKEN' as const;
 export type KeystoneDisplayStatus =
   | typeof KEYSTONE_STATUS_HELD
   | typeof KEYSTONE_STATUS_NOT_CHALLENGED
   | typeof KEYSTONE_STATUS_CHALLENGED_NOT_BROKEN
+  | typeof KEYSTONE_STATUS_NO_FOOTING
+  | typeof KEYSTONE_STATUS_NARROWED_EXCESS
   | typeof KEYSTONE_STATUS_BROKEN;
 
 export type ActiveStandingLabel =
@@ -142,6 +146,8 @@ export function resolveKeystoneStatusForResult(
   const up = raw.toUpperCase();
   if (!raw || up === 'NONE') return 'NONE';
   if (up === KEYSTONE_STATUS_BROKEN || up === 'WITHDRAWN') return KEYSTONE_STATUS_BROKEN;
+  if (up === KEYSTONE_STATUS_NO_FOOTING) return KEYSTONE_STATUS_NO_FOOTING;
+  if (up === KEYSTONE_STATUS_NARROWED_EXCESS) return KEYSTONE_STATUS_NARROWED_EXCESS;
   if (up === KEYSTONE_STATUS_NOT_CHALLENGED) return KEYSTONE_STATUS_NOT_CHALLENGED;
   if (up === KEYSTONE_STATUS_HELD || up === 'CHALLENGED, NOT BROKEN' || up === 'STANDS') {
     return sideWon ? KEYSTONE_STATUS_HELD : KEYSTONE_STATUS_CHALLENGED_NOT_BROKEN;
@@ -163,7 +169,13 @@ export function resolveStandingForResult(
     if (!sideWon) return STANDING_ONE_LINK_FAILED;
     const ksUp = String(ksStatus || '').trim().toUpperCase();
     if (!ksUp) return up;
-    if (ksUp === 'NONE') return STANDING_ONE_LINK_FAILED;
+    if (
+      ksUp === 'NONE' ||
+      ksUp === KEYSTONE_STATUS_NO_FOOTING ||
+      ksUp === KEYSTONE_STATUS_NARROWED_EXCESS
+    ) {
+      return STANDING_ONE_LINK_FAILED;
+    }
     if (ksUp === KEYSTONE_STATUS_NOT_CHALLENGED || up === STANDING_KEYSTONE_NOT_CHALLENGED) {
       return STANDING_KEYSTONE_NOT_CHALLENGED;
     }
@@ -179,6 +191,8 @@ export function formatStandingDisplay(
     totalLinks?: number | null;
     notChallengedLinks?: number | null;
     keystoneFailed?: boolean;
+    keystoneStatus?: KeystoneDisplayStatus | 'STANDS' | 'NONE' | string | null;
+    sideWon?: boolean;
     noKeystoneNamed?: boolean;
     includeDefinition?: boolean;
   },
@@ -201,7 +215,16 @@ export function formatStandingDisplay(
     notes.push('no keystone named');
   }
   const notePart = notes.length > 0 ? ` (${notes.join('; ')})` : '';
-  const defText = opts?.includeDefinition !== false ? STANDING_DEFINITIONS[label] || '' : '';
+  const ksUp = String(opts?.keystoneStatus || '').trim().toUpperCase();
+  // WALL-20042 B & D2: omit ONE LINK FAILED definition ("not the keystone, and the side did not win")
+  // whenever the side won (e.g., no keystone named) or the failed link is the keystone (NO FOOTING / NARROWED (EXCESS)).
+  const suppressOneLinkDef =
+    label === STANDING_ONE_LINK_FAILED &&
+    (opts?.sideWon === true ||
+      ksUp === KEYSTONE_STATUS_NO_FOOTING ||
+      ksUp === KEYSTONE_STATUS_NARROWED_EXCESS);
+  const defText =
+    opts?.includeDefinition !== false && !suppressOneLinkDef ? STANDING_DEFINITIONS[label] || '' : '';
   return `${label}${countPart}${notePart}${defText ? `: ${defText}` : ''}`;
 }
 export type SeatResultWord = 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED';
@@ -918,11 +941,11 @@ export interface ParsedLedgerDetail {
   def_unfooted: number;
   def_conceded: number;
   def_narrow_cap: number;
-  keystone: 'STANDS' | 'HELD' | 'NOT CHALLENGED' | 'challenged, not broken' | 'BROKEN' | 'NONE';
+  keystone: 'STANDS' | 'HELD' | 'NOT CHALLENGED' | 'challenged, not broken' | 'NO FOOTING' | 'NARROWED (EXCESS)' | 'BROKEN' | 'NONE';
   def_sustained_links?: number;
   def_total_links?: number;
   def_not_challenged_links?: number;
-  chal_keystone?: 'STANDS' | 'HELD' | 'NOT CHALLENGED' | 'challenged, not broken' | 'BROKEN' | 'NONE';
+  chal_keystone?: 'STANDS' | 'HELD' | 'NOT CHALLENGED' | 'challenged, not broken' | 'NO FOOTING' | 'NARROWED (EXCESS)' | 'BROKEN' | 'NONE';
   chal_standing: StandingLabel;
   chal_breaks: number;
   chal_unfooted: number;
@@ -4602,6 +4625,7 @@ export function deriveSeatOutcome(
     enteredConcededSet: Set<string>,
   ): {
     bd: SideBreakdown;
+    unfootedSet: Set<string>;
     concededSet: Set<string>;
     failedSet: Set<string>;
     failedLinks: string[];
@@ -4664,6 +4688,7 @@ export function deriveSeatOutcome(
     const total = breaks + unfooted + conceded + narrowCap;
     return {
       bd: { breaks, unfooted, conceded, narrow_cap: narrowCap, total },
+      unfootedSet,
       concededSet,
       failedSet,
       failedLinks,
@@ -4674,20 +4699,41 @@ export function deriveSeatOutcome(
   const defCalc = computeSide('DEFENDER', brokenDef, enteredConcededDef);
   const chalCalc = computeSide('CHALLENGER', brokenChal, enteredConcededChal);
 
-  // F1 (`WALL-15804` / `Q2`) + `WALL-19978` symmetric keystone handling:
-  // A keystone is recognized ONLY when explicitly named on the sheet (`is_keystone: true`,
-  // `CK` on Challenger, or `opts.keystone_ids`). Neither side fabricates a keystone when none
-  // is named, and a side with no named keystone never receives `KEYSTONE HELD`.
+  // F1 (`WALL-15804` / `Q2`), `WALL-19978`, & `WALL-20042 D1`:
+  // - Display keystone (`explicitDefKeystoneId`) is recognized ONLY when explicitly named on the sheet
+  //   (`is_keystone: true` or `opts.keystone_ids`), so a side with no named keystone never prints `KEYSTONE HELD`.
+  // - Result fallback (`resultDefKeystoneId`, `WALL-20042 D1`): preserves the prior last-Defender-link fallback
+  //   for chain-failure / result calculation when no Defender link is marked `is_keystone`.
   const defLinks = (ledger.links || []).filter(l => l.side === 'DEFENDER');
-  const keystoneId =
+  const explicitDefKeystoneId =
     defLinks.find(l => l.is_keystone === true)?.id?.trim().toUpperCase() ||
     [...keystoneIds].find(id => defLinks.some(l => l.id.trim().toUpperCase() === id)) ||
     '';
-  const hasDefKeystone = keystoneId !== '';
+  const hasDefKeystone = explicitDefKeystoneId !== '';
+  let resultDefKeystoneId = explicitDefKeystoneId;
+  if (!resultDefKeystoneId && defLinks.length > 0) {
+    let maxNum = -1;
+    for (const l of defLinks) {
+      const m = l.id.match(/(\d+)/);
+      const n = m ? Number(m[1]) : 0;
+      if (n >= maxNum) {
+        maxNum = n;
+        resultDefKeystoneId = l.id.trim().toUpperCase();
+      }
+    }
+  }
+  const keystoneId = explicitDefKeystoneId;
   const defKeystoneBroken =
     cfoDef ||
     keystoneConceded('DEFENDER') ||
-    (keystoneId !== '' && (brokenDef.has(keystoneId) || defCalc.concededSet.has(keystoneId)));
+    (resultDefKeystoneId !== '' && (brokenDef.has(resultDefKeystoneId) || defCalc.concededSet.has(resultDefKeystoneId)));
+  const defKsUnfooted = hasDefKeystone && !defKeystoneBroken && defCalc.unfootedSet.has(keystoneId);
+  const defKsExcessNarrowed =
+    hasDefKeystone &&
+    !defKeystoneBroken &&
+    !defKsUnfooted &&
+    defCalc.bd.narrow_cap > 0 &&
+    defCalc.narrowedLinks.includes(keystoneId);
   const keystone: 'STANDS' | 'BROKEN' = defKeystoneBroken ? 'BROKEN' : 'STANDS';
 
   const chalLinks = (ledger.links || []).filter(l => l.side === 'CHALLENGER');
@@ -4700,6 +4746,13 @@ export function deriveSeatOutcome(
     cfoChal ||
     keystoneConceded('CHALLENGER') ||
     (chalKeystoneId !== '' && (brokenChal.has(chalKeystoneId) || chalCalc.concededSet.has(chalKeystoneId)));
+  const chalKsUnfooted = hasChalKeystone && !chalKeystoneBroken && chalCalc.unfootedSet.has(chalKeystoneId);
+  const chalKsExcessNarrowed =
+    hasChalKeystone &&
+    !chalKeystoneBroken &&
+    !chalKsUnfooted &&
+    chalCalc.bd.narrow_cap > 0 &&
+    chalCalc.narrowedLinks.includes(chalKeystoneId);
   const chal_keystone: 'STANDS' | 'BROKEN' | undefined = hasChalKeystone || chalKeystoneBroken
     ? chalKeystoneBroken
       ? 'BROKEN'
@@ -4883,13 +4936,17 @@ export function deriveSeatOutcome(
 
   const resolveSheetKeystoneStatus = (
     ksFailed: boolean,
+    ksUnfooted: boolean,
+    ksExcessNarrowed: boolean,
     hasKeystone: boolean,
     ksPressed: boolean,
     sideWon: boolean,
   ): KeystoneDisplayStatus | 'NONE' => {
-    // Check failed/broken BEFORE not_challenged (`#7118` my3ta4a7 self-conceded unpressed CK -> BROKEN).
+    // Check failed/broken BEFORE unfooted/narrowed/not_challenged (`#7118`, `WALL-20042 B`).
     if (ksFailed) return KEYSTONE_STATUS_BROKEN;
     if (!hasKeystone) return 'NONE';
+    if (ksUnfooted) return KEYSTONE_STATUS_NO_FOOTING;
+    if (ksExcessNarrowed) return KEYSTONE_STATUS_NARROWED_EXCESS;
     if (!ksPressed) return KEYSTONE_STATUS_NOT_CHALLENGED;
     return sideWon ? KEYSTONE_STATUS_HELD : KEYSTONE_STATUS_CHALLENGED_NOT_BROKEN;
   };
@@ -4897,6 +4954,8 @@ export function deriveSeatOutcome(
   const deriveSideStanding = (
     cfo: boolean,
     ksBroken: boolean,
+    ksUnfooted: boolean,
+    ksExcessNarrowed: boolean,
     hasKeystone: boolean,
     ksPressed: boolean,
     bdTotal: number,
@@ -4904,8 +4963,8 @@ export function deriveSeatOutcome(
     unfinishedCount: number,
     sideWon: boolean,
   ): { standing: ActiveStandingLabel; noKeystoneNamed: boolean } => {
-    // WALL-19995 A (Operator 14:38 CST) + WALL-20000 (Operator 14:44 CST) settled 6-case ladder:
-    // Case 5: 2+ links failed (or forfeit) -> COLLAPSED (keystone line says BROKEN if keystone failed).
+    // WALL-19995 A (Operator 14:38 CST) + WALL-20000 (Operator 14:44 CST) + WALL-20042 B/D2 settled 6-case ladder:
+    // Case 5: 2+ links failed (or forfeit) -> COLLAPSED (keystone line says BROKEN / NO FOOTING / NARROWED (EXCESS) if keystone failed).
     if (cfo || bdTotal >= 2) {
       return { standing: STANDING_COLLAPSED, noKeystoneNamed: false };
     }
@@ -4914,8 +4973,15 @@ export function deriveSeatOutcome(
       return { standing: STANDING_KEYSTONE_BROKEN, noKeystoneNamed: false };
     }
     if (bdTotal === 1) {
+      // WALL-20042 B: if the ONE failed link IS the keystone (via UNFOOTED_L4 or 3rd excess narrowing),
+      // NEVER print KEYSTONE HELD or KEYSTONE NOT CHALLENGED; print ONE LINK FAILED (and formatStandingDisplay
+      // omits the "not the keystone, and the side did not win" definition text).
+      if (ksUnfooted || ksExcessNarrowed) {
+        return { standing: STANDING_ONE_LINK_FAILED, noKeystoneNamed: false };
+      }
       // Case 3 (wins) vs Case 6 (does not win, or no keystone named):
-      // - No keystone named -> ONE LINK FAILED (never KEYSTONE HELD, ZERO change to who wins).
+      // - No keystone named -> ONE LINK FAILED (never KEYSTONE HELD, ZERO change to who wins;
+      //   WALL-20042 D2: formatStandingDisplay omits "and the side did not win" when this side won).
       // - Side DOES NOT WIN (e.g., Challenger 1 non-keystone fail vs standing Defender) -> ONE LINK FAILED.
       // - Side WINS & a listed press reached keystone -> KEYSTONE HELD.
       // - Side WINS & NO listed press reached keystone -> KEYSTONE NOT CHALLENGED.
@@ -4943,6 +5009,8 @@ export function deriveSeatOutcome(
   const defRes = deriveSideStanding(
     cfoDef,
     defKeystoneBroken,
+    defKsUnfooted,
+    defKsExcessNarrowed,
     hasDefKeystone,
     def_links_summary.keystone_pressed === true,
     defCalc.bd.total,
@@ -4953,6 +5021,8 @@ export function deriveSeatOutcome(
   const chalRes = deriveSideStanding(
     cfoChal,
     chalKeystoneBroken,
+    chalKsUnfooted,
+    chalKsExcessNarrowed,
     hasChalKeystone,
     chal_links_summary.keystone_pressed === true,
     chalCalc.bd.total,
@@ -4968,12 +5038,16 @@ export function deriveSeatOutcome(
   const unfinished_sheet = defUnfinishedCount > 0 || chalUnfinishedCount > 0;
   const keystone_status: KeystoneDisplayStatus | 'NONE' = resolveSheetKeystoneStatus(
     defKeystoneBroken,
+    defKsUnfooted,
+    defKsExcessNarrowed,
     hasDefKeystone,
     def_links_summary.keystone_pressed === true,
     defWon,
   );
   const chal_keystone_status: KeystoneDisplayStatus | 'NONE' = resolveSheetKeystoneStatus(
     chalKeystoneBroken,
+    chalKsUnfooted,
+    chalKsExcessNarrowed,
     hasChalKeystone,
     chal_links_summary.keystone_pressed === true,
     chalWon,
@@ -5128,6 +5202,7 @@ export function formatSideStandingLine(
   standing: StandingLabel,
   bd: SideBreakdown,
   summary?: SideStandingLinkSummary,
+  sideWon?: boolean,
 ): string {
   const detailTail = `(total=${bd.total}: breaks=${bd.breaks}, unfooted=${bd.unfooted}, conceded=${bd.conceded}, narrow_cap=${bd.narrow_cap})`;
   const head = formatStandingDisplay(standing, {
@@ -5135,6 +5210,8 @@ export function formatSideStandingLine(
     totalLinks: summary?.total_links,
     notChallengedLinks: summary?.not_challenged_links,
     keystoneFailed: summary?.keystone_failed,
+    keystoneStatus: summary?.keystone_status,
+    sideWon,
     noKeystoneNamed: summary?.no_keystone_named,
     includeDefinition: true,
   });
@@ -5432,10 +5509,22 @@ export function renderLedgerMarkdown(
   );
   const defStandingLine = isNotCountedUnfinished
     ? 'DEFENSE STANDING: NOT COUNTED (unfinished sheet)'
-    : formatSideStandingLine('DEFENSE STANDING', derived.defense_standing, d, derived.def_links_summary);
+    : formatSideStandingLine(
+        'DEFENSE STANDING',
+        derived.defense_standing,
+        d,
+        derived.def_links_summary,
+        derived.result_word === 'DEFENDER WINS',
+      );
   const chalStandingLine = isNotCountedUnfinished
     ? 'CHALLENGE STANDING: NOT COUNTED (unfinished sheet)'
-    : formatSideStandingLine('CHALLENGE STANDING', derived.challenge_standing, c, derived.chal_links_summary);
+    : formatSideStandingLine(
+        'CHALLENGE STANDING',
+        derived.challenge_standing,
+        c,
+        derived.chal_links_summary,
+        derived.result_word === 'CHALLENGER WINS',
+      );
 
   return [
     ...notCountedBannerLines,
@@ -5527,11 +5616,30 @@ export function resultStatementLines(ledger: VerdictLedger): string[] {
 export function parseLedgerDetailLine(rawText: string | null | undefined): ParsedLedgerDetail | null {
   const txt = String(rawText || '');
   const m = txt.match(
-    /\[LEDGER DETAIL -- (v[\d.]+) \| DEF (SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+), KS=(STANDS|HELD|NOT CHALLENGED|challenged,\s*not broken|BROKEN|NONE)(?:, links=(\d+)\/(\d+)(?:, nc=(\d+))?)?\) \| CHAL (SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+)(?:, KS=(STANDS|HELD|NOT CHALLENGED|challenged,\s*not broken|BROKEN|NONE))?(?:, links=(\d+)\/(\d+)(?:, nc=(\d+))?)?\)\]/,
+    /\[LEDGER DETAIL -- (v[\d.]+) \| DEF (SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+), KS=(STANDS|HELD|NOT CHALLENGED|challenged,\s*not broken|NO FOOTING|NARROWED \(EXCESS\)|BROKEN|NONE)(?:, links=(\d+)\/(\d+)(?:, nc=(\d+))?)?\) \| CHAL (SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+)(?:, KS=(STANDS|HELD|NOT CHALLENGED|challenged,\s*not broken|NO FOOTING|NARROWED \(EXCESS\)|BROKEN|NONE))?(?:, links=(\d+)\/(\d+)(?:, nc=(\d+))?)?\)\]/,
   );
   if (!m) return null;
-  const normKs = (raw: string): 'STANDS' | 'HELD' | 'NOT CHALLENGED' | 'challenged, not broken' | 'BROKEN' | 'NONE' =>
-    /^challenged,\s*not broken$/i.test(raw) ? 'challenged, not broken' : (raw as 'STANDS' | 'HELD' | 'NOT CHALLENGED' | 'BROKEN' | 'NONE');
+  const normKs = (
+    raw: string,
+  ):
+    | 'STANDS'
+    | 'HELD'
+    | 'NOT CHALLENGED'
+    | 'challenged, not broken'
+    | 'NO FOOTING'
+    | 'NARROWED (EXCESS)'
+    | 'BROKEN'
+    | 'NONE' =>
+    /^challenged,\s*not broken$/i.test(raw)
+      ? 'challenged, not broken'
+      : (raw as
+          | 'STANDS'
+          | 'HELD'
+          | 'NOT CHALLENGED'
+          | 'NO FOOTING'
+          | 'NARROWED (EXCESS)'
+          | 'BROKEN'
+          | 'NONE');
   return {
     version: m[1],
     def_standing: m[2] as StandingLabel,

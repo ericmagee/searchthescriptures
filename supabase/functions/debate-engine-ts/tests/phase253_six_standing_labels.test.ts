@@ -65,6 +65,8 @@ function loadOdv1Vm() {
   return {
     odLedgerDetail: sandbox.odLedgerDetail as (raw: string) => Record<string, unknown> | null,
     odJudgeWord: sandbox.odJudgeWord as (j: Record<string, unknown>) => string,
+    odResolveKs: sandbox.odResolveKs as (ks: string | null, sideWon: boolean) => string,
+    odResolveStand: sandbox.odResolveStand as (st: string | null, sideWon: boolean, ks?: string | null) => string,
     odFormatStand: sandbox.odFormatStand as (
       stand: string,
       sust: number | null,
@@ -657,4 +659,167 @@ test('SSL-4: Regression locks for null/omitted ks, 1-link KEYSTONE BROKEN gate/a
   assert.deepEqual(d5b.def_links_summary?.not_pressed_links, []);
   assert.equal(d5b.def_links_summary?.not_challenged_links, 1);
   assert.equal(d5b.def_links_summary?.sustained_links, 2);
+});
+
+test('SSL-5: WALL-20042 mends (B: keystone UNFOOTED_L4 / 3rd narrowing -> ONE LINK FAILED + NO FOOTING / NARROWED (EXCESS); D1: last-Defender fallback; D2: winning Challenger no-keystone omits losing definition)', () => {
+  const { odFormatStand, odLedgerDetail, odResolveKs, odResolveStand, odJudgeWord } = loadOdv1Vm();
+
+  // B1: Defender keystone D5 is the ONLY failed link via UNFOOTED_L4 (pressed) -> ONE LINK FAILED + NO FOOTING, never KEYSTONE HELD, no false definition
+  const defKsUnfootedPressed: VerdictLedger = {
+    links: [
+      { id: 'D1', side: 'DEFENDER', status: 'STANDS' },
+      { id: 'D2', side: 'DEFENDER', status: 'STANDS' },
+      { id: 'D5', side: 'DEFENDER', status: 'UNFOOTED_L4', is_keystone: true },
+      { id: 'C1', side: 'CHALLENGER', status: 'STANDS', is_keystone: true },
+    ],
+    answer_checks: [],
+    collisions: [
+      { id: 'P1', def_link: 'D1', chal_link: null, verse: 'Matthew 1:18', grade: 'MEETS' },
+      { id: 'P2', def_link: 'D2', chal_link: null, verse: 'Matthew 1:19', grade: 'MEETS' },
+      { id: 'P3', def_link: 'D5', chal_link: null, verse: 'Matthew 1:20', grade: 'MEETS' },
+      { id: 'P4', def_link: null, chal_link: 'C1', verse: 'Romans 1:3', grade: 'MEETS' },
+    ],
+  };
+  const dB1 = deriveSeatOutcome(defKsUnfootedPressed);
+  assert.equal(dB1.result_word, 'DEFENDER WINS');
+  assert.equal(dB1.defense_standing, 'ONE LINK FAILED');
+  assert.equal(dB1.keystone_status, 'NO FOOTING');
+  const mdB1 = renderLedgerMarkdown('sol', defKsUnfootedPressed, dB1);
+  assert.ok(mdB1.includes('KEYSTONE: D5 -- NO FOOTING'));
+  assert.ok(mdB1.includes('DEFENSE STANDING: ONE LINK FAILED, 2/3 LINKS SUSTAINED -- 1 FAILED: D5'));
+  assert.ok(!mdB1.includes('KEYSTONE HELD'));
+  assert.ok(!mdB1.includes('not the keystone'));
+  assert.ok(!mdB1.includes('and the side did not win'));
+  const ldB1 = parseLedgerDetailLine(mdB1);
+  assert.equal(ldB1?.keystone, 'NO FOOTING');
+  assert.equal(ldB1?.def_standing, 'ONE LINK FAILED');
+  const odvLdB1 = odLedgerDetail(mdB1);
+  assert.equal(odvLdB1?.keystone, 'NO FOOTING');
+  assert.equal(odResolveKs('NO FOOTING', true), 'NO FOOTING');
+  assert.equal(odResolveStand('ONE LINK FAILED', true, 'NO FOOTING'), 'ONE LINK FAILED');
+  assert.equal(odResolveStand('KEYSTONE HELD', true, 'NO FOOTING'), 'ONE LINK FAILED');
+  assert.equal(odFormatStand('ONE LINK FAILED', 2, 3, 'NO FOOTING', true, true, 0), 'ONE LINK FAILED, 2/3 LINKS SUSTAINED');
+  assert.equal(odJudgeWord({ verdict_raw: mdB1 }), 'DEFENDER WINS');
+
+  // B2: Defender keystone D5 is the ONLY failed link via UNFOOTED_L4 (unpressed) -> ONE LINK FAILED + NO FOOTING, never KEYSTONE NOT CHALLENGED
+  const defKsUnfootedUnpressed: VerdictLedger = {
+    links: [
+      { id: 'D1', side: 'DEFENDER', status: 'STANDS' },
+      { id: 'D5', side: 'DEFENDER', status: 'UNFOOTED_L4', is_keystone: true },
+      { id: 'C1', side: 'CHALLENGER', status: 'STANDS', is_keystone: true },
+    ],
+    answer_checks: [],
+    collisions: [
+      { id: 'P1', def_link: 'D1', chal_link: null, verse: 'Matthew 1:18', grade: 'MEETS' },
+      { id: 'P2', def_link: null, chal_link: 'C1', verse: 'Romans 1:3', grade: 'MEETS' },
+    ],
+  };
+  const dB2 = deriveSeatOutcome(defKsUnfootedUnpressed);
+  assert.equal(dB2.result_word, 'DEFENDER WINS');
+  assert.equal(dB2.defense_standing, 'ONE LINK FAILED');
+  assert.equal(dB2.keystone_status, 'NO FOOTING');
+  const mdB2 = renderLedgerMarkdown('sol', defKsUnfootedUnpressed, dB2);
+  assert.ok(mdB2.includes('KEYSTONE: D5 -- NO FOOTING'));
+  assert.ok(!mdB2.includes('KEYSTONE NOT CHALLENGED'));
+  assert.ok(!mdB2.includes('not the keystone'));
+
+  // B3: Defender keystone D5 is the 3rd narrowing (D1, D2, D5 NARROWED_SPARED) -> ONE LINK FAILED + NARROWED (EXCESS), never KEYSTONE HELD/NOT CHALLENGED
+  const defKsThirdNarrowing: VerdictLedger = {
+    links: [
+      { id: 'D1', side: 'DEFENDER', status: 'NARROWED_SPARED' },
+      { id: 'D2', side: 'DEFENDER', status: 'NARROWED_SPARED' },
+      { id: 'D5', side: 'DEFENDER', status: 'NARROWED_SPARED', is_keystone: true },
+      { id: 'C1', side: 'CHALLENGER', status: 'STANDS', is_keystone: true },
+    ],
+    answer_checks: [],
+    collisions: [
+      { id: 'P1', def_link: 'D1', chal_link: null, verse: 'Matthew 1:18', grade: 'MEETS' },
+      { id: 'P2', def_link: 'D2', chal_link: null, verse: 'Matthew 1:19', grade: 'MEETS' },
+      { id: 'P3', def_link: 'D5', chal_link: null, verse: 'Matthew 1:20', grade: 'MEETS' },
+      { id: 'P4', def_link: null, chal_link: 'C1', verse: 'Romans 1:3', grade: 'MEETS' },
+    ],
+  };
+  const dB3 = deriveSeatOutcome(defKsThirdNarrowing);
+  assert.equal(dB3.result_word, 'DEFENDER WINS');
+  assert.equal(dB3.defense_standing, 'ONE LINK FAILED');
+  assert.equal(dB3.keystone_status, 'NARROWED (EXCESS)');
+  const mdB3 = renderLedgerMarkdown('sol', defKsThirdNarrowing, dB3);
+  assert.ok(mdB3.includes('KEYSTONE: D5 -- NARROWED (EXCESS)'));
+  assert.ok(!mdB3.includes('KEYSTONE HELD'));
+  assert.ok(!mdB3.includes('KEYSTONE NOT CHALLENGED'));
+  assert.ok(!mdB3.includes('not the keystone'));
+  assert.equal(parseLedgerDetailLine(mdB3)?.keystone, 'NARROWED (EXCESS)');
+  assert.equal(odLedgerDetail(mdB3)?.keystone, 'NARROWED (EXCESS)');
+  assert.equal(odFormatStand('ONE LINK FAILED', 2, 3, 'NARROWED (EXCESS)', true, true, 0), 'ONE LINK FAILED, 2/3 LINKS SUSTAINED');
+
+  // B4: Symmetric Challenger keystone CK UNFOOTED_L4 alone (losing Challenger) -> ONE LINK FAILED + NO FOOTING, no "not the keystone"
+  const chalKsUnfooted: VerdictLedger = {
+    links: [
+      { id: 'D1', side: 'DEFENDER', status: 'STANDS', is_keystone: true },
+      { id: 'C1', side: 'CHALLENGER', status: 'STANDS' },
+      { id: 'CK', side: 'CHALLENGER', status: 'UNFOOTED_L4', is_keystone: true },
+    ],
+    answer_checks: [],
+    collisions: [
+      { id: 'P1', def_link: 'D1', chal_link: null, verse: 'Matthew 1:20', grade: 'MEETS' },
+      { id: 'P2', def_link: null, chal_link: 'C1', verse: 'Romans 1:3', grade: 'MEETS' },
+    ],
+  };
+  const dB4 = deriveSeatOutcome(chalKsUnfooted);
+  assert.equal(dB4.result_word, 'DEFENDER WINS');
+  assert.equal(dB4.challenge_standing, 'ONE LINK FAILED');
+  assert.equal(dB4.chal_keystone_status, 'NO FOOTING');
+  const mdB4 = renderLedgerMarkdown('sol', chalKsUnfooted, dB4);
+  assert.ok(mdB4.includes('CHALLENGER KEYSTONE: CK -- NO FOOTING'));
+  assert.ok(!mdB4.includes('not the keystone'));
+  assert.equal(odFormatStand('ONE LINK FAILED', 1, 2, 'NO FOOTING', false, true, 0), 'ONE LINK FAILED, 1/2 LINKS SUSTAINED');
+
+  // D1: Old fallback taking the last Defender link as keystone for RESULT when no link is marked is_keystone
+  const defNoMarkLastBreaks: VerdictLedger = {
+    links: [
+      { id: 'D1', side: 'DEFENDER', status: 'STANDS' },
+      { id: 'D2', side: 'DEFENDER', status: 'STANDS' },
+      { id: 'D3', side: 'DEFENDER', status: 'CONCEDED' },
+      { id: 'C1', side: 'CHALLENGER', status: 'STANDS', is_keystone: true },
+    ],
+    answer_checks: [],
+    collisions: [
+      { id: 'P1', def_link: 'D1', chal_link: null, verse: 'Matthew 1:18', grade: 'MEETS' },
+      { id: 'P2', def_link: null, chal_link: 'C1', verse: 'Romans 1:3', grade: 'MEETS' },
+    ],
+  };
+  const dD1 = deriveSeatOutcome(defNoMarkLastBreaks);
+  assert.equal(dD1.keystone, 'BROKEN', 'Last Defender link D3 must break Defender keystone for result when no is_keystone mark exists');
+  assert.equal(dD1.def_chain_failed, true);
+  assert.equal(dD1.result_word, 'CHALLENGER WINS');
+  assert.equal(dD1.defense_standing, 'KEYSTONE BROKEN');
+
+  // D2: Winning Challenger with no keystone named prints ONE LINK FAILED WITHOUT "and the side did not win"
+  const chalWinsNoKs: VerdictLedger = {
+    links: [
+      { id: 'D1', side: 'DEFENDER', status: 'STANDS' },
+      { id: 'D2', side: 'DEFENDER', status: 'CONCEDED', is_keystone: true },
+      { id: 'C1', side: 'CHALLENGER', status: 'CONCEDED' },
+      { id: 'C2', side: 'CHALLENGER', status: 'STANDS' },
+    ],
+    answer_checks: [],
+    collisions: [
+      { id: 'P1', def_link: 'D1', chal_link: null, verse: 'Matthew 1:18', grade: 'MEETS' },
+      { id: 'P2', def_link: null, chal_link: 'C2', verse: 'Romans 1:3', grade: 'MEETS' },
+    ],
+  };
+  const dD2 = deriveSeatOutcome(chalWinsNoKs);
+  assert.equal(dD2.result_word, 'CHALLENGER WINS');
+  assert.equal(dD2.challenge_standing, 'ONE LINK FAILED');
+  assert.equal(dD2.chal_keystone_status, 'NONE');
+  assert.equal(dD2.chal_links_summary?.no_keystone_named, true);
+  const mdD2 = renderLedgerMarkdown('sol', chalWinsNoKs, dD2);
+  assert.ok(mdD2.includes('CHALLENGE STANDING: ONE LINK FAILED, 1/2 LINKS SUSTAINED (no keystone named) -- 1 FAILED: C1'));
+  assert.ok(!mdD2.includes('and the side did not win'), 'Winning Challenger with no keystone named must omit "and the side did not win"');
+  assert.equal(odFormatStand('ONE LINK FAILED', 1, 2, 'NONE', true, true, 0), 'ONE LINK FAILED, 1/2 LINKS SUSTAINED');
+  // Contrast: losing Challenger with non-keystone failure STILL prints the ONE LINK FAILED definition
+  assert.equal(
+    odFormatStand('ONE LINK FAILED', 1, 2, 'NOT CHALLENGED', false, true, 0),
+    'ONE LINK FAILED, 1/2 LINKS SUSTAINED: one link failed, not the keystone, and the side did not win.',
+  );
 });

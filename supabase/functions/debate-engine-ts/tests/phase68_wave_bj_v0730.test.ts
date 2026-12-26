@@ -1419,7 +1419,8 @@ await test('T10 (WALL-16001 F1/F2/N2/N3/N4): UNFOOTED_L4/narrowed keystone stand
   assert.equal(f1a.def_breakdown.unfooted, 1);
   assert.equal(f1a.def_breakdown.total, 1);
   assert.equal(f1a.keystone, 'STANDS', 'WALL-15804: UNFOOTED_L4 keystone does NOT break keystone');
-  assert.equal(f1a.defense_standing, 'KEYSTONE NOT CHALLENGED');
+  assert.equal(f1a.defense_standing, 'ONE LINK FAILED');
+  assert.equal(f1a.keystone_status, 'NO FOOTING');
   assert.equal(f1a.verdict_tag, 'HELD');
   assert.equal(f1a.result_word, 'DEFENDER WINS');
 
@@ -1454,7 +1455,8 @@ await test('T10 (WALL-16001 F1/F2/N2/N3/N4): UNFOOTED_L4/narrowed keystone stand
   const f1c = deriveSeatOutcome(q2ThreeNarrow);
   assert.equal(f1c.def_breakdown.narrow_cap, 1);
   assert.equal(f1c.keystone, 'STANDS');
-  assert.equal(f1c.defense_standing, 'KEYSTONE NOT CHALLENGED');
+  assert.equal(f1c.defense_standing, 'ONE LINK FAILED');
+  assert.equal(f1c.keystone_status, 'NARROWED (EXCESS)');
   assert.equal(f1c.result_word, 'DEFENDER WINS');
 
   const q2FourNarrow: VerdictLedger = {

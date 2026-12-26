@@ -23,6 +23,8 @@ Each row shows the panel result (unchanged across all 10 debates) and how each s
 | 9 | 2026-12-22 14:00 | `ODV1-mxz3q8a0-49x0h403` | DEFENDER PREVAILS (3-0, unchanged) | SELF-SUPPORTED | UNBROKEN, 4/6 LINKS SUSTAINED, 2 NOT CHALLENGED | UNPROVEN | UNBROKEN, 6/7 LINKS SUSTAINED, 1 NOT CHALLENGED |
 | 10 | 2026-12-22 10:07 | `ODV1-mxyva4gp-hwl2f9bv` | DEFENDER PREVAILS (3-0, unchanged) | SELF-SUPPORTED | UNBROKEN, 5/6 LINKS SUSTAINED, 1 NOT CHALLENGED | UNPROVEN | UNBROKEN, 6/7 LINKS SUSTAINED, 1 NOT CHALLENGED |
 
+**Note on rows 7 to 10 (WALL-20042 F):** Those four debates ran before undecided presses were counted in the standing label, so their move from `SELF-SUPPORTED` to `UNBROKEN` reflects already-existing undecided presses on the sheet, not a new loss of standing.
+
 ## Notable Edge Cases Verified on Real Stored Sheets
 
 1. **Debate 1 (2026-12-26 09:32, `ODV1-my4jcz16-u0o64j8r`):** Defender prints `UNBROKEN, 4/5 LINKS SUSTAINED, 1 NOT CHALLENGED` (`D2` was never pressed); losing Challenger with 1 failed link (`C2`) and unpressed `CK` prints `ONE LINK FAILED, 5/7 LINKS SUSTAINED, 1 NOT CHALLENGED` and never prints `HELD`.

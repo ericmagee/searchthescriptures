@@ -49,6 +49,8 @@ function odResolveKs(ks,sideWon){
  var raw=String(ks||'').trim(),up=raw.toUpperCase().replace(/\s+/g,' ');
  if(!raw||up==='NONE')return 'NONE';
  if(up==='BROKEN'||up==='WITHDRAWN')return 'BROKEN';
+ if(up==='NO FOOTING')return 'NO FOOTING';
+ if(up==='NARROWED (EXCESS)')return 'NARROWED (EXCESS)';
  if(up==='NOT CHALLENGED')return 'NOT CHALLENGED';
  if(up==='HELD'||up==='CHALLENGED, NOT BROKEN'||up==='STANDS')return sideWon?'HELD':'challenged, not broken';
  return sideWon?'HELD':'challenged, not broken';
@@ -59,7 +61,7 @@ function odResolveStand(st,sideWon,ks){
   if(!sideWon)return 'ONE LINK FAILED';
   var ksUp=String(ks||'').trim().toUpperCase();
   if(!ksUp)return up;
-  if(ksUp==='NONE')return 'ONE LINK FAILED';
+  if(ksUp==='NONE'||ksUp==='NO FOOTING'||ksUp==='NARROWED (EXCESS)')return 'ONE LINK FAILED';
   if(ksUp==='NOT CHALLENGED'||up==='KEYSTONE NOT CHALLENGED')return 'KEYSTONE NOT CHALLENGED';
   return 'KEYSTONE HELD';
  }
@@ -72,12 +74,14 @@ function odFormatStand(st,sust,tot,ks,sideWon,withDef,notChal){
  var hasCnt=(typeof sust==='number'&&typeof tot==='number'&&isFinite(sust)&&isFinite(tot));
  var ncVal=(typeof notChal==='number'&&isFinite(notChal)&&notChal>0)?Math.floor(notChal):0;
  var cntPart=hasCnt?(', '+sust+'/'+tot+' LINKS SUSTAINED'+(ncVal>0?(', '+ncVal+' NOT CHALLENGED'):'')):'';
- var def=(withDef&&OD_STAND_DEF[label])?(': '+OD_STAND_DEF[label]):'';
+ var ksUp=String(ksDisp||'').trim().toUpperCase();
+ var omitDef=(label==='ONE LINK FAILED'&&(sideWon||ksUp==='NO FOOTING'||ksUp==='NARROWED (EXCESS)'));
+ var def=(withDef&&!omitDef&&OD_STAND_DEF[label])?(': '+OD_STAND_DEF[label]):'';
  return label+cntPart+def;
 }
 function odLedgerDetail(raw){
  var txt=String(raw||'');if(!txt)return null;
- var m=txt.match(/\[LEDGER DETAIL -- (v[\d.]+) \| DEF (SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+), KS=(STANDS|HELD|NOT CHALLENGED|challenged,\s*not broken|BROKEN|NONE)(?:, links=(\d+)\/(\d+)(?:, nc=(\d+))?)?\) \| CHAL (SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+)(?:, KS=(STANDS|HELD|NOT CHALLENGED|challenged,\s*not broken|BROKEN|NONE))?(?:, links=(\d+)\/(\d+)(?:, nc=(\d+))?)?\)\]/);
+ var m=txt.match(/\[LEDGER DETAIL -- (v[\d.]+) \| DEF (SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+), KS=(STANDS|HELD|NOT CHALLENGED|challenged,\s*not broken|NO FOOTING|NARROWED \(EXCESS\)|BROKEN|NONE)(?:, links=(\d+)\/(\d+)(?:, nc=(\d+))?)?\) \| CHAL (SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+)(?:, KS=(STANDS|HELD|NOT CHALLENGED|challenged,\s*not broken|NO FOOTING|NARROWED \(EXCESS\)|BROKEN|NONE))?(?:, links=(\d+)\/(\d+)(?:, nc=(\d+))?)?\)\]/);
  if(!m)return null;
  var nk=function(v){return /^challenged,\s*not broken$/i.test(String(v||''))?'challenged, not broken':v;};
  return {version:m[1],def_standing:m[2],def_breaks:Number(m[3]),def_unfooted:Number(m[4]),def_conceded:Number(m[5]),def_narrow_cap:Number(m[6]),keystone:nk(m[7]),def_sustained_links:m[8]!==undefined?Number(m[8]):null,def_total_links:m[9]!==undefined?Number(m[9]):null,def_not_challenged_links:m[10]!==undefined?Number(m[10]):null,chal_standing:m[11],chal_breaks:Number(m[12]),chal_unfooted:Number(m[13]),chal_conceded:Number(m[14]),chal_narrow_cap:Number(m[15]),chal_keystone:m[16]!==undefined?nk(m[16]):null,chal_sustained_links:m[17]!==undefined?Number(m[17]):null,chal_total_links:m[18]!==undefined?Number(m[18]):null,chal_not_challenged_links:m[19]!==undefined?Number(m[19]):null};
