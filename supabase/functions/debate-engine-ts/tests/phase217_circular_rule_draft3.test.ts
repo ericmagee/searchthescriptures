@@ -455,6 +455,12 @@ test("CD-21 a step that concludes the side's answer from the link that states it
       for (const quote of [`With ${x}4, I infer that ${yes}.`, yes]) {
         assert.deepEqual(namedLinkGround(`[${r}] With ${x}4: ${yes}`, side, `## LINK ${x}3\n[L4] With ${x}4, I infer that ${yes}.`, declared, quote), { valid: true }, `${side}: ${quote}`);
       }
+      // The other link named above the step, or a step that states only a part of its line (AG, Wall 19547 B).
+      const longer = new Map([[`${x}4`, `${x}4: ${yes} by the word of the rows`]]);
+      for (const [above, lines, line] of [[`From ${x}4 we know:`, declared, yes], [`Using ${x}4:`, longer, `${yes} by the word of the rows`]] as const) {
+        const block = `## LINK ${x}3\n${above}\n[L4] ${yes}.`;
+        assert.deepEqual(namedLinkGround(`[${r}] ${x}4: ${line}`, side, block, lines, `[L4] ${yes}.`), { valid: true }, `${side}: ${above}`);
+      }
       // The declared line itself, with its name or without it, is still no reason for itself.
       const chain = `## DECLARED CHAIN\n1. ${x}3: The rows name him.\n2. ${x}4: ${yes}`;
       for (const quote of [`2. ${x}4: ${yes}`, `${x}4: ${yes}`, yes]) {
