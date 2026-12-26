@@ -20,6 +20,7 @@ import {
   lineQuestion,
   OVERRIDE_LINES_RULE,
   placesLeftOut,
+  wholeLine,
   shortLine,
   withStatement,
 } from '../core/override_approval.ts';
@@ -44,7 +45,8 @@ import { extractAllCanonicalKjvRefs } from '../core/panel_pipeline.ts';
 import { hasFourValidLayers } from '../core/verdict_ledger.ts';
 import type { EnteredConcededLinkRef, JudgeConcedeAnswer, OverrideGroundCheckRecord, OverrideLineItem } from '../core/verdict_ledger.ts';
 import type { OverrideCheckParams } from './override_check.ts';
-import { overrideRuleNow } from '../core/concede_repairs.ts';
+import { concedeRepairsEnabled, overrideRuleNow, sameGround } from '../core/concede_repairs.ts';
+import type { ApprovedGround } from '../core/concede_repairs.ts';
 import { resolveEnforcerFailoverChain } from './stages_panel.ts';
 import { toCallCostEntry, toFailedCallCostEntry } from './transports.ts';
 import type { VerseRow } from './types.ts';
@@ -148,6 +150,23 @@ function takenOff(e: EntryOf, answers: JudgeConcedeAnswer[], entries: Map<string
   }, 0);
 }
 
+/** Every line that one of these answers lifted with both approvals, the first ground on each line (Wall 19359 B 2). */
+export function approvedGroundsIn(answers: JudgeConcedeAnswer[], dash: OverrideCheckParams['dash']): ApprovedGround[] {
+  const out = new Map<string, ApprovedGround>();
+  for (const ec of dash?.phase2_entered_conceded || []) {
+    const e = entryOf(ec, dash);
+    const all = [...e.keystone, ...e.counted];
+    for (const line of all) {
+      const key = `${idOf(ec.id)}|${line.kind}|${line.num}`;
+      for (const ca of answers) {
+        const item = ca.answer === 'OVERRIDE' && idOf(ca.id) === idOf(ec.id) ? itemOf(ca.counts || [], line, all) : undefined;
+        if (item?.outcome === 'APPROVED' && !out.has(key)) out.set(key, { link_id: idOf(ec.id), num: line.num, kind: line.kind, line: wholeLine(line).replace(/\n/g, ' '), item });
+      }
+    }
+  }
+  return [...out.values()];
+}
+
 export async function approveOverrides(p: OverrideCheckParams): Promise<{ answers: JudgeConcedeAnswer[]; defects: ConcedeAnswerDefect[] }> {
   const given = p.answers || [];
   const entries = new Map((p.dash?.phase2_entered_conceded || []).map(ec => [idOf(ec.id), entryOf(ec, p.dash)]));
@@ -198,6 +217,13 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
     else if (!unread) {
       const keystone = keystoneOf(p, t.e.ec.side);
       const layersOk = hasFourValidLayers(t.item.layers, { requireLinks: true }) && String(t.item.layers?.l4 || '').trim().length <= maxL4;
+      const given = concedeRepairsEnabled() && layersOk
+        ? p.approved?.find(a => a.link_id === idOf(t.ca.id) && a.kind === t.line.kind && a.num === t.line.num && sameGround(a.item, t.item) && placesLeftOut(a.item as OverrideLineItem, t.line) === placesLeftOut(t.item, t.line))
+        : undefined;
+      if (given) {
+        settled.set(t.item, { ...t.item, outcome: 'APPROVED', checks: (given.item as OverrideLineItem).checks });
+        continue;
+      }
       const d = itemDefects(t.item, t.line, { rounds, keystone, kjvTextByRef, layersOk, maxL4 });
       if (d.length > 0) lacks.set(t.item, d);
     }

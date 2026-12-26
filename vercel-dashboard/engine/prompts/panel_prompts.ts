@@ -34,8 +34,9 @@ import {
   L4_MAX_CHARS_RULE,
 } from '../core/cure.ts';
 import { OVERRIDE_COUNTS_FORM, OVERRIDE_LINES_RULE } from '../core/override_approval.ts';
-import { overrideRuleNow } from '../core/concede_repairs.ts';
-import { OVERRIDE_V2_DRAFT2_RULE, OVERRIDE_V2_REPLY_FORM_FIELDS } from '../core/override_ground_checker.ts';
+import { GRADE_FOLLOWS_ANSWER, overrideRuleNow } from '../core/concede_repairs.ts';
+import type { ApprovedGround } from '../core/concede_repairs.ts';
+import { closingSentences, OVERRIDE_V2_DRAFT2_RULE, OVERRIDE_V2_REPLY_FORM_FIELDS } from '../core/override_ground_checker.ts';
 import { overrideKeystoneFactEnabled, overrideTwoApproversEnabled } from '../core/panel_pipeline.ts';
 import { faultWordsDraft3, gradeWordsDraft3, reconWordsDraft3 } from '../core/circular_draft3.ts';
 import { answersWordsWithGround, circularGroundQuoted, circularGroundStatementRule, gradeWordsWithGround, statementWordsWithGround } from '../core/circular_ground.ts';
@@ -1837,6 +1838,52 @@ export function formatPhase2ConcedeDefectLine(
             ? B3_KEYSTONE_OVERRIDE_PART
             : `${B3_COUNT_PART} ${B3_ACK_PART}`;
   return `LINK ${d.link_id}: ${clause}`;
+}
+
+/**
+ * A judge who holds a concede is shown, once, each ground that both approvers found shown against it (Wall 19359 B 2,
+ * 19363 A 2, 19376 B 1). It names no judge. The rule, the form and the sentences on the vote are the live ones; the
+ * first line, the line on the same ground and the line on the acknowledgment are the builder's.
+ */
+export function buildApprovedGroundPrompt(grounds: ApprovedGround[], n5Active = false): string {
+  const links = [...new Set(grounds.map(g => g.link_id))];
+  const said = (v: unknown): string => String(v ?? '').trim();
+  const quoted = (v: unknown): string => `"${said(v).replace(/^["\u201C]+|["\u201D]+$/g, '')}"`;
+  const blocks = grounds.flatMap(g => [
+    `LINK ${g.link_id}, line ${g.num}: ${g.line}`,
+    ...(g.item.fact ? [`FACT: ${[g.item.fact].flat().map(quoted).join(' and ')}`] : []),
+    `GROUND: ${said(g.item.ground)}`,
+    'SHOWN:',
+    ...(g.item.shown || []).map((s, i) => `${i + 1}. row: ${s.row}\n   words: ${quoted(s.words)}\n   link: ${s.link}`),
+    'ITS LAYERS:',
+    ...(['l1', 'l2', 'l3'] as const).map(k => `[${k.toUpperCase()}] ${said(g.item.layers?.[k]) || 'NONE'} LINK: ${said((g.item.layers?.links as Record<string, unknown> | undefined)?.[k]) || 'NONE'}`),
+    `[L4] ${said(g.item.layers?.l4) || 'NONE'}`,
+    '',
+  ]);
+  return [
+    JUDGES_NOTICE, '', buildJudgesInspectionBlock(n5Active), '', JUDGE_ENFORCER_OPERATOR_MANTRA, '', JUDGE_FOUR_LAYER_CORE, '',
+    `AN APPROVED GROUND. On your sheet the concede of LINK ${links.join(' and LINK ')} stands. The ground below was given in this debate against that concede, and the Dashboard admin and the Enforcer both approved it. It is set out whole, with its layers.`,
+    '',
+    ...blocks,
+    `Give your answer to the concede once more, AGREE or OVERRIDE, by this rule: ${overrideRuleNow(OVERRIDE_LINES_RULE)}`,
+    GRADE_FOLLOWS_ANSWER,
+    'An OVERRIDE on this same ground gives its item again, with `line`, `fact`, `ground` and `shown` copied, and with your own statement and layers; it needs no new approval. A new ground needs both approvals, and no answer to this message is sent back. Your answer here may differ from THE ACKNOWLEDGMENT, and it does not change it.',
+    closingSentences('judge'),
+    ...(decisionStatementsEnabled() ? [`${RESULT_STATEMENT_AGAIN} ${RESULT_STATEMENT_RULE}`] : []),
+    `Return one strict JSON object that holds only these items, each in the form required before, with its \`layers\`: \`{"concede_answers":[{"id":"${links[0]}","answer":"AGREE|OVERRIDE",${overrideFields()}"lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}${decisionStatementsEnabled() ? ',"statement":"..."' : ''}}],"links":[...]${resultStatementTail()}}\`. With AGREE, \`links\` is empty. Your other grades stay as given. Do not repeat them or change them.`,
+  ].join('\n');
+}
+
+/** A grade was refused after the statement of the result was given: the statement is asked for once more, alone (Wall 19376 B 4). */
+export function buildResultStatementAgainPrompt(gradesThatStand: string[], n5Active = false): string {
+  return [
+    JUDGES_NOTICE, '', buildJudgesInspectionBlock(n5Active), '',
+    `Your statement of the result was given with a grade that was not entered. These grades stand on your sheet: ${gradesThatStand.join('; ')}.`,
+    RESULT_STATEMENT_RULE,
+    'Return ONLY `result_statement`. Your grades stay as given; do not change any grade.',
+    'RETURN STRICT JSON AND NOTHING ELSE (no markdown fences, no commentary before or after):',
+    `{${RESULT_STATEMENT_FORM}}`,
+  ].join('\n');
 }
 
 export function buildPhase2StatementRuleText(): string {

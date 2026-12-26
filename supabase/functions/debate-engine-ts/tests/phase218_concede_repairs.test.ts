@@ -1,18 +1,154 @@
-/** NO in the acknowledgment with AGREE goes back once (Wall 19363 A 3, 19364). */
+/** The answer to a concede: an approved ground is shown once to each judge who holds it, and an answer that parts from its own sheet goes back once (Wall 19376 B, 19363 A). */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AGREE_AFTER_A_REFUSAL } from '../core/concede_repairs.ts';
+import { AGREE_AFTER_A_REFUSAL, agreeBesideAnotherGrade, sameGround } from '../core/concede_repairs.ts';
 import { validateConcedeAnswersVsAcknowledgment } from '../core/bad_testimony_dashboard.ts';
+import { approvedGroundsOf, approvedGroundWaits, checkOverrides } from '../orchestrator/override_check.ts';
+import { createInitialCheckpoint } from '../orchestrator/runner.ts';
+import { runWaveBjReconPhaseForOutcomes, stagePanelOverrideCheck } from '../orchestrator/stages_panel.ts';
 import { buildPhase2B3RuleText, formatPhase2ConcedeDefectLine } from '../prompts/panel_prompts.ts';
 
 for (const n of ['OVERRIDE_KEYSTONE_FACT_ENABLED', 'OVERRIDE_TWO_APPROVERS_ENABLED', 'JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED', 'LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED', 'READERS_ENFORCERS_LAYERS_RULE_ENABLED', 'JUDGES_LAYERS_RULE_ENABLED', 'DECISION_STATEMENTS_ENABLED', 'CIRCULAR_STEP_DRAFT5_ENABLED', 'RECON_ANSWERS_SHOWN_ENABLED']) process.env[n] = 'true';
 const on = (yes = true): void => { if (yes) process.env.CONCEDE_REPAIRS_ENABLED = 'true'; else delete process.env.CONCEDE_REPAIRS_ENABLED; };
+
 const ACTS = 'Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;';
 const ROMANS = 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;';
+const LINE = 'The oath is kept in Joseph, of his own body.';
 const LAYERS = { l1: `Acts 2:30 "${ACTS}"`, l2: 'osphys (G3751), the loin', l3: `Romans 1:3 "${ROMANS}"`, links: { l1: 'The oath is of the fruit of his loins.', l2: 'The word is of the body.', l3: 'The seed is according to the flesh.' }, l4: 'The step is drawn from the rows.' };
+const OWN = { ...LAYERS, l4: 'By my own reading the rows carry the step.' };
+const SAID = 'Acts 2:30 and Romans 1:3 lead to the step, so the line is no fault.';
+const GROUND = "The step is that side's answer, or an act by which that answer is true, and the rows are laid to reach it.";
+const SHOWN = [{ row: 'Acts 2:30', words: 'of the fruit of his loins, according to the flesh', link: 'The rows are laid to reach it.' }];
+const POSTURE = 'R1. I will use only the authorized sources.\nI ACCEPT THIS READER POSTURE';
+const vote = (a: string) => JSON.stringify({ fault: 'It takes the answer as given.', affirms: 'x y', answer: a, needs: 'NOTHING', part: 'NONE', other: 'NOT ASKED', names: 'NOT ASKED', layers: LAYERS, statement: 'The rows lead there.' });
+const RESULT = 'The DEFENDER holds D1 by Acts 2:30; the CHALLENGER holds C1 by Romans 1:3.';
 
 for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
   const id = side === 'DEFENDER' ? 'D1' : 'C1';
+  const R = side === 'DEFENDER' ? 'CR2' : 'DR2';
+  const item = (over: object = {}) => ({ num: 1, line: `[${R}] ${LINE}`, ground: GROUND, shown: SHOWN, layers: LAYERS, ...over });
+  const approvedItem = { ...item(), outcome: 'APPROVED', checks: [{ checker_seat: 'btd_admin', checker_model: 'x', checker_name: 'Dashboard admin', answer: 'SHOWN' }, { checker_seat: 'sol62', checker_model: 'y', checker_name: 'Enforcer', answer: 'SHOWN' }] };
+  const make = (more: { central?: boolean; first?: object } = {}) => {
+    const cp: any = createInitialCheckpoint({ topic: 'Did Christ have a biological father?', defender_profile: 'plain', challenger_profile: 'plain', panel_size: 3 } as any, `p218-${side}`);
+    cp.rounds = { CR1: 'D1: Seed of David.\nYes, he had a father.', DR1: 'C1: Holy Ghost.\nNo, he had none.', [R]: `LINK ONE\n[L1] Acts 2:30 "${ACTS}"\n[L3] Romans 1:3 "${ROMANS}"\n[L4] ${LINE}` };
+    cp.seats = { judges: [], alternates: [], enforcer: { seat: 'sol62', fam: 'openai', api_model: 'gpt-6.2-sol', active: true } };
+    cp.canonical_checklist = { defender_links: [{ id: 'D1', text: 'Seed of David.' }], challenger_links: [{ id: 'C1', text: 'Holy Ghost.' }], pressed_verses: [], collisions: [] };
+    const entry = { num: 1, side, round: R, entered_after_round: 2, line_pos_in_round: 0, link_id: id, quote: LINE, class: 'CLASS 1', card: { l1_verse: 'Acts 2:30', l2_lexicon: {}, l3_support: 'NONE', l4_footing: {}, establishment: 'It takes the answer as given.' }, status: 'OPEN', count: 3, laid_in_rounds: [R], laid_quotes: [LINE] };
+    const over = { id, answer: 'OVERRIDE', counts: [approvedItem], lines: ['x'], layers: LAYERS, override_ground_status: 'GROUND SHOWN' };
+    cp.bad_testimony_dashboard = { enabled: true, config: { enabled: true, partAEnabled: true, phase2Enabled: true, concedeByCountEnabled: true }, keystone_grants_entries: [], phase2_ledger: [entry], phase2_entered_conceded: [{ id, side, source: 'COUNT', line_nums: [1] }], ...(more.central === false ? {} : { phase2_central_concede_answers: [over] }) };
+    cp.central_enforcer_ref = { items: [] };
+    const links = [['D1', 'DEFENDER'], ['C1', 'CHALLENGER']].map(([i, s]) => ({ id: i, side: s, status: i === id ? 'CONCEDED' : 'STANDS', is_keystone: true, layers: { ...LAYERS, statement: SAID } }));
+    const agree = { id, answer: 'AGREE', lines: ['x'], layers: { ...LAYERS, statement: SAID } };
+    cp.panel_judgments = [{ seat: 'sol', role: 'panel', fam: 'openai', api_model: 'gpt-6.1-sol', removed: false, conversation_messages: [], verdict_ledger: { links, answer_checks: [], collisions: [], concede_answers: [more.first || agree], result_statement: 'an old one for both' } }];
+    cp.stage_cursor = 'SENDBACK_REREAD_GATE';
+    return { cp, over };
+  };
+  const go = async (cp: any, reply: unknown, say: (r: any) => string = () => vote('SHOWN')) => {
+    const asked: any[] = [];
+    const next: any = await stagePanelOverrideCheck({ ...cp, stage_cursor: 'PANEL_OVERRIDE_CHECK', override_check_resume: cp.stage_cursor }, {
+      llm: { async call(r: any) {
+        asked.push(r);
+        if (r.stage === 'PANEL_APPROVED_GROUND') { if (reply instanceof Error) throw reply; return { text: typeof reply === 'string' ? reply : JSON.stringify(reply), finish_reason: 'stop' }; }
+        return { text: /POSTURE/.test(r.stage) ? POSTURE : say(r), finish_reason: 'stop' };
+      } },
+      db: { readVersesByRefs: async () => [{ book: 'Acts', chapter: 2, verse: 30, text: ACTS }, { book: 'Romans', chapter: 1, verse: 3, text: ROMANS }], readOriginalWords: async () => [], readLexiconWords: async () => [] },
+    } as any);
+    return { asked, next, j: next.panel_judgments[0], ca: next.panel_judgments[0].verdict_ledger.concede_answers[0], link: next.panel_judgments[0].verdict_ledger.links.find((l: any) => l.id === id) };
+  };
+  const lift = (over: object = {}, grade: object | null = {}) => ({
+    concede_answers: [{ id, answer: 'OVERRIDE', counts: [item({ layers: OWN, ...over })], lines: ['x'], layers: OWN, statement: SAID }],
+    links: grade ? [{ id, side, status: 'STANDS', layers: OWN, statement: SAID, ...grade }] : [], result_statement: RESULT,
+  });
+
+  test(`CR-1 ${side}: an enforcer's approved ground goes once to the judge who holds the concede, and names no judge`, async () => {
+    on();
+    const { cp } = make();
+    assert.equal(approvedGroundWaits(cp), true);
+    const { asked, next, ca, link, j } = await go(cp, lift());
+    assert.deepEqual(asked.map(r => r.stage), ['PANEL_APPROVED_GROUND'], 'the same ground is not put to the approvers again');
+    const page = asked[0].messages.at(-1).content;
+    for (const s of [GROUND, LINE, SHOWN[0].words, LAYERS.l4, AGREE_AFTER_A_REFUSAL, 'Your vote stays your own.', 'On AGREE the link is graded CONCEDED.']) assert.ok(page.includes(s), s);
+    assert.doesNotMatch(page, /Sol 6|sol62|Terra|judge:/);
+    assert.deepEqual([ca.answer, ca.override_ground_status, ca.counts[0].outcome, ca.counts[0].layers.l4, link.status], ['OVERRIDE', 'GROUND SHOWN', 'APPROVED', OWN.l4, 'STANDS']);
+    assert.equal(j.verdict_ledger.result_statement, RESULT);
+    assert.equal(j.derived_outcome[side === 'DEFENDER' ? 'conceded_links' : 'challenger_conceded_links'], 0);
+    assert.equal(next.stage_cursor, 'SENDBACK_REREAD_GATE');
+    assert.equal(approvedGroundWaits(next), false, 'once');
+  });
+
+  test(`CR-2 ${side}: AGREE stays the judge's to give, and it is not asked again`, async () => {
+    on();
+    const { asked, next, ca, link } = await go(make().cp, { concede_answers: [{ id, answer: 'AGREE', lines: ['x'], layers: OWN, statement: SAID }], links: [] });
+    assert.deepEqual([asked.length, ca.answer, ca.layers.l4, link.status, approvedGroundWaits(next)], [1, 'AGREE', OWN.l4, 'CONCEDED', false]);
+  });
+
+  test(`CR-3 ${side}: a new ground needs both approvals`, async () => {
+    on();
+    const other = { shown: [{ row: 'Romans 1:3', words: 'made of the seed of David according to the flesh', link: 'It leads to the step.' }] };
+    const yes = await go(make().cp, lift(other));
+    assert.equal(yes.asked.filter(r => /_ASK/.test(r.stage)).length, 2);
+    assert.deepEqual([yes.ca.override_ground_status, yes.link.status], ['GROUND SHOWN', 'STANDS']);
+    const no = await go(make().cp, lift(other), () => vote('NOT SHOWN'));
+    assert.deepEqual([no.ca.answer, no.ca.override_ground_status, no.link.status], ['OVERRIDE', 'GROUND NOT SHOWN', 'CONCEDED'], 'refused: the concede stands and so does the grade');
+    assert.equal(approvedGroundWaits(no.next), false);
+  });
+
+  test(`CR-4 ${side}: a reply that fails or is not whole leaves the first answer`, async () => {
+    on();
+    for (const reply of [new Error('lost'), 'no json', {}, { concede_answers: [{ id, answer: 'OVERRIDE', counts: [item()], layers: { l1: 'x' } }] }, lift({}, null), lift({}, { layers: { l1: 'x' } }), lift({}, { status: 'null' }), lift({}, { status: '-' })]) {
+      const { ca, link, next } = await go(make().cp, reply);
+      assert.deepEqual([ca.answer, link.status, approvedGroundWaits(next)], ['AGREE', 'CONCEDED', false], JSON.stringify(reply)?.slice(0, 160));
+    }
+  });
+
+  test(`CR-5 ${side}: who is not asked: one whose own OVERRIDE stands, no approval, one with a send-back owed, before the Central Enforcer, the switch off`, () => {
+    on();
+    assert.equal(approvedGroundWaits(make({ first: make().over }).cp), false);
+    assert.equal(approvedGroundWaits(make({ central: false }).cp), false);
+    const early = make().cp; early.central_enforcer_ref = null;
+    assert.equal(approvedGroundWaits(early), false);
+    const owed = make().cp; owed.panel_judgments[0].step2_pending_defects = [{ item_id: id, code: 'MISSING_ITEM', reason: 'x' }];
+    assert.equal(approvedGroundWaits(owed), false);
+    const refused = make({ first: { ...make().over, counts: [{ ...approvedItem, outcome: 'REFUSED' }], override_ground_status: 'GROUND NOT SHOWN' } }).cp;
+    assert.equal(approvedGroundWaits(refused), true, 'one that was refused on the line is shown the approved ground');
+    const last = make().cp; last.stage_cursor = 'SCORE_PANEL';
+    assert.equal(approvedGroundWaits(last), true, "a ground of Final Oversight's is shown before the count");
+    on(false);
+    assert.equal(approvedGroundWaits(make().cp), false);
+    on();
+  });
+
+  test(`CR-6 ${side}: a ground of another judge is shown as well, the first on a line`, () => {
+    on();
+    const { cp, over } = make({ central: false });
+    cp.panel_judgments.push({ ...cp.panel_judgments[0], seat: 'terra', verdict_ledger: { ...cp.panel_judgments[0].verdict_ledger, concede_answers: [over] } });
+    assert.equal(approvedGroundsOf(cp).length, 1);
+    assert.equal(approvedGroundWaits(cp), true);
+  });
+
+  test(`CR-7 ${side}: with the switch off an approved ground is no approval for another answer`, async () => {
+    const { cp } = make();
+    for (const yes of [true, false]) {
+      on(yes);
+      const asked: any[] = [];
+      await checkOverrides({ cp, dash: cp.bad_testimony_dashboard, answers: [{ id, answer: 'OVERRIDE', counts: [item({ layers: OWN })], lines: ['x'], layers: OWN } as any], approved: approvedGroundsOf(cp), role: 'judge', model: 'm', stage: 's', costs: [], transports: { llm: { async call(r: any) { asked.push(r); return { text: /POSTURE/.test(r.stage) ? POSTURE : vote('SHOWN') }; } }, db: { readVersesByRefs: async () => [{ book: 'Acts', chapter: 2, verse: 30, text: ACTS }], readOriginalWords: async () => [], readLexiconWords: async () => [] } } as any });
+      assert.equal(asked.filter(r => /_ASK/.test(r.stage)).length, yes ? 0 : 2);
+    }
+    on();
+  });
+
+  test(`CR-8 ${side}: AGREE with a grade other than CONCEDED goes back once`, () => {
+    on();
+    const of = (answer: string, grade: unknown) => agreeBesideAnotherGrade([{ id: `LINK ${id}`, answer }], () => grade, [{ id }]).map(d => d.link_id);
+    assert.deepEqual(of('AGREE', 'STANDS'), [id]);
+    assert.deepEqual(of('AGREE', 'NARROWED_SPARED'), [id]);
+    for (const g of ['CONCEDED', 'UNREADABLE', '', null, undefined]) assert.deepEqual(of('AGREE', g), []);
+    assert.deepEqual(of('OVERRIDE', 'STANDS'), []);
+    assert.deepEqual(agreeBesideAnotherGrade([{ id, answer: 'AGREE' }], () => 'STANDS', []), [], 'a link that is not entered conceded');
+    on(false);
+    assert.deepEqual(of('AGREE', 'STANDS'), []);
+    on();
+  });
 
   test(`CR-9 ${side}: NO in the acknowledgment with AGREE goes back once, on the first reply only`, () => {
     const check = (acks: string[], first = true, nums = [8]) =>
@@ -44,3 +180,47 @@ test('CR-10: the page sentence is the one of Wall 19363 A 3, and the live one wi
   assert.ok(!buildPhase2B3RuleText('judge').includes(AGREE_AFTER_A_REFUSAL));
   on();
 });
+
+test('CR-11: the same ground is the same fact, ground and rows, in any order and with other marks', () => {
+  const a = { ground: 'ROWS', fact: 'He knew her', shown: [{ row: 'Matthew 1:25', words: '"knew her not"' }, { row: 'Genesis 4:1', words: 'knew Eve' }] };
+  assert.equal(sameGround(a, { ...a, fact: ['he knew her.'], shown: [...a.shown].reverse() }), true);
+  assert.equal(sameGround(a, { ...a, shown: a.shown.slice(1) }), false);
+  assert.equal(sameGround(a, { ...a, ground: 'ROW' }), false);
+  assert.equal(sameGround({ shown: [] }, { shown: [] }), false);
+});
+
+for (const [side, id] of [['DEFENDER', 'D1'], ['CHALLENGER', 'C1']] as const) {
+  test(`CR-12 ${side}: a grade that is not entered: the statement of the result is asked for once more`, async () => {
+    const run = async (yes: boolean, again: unknown) => {
+      on(yes);
+      const cp: any = createInitialCheckpoint({ topic: 't', defender_profile: 'plain', challenger_profile: 'plain', panel_size: 3 } as any, 'p218-r');
+      cp.rounds = { CR1: `D1: x\n[L1] Acts 2:30 "${ACTS}"`, DR1: `C1: y\n[L1] Romans 1:3 "${ROMANS}"` };
+      cp.seats = { judges: [], alternates: [] };
+      cp.canonical_checklist = { defender_links: [], challenger_links: [], pressed_verses: [{ id: 'V1', side, verse: 'Acts 2:30' }], collisions: [] };
+      cp.central_enforcer_ref = { items: [{ id: 'V1', kind: 'answer_check', side, verse: 'Acts 2:30', grade: 'MISSES', reason: 'r s', layers: LAYERS }] };
+      const check = (seat: string, grade: string) => ({ seat, role: 'panel', fam: 'openai', api_model: 'gpt-6.1-sol', removed: false, conversation_messages: [], verdict_ledger: { links: [{ id, side, status: 'STANDS', is_keystone: true, layers: LAYERS }], answer_checks: [{ id: 'V1', side, verse: 'Acts 2:30', grade, quoted_answer: 'q', layers: LAYERS }], collisions: [] } });
+      const stages: string[] = [];
+      const prompts: string[] = [];
+      const res: any = await runWaveBjReconPhaseForOutcomes(cp, [check('sol', 'MEETS'), check('spark', 'UNANSWERED')] as any, {
+        llm: { async call(r: any) {
+          if (r.seat !== 'sol') return { text: '{"replies":[]}' };
+          stages.push(r.stage); prompts.push(r.messages.at(-1).content);
+          if (r.stage === 'WAVE_BJ_RECONSIDERATION_RESULT_AGAIN') return { text: JSON.stringify(again) };
+          return { text: JSON.stringify({ replies: [{ item_id: 'V1', action: 'ACCEPT', new_grade: 'MISSES', layers: LAYERS, statement: SAID, shown: [] }], result_statement: 'D1 and C1: the answer misses the verse.' }) };
+        } },
+        db: { readVersesByRefs: async () => [], readOriginalWords: async () => [], readLexiconWords: async () => [] },
+      } as any);
+      const j = res.outcomesWithThreads[0];
+      return { stages, prompts, text: j.recon_result_statement, older: j.recon_result_statement_older };
+    };
+    const off = await run(false, {});
+    if (!off.older) return assert.fail(`the case does not restore a grade: ${JSON.stringify(off.stages)}`);
+    const anew = await run(true, { result_statement: RESULT });
+    assert.deepEqual([anew.stages.filter(s => /AGAIN/.test(s)).length, anew.text, anew.older], [1, RESULT, undefined]);
+    assert.match(anew.prompts.at(-1)!, /These grades stand on your sheet: V1 MEETS\./);
+    for (const none of [{}, { result_statement: 'null' }, { result_statement: '-' }, { result_statement: 'D1 alone stands.' }]) {
+      const left = await run(true, none);
+      assert.deepEqual([left.stages.filter(s => /AGAIN/.test(s)).length, left.older], [1, true]);
+    }
+  });
+}
