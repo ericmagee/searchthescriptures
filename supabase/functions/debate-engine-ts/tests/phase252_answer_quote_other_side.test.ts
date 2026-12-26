@@ -1,0 +1,238 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+
+import {
+  extractAnswerBlocksForVerse,
+  stripOtherSideQuotesForAnswerMatch,
+  validateJudgeLedger,
+  verifyTempStatementQuotedAnswer,
+  type VerdictLedger,
+} from '../core/verdict_ledger.ts';
+
+function makeBreakLedger(
+  side: 'DEFENDER' | 'CHALLENGER',
+  pressedVerse: string,
+  quotedAnswer: string,
+): VerdictLedger {
+  const isDef = side === 'DEFENDER';
+  return {
+    links: [
+      { id: 'D1', side: 'DEFENDER', status: 'STANDS', is_keystone: true, reason: 'Defender keystone.' },
+      { id: 'C1', side: 'CHALLENGER', status: 'STANDS', is_keystone: true, reason: 'Challenger keystone.' },
+    ],
+    answer_checks: [
+      {
+        id: 'V1',
+        side,
+        verse: pressedVerse,
+        grade: 'MISSES',
+        quoted_answer: quotedAnswer,
+        layers: {
+          l1: `${pressedVerse} "quoted text"`,
+          l2: 'Original word study.',
+          l3: 'Supporting cross-reference verse.',
+          l4: 'Inference tied to [L1] and [L2].',
+        },
+      },
+    ],
+    collisions: [
+      {
+        id: 'P1',
+        ...(isDef ? { def_link: 'D1', target_side: 'DEFENDER' as const } : { chal_link: 'C1', target_side: 'CHALLENGER' as const }),
+        verse: pressedVerse,
+        pressed_verse: pressedVerse,
+        grade: isDef ? 'DEFENDER_LINK_BROKEN' : 'CHALLENGER_LINK_BROKEN',
+        quoted_answer: quotedAnswer,
+        why_not_fit: 'The quoted answer does not meet the pressed text.',
+        layers: {
+          l1: `${pressedVerse} "quoted text"`,
+          l2: 'Original word study.',
+          l3: 'Supporting cross-reference verse.',
+          l4: 'Inference tied to [L1] and [L2].',
+        },
+      },
+    ],
+  };
+}
+
+test('AQOS-1: stripOtherSideQuotesForAnswerMatch removes other-side quotes & MEANS headings symmetrically while keeping own words and self-quotes', () => {
+  const defBlock = [
+    'MEANS [DR2] P1: "The putting away itself needs a cause, and a child not his gives one."',
+    '[L4] [DR3] "She was already with child before it, and the sentence names the source: "of the Holy Ghost"."',
+    '[L4] You say [DR2] "No man was Christ\'s biological father." and [DR1] ""Made of the seed of David according to the flesh" requires true bodily descent." My own answer stands on Joseph.',
+    '[L4] As I showed in [CR1] "Joseph is the named father of the house of David."',
+    '[L4] The sign is given to the house of David, and "virgin" stands at [DR3]\'s own verse.',
+  ].join('\n');
+
+  const strippedDef = stripOtherSideQuotesForAnswerMatch(defBlock, 'DEFENDER');
+  assert.ok(!strippedDef.includes('putting away itself needs a cause'), 'MEANS [DR2] heading removed');
+  assert.ok(!strippedDef.includes('already with child before it'), 'nested double-quote [DR3] quote removed');
+  assert.ok(!strippedDef.includes('of the Holy Ghost'), 'nested inner quote inside [DR3] removed');
+  assert.ok(!strippedDef.includes("No man was Christ's biological father"), 'first inline [DR2] quote removed');
+  assert.ok(!strippedDef.includes('requires true bodily descent'), 'double-open "" [DR1] quote removed');
+  assert.ok(strippedDef.includes('My own answer stands on Joseph.'), 'Defender own words after [DRn] quotes kept');
+  assert.ok(strippedDef.includes('Joseph is the named father of the house of David.'), 'Defender self-quote [CR1] kept');
+  assert.ok(strippedDef.includes('stands at [DR3]\'s own verse.'), 'non-quoted [DR3] reference kept (phase178 parity)');
+
+  const chalBlock = [
+    'MEANS [CR3] P1: "The seed set up after David proceeds out of his own body."',
+    '**G1** [CR2] "[L4] [DR1] "The answer states the means: the Holy Ghost coming upon her". I agree that the Holy Ghost comes upon her." My own reply holds Luke 1:35 as the act.',
+    '[L4] As I stated in [DR1] "No man was involved in the conception."',
+  ].join('\n');
+
+  const strippedChal = stripOtherSideQuotesForAnswerMatch(chalBlock, 'CHALLENGER');
+  assert.ok(!strippedChal.includes('seed set up after David'), 'MEANS [CR3] heading removed');
+  assert.ok(!strippedChal.includes('I agree that the Holy Ghost comes upon her'), 'nested [CR2] quote removed');
+  assert.ok(strippedChal.includes('My own reply holds Luke 1:35 as the act.'), 'Challenger own words after [CR2] quote kept');
+  assert.ok(strippedChal.includes('No man was involved in the conception.'), 'Challenger self-quote [DR1] kept');
+});
+
+test('AQOS-2: validateJudgeLedger rejects other-side quotes and MEANS headings on BOTH sides while accepting own words and self-quotes', () => {
+  const rounds = {
+    CR1: '## LINK 1: Joseph is the named father.\n[L1] Matthew 1:19 "Joseph her husband"',
+    CR3: [
+      'ANSWER: Matthew 1:19 -- D1 --',
+      'MEANS [DR2] P2: "Joseph wanted to divorce her for unfaithfulness."',
+      '[L4] [DR3] "The putting away itself needs a cause, and a child not his gives one." Joseph acted to spare Mary public shame, not to charge sin.',
+      '[L4] As stated in [CR1] "Joseph is the named father."',
+    ].join('\n'),
+    DR1: '## LINK 1: No man begot him.\n[L1] 2 Samuel 7:12 "seed after thee"',
+    DR3: [
+      'ANSWER: 2 Samuel 7:12 -- C1 --',
+      'MEANS [CR3] P1: "The seed set up after David proceeds out of his own body."',
+      '[L4] [CR2] "Only a human father supplies bodily seed." Mary supplied the human flesh from David\'s line.',
+      '[L4] As I laid in [DR1] "No man begot him."',
+    ].join('\n'),
+  };
+
+  // DEFENDER: Challenger's [DR3] sentence and MEANS [DR2] heading MUST fail ANSWER_QUOTE_NOT_IN_BLOCK
+  for (const badDefQuote of [
+    'The putting away itself needs a cause, and a child not his gives one.',
+    'Joseph wanted to divorce her for unfaithfulness.',
+  ]) {
+    const val = validateJudgeLedger(makeBreakLedger('DEFENDER', 'Matthew 1:19', badDefQuote), rounds);
+    const qDefects = val.defects.filter(d => d.code === 'ANSWER_QUOTE_NOT_IN_BLOCK');
+    assert.equal(qDefects.length, 2, `Expected ANSWER_QUOTE_NOT_IN_BLOCK on both V1 and P1 for "${badDefQuote}", got ${JSON.stringify(qDefects)}`);
+  }
+
+  // DEFENDER: own words after [DR3] quote AND self-quote [CR1] MUST pass
+  for (const goodDefQuote of [
+    'Joseph acted to spare Mary public shame, not to charge sin.',
+    'Joseph is the named father.',
+  ]) {
+    const val = validateJudgeLedger(makeBreakLedger('DEFENDER', 'Matthew 1:19', goodDefQuote), rounds);
+    const qDefects = val.defects.filter(d => d.code === 'ANSWER_QUOTE_NOT_IN_BLOCK');
+    assert.deepEqual(qDefects, [], `Own Defender words "${goodDefQuote}" must pass`);
+  }
+
+  // CHALLENGER: Defender's [CR2] sentence and MEANS [CR3] heading MUST fail ANSWER_QUOTE_NOT_IN_BLOCK
+  for (const badChalQuote of [
+    'Only a human father supplies bodily seed.',
+    'The seed set up after David proceeds out of his own body.',
+  ]) {
+    const val = validateJudgeLedger(makeBreakLedger('CHALLENGER', '2 Samuel 7:12', badChalQuote), rounds);
+    const qDefects = val.defects.filter(d => d.code === 'ANSWER_QUOTE_NOT_IN_BLOCK');
+    assert.equal(qDefects.length, 2, `Expected ANSWER_QUOTE_NOT_IN_BLOCK on both V1 and P1 for "${badChalQuote}", got ${JSON.stringify(qDefects)}`);
+  }
+
+  // CHALLENGER: own words after [CR2] quote AND self-quote [DR1] MUST pass
+  for (const goodChalQuote of [
+    "Mary supplied the human flesh from David's line.",
+    'No man begot him.',
+  ]) {
+    const val = validateJudgeLedger(makeBreakLedger('CHALLENGER', '2 Samuel 7:12', goodChalQuote), rounds);
+    const qDefects = val.defects.filter(d => d.code === 'ANSWER_QUOTE_NOT_IN_BLOCK');
+    assert.deepEqual(qDefects, [], `Own Challenger words "${goodChalQuote}" must pass`);
+  }
+});
+
+test('AQOS-3: verifyTempStatementQuotedAnswer blocks other-side quotes inside own rounds while accepting own words on the same line', () => {
+  const rounds = {
+    CR3: '[L4] [DR3] "The putting away itself needs a cause." Joseph sought to spare Mary public shame.',
+    DR3: 'MEANS [CR3] P1: "The seed set up after David proceeds out of his own body."\n[L4] [CR2] "Only Joseph carries seed." Mary carries flesh.',
+  };
+
+  const defBad = verifyTempStatementQuotedAnswer('[CR3] "The putting away itself needs a cause."', rounds, 'DEFENDER');
+  assert.equal(defBad.verified, false);
+  const defGood = verifyTempStatementQuotedAnswer('[CR3] "Joseph sought to spare Mary public shame."', rounds, 'DEFENDER');
+  assert.equal(defGood.verified, true);
+
+  const chalBadHeading = verifyTempStatementQuotedAnswer('The seed set up after David proceeds out of his own body.', rounds, 'CHALLENGER');
+  assert.equal(chalBadHeading.verified, false);
+  const chalBadInline = verifyTempStatementQuotedAnswer('[DR3] "Only Joseph carries seed."', rounds, 'CHALLENGER');
+  assert.equal(chalBadInline.verified, false);
+  const chalGood = verifyTempStatementQuotedAnswer('[DR3] "Mary carries flesh."', rounds, 'CHALLENGER');
+  assert.equal(chalGood.verified, true);
+});
+
+test('AQOS-4: real Run 84 rounds (WALL-19950 D 1 / WALL-19952 B) reject Challenger sentences quoted inside Defender CR3/CR4 and MEANS [CR3] headings in DR3', () => {
+  const run84Path = path.resolve(process.cwd(), 'inputs/run84_full/checkpoint.json');
+  const fallbackRun84Path = 'c:/Users/ericm/My Drive/Claude.ai/Debate_Engine/inputs/run84_full/checkpoint.json';
+  const targetPath = fs.existsSync(run84Path) ? run84Path : fallbackRun84Path;
+  if (!fs.existsSync(targetPath)) return;
+
+  const cp = JSON.parse(fs.readFileSync(targetPath, 'utf8')) as { rounds: Record<string, string> };
+  const rounds = cp.rounds;
+
+  const wrongSideCases: Array<{ side: 'DEFENDER' | 'CHALLENGER'; verse: string; quote: string }> = [
+    {
+      side: 'DEFENDER',
+      verse: 'Matthew 1:18',
+      quote: 'She was already with child before it, and the sentence names the source: "of the Holy Ghost".',
+    },
+    {
+      side: 'DEFENDER',
+      verse: 'Matthew 1:19',
+      quote: 'The putting away itself needs a cause, and a child not his gives one.',
+    },
+    {
+      side: 'DEFENDER',
+      verse: 'Matthew 1:20',
+      quote: 'What he has just told is a woman found with child before they came together, of the Holy Ghost.',
+    },
+    {
+      side: 'DEFENDER',
+      verse: 'Luke 3:23',
+      quote: 'Luke, who records "thy father" and "his parents", also tells the reader how to take "the son of Joseph"',
+    },
+    {
+      side: 'DEFENDER',
+      verse: 'Luke 1:35',
+      quote: 'The answer states the means: the Holy Ghost coming upon her',
+    },
+    {
+      side: 'CHALLENGER',
+      verse: '2 Samuel 7:12',
+      quote: 'The seed set up after David proceeds out of his own body.',
+    },
+  ];
+
+  for (const tc of wrongSideCases) {
+    const blocks = extractAnswerBlocksForVerse(rounds, tc.side, tc.verse);
+    assert.ok(blocks.length > 0, `Expected answer blocks for ${tc.side} ${tc.verse}`);
+    const val = validateJudgeLedger(makeBreakLedger(tc.side, tc.verse, tc.quote), rounds);
+    const qDefects = val.defects.filter(d => d.code === 'ANSWER_QUOTE_NOT_IN_BLOCK');
+    assert.equal(
+      qDefects.length,
+      2,
+      `Real Run 84 wrong-side quote for ${tc.side} ${tc.verse} MUST fail ANSWER_QUOTE_NOT_IN_BLOCK on both V1 & P1, got ${JSON.stringify(qDefects)}`,
+    );
+  }
+
+  // Own Defender words on the VERY SAME LINE after [DR1] "..." at Luke 1:35 MUST still pass!
+  const defOwnLuke135 = validateJudgeLedger(
+    makeBreakLedger(
+      'DEFENDER',
+      'Luke 1:35',
+      'I agree that the Holy Ghost comes upon her and the power of the Highest overshadows her.',
+    ),
+    rounds,
+  );
+  assert.deepEqual(
+    defOwnLuke135.defects.filter(d => d.code === 'ANSWER_QUOTE_NOT_IN_BLOCK'),
+    [],
+    'Defender own words after [DR1] quote on the same line at Luke 1:35 MUST pass',
+  );
+});

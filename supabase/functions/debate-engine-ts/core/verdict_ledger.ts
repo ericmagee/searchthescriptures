@@ -732,6 +732,88 @@ function normQuoteCompare(s: unknown): string {
 
 const NON_CONCLUSION_SPLIT_RE = /\n(?=\s*(?:#{1,6}\s+|[*_\-\u2022]*\s*ANSWER\s*:|[*_\-\u2022]*\s*LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:|[*_#\s]*(?:DECLARED\s+CHAIN|MY\s+POSITION|FOUNDATIONAL\s+STAMP)\b))/i;
 
+/**
+ * WALL-19950 D 1 / WALL-19952 B: strips opponent quotations and press-quoting headings from a side's text
+ * before checking `quoted_answer` (`ANSWER_QUOTE_NOT_IN_BLOCK`), symmetrically for both sides:
+ * - Drops press-quoting heading lines (`MEANS [DRn]` in Defender blocks; `MEANS [CRn]` in Challenger blocks).
+ * - Removes ONLY the quoted words immediately following an other-side round mark (`[DRn]` / `(DRn)` / `DRn:` for Defender;
+ *   `[CRn]` / `(CRn)` / `CRn:` for Challenger), handling nested double quotes inside the quoted span.
+ * - Preserves the side's own words before and after the opponent quotation on the same line, and preserves
+ *   a side's quotations of its own earlier rounds (`[CRn]` for Defender; `[DRn]` for Challenger).
+ */
+export function stripOtherSideQuotesForAnswerMatch(text: string, side: LedgerSide): string {
+  const opp = side === 'DEFENDER' ? 'DR' : 'CR';
+  const meansHeadRe = new RegExp(
+    `^[\\s#*_\\-\\u2022>]*(?:\\d+[.)]\\s*)?[*_\`]*MEANS\\s+(?:\\[\\s*${opp}[1-4]\\s*\\]|\\(\\s*${opp}[1-4]\\s*\\)|${opp}[1-4]\\b)`,
+    'i',
+  );
+  const oppTagQuoteRe = new RegExp(
+    `(?:\\[\\s*${opp}[1-4]\\s*\\]|\\(\\s*${opp}[1-4]\\s*\\)|\\b${opp}[1-4]\\b(?=[ \\t]*(?:(?:P\\d+|LINK[ \\t]+[CD]?\\d+|[CD]\\d+)[ \\t]*)?[:\\-\\u2013\\u2014]))[*_\`]*(?:[ \\t]+(?:P\\d+|LINK[ \\t]+[CD]?\\d+|[CD]\\d+))?[ \\t]*[,:\\-\\u2013\\u2014]?[ \\t]*[*_\`]*(?=["\\u201C])`,
+    'gi',
+  );
+
+  const findClosingQuoteEnd = (line: string, qStart: number): number => {
+    const openCh = line[qStart];
+    if (openCh === '\u201C') {
+      let depth = 0;
+      for (let i = qStart + 1; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '\u201C') depth++;
+        else if (ch === '\u201D') {
+          if (depth > 0) depth--;
+          else return i + 1;
+        }
+      }
+      return qStart + 1;
+    }
+    let depth = 0;
+    let lastQuote = -1;
+    for (let i = qStart + 1; i < line.length; i++) {
+      if (line[i] !== '"') continue;
+      lastQuote = i;
+      const prev = line[i - 1] ?? '';
+      const next = line[i + 1] ?? '';
+      const isInnerOpen =
+        (i === qStart + 1 || /[\s([{:;\u2014-]/.test(prev)) &&
+        Boolean(next) &&
+        !/[\s.,;:!?)\]}|]/.test(next);
+      if (isInnerOpen) {
+        depth++;
+      } else if (depth > 0) {
+        depth--;
+      } else {
+        return i + 1;
+      }
+    }
+    return lastQuote >= 0 ? lastQuote + 1 : qStart + 1;
+  };
+
+  return String(text ?? '')
+    .split(/\r?\n/)
+    .map(line => {
+      if (meansHeadRe.test(line)) return '';
+      oppTagQuoteRe.lastIndex = 0;
+      let out = '';
+      let cursor = 0;
+      let m: RegExpExecArray | null;
+      while ((m = oppTagQuoteRe.exec(line)) !== null) {
+        const matchStart = m.index;
+        const qStart = matchStart + m[0].length;
+        if (matchStart < cursor) continue;
+        const qEnd = findClosingQuoteEnd(line, qStart);
+        if (qEnd > qStart + 1) {
+          out += line.slice(cursor, matchStart) + ' ';
+          cursor = qEnd;
+          oppTagQuoteRe.lastIndex = qEnd;
+        }
+      }
+      if (cursor === 0) return line;
+      out += line.slice(cursor);
+      return out;
+    })
+    .join('\n');
+}
+
 /** What a side wrote in its four rounds outside its declared chain and position, made ready for the comparison of a quote. */
 function nonConclusionRounds(rounds: Record<string, string | null | undefined>, side: LedgerSide): string {
   const own = side === 'DEFENDER' ? 'CR' : 'DR';
@@ -741,6 +823,7 @@ function nonConclusionRounds(rounds: Record<string, string | null | undefined>, 
       .filter(Boolean)
       .flatMap(raw => raw.split(NON_CONCLUSION_SPLIT_RE))
       .filter(sec => !/DECLARED\s+CHAIN|MY\s+POSITION|FOUNDATIONAL\s+STAMP/i.test(sec.split(/\r?\n/, 1)[0] || ''))
+      .map(sec => stripOtherSideQuotesForAnswerMatch(sec, side))
       .join('\n'),
   );
 }
@@ -2790,7 +2873,7 @@ export function extractAnswerBlocksForVerse(
       const head = sec.split(/\r?\n/, 1)[0] || '';
       if (/DECLARED\s+CHAIN|MY\s+POSITION|FOUNDATIONAL\s+STAMP/i.test(head)) continue;
       if (normText(sec).includes(targetRef) || extractVerseRefs(sec).includes(targetRef)) {
-        blocks.push(sec);
+        blocks.push(stripOtherSideQuotesForAnswerMatch(sec, side));
       }
     }
   }
@@ -6523,7 +6606,8 @@ export function verifyTempStatementQuotedAnswer(
       };
     }
     const roundText = String(rounds[quoteRound] || '');
-    if (roundText.trim() && normQuoteCompare(roundText).includes(qNorm)) {
+    const ownText = side ? stripOtherSideQuotesForAnswerMatch(roundText, side) : roundText;
+    if (ownText.trim() && normQuoteCompare(ownText).includes(qNorm)) {
       return { isNone: false, quoteRound, cleanedQuote: stripped, verified: true, note: null };
     }
     return {
@@ -6543,7 +6627,8 @@ export function verifyTempStatementQuotedAnswer(
         : ['CR1', 'CR2', 'CR3', 'CR4', 'DR1', 'DR2', 'DR3', 'DR4'];
   for (const rk of candidateKeys) {
     const roundText = String(rounds[rk] || '');
-    if (roundText.trim() && normQuoteCompare(roundText).includes(qNorm)) {
+    const ownText = side ? stripOtherSideQuotesForAnswerMatch(roundText, side) : roundText;
+    if (ownText.trim() && normQuoteCompare(ownText).includes(qNorm)) {
       return { isNone: false, quoteRound: rk, cleanedQuote: stripped, verified: true, note: null };
     }
   }
