@@ -194,7 +194,8 @@ test('P197-7: the pages hold the words once each; with the condition off its wor
   for (const page of [one, two]) {
     const all = await on(page);
     assert.equal(all.split(ANSWER_CHECK_CONDITION).length, 2);
-    assert.equal(all.split(JUDGE_STATEMENT_RULE).length, 2);
+    assert.equal(all.split('Each entry of `links`, `concede_answers` and `statement_answers` holds `statement`, after its `layers`, and each entry of `answer_checks` holds it first:').length, 2);
+    assert.ok(!all.includes(JUDGE_STATEMENT_RULE));
     assert.match(all, /"statement":"\.\.\.","grade":"MEETS"/);
     assert.match(all, /"statement":"\.\.\.","layers":\{[^\n]*?\},"grade":"MISSES"/);
   }

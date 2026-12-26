@@ -188,8 +188,18 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
         assert.match(res.logs[0].cure_reason!, /FORFEIT HELD .*\[L1\]\+\[L2\]\+\[L3\]\+\[L4\].*\[L2\] absent/);
         assert.equal(res.costs.length, 2);
       }
-      const no = await run('FORFEIT: F1 -- NOT CONFIRMED -- the claim was contested', new Error('must not be called'));
-      assert.equal(no.asked.length, 1);
+      // NOT CONFIRMED is a decision too: without its layers it goes back once, and the return never makes a forfeit of it (L8-4 b, Wall 19767 C).
+      for (const second of [`FORFEIT: F1 -- NOT CONFIRMED -- ${line(x.word)}`, `FORFEIT: F1 -- CONFIRMED -- ${line(x.word)}`, 'FORFEIT: F1 -- NOT CONFIRMED -- the claim was contested', '', new Error('down')]) {
+        const no = await run('FORFEIT: F1 -- NOT CONFIRMED -- the claim was contested', second);
+        assert.equal(no.asked.length, 2);
+        assert.equal(no.res.forfeit, null);
+        assert.match(no.res.logs[0].cure_reason!, /NOT CONFIRMED by Primary Enforcer/);
+        const whole = typeof second === 'string' && second.startsWith(`FORFEIT: F1 -- NOT CONFIRMED -- ${line(x.word)}`);
+        assert.equal(/its layers are not whole/.test(no.res.logs[0].cure_reason!), !whole);
+      }
+      const wholeNo = await run(`FORFEIT: F1 -- NOT CONFIRMED -- ${line(x.word)}`, new Error('must not be called'));
+      assert.equal(wholeNo.asked.length, 1);
+      assert.equal(wholeNo.res.forfeit, null);
     }));
 }
 

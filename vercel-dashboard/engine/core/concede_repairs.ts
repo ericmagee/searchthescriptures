@@ -2,6 +2,8 @@
  * Repairs of the answer to a concede: Wall 19376 B 1, B 3 and B 4, 19359 B 2 and C, 19361 B, 19363 A 2 and A 3, 19364.
  * Both sides alike. No vote is changed by anyone but the judge that gave it. One switch, off where it is not set.
  */
+import { decisionStatementsEnabled } from './decision_statements.ts';
+
 type Env = Record<string, string | undefined>;
 
 export function concedeRepairsEnabled(env?: Env): boolean {
@@ -27,7 +29,7 @@ export const linkIdNow = (x: { id?: unknown; link_id?: unknown }, today: string)
 
 /** The answer and the grade do not go together: AGREE beside another grade than CONCEDED, or OVERRIDE beside CONCEDED (W4, Wall 19520 A 4). */
 export const answerBesideGradeLine = (id: string, answer: 'AGREE' | 'OVERRIDE', grade: string): string =>
-  `LINK ${id}: your answer to the concede is ${answer}, and your grade of the link is ${grade}. ${GRADE_FOLLOWS_ANSWER} Give both once more, the answer and the grade, each with its layers.`;
+  `LINK ${id}: your answer to the concede is ${answer}, and your grade of the link is ${grade}. ${GRADE_FOLLOWS_ANSWER} Give both once more, the answer and the grade, each with its layers${decisionStatementsEnabled() ? ' and its statement' : ''}.`;
 
 /**
  * An answer that does not go with the grade beside it goes back once: AGREE beside a grade that is not CONCEDED (19376
@@ -52,7 +54,7 @@ export function answerBesideAnotherGrade(
 
 /** NO in THE ACKNOWLEDGMENT with AGREE (19363 A 3): the two choices are W3's, Wall 19359 C. */
 export const agreeWithNoLine = (id: string, nums: number[]): string =>
-  `LINK ${id}: THE ACKNOWLEDGMENT answers NO on line${nums.length > 1 ? 's' : ''} ${nums.join(', ')}, and your answer to the concede is AGREE. Give your answer once more: OVERRIDE with the ground and its layers, or AGREE with the reason the entry is right, each with its layers.`;
+  `LINK ${id}: THE ACKNOWLEDGMENT answers NO on line${nums.length > 1 ? 's' : ''} ${nums.join(', ')}, and your answer to the concede is AGREE. Give your answer once more: OVERRIDE with the ground and its layers, or AGREE with the reason the entry is right, each with its layers${decisionStatementsEnabled() ? ' and its statement' : ''}.`;
 
 /** The form of a ground, for the comparison of two of them: the same line, fact, ground and rows, with the same link from each, in the same words. */
 export interface GroundLike {

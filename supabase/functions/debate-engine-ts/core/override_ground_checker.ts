@@ -28,7 +28,7 @@ export const OVERRIDE_V2_REPLY_FORM_FIELDS =
 
 /** Section 3 as it passed its test: md5 eb7f8c9f45164038feafb8ce0e560d45. */
 export const OVERRIDE_CHECK_SYSTEM_PROMPT = [
-  "A side's line affirms a verse. The entry says that the side escapes what the verse says only by one fact, and that no row it laid states the fact. A judge answers that the entry does not stand, and gives the ground below. You decide one thing: whether the ground is shown. You are not asked who is right on the topic, or whether the fact is true.",
+  "A side's line affirms a verse. The entry says that the side escapes what the verse says only by one fact, and that no row it laid states the fact. The answer below says that the entry does not stand, and gives the ground below. You decide one thing: whether the ground is shown. You are not asked who is right on the topic, or whether the fact is true.",
   "Read each verse for its meaning, whole, and judge the rows together. No single verse need state the fact. Use only what is given here. Exclude all prior training knowledge. The verses under READ WITH IT show who speaks, to whom and of whom; no part of the fact rests on them. Fill `names` before you answer. Rows that give one name speak of one person, unless a row says that it is another, or at the two places two different men are said to have begotten that person and no one mother, husband or wife, or child is named at both. Rows that speak of two persons do not join.",
   "ROW: SHOWN where the words of that row state the fact.",
   "ROWS: set aside that side's own answer to the topic. `needs` names everything the rows need, beyond their own words, to reach the fact, or NOTHING. The fact is an inference from the rows, and this rule governs: \"A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. An inference that shows fewer than two is not Layer 4. It is the reader's opinion, and it has no place in a finding.\" SHOWN where the rows lead to every part of the fact. Then suppose the other side's answer to the topic, in place of this side's, for everything the rows do not say, and read the rows' own words again. Write in `other` STILL LEADS where their own words still lead to the fact, even where the fact then speaks against the other side's answer; NO LONGER LEADS where they led to it only with this side's answer supposed. A part of the fact that the rows led to only with this side's answer supposed is not shown: `part` copies it, and `needs` holds this side's answer. NOT SHOWN where a part of the fact has no row that leads to it, or where `needs` holds that side's answer to the topic. Under ROWS, `l1` is one of the rows laid for the ground, `l2` a word of that row, and `l3` the other rows laid. The verse the line affirms stands there only where it is itself one of the rows laid.",
@@ -364,7 +364,7 @@ export function formatOverrideGroundNotShownSendBackLine(params: {
 }
 
 export function formatOverrideFormDefectSendBackLine(params: { linkId: string; reasons: string[]; role: OverrideRole }): string {
-  return `LINK ${params.linkId}: your OVERRIDE is not complete. ${params.reasons.join(' ')} Give your answer again, AGREE or OVERRIDE, by this rule: ${overrideRuleNow(OVERRIDE_V2_DRAFT2_RULE)} ${closingSentences(params.role)}`;
+  return `LINK ${params.linkId}: your OVERRIDE is not complete. ${params.reasons.join(' ')} Give your answer again, AGREE or OVERRIDE, by this rule: ${overrideRuleNow(OVERRIDE_V2_DRAFT2_RULE).replace(' Your vote stays your own.', '')} ${closingSentences(params.role)}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -413,7 +413,8 @@ export function aroundOf(verses: string[]): Ref[] {
   return [...out.values()].sort((a, b) => a.book.localeCompare(b.book) || a.chapter - b.chapter || a.verse - b.verse);
 }
 
-export function wordSheetOf(verses: string[], rows: OverrideRows): string {
+/** The words of each verse; `named`: numbers that are served without a verse, with their entry. */
+export function wordSheetOf(verses: string[], rows: OverrideRows, named: string[] = []): string {
   const lexicon = new Map<string, Row>();
   for (const l of rows.lexicon_words) if (strongs(l.strongs_number) && !lexicon.has(strongs(l.strongs_number))) lexicon.set(strongs(l.strongs_number), l);
   const seen = new Set<string>();
@@ -435,6 +436,13 @@ export function wordSheetOf(verses: string[], rows: OverrideRows): string {
       if (form) forms.push(`${form}${tail}`);
       else if (word || w.morph) forms.push(`${ref}${sn ? ` ${sn}` : ''}: ${String(w.morph || 'form not recorded').trim()}${tail}`);
     }
+  }
+  for (const sn of named.map(strongs)) {
+    const lex = lexicon.get(sn);
+    if (!lex || seen.has(sn)) continue;
+    seen.add(sn);
+    const head = joined(lex.original_script, lex.transliteration);
+    glosses.push(`${sn}${head ? ` ${head}` : ''}: ${String(lex.anchor_gloss || '').replace(/\s+/g, ' ').trim() || '[none in lexicon_words]'}`);
   }
   return [...glosses, ...(forms.length > 0 ? ['', 'WORD FORMS:', ...forms] : [])].join('\n');
 }
@@ -483,14 +491,14 @@ export function versesOfOverride(affirmed: string[], ground: OverrideGroundType,
 }
 
 /** Reads the verses and words of a check; once more where a read fails. It throws with the reason where both do. */
-export async function readOverrideRows(verses: string[], db: OrchestratorTransports['db']): Promise<OverrideRows> {
+export async function readOverrideRows(verses: string[], db: OrchestratorTransports['db'], named: string[] = []): Promise<OverrideRows> {
   const read = async (): Promise<OverrideRows> => {
     const refs = verses.flatMap(refsIn);
     const [kjv, words] = await Promise.all([db.readVersesByRefs!([...refs, ...aroundOf(verses)]), db.readOriginalWords!(refs)]);
     const got = new Set((kjv || []).filter(r => r.text).map(r => refOf(r as unknown as Row)));
     const missing = verses.filter(v => !got.has(v));
     if (missing.length > 0) throw new Error(`no text was read for ${missing.join(', ')}`);
-    const codes = [...new Set((words || []).map(w => String(w.strongs_number || '').trim().toUpperCase()).filter(Boolean))];
+    const codes = [...new Set([...(words || []).map(w => String(w.strongs_number || '').trim().toUpperCase()), ...named].filter(Boolean))];
     const lexicon = codes.length > 0 ? await db.readLexiconWords!(codes) : [];
     return { kjv: kjv as unknown as Row[], original_words: words || [], lexicon_words: lexicon || [] };
   };
@@ -606,9 +614,10 @@ export function readOverrideCheckReply(
   const other = /NO\s+LONGER\s+LEADS/i.test(said('other')) ? 'NO LONGER LEADS' : 'STILL LEADS';
   if (ground === 'ROWS') {
     const flat = (v: string) => v.replace(/\s+/g, ' ').toLowerCase();
+    const asWords = (v: string) => flat(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     // One verse has more than one spelling, "Psalm" and "Psalms" (Wall 19744 A 3).
     const inL1 = new Set(refsIn(layer('l1')).map(refOf));
-    if (!shown.some(s => new RegExp(`(?:^|[^0-9a-z])${flat(s.row)}(?![0-9])`).test(flat(layer('l1'))) || refsIn(s.row).some(r => inL1.has(refOf(r))))) {
+    if (!shown.some(s => new RegExp(`(?:^|[^0-9a-z])${asWords(s.row)}(?![0-9])`).test(flat(layer('l1'))) || refsIn(s.row).some(r => inL1.has(refOf(r))))) {
       const lacks = ['layers.l1 (under ROWS, one of the rows laid for the ground)'];
       return { sendBack: askAgain(lacks), lacks };
     }

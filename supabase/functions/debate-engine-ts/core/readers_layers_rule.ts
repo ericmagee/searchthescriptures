@@ -1,7 +1,7 @@
 import { ANSWER_CHECK_CONDITION, answerCheckConditionEnabled, checkStatementIs, needsNoLayers, OVERSIGHT_OWN_DECISION, QUOTE_NOT_FOUND_LINE } from './answer_check_condition.ts';
 import { decisionStatementsEnabled, READER_STATEMENT_RULE, STATEMENT_FORM, statementOf, statementText } from './decision_statements.ts';
 import { LAYERS_FORM, checkAt, checksWithoutLayers } from './circular_checks.ts';
-import { givesWordOf } from './original_words.ts';
+import { givesWordOf, VERSE_WHERE_LINE_HAS_NONE } from './original_words.ts';
 import { extractNormalizedVerseRefs } from './panel_artifacts.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from './prompt_rules.ts';
 
@@ -120,15 +120,15 @@ export function buildLayersSendBackPrompt(ids: string[], obj?: unknown, besideIt
       ? `These decisions came without their \`statement\`: ${blank.join(', ')}. Give \`statement\` for each, by its ID. ${rules.filter(Boolean).join(' ')}`
       : '';
   if (noLayers.length === 0 && statementPart) return `${statementPart} ${besideItems ? `Give it ${BESIDE_ITEMS}` : 'Do not add, change or take back a decision.'}`;
-  return layersSendBackText(noLayers, besideItems) + (statementPart ? `\n${statementPart}` : '');
+  return layersSendBackText(noLayers, besideItems, Boolean(statementPart)) + (statementPart ? `\n${statementPart}` : '');
 }
 
-function layersSendBackText(ids: string[], besideItems: boolean): string {
+function layersSendBackText(ids: string[], besideItems: boolean, statementToo = false): string {
   return (
     `These decisions came without their layers, or their layers do not meet this rule: "${CHAPTER2_LAYER4_RULE_VERBATIM}" The decisions are: ${ids.join(', ')}. ` +
     (besideItems
       ? `Give \`layers\` for each, by its ID, in the same form, ${BESIDE_ITEMS} `
-      : 'Give `layers` for each, by its ID, in the same form, and nothing else. Do not add, change or take back a decision. ') +
+      : `Give \`layers\` for each, by its ID, in the same form${statementToo ? '' : ', and nothing else'}. Do not add, change or take back a decision. `) +
     'Quote only what the record or the served sheet holds. ' +
     'Where you cannot give them, write NONE for that ID.'
   );
@@ -300,7 +300,7 @@ const CENTRAL_ENFORCER_EDITS: Array<[string, string]> = [
   ],
   [
     '`[L2]` Hebrew/Greek when at issue',
-    '`[L2]` the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID',
+    '`[L2]` the Hebrew or Greek of that verse as laid in the record or on the served sheet',
   ],
   [
     '{"id":"D1","kind":"link","grade":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}',
@@ -379,9 +379,13 @@ function withStatementRule(prompt: string, place: ReadersLayersPlace): string {
   if (place !== 'OVERSIGHT' && place !== 'CENTRAL_ENFORCER') return prompt;
   const anchor = `${JUDGE_L4_CHECKER_LINE}\n`;
   const field = `{"id":"D2",${LY},`;
-  if (!prompt.includes(anchor) || !prompt.includes(field)) return prompt;
-  return prompt
-    .replace(anchor, () => `${anchor}In \`concede_answers\`, on AGREE: ${READER_STATEMENT_RULE}\n`)
+  if (!prompt.includes(anchor)) return prompt;
+  // `reason` is asked and read as the statement of these entries, so the page says it (L5-2, Walls 19733, 19767 A).
+  const entries = place === 'CENTRAL_ENFORCER' ? '`items`' : prompt.includes('"violation_reviews"') ? '`decisions` and in `violation_reviews`' : '`decisions`';
+  const out = prompt.replace(anchor, () => `${anchor}In ${entries}, \`reason\` is the statement: ${READER_STATEMENT_RULE.slice(READER_STATEMENT_RULE.indexOf(': ') + 2)}\n`);
+  if (!prompt.includes(field)) return out;
+  return out
+    .replace(anchor, () => `${anchor}In \`concede_answers\`, on AGREE: ${READER_STATEMENT_RULE}\n${place === 'CENTRAL_ENFORCER' && fourLayersRequired() ? `In \`concede_answers\`: ${VERSE_WHERE_LINE_HAS_NONE}\n` : ''}`)
     .replace(field, () => `${field}${STATEMENT_FORM},`);
 }
 

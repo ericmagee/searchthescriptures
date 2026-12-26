@@ -13,6 +13,12 @@ export const LAYERS_STRUCTURE_RULE =
 
 const NO_VERSE_IN_LINE =
   'is the [L1] verse of the link that line belongs to, whole; where it belongs to no link, the first verse quoted in the block in which it stands, whole.';
+/** For an answer to a concede of the Central Enforcer, which has no NO VERSE (L5-6, Walls 19771 B 3, 19776 C). */
+export const VERSE_WHERE_LINE_HAS_NONE = `Where the line quotes no verse, \`l1\` ${NO_VERSE_IN_LINE}`;
+/** The audit of one judge has no line of a debater and no collision of its own (L6-8 a, Walls 19729, 19735 D). */
+const NO_VERSE_IN_JUDGES_WORDS =
+  "Where the judge's words name no verse, `l1` is the primary KJV verse of the link or point the judge is grading, whole.";
+const AUDITS_A_JUDGE = /^Judge the judge's words only\.|\. Judge the judge's words only\./m;
 const COLLISION_VERSE =
   'A collision takes the pressed verse as `l1`, the first where a press lays several; the others, and the verse of the other link, stand in `l3`.';
 
@@ -112,12 +118,14 @@ const TESTS_A_PREMISE = /You are the assumption enforcer\.|TASK 2, PRESS-CHECK\.
 /** The Central Enforcer's test of a debater's link: unchanged until the debaters' own page asks for the same. */
 const TESTS_A_LINK = /^1\. Test substantive 4-layer soundness .*$/m;
 
+const NO_VERSE_IN_LINE_WHOLE = `Where the line quotes no verse, \`l1\` ${NO_VERSE_IN_LINE} ${COLLISION_VERSE}`;
+
 /** Each edit: [text in a request, its replacement]. The longer text stands before the shorter one it holds. */
 const EDITS: ReadonlyArray<readonly [string, string]> = [
   // `l1`, where the line quotes no verse.
   [
     'Where the decision turns on the words of the record and on no verse, write `l1`: NO VERSE, and quote those words with their round tag. `l3` holds other words of the record, quoted with their round tag, or a supporting verse, whole. `links` holds one sentence for each. `l4` stands on both.',
-    `Where the line quotes no verse, \`l1\` ${NO_VERSE_IN_LINE} ${COLLISION_VERSE}`,
+    NO_VERSE_IN_LINE_WHOLE,
   ],
   [
     'Where the decision turns on the words of the record and on no verse, write [L1] NO VERSE, and quote those words with their round tag. [L3] holds other words of the record, quoted with their round tag, or a supporting verse, whole. [L4] stands on both.',
@@ -130,6 +138,7 @@ const EDITS: ReadonlyArray<readonly [string, string]> = [
   // `l2`.
   ['the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID', 'the Hebrew or Greek of that verse, as laid in the record or on the served sheet'],
   ['the Hebrew or Greek of that verse as laid in the record (or NOT LAID)', 'the Hebrew or Greek of that verse as laid in the record or on the served sheet'],
+  ['the Hebrew or Greek of that verse as laid in the record;', 'the Hebrew or Greek of that verse as laid in the record or on the served sheet;'],
   ['the Hebrew or Greek of that verse as laid in the record, or NOT LAID', 'the Hebrew or Greek of that verse, as laid in the record or on the served sheet'],
   ['Where the record holds no Hebrew or Greek for the verse, `l2` reads NOT LAID.', 'Where no side laid the Hebrew or Greek of the verse, `l2` takes it from the served sheet.'],
   ['(use Hebrew or Greek from the record, or "NOT LAID" if none is laid)', '(use Hebrew or Greek from the record or the served sheet)'],
@@ -160,12 +169,14 @@ const EDITS: ReadonlyArray<readonly [string, string]> = [
 ];
 
 /** The words of a request with no layer left to skip. */
-export function fourLayersWords(text: string): string {
+export const auditsAJudge = (text: string): boolean => AUDITS_A_JUDGE.test(text);
+export function fourLayersWords(text: string, ofAJudge = auditsAJudge(text)): string {
   const whole = String(text ?? '');
   const linkTest = whole.match(TESTS_A_LINK)?.[0];
-  if (linkTest) return whole.split(linkTest).map(fourLayersWords).join(linkTest);
+  if (linkTest) return whole.split(linkTest).map(t => fourLayersWords(t, ofAJudge)).join(linkTest);
   let out = whole;
   for (const [from, to] of [...SIGNED_EDITS, ...EDITS]) if (out.includes(from)) out = out.split(from).join(to);
+  if (ofAJudge) out = out.split(NO_VERSE_IN_LINE_WHOLE).join(NO_VERSE_IN_JUDGES_WORDS);
   if (TESTS_A_PREMISE.test(out)) return out;
   for (const at of STEP_BEFORE_LAYER4) {
     out = out.split(`${at}${CHAPTER2_LAYER4_RULE_VERBATIM}`).join(`${at}${LAYERS_STRUCTURE_RULE} ${CHAPTER2_LAYER4_RULE_VERBATIM}`);
@@ -256,9 +267,9 @@ function isNamed(sn: string, numbers: Set<string>, plainText: string): boolean {
 
 /**
  * The sheet for the verses `keys` of a text. `wordsGiven` holds the numbers whose renderings an earlier message of
- * the same conversation already gave, and takes those given here.
+ * the same conversation already gave, and takes those given here. `versesOnly`: the words of each verse, no renderings.
  */
-export function servedSheet(keys: string[], text: string, wordsGiven: Set<string>): string {
+export function servedSheet(keys: string[], text: string, wordsGiven: Set<string>, versesOnly = false): string {
   const numbers = new Set(numbersNamed(text));
   const plainText = plain(text);
   const verseLines: string[] = [];
@@ -273,7 +284,8 @@ export function servedSheet(keys: string[], text: string, wordsGiven: Set<string
   const wordLines = list.filter(sn => !wordsGiven.has(sn) && renderings.get(sn)).map(sn => `${showWord(sn)}: ${renderings.get(sn)}`);
   for (const sn of list) wordsGiven.add(sn);
   const parts: string[] = [];
-  if (verseLines.length > 0) parts.push(SERVED_WORDS_HEADER, ...verseLines);
+  if (verseLines.length > 0) parts.push(versesOnly ? SERVED_WORDS_HEADER.replace('First each verse', 'Each verse') : SERVED_WORDS_HEADER, ...verseLines);
+  if (versesOnly) return parts.join('\n');
   if (wordLines.length > 0) parts.push(SERVED_RENDERINGS_HEADER, ...wordLines);
   return parts.join('\n');
 }

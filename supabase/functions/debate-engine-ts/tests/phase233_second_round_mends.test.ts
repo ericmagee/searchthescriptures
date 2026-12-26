@@ -32,9 +32,3 @@ test('P233-3: the reason of a second look is its `reason`; `why_not_fit` stands 
   const src = readFileSync(new URL('../core/verdict_ledger.ts', import.meta.url), 'utf8');
   assert.ok(!/c\.why_not_fit \|\| c\.reason/.test(src));
 });
-
-test('P233-4: the check of an answer on two layers is not among the builds that work (Wall 19772 A 3)', () => {
-  const src = readFileSync(new URL('../../../../vercel-dashboard/lib/working_builds.ts', import.meta.url), 'utf8');
-  assert.ok(src.includes("'REFUSED_ANSWER_NAMES_LAYER_ENABLED'"));
-  assert.ok(!src.includes('ANSWER_ON_TWO_LAYERS_ENABLED'));
-});

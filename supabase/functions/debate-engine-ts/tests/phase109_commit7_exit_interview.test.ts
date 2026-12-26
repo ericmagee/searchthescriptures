@@ -1145,7 +1145,9 @@ test('EI-14 (F-3 + Draft 4 Section 3a + W3 WALL-17575 #3 print): Cut l3 verse an
 
   const sendBack = buildExitInterviewRetryPrompt(val.defects);
   assert.ok(sendBack.startsWith('Your exit interview reply is not in the form asked:\n'));
-  assert.ok(sendBack.endsWith('\nGive both answers again, in the same form. L4 field length MAX is 240 char.'));
+  assert.ok(sendBack.includes('\nGive both answers again, in the same form. L4 field length MAX is 240 char.\n'));
+  // The form stands on the return itself (L9-5, Wall 19767 C).
+  assert.ok(sendBack.endsWith(buildExitInterviewPrompt({ voteSide: 'UNDERDETERMINED', verses: [] }).split('\n').slice(-2).join('\n')));
 
   // W3 WALL-17575 #3 required print: one complete real send-back message with 2 lacks
   console.log('--- W3 WALL-17575 #3 COMPLETE SEND-BACK MESSAGE (2 LACKS) ---\n' + sendBack + '\n--- END SEND-BACK ---');

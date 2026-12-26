@@ -3,7 +3,7 @@
  * A check graded MEETS holds one sentence that quotes the answer, and no layers. Every other decision keeps its layers.
  * One rule for both sides. A quote that is not found is asked for once more; after that the grade stands and says so.
  */
-import { decisionStatementsEnabled, STATEMENT_FORM, statementText } from './decision_statements.ts';
+import { decisionStatementsEnabled, JUDGE_STATEMENT_RULE, STATEMENT_FORM, statementText } from './decision_statements.ts';
 
 type Env = Record<string, string | undefined>;
 type Rounds = Record<string, string | null | undefined>;
@@ -28,6 +28,21 @@ export const QUOTE_NOT_FOUND_LINE =
 /** Words of W4 (Wall 19282, 2), after the condition on the page of Final Oversight. */
 export const OVERSIGHT_OWN_DECISION =
   'Your own decision: an APPROVE of a check graded MEETS holds `reason` alone. Every VETO holds its four `layers` and its `reason`.';
+
+/** The judges' rule on statements, with the place of the statement in a check as the condition has it (L3-F3 i, Walls 19733, 19744 C). */
+export const judgeStatementRule = (): string =>
+  answerCheckConditionEnabled()
+    ? JUDGE_STATEMENT_RULE.replace(
+        'Each entry of `links`, `answer_checks`, `concede_answers` and `statement_answers` holds `statement`, after its `layers`:',
+        'Each entry of `links`, `concede_answers` and `statement_answers` holds `statement`, after its `layers`, and each entry of `answer_checks` holds it first:',
+      )
+    : JUDGE_STATEMENT_RULE;
+
+/** After "with its `layers`", where a page asks for entries again: the statement, and the check that holds it alone (Walls 19733, 19744 C). */
+export const statementToo = (checks = false): string =>
+  (decisionStatementsEnabled() ? ' and its `statement` (or `reason` where required)' : '') +
+  (checks && answerCheckConditionEnabled() ? ', a check graded MEETS with its `statement` alone' : '');
+export const MEETS_EXCEPTED = ' (a check graded MEETS excepted)';
 
 /** The condition as a line of a page, or no line while its switch is off. */
 export const checkConditionLines = (...more: string[]): string[] =>

@@ -169,7 +169,7 @@ test('CEL-1 (WALL-17887 #1 + WALL-17873 #2 + WALL-17907): default-OFF switch, ve
       assert.equal(retryOn.includes(CLOSE_ENFORCER_LINKS_RETRY_CLAUSE), true);
       assert.equal(
         retryOn.includes(
-          `| [L3] MAX 6 verses.${CLOSE_ENFORCER_LINKS_RETRY_CLAUSE} | L4 field length MAX is 130 char.`,
+          `| [L3] MAX 6 verses${CLOSE_ENFORCER_LINKS_RETRY_CLAUSE} | [L4] <inference; L4 field length MAX is 130 char.>)`,
         ),
         true,
       );

@@ -2752,6 +2752,7 @@ export async function runWaveBjStep2RetryInFreshStep(
                 ...(parsedPartialBase?.parse_defects ? { parse_defects: parsedPartialBase.parse_defects } : {}),
                 ...(partialConcede ? { concede_answers: partialConcede } : {}),
                 ...(partialStmtAns ? { statement_answers: partialStmtAns } : {}),
+                ...(resultStatementOf(partialObj) ? { result_statement: resultStatementOf(partialObj) } : {}),
               };
             }
           }
@@ -21454,10 +21455,8 @@ export async function stagePanelExitInterview(
         const baseThread: Array<{ role: string; content: string }> =
           Array.isArray(j.conversation_messages) && j.conversation_messages.length > 0
             ? [...j.conversation_messages]
-            : [
-                { role: 'user', content: `Debate topic: ${cp.request.topic}` },
-                { role: 'assistant', content: String(j.raw_text || '') },
-              ];
+            : // The thread was not kept: the judge's own first messages, its system message with them (L9-5, Wall 19767 D).
+              [...buildSeatJudgeMessages(cp, j.seat), { role: 'assistant', content: String(j.raw_text || '') }];
         const firstMessages: Array<{ role: string; content: string }> = [
           ...baseThread,
           { role: 'user', content: prompt },

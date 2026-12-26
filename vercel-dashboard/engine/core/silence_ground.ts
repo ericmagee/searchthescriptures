@@ -19,7 +19,7 @@ const ROW = '(?:rows?|verses?|texts?|lines?|passages?|scriptures?|records?|accou
 const TELL = '(?:stat|narrat|say|tell|mention)';
 const IS_SILENT = '(?:is|are|was|were|remains?|stays?) (?:(?:(?!hardly|scarcely)\\w+ly|still|altogether|quite) )?silent';
 /** A word between the row and its silence that neither denies the silence nor gives it to another. */
-const BETWEEN = `(?!(?:not|never|cannot|neither|nor|hardly|scarcely|that|who|${TELL}(?:e|es|s)?)\\b)\\w+`;
+const BETWEEN = `(?!(?:not|never|nowhere|cannot|neither|nor|hardly|scarcely|that|who|${TELL}(?:e|es|s)?)\\b)\\w+`;
 const SILENT = new RegExp(
   [
     `\\bno (?:\\w+ ){0,3}?${ROW}(?:'s own words)?(?: \\w+){0,3}? ${TELL}(?:e|es|s|ing)?\\b`,

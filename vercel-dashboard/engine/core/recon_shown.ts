@@ -19,11 +19,11 @@ export const liftNeedsQuoteEnabled = (): boolean => isOn('LIFT_NEEDS_QUOTE_ENABL
 
 /** Word for word from Walls 19052 and 19055 B 1. It stands in place of the page's line on HOLD. */
 export const RECON_SHOWN_WORDS = `ACCEPT and HOLD are shown in the same way, from the words printed under the item.
-MISSES: quote the MEANS line, name the part of it that is not met, and quote every sentence of the answer that takes that part up, with the words of the verse that rule against it. Where no sentence takes it up, write NO SENTENCE. A MISSES grade that rests on an excerpt of the answer is never valid.
+MISSES: quote the MEANS line, name the part of it that is not met, and quote every sentence of the answer that takes that part up, with the words of the pressed verse, read together with the verses laid, that rule against it. Where no sentence takes it up, write NO SENTENCE. A MISSES grade that rests on an excerpt of the answer is never valid.
 MEETS: quote the MEANS line, and for each part of it the sentence of the answer that meets it.
 UNFOOTED_L4: quote each lower layer shown in the block, and the link the side gives from it to the step. "A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference." Where two or more are shown, each with its link, ground (a) does not stand. On ground (b), CIRCULAR FOOTING, quote the circular step, set that side's own answer to the topic aside, and say whether the quoted rows still support the step. If they do, the link is not UNFOOTED_L4.
 CONCEDED, or a change away from it: quote the side's own words, with the round, that give the link up, or that still hold it.
-A broken link: quote the side's whole answer at the pressed verse, and for each step of it the words of the verse, with its meaning as shown in the rounds, that the step cannot agree with. A step left unmet makes the collision UNDERDETERMINED at most.
+A broken link: quote the side's whole answer at the pressed verse, and for each step of it the words of the verse, read together with the verses laid, with its meaning as shown in the rounds, that the step cannot agree with. A step left unmet makes the collision UNDERDETERMINED at most.
 NEVER grade "MISSES" or a collision break by treating the opposing side's contested [L4] reading as bare [L1] text, and apply the identical scrutiny to Defender and Challenger alike.`;
 
 /** Word for word from Wall 19150 A; the second sentence stands signed in Commitment 2. */

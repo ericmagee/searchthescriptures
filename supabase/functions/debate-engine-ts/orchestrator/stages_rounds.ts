@@ -1537,6 +1537,10 @@ export function runLayCheck(
   };
 }
 
+/** The rule as the pages of C2 and D3 print it (L8-9, Wall 19767 C); the page of C3 has no such rule. */
+const PIN_RULE =
+  'PROVEN IN [<round>] names a round of either side, not later than this one, that already quotes that verse with its reference in a block carrying two layer kinds; the meaning you press must be the meaning that block exhibits.';
+
 const PIN_ROUND_ORDER = ['CR1', 'DR1', 'CR2', 'DR2', 'CR3', 'DR3', 'CR4', 'DR4'] as const;
 const PIN_REF_RE = /((?:[1-3]\s)?[A-Z][a-z]+(?:\s(?:of\s)?[A-Z][a-z]+)?)\s(\d{1,3}):(\d{1,3})/g;
 
@@ -3109,10 +3113,14 @@ export async function stageSingleRound(
         );
       }
       if (gate.reasons.includes('LAYB')) {
-        retryNoteParts.push('LAYER STRUCTURE: tag every substantive claim with [L1], [L2], [L3], or [L4].');
+        const without = layCheck.missing_blocks;
+        retryNoteParts.push(
+          'LAYER STRUCTURE: each block carries [L1], [L2], [L3] and [L4].' +
+            (without.length > 0 ? ` These blocks do not: ${without.map(b => `"${b}"`).join('; ')}.` : ''),
+        );
       }
       if (pinMisses.length) {
-        retryNoteParts.push('PIN CHECK: ' + pinMisses.join('; '));
+        retryNoteParts.push(`PIN CHECK: ${pinMisses.join('; ')}.${roundKey !== 'C3' ? ` ${PIN_RULE}` : ''}`);
       }
       if (!c3g.pass) {
         const missSet = new Set([...c3g.missing, ...c3g.unanswered]);
@@ -4368,7 +4376,7 @@ export function buildForfeitFormatRetryPrompt(held: Array<{ raw: string; reason:
   return (
     'MECHANICAL ENFORCER FORMAT RETRY: Your previous FORFEIT line(s) below failed deterministic four-layer/cap validation. ' +
     'Fix these violations. Do not change a grade over a length or verse-count cap. ' +
-    `Keep your own substantive CONFIRMED / NOT CONFIRMED ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | ${ENFORCER_L2_SPEC_LINE} | [L3] MAX 6 verses.${enforcerLinksRetryClause()} | L4 field length MAX is 130 char.) and reply with ONLY those corrected FORFEIT line(s):\n\n` +
+    `Keep your own substantive CONFIRMED / NOT CONFIRMED ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | ${ENFORCER_L2_SPEC_LINE} | [L3] MAX 6 verses${enforcerLinksRetryClause()} | [L4] <inference; L4 field length MAX is 130 char.>) and reply with ONLY those corrected FORFEIT line(s):\n\n` +
     held.map(h => `- ${h.raw}\n  ${h.reason}`).join('\n')
   );
 }
@@ -4453,8 +4461,12 @@ export async function runMidDebateConcededGroundForfeitCheck(
     'If ANY gate fails or there is ANY ambiguity, write NOT CONFIRMED.\n' +
     `Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] Inference: ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char.\n` +
     'Reply with ONE line per candidate in exact form:\n' +
-    'FORFEIT: <id> -- CONFIRMED | NOT CONFIRMED -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word (Strong\'s) when at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>' +
-    `${enforcerLinksForm()}\n\n` +
+    // One form, with the links in their place (L8-4 a, Wall 19767 C).
+    (enforcerLinksForm()
+      ? 'FORFEIT: <id> -- CONFIRMED | NOT CONFIRMED -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [LINKS] L1: <the link from [L1] to the inference> L2: <the link from [L2] to the inference> L3: <the link from [L3] to the inference> | [L4] <inference; L4 field length MAX is 130 char.>' +
+        enforcerLinksForm().slice(enforcerLinksForm().lastIndexOf('\n'))
+      : 'FORFEIT: <id> -- CONFIRMED | NOT CONFIRMED -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word (Strong\'s) when at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>') +
+    '\n\n' +
     itemsText;
 
   const messages = injectEnforcerPostureTurns(
@@ -4562,10 +4574,11 @@ export async function runMidDebateConcededGroundForfeitCheck(
       flaggedLine: c.later_quote,
     });
 
-  // A CONFIRMED line with a layer left out goes back once, so that a true forfeit is not lost (W4, Wall 18426 A 3).
+  // A line with a layer left out goes back once: CONFIRMED, so that a true forfeit is not lost (W4, Wall 18426 A 3), and
+  // NOT CONFIRMED, because it is a decision (L8-4 b, Wall 19767 C). The return never turns NOT CONFIRMED into a forfeit.
   const sentBack = candidates.flatMap(c => {
     const hit = parsedPrimary.get(c.id);
-    const chk = hit?.decision === 'CONFIRMED' ? checkWhy(c, hit.why) : null;
+    const chk = hit ? checkWhy(c, hit.why) : null;
     return hit && chk && !chk.ok ? [{ id: c.id, raw: hit.raw, reason: chk.reason, linksOnly: chk.linksOnly }] : [];
   });
   if ((fourLayersRequired() || enforcerLinksEverywhereEnabled()) && sentBack.length > 0) {
@@ -4594,6 +4607,7 @@ export async function runMidDebateConcededGroundForfeitCheck(
       // Only the lines sent back are read from the second reply.
       for (const [id, hit] of first) if (!sentBack.some(x => x.id === id)) parsedPrimary.set(id, hit);
       for (const x of sentBack) if (x.linksOnly && parsedPrimary.get(x.id)?.decision !== 'CONFIRMED') parsedPrimary.set(x.id, first.get(x.id)!);
+      for (const [id, hit] of first) if (hit.decision === 'NOT CONFIRMED' && parsedPrimary.get(id)?.decision !== 'NOT CONFIRMED') parsedPrimary.set(id, hit);
       for (const id of [...parsedPrimary.keys()]) if (!first.has(id)) parsedPrimary.delete(id);
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
@@ -4610,6 +4624,7 @@ export async function runMidDebateConcededGroundForfeitCheck(
   for (const c of candidates) {
     const hit = parsedPrimary.get(c.id);
     if (!hit || hit.decision !== 'CONFIRMED') {
+      const ruled = hit && (fourLayersRequired() || enforcerLinksEverywhereEnabled()) ? checkWhy(c, hit.why) : null;
       logs.push({
         run_token: cp.run_token,
         seat: primarySeat.seat,
@@ -4620,7 +4635,7 @@ export async function runMidDebateConcededGroundForfeitCheck(
         response_line: hit?.raw || null,
         cure_status: 'RECORD-ONLY',
         cure_reason: hit
-          ? `NOT CONFIRMED by Primary Enforcer (${primarySeat.seat}): ${hit.why.slice(0, 300)}`
+          ? `NOT CONFIRMED by Primary Enforcer (${primarySeat.seat}): ${hit.why.slice(0, 300)}${ruled && !ruled.ok ? ` (its layers are not whole: ${ruled.reason})` : ''}`
           : `NOT CONFIRMED (omitted by Primary Enforcer ${primarySeat.seat})`,
         at: nowIso,
       });
@@ -9454,7 +9469,7 @@ export function buildCloseFormatRetryPrompt(
   return (
     'MECHANICAL ENFORCER FORMAT RETRY (WALL-15609 F1): Your previous CLOSE-CONTRADICTION line(s) below failed deterministic four-layer/cap validation. ' +
     'Fix these violations. Do not change a grade over a length or verse-count cap. ' +
-    `Keep your own substantive CONFIRMED / REVERSED READING / NOT A CONTRADICTION ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | ${l2Spec} | [L3] MAX 6 verses.${linksSpec} | L4 field length MAX is 130 char.) and reply with ONLY those corrected CLOSE-CONTRADICTION line(s):\n\n` +
+    `Keep your own substantive CONFIRMED / REVERSED READING / NOT A CONTRADICTION ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | ${l2Spec} | [L3] MAX 6 verses${linksSpec} | [L4] <inference; L4 field length MAX is 130 char.>) and reply with ONLY those corrected CLOSE-CONTRADICTION line(s):\n\n` +
     heldForSide.map(r => `- ${r.id} (${r.side} LINK ${r.link}): ${r.note}`).join('\n')
   );
 }
@@ -10941,7 +10956,9 @@ export async function stagePrePanelCloseChal(
           note = `${note} (__occ: added reference only)`.trim();
         }
       }
-      if (st === 'CONFIRMED') {
+      // Two sentences of the closing round itself are ruled by closeRoundPairFault above and by nothing else: that a sentence stood before clears no such pair (W4, Wall 19790 C; ASK 234).
+      const within = p.earlier_round === (p.side === 'DEFENDER' ? 'CR4' : 'DR4');
+      if (st === 'CONFIRMED' && !within) {
         const priorRounds =
           p.side === 'DEFENDER'
             ? [cp.rounds.CR2 || '', cp.rounds.CR3 || '']
@@ -11036,7 +11053,7 @@ export async function stagePrePanelCloseChal(
     baseMsgs[lastIdx] = {
       ...baseMsgs[lastIdx],
       content:
-        `${baseMsgs[lastIdx].content}\n\nMANDATORY ACKNOWLEDGMENT RETRY (OP-ENF-ACK): You omitted or left an ungrounded statement for candidate ID(s): ${missingIds.join(', ')}. Explicitly answer EVERY missing ID with CONFIRMED, REVERSED READING (VERSE only), or NOT A CONTRADICTION plus a grounded four-layer statement (never NO ANSWER).`,
+        `${baseMsgs[lastIdx].content}\n\nMANDATORY ACKNOWLEDGMENT RETRY (OP-ENF-ACK): You omitted or left an ungrounded statement for candidate ID(s): ${missingIds.join(', ')}. Explicitly answer EVERY missing ID with CONFIRMED, REVERSED READING (VERSE only), or NOT A CONTRADICTION plus a grounded four-layer statement (never NO ANSWER). Each answer is one CLOSE-CONTRADICTION line in the form above, with [L1], [L2], [L3]${closeEnforcerLinksEnabled() ? ', [LINKS]' : ''} and [L4]. L4 field length MAX is 130 char.`,
     };
     try {
       const retryRes = await transports.llm.call({

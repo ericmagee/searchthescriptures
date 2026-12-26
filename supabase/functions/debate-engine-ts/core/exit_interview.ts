@@ -270,7 +270,7 @@ export function selectExitInterviewJudges(params: {
  * Expands same-book chapter:verse shorthand (e.g. `Numbers 1:2 and 1:18`, `Numbers 1:2; 1:18`)
  * before `expandVerseRangesInText` so `1:2 and 1:18` is never mangled into `1:1:18`.
  */
-function expandExitInterviewRefs(text: string): string {
+export function expandExitInterviewRefs(text: string): string {
   let out = String(text || '');
   const re =
     /\b((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?)\s+(\d{1,3}:\d{1,3}(?:\s*[-\u2013\u2014]\s*\d{1,3})?)\s*(?:,|\s+and\s+|\s*&\s*|;\s*)\s*(\d{1,3}:\d{1,3}(?:\s*[-\u2013\u2014]\s*\d{1,3})?)\b/g;
@@ -392,6 +392,11 @@ export function formatFallbackVerseWordLines(
     .map(l => (labelPrefixRe.test(l) ? l : `${label} -- ${l}`));
 }
 
+const EXIT_INTERVIEW_FORM = [
+  'RETURN STRICT JSON AND NOTHING ELSE:',
+  '{"answers":[{"question":1,"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}},{"question":2,"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}]}',
+];
+
 /**
  * Exact verbatim Exit Interview user turn per `exit_interview_w1_d3.md` Section 3 (`a58c6ab09`),
  * led by the approved `PLEASE BE AWARE` notice unchanged.
@@ -434,8 +439,7 @@ export function buildExitInterviewPrompt(params: {
     '`links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your answer;',
     `\`l4\`, your answer. ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 240 char.`,
     '',
-    'RETURN STRICT JSON AND NOTHING ELSE:',
-    '{"answers":[{"question":1,"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}},{"question":2,"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}]}',
+    ...EXIT_INTERVIEW_FORM,
   ].join('\n');
 }
 
@@ -686,6 +690,7 @@ export function buildExitInterviewRetryPrompt(defects: string[]): string {
     'Your exit interview reply is not in the form asked:',
     ...defects.map(d => `- ${d}`),
     `Give both answers again, in the same form. L4 field length MAX is ${JUDGE_L4_MAX_CHARS} char.`,
+    ...EXIT_INTERVIEW_FORM,
   ].join('\n');
 }
 

@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { fourLayersWords, LAYERS_STRUCTURE_RULE, renderingsLine, SERVED_WORDS_HEADER } from '../core/original_words.ts';
+import { fourLayersWords, LAYERS_STRUCTURE_RULE, renderingsLine, SERVED_RENDERINGS_HEADER, SERVED_WORDS_HEADER } from '../core/original_words.ts';
 import { fourLayersMessages, withFourLayers } from '../orchestrator/four_layers_request.ts';
 import { checkCloseEnforcerLinks, checkEnforcerFourLayerSubstance } from '../core/panel_pipeline.ts';
 import * as readersRule from '../core/readers_layers_rule.ts';
@@ -77,7 +77,7 @@ test('WR-3: a later step of the same conversation gives the same sheet, and give
   assert.equal(later[3].content, 'Send back: [CR1] Matthew 1:18.');
 });
 
-test("WR-4: the debaters' pages, what they and the readers sign, and the keystone questions go out as they are; the readers keep their own sheet", async () => {
+test("WR-4: the debaters' pages, what they and the readers sign, and the keystone questions go out as they are; the readers get the words of each verse beside their own sheet", async () => {
   const sent: any[] = [];
   const base = { db, llm: { call: async (r: any) => (sent.push(r), { text: '' }) }, drive: {} } as any;
   await on(() => assert.equal(withFourLayers(base), base), 'false');
@@ -94,8 +94,10 @@ test("WR-4: the debaters' pages, what they and the readers sign, and the keyston
       const c = sent.pop().messages[0].content;
       assert.ok(!c.includes('when at issue') && c.includes(SERVED_WORDS_HEADER), stage);
     }
-    await t.llm.call({ stage: 'BAD_TESTIMONY_P1_R2', seat: 's', messages: [{ role: 'user', content: `${text}\n==================== SERVED LEXICON SHEET (DEDUPLICATED) ====================\nG1537` }] } as any);
-    assert.ok(!sent.pop().messages[0].content.includes(SERVED_WORDS_HEADER));
+    await t.llm.call({ stage: 'BAD_TESTIMONY_P1_R2', seat: 's', messages: [{ role: 'user', content: `${text}\n==================== SERVED LEXICON SHEET (DEDUPLICATED) ====================\nG1537 ek: out of\n\nG3588 is named below the sheet` }] } as any);
+    const own = sent.pop().messages[0].content;
+    assert.ok(own.includes(SERVED_WORDS_HEADER.replace('First each', 'Each')) && own.includes('\nMatthew 1:18: '), 'the words of each verse (L6-1, Wall 19735 D)');
+    assert.ok(!own.includes(SERVED_RENDERINGS_HEADER), 'their own sheet has the dictionary rows');
     const posture = 'POSTURE FOR ACCEPTANCE\n[CR1] Matthew 1:18 `l2`';
     await t.llm.call({ stage: 'PANEL_JUDGING', seat: 's', messages: [{ role: 'user', content: posture }] } as any);
     assert.equal(sent.pop().messages[0].content, posture);

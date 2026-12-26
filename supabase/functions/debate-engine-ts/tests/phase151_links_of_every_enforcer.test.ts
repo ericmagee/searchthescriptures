@@ -203,7 +203,12 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
       const ok = await run('', GOOD, '', GOOD);
       assert.deepEqual(ok.asked.map(a => a.stage), ['FORFEIT_CHECK_R2', 'FORFEIT_CHECK_R2_SENDBACK', 'FORFEIT_CHECK_R2_OVERSIGHT', 'FORFEIT_CHECK_R2_OVERSIGHT_RETRY']);
       assert.deepEqual(ok.res.forfeit?.offending_sides, [side]);
-      for (const a of ok.asked) assert.ok(lastOf(a).includes(/SENDBACK|RETRY/.test(a.stage) ? CLOSE_ENFORCER_LINKS_RETRY_CLAUSE : CLOSE_ENFORCER_LINKS_APPENDIX_ADD), a.stage);
+      for (const a of ok.asked) assert.ok(lastOf(a).includes(/SENDBACK|RETRY/.test(a.stage) ? CLOSE_ENFORCER_LINKS_RETRY_CLAUSE : a.stage === 'FORFEIT_CHECK_R2' ? CLOSE_ENFORCER_LINKS_APPENDIX_ADD.slice(CLOSE_ENFORCER_LINKS_APPENDIX_ADD.lastIndexOf('\n')) : CLOSE_ENFORCER_LINKS_APPENDIX_ADD), a.stage);
+      // One form, with the links in their place (L8-4 a, Wall 19767 C).
+      const first = lastOf(ok.asked[0]);
+      assert.equal(first.split('FORFEIT: <id> -- CONFIRMED | NOT CONFIRMED -- [L1]').length, 2);
+      assert.match(first, /\| \[L2\] <the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID> \| \[L3\] [^\n]*\| \[LINKS\] L1: [^\n]*\| \[L4\] <inference; L4 field length MAX is 130 char\.>\n/);
+      assert.doesNotMatch(first, /FORM OF THE LINE/);
       for (const bad of [await run('', '', GOOD, GOOD), await run('', GOOD, '', ''), await run('', GOOD, '', GOOD, 'NOT CONFIRMED'), await run('', GOOD, '', GOOD, 'CONFIRMED', 'VETO')]) {
         assert.equal(bad.res.forfeit, null);
         assert.ok(bad.res.logs.some(l => l.cure_status === 'HELD' && /\[LINKS\]/.test(l.cure_reason!)));

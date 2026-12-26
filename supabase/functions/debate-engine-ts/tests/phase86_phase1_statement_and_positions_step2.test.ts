@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { withKeystoneList } from './keystone_list_fixture.ts';
+import { JUDGE_L4_MAX_CHARS_RULE } from '../core/cure.ts';
+import { VERBATIM_LINKS_RULE_LINE } from '../prompts/panel_prompts.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -897,7 +899,9 @@ test('P86-8 (STEP 2 REV 3: S-a..S-f + W4 POLISH 2/3): Verbatim S1 retry clauses,
     assert.ok(!prompt.includes(item.code), `S-a(${item.code}): must NOT leak internal code token`);
     assert.ok(!prompt.includes('STATEMENT CHECK'), `S-a(${item.code}): must NOT add an unapproved heading`);
     assert.ok(!prompt.includes('internal debug reason'), `S-a(${item.code}): must NOT leak prose defect reason`);
-    const prefixLine = prompt.split('\n\n')[0];
+    // The rule on `links` and the limit of `l4` follow on lines of their own (L4-F5, L4-F6, Wall 19766 B 6).
+    const [prefixLine, ...rules] = prompt.split('\n\n')[0].split('\n');
+    for (const r of rules) assert.ok([VERBATIM_LINKS_RULE_LINE, JUDGE_L4_MAX_CHARS_RULE].includes(r), r);
     const clauseText =
       prefixLine.includes(': ') && item.slot !== 'STATEMENT'
         ? prefixLine.slice(prefixLine.indexOf(': ') + 2)

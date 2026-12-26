@@ -4,7 +4,8 @@ import test from 'node:test';
 
 import { classRuleOf, classRulesOfCounts, computePhase2ConcedeCounts, validateConcedeAnswersVsAcknowledgment, type BadTestimonyDashboardState, type Phase2LedgerEntry } from '../core/bad_testimony_dashboard.ts';
 import { circularDraft3Enabled } from '../core/circular_draft3.ts';
-import { APPROVER_STATEMENT_FORM, APPROVER_STATEMENT_RULE, OVERRIDE_COUNTS_FORM, OVERRIDE_LINES_OPENING } from '../core/override_approval.ts';
+import { APPROVER_STATEMENT_FORM, APPROVER_STATEMENT_RULE, OVERRIDE_COUNTS_FORM, overrideLinesRule } from '../core/override_approval.ts';
+import { overrideRuleNow } from '../core/concede_repairs.ts';
 import { firstFault } from '../core/sheet_mend.ts';
 import { concedesThatStand, extractCanonicalChecklist, formatOverrideOutcome, parseConcedeAnswersArray, type FourLayers, type JudgeConcedeAnswer } from '../core/verdict_ledger.ts';
 import { checkOverrides, overrideChecksWait, withFacts } from '../orchestrator/override_check.ts';
@@ -261,7 +262,14 @@ on('TA-10: without time the check waits for its own step, and is settled there',
 });
 
 on('TA-11: the words stand once for each seat, and every form and class rule is found', () => {
-  for (const role of ['judge', 'central_enforcer', 'final_oversight'] as const) assert.equal(buildPhase2B3RuleText(role).split(OVERRIDE_LINES_OPENING).length, 2);
+  for (const role of ['judge', 'central_enforcer', 'final_oversight'] as const) {
+    const page = buildPhase2B3RuleText(role);
+    assert.equal(page.split(overrideRuleNow(overrideLinesRule(role))).length, 2);
+    // The Central Enforcer gives no acknowledgment, and only a judge has a vote (L7-1, Wall 19767 B).
+    for (const [once, times] of [['An OVERRIDE answers each entered line apart', 1], ['an AGREE may be given although THE ACKNOWLEDGMENT', role === 'central_enforcer' ? 0 : 1], ['Your vote stays your own.', role === 'judge' ? 1 : 0]] as const)
+      assert.equal(page.toLowerCase().split(once.toLowerCase()).length, times + 1, `${role}: ${once}`);
+    assert.doesNotMatch(page, /three fields more|Two fields\./);
+  }
   assert.match(formatPhase2ConcedeDefectLine({ link_id: 'D1', code: 'MISSING_CONCEDE_ANSWER', reason: '' }), /An OVERRIDE answers each entered line apart/);
   for (const n of [1, 2, 3, 4]) assert.match(classRuleOf(`CLASS ${n}`), new RegExp(`^CLASS ${n}, `));
   assert.match(classRuleOf('CLASS 1'), circularDraft3Enabled() ? /are the words of the reason a row, or are they that side's answer\?/ : /TEST, in two parts/);

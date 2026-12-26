@@ -69,7 +69,9 @@ test('BS-2: no text that tests a debater\'s link, premise or press changes its t
       const sys = buildCentralEnforcerMessages(rounds, checklist)[0].content;
       const line = (t: string) => t.split('\n').filter(l => l.startsWith('1. Test substantive 4-layer soundness'));
       assert.equal(line(sys).length, 1);
-      assert.equal(line(sys)[0].includes('or NOT LAID'), layersRule === 'true');
+      // NOT LAID is an answer for its own `l2`, no part of the test of a debater's link (L5-3, Wall 19767 A).
+      assert.equal(line(sys)[0].includes('or NOT LAID'), false);
+      assert.equal(line(sys)[0].includes('as laid in the record or on the served sheet'), layersRule === 'true');
       const after = fourLayersWords(sys);
       assert.deepEqual(line(after), line(sys), `the test of a debater's link, layers rule ${layersRule}`);
       assert.equal(steps(after), layersRule === 'true' ? 1 : 0, 'beside its own `l4` only');

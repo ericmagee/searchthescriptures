@@ -257,7 +257,7 @@ test('LR-6: Central Enforcer (WALL-17475 C1 & E(2)) is OFF-invariant and ON carr
   assert.equal(onMsg.split(READERS_ENFORCERS_LAYERS_RULE_130_NO_NOVERSE).length, 2, 'CENTRAL_ENFORCER: rule once');
   assert.equal(onMsg.includes('NO VERSE'), false, 'NO VERSE is NOT open to Central Enforcer grade');
   assert.ok(onMsg.includes(JUDGE_L4_CHECKER_LINE));
-  assert.ok(onMsg.includes('`[L2]` the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID'));
+  assert.ok(onMsg.includes('`[L2]` the Hebrew or Greek of that verse as laid in the record or on the served sheet, `[L3]`')); // no NOT LAID in the test of a debater's link (L5-3)
   assert.ok(
     onMsg.includes('{"id":"D2","layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"answer":"AGREE|OVERRIDE"'),
     'concede_answers places layers+links before answer',

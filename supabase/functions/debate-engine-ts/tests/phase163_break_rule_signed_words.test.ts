@@ -62,8 +62,8 @@ const T9 = ' On a link entry, `links` shows for each lower layer "the link from 
 const silence = (q: string) => `mere non-statement without proved textual contradiction or exclusion is ${q}UNDERDETERMINED${q}, not a break`;
 const FOOTING = [T1_IN, T1_OUT] as const;
 const CHANGES: Record<keyof typeof pages, ReadonlyArray<readonly [string, string]>> = {
-  judge: [FOOTING, [T2, ''], [T3, silence('"')], ['graded "MEETS" for that side', 'graded "MEETS" or "UNDERDETERMINED" for that side'], [T8, ''], [T9, '']],
-  enforcer: [FOOTING, [T2, ''], [T3, silence('`')], ['graded `MEETS` for that side', 'graded `MEETS` or `UNDERDETERMINED` for that side'], [`.${T8}`, ''], [`.${T9}`, '']],
+  judge: [FOOTING, [T2, ''], [T3, silence('"')], ['graded "MEETS" for that side unless', 'graded "MEETS" for that side, or whose collision at that verse you graded "UNDERDETERMINED", unless'], [T8, ''], [T9, '']],
+  enforcer: [FOOTING, [T2, ''], [T3, silence('`')], ['graded `MEETS` for that side unless', 'graded `MEETS` for that side, or whose collision at that verse you graded `UNDERDETERMINED`, unless'], [`.${T8}`, ''], [`.${T9}`, '']],
   oversight: [FOOTING, [`-${T9}\n`, ''], ['whose only ground is that no verse states the link. Never VETO a break merely because the point is disputed.', 'that relies on mere non-statement rather than proved textual exclusion.']],
   reconsider: [
     ['ONLY by directly refuting the `[L1]-[L3]` rows of your own grade across all four layers (`layers.l1`..`layers.l4`).', 'with full 4-layer grounding (`layers.l1`..`layers.l4`).'],

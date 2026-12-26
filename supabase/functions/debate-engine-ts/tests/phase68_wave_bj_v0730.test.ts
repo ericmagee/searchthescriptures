@@ -864,7 +864,7 @@ await test('T7 (WRONG-IF): 0-byte Plain csys/dsys diff + exact Ruling 184 disclo
     ['FinalOversight', surfaces[4][1]],
   ] as const) {
     assert.ok(/misreading (?:and|is) NEVER a failed link/i.test(txt), `${label} carries symmetric judge half-answer misreading rule`);
-    assert.ok(/only textual breaks/i.test(txt) && /Commitment 15/i.test(txt), `${label} carries textual-breaks-only rule`);
+    assert.ok(/only textual breaks/i.test(txt) && (label === 'Judge' ? /Commitment 15/i : /a bare flip of the keystone by count/).test(txt), `${label} carries textual-breaks-only rule`);
   }
 });
 

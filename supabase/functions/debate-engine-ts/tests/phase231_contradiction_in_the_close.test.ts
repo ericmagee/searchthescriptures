@@ -11,11 +11,11 @@ const WHY = '[L1] Romans 1:3 "made of the seed of David according to the flesh" 
 
 const ROWS = '[L1] Romans 1:3 "made of the seed of David according to the flesh"\n[L2] sperma (G4690): "seed, offspring"\n[L3] Acts 2:30 "of the fruit of his loins, according to the flesh"';
 
-async function statusOf(side: 'DEFENDER' | 'CHALLENGER', earlier: string, closing: string, close = `LINK 4: ${FIRST} It stands on the rows. ${LATER}`): Promise<{ confirmed: number; log: string }> {
+async function statusOf(side: 'DEFENDER' | 'CHALLENGER', earlier: string, closing: string, close = `LINK 4: ${FIRST} It stands on the rows. ${LATER}`, second = ''): Promise<{ confirmed: number; log: string }> {
   const P = side === 'DEFENDER' ? 'CR' : 'DR';
   const cp: any = createInitialCheckpoint({ run_token: 'p231', topic: 'Test topic', defender_profile: 'plain', challenger_profile: 'plain' } as any);
   cp.flags.regrade = true;
-  cp.rounds = { CR1: `LINK 4: a\n${ROWS}`, CR2: 'b', CR3: 'LINK 4: c', CR4: 'LINK 4: d', DR1: `e\n${ROWS}`, DR2: 'f', DR3: 'LINK 4: g', DR4: 'LINK 4: h', [`${P}4`]: close };
+  cp.rounds = { CR1: `LINK 4: a\n${ROWS}`, CR2: 'b', CR3: 'LINK 4: c', CR4: 'LINK 4: d', DR1: `e\n${ROWS}`, DR2: 'f', DR3: 'LINK 4: g', DR4: 'LINK 4: h', [`${P}4`]: close, ...(second ? { [`${P}2`]: second } : {}) };
   cp.verse_sheets = { D1: [
     { book: 'Romans', chapter: 1, verse: 3, text: 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;' },
     { book: 'Acts', chapter: 2, verse: 30, text: 'Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;' },
@@ -41,6 +41,19 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
       assert.equal(r.confirmed, 0, `${a} / ${b}`);
       assert.match(r.log, why);
     }
+  });
+}
+
+for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
+  test(`P231-4 ${side}: a sentence of the pair that stood in an earlier round clears nothing (W4, Wall 19790 C)`, async () => {
+    const close = `LINK 4: ${FIRST} It stands on the rows. ${LATER}`;
+    assert.equal((await statusOf(side, FIRST, LATER, close, `LINK 4: ${LATER}`)).confirmed, 1);
+    assert.equal((await statusOf(side, FIRST, LATER, close, `LINK 4: ${FIRST} ${LATER}`)).confirmed, 1);
+    // Claimed, withdrawn, and in the close withdrawn again and then claimed again.
+    assert.equal((await statusOf(side, LATER, FIRST, `LINK 4: ${LATER} It stands on the rows. ${FIRST}`, `LINK 4: ${FIRST} ${LATER}`)).confirmed, 1);
+  });
+  test(`P231-5 ${side}: a closing sentence said twice is taken at its last place`, async () => {
+    assert.equal((await statusOf(side, FIRST, LATER, `LINK 4: ${LATER} It stands on the rows. ${FIRST} And again: ${LATER}`)).confirmed, 1);
   });
 }
 

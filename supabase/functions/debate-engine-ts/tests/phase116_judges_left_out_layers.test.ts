@@ -43,7 +43,7 @@ import {
   stagePersistAndDrive,
   unwrapJudgeTextForDisplay,
 } from '../orchestrator/stages_persist.ts';
-import {
+import { PASSED_OVER_FORM,
   buildFinalOversightMessages,
   buildJudgeLayersSendBackPrompt,
   buildPhase2JudgeCall1Messages,
@@ -453,7 +453,7 @@ test('JLL-1: default-OFF 0-byte diff + exact verbatim Place 1/Place 2 Draft 2 + 
         c1Msgs[0].content.includes('"dashboard_acknowledgment":[{"num":1,"against":"YES|NO","line":"[CR1] ...","ground":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}'),
       );
       assert.ok(
-        c1Msgs[0].content.includes('"statement":[{"side":"DEFENDER","point":"STRONGEST","id":"D1","against":"C1","round":"CR1","line":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}'),
+        c1Msgs[0].content.includes('"statement":[{"side":"DEFENDER","point":"STRONGEST","id":"D1","against":"C1","round":"CR1","line":"...","passed_over":"' + PASSED_OVER_FORM.strongest + '","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}'),
       );
       const oneCallMsgs = buildVerdictLedgerJudgeMessages(
         { topic: 'Topic', rounds: SAMPLE_ROUNDS, statementEnabled: true, judgesLayersRuleEnabled: true } as any,

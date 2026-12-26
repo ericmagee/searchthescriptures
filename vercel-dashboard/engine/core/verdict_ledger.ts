@@ -506,6 +506,8 @@ export interface StatementDefect {
     | 'PASSED_OVER_TOO_LONG'
     | 'WITHDRAWN_NON_LOAD_BEARING_LINE';
   reason: string;
+  /** PASSED_OVER_REQUIRED: the numbers that the page lists. */
+  listed_nums?: number[];
 }
 
 export interface StatementValidationResult {
@@ -2593,6 +2595,7 @@ export function validateJudgeStatement(
                 side: e.side,
                 point: e.point,
                 code: 'PASSED_OVER_REQUIRED',
+                listed_nums: oppKsCharges,
                 reason: `${e.side} STRONGEST passed over listed keystone charge(s) [${oppKsCharges.join(', ')}] without naming their numbers and why another line presses harder.`,
               });
             }
@@ -2700,6 +2703,7 @@ export function validateJudgeStatement(
                 side: e.side,
                 point: e.point,
                 code: 'PASSED_OVER_REQUIRED',
+                listed_nums: listedNums,
                 reason: `${e.side} WEAKEST passed over listed page line(s) [${listedNums.join(', ')}] without naming their numbers and why none is weaker.`,
               });
             }

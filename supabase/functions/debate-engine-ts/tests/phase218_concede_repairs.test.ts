@@ -328,7 +328,7 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
     on();
     const [d] = check(['NO']);
     assert.equal(d.code, 'AGREE_WITH_ACK_NO');
-    assert.match(formatPhase2ConcedeDefectLine(d), /answers NO on line 8, .*OVERRIDE with the ground and its layers, or AGREE with the reason the entry is right, each with its layers\./);
+    assert.match(formatPhase2ConcedeDefectLine(d), /answers NO on line 8, .*OVERRIDE with the ground and its layers, or AGREE with the reason the entry is right, each with its layers(?: and its statement)?\./);
     assert.deepEqual(check(['YES']), []);
     assert.deepEqual(check(['NO'], false), [], 'the second reply is a full answer');
     assert.deepEqual(check(['NO', 'YES'], true, [8, 9]), [], 'a line that has YES still concedes the keystone');
@@ -344,7 +344,7 @@ test('CR-10: the page sentence is the one of Wall 19363 A 3, and the live one wi
   on();
   for (const role of ['judge', 'central_enforcer', 'final_oversight'] as const) {
     const t = buildPhase2B3RuleText(role);
-    assert.equal(t.split(AGREE_AFTER_A_REFUSAL).length, 2);
+    assert.equal(t.split(AGREE_AFTER_A_REFUSAL).length, role === 'central_enforcer' ? 1 : 2); // it gives no acknowledgment (L7-1)
     assert.ok(!t.includes(live));
   }
   on(false);

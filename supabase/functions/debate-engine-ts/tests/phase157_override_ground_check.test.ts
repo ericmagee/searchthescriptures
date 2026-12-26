@@ -462,7 +462,9 @@ const check = (
 
 test('OC-1: the words served are the words that passed the paid test, and the rule stands once for each seat', () =>
   withEnv(ON, () => {
-    assert.equal(crypto.createHash('md5').update(OVERRIDE_CHECK_SYSTEM_PROMPT).digest('hex'), 'eb7f8c9f45164038feafb8ce0e560d45');
+    assert.equal(crypto.createHash('md5').update(OVERRIDE_CHECK_SYSTEM_PROMPT.replace('The answer below says that the entry does not stand', () => 'A judge answers that the entry does not stand')).digest('hex'), 'eb7f8c9f45164038feafb8ce0e560d45');
+    // One change since that test, agreed at Wall 19767 B (L7-4, 4c): the answer may be an enforcer's.
+    assert.equal(OVERRIDE_CHECK_SYSTEM_PROMPT.split('The answer below says that the entry does not stand').length, 2);
     for (const role of ['judge', 'central_enforcer', 'final_oversight'] as const) {
       const rule = buildPhase2B3RuleText(role);
       assert.equal(rule.split(overrideRuleNow(OVERRIDE_V2_DRAFT2_RULE)).length, 2);

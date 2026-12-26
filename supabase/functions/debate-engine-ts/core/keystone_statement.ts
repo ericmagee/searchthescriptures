@@ -68,7 +68,7 @@ export function keystoneLines(rounds: Rounds, checklist: CanonicalChecklist | nu
 
 /** The list stands in the keystone's own entry, before its layers and its grade. */
 const KEYSTONE_FORM =
-  '{"id":"...","keystone_lines":[{"line":"Book Ch:V|G1|NO GRANT","words":"[ROUND] \\"...\\"|NONE","footing":{"l1":"...","l2":"...","l3":"..."}|"NO FOOTING"}],"layers":{...},"status":"..."}';
+  '{"id":"...","keystone_lines":[{"line":"Book Ch:V|G1|NO GRANT","words":"[ROUND] \\"...\\"|NONE","footing":{"l1":"...","l2":"...","l3":"..."}|"NO FOOTING"}],"layers":{...},"status":"...","reason":"..."}';
 
 export function formatKeystoneLines(lines: KeystoneLines[]): string {
   return [

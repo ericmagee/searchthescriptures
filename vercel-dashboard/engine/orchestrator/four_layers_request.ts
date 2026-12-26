@@ -3,6 +3,7 @@
  * it puts in the words of `fourLayersWords` and the served sheet of the verses that the request names.
  */
 import {
+  auditsAJudge,
   fourLayersWords,
   numbersNamed,
   numbersOfVerse,
@@ -14,7 +15,7 @@ import {
 } from '../core/original_words.ts';
 import { extractAllCanonicalKjvRefs } from '../core/panel_pipeline.ts';
 import { fourLayersRequired, isApocryphaKey, NO_L2_FOR_APOCRYPHA } from '../core/readers_layers_rule.ts';
-import { expandVerseRangesInText } from '../core/verdict_ledger.ts';
+import { expandExitInterviewRefs } from '../core/exit_interview.ts';
 import type { OrchestratorTransports, VerseRef } from './types.ts';
 
 /**
@@ -30,15 +31,18 @@ const HOLDS_RECORD = /(?:CR|DR)[1-4]/;
 /** The enforcers are given the rounds in their system message, under this heading. */
 const ROUNDS_IN_SYSTEM = /^DEBATE ROUNDS \(cached full record/m;
 const POSTURE = /^(?:ENFORCER |READER )?POSTURE FOR ACCEPTANCE/;
-/** The two readers keep the sheet with the dictionary rows that they have (Wall 18405 B 3). */
+/**
+ * The two readers have a sheet of their own, with the dictionary rows of the words that a side cited (Wall 18405 B 3).
+ * The words of each verse are added to it, without the renderings (L6-1, Walls 19729, 19735 D, 19739 E 1).
+ */
 const READERS_SHEET = /=====* SERVED LEXICON SHEET|^SERVED LEXICON SHEET:|SERVED LEXICON SHEET \(deduplicated/m;
 
 type Msg = { role: string; content: string };
 
 export async function fourLayersMessages(messages: Msg[], db: OrchestratorTransports['db']): Promise<Msg[]> {
-  const out = messages.map(m => (m.role === 'assistant' ? m : { ...m, content: fourLayersWords(m.content) }));
+  const ofAJudge = messages.some(m => m.role !== 'assistant' && auditsAJudge(m.content));
+  const out = messages.map(m => (m.role === 'assistant' ? m : { ...m, content: fourLayersWords(m.content, ofAJudge) }));
   if (!out.some(m => m.role !== 'assistant' && ASKS_LAYERS.test(m.content))) return out;
-  if (messages.some(m => READERS_SHEET.test(m.content))) return out;
   const given = new Set<string>();
   const byMessage = out.map((m, i) => {
     // The text before the change is read, so that a later step of the same conversation gives the same sheet.
@@ -46,7 +50,7 @@ export async function fourLayersMessages(messages: Msg[], db: OrchestratorTransp
     const holds = m.role === 'user' ? HOLDS_RECORD.test(text) && !POSTURE.test(text) : m.role === 'system' && ROUNDS_IN_SYSTEM.test(text);
     if (!holds) return null;
     const refs: Array<VerseRef & { key: string; label: string }> = [];
-    for (const r of extractAllCanonicalKjvRefs(expandVerseRangesInText(messages[i].content))) {
+    for (const r of extractAllCanonicalKjvRefs(expandExitInterviewRefs(messages[i].content))) {
       if (given.has(r.key)) continue;
       given.add(r.key);
       refs.push({ book: r.book, chapter: r.chapter, verse: r.verse, key: r.key, label: `${r.book} ${r.chapter}:${r.verse}` });
@@ -77,9 +81,10 @@ export async function fourLayersMessages(messages: Msg[], db: OrchestratorTransp
     rememberWords(lx, rend);
   }
   const wordsGiven = new Set<string>();
+  const readers = messages.some(m => READERS_SHEET.test(m.content));
   return out.map((m, i) => {
     const refs = byMessage[i];
-    const sheet = refs ? servedSheet(refs.map(r => r.label), messages[i].content, wordsGiven) : '';
+    const sheet = refs ? servedSheet(refs.map(r => r.label), messages[i].content, wordsGiven, readers) : '';
     const more = [sheet, refs?.some(r => isApocryphaKey(r.key)) ? NO_L2_FOR_APOCRYPHA : ''].filter(Boolean).join('\n');
     return more ? { ...m, content: `${m.content}\n\n${more}` } : m;
   });

@@ -18,6 +18,7 @@ import {
 } from './override_ground_checker.ts';
 import type { OverrideQuestion, OverrideRows } from './override_ground_checker.ts';
 import { replyIn } from './entry_reply.ts';
+import { numbersNamed } from './original_words.ts';
 import { coerceLinksToObject } from './readers_layers_rule.ts';
 import { approverWordsDraft3 } from './circular_draft3.ts';
 import type { OverrideLineItem } from './verdict_ledger.ts';
@@ -38,12 +39,28 @@ export const OVERRIDE_OWN_WORDS_RULE = [
 export const OVERRIDE_COUNT_RULE =
   "`ground`, the words of that line's own class rule by which it is not bad testimony, copied; `shown`, the rows or the words of the round on which that rests, each with `link`.";
 
-export const OVERRIDE_LINES_RULE = [
-  OVERRIDE_LINES_OPENING,
-  `Where the entry names a fact: ${OVERRIDE_V2_DRAFT2_RULE}`,
-  `Where the entry names no fact: ${OVERRIDE_OWN_WORDS_RULE}`,
-  `On a concede by count: ${OVERRIDE_COUNT_RULE}`,
-].join('\n');
+const VOTE = 'Your vote stays your own.';
+const AGREE_WITH_NO = ' An AGREE may be given although THE ACKNOWLEDGMENT answered NO on that line, and it does not change the acknowledgment.';
+const without = (text: string, ...parts: string[]): string =>
+  parts.reduce((t, p) => {
+    if (!t.includes(p)) throw new Error(`Override rule: its words were not found: ${p.slice(0, 60)}`);
+    return t.replace(p, '');
+  }, text);
+/**
+ * The rule as a page prints it where `counts` is asked (Wall 19766 B 7): no head that numbers the fields of an older form,
+ * the sentence on AGREE once, for all three kinds, and the vote once and for a judge, or not at all where the page says it
+ * elsewhere. The Central Enforcer writes no acknowledgment (L7-1, Wall 19767 B).
+ */
+export const overrideLinesRule = (role: 'judge' | 'central_enforcer' | 'final_oversight', voteElsewhere = false): string =>
+  [
+    without(OVERRIDE_LINES_OPENING, ` ${VOTE}`),
+    `Where the entry names a fact:${without(OVERRIDE_V2_DRAFT2_RULE, 'An OVERRIDE of a concede of the keystone has three fields more.', AGREE_WITH_NO, ` ${VOTE}`)}`,
+    `Where the entry names no fact:${without(OVERRIDE_OWN_WORDS_RULE, 'Two fields. ', ` ${VOTE}`).replace(/^/, ' ')}`,
+    `On a concede by count: ${OVERRIDE_COUNT_RULE}`,
+    [role === 'central_enforcer' ? '' : AGREE_WITH_NO.trim(), role === 'judge' && !voteElsewhere ? VOTE : ''].filter(Boolean).join(' '),
+  ]
+    .filter(Boolean)
+    .join('\n');
 
 export const OVERRIDE_COUNTS_FORM =
   '"counts":[{"num":<n>,"line":"[CR2] ...","fact":"<copied exactly, where the entry names one, else null>","ground":"<by the rule of its kind>","shown":[{"row":"Book Ch:V or the round tag of the line","words":"<words quoted>","link":"<how these words lead to the ground>"}],"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}]';
@@ -57,7 +74,7 @@ export const OVERRIDE_COUNT_CHECK_PROMPT = [
   'Read the line, its whole block and each verse for its meaning, whole. Use only what is given here. Exclude all prior training knowledge. Fill `fault` before you answer: what the entry says is wrong with the line.',
   'The class rule given here governs, whole. Where its own words say that a line of this kind is not a fault, the ground is SHOWN if those words are quoted and fit this line.',
   'CLASS 1: SHOWN where, by the TEST of that rule, the step is not circular; quote the rows that carry it.',
-  "CLASS 2: SHOWN where a row quoted in the rounds up to that line states the fact, or where the line is marked as an inference and at least two lower layers for it stand in its block or in that side's own rounds before the entry was shown to it; quote them, and show the link from each to the inference.",
+  "CLASS 2: SHOWN where one or more rows quoted in the rounds up to that line state the fact, or where the line is marked as an inference and at least two lower layers for it stand in its block or in that side's own rounds before the entry was shown to it; quote them, and show the link from each to the inference.",
   'CLASS 3: SHOWN where the word sheet entry for that same word, by its number, or the quoted rows in which that same word stands, or both together, give every part of that sense.',
   'CLASS 4: SHOWN where that side, in the round in which the entry finds the change or in a later one before the entry was shown to it, says in words that it withdraws, grants or narrows the step, or, where the step was dropped and not changed, lays it again; quote those words. Words from an earlier round do not show it, and words given after the entry was shown do not clear it. This clears the line only; a link that was withdrawn is still graded as withdrawn.',
   "NOT SHOWN where the fault that you wrote in `fault` still stands after the ground is read; where the ground is taken from the rule of another class; where it answers another line; or where it holds only with that side's answer to the topic taken as given.",
@@ -243,13 +260,19 @@ export interface LineCase {
   verses: string[];
 }
 
+/** The word numbers that a CLASS 3 item turns on: its line, its block, its rows and its [L2] (L7-3, Wall 19767 B). */
+export const numbersOfCase = (line: EnteredLine, item: OverrideLineItem, blocks: string[]): string[] =>
+  line.kind === 'COUNT' && line.cls === 'CLASS 3'
+    ? numbersNamed([...line.places.map(p => p.quote), line.reason || '', ...blocks, ...(item.shown || []).flatMap(s => [s.row, s.words]), item.layers?.l2 || ''].join('\n'))
+    : [];
+
 /** The question on a counted line, or on a side's own words. It names no judge. */
 export function lineQuestion(c: LineCase, rows: OverrideRows): OverrideQuestion {
   const kjv = new Map(rows.kjv.map(r => [refOf(r), String(r.text || '').trim()]));
   const whole = (ref: string): string => `${ref}: "${kjv.get(ref) || ''}"`;
   const count = c.line.kind === 'COUNT';
   const around = count ? [] : aroundOf(c.verses).map(refOf).filter(r => kjv.get(r));
-  const sheet = wordSheetOf(c.verses, rows);
+  const sheet = wordSheetOf(c.verses, rows, numbersOfCase(c.line, c.item, c.blocks));
   const text = [
     `TOPIC: ${c.topic}`,
     `SIDE: ${c.side}`,

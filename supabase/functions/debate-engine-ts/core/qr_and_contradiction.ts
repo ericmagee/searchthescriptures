@@ -207,12 +207,13 @@ export function closeRoundPairFault(round: string, earlier: unknown, closing: un
     return `both quotations are in ${round} and one holds the other: a contradiction within the closing round needs two different sentences (pkgJ2)`;
   }
   const T = cecNormalize(roundText);
-  const at = (q: unknown): number => {
+  // A sentence said twice: the earlier is looked up at its first place, the closing one at its last (Wall 19769 C, item 11).
+  const at = (q: unknown, last = false): number => {
     const x = String(q || '').split(/\.\.\.|\u2026/).map(cecNormalize).filter(Boolean)[0];
-    return x ? T.indexOf(x) : -1;
+    return x ? (last ? T.lastIndexOf(x) : T.indexOf(x)) : -1;
   };
   const pe = at(earlier);
-  const pc = at(closing);
+  const pc = at(closing, true);
   return pe >= 0 && pc >= 0 && pe > pc
     ? `both quotations are in ${round} and the earlier quotation stands after the closing one: within the closing round the earlier sentence must come first (pkgJ2 rev 2)`
     : '';

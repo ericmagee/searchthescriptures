@@ -71,20 +71,36 @@ const quotedOn = (line: string): string[] => {
   const names = [...line.matchAll(/(?:\b[1-3]\s+)?\b[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+(?:\s*[-\u2013,]\s*\d+(?::\d+)?)*|\b[GH]\d{1,5}\b/g)].map(m => m[0]).join('; ');
   return [...line.matchAll(/["\u201c]([^"\u201d]+)(?:["\u201d]|$)/g)].map(m => `${names}: "${m[1]}"`);
 };
-interface Quotation { words: string; keys: string[] }
-/** Each quotation on a row with the verse it is given under: the one before it, or the one in brackets behind it. */
+/** The word of the verse, then its original: "just" is dikaios (G1342). */
+const NAMED_AFTER = /^[\s,.]*(?:is|are|was|were)\s+(?!(?:joined|not|used|rendered)\b)[^"\u201c.;]{0,60}?\b[GH]\d/i;
+interface Quotation { words: string; keys: string[]; numbers: string[] }
+const numbersIn = (t: string): string[] => (t.match(STRONGS) || []).map(n => n.toUpperCase().replace(/^([GH])0+(?=\d)/, '$1'));
+/**
+ * Each quotation on a row with the verse it is given under: the one before it, or the one in brackets behind it. The same
+ * for its word number; a number that follows the last quotation belongs to it where none stands before (Wall 19769 C 3c).
+ */
 const quotationsOf = (row: string): Quotation[] => {
   const keysIn = (t: string): string[] => extractNormalizedVerseRefs(t).flatMap(v => v.keys);
   const BEHIND = /^[\s.,;]*[([]([^)\]]*)[)\]]/;
   let end = 0;
   let last: string[] = [];
-  return [...row.matchAll(/["\u201c]([^"\u201d]+)(?:["\u201d]|$)/g)].map(m => {
+  let lastNumbers: string[] = [];
+  const all = [...row.matchAll(/["\u201c]([^"\u201d]+)(?:["\u201d]|$)/g)];
+  const one = new Set(numbersIn(row)).size < 2;
+  const numbersFirst = all.length > 0 && numbersIn(row.slice(0, all[0].index)).length > 0;
+  return all.map((m, i) => {
     const between = row.slice(end, m.index);
     end = m.index! + m[0].length;
     const before = extractNormalizedVerseRefs(last.length > 0 ? between.replace(BEHIND, ' ') : between).at(-1)?.keys ?? [];
     const own = [...before, ...keysIn(row.slice(end).match(BEHIND)?.[1] ?? '')];
     last = own.length > 0 ? own : last;
-    return { words: m[1], keys: last };
+    const behind = numbersIn(row.slice(end).match(BEHIND)?.[1] ?? '');
+    const ahead = numbersIn(i > 0 ? between.replace(BEHIND, ' ') : between);
+    const after = numbersIn(row.slice(end, all[i + 1]?.index));
+    const named = NAMED_AFTER.test(row.slice(end)) || (!numbersFirst && ahead.length === 0) || (!all[i + 1] && ahead.length === 0 && behind.length === 0);
+    const near = one ? numbersIn(row) : named ? after : [...ahead, ...behind];
+    lastNumbers = near.length > 0 ? near : lastNumbers;
+    return { words: m[1], keys: last, numbers: lastNumbers };
   });
 };
 interface ShownLayer extends Quotation { kind: string; number: boolean }
@@ -95,14 +111,18 @@ const areTwo = (x: ShownLayer, y: ShownLayer): boolean =>
 const twoOf = (l: ShownLayer[]): boolean => l.some((x, i) => l.slice(i + 1).some(y => areTwo(x, y)));
 /** The word numbers of an [L2] row. */
 const numbersOf = (kind: string, row: string): string[] =>
-  kind === '2' ? (row.match(STRONGS) || []).map(n => n.toUpperCase().replace(/^([GH])0+(?=\d)/, '$1')) : [];
+  kind === '2' ? numbersIn(row) : [];
 const isNumbered = (kind: string, row: string): boolean => numbersOf(kind, row).length > 0;
 /** Whether a reply quotes two different lower layers, wherever they stood before. */
 const quotesTwo = (reply: string): boolean =>
   twoOf(layersIn(reply).flatMap(({ kind, row }) => {
     const [number, said] = [isNumbered(kind, row), quotationsOf(row)];
-    return said.length > 0 ? said.map(q => ({ kind, number, words: plain(q.words, true), keys: q.keys })) : [{ kind, number, words: plain(row, true) || row, keys: [] }];
+    return said.length > 0 ? said.map(q => ({ kind, number, words: plain(q.words, true), keys: q.keys, numbers: q.numbers })) : [{ kind, number, words: plain(row, true) || row, keys: [], numbers: [] }];
   }));
+/** Words that say nothing of a word's meaning when they stand alone (Walls 19769 C 3a, 19776 B). */
+const SMALL_WORDS = /^(?:an|of|to|in|on|by|or|is|be|it|as|at|he|we|me|my|us|so|do|if|no|up|the|and|for|nor|but|his|her|him|its|our|your?|they|them|their|this|that|these|those|with|from|was|were|are|has|had|have|who|whom|which|unto|shall|will|not|all|any|one)$/;
+/** A gloss or an original word: two letters or more, in Latin letters no small word. */
+const saysAWord = (words: string): boolean => words.split(' ').some(w => /^[\u0370-\u03ff\u0590-\u05ff]{2,}$/.test(w) || (/^[a-z]{2,}$/.test(w) && !SMALL_WORDS.test(w)));
 const NOTHING = /^\W*(?:none|null|n\/?a|nil|not laid|omitted)?\W*$/i;
 const textOf = (v: unknown): string => (Array.isArray(v) ? v.filter(x => typeof x === 'string').join(' ... ') : typeof v === 'string' ? v : '').trim();
 
@@ -118,22 +138,32 @@ export function twoLayersStoodBefore(copied: string, quotes: string[], replyRoun
   // What the charge says in the side's own words is no layer; a verse that the charge quotes is one (Wall 19700 A 3).
   const [whole, own] = [quotes, quotes.flatMap(q => q.replace(/["\u201c][^"\u201d]*(?:["\u201d]|$)/g, '\n').split('\n'))].map(l => l.map(q => plain(q, true)).filter(Boolean));
   const isCharge = (w: string): boolean => whole.some(q => ` ${w} `.includes(` ${q} `)) || own.some(q => ` ${q} `.includes(` ${w} `));
+  // A numbered row that is the charged line itself is no ground for it (Wall 19762 B 6).
+  const isChargedRow = (numbers: string[], row: string): boolean =>
+    whole.some(q => ` ${plain(row, true)} `.includes(` ${q} `)) ||
+    quotes.some(q => numbersOf('2', q).some(n => numbers.includes(n)) && quotationsOf(row).some(x => ` ${plain(q, true)} `.includes(` ${plain(x.words, true)} `)));
   const lines = earlierRound.replace(/\r\n/g, '\n').split('\n');
   const stood = [...layersIn(lines.join('\n')), ...lines.filter(l => ROW_OF_ITS_OWN.test(l)).map(row => ({ kind: '', row }))]
-    .flatMap(l => quotationsOf(l.row).map(q => ({ ...q, numbers: numbersOf(l.kind, l.row) })));
+    .flatMap(l => quotationsOf(l.row).map(q => (l.kind === '2' ? q : { ...q, numbers: [] })));
+  const numbersStood = new Set(stood.flatMap(e => e.numbers));
   const shown: ShownLayer[] = [];
   for (const { kind, row } of layersIn(replyToEntry(quotes, replyRound.replace(/\r\n/g, '\n')) || '')) {
     const numbers = numbersOf(kind, row);
     const number = numbers.length > 0;
     const said = quotationsOf(row).map(q => ({
       ...q,
-      parts: partsOf(q.words).map(p => ({ p, at: stood.filter(e => standsIn(p, [e.words]) && (!number || numbers.some(n => e.numbers.includes(n))) && (q.keys.length === 0 || q.keys.some(k => e.keys.includes(k)) || (e.keys.length === 0 && number))) })),
+      parts: partsOf(q.words).map(p => {
+        const at = stood.filter(e => standsIn(p, [e.words]) && (!number || q.numbers.some(n => e.numbers.includes(n))) && (q.keys.length === 0 || q.keys.some(k => e.keys.includes(k)) || (e.keys.length === 0 && number)));
+        // Every number that the reply gives a word stood with that word (Wall 19769 C 3d).
+        return { p, at: number && !q.numbers.every(n => at.some(e => e.numbers.includes(n))) ? [] : at };
+      }),
     }));
     if (!said.every(q => q.parts.length > 0 && q.parts.every(x => x.at.length > 0))) continue;
+    if (number && (!numbers.every(n => numbersStood.has(n)) || isChargedRow(numbers, row))) continue;
     for (const q of said) {
       for (const { p, at } of q.parts) {
         const words = plain(p, true);
-        if (number || (words.replace(/ /g, '').length >= 12 && !isCharge(words))) shown.push({ kind, number, words, keys: q.keys.length > 0 ? q.keys : at[0].keys });
+        if (number ? saysAWord(words) : (words.replace(/ /g, '').length >= 12 && !isCharge(words))) shown.push({ kind, number, words, keys: q.keys.length > 0 ? q.keys : at[0].keys, numbers: q.numbers });
       }
     }
   }

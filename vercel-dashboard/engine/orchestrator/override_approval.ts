@@ -18,7 +18,8 @@ import {
   itemOf,
   laterAnswerTo,
   lineQuestion,
-  OVERRIDE_LINES_RULE,
+  numbersOfCase,
+  overrideLinesRule,
   placesLeftOut,
   wholeLine,
   shortLine,
@@ -303,7 +304,8 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
       // The rule of these two classes reads the rounds before the entry; the others are read from the block.
       const before = /^CLASS [24]$/.test(t.line.cls || '') ? own.filter(k => ROUND_OF(k) <= shownAfter).map(k => (String(rounds[k]).trimStart().startsWith(`[${k}]`) ? String(rounds[k]) : `[${k}]\n${rounds[k]}`)) : [];
       const keystone = keystoneOf(p, side) || head.sideAnswer;
-      const rows = named.length > 0 ? await readOverrideRows(named, db) : { kjv: [], original_words: [], lexicon_words: [] };
+      const numbers = numbersOfCase(t.line, t.item, t.blocks);
+      const rows = named.length > 0 || numbers.length > 0 ? await readOverrideRows(named, db, numbers) : { kjv: [], original_words: [], lexicon_words: [] };
       return lineQuestion({ ...head, keystone, line: t.line, item: t.item, blocks: t.blocks, answered, before, verses: named }, rows);
     };
     const judgeModel = p.model.split('/').pop();
@@ -383,7 +385,7 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
   for (const ca of out) {
     if (!handled.has(idOf(ca.id)) || ca.override_ground_status !== OVERRIDE_GROUND_NOT_SHOWN_LABEL) continue;
     const id = idOf(ca.id);
-    const again = `Give your answer again, AGREE or OVERRIDE, by this rule: ${overrideRuleNow(OVERRIDE_LINES_RULE)}\n${closingSentences(p.role)}`;
+    const again = `Give your answer again, AGREE or OVERRIDE, by this rule: ${overrideRuleNow(overrideLinesRule(p.role, true))}\n${closingSentences(p.role)}`;
     if (ca.override_ground_note) {
       defects.push({ link_id: id, code: 'OVERRIDE_GROUND_NOT_SHOWN', reason: ca.override_ground_note, send_line: `LINK ${id}: your OVERRIDE is not complete. ${ca.override_ground_note} ${again}` });
       continue;

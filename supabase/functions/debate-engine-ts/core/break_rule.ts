@@ -64,7 +64,7 @@ export const silenceWords = (line: string, tick: '"' | '`'): string =>
   put(line, [`mere non-statement without proved textual contradiction or exclusion is ${tick}UNDERDETERMINED${tick}, not a break`, SILENCE]);
 export const oversightVetoWords = (line: string): string => put(line, OVERSIGHT);
 export const otherCollisionWords = (line: string, tick: '"' | '`'): string =>
-  put(line, [`graded ${tick}MEETS${tick} or ${tick}UNDERDETERMINED${tick} for that side`, `graded ${tick}MEETS${tick} for that side`]);
+  put(line, [`graded ${tick}MEETS${tick} for that side, or whose collision at that verse you graded ${tick}UNDERDETERMINED${tick}, unless`, `graded ${tick}MEETS${tick} for that side unless`]);
 export const acceptWords = (line: string): string => put(line, ACCEPT);
 export const enforcerIsNoGround = (): string[] => (breakRuleSignedWordsEnabled() ? [NO_GROUND] : []);
 export const findingWords = (prompt: string): string => put(prompt, [FINDING_AT, FINDING_AT + FINDING]);
