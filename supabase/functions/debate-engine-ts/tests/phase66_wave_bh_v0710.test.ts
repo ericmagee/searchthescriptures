@@ -433,10 +433,10 @@ function main() {
     defenderProfile: 'plain',
     challengerProfile: 'plain',
   });
-  assert.equal(plainPrompts.csys.length, 9384, 'Plain csys must stay 9,384 B (0-byte diff)');
-  assert.equal(sha16(plainPrompts.csys), 'dccd71ee307d4073', 'Plain csys sha256_16 must stay locked');
-  assert.equal(plainPrompts.dsys.length, 9388, 'Plain dsys must stay 9,388 B (0-byte diff)');
-  assert.equal(sha16(plainPrompts.dsys), '7af87c8bfa3b3a59', 'Plain dsys sha256_16 must stay locked');
+  assert.equal(plainPrompts.csys.length, 9407, 'Plain csys must stay 9,407 B (0-byte diff)');
+  assert.equal(sha16(plainPrompts.csys), 'e351ff95d1994608', 'Plain csys sha256_16 must stay locked');
+  assert.equal(plainPrompts.dsys.length, 9411, 'Plain dsys must stay 9,411 B (0-byte diff)');
+  assert.equal(sha16(plainPrompts.dsys), 'dd329f87dc8c28e7', 'Plain dsys sha256_16 must stay locked');
   assert.ok(ORACLE_DEF_R4_CLOSING_UPGRADE_NOTE.length > 50, 'Ruling 171 closing note intact');
   assert.ok(
     ORACLE_DEF_PHASE_WEAKNESS_CORE.length > 50 &&

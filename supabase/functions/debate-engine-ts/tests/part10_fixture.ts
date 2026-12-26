@@ -1,6 +1,7 @@
 /** Part 10 of the Oracle's page words (Wall 19731 A): the approved file, and each older line with the words it had before. */
 import { readFileSync } from 'node:fs';
 import * as P from '../prompts/intake_prompts.ts';
+import { before11 } from './part11_fixture.ts';
 
 export const PART_10_FILE = readFileSync(new URL('./fixtures/oracle_page_words_part10_v3.md', import.meta.url), 'utf8');
 /** The quoted lines of the file, in their order: thirteen answers, five pointers, the rule of Section D. */
@@ -24,8 +25,8 @@ export const PART_10_REPAIRS: Array<[string, string]> = [
 ];
 export const PART_10 = [P.ORACLE_DEF_PART_10_ANSWERS, P.ORACLE_DEF_PART_10_POINTERS, P.ORACLE_DEF_LAID_ROWS];
 /** The page as it stood before Part 10. */
-export const before10 = (t: string): string => {
-  let s = t.replace(PART_10.map(p => `\n\n${p}`).join(''), '').replace(` ${P.ORACLE_DEF_G4905_BLOCK_STANDS_ALONE}`, '');
+export const before10 = (page: string, oracle = false): string => {
+  let s = before11(page.replace(PART_10.map(p => `\n\n${p}`).join(''), ''), oracle).replace(` ${P.ORACLE_DEF_G4905_BLOCK_STANDS_ALONE}`, '');
   for (const [now, was] of PART_10_REPAIRS) s = s.replace(now, was);
   return s;
 };

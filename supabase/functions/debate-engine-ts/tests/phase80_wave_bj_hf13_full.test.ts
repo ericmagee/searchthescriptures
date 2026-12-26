@@ -13,6 +13,7 @@
  * 6. 10/10 Plain Defender & Plain Challenger prompts (`PLAIN_DSYS`, `PLAIN_CSYS`, `PLAIN_D1..D4`, `PLAIN_C1..C4`) 0-byte locked vs `d09147f94`.
  * 7. Legacy `KEYSTONE:` readers (`K-SC` exemption in `panel_cure_audit.ts`, `rl.ts`, `ks586`, `contracts.ts`, `gate.ts`, `sendback.ts`, `factual_appeal.ts`).
  */
+import { before11 } from './part11_fixture.ts';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -620,8 +621,8 @@ await test('T5 (Rulings 382/383 + 120): All 10 Plain prompts match d09147f94 byt
   });
   assert.equal(Buffer.byteLength(stdPlainChal.csys, 'utf8'), EXPECTED_PLAIN_CSYS_LENGTH);
   assert.equal(sha16(stdPlainChal.csys), EXPECTED_PLAIN_CSYS_SHA256_16);
-  assert.equal(Buffer.byteLength(revPlainDef.dsys, 'utf8'), 9388);
-  assert.equal(sha16(revPlainDef.dsys), '7f5ad0ecb993c91f');
+  assert.equal(Buffer.byteLength(revPlainDef.dsys, 'utf8'), 9411);
+  assert.equal(sha16(revPlainDef.dsys), '7fcbf7d1e80532be');
 
   const roundChecks: Array<[Parameters<typeof buildRoundUserPrompt>[0]['roundKey'], number, string]> = [
     ['D1', 2685, '74ef0bae7b2ca04f'],
@@ -643,8 +644,9 @@ await test('T5 (Rulings 382/383 + 120): All 10 Plain prompts match d09147f94 byt
       isBioFatherTopic: true,
       rounds: {},
     });
-    assert.equal(Buffer.byteLength(out, 'utf8'), expLen, `Plain ${rk} byte length must stay locked to d09147f94`);
-    assert.equal(sha16(out), expHash, `Plain ${rk} sha256_16 must stay locked to d09147f94`);
+    const older = before11(out); // The locks are of the page before Part 11 (Wall 19827 A); phase241 holds the words of today.
+    assert.equal(Buffer.byteLength(older, 'utf8'), expLen, `Plain ${rk} byte length must stay locked to d09147f94`);
+    assert.equal(sha16(older), expHash, `Plain ${rk} sha256_16 must stay locked to d09147f94`);
     assert.ok(!out.includes('DAVIDIC SEED PRESS'), `Plain ${rk} must never include Block C`);
     assert.ok(!out.includes('OPPONENT LINK CHANGES'), `Plain ${rk} must never include Block A`);
     assert.ok(!out.includes('BREAK A PREMISE WITH NO FOOTING'), `Plain ${rk} must never include Block B`);
@@ -704,7 +706,7 @@ await test('T6 (Ruling 77): SERVICE_VERSION=0.73.13, Draft 5 Part 1/2/3 verbatim
   const d4Plain = buildRoundUserPrompt({ roundKey: 'D4', topic: 'T', dpos: 'D', cpos: 'C', isOracle: false, rounds: {} });
   assert.ok(d4Oracle.includes('write the verse whole in the KJV inline inside [L3] of that same ANSWER block'));
   assert.ok(d4Oracle.includes('Do not repeat round 3 sentences word-for-word (this does not bar a whole verse, a quoted grant or contradiction, or any line these instructions order in every round)'));
-  assert.ok(d4Plain.includes('quote its short exact operative KJV phrase verbatim inline inside [L3] of that same ANSWER block'));
+  assert.ok(before11(d4Plain).includes('quote its short exact operative KJV phrase verbatim inline inside [L3] of that same ANSWER block'));
   assert.ok(!d4Plain.includes('(this does not bar a whole verse'));
 
   // Part 3 edits: G1, G2/P2, P2a, P2b, G3, G4/A3, G5, A3a..d, G6/G6b

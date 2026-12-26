@@ -963,10 +963,10 @@ await test('T8 (Hard Locks & Ruling 77): SERVICE_VERSION=0.73.16 & Plain csys/ds
     defenderProfile: 'plain',
     challengerProfile: 'oracle',
   });
-  assert.equal(Buffer.byteLength(oracleDefPlainChal.csys, 'utf8'), 9384, 'Plain csys byte length locked');
-  assert.equal(sha16(oracleDefPlainChal.csys), 'dccd71ee307d4073', 'Plain csys sha256_16 locked');
-  assert.equal(Buffer.byteLength(plainDefOracleChal.dsys, 'utf8'), 9388, 'Plain dsys byte length locked');
-  assert.equal(sha16(plainDefOracleChal.dsys), '7f5ad0ecb993c91f', 'Plain dsys sha256_16 locked');
+  assert.equal(Buffer.byteLength(oracleDefPlainChal.csys, 'utf8'), 9407, 'Plain csys byte length locked');
+  assert.equal(sha16(oracleDefPlainChal.csys), 'e351ff95d1994608', 'Plain csys sha256_16 locked');
+  assert.equal(Buffer.byteLength(plainDefOracleChal.dsys, 'utf8'), 9411, 'Plain dsys byte length locked');
+  assert.equal(sha16(plainDefOracleChal.dsys), '7fcbf7d1e80532be', 'Plain dsys sha256_16 locked');
   assert.ok(!/\bDG-\d+|\bSight\s+\d+|\bS-\d+/i.test(oracleDefPlainChal.csys), 'Plain csys has 0 DG/Sight tokens');
   assert.ok(!/\bDG-\d+|\bSight\s+\d+|\bS-\d+/i.test(plainDefOracleChal.dsys), 'Plain dsys has 0 DG/Sight tokens');
 });

@@ -172,15 +172,15 @@ async function main(): Promise<void> {
       challengerProfile: 'oracle',
       guardsText: 'GUARD',
     });
-    assert.equal(Buffer.byteLength(std.csys, 'utf8'), 9384);
+    assert.equal(Buffer.byteLength(std.csys, 'utf8'), 9407);
     assert.equal(
       crypto.createHash('sha256').update(std.csys, 'utf8').digest('hex').slice(0, 16),
-      'dccd71ee307d4073',
+      'e351ff95d1994608',
     );
-    assert.equal(Buffer.byteLength(rev.dsys, 'utf8'), 9388);
+    assert.equal(Buffer.byteLength(rev.dsys, 'utf8'), 9411);
     assert.equal(
       crypto.createHash('sha256').update(rev.dsys, 'utf8').digest('hex').slice(0, 16),
-      '7f5ad0ecb993c91f',
+      '7fcbf7d1e80532be',
     );
 
     const judgeSys = buildVerdictLedgerJudgeMessages({

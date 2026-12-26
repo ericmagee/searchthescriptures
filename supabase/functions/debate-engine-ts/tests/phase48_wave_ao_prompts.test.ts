@@ -7,7 +7,7 @@
  *  - Group 1 (`prompts/intake_prompts.ts` + Decision Item 1 `A1-opt`):
  *    `A1`, `A1-opt`, `2a`, `2b`, `2c`, `3a`, `3b`, `A4`, plus runtime-rendered
  *    isolation proving `0`-byte diff on locked `Plain Challenger csys` (`9,419 B /
- *    dccd71ee307d4073`), `Plain Defender dsys` (`9,423 B / 7f5ad0ecb993c91f`),
+ *    e351ff95d1994608`), `Plain Defender dsys` (`9,423 B / 7fcbf7d1e80532be`),
  *    `Plain Challenger C1..C4`, `Oracle Defender dsys` & `D1..D4`, and dropped `2d`.
  *  - Group 2 + Decision Item 2 (`B1-1..B1-12` including `1b..5b, 7b, 8b`, `B2`, `B3`, `B4`).
  *  - Group 3 (`B5-1..B5-5` in `PANEL_JUDGE_SYS_BASE`).
@@ -120,8 +120,8 @@ check('AO-P0', 'SERVICE_VERSION is >= 0.51.0', aoMaj > 0 || (aoMaj === 0 && aoMi
   const plainChalHash = sha256_16(plainVsOracle.csys);
   check(
     'AO-P1a',
-    'Locked Plain Challenger csys = 9,419 B / dccd71ee307d4073 (0-byte diff)',
-    plainChalBytes === 9384 && plainChalHash === 'dccd71ee307d4073',
+    'Locked Plain Challenger csys = 9,419 B / e351ff95d1994608 (0-byte diff)',
+    plainChalBytes === 9407 && plainChalHash === 'e351ff95d1994608',
     `bytes=${plainChalBytes}, sha256_16=${plainChalHash}`,
   );
 
@@ -136,8 +136,8 @@ check('AO-P0', 'SERVICE_VERSION is >= 0.51.0', aoMaj > 0 || (aoMaj === 0 && aoMi
   const plainDefHash = sha256_16(oracleVsPlain.dsys);
   check(
     'AO-P1b',
-    'Locked Plain Defender dsys = 9,423 B / 7f5ad0ecb993c91f (0-byte diff)',
-    plainDefBytes === 9388 && plainDefHash === '7f5ad0ecb993c91f',
+    'Locked Plain Defender dsys = 9,423 B / 7fcbf7d1e80532be (0-byte diff)',
+    plainDefBytes === 9411 && plainDefHash === '7fcbf7d1e80532be',
     `bytes=${plainDefBytes}, sha256_16=${plainDefHash}`,
   );
 

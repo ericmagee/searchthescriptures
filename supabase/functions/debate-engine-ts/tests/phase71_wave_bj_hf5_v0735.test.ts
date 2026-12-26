@@ -19,8 +19,8 @@
  *   `scratch/hf5_dash_judge_lineup.sql` asserts live `28db5547122976b41648ef23cc18b867` + `ASK 494 A2`.
  * - T4 (Item 4 Held per Claude `WALL-16151` / `Ruling 171`): `prompts/intake_prompts.ts` has 0-byte diff
  *   vs live base `5da3c3413`, `includeRev49SummaryTag: true` stays intact on live Oracle `ROUND_D1`,
- *   all `Ruling 171` anti-drift countermeasures remain untouched, AND Plain `csys` (`dccd71ee307d4073`) /
- *   Plain `dsys` (`7f5ad0ecb993c91f`) hashes are 100% byte-identical!
+ *   all `Ruling 171` anti-drift countermeasures remain untouched, AND Plain `csys` (`e351ff95d1994608`) /
+ *   Plain `dsys` (`7fcbf7d1e80532be`) hashes are 100% byte-identical!
  * - T5 (Item 5 -- `BUG-TS65-1`): `buildPrePanelKjvMap` uses `transports.db.readVersesByRefs` when
  *   present and falls back cleanly to `readKjvVerses`.
  */
@@ -478,10 +478,10 @@ async function main() {
       challengerProfile: 'oracle',
       guardsText: 'GUARD',
     });
-    assert.equal(Buffer.byteLength(stdPlainChal.csys, 'utf8'), 9384);
-    assert.equal(sha16(stdPlainChal.csys), 'dccd71ee307d4073', 'Plain csys sha256_16 must remain dccd71ee307d4073');
-    assert.equal(Buffer.byteLength(revPlainDef.dsys, 'utf8'), 9388);
-    assert.equal(sha16(revPlainDef.dsys), '7f5ad0ecb993c91f', 'Plain dsys sha256_16 must remain 7f5ad0ecb993c91f');
+    assert.equal(Buffer.byteLength(stdPlainChal.csys, 'utf8'), 9407);
+    assert.equal(sha16(stdPlainChal.csys), 'e351ff95d1994608', 'Plain csys sha256_16 must remain e351ff95d1994608');
+    assert.equal(Buffer.byteLength(revPlainDef.dsys, 'utf8'), 9411);
+    assert.equal(sha16(revPlainDef.dsys), '7fcbf7d1e80532be', 'Plain dsys sha256_16 must remain 7fcbf7d1e80532be');
 
     // Hotfix 7 (v0.73.7 / WALL-16169 + WALL-16175 F1-7): REV50_GUARDHOLD aligned to Sight 1822 press order & REV49 item (8)
     assert.ok(REV50_GUARDHOLD.includes('follow the answering order given in Sight 1822 for the press'), 'REV50_GUARDHOLD aligned to Sight 1822 press order (WALL-16169 Ruling 1 + WALL-16175 F1-7)');

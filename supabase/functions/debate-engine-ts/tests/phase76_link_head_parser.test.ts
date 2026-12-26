@@ -242,10 +242,10 @@ async function main() {
       challengerProfile: 'oracle',
       guardsText: 'GUARD',
     });
-    assert.equal(Buffer.byteLength(std.csys, 'utf8'), 9384);
-    assert.equal(sha16(std.csys), 'dccd71ee307d4073');
-    assert.equal(Buffer.byteLength(rev.dsys, 'utf8'), 9388);
-    assert.equal(sha16(rev.dsys), '7f5ad0ecb993c91f');
+    assert.equal(Buffer.byteLength(std.csys, 'utf8'), 9407);
+    assert.equal(sha16(std.csys), 'e351ff95d1994608');
+    assert.equal(Buffer.byteLength(rev.dsys, 'utf8'), 9411);
+    assert.equal(sha16(rev.dsys), '7fcbf7d1e80532be');
   });
 
   console.log(`\nPhase 76 complete: ${passed} passed, ${failed} failed.`);
