@@ -111,7 +111,11 @@ function approversOf(p: OverrideCheckParams, line: EnteredLine): Array<{ place: 
           },
           { seat: 'btd_backup', fam: cfg?.backupFam || 'openai', model: cfg?.backupModel || 'gpt-6-luna', max_tokens: 32_768, posture_max_tokens: 8_192, timeout_ms: 180_000 },
         ];
-  const enf = resolveEnforcerFailoverChain(p.cp)[0] || p.cp.seats?.enforcer || p.cp.seats?.enforcer2;
+  // An enforcer does not approve its own override: the other enforcer takes the place (Walls 19385 B 4, 19387 D 4).
+  const seats = p.cp.seats;
+  const bare = (m: string | undefined): string => String(m || '').trim().toLowerCase().split('/').pop()!;
+  const chain = [p.role === 'central_enforcer' ? seats?.enforcer2 : p.role === 'final_oversight' ? seats?.enforcer : null, ...resolveEnforcerFailoverChain(p.cp), seats?.enforcer, seats?.enforcer2];
+  const enf = chain.find(m => m?.api_model && (p.role === 'judge' || bare(m.api_model) !== bare(p.model)));
   return [
     { place: 'Dashboard admin', asked: admin },
     { place: 'Enforcer', asked: enf ? [{ seat: enf.seat, fam: enf.fam, model: enf.api_model, max_tokens: 32_768, posture_max_tokens: 8_192, timeout_ms: 300_000 }] : [] },

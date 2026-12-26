@@ -55,6 +55,7 @@ const NAMES: Record<string, string> = {
   'gpt-6.2-sol': 'Sol 6.2',
   'glm-5.3-flashx-legal': 'GLM 5.3 FlashX Legal',
   'gpt-6-luna': 'Luna 6',
+  'muse-ember-1.1': 'Ember 1.1',
 };
 /** The name of a model as the operator reads it. */
 export const modelName = (id: string): string => NAMES[id.split('/').pop()!.toLowerCase()] || id;

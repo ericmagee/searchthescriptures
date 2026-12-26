@@ -350,6 +350,33 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const)
     }
   });
 
+for (const side of ['DEFENDER', 'CHALLENGER'] as const)
+  on(`TA-23 ${side}: an enforcer does not approve its own override, the other enforcer does (Walls 19385 B 4, 19387 D 4)`, async () => {
+    const FINAL = { seat: 'ember11', fam: 'meta', api_model: 'meta/muse-ember-1.1', active: true };
+    const place2 = async (seats: Record<string, unknown>, more: Record<string, unknown>, say: 'SHOWN' | 'NOT SHOWN' = 'SHOWN') => {
+      const d = byCount(side);
+      d.cp.seats = { ...d.cp.seats, ...seats } as DebateCheckpoint['seats'];
+      const asked: LlmCallRequest[] = [];
+      const { answers } = await run(d, [answer(d, [item(d, 3), item(d, 4)])], transports(r => (r.seat === 'btd_admin' ? finding('SHOWN') : finding(say)), asked), more);
+      return { seats: [...new Set(asks(asked).map(x => x.split(' ')[0]))].sort(), stands: stands(d, answers), names: answers[0].counts![0].checks!.map(c => c.checker_name) };
+    };
+    const central = { role: 'central_enforcer', model: 'gpt-6.2-sol', stage: 'ENFORCERS' };
+    const final = { role: 'final_oversight', model: 'meta/muse-ember-1.1', stage: 'OVERSIGHT' };
+    const a = await place2({ enforcer2: FINAL }, central);
+    assert.deepEqual([a.seats, a.stands], [['btd_admin', 'ember11'], false]);
+    assert.equal(a.names[1], 'Enforcer, Ember 1.1');
+    assert.equal((await place2({ enforcer2: FINAL }, central, 'NOT SHOWN')).stands, true, 'its refusal holds');
+    const b = await place2({ enforcer2: FINAL }, final);
+    assert.deepEqual([b.seats, b.stands, b.names[1]], [['btd_admin', 'sol62'], false, 'Enforcer, Sol 6.2']);
+    // A judge's override goes to the Central Enforcer, as before.
+    assert.deepEqual((await place2({ enforcer2: FINAL }, {})).seats, ['btd_admin', 'sol62']);
+    // With no other enforcer nobody takes the place, and the concede stands.
+    const alone = await place2({ enforcer2: undefined }, central);
+    assert.ok(!alone.seats.includes('sol62'));
+    // The same model under another name of the route is the same model.
+    assert.ok(!(await place2({ enforcer2: { ...FINAL, api_model: 'openai/gpt-6.2-sol' } }, central)).seats.some(x => x === 'sol62' || x === 'ember11'));
+  });
+
 test('TA-13: with the switch off nothing of it is served', () => {
   delete process.env.OVERRIDE_TWO_APPROVERS_ENABLED;
   assert.doesNotMatch(buildPhase2B3RuleText('judge'), /answers each entered line apart/);
