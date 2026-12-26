@@ -6633,8 +6633,8 @@ export async function runWaveBjReconPhaseForOutcomes(
                 .map(x => {
                   if (!x || typeof x !== 'object') return x;
                   const item_id = x.item_id ?? x.id;
-                  // A blank, "null" or "-" is an absence (Wall 19418 B 1).
-                  const filled = (v: unknown): boolean => (typeof v === 'string' ? !/^\s*(?:null|undefined|-*)\s*$/i.test(v) : v !== undefined && v !== null);
+                  // A blank, "null", "none" or "-" is an absence (Walls 19418 B 1, 19430 AG-6).
+                  const filled = (v: unknown): boolean => (typeof v === 'string' ? !/^\s*(?:null|undefined|none|n\/a|[-\u2013\u2014]*)\s*$/i.test(v) : v !== undefined && v !== null);
                   const new_grade = [x.new_grade, x.grade, x.status].find(filled);
                   const idUp = String(item_id || '').trim().toUpperCase();
                   const sent = diffById.get(idUp);
@@ -6648,12 +6648,15 @@ export async function runWaveBjReconPhaseForOutcomes(
                   const given = Object.fromEntries(Object.entries(x).filter(([, v]) => filled(v)));
                   const norm = (g: unknown): string => (g && kind ? String(normalizeWaveBjGradeByKind(kind, String(g)) ?? '') : '');
                   const same = new_grade && sent && norm(new_grade) === norm(sent.enforcer_grade);
-                  const action = filled(x.action) ? x.action : (new_grade ? (same ? 'ACCEPT' : 'HOLD') : before?.action);
+                  const again = before && norm(new_grade) === norm(finalGrade(before));
+                  const action = filled(x.action) ? x.action : (new_grade && !again ? (same ? 'ACCEPT' : 'HOLD') : before?.action);
+                  // ACCEPT without a grade, after an ACCEPT, stays on the grade of the first reply (Wall 19430 AG-1).
+                  const grade = new_grade ?? (before?.action === 'ACCEPT' && toReply({ item_id, action }).action === 'ACCEPT' ? before.new_grade : undefined);
                   // With another grade than the first reply ends on, nothing of its argument is carried over (Wall 19391 A). The action is read as the reader of a reply reads it: ACCEPT, else HOLD (Wall 19418 B 2).
-                  const ends = sent ? finalGrade(toReply({ item_id, action, new_grade })) : new_grade ?? before?.new_grade;
+                  const ends = sent ? finalGrade(toReply({ item_id, action, new_grade: grade })) : grade;
                   const first = before && norm(ends) === norm(finalGrade(before)) ? before : undefined;
                   const layers = given.layers && typeof given.layers === 'object' && !Array.isArray(given.layers) ? { ...first?.layers, ...given.layers } : first?.layers;
-                  return { ...first, ...given, layers, item_id, new_grade: new_grade ?? first?.new_grade, action, ...saidNow };
+                  return { ...first, ...given, layers, item_id, new_grade: grade ?? first?.new_grade, action, ...saidNow };
                 }),
             ).filter(r => toReturn.some(d => d.item_id.toUpperCase() === r.item_id.toUpperCase()));
             const givenIds = new Set(given.map(r => r.item_id.toUpperCase()));

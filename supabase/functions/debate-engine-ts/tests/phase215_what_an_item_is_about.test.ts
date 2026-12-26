@@ -69,3 +69,16 @@ for (const listed of [CHECKLIST, null])
         if (listed) assert.deepEqual([back.links[0].side, back.links[1].is_keystone, back.answer_checks[0].side, back.collisions[0].target_side, back.collisions[0].def_link ?? back.collisions[0].chal_link], [side, true, side, side, `${d}2`]);
       }
     });
+
+for (const [side, i, wrong, own, other] of [['DEFENDER', 0, 'chal_link', 'def_link', 'C1'], ['CHALLENGER', 1, 'def_link', 'chal_link', 'D1']] as const)
+  test(`WL-4 ${side}: a link of the other side on the earlier sheet is not brought back at a merge (Walls 19428 B, 19430 AG-4)`, () => {
+    const was = sheet();
+    was.collisions[i][wrong] = other;
+    for (const none of [undefined, null, '', ' ', 'null', 'none', 'n/a', '-', '\u2014']) {
+      const c = { id: was.collisions[i].id, grade: 'UNDERDETERMINED', reason: 'r', layers: LAYERS, [wrong]: none, [own]: none };
+      const now = mergeLedgerPreservingEarlierValidGrades(was, parseJudgeLedgerJson(JSON.stringify({ links: [], answer_checks: [], collisions: [c] }), CHECKLIST)!)!;
+      assert.deepEqual([now.collisions[i][own], now.collisions[i][wrong]], [`${side[0]}2`, null], String(none));
+      const out: any = deriveSeatOutcome(now);
+      assert.deepEqual((side === 'DEFENDER' ? out.chal_links_summary : out.def_links_summary).open_links, [], String(none));
+    }
+  });
