@@ -4907,23 +4907,29 @@ export async function stagePanelOverrideCheck(cp: DebateCheckpoint, transports: 
 
   const enforcer = async (role: 'central_enforcer' | 'final_oversight', seat: ModelSeatConfig | null | undefined, answers: JudgeConcedeAnswer[] | undefined) => {
     const thread = dash?.override_threads?.[role];
-    if (!answers || !anOverrideWaits(answers) || !seat || !thread) return answers;
+    if (!answers || !anOverrideWaits(answers)) return answers;
     const name = role === 'central_enforcer' ? 'central_enforcer' : 'oversight_final';
-    return (
-      await settleWaitingOverrides(base, {
+    // Without a seat or its thread nothing can be sent back: a check that waits is still made, and then nothing waits, or
+    // this step would come again after every other one (Wall 19282, 1).
+    const reached = Boolean(seat && thread);
+    const res = await settleWaitingOverrides(
+      base,
+      {
         answers,
         role,
-        seat: seat.seat,
-        fam: seat.fam,
-        model: seat.api_model,
-        max_tokens: seatMaxTokens(seat),
-        conv_id: `${cp.run_token}:${name}:${seat.seat}`,
-        thread,
+        seat: seat?.seat || name,
+        fam: seat?.fam || 'openai',
+        model: seat?.api_model || '',
+        max_tokens: seatMaxTokens(seat || null),
+        conv_id: `${cp.run_token}:${name}:${seat?.seat || name}`,
+        thread: thread || [],
         promptOf: defects =>
           buildPhase2ReviewerSendBackPrompt(defects.map(d => formatPhase2ConcedeDefectLine(d, role)), '{"concede_answers":[...]}'),
         readAnswers,
-      })
-    ).answers;
+      },
+      reached,
+    );
+    return reached ? res.answers : overridesUnanswered(res.answers, overridesSentBack(res.defects), 'the seat could not be reached again');
   };
   const alt = cp.active_alt_pass;
   const [panel_judgments, altNow, alt1, alt2, alt3, central, oversight] = await Promise.all([
