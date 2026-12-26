@@ -52,7 +52,11 @@ export function latestWithdrawalOf<G extends { num: number; round: string; quote
   line: { round: string; line: string },
   ownLines: G[] | null | undefined,
 ): G | null {
-  if (!on('KEYSTONE_LATEST_WITHDRAWAL_ENABLED')) return null;
+  return on('KEYSTONE_LATEST_WITHDRAWAL_ENABLED') ? withdrawalsOf(line, ownLines)[0] || null : null;
+}
+
+/** All of them, the latest first. */
+export function withdrawalsOf<G extends { num: number; round: string; quote: string }>(line: { round: string; line: string }, ownLines: G[] | null | undefined): G[] {
   const entered = ` ${plain(line.line)} `;
   const hits = (ownLines || []).filter(
     g =>
@@ -62,7 +66,7 @@ export function latestWithdrawalOf<G extends { num: number; round: string; quote
         return q.split(' ').length >= 5 && entered.includes(` ${q} `);
       }),
   );
-  return hits.sort((a, b) => roundNo(b.round) - roundNo(a.round) || b.num - a.num)[0] || null;
+  return hits.sort((a, b) => roundNo(b.round) - roundNo(a.round) || b.num - a.num);
 }
 
 export const withdrawalLine = (g: { num: number; round: string; quote: string }): string =>

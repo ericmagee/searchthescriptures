@@ -111,12 +111,17 @@ export function answerRefused(round: string, quotes: string[], text: string, adm
   return now.admin.taken || now.backup.taken || had.admin.no_layer_named || had.backup.no_layer_named ? { ...now, round: had.round, words: had.words } : had;
 }
 
+/** What each reader made of the reply, with its reason. */
+export function readersOfReply(r: AnswerRefused): string {
+  const by = (who: string, x: AnswerRefused['admin']): string => `${x.taken ? `TAKEN BY THE ${who} AS ${x.taken}` : `NOT TAKEN BY THE ${who}${x.no_layer_named ? ', NO LAYER NAMED' : ''}`}: ${flat(x.reason)}`;
+  return `${by('DASHBOARD ADMIN', r.admin)} ${by('BACKUP', r.backup)}`;
+}
+const flat = (s: string): string => s.replace(/\s+/g, ' ').trim();
+
 /** The line under the entry, for the judges, the report and the two approvers. It never says ANSWERED of its own. */
 export function answerRefusedLine(r: AnswerRefused): string {
   if (!r.words && !r.admin.taken && !r.backup.taken) return 'NO REPLY FOUND TO THIS LINE.';
-  const flat = (s: string): string => s.replace(/\s+/g, ' ').trim();
-  const by = (who: string, x: AnswerRefused['admin']): string => `${x.taken ? `TAKEN BY THE ${who} AS ${x.taken}` : `NOT TAKEN BY THE ${who}${x.no_layer_named ? ', NO LAYER NAMED' : ''}`}: ${flat(x.reason)}`;
-  return `${r.words ? `ITS SIDE REPLIED IN [${r.round}]: "${flat(r.words)}". ` : ''}${by('DASHBOARD ADMIN', r.admin)} ${by('BACKUP', r.backup)}`;
+  return `${r.words ? `ITS SIDE REPLIED IN [${r.round}]: "${flat(r.words)}". ` : ''}${readersOfReply(r)}`;
 }
 
 /** The line, where the entry still counts: open, or withdrawn or narrowed before this reply (Wall 19274 M7); or where it is disputed because no refusal names the layer that fails (Wall 19612 B 1). */

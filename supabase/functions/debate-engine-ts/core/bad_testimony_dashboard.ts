@@ -9664,7 +9664,7 @@ export function getEffectiveOpenEntriesHeader(
 const PHASE2_C2_ROUND4_EXTRA_SENTENCE =
   'The lower layers are verses already laid, and responding to an entry is not a new answer.';
 
-function formatBadTestimonyClassPlain(cls: BadTestimonyClass): string {
+export function formatBadTestimonyClassPlain(cls: BadTestimonyClass): string {
   switch (cls) {
     case 'CLASS 1':
       return 'circular';

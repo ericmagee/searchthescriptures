@@ -1,3 +1,4 @@
+import { entryFactsBlock } from '../core/entry_facts.ts';
 import {
   applyReadersLayersRuleToSystemMessage,
   blankGrantLayersLine,
@@ -2874,6 +2875,8 @@ export async function stageSingleRound(
         lexMap,
         cp.rounds,
       );
+      const facts = entryFactsBlock(cp.bad_testimony_dashboard, sideUpper, cp.rounds);
+      if (facts) openEntriesBlock += `\n\n${facts}`;
     }
   }
 
