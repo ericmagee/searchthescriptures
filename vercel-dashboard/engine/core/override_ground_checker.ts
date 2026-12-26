@@ -585,15 +585,18 @@ export function readOverrideCheckReply(
           : 'layers.l3 (another row, or a verse under READ WITH IT that bears on your answer, whole)',
     };
     const lacks: string[] = [];
+    const noLink: string[] = [];
     let shownLower = 0;
     for (const k of ['l1', 'l2', 'l3'] as const) {
       const v = layer(k);
       // A mark stands only where the request holds no such word or row.
       if (v && MARKED.test(v) && k !== 'l1' && !held[k]) continue;
       if (!v || MARKED.test(v)) lacks.push(ask[k]);
-      else if (!isSubstantiveLinkValue(String(links[k] || '').trim())) lacks.push(`layers.links.${k}`);
+      else if (!isSubstantiveLinkValue(String(links[k] || '').trim())) noLink.push(`layers.links.${k}`);
       else shownLower++;
     }
+    // "at least two of the lower layers, shown, with the link from each": links from two are enough (Wall 19744 A 2).
+    if (shownLower < 2) lacks.push(...noLink);
     if (!layer('l4')) lacks.push('layers.l4');
     if (lacks.length === 0 && shownLower < 2) lacks.push('at least two lower layers with links');
     missing.push(...lacks);
@@ -603,13 +606,15 @@ export function readOverrideCheckReply(
   const other = /NO\s+LONGER\s+LEADS/i.test(said('other')) ? 'NO LONGER LEADS' : 'STILL LEADS';
   if (ground === 'ROWS') {
     const flat = (v: string) => v.replace(/\s+/g, ' ').toLowerCase();
-    if (!shown.some(s => new RegExp(`(?:^|[^0-9a-z])${flat(s.row)}(?![0-9])`).test(flat(layer('l1'))))) {
+    // One verse has more than one spelling, "Psalm" and "Psalms" (Wall 19744 A 3).
+    const inL1 = new Set(refsIn(layer('l1')).map(refOf));
+    if (!shown.some(s => new RegExp(`(?:^|[^0-9a-z])${flat(s.row)}(?![0-9])`).test(flat(layer('l1'))) || refsIn(s.row).some(r => inL1.has(refOf(r))))) {
       const lacks = ['layers.l1 (under ROWS, one of the rows laid for the ground)'];
       return { sendBack: askAgain(lacks), lacks };
     }
     const none = /^NONE\b/i.test(said('part')) || said('part') === '';
     const partsWithItself =
-      (answer === 'NOT SHOWN' && /^NOTHING\b/i.test(said('needs')) && other === 'STILL LEADS') ||
+      (answer === 'NOT SHOWN' && /^NOTHING\b/i.test(said('needs')) && other === 'STILL LEADS' && none) ||
       (answer === 'SHOWN' && (other === 'NO LONGER LEADS' || !none));
     if (partsWithItself) {
       return {

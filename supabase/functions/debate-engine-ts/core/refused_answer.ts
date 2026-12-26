@@ -88,12 +88,15 @@ const quotationsOf = (row: string): Quotation[] => {
   });
 };
 interface ShownLayer extends Quotation { kind: string; number: boolean }
-/** Two different lower layers: two lengths, or two parts, of one verse are one layer; an original word of that verse is another. A row that names no verse and no word number is none. */
+/** Two different lower layers: two lengths, or two parts, of one verse are one layer; an original word of that verse is another, also where its row quotes that verse's own word (Wall 19735 A). A row that names no verse and no word number is none. */
 const areTwo = (x: ShownLayer, y: ShownLayer): boolean =>
-  x.kind !== y.kind && [x, y].every(l => l.number || l.keys.length > 0) && !` ${x.words} `.includes(` ${y.words} `) && !` ${y.words} `.includes(` ${x.words} `) &&
-  (x.number || y.number || !x.keys.some(k => y.keys.includes(k)));
+  x.kind !== y.kind && [x, y].every(l => l.number || l.keys.length > 0) &&
+  (x.number || y.number || (!` ${x.words} `.includes(` ${y.words} `) && !` ${y.words} `.includes(` ${x.words} `) && !x.keys.some(k => y.keys.includes(k))));
 const twoOf = (l: ShownLayer[]): boolean => l.some((x, i) => l.slice(i + 1).some(y => areTwo(x, y)));
-const isNumbered = (kind: string, row: string): boolean => kind === '2' && row.search(STRONGS) >= 0;
+/** The word numbers of an [L2] row. */
+const numbersOf = (kind: string, row: string): string[] =>
+  kind === '2' ? (row.match(STRONGS) || []).map(n => n.toUpperCase().replace(/^([GH])0+(?=\d)/, '$1')) : [];
+const isNumbered = (kind: string, row: string): boolean => numbersOf(kind, row).length > 0;
 /** Whether a reply quotes two different lower layers, wherever they stood before. */
 const quotesTwo = (reply: string): boolean =>
   twoOf(layersIn(reply).flatMap(({ kind, row }) => {
@@ -107,7 +110,8 @@ const textOf = (v: unknown): string => (Array.isArray(v) ? v.filter(x => typeof 
  * Whether the side's own reply to the entry shows two different lower layers that stood in the earlier round (Walls
  * 19674 D, 19689 B). A layer counts where each quotation on its line, split at "...", stands there word for word, by one
  * unbroken part of at least 12 letters that is not the charge itself, inside a quotation of a layer or of a verse's own
- * row, under the same verse where both name one (Walls 19714 A, 19717 A). Which words the reader copied does not decide it, only that it copied some.
+ * row, under the same verse where both name one (Walls 19714 A, 19717 A). An [L2] row with a word number counts only where
+ * an earlier [L2] row has that number and those words; its word may be short (Wall 19735 A). Which words the reader copied does not decide it, only that it copied some.
  */
 export function twoLayersStoodBefore(copied: string, quotes: string[], replyRound: string, earlierRound: string): boolean {
   if (!answerOnTwoLayersEnabled() || NOTHING.test(copied)) return false;
@@ -115,18 +119,21 @@ export function twoLayersStoodBefore(copied: string, quotes: string[], replyRoun
   const [whole, own] = [quotes, quotes.flatMap(q => q.replace(/["\u201c][^"\u201d]*(?:["\u201d]|$)/g, '\n').split('\n'))].map(l => l.map(q => plain(q, true)).filter(Boolean));
   const isCharge = (w: string): boolean => whole.some(q => ` ${w} `.includes(` ${q} `)) || own.some(q => ` ${q} `.includes(` ${w} `));
   const lines = earlierRound.replace(/\r\n/g, '\n').split('\n');
-  const stood = [...layersIn(lines.join('\n')).map(l => l.row), ...lines.filter(l => ROW_OF_ITS_OWN.test(l))].flatMap(quotationsOf);
+  const stood = [...layersIn(lines.join('\n')), ...lines.filter(l => ROW_OF_ITS_OWN.test(l)).map(row => ({ kind: '', row }))]
+    .flatMap(l => quotationsOf(l.row).map(q => ({ ...q, numbers: numbersOf(l.kind, l.row) })));
   const shown: ShownLayer[] = [];
   for (const { kind, row } of layersIn(replyToEntry(quotes, replyRound.replace(/\r\n/g, '\n')) || '')) {
+    const numbers = numbersOf(kind, row);
+    const number = numbers.length > 0;
     const said = quotationsOf(row).map(q => ({
       ...q,
-      parts: partsOf(q.words).map(p => ({ p, at: stood.filter(e => standsIn(p, [e.words]) && (q.keys.length === 0 || q.keys.some(k => e.keys.includes(k)) || (e.keys.length === 0 && isNumbered(kind, row)))) })),
+      parts: partsOf(q.words).map(p => ({ p, at: stood.filter(e => standsIn(p, [e.words]) && (!number || numbers.some(n => e.numbers.includes(n))) && (q.keys.length === 0 || q.keys.some(k => e.keys.includes(k)) || (e.keys.length === 0 && number))) })),
     }));
     if (!said.every(q => q.parts.length > 0 && q.parts.every(x => x.at.length > 0))) continue;
     for (const q of said) {
       for (const { p, at } of q.parts) {
         const words = plain(p, true);
-        if (words.replace(/ /g, '').length >= 12 && !isCharge(words)) shown.push({ kind, number: isNumbered(kind, row), words, keys: q.keys.length > 0 ? q.keys : at[0].keys });
+        if (number || (words.replace(/ /g, '').length >= 12 && !isCharge(words))) shown.push({ kind, number, words, keys: q.keys.length > 0 ? q.keys : at[0].keys });
       }
     }
   }
@@ -194,7 +201,7 @@ const has = (v: unknown): boolean => v !== null && v !== undefined && (typeof v 
 /** Whether `carries` says that the layers do not carry the line. */
 export function notCarried(carries: unknown): boolean {
   const c = String(carries || '').trim().toUpperCase();
-  return !c || c === 'NOT CARRIED' || /^(?:NOT\s+LAID|NONE|N\/A|NA|NULL|OMITTED)(?:[\s.,:;!?\-\u2013\u2014()[\]]*)$/.test(c);
+  return !/[A-Z0-9]/.test(c) || /^(?:NOT\s+CARRIED|NOT\s+LAID|NONE|N\/A|NA|NULL|OMITTED)(?:[\s.,:;!?\-\u2013\u2014()[\]]*)$/.test(c);
 }
 /** What a response comes to: an answer that is NOT CARRIED is a refusal. */
 const decisionOf = (x: Record<string, unknown>): string => {

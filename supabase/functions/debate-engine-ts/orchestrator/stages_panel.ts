@@ -240,6 +240,7 @@ import {
   findUngradedChecklistItems,
   BLOCKING_JUDGE_LAYER_DEFECT_CODES,
   decisionIsGrounded,
+  whyOfBreak,
   hasValidLayerLinks,
   isSubstantiveLayerValue,
   isWeighFirstFormDefect,
@@ -5928,7 +5929,7 @@ async function runWaveBjCentralEnforcer(
                   ...lastWordsTurns,
                   { role: 'user', content: [
                     ...(ceLayersMissingAfter.length > 0
-                      ? [buildLayersSendBackPrompt(ceLayersMissingAfter, ceLayersObj) + blankLayersLine(ceLayersObj, ceLayersMissingAfter)]
+                      ? [buildLayersSendBackPrompt(ceLayersMissingAfter, ceLayersObj, noGrade.length > 0) + blankLayersLine(ceLayersObj, ceLayersMissingAfter)]
                       : []),
                     ...(noGrade.length > 0
                       ? [`${noGrade.map(x => x.line).join('\n')}\nGive \`grade\` for each: {"items":[{"id":"${noGrade[0].id}","grade":"..."}]}`]
@@ -6616,7 +6617,7 @@ export async function runWaveBjReconPhaseForOutcomes(
           Boolean(r.layers) && countSubstantiveLowerLayers(r.layers!) >= 2 && isSubstantiveLayerValue(r.layers!.l4, false) && !hasValidLayerLinks(r.layers, true);
         /** The sentence of a reply; null where it has none and one is asked for. */
         const saidIn = (r: ReconsiderationReply): string | null | undefined =>
-          decisionStatementsEnabled() ? statementText(r.reason) ?? statementText(r.why_not_fit) ?? statementText(r.layers?.statement) ?? null : undefined;
+          decisionStatementsEnabled() ? statementText(r.reason) ?? whyOfBreak(finalGrade(r), r.why_not_fit) ?? statementText(r.layers?.statement) ?? null : undefined;
         const sentenceFaults = (): LedgerDefect[] =>
           parsedReplies.flatMap(r => {
             if (!decisionStatementsEnabled()) return [];

@@ -776,8 +776,10 @@ export function decisionIsGrounded(kind: string, grade: unknown, layers?: FourLa
   return needsNoLayers(kind, grade) ? said : hasFourValidLayers(layers) && (said || !decisionStatementsEnabled());
 }
 
-/** The sentence of a reconsideration: its `reason`, or on a break `why_not_fit`. */
-const sentenceOfReply = (r: ReconsiderationReply): string | undefined => statementText(r.reason) ?? statementText(r.why_not_fit);
+/** `why_not_fit` is the sentence of a decision only where its grade is a break; on another grade it speaks of a break that is not there (Walls 19692 E, 19729 A). */
+export const whyOfBreak = (grade: unknown, why: unknown): string | undefined => (/_BROKEN$/i.test(String(grade ?? '').trim()) ? statementText(why) : undefined);
+/** The sentence of a reconsideration that ends on this grade: its `reason`, or on a break `why_not_fit`. */
+const sentenceOfReply = (r: ReconsiderationReply, grade: unknown): string | undefined => statementText(r.reason) ?? whyOfBreak(grade, r.why_not_fit);
 
 /**
  * Counts distinct non-trivial quoted spans (`"..."` or curly double quotes, >= 4 chars inside)
@@ -5297,12 +5299,12 @@ export function resolveValidatedReconAcceptGrade(
   refItem: EnforcerReferenceItem | undefined,
 ): string | null {
   if (reply?.own_grade) {
-    return decisionIsGrounded(reply.own_grade, reply.new_grade, reply.layers, sentenceOfReply(reply))
+    return decisionIsGrounded(reply.own_grade, reply.new_grade, reply.layers, sentenceOfReply(reply, reply.new_grade))
       ? normalizeWaveBjGradeByKind(reply.own_grade, reply.new_grade)
       : null;
   }
   if (!reply || reply.action !== 'ACCEPT' || !refItem) return null;
-  if (!decisionIsGrounded(refItem.kind, reply.new_grade || refItem.grade, reply.layers, sentenceOfReply(reply))) return null;
+  if (!decisionIsGrounded(refItem.kind, reply.new_grade || refItem.grade, reply.layers, sentenceOfReply(reply, reply.new_grade || refItem.grade))) return null;
   const refGrade = normalizeWaveBjGradeByKind(refItem.kind, refItem.grade);
   const targetGrade = normalizeWaveBjGradeByKind(refItem.kind, reply.new_grade || refItem.grade);
   if (!refGrade || !targetGrade || targetGrade !== refGrade) return null;
@@ -5548,8 +5550,8 @@ export function applyReconsiderationAndOversight(
     if (!refItem) continue;
 
     // Layerless / malformed reply is refused and prior grade stands
-    const held = r.action === 'HOLD' ? next.answer_checks.find(x => x.id.toUpperCase() === idKey)?.grade : undefined;
-    if (!decisionIsGrounded(refItem.kind, held ?? (r.new_grade || refItem.grade), r.layers, sentenceOfReply(r))) {
+    const held = r.action === 'HOLD' ? [...next.answer_checks, ...next.collisions].find(x => x.id.toUpperCase() === idKey)?.grade : undefined;
+    if (!decisionIsGrounded(refItem.kind, held ?? (r.new_grade || refItem.grade), r.layers, sentenceOfReply(r, held ?? (r.new_grade || refItem.grade)))) {
       const onlySentence = !needsNoLayers(refItem.kind, held ?? (r.new_grade || refItem.grade)) && hasFourValidLayers(r.layers);
       refused++;
       refusedReasons.push(`${idKey}:${onlySentence ? 'MISSING_STATEMENT' : 'MISSING_4L'}`);
@@ -5562,7 +5564,7 @@ export function applyReconsiderationAndOversight(
               checklistVerseKeys: null,
               consequenceEnabled: judgesLeftOutLayersConsequenceEnabled(),
             });
-        const alsoSentence = !needsNoLayers(r.own_grade, r.new_grade) && !onlySentence && decisionStatementsEnabled() && !sentenceOfReply(r) && !statementText(r.layers?.statement);
+        const alsoSentence = !needsNoLayers(r.own_grade, r.new_grade) && !onlySentence && decisionStatementsEnabled() && !sentenceOfReply(r, r.new_grade) && !statementText(r.layers?.statement);
         refusedOwn.push({ item_id: idKey, code: 'MISSING_FOUR_PARTS', reason: alsoSentence ? `${reason}; ${missingSentence}` : reason });
       }
       continue;
@@ -5922,8 +5924,9 @@ export function applyJudgeOversightAnswers(
       unansweredFindings.push(finding);
       continue;
     }
-    if (!decisionIsGrounded(finding.kind, ans.answer === 'KEPT' ? finding.current_grade : ans.grade, ans.layers, statementText(ans.words) ?? statementText(ans.why_not_fit))) {
-      if (needsNoLayers(finding.kind, ans.answer === 'KEPT' ? finding.current_grade : ans.grade)) {
+    const endsOn = ans.answer === 'KEPT' ? finding.current_grade : ans.grade;
+    if (!decisionIsGrounded(finding.kind, endsOn, ans.layers, statementText(ans.words) ?? whyOfBreak(endsOn, ans.why_not_fit))) {
+      if (needsNoLayers(finding.kind, endsOn)) {
         formInvalid.push({ item_id: finding.item_id, kind: 'LEFT_OUT', code: 'NO WORDS', reason: `${finding.item_id} MEETS must give \`words\`: one sentence that quotes the words of the answer which meet the press.` });
         continue;
       }
@@ -8474,7 +8477,7 @@ export function findJudgeDecisionsMissingLayers(
     const idUp = String(col.id || '').trim().toUpperCase();
     if (!idUp || (targetFilter && !targetFilter.has(idUp))) continue;
     // Its `reason` is its statement, as for a link; on a break `why_not_fit` says the same (Wall 19692 E).
-    const res = inspectDecision(col.id, 'collision', col.layers, checkCtx, statementText(col.reason) ?? (/_BROKEN$/i.test(String(col.grade || '').trim()) ? col.why_not_fit : undefined));
+    const res = inspectDecision(col.id, 'collision', col.layers, checkCtx, statementText(col.reason) ?? whyOfBreak(col.grade, col.why_not_fit));
     if (hasActionableCodes(res.codes)) {
       missing.push({
         id: col.id,
@@ -8554,8 +8557,8 @@ export function parseJudgeLayersSendBackReply(raw: string | null | undefined): M
     for (const rawItem of arr) {
       if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) continue;
       const it = rawItem as Record<string, unknown>;
-      // The list that was sent names a collision "COLLISION P1"; its ID is P1 (Wall 19714 A).
-      let idUp = String(it.id || '').trim().toUpperCase().replace(/\s+/g, ' ').replace(/^COLLISION (?=P\d+$)/, '');
+      // The list that was sent names an item by its kind too, "COLLISION P1"; its ID is P1 (Walls 19714 A, 19729 A).
+      let idUp = String(it.id || '').trim().toUpperCase().replace(/\s+/g, ' ').replace(/^(?:COLLISION (?=P\d+$)|LINK (?=(?:[DC]\d+|[DC]K)$)|ANSWER CHECK (?=V\d+$))/, '');
       if (it.side && it.point) idUp = statementAnswerId({ side: String(it.side), point: String(it.point) });
       if (!idUp) continue;
       if (prefixConcede && !idUp.startsWith('CONCEDE ')) {

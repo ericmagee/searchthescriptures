@@ -102,6 +102,7 @@ import {
   formatArsenalBlocks,
   formatL2Sheet,
   formatVerseSheet,
+  ORACLE_DEF_PART_10_ANSWERS,
   oraclePagePartsOf,
   SHEET_CAP_V,
   MEMBER_SYNTHESIS_SYS,
@@ -257,7 +258,10 @@ function citedVerseList(texts: string[], isOracle: boolean): string[] {
 }
 /** The verse list of a round: the verses cited, then on the Oracle's page those that its parts name, then what else there is room for. */
 export function verseListRefsOf(roundKey: string, texts: string[], isOracle: boolean, isBioFatherTopic: boolean): string[] {
-  const named = isOracle ? extractVerseRefsFromTexts(oraclePagePartsOf(roundKey, isBioFatherTopic), SHEET_CAP_V) : [];
+  // The answers of Part 10 first: in a debate with many cited verses the last ones fall off (Walls 19748 A, 19750).
+  const parts = isOracle ? oraclePagePartsOf(roundKey, isBioFatherTopic) : [];
+  const first = parts.filter(p => p === ORACLE_DEF_PART_10_ANSWERS);
+  const named = extractVerseRefsFromTexts([...first, ...parts], SHEET_CAP_V);
   const more = extractVerseRefsFromTexts(texts, SHEET_CAP_V);
   return [...new Set([...citedVerseList(texts, isOracle), ...[...named, ...more].map(r => `${r.book} ${r.chapter}:${r.verse}`)])];
 }
@@ -3056,9 +3060,12 @@ export async function stageSingleRound(
       if (oracleNamed) retryNoteParts.push(ORACLE_NAME_LINE);
       if (gate.reasons.includes('BAR')) {
         retryNoteParts.push(
-          'BARRED MOVE DETECTED: remove or properly rebut each barred move from silence (' +
-            barCheck.hits.map(h => h.sentence.slice(0, 120)).join('; ') +
-            '). Answer positively from the KJV verses.',
+          'BARRED MOVE DETECTED: remove or properly rebut each barred move (' +
+            barCheck.hits.map(h => `${h.move_name}: ${h.sentence.slice(0, 120)}`).join('; ') +
+            '). ' +
+            // The page's own sentence, BARRED MOVES (Wall 19744 A 6).
+            'When a sentence of yours only denies a requirement the other side imposed, write directly under it: NOT A REQUIREMENT -- rebuts [<the other side\'s round>] "<their words, 6 or more, word for word>". ' +
+            'Answer positively from the KJV verses.',
         );
       }
       if (gate.reasons.includes('MATT12425_JOINED')) {
@@ -3121,16 +3128,17 @@ export async function stageSingleRound(
         );
       }
       if (!c4g.pass) {
-        const want = new Set(c4g.missing);
+        // A wrong quotation is named as well as a missing line, and its line is given (Wall 19744 A 5).
+        const misquotedIds = c4g.misquoted.map(m => m.match(/^G\d+/)?.[0] ?? m);
+        const want = new Set([...c4g.missing, ...misquotedIds]);
+        const wanted = grants.filter(g => want.has(`G${g.g}`)).map(g => `G${g.g} [${g.round}] "${g.text}"`);
         retryNoteParts.push(
           "OPPONENT'S GRANTS CHECK -- computed by the system from the transcript, not by a model. Your Closing Statement " +
             (c4g.section ? '' : "has no OPPONENT'S GRANTS section. ") +
             (c4g.missing.length ? `leaves out ${c4g.missing.join(', ')}. ` : '') +
-            "Open your Closing Statement with the OPPONENT'S GRANTS section listing each G line verbatim with its round and SUPPORTS: <claim> or SUPPORTS: none -- <why>:\n" +
-            grants
-              .filter(g => want.has(`G${g.g}`))
-              .map(g => `G${g.g} [${g.round}] "${g.text}"`)
-              .join('\n'),
+            (misquotedIds.length ? `misquotes ${misquotedIds.join(', ')}. ` : '') +
+            "Open your Closing Statement with the OPPONENT'S GRANTS section listing each G line verbatim with its round and SUPPORTS: <claim> or SUPPORTS: none -- <why>" +
+            (wanted.length ? `:\n${wanted.join('\n')}` : '.'),
         );
       }
       const fullReissueNote =

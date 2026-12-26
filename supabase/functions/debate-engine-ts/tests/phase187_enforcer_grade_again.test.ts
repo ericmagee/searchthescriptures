@@ -68,6 +68,7 @@ test('missing layers and a missing grade go back in one call', async () => {
   const { asked, items } = await run([{ ...D1, layers: undefined }, P5], JSON.stringify({ 'items[0]': { layers }, items: [{ id: 'P5', grade: 'STANDS' }] }));
   assert.equal(asked.length, 1);
   assert.match(asked[0], /The decisions are: items\[0\]\.[\s\S]+\n\nUnrecognized collision grade "" on P5/);
+  assert.doesNotMatch(asked[0], /nothing else|Do not add, change or take back a decision/, 'the grade is asked for beside the layers (Wall 19729 A 4)');
   assert.deepEqual(items, ['D1=STANDS', 'P5=STANDS']);
 });
 
