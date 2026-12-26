@@ -40,7 +40,8 @@ for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const) {
     for (const [a, b] of [['WITHDRAWN', 'NONE'], ['NONE', 'NARROWED']]) {
       const e = read(says(a), says(b), 'Of another matter.', entry({ answer_refused: had }));
       assert.deepEqual([e.answer_refused!.round, e.answer_refused!.words], [`${p}3`, 'the first reply']);
-      assert.match(refusedLineOf(e)!, /^ITS SIDE REPLIED IN \[.R3\]: "the first reply"\. .*TAKEN BY THE (?:DASHBOARD ADMIN|BACKUP) AS /);
+      // Both rounds are named: the one of the words, and the later one of which the readers speak (Wall 19329 C 3).
+      assert.match(refusedLineOf(e)!, /^ITS SIDE REPLIED IN \[.R3\]: "the first reply"\. ON \[.R4\]: .*TAKEN BY THE (?:DASHBOARD ADMIN|BACKUP) AS /);
       for (const status of ['WITHDRAWN', 'NARROWED']) {
         const gone = read(says(a), says(b), 'Of another matter.', entry({ status, response_quote: 'I withdraw it.', response_round: `${p}3` }));
         assert.deepEqual([gone.status, gone.count], [status, 1]);

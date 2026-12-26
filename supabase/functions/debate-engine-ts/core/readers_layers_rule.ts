@@ -920,6 +920,20 @@ export function mergeLayersSendBackReply(
     };
   }
 
+  /** A name without its star or the word LINK, capitals or not; taken only where one item alone bears it (Wall 19329 C 2). */
+  const bare = (v: unknown): string => String(v ?? '').trim().replace(/^LINK\s+/i, '').replace(/\s*\*$/, '').toUpperCase();
+  const sameItem = (r: Record<string, unknown>, all: unknown[]): Record<string, unknown> | undefined => {
+    const of = (f: (o: Record<string, unknown>) => boolean) =>
+      all.filter((o): o is Record<string, unknown> => Boolean(o) && typeof o === 'object' && !Array.isArray(o) && f(o as Record<string, unknown>));
+    const has = (k: string, o: Record<string, unknown>): boolean => typeof r[k] === 'string' && typeof o[k] === 'string' && Boolean(bare(r[k])) && bare(r[k]) === bare(o[k]);
+    const by =
+      typeof r.id === 'string' ? ['id'] : typeof r.item_id === 'string' && typeof r.seat === 'string' ? ['seat', 'item_id'] : r.num !== undefined && typeof r.seat === 'string' ? ['seat'] : [];
+    const numbered = (o: Record<string, unknown>): boolean => r.num === undefined || Number(r.num) === Number(o.num);
+    if (!decisionStatementsEnabled() || by.length === 0 || of(o => numbered(o) && by.every(k => r[k] === o[k])).length > 0) return undefined;
+    const found = of(o => numbered(o) && by.every(k => has(k, o)));
+    return found.length === 1 ? found[0] : undefined;
+  };
+
   // Extract candidate `layers` keyed by decision ID from supported reply layouts.
   const candById = new Map<string, unknown>();
   const statementById = new Map<string, string>();
@@ -994,11 +1008,13 @@ export function mergeLayersSendBackReply(
       }
       // Match by step1_idx, num, flag_id, id, or seat+item_id against original items
       if (Array.isArray(origArr)) {
+        const alone = sameItem(r, origArr);
         for (let oi = 0; oi < origArr.length; oi++) {
           const orig = origArr[oi];
           if (!orig || typeof orig !== 'object' || Array.isArray(orig)) continue;
           const o = orig as Record<string, unknown>;
           const matched =
+            o === alone ||
             (r.step1_idx !== undefined && o.step1_idx !== undefined && Number(r.step1_idx) === Number(o.step1_idx)) ||
             (r.num !== undefined && o.num !== undefined && Number(r.num) === Number(o.num) && (arrKey !== 'violation_reviews' || r.seat === undefined || r.seat === o.seat)) ||
             (typeof r.flag_id === 'string' && typeof o.flag_id === 'string' && r.flag_id === o.flag_id) ||

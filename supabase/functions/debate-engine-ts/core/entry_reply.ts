@@ -7,7 +7,7 @@ export const answerNotLaidAgainEnabled = (): boolean => isOn('ANSWER_NOT_LAID_AG
 
 const ANSWERS_IT = /\b(?:ANSWERED|LAYERS\s+SHOWN|NOT\s+CIRCULAR|CURED|withdraw[ns]?|withdrew|narrow(?:s|ed)?)\b/i;
 /** The debaters' own form: the line that quotes the entry, or the line that leads to it, begins with "Entry" and names it. */
-const ENTRY_FORM = /^[\s>#*_-]*Entry[\s*_]*(?:[#:\d]|on\b)/i;
+const ENTRY_FORM = /^[\s>#*_-]*Entry[\s*_]*(?:[#:\d([]|No\.?\s*\d|on\b)/i;
 const NEXT_PART = /^\s*(?:#{1,6}\s|-{3,}\s*$)/;
 
 /**
@@ -62,6 +62,8 @@ export const refusedAnswerKeptEnabled = (): boolean => isOn('REFUSED_ANSWER_KEPT
 export interface AnswerRefused {
   round: string;
   words: string | null;
+  /** The later round of which the readers speak, where the words stand in an earlier one (Wall 19329 C 3). */
+  read_in?: string;
   admin: { reason: string; layers?: unknown; taken?: string };
   backup: { reason: string; layers?: unknown; taken?: string };
 }
@@ -91,7 +93,7 @@ export function answerRefused(round: string, quotes: string[], text: string, adm
   const now = { round, words, admin: of(admin), backup: of(backup) };
   if (words || !had?.words) return now;
   // No words found in this round: those of the round before stay, with what a reader takes them for now.
-  return now.admin.taken || now.backup.taken ? { ...now, round: had.round, words: had.words } : had;
+  return now.admin.taken || now.backup.taken ? { ...now, round: had.round, words: had.words, read_in: round } : had;
 }
 
 /** The line under the entry, for the judges, the report and the two approvers. It never says ANSWERED of its own. */
@@ -99,7 +101,7 @@ export function answerRefusedLine(r: AnswerRefused): string {
   if (!r.words && !r.admin.taken && !r.backup.taken) return 'NO REPLY FOUND TO THIS LINE.';
   const flat = (s: string): string => s.replace(/\s+/g, ' ').trim();
   const by = (who: string, x: AnswerRefused['admin']): string => `${x.taken ? `TAKEN BY THE ${who} AS ${x.taken}` : `NOT TAKEN BY THE ${who}`}: ${flat(x.reason)}`;
-  return `${r.words ? `ITS SIDE REPLIED IN [${r.round}]: "${flat(r.words)}". ` : ''}${by('DASHBOARD ADMIN', r.admin)} ${by('BACKUP', r.backup)}`;
+  return `${r.words ? `ITS SIDE REPLIED IN [${r.round}]: "${flat(r.words)}". ${r.read_in ? `ON [${r.read_in}]: ` : ''}` : ''}${by('DASHBOARD ADMIN', r.admin)} ${by('BACKUP', r.backup)}`;
 }
 
 /** The line, where the entry still counts: open, or withdrawn or narrowed before this reply (Wall 19274 M7). */
