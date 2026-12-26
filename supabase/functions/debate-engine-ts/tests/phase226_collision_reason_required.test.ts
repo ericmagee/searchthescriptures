@@ -35,8 +35,15 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
     for (const back of [{ statement: SAID }, { reason: SAID }, { statement: '', reason: SAID }]) for (const key of ['items', 'collisions']) {
       const l = sheet('STANDS', {});
       const r = applyJudgeLayersSendBackReply({ seat: 'sol', ledger: l, missingItems: find(l), rawReply: JSON.stringify({ [key]: [{ id: 'P1', grade: 'UNDERDETERMINED', ...back }] }), consequenceEnabled: true });
-      assert.deepEqual([r.report.still_missing_ids, r.ledger.collisions![0].layers!.statement, r.ledger.collisions![0].grade], [[], SAID, 'STANDS']);
+      assert.deepEqual([r.report.still_missing_ids, r.ledger.collisions![0].reason, r.ledger.collisions![0].grade], [[], SAID, 'STANDS']);
       assert.deepEqual(applyJudgesLeftOutLayersConsequence({ ledger: r.ledger }).notEnteredItems, []);
+      assert.equal(r.ledger.collisions![0].layers!.statement, undefined, 'printed once');
+      const k = sheet('STANDS', { reason: SAID });
+      const link = k.links[side === 'DEFENDER' ? 0 : 1];
+      delete link.reason;
+      assert.deepEqual(find(k).map(m => m.id), [link.id]);
+      const kr = applyJudgeLayersSendBackReply({ seat: 'sol', ledger: k, missingItems: find(k), rawReply: JSON.stringify({ items: [{ id: link.id, ...back }] }), consequenceEnabled: true });
+      assert.deepEqual([kr.report.still_missing_ids, kr.ledger.links!.find(l => l.id === link.id)!.reason], [[], SAID], 'a link the same');
     }
   }));
 

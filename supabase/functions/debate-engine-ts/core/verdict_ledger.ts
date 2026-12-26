@@ -8620,11 +8620,20 @@ export function applyJudgeLayersSendBackReply(params: {
     ...(incoming.statement !== undefined ? { statement: incoming.statement } : {}),
   });
 
+  // The sentence that comes back stands where the sheet has it, so that every reader of `reason` sees it (Wall 19699 E 4).
+  const sentenceAsReason = (d: { reason?: string; layers?: FourLayers }): void => {
+    const said = decisionStatementsEnabled() ? statementText(d.layers?.statement) : undefined;
+    if (!said || statementText(d.reason)) return;
+    d.reason = said;
+    delete d.layers!.statement;
+  };
+
   for (const l of working.links || []) {
     const idUp = l.id.trim().toUpperCase();
     if (!targetIdSet.has(idUp)) continue;
     const inc = returned.get(idUp);
     if (inc) l.layers = mergeEntryLayers(l.layers, inc);
+    sentenceAsReason(l);
   }
   for (const ac of working.answer_checks || []) {
     const idUp = ac.id.trim().toUpperCase();
@@ -8637,6 +8646,7 @@ export function applyJudgeLayersSendBackReply(params: {
     if (!targetIdSet.has(idUp)) continue;
     const inc = returned.get(idUp);
     if (inc) col.layers = mergeEntryLayers(col.layers, inc);
+    sentenceAsReason(col);
   }
   for (const ca of working.concede_answers || []) {
     const sendBackId = `CONCEDE ${String(ca.id || '').trim().toUpperCase()}`;
