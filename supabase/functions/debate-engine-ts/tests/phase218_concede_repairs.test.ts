@@ -5,7 +5,7 @@ import { AGREE_AFTER_A_REFUSAL, agreeBesideAnotherGrade, sameGround } from '../c
 import { validateConcedeAnswersVsAcknowledgment } from '../core/bad_testimony_dashboard.ts';
 import { approvedGroundsOf, approvedGroundWaits, checkOverrides } from '../orchestrator/override_check.ts';
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
-import { runWaveBjReconPhaseForOutcomes, stagePanelOverrideCheck } from '../orchestrator/stages_panel.ts';
+import { runWaveBjReconPhaseForOutcomes, stagePanelOverrideCheck, takeGradeWithLayers } from '../orchestrator/stages_panel.ts';
 import { buildPhase2B3RuleText, formatPhase2ConcedeDefectLine } from '../prompts/panel_prompts.ts';
 
 for (const n of ['OVERRIDE_KEYSTONE_FACT_ENABLED', 'OVERRIDE_TWO_APPROVERS_ENABLED', 'FOUR_LAYERS_REQUIRED_ENABLED', 'JUDGES_LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED', 'LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED', 'READERS_ENFORCERS_LAYERS_RULE_ENABLED', 'JUDGES_LAYERS_RULE_ENABLED', 'DECISION_STATEMENTS_ENABLED', 'CIRCULAR_STEP_DRAFT5_ENABLED', 'RECON_ANSWERS_SHOWN_ENABLED']) process.env[n] = 'true';
@@ -113,7 +113,7 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
     for (const layers of bare) {
       const r = await twice(agree(layers), agree(OWN));
       assert.deepEqual([stages(r), r.ca.answer, r.ca.layers.l4, r.link.status], [['PANEL_APPROVED_GROUND', 'PANEL_APPROVED_GROUND_LAYERS'], 'AGREE', OWN.l4, 'CONCEDED'], JSON.stringify(layers));
-      assert.match(r.asked[1].messages.at(-1).content, new RegExp(`LINK ${id}: the answer AGREE is missing required`));
+      assert.match(r.asked[1].messages.at(-1).content, new RegExp(`LINK ${id}: the (?:answer AGREE is missing required|\`l4\` of the answer is longer)`));
       const still = await twice(agree(layers), agree(layers));
       assert.deepEqual([still.asked.length, still.ca.layers.l4, still.link.status, approvedGroundWaits(still.next)], [2, LAYERS.l4, 'CONCEDED', false]);
     }
@@ -135,6 +135,68 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
     // Whole at once: no return, also where the ground is not approved.
     assert.equal((await go(make().cp, agree(OWN))).asked.length, 1);
     assert.equal(stages(await go(make().cp, lift({ ground: 'none of the rule' }), () => vote('NOT SHOWN'))).filter((s: string) => /LAYERS/.test(s)).length, 0);
+  });
+
+  test(`CR-14 ${side}: an OVERRIDE and its new grade have their statement, a grade that can be read, and an item for the line; each goes back once and is not entered without it`, async () => {
+    on();
+    const twice = (one: unknown, two: unknown) => {
+      let n = 0;
+      return go(make().cp, one, () => vote('SHOWN'), () => (n++ === 0 ? one : two));
+    };
+    const answerOf = (over: object) => ({ ...lift(), concede_answers: [{ ...lift().concede_answers[0], ...over }] });
+    const blank = [undefined, null, '', 'null', 'none', 'n/a', '-', '\u2013', 'Shown'];
+    const cases: Array<[unknown, RegExp]> = [
+      ...blank.map((statement): [unknown, RegExp] => [answerOf({ statement }), /the answer OVERRIDE is missing required/]),
+      ...blank.map((statement): [unknown, RegExp] => [lift({}, { statement }), /the grade of the link is missing required/]),
+      ...[undefined, null, '', 'BROKEN', 'null', '-'].map((status): [unknown, RegExp] => [lift({}, { status }), /the grade of the link cannot be read/]),
+      [lift({}, null), /the grade of the link is missing\./],
+      ...[[], undefined, null, 'none'].map((counts): [unknown, RegExp] => [answerOf({ counts }), /has no item in `counts`/]),
+      [answerOf({ layers: { ...OWN, l4: 'x '.repeat(121) } }), /the `l4` of the answer is longer than 240/],
+      [lift({ layers: { ...OWN, l4: 'x '.repeat(121) } }), /the `l4` of the item of line 1 is longer than 240/],
+      [lift({}, { layers: { ...OWN, l4: 'x '.repeat(121) } }), /the `l4` of the grade is longer than 240/],
+    ];
+    for (const [bad, line] of cases) {
+      const name = `${line} ${JSON.stringify(bad)?.slice(0, 90)}`;
+      const good = await twice(bad, lift());
+      assert.equal(good.asked.length, 2, name);
+      const page = good.asked[1].messages.at(-1).content;
+      assert.match(page, line);
+      if (/longer/.test(String(line))) assert.doesNotMatch(page, /is missing required/);
+      assert.deepEqual([good.ca.answer, good.link.status], ['OVERRIDE', 'STANDS'], name);
+      const still = await twice(bad, bad);
+      assert.equal(still.link.status, 'CONCEDED', name);
+      assert.equal(approvedGroundWaits(still.next), false);
+    }
+    // A link that gives a `reason` needs no other statement, as on the first sheet.
+    assert.deepEqual([(await go(make().cp, lift({}, { statement: undefined, reason: 'The rows lead to it.' }))).link.status], ['STANDS']);
+    // OVERRIDE beside CONCEDED: back once, by the same sentence; given so again, it is entered so and named so.
+    const pair = lift({}, { status: 'CONCEDED' });
+    const back = await twice(pair, pair);
+    assert.match(back.asked[1].messages.at(-1).content, /your answer to the concede is OVERRIDE, and your grade of the link is CONCEDED\. On AGREE the link is graded CONCEDED\./);
+    assert.deepEqual([back.asked.length, back.ca.answer, back.link.status], [2, 'OVERRIDE', 'CONCEDED']);
+    const log = back.next.enforcer_log.at(-1).cure_reason;
+    assert.match(log, /graded CONCEDED/);
+    assert.doesNotMatch(log, /lifted/);
+    assert.equal((await twice(pair, lift())).link.status, 'STANDS');
+  });
+
+  test(`CR-15 ${side}: the Central Enforcer's new grade is taken whole with its own statement or reason, or not at all`, () => {
+    on();
+    const old = { id, kind: 'link', grade: 'STANDS', layers: LAYERS, statement: 'the old statement', reason: 'the old reason' };
+    const other = { id: side === 'DEFENDER' ? 'C1' : 'D1', kind: 'link', grade: 'STANDS', layers: LAYERS, reason: 'not asked' };
+    const take = (...items: object[]): any[] => takeGradeWithLayers([old, other], { items }, [id]);
+    const fresh = { id, grade: 'CONCEDED', layers: OWN };
+    for (const own of [{ statement: SAID }, { reason: SAID }]) {
+      const [got, rest] = take({ ...fresh, ...own }, { ...other, grade: 'CONCEDED', reason: SAID });
+      assert.deepEqual(got, { kind: 'link', ...fresh, ...own }, 'nothing of the old entry stays');
+      assert.equal(rest, other);
+    }
+    for (const blank of [undefined, null, '', 'null', 'none', 'n/a', '-', '\u2013'])
+      assert.equal(take({ ...fresh, statement: blank, reason: blank })[0], old, `blank ${blank}`);
+    for (const grade of [undefined, null, '', 'BROKEN', '-']) assert.equal(take({ ...fresh, grade, statement: SAID })[0], old, `grade ${grade}`);
+    assert.equal(take({ ...fresh, layers: {}, statement: SAID })[0], old);
+    assert.equal(take()[0], old);
+    assert.equal(take({ ...fresh, statement: SAID }, { ...fresh, statement: SAID })[0], old, 'two answers for one link');
   });
 
   test(`CR-5 ${side}: who is not asked: one whose own OVERRIDE stands, no approval, one with a send-back owed, before the Central Enforcer, the switch off`, () => {

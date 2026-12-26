@@ -21,6 +21,10 @@ export const GRADE_FOLLOWS_ANSWER = 'On AGREE the link is graded CONCEDED. On OV
 
 const up = (s: unknown): string => String(s ?? '').trim().replace(/^LINK\s+/i, '').trim().toUpperCase();
 
+/** The answer and the grade do not go together: AGREE beside another grade than CONCEDED, or OVERRIDE beside CONCEDED (W4, Wall 19520 A 4). */
+export const answerBesideGradeLine = (id: string, answer: 'AGREE' | 'OVERRIDE', grade: string): string =>
+  `LINK ${id}: your answer to the concede is ${answer}, and your grade of the link is ${grade}. ${GRADE_FOLLOWS_ANSWER} Give both once more, the answer and the grade, each with its layers.`;
+
 /** An AGREE beside a grade that is not CONCEDED: the pair goes back once (19376 B 3). The words around the rule are the builder's. */
 export function agreeBesideAnotherGrade(
   answers: Array<{ id: string; answer: string }> | null | undefined,
@@ -34,7 +38,7 @@ export function agreeBesideAnotherGrade(
     const grade = up(gradeOf(id));
     if (a.answer !== 'AGREE' || !on.has(id) || !grade || grade === 'UNREADABLE' || grade === 'CONCEDED') return [];
     const reason = `LINK ${id}: the answer to the concede is AGREE and the grade is ${grade}.`;
-    return [{ link_id: id, reason, send_line: `LINK ${id}: your answer to the concede is AGREE, and your grade of the link is ${grade}. ${GRADE_FOLLOWS_ANSWER} Give both once more, the answer and the grade, each with its layers.` }];
+    return [{ link_id: id, reason, send_line: answerBesideGradeLine(id, 'AGREE', grade) }];
   });
 }
 
