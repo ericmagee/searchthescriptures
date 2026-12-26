@@ -1353,6 +1353,12 @@ function formatWaveBjPromptForLog(
   return cutEnforcerLogPrompt(parts.join('\n\n'), 24_000);
 }
 
+/** The sentence of a decision whose `reason` is its statement, in whichever of the two fields it stands (Wall 19282, 2). */
+function reasonGiven(o: Record<string, unknown>): string | undefined {
+  const reason = o.reason ? String(o.reason).trim() : undefined;
+  return decisionStatementsEnabled() ? statementText(reason) ?? statementOf(o) ?? reason : reason;
+}
+
 function extractOversightDecisionsFromObj(obj: Record<string, unknown> | null): OversightFinalDecision[] {
   const rawDecs = Array.isArray(obj?.decisions) ? obj.decisions : [];
   return rawDecs
@@ -1372,7 +1378,7 @@ function extractOversightDecisionsFromObj(obj: Record<string, unknown> | null): 
         item_id: String(o.item_id || '').trim(),
         verdict,
         layers: parsedLayers,
-        reason: o.reason ? String(o.reason).trim() : undefined,
+        reason: reasonGiven(o),
       };
     })
     .filter(x => Boolean(x.seat) && Boolean(x.item_id));
@@ -7127,6 +7133,14 @@ async function runWaveBjOversightPhaseForOutcomes(
       let ovLayersSendBackFailed = false;
       let ovLayersSendBackNote = '';
       if (readersLayersRuleEnabled() && parsedOvObj) {
+        // An APPROVE of a check graded MEETS needs its sentence alone: the grade is that of the item reviewed.
+        if (Array.isArray(parsedOvObj.decisions)) {
+          const idOfItem = (seat: unknown, id: unknown): string => `${String(seat || '').trim()}::${String(id || '').trim().toUpperCase()}`;
+          const checks = new Map(itemsToReview.filter(i => i.kind === 'answer_check').map(i => [idOfItem(i.seat, i.item_id), i.final_grade]));
+          parsedOvObj.decisions = parsedOvObj.decisions.map(d =>
+            d && typeof d === 'object' && !Array.isArray(d) ? { ...d, final_grade: checks.get(idOfItem(d.seat, d.item_id)) } : d,
+          );
+        }
         let ovLayersObj: Record<string, unknown> = {
           decisions: parsedOvObj.decisions,
           violation_reviews: parsedOvObj.violation_reviews,
@@ -7184,16 +7198,20 @@ async function runWaveBjOversightPhaseForOutcomes(
                     parsedOvObj.concede_answers = ovLayersObj.concede_answers;
                   }
                   ovLayersSendBackNote = `; layers_sendback_filled=[${merged.filledIds.join(',')}]`;
-                  // Update ONLY `layers` on `oversightDecisions`; NEVER change verdict or reason.
+                  // Update ONLY `layers`, and the sentence that was asked for, on `oversightDecisions`; NEVER change a verdict.
                   if (Array.isArray(parsedOvObj.decisions)) {
                     const layersByKey = new Map<string, ReturnType<typeof parseLayersRecord>>();
+                    const reasonByKey = new Map<string, string>();
                     for (const rawD of parsedOvObj.decisions) {
                       if (!rawD || typeof rawD !== 'object') continue;
                       const rd = rawD as Record<string, unknown>;
                       const dKey = `${String(rd.seat || '').trim()}::${String(rd.item_id || '').trim()}`;
                       const pl = parseLayersRecord(rd.layers);
                       if (dKey !== '::' && pl) layersByKey.set(dKey, pl);
+                      const said = reasonGiven(rd);
+                      if (dKey !== '::' && said) reasonByKey.set(dKey, said);
                     }
+                    oversightDecisions = oversightDecisions.map(dec => ({ ...dec, reason: reasonByKey.get(`${dec.seat}::${dec.item_id}`) ?? dec.reason }));
                     oversightDecisions = oversightDecisions.map(dec => {
                       const pl = layersByKey.get(`${dec.seat}::${dec.item_id}`);
                       return pl

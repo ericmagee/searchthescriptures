@@ -1,4 +1,4 @@
-import { ANSWER_CHECK_CONDITION, answerCheckConditionEnabled, checkStatementIs, needsNoLayers, QUOTE_NOT_FOUND_LINE } from './answer_check_condition.ts';
+import { ANSWER_CHECK_CONDITION, answerCheckConditionEnabled, checkStatementIs, needsNoLayers, OVERSIGHT_OWN_DECISION, QUOTE_NOT_FOUND_LINE } from './answer_check_condition.ts';
 import { decisionStatementsEnabled, READER_STATEMENT_RULE, STATEMENT_FORM, statementOf, statementText } from './decision_statements.ts';
 import { LAYERS_FORM, checkAt, checksWithoutLayers } from './circular_checks.ts';
 import { givesWordOf } from './original_words.ts';
@@ -75,12 +75,22 @@ export const GRANTS_LAYERS_FORM_LINE =
  */
 const needsStatement = (key: string, item: Record<string, unknown>): boolean =>
   decisionStatementsEnabled() &&
-  (key === 'stands' || (key === 'concede_answers' && String(item.answer || '').trim().toUpperCase() === 'AGREE'));
+  (key === 'stands' || (key === 'concede_answers' && String(item.answer || '').trim().toUpperCase() === 'AGREE') || reasonIsStatement(key, item));
 
-/** An answer check of the Central Enforcer graded MEETS: its `reason`, or a `statement`, and no layers. */
+/** A decision whose `reason` is its statement: one of Final Oversight (Wall 19282, 2). */
+const reasonIsStatement = (key: string, item: Record<string, unknown>): boolean => key === 'decisions' && isOversightVerdict(item.verdict);
+const isOversightVerdict = (v: unknown): boolean => /^(?:APPROVE|VETO|ENFORCE[\s_-]CONCEDED)$/i.test(String(v ?? '').trim());
+
+/**
+ * An answer check graded MEETS by the Central Enforcer, or an APPROVE of one by Final Oversight (`final_grade` is set by
+ * the code from the item reviewed): its `reason`, or a `statement`, and no layers.
+ */
 const isMeetsCheck = (key: string, item: Record<string, unknown>): boolean =>
-  key === 'items' && /^V\d+$/i.test(String(item.id ?? '').trim()) && needsNoLayers('answer_check', item.grade);
+  key === 'items'
+    ? /^V\d+$/i.test(String(item.id ?? '').trim()) && needsNoLayers('answer_check', item.grade)
+    : key === 'decisions' && /^APPROVE$/i.test(String(item.verdict ?? '').trim()) && needsNoLayers('answer_check', item.final_grade);
 const sentenceOf = (item: Record<string, unknown>): string | undefined => statementOf(item) ?? statementText(item.reason);
+const saidWith = (key: string, item: Record<string, unknown>): string | undefined => (reasonIsStatement(key, item) ? sentenceOf(item) : statementOf(item));
 
 const itemAt = (obj: unknown, id: string): { key: string; item: Record<string, unknown> } | null => {
   const m = id.match(/^([a-z0-9_]+)\[(\d+)\]$/i);
@@ -93,7 +103,7 @@ const itemAt = (obj: unknown, id: string): { key: string; item: Record<string, u
 export function buildLayersSendBackPrompt(ids: string[], obj?: unknown): string {
   const blank = ids.filter(id => {
     const at = itemAt(obj, id);
-    return Boolean(at && (isMeetsCheck(at.key, at.item) || (needsStatement(at.key, at.item) && !statementOf(at.item))));
+    return Boolean(at && (isMeetsCheck(at.key, at.item) || (needsStatement(at.key, at.item) && !saidWith(at.key, at.item))));
   });
   const meets = blank.filter(id => isMeetsCheck(itemAt(obj, id)!.key, itemAt(obj, id)!.item));
   const onlyStatement = blank.filter(id => meets.includes(id) || hasValidDecisionLayers(itemAt(obj, id)!.item.layers, true));
@@ -371,7 +381,7 @@ function withStatementRule(prompt: string, place: ReadersLayersPlace): string {
 function withCheckConditionRule(prompt: string, place: ReadersLayersPlace): string {
   const anchor = `${JUDGE_L4_CHECKER_LINE}\n`;
   if ((place !== 'OVERSIGHT' && place !== 'CENTRAL_ENFORCER') || !prompt.includes(anchor)) return prompt;
-  if (place === 'OVERSIGHT') return prompt.replace(anchor, () => `${anchor}${ANSWER_CHECK_CONDITION}\n${QUOTE_NOT_FOUND_LINE}\n`);
+  if (place === 'OVERSIGHT') return prompt.replace(anchor, () => `${anchor}${ANSWER_CHECK_CONDITION} ${OVERSIGHT_OWN_DECISION}\n${QUOTE_NOT_FOUND_LINE}\n`);
   const check = `"kind":"answer_check",${LY},"grade":"MEETS|MISSES|UNANSWERED","reason":"..."`;
   if (!prompt.includes(check)) return prompt;
   return prompt
@@ -860,7 +870,7 @@ export function listDecisionsWithoutLayers(
         key !== 'missed_class1_decisions';
       const whole = isMeetsCheck(key, r)
         ? Boolean(sentenceOf(r))
-        : hasValidDecisionLayers(r.layers, noVerseAllowed) && !(needsStatement(key, r) && !statementOf(r));
+        : hasValidDecisionLayers(r.layers, noVerseAllowed) && !(needsStatement(key, r) && !saidWith(key, r));
       if (!whole) missing.push(`${key}[${i}]`);
       missing.push(...checksWithoutLayers(`${key}[${i}]`, r, l => hasValidDecisionLayers(l, false)));
     });
@@ -1022,7 +1032,7 @@ export function mergeLayersSendBackReply(
       filledIds.push(id);
       continue;
     }
-    if (at && needsStatement(at.key, at.item) && !statementOf(at.item) && statementById.has(id)) {
+    if (at && needsStatement(at.key, at.item) && !saidWith(at.key, at.item) && statementById.has(id)) {
       at.item.statement = statementById.get(id);
       if (hasValidDecisionLayers(at.item.layers, true)) {
         filledIds.push(id);

@@ -25,6 +25,10 @@ export const QUOTE_NOT_FOUND = 'QUOTE NOT FOUND';
 export const QUOTE_NOT_FOUND_LINE =
   "`quote_check`: QUOTE NOT FOUND stands beside a MEETS where the words quoted for it do not stand in that side's four rounds. Read that side's answer at the verse: APPROVE where it meets the press, VETO where it does not.";
 
+/** Words of W4 (Wall 19282, 2), after the condition on the page of Final Oversight. */
+export const OVERSIGHT_OWN_DECISION =
+  'Your own decision: an APPROVE of a check graded MEETS holds `reason` alone. Every VETO holds its four `layers` and its `reason`.';
+
 /** The condition as a line of a page, or no line while its switch is off. */
 export const checkConditionLines = (...more: string[]): string[] =>
   answerCheckConditionEnabled() ? [[ANSWER_CHECK_CONDITION, ...more].join(' ')] : [];
