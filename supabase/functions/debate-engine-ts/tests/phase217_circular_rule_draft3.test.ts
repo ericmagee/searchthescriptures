@@ -228,3 +228,80 @@ test('CD-9 the old test stays on an approver\'s page for CLASS 2, 3 and 4 alone,
     for (const t of [getEffectivePhase2BadTestimonyRule(), getEffectiveOpenEntriesHeader(), pages().responseP5Prompt!]) assert.match(t, /topic set aside/);
   });
 });
+
+/** A heading, or a line of the declared chain, over the block in which the same step stands marked. */
+const TITLE = { DEFENDER: 'He read it while the bearer stood by', CHALLENGER: 'The reading came before the meeting' } as const;
+function doorRound(side: Side, o: { l4?: string; lower?: number; head?: (n: number) => string; sub?: boolean } = {}): string {
+  const { x, third, yes } = SEAT[side];
+  const head = o.head ?? (n => `## ${x}${n}:`);
+  const lower = ['[L1] Philemon 1:12: "Whom I have sent again: thou therefore receive him, that is, mine own bowels:"', '[L2] anapempo (G375): "to send up or back"', '[L3] Colossians 4:9: "With Onesimus, a faithful and beloved brother, who is one of you."'].slice(0, o.lower ?? 3);
+  return [
+    `${head(3)} ${TITLE[side]}`,
+    ...(o.sub ? ['### The reading before him', 'The rows are read together here.', ''] : []),
+    ...lower,
+    `[L4] ${o.l4 ?? `I infer that ${third}`}.`,
+    '',
+    `${head(4)} ${yes}`,
+    ...lower,
+    '[L4] I infer that the plea went with him on the road.',
+    '',
+    '## DECLARED CHAIN',
+    `1. ${x}3: ${TITLE[side]}, as I say. Footing: [L1] Philemon 1:12`,
+    `2. ${x}4: ${yes} Footing: [L1] Colossians 4:9`,
+  ].join('\n');
+}
+function door(side: Side, text: string, quote: string, same_step: unknown) {
+  const card = {
+    run: 'T', side, round: SEAT[side].r, quote, class: 'CLASS 2', opened_round: SEAT[side].r, status_at_close: 'OPEN', curing_quote: null, same_step,
+    card: {
+      l1_verse: 'NONE_CITED', l2_lexicon: { strong: 'NONE', served_gloss_check: 'NOT_AT_ISSUE', served_gloss_snippet: null }, l3_support: 'NONE_CITED',
+      l4_footing: { tagged_l4: false, lower_layers_shown: 0, presupposes_final_answer: false, disputed_ground_used: null }, establishment: 'made for the test',
+    },
+    reason: 'made for the test',
+  };
+  const res = validateCardsDeterministic([card], { [SEAT[side].r]: text }, null);
+  return res.kept.length === 1 ? 'KEPT' : res.rejected[0].reject_code;
+}
+const SAME = 'CLASS2_SAME_STEP_MARKED_IN_ITS_BLOCK';
+
+test('CD-10 the sentence stands once on the page of each reader, and the field once on the two forms that enter', () =>
+  under(ON, () => {
+    const p = pages();
+    for (const k of READERS) {
+      assert.equal(count(p[k], 'is NOT a fault under CLASS 2. The same step named again in a heading or in the declared chain is not a second step. No single verse'), k === 'step1SystemPrompt' ? 1 : count(p[k], 'No single verse need state a conclusion'), k);
+      assert.equal(count(p[k], 'The same step named again in a heading'), 1, k);
+      assert.equal(count(p[k], '"same_step":'), k === 'backupAuditSystemPrompt' ? 0 : 1, k);
+    }
+    under(OFF, () => READERS.forEach(k => assert.equal(count(pages()[k], 'same_step'), 0, k)));
+  }));
+
+test('CD-11 a heading or a declared line whose step stands marked in its own block is not entered, on both sides', () =>
+  under(ON, () => {
+    for (const side of SIDES) {
+      const { x, third } = SEAT[side];
+      const step = `I infer that ${third}`;
+      for (const o of [{}, { sub: true }, { head: (n: number) => `## Link ${n}:` }, { head: (n: number) => `### LINK ${x}${n}:` }, { lower: 2 }]) {
+        const text = doorRound(side, o);
+        for (const given of [third, step, `"${step}"`, `[L4] ${step}`, `[${SEAT[side].r}] ${third}.`]) assert.equal(door(side, text, TITLE[side], given), SAME, `${side} ${JSON.stringify(o)} ${given}`);
+        assert.equal(door(side, text, `${x}3: ${TITLE[side]}, as I say.`, third), SAME, 'the declared line with its number');
+      }
+    }
+  }));
+
+test('CD-12 what is no such step goes on as today: no field, NONE, one lower layer, another block, a longer heading, the switch off', () => {
+  for (const side of SIDES) {
+    const { third } = SEAT[side];
+    const text = doorRound(side);
+    under(ON, () => {
+      for (const none of [undefined, null, '', 'null', 'none', 'NONE', 'n/a', '-', '---', '[L4]', 'I infer', 7, {}, []]) assert.equal(door(side, text, TITLE[side], none), 'KEPT', `${side} ${JSON.stringify(none)}`);
+      assert.equal(door(side, text, TITLE[side], 'words that stand in no block of this round'), 'KEPT');
+      assert.equal(door(side, doorRound(side, { lower: 1 }), TITLE[side], third), 'KEPT', 'one lower layer');
+      assert.equal(door(side, text, TITLE[side], 'I infer that the plea went with him on the road'), 'KEPT', 'the step of another link');
+      assert.equal(door(side, doorRound(side, { l4: 'I infer that he heard of it' }), TITLE[side], TITLE[side]), 'KEPT', 'the words stand in the heading and in no [L4]');
+      assert.equal(door(side, `# My case for ${side}\n\n${text}`, `My case for ${side}`, third), 'KEPT', 'the title of the round');
+      const prose = `${text}\n\nHe was glad to have him home again.`;
+      assert.equal(door(side, prose, 'He was glad to have him home again.', third), 'KEPT', 'a line of prose is neither a heading nor a declared line');
+    });
+    under(OFF, () => assert.equal(door(side, text, TITLE[side], third), 'KEPT', 'off'));
+  }
+});

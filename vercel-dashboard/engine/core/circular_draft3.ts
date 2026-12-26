@@ -224,7 +224,7 @@ function declaredIn(roundText: string, side: string): Map<string, string> {
     if (/^DECLARED\s+CHAIN\b/i.test(line)) open = true;
     else if (open && /^\s*#/.test(raw)) open = false;
     else if (open && line) {
-      const m = line.match(new RegExp(`^(?:[-\\u2022]\\s*)?(?:LINK\\s+)?(?:(${letter}\\d+|CK)\\b|(\\d+)\\s*[.):])`, 'i'));
+      const m = line.match(new RegExp(`^(?:[-\\u2022]\\s*)?(?:\\d+\\s*[.)]\\s*(?=${letter}\\d|CK\\b))?(?:LINK\\s+)?(?:(${letter}\\d+|CK)\\b|(\\d+)\\s*[.):])`, 'i'));
       if (!m) {
         if (/^(?:LINK\b|\[L[1-4]\])/i.test(line)) open = false;
         continue;
@@ -235,4 +235,55 @@ function declaredIn(roundText: string, side: string): Map<string, string> {
     }
   }
   return out;
+}
+
+/** The door of CLASS 2 (W3, Wall 19393 C 3; the field, W1, 19394 B): a heading or a declared line over its own marked step. */
+export const SAME_STEP_RULE = 'The same step named again in a heading or in the declared chain is not a second step.';
+export const SAME_STEP_FIELD =
+  '"same_step":"<for a CLASS 2 entry whose quote is a heading or a line of the declared chain: the words of the [L4] in that block that hold the step, copied, or NONE; otherwise null>"';
+const NOT_A_FAULT = 'in its block is NOT a fault under CLASS 2.';
+export function classTwoDoorDraft3(text: string, form: string | null): string {
+  const out = put(text, NOT_A_FAULT, `${NOT_A_FAULT} ${SAME_STEP_RULE}`);
+  return form ? put(out, form, `${form},${SAME_STEP_FIELD}`) : out;
+}
+
+/**
+ * Whether `words`, given as the step of a heading or a declared line, stand in an [L4] with two lower layers in the block
+ * of that same link. `layersOf` reads one text for one quotation. Fewer than three words show no step.
+ */
+export function sameStepStands(
+  roundText: string,
+  side: string,
+  quote: string,
+  words: unknown,
+  layersOf: (text: string, quote: string) => { in_l4: boolean; lower: number },
+): boolean {
+  const said = typeof words === 'string' ? words.replace(/^\s*(?:\[(?:CR|DR)[1-4]\]\s*)?(?:\[L4\]\s*:?\s*)?["\u201c]?|["\u201d]?\s*$/gi, '').trim() : '';
+  if (flat(said).split(' ').length < 3) return false;
+  const lines = String(roundText || '').split(/\r?\n/);
+  const level = (l: string): number => l.match(/^\s*(#{1,6})\s/)?.[1].length ?? (/^\s*(?:\*\*|__)?(?:LINK|CLAIM)\s+[A-Z0-9]+/i.test(l) ? 7 : 0);
+  const q = flat(quote);
+  const starts = new Set<number>();
+  for (const [i, l] of lines.entries()) if (level(l) > 0 && q && flat(l).includes(q)) starts.add(i);
+  const letter = side === 'DEFENDER' ? 'D' : 'C';
+  for (const [id, line] of declaredLinesOf([roundText], side)) {
+    if (!q || !flat(line).includes(q)) continue;
+    const name = new RegExp(`\\b(?:${id}|LINK\\s+${letter}?${id.replace(/\D/g, '') || 'K'})\\b`, 'i');
+    for (const [i, l] of lines.entries()) if (level(l) > 0 && name.test(l)) starts.add(i);
+  }
+  return [...starts].some(i => {
+    const to = lines.findIndex((l, j) => j > i && level(l) > 0 && level(l) <= level(lines[i]));
+    // The title of the round has every block of it below: it is the heading of none.
+    if (to < 0 && i === lines.findIndex(l => level(l) > 0) && lines.some((l, j) => j > i && level(l) > 0)) return false;
+    // A heading may say the words too: only what stands under it is read.
+    const under = lines.slice(i + 1, to < 0 ? undefined : to).map(l => (level(l) > 0 ? l.replace(/^(\s*#+\s).*/, '$1-') : l));
+    for (let n = 0; n < 12; n++) {
+      const at = under.findIndex(l => flat(l).includes(flat(said)));
+      if (at < 0) return false;
+      const read = layersOf(under.join('\n'), said);
+      if (read.in_l4 && read.lower >= 2) return true;
+      under[at] = '';
+    }
+    return false;
+  });
 }

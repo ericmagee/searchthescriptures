@@ -30,12 +30,14 @@ import {
   answerWordsDraft3,
   CIRCULAR_D3_P2_CHECK_D,
   circularDraft3Enabled,
+  classTwoDoorDraft3,
   declaredLinesOf,
   draft3Of,
   inferenceRuleDraft3,
   linkQuestionDraft3,
   namedLinkGround,
   openEntriesDraft3,
+  sameStepStands,
   sharedRuleDraft3,
 } from './circular_draft3.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
@@ -384,6 +386,9 @@ const LIVE_P2_CHECK_C_ANCHOR =
 const LIVE_P1_SCHEMA_ANCHOR =
   '- Respond with STRICT JSON ONLY (no markdown code fence, no prose before or after) matching this exact schema:\n{"entries":[';
 
+const LIVE_P1_REASON_ANCHOR = '"reason":"<brief 1-sentence summary>"';
+const LIVE_P3_REASON_ANCHOR = '"reason":"<...>"';
+
 export function applyCircularStepDraft5ToPrompt(
   basePrompt: string,
   role: 'P1' | 'P2' | 'P3',
@@ -408,7 +413,8 @@ export function applyCircularStepDraft5ToPrompt(
       `- ${CIRCULAR_STEP_D5_P1_LINK_STEPS_RULE}\n- Respond with STRICT JSON ONLY (no markdown code fence, no prose before or after) matching this exact schema:\n{"link_steps":[{"side":"DEFENDER|CHALLENGER","link":<n>,"further_fact":"<the fact the link adds beside that side's yes or no, in ten words or fewer, or NONE>","shown_with_topic_open":"YES|NO|NONE","shown_by":["<Book Ch:V or [L2] word that shows the fact with the topic open>"],"why_not":"<ten words or fewer, or NONE>"}],"entries":[`,
     );
   }
-  return circularDraft3Enabled() ? inferenceRuleDraft3(out) : out;
+  if (!circularDraft3Enabled()) return out;
+  return classTwoDoorDraft3(inferenceRuleDraft3(out), role === 'P2' ? null : role === 'P1' ? LIVE_P1_REASON_ANCHOR : LIVE_P3_REASON_ANCHOR);
 }
 
 /**
@@ -4687,6 +4693,19 @@ export function validateCardsDeterministic(
         return;
       }
       reject('CLASS2_MARKED_L4_INF_GE2_LAYERS', layerAudit);
+      return;
+    }
+
+    // A heading or a declared line that says again a step which stands marked, with two lower layers, in that link's own block.
+    if (
+      cls === 'CLASS 2' &&
+      circularDraft3Enabled() &&
+      sameStepStands(targetRound, side, effectiveQuote, e.same_step, (text, quoted) => {
+        const read = computeLowerLayersShown(text, quoted);
+        return { in_l4: read.quote_in_l4_text, lower: read.computed_lower_layers };
+      })
+    ) {
+      reject('CLASS2_SAME_STEP_MARKED_IN_ITS_BLOCK', layerAudit);
       return;
     }
 
