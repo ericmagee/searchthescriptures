@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import { statementLacking, withoutStatement } from '../core/enforcer_statements.ts';
 import { rememberVerseWords, rememberWords } from '../core/original_words.ts';
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
+import { stageJudgeContradiction } from '../orchestrator/stages_panel.ts';
 import { getCloseEnforcerFourLayerAppendix, runMidDebateConcededGroundForfeitCheck, stagePrePanelCloseChal, stagePrePanelCloseDef } from '../orchestrator/stages_rounds.ts';
 
 const ROWS = JSON.parse(fs.readFileSync(new URL('./fixtures/served_words.json', import.meta.url), 'utf8'));
@@ -60,7 +61,7 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
   const line = (s: string | null, l1 = R) =>
     `[L1] ${l1} | [L2] sperma (G4690), seed | [L3] ${M} | [LINKS] L1: The verse is the one the side withdrew. L2: The word is the one the side took from it. L3: The second row is the one the side still holds. | [L4] ${P}2 rests its claim on Romans 1:3, which the same side withdrew in ${P}1.${place(s)}`;
 
-  const forfeit = async (first: string, second: string | Error) => {
+  const forfeit = async (first: string, second: string | Error, over: { first?: string; second?: string | Error } = {}) => {
     const asked: any[] = [];
     const cp = {
       run_token: 't',
@@ -73,8 +74,8 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
     const t = {
       llm: { call: async (r: any) => {
         asked.push(r);
-        if (/OVERSIGHT/.test(r.stage)) return { text: `OVERSIGHT: O1.1 -- APPROVE -- ${line(null)}` };
-        const x = /SENDBACK/.test(r.stage) ? second : first;
+        const o = over.first ?? O('APPROVE', process.env[NEW] === 'true' ? SAID : null);
+        const x = /OVERSIGHT_RETRY/.test(r.stage) ? over.second ?? new Error('must not be called') : /OVERSIGHT/.test(r.stage) ? o : /SENDBACK/.test(r.stage) ? second : first;
         if (x instanceof Error) throw x;
         return { text: x };
       } },
@@ -83,6 +84,7 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
     const res = await runMidDebateConcededGroundForfeitCheck(cp, 'R2', t);
     return { res, asked, stages: asked.map(a => a.stage), page: (i: number) => String(asked[i].messages.at(-1).content) };
   };
+  const O = (v: string, s: string | null) => `OVERSIGHT: O1.1 -- ${v} -- ${line(s)}`;
   const F = (v: string, s: string | null, l1?: string) => `FORFEIT: F1 -- ${v} -- ${line(s, l1)}`;
 
   test(`P239-3 (${side}): the forfeit line with its statement stands; without it, in each empty form, it goes back once and then stands`, () =>
@@ -105,7 +107,10 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
         const r = await forfeit(F('CONFIRMED', null), second);
         assert.equal(r.res.forfeit, null);
         assert.equal(r.asked.length, 2);
-        assert.match(r.res.logs[0].cure_reason!, /the statement is absent/);
+        // The enforcer may take its own ruling back in the return (W4, Wall 19806 D); then that ruling stands.
+        assert.match(r.res.logs[0].cure_reason!, second === F('NOT CONFIRMED', SAID) ? /^NOT CONFIRMED by Primary Enforcer/ : /the statement is absent/);
+        assert.match(r.page(1), /If the rows no longer bear out your ruling, give the ruling that they do bear out, with its own layers and statement\. \(\[L1\]/);
+        assert.doesNotMatch(r.page(1), /ruling unchanged/);
       }
       // A layer and the statement both left out: both are named in the one return.
       const both = await forfeit(F('CONFIRMED', null, 'NOT LAID'), F('CONFIRMED', SAID));
@@ -116,6 +121,30 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
         const no = await forfeit(F('NOT CONFIRMED', null), second);
         assert.equal(no.asked.length, 2);
         assert.equal(no.res.forfeit, null);
+      }
+      assert.match((await forfeit(F('NOT CONFIRMED', null), '')).res.logs[0].cure_reason!, /^NOT CONFIRMED .*its layers are not whole: the statement is absent/);
+    }));
+
+  test(`P239-9 (${side}): Final Oversight on the forfeit: its statement, one return, and no forfeit without it`, () =>
+    on(async () => {
+      const yes = F('CONFIRMED', SAID);
+      const whole = await forfeit(yes, '', { first: O('VETO', SAID) });
+      assert.equal(whole.res.forfeit, null);
+      assert.equal(whole.asked.length, 2);
+      assert.equal(whole.page(1).split(' | [STATEMENT] <').length, 3, 'in both forms');
+      assert.match(whole.page(1), /After that, an APPROVE line without it is not entered, and a VETO line without it is recorded as lacking a statement\./);
+      for (const e of EMPTY) {
+        const r = await forfeit(yes, '', { first: O('APPROVE', e), second: O('APPROVE', SAID) });
+        assert.equal(r.asked.length, 3, String(e));
+        assert.ok(r.page(2).includes('the statement is absent') && r.page(2).includes('give the ruling that they do bear out') && !/decision unchanged/.test(r.page(2)));
+        assert.deepEqual(r.res.forfeit?.offending_sides, [side], String(e));
+      }
+      for (const second of [O('APPROVE', null), O('APPROVE', '-'), O('VETO', SAID), '', new Error('down')]) assert.equal((await forfeit(yes, '', { first: O('APPROVE', null), second })).res.forfeit, null);
+      // A VETO without its statement is asked for it, and stays a VETO whatever comes back.
+      for (const second of [O('VETO', SAID), O('APPROVE', SAID), O('VETO', null), '', new Error('down')]) {
+        const r = await forfeit(yes, '', { first: O('VETO', null), second });
+        assert.equal(r.asked.length, 3);
+        assert.equal(r.res.forfeit, null);
       }
     }));
 
@@ -128,24 +157,24 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
 
   const A = 'Joseph begat the child during the espousal before the taking.';
   const B = 'Joseph did not beget the child at all, neither before the taking nor after it.';
-  const close = async (v: string, first: string | null, second: string | null | Error) => {
+  const close = async (v: string, first: string | null, second: string | null | Error, v2 = v) => {
     const cp: any = createInitialCheckpoint({ run_token: 'p239', topic: 'Test topic', defender_profile: 'plain', challenger_profile: 'plain' } as any);
     cp.flags.regrade = true;
     const rows = '[L1] Romans 1:3 "made of the seed of David according to the flesh"\n[L2] sperma (G4690): "seed, offspring"\n[L3] Acts 2:30 "of the fruit of his loins, according to the flesh"';
     cp.rounds = { CR1: `LINK 4: a\n${rows}`, CR2: 'b', CR3: 'LINK 4: c', CR4: 'LINK 4: d', DR1: `e\n${rows}`, DR2: 'f', DR3: 'LINK 4: g', DR4: 'LINK 4: h', [`${P}4`]: `LINK 4: ${A} It stands on the rows. ${B}` };
     cp.verse_sheets = { D1: VERSES };
     cp.seats = { defender: seat('minimax4', 'minimax', 'MiniMax-M4'), challenger: seat('spark', 'meta', 'meta/spark'), enforcer: seat('sol62', 'openai', 'gpt-6.2-sol'), enforcer2: seat('grok', 'grok', 'grok-4.7'), panel: [], alternates: [] };
-    const say = (s: string | null) =>
-      `CLOSE-CONTRADICTION: NEW -- ${side} -- LINK 4 -- ${v} -- EARLIER [${P}4] "${A}" -- CLOSING [${P}4] "${B}" -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L2] sperma (G4690): "seed, offspring" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [LINKS] L1: Romans 1:3 "made of the seed of David" was laid for the begetting. L2: sperma "offspring" was laid for the same. L3: Acts 2:30 "fruit of his loins" was laid for the body. | [L4] The close rested "seed of David" on Joseph, and then took it back.${place(s)}`;
+    const say = (s: string | null, as = v) =>
+      `CLOSE-CONTRADICTION: NEW -- ${side} -- LINK 4 -- ${as} -- EARLIER [${P}4] "${A}" -- CLOSING [${P}4] "${B}" -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L2] sperma (G4690): "seed, offspring" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [LINKS] L1: Romans 1:3 "made of the seed of David" was laid for the begetting. L2: sperma "offspring" was laid for the same. L3: Acts 2:30 "fruit of his loins" was laid for the body. | [L4] The close rested "seed of David" on Joseph, and then took it back.${place(s)}`;
     const mine: any[] = [];
     const t: any = { llm: { call: async (r: any) => {
       mine.push(r);
       const x = /RETRY/.test(r.stage) ? second : first;
       if (x instanceof Error) throw x;
-      return { text: say(x as string | null), prompt_tokens: 1, completion_tokens: 1 };
+      return { text: say(x as string | null, /RETRY/.test(r.stage) ? v2 : v), prompt_tokens: 1, completion_tokens: 1 };
     } } };
     const end: any = await stagePrePanelCloseChal(await stagePrePanelCloseDef(cp, t), t, { grokSettleDelayMs: 0, sleepFn: async () => {} });
-    return { confirmed: (end.close_enforcer?.confirmed || []).length, returns: mine.filter(m => /RETRY/.test(m.stage)).length, stages: mine.map(m => m.stage), pages: mine.map(m => m.messages.map((y: any) => y.content).join('\n')).sort((a, b) => a.length - b.length), rows: end.enforcer_log.filter((e: any) => e.rule === 'E-CLOSECON' && e.item?.includes(side)), log: JSON.stringify(end.enforcer_log.filter((e: any) => e.rule === 'E-CLOSECON')) };
+    return { confirmed: (end.close_enforcer?.confirmed || []).length, reversed: (end.close_enforcer?.reversed || []).length, returns: mine.filter(m => /RETRY/.test(m.stage)).length, stages: mine.map(m => m.stage), pages: mine.map(m => m.messages.map((y: any) => y.content).join('\n')).sort((a, b) => a.length - b.length), rows: end.enforcer_log.filter((e: any) => e.rule === 'E-CLOSECON' && e.item?.includes(side)), log: JSON.stringify(end.enforcer_log.filter((e: any) => e.rule === 'E-CLOSECON')) };
   };
 
   test(`P239-6 (${side}): the closing enforcer: with its statement the contradiction is entered; without it, in each empty form, one return, and then it is entered`, () =>
@@ -174,6 +203,77 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
         assert.ok((await close(v, null, SAID)).returns >= 1, v);
       }
     }));
+
+  test(`P239-10 (${side}): a line not entered is as no ruling given, for each ruling of the closing enforcer`, () =>
+    on(async () => {
+      for (const v of ['CONFIRMED', 'NOT A CONTRADICTION', 'REVERSED READING']) {
+        const r = await close(v, null, null);
+        assert.deepEqual([r.confirmed, r.reversed], [0, 0], v);
+        assert.ok(r.rows.length > 0 && r.rows.every((x: any) => x.cure_status === 'HELD' && /the statement is absent/.test(x.cure_reason)), `${v}: ${r.log}`);
+      }
+      // The ruling may change in the return, with its own layers and statement.
+      const turned = await close('CONFIRMED', null, SAID, 'NOT A CONTRADICTION');
+      assert.equal(turned.confirmed, 0);
+      assert.ok(turned.rows.every((x: any) => x.cure_status === 'NOT A CONTRADICTION'), turned.log);
+      assert.ok(turned.pages.some((p: string) => p.includes('give the ruling that they do bear out') && !p.includes('ruling unchanged')));
+      assert.ok(turned.pages.every((p: string) => p.includes('After that, a CONFIRMED or REVERSED READING line without it is not entered, and a NOT A CONTRADICTION line without it is recorded as lacking a statement.')));
+    }));
+
+  const judges = async (v: string, first: string | null, second: string | null | Error, v2 = v) => {
+    const cp: any = createInitialCheckpoint({ run_token: 'p239j', topic: 'Test topic', defender_profile: 'plain', challenger_profile: 'plain' } as any);
+    const rows = '[L1] Romans 1:3 "made of the seed of David according to the flesh"\n[L2] sperma (G4690): "seed, offspring"\n[L3] Acts 2:30 "of the fruit of his loins, according to the flesh"';
+    cp.rounds = { CR1: `LINK 4: a\n${rows}`, CR2: 'b', CR3: 'LINK 4: c', CR4: 'LINK 4: d', DR1: `e\n${rows}`, DR2: 'f', DR3: 'LINK 4: g', DR4: 'LINK 4: h' };
+    cp.rounds.CR1 = `DECLARED CHAIN (Defender, answer: NO)\n1. a\n2. b\n3. c\n4. d\n\n${cp.rounds.CR1}`;
+    cp.rounds[`${P}1`] += `\n${A}`;
+    cp.rounds[`${P}4`] = `LINK 4: ${B}`;
+    cp.verse_sheets = { D1: VERSES };
+    cp.seats = { enforcer: seat('sol62', 'openai', 'gpt-6.2-sol'), enforcer2: seat('grok', 'grok', 'grok-4.7'), panel: [], alternates: [] };
+    cp.panel_judgments = [{ seat: 'spark', raw_text: `CONTRADICTION -- ${side} -- EARLIER ([${P}1], "${A}") -- LATER ([${P}4], "${B}")`, removed: false }];
+    const say = (s: string | null, as: string) =>
+      `CLOSE-CONTRADICTION: J1 -- ${side} -- LINK 4 -- ${as} -- EARLIER [${P}1] "${A}" -- CLOSING [${P}4] "${B}" -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L2] sperma (G4690): "seed, offspring" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [LINKS] L1: Romans 1:3 "made of the seed of David" was laid for the begetting. L2: sperma "offspring" was laid for the same. L3: Acts 2:30 "fruit of his loins" was laid for the body. | [L4] The close rested "seed of David" on Joseph, and then took it back.${place(s)}`;
+    const mine: any[] = [];
+    const t: any = { llm: { call: async (r: any) => {
+      mine.push(r);
+      const back = /RETRY/.test(r.stage);
+      const x = back ? second : first;
+      if (x instanceof Error) throw x;
+      return { text: say(x as string | null, back ? v2 : v), prompt_tokens: 1, completion_tokens: 1 };
+    } } };
+    const end: any = await stageJudgeContradiction(cp, t);
+    return { confirmed: (end.judge_contradiction_confirmed || []).length, returns: mine.filter(m => /RETRY/.test(m.stage)).length, pages: mine.map(m => String(m.messages.at(-1).content)), rows: end.enforcer_log.filter((e: any) => e.rule === 'E-CLOSECON') };
+  };
+
+  test(`P239-11 (${side}): what a judge names in the closing: each ruling has its statement, one return for each reader, and then is not entered`, () =>
+    on(async () => {
+      const whole = await judges('CONFIRMED', SAID, new Error('must not be called'));
+      assert.equal(whole.confirmed, 1, JSON.stringify(whole.rows));
+      assert.equal(whole.returns, 0);
+      for (const p of whole.pages) {
+        assert.match(p, /\| \[L4\] <inference; L4 field length MAX is 130 char\.> \| \[STATEMENT\] </);
+        assert.match(p, /After that, a CONFIRMED line without it is not entered, and a NOT A CONTRADICTION line without it is recorded as lacking a statement\./);
+      }
+      for (const e of EMPTY) {
+        const r = await judges('CONFIRMED', e, SAID);
+        assert.deepEqual([r.confirmed, r.returns], [1, 2], String(e));
+        assert.ok(r.pages.some(p => p.includes('J1: the statement is absent') && p.includes('give the ruling that they do bear out') && !p.includes('ruling unchanged')));
+      }
+      for (const v of ['CONFIRMED', 'NOT A CONTRADICTION'])
+        for (const second of [null, '--', new Error('down')]) {
+          const r = await judges(v, null, second);
+          assert.deepEqual([r.confirmed, r.returns], [0, 2], v);
+          assert.ok(r.rows.length > 0 && r.rows.every((x: any) => x.cure_status === 'HELD' && /the statement is absent/.test(x.cure_reason)), JSON.stringify(r.rows.map((x: any) => [x.item, x.cure_status, x.cure_reason])));
+        }
+      const turned = await judges('CONFIRMED', null, SAID, 'NOT A CONTRADICTION');
+      assert.equal(turned.confirmed, 0);
+      assert.ok(turned.rows.every((x: any) => x.cure_status !== 'HELD' && x.cure_reason.startsWith('NOT A CONTRADICTION')), JSON.stringify(turned.rows.map((x: any) => [x.cure_status, x.cure_reason])));
+    }));
+
+  test(`P239-12 (${side}): off, the check of what a judge names is as before`, () =>
+    on(async () => {
+      const r = await judges('CONFIRMED', null, new Error('must not be called'));
+      assert.deepEqual([r.confirmed, r.returns], [1, 0]);
+      assert.ok(!r.pages.some(p => p.includes('STATEMENT]')));
+    }, OFF));
 
   test(`P239-8 (${side}): off, the closing enforcer is asked and entered as before`, () =>
     on(async () => {

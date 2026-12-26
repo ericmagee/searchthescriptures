@@ -143,8 +143,20 @@ for (const [side, r, link] of [['DEFENDER', 'CR', 'D1'], ['CHALLENGER', 'DR', 'C
             // W4, Wall 19798 A 4: it goes back once; another ground, named with its layers, stands beside it.
             assert.equal(got.length, 1, said);
             assert.match(got[0], /^You wrote NO REASON GIVEN for the circular step, and the grade is UNFOOTED_L4\. .* grade the link again\.$/);
-            assert.deepEqual(faults([step, reason(said), { layer: '[L1]', words: `[${r}3] "Whom I have sent again"`, link: 'NO LINK' }], grade), [], said);
-            for (const none of ['', '-', 'none', '"He never came."']) assert.equal(faults([step, reason(said), { layer: '[L1]', words: none, link: 'NO LINK' }], grade).length, 1, `a layer that is not in the block names no ground: ${none}`);
+            // Ground (a): every lower layer of the block with its link or NO LINK, fewer than two of them linked (AG, 19809 A 1).
+            const l1 = (link: string) => ({ layer: '[L1]', words: `[${r}3] "Whom I have sent again"`, link });
+            const l3 = (link: string) => ({ layer: '[L3]', words: `[${r}3] "With Onesimus"`, link });
+            const sent = (...more: Array<Record<string, string>>) => faults([step, reason(said), ...more], grade).length;
+            const words = '"Onesimus carried the letter"';
+            for (const ok of [[l1('NO LINK'), l3('NO LINK')], [l1(words), l3('NO LINK')], [l1('NO LINK'), l3(words)]]) assert.equal(sent(...ok), 0, said);
+            assert.equal(sent(l1(words), l3(words)), 1, 'two are linked');
+            assert.equal(sent(l1('NO LINK')), 1, 'one of two is left out');
+            for (const none of ['', '-', 'none', '"He never came."']) {
+              assert.equal(sent({ ...l1('NO LINK'), words: none }, l3('NO LINK')), 1, `a layer that is not in the block: ${none}`);
+              assert.equal(sent(l1(none), l3('NO LINK')), 1, `no link, and NO LINK is not written: ${none}`);
+            }
+            // A block without a lower layer shows it of itself.
+            assert.deepEqual(faults([step, reason(said)], grade, { ...rounds, [`${r}3`]: `## LINK 1 (premise 1): SUPPORTED\n\n[L4] ${REASON} ${STEP}` }), []);
           }
         }
         assert.deepEqual(faults([reason(`"${REASON}"`)], grade), ['the CIRCULAR STEP is not quoted']);

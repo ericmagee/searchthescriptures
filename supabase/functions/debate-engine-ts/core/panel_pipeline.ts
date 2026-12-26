@@ -2709,8 +2709,9 @@ export function checkCloseEnforcerLinks(
 
 /**
  * The four-layer check and, beside it, the check of the links (words: git 3ffe3ce80). `linksOnly`: the layers stand and
- * only a link, or the statement of the forfeit check, is missing, so the send-back may not change the verdict.
+ * only a link, or the statement of the line, is missing.
  */
+const STATEMENT_RULES = new Set(['E-FORFEIT', 'E-ERGO-OVERSIGHT', 'E-CLOSECON']);
 export function checkEnforcerLine(
   why: string,
   rule: string,
@@ -2720,7 +2721,7 @@ export function checkEnforcerLine(
 ): EnforcerFourLayerCheck & { linksOnly?: boolean } {
   const chk = checkEnforcerFourLayerSubstance(why, rule, roundsText, kjvMap, opts);
   const links = enforcerLinksEverywhereEnabled() ? checkCloseEnforcerLinks(why, roundsText, kjvMap).missing : [];
-  const lacking = [...links, ...(rule === 'E-FORFEIT' ? [statementLacking(why)] : [])].filter(Boolean);
+  const lacking = [...links, ...(STATEMENT_RULES.has(rule) ? [statementLacking(why)] : [])].filter(Boolean);
   if (lacking.length === 0) return chk;
   return {
     ...chk,

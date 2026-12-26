@@ -1,4 +1,4 @@
-import { enforcerLineStatementsEnabled, enforcerStatementPlace, enforcerStatementRetryClause, enforcerStatementRule, statementLacking, withoutStatement } from '../core/enforcer_statements.ts';
+import { enforcerLineStatementsEnabled, enforcerReturnRuling, enforcerStatementPlace, enforcerStatementRetryClause, enforcerStatementRule, statementLacking, withoutStatement } from '../core/enforcer_statements.ts';
 import {
   applyReadersLayersRuleToSystemMessage,
   blankGrantLayersLine,
@@ -4377,7 +4377,8 @@ export function buildForfeitFormatRetryPrompt(held: Array<{ raw: string; reason:
   return (
     'MECHANICAL ENFORCER FORMAT RETRY: Your previous FORFEIT line(s) below failed deterministic four-layer/cap validation. ' +
     'Fix these violations. Do not change a grade over a length or verse-count cap. ' +
-    `Keep your own substantive CONFIRMED / NOT CONFIRMED ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | ${ENFORCER_L2_SPEC_LINE} | [L3] MAX 6 verses${enforcerLinksRetryClause()} | [L4] <inference; L4 field length MAX is 130 char.>${enforcerStatementRetryClause()}) and reply with ONLY those corrected FORFEIT line(s):\n\n` +
+    enforcerReturnRuling('Keep your own substantive CONFIRMED / NOT CONFIRMED ruling unchanged; fix ONLY the validator error(s) listed below ') +
+    `([L1] one KJV verse quoted verbatim | ${ENFORCER_L2_SPEC_LINE} | [L3] MAX 6 verses${enforcerLinksRetryClause()} | [L4] <inference; L4 field length MAX is 130 char.>${enforcerStatementRetryClause()}) and reply with ONLY those corrected FORFEIT line(s):\n\n` +
     held.map(h => `- ${h.raw}\n  ${h.reason}`).join('\n')
   );
 }
@@ -4468,7 +4469,7 @@ export async function runMidDebateConcededGroundForfeitCheck(
         enforcerStatementPlace() +
         enforcerLinksForm().slice(enforcerLinksForm().lastIndexOf('\n'))
       : 'FORFEIT: <id> -- CONFIRMED | NOT CONFIRMED -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word (Strong\'s) when at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>' + enforcerStatementPlace()) +
-    enforcerStatementRule() +
+    enforcerStatementRule('a CONFIRMED', 'a NOT CONFIRMED') +
     '\n\n' +
     itemsText;
 
@@ -4609,7 +4610,7 @@ export async function runMidDebateConcededGroundForfeitCheck(
       readReply(reply);
       // Only the lines sent back are read from the second reply.
       for (const [id, hit] of first) if (!sentBack.some(x => x.id === id)) parsedPrimary.set(id, hit);
-      for (const x of sentBack) if (x.linksOnly && parsedPrimary.get(x.id)?.decision !== 'CONFIRMED') parsedPrimary.set(x.id, first.get(x.id)!);
+      for (const x of sentBack) if (x.linksOnly && !enforcerLineStatementsEnabled() && parsedPrimary.get(x.id)?.decision !== 'CONFIRMED') parsedPrimary.set(x.id, first.get(x.id)!);
       for (const [id, hit] of first) if (hit.decision === 'NOT CONFIRMED' && parsedPrimary.get(id)?.decision !== 'NOT CONFIRMED') parsedPrimary.set(id, hit);
       for (const id of [...parsedPrimary.keys()]) if (!first.has(id)) parsedPrimary.delete(id);
     } catch (err) {
@@ -9420,7 +9421,7 @@ export function getCloseEnforcerFourLayerAppendix(): string {
       )
     : CLOSE_ENFORCER_FOUR_LAYER_APPENDIX;
   const form = closeEnforcerLinksEnabled() ? `${base}${CLOSE_ENFORCER_LINKS_APPENDIX_ADD}` : base;
-  return `${form.replace(/ \| \[L4\] <inference>/, m => m + enforcerStatementPlace())}${enforcerStatementRule()}`;
+  return `${form.replace(/ \| \[L4\] <inference>/, m => m + enforcerStatementPlace())}${enforcerStatementRule('a CONFIRMED or REVERSED READING', 'a NOT A CONTRADICTION')}`;
 }
 
 const DET_CLOSE_REJ_RE = /\((?:ovsGov:|Check [ABC]:|__occ:|BUG-TS9-ECLOSECON-GAP:|already stated in )/i;
@@ -9469,7 +9470,8 @@ export function buildCloseFormatRetryPrompt(
   return (
     'MECHANICAL ENFORCER FORMAT RETRY (WALL-15609 F1): Your previous CLOSE-CONTRADICTION line(s) below failed deterministic four-layer/cap validation. ' +
     'Fix these violations. Do not change a grade over a length or verse-count cap. ' +
-    `Keep your own substantive CONFIRMED / REVERSED READING / NOT A CONTRADICTION ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | ${l2Spec} | [L3] MAX 6 verses${linksSpec} | [L4] <inference; L4 field length MAX is 130 char.>${enforcerStatementRetryClause()}) and reply with ONLY those corrected CLOSE-CONTRADICTION line(s):\n\n` +
+    enforcerReturnRuling('Keep your own substantive CONFIRMED / REVERSED READING / NOT A CONTRADICTION ruling unchanged; fix ONLY the validator error(s) listed below ') +
+    `([L1] one KJV verse quoted verbatim | ${l2Spec} | [L3] MAX 6 verses${linksSpec} | [L4] <inference; L4 field length MAX is 130 char.>${enforcerStatementRetryClause()}) and reply with ONLY those corrected CLOSE-CONTRADICTION line(s):\n\n` +
     heldForSide.map(r => `- ${r.id} (${r.side} LINK ${r.link}): ${r.note}`).join('\n')
   );
 }
