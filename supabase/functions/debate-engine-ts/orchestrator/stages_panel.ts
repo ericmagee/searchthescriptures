@@ -218,7 +218,10 @@ import {
   applyJudgesLeftOutLayersConsequence,
   applyReconsiderationAndOversight,
   concedesThatStand,
+  enforcerItemKind,
   enforcerItemsWithoutGrade,
+  repliedGradesEntered,
+  withPlainItemIds,
   takeEnforcerGrades,
   applyTempLayerStatementReply,
   completeExactKjvExcerptsInLedger,
@@ -5672,7 +5675,7 @@ async function runWaveBjCentralEnforcer(
           },
         );
       }
-      const obj = parseWaveBjJsonObject(res.text);
+      const obj = withPlainItemIds(parseWaveBjJsonObject(res.text));
       if (dashCfg.concedeByCountEnabled && updatedDashboard) {
         const enteredConceded = updatedDashboard.phase2_entered_conceded || [];
         let centralConcede = Array.isArray(obj?.concede_answers)
@@ -5854,7 +5857,7 @@ async function runWaveBjCentralEnforcer(
               );
               const lwFr = lwRes.finish_reason ?? lwRes.normalized_finish_reason ?? null;
               const lwTruncated = lwFr === 'length' || lwFr === 'max_tokens' || lwFr === 'MAX_TOKENS';
-              lwReply = lwTruncated ? null : parseWaveBjJsonObject(lwRes.text);
+              lwReply = lwTruncated ? null : withPlainItemIds(parseWaveBjJsonObject(lwRes.text));
               if (lwReply) {
                 lastWordsTurns.push({ role: 'user', content: lwPrompt }, { role: 'assistant', content: lwRes.text });
               } else {
@@ -5938,7 +5941,7 @@ async function runWaveBjCentralEnforcer(
               );
               const lsbFr = lsbRes.finish_reason ?? lsbRes.normalized_finish_reason ?? null;
               const lsbTruncated = lsbFr === 'length' || lsbFr === 'max_tokens' || lsbFr === 'MAX_TOKENS';
-              const lsbObj = lsbTruncated ? null : parseWaveBjJsonObject(lsbRes.text);
+              const lsbObj = lsbTruncated ? null : withPlainItemIds(parseWaveBjJsonObject(lsbRes.text));
               if (!lsbObj) {
                 ceLayersSendBackFailed = true;
                 filterNotes.push(
@@ -6156,7 +6159,7 @@ async function runWaveBjCentralEnforcer(
           const parsedLayers = parseLayersRecord(o.layers);
           return {
             id: String(o.id || '').trim(),
-            kind: (String(o.kind || 'collision').trim().toLowerCase() as EnforcerReferenceItem['kind']),
+            kind: enforcerItemKind(String(o.id || '').trim(), o.kind),
             grade: String(o.grade || '').trim().toUpperCase(),
             layers: parsedLayers
               ? {
@@ -6850,7 +6853,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             rule: 'E-RECON-SHOWN',
             item: p.item_id,
             cure_status: missing ? 'FIRST_GRADE_STANDS' : note ? 'NO_SENTENCE' : 'SHOWN',
-            cure_reason: `${p.judge_grade} -> ${missing || r.action === 'HOLD' ? p.judge_grade : p.enforcer_grade}${shownFaultsAtFirst.has(id) ? ' | sent back once' : ''}${missing ? ` | ${missing}` : ''}${note ? ` | ${note}` : ''}`,
+            cure_reason: `${p.judge_grade} -> ${missing || r.action === 'HOLD' ? p.judge_grade : finalGrade(r)}${shownFaultsAtFirst.has(id) ? ' | sent back once' : ''}${missing ? ` | ${missing}` : ''}${note ? ` | ${note}` : ''}`,
             at: new Date().toISOString(),
           });
           if (missing && r.action === 'ACCEPT') {
@@ -8092,7 +8095,7 @@ async function runWaveBjOversightPhaseForOutcomes(
         oversightFindingsToJudgeOnly: dashCfg.violationStatementsEnabled,
       },
     );
-    applied.ledger = withResultStatementAfter(j.verdict_ledger, applied.ledger, j.recon_result_statement, j.recon_result_statement_older);
+    applied.ledger = withResultStatementAfter(j.verdict_ledger, applied.ledger, j.recon_result_statement, j.recon_result_statement_older || !repliedGradesEntered(j.verdict_ledger, applied.ledger, repliesBySeat[j.seat] || [], ref));
     if (
       dashCfg.violationStatementsEnabled &&
       applied.pending_oversight_findings &&

@@ -4902,6 +4902,25 @@ export function withResultStatementAfter(before: VerdictLedger, after: VerdictLe
   return after.result_statement ? { ...rest, result_statement_older: true } : after;
 }
 
+/**
+ * Whether the sheet holds each grade that a judge's replies end on. Where one was refused, the statement of the result
+ * that came with them speaks of a grade that does not stand (Wall 19462, LOW 3).
+ */
+export function repliedGradesEntered(before: VerdictLedger, after: VerdictLedger, replies: ReconsiderationReply[], ref: EnforcerReferenceTable): boolean {
+  const gradeIn = (l: VerdictLedger, id: string): string | undefined =>
+    (l.links || []).find(x => x.id.toUpperCase() === id)?.status ?? [...(l.answer_checks || []), ...(l.collisions || [])].find(x => x.id.toUpperCase() === id)?.grade;
+  const seen = new Set<string>();
+  return replies.every(r => {
+    const id = String(r.item_id || '').trim().toUpperCase();
+    const item = (ref.items || []).find(i => i.id.trim().toUpperCase() === id);
+    const kind = r.own_grade ?? item?.kind;
+    if (!kind || seen.has(id)) return true;
+    seen.add(id);
+    const given = r.own_grade ? r.new_grade : r.action === 'HOLD' ? undefined : r.new_grade || item?.grade;
+    return (given ? normalizeWaveBjGradeByKind(kind, given) : gradeIn(before, id)) === gradeIn(after, id);
+  });
+}
+
 /** The result in the judge's own words, or that it was not given. The labels are the code's. */
 export function resultStatementLines(ledger: VerdictLedger): string[] {
   if (ledger.result_statement) {
@@ -5044,8 +5063,15 @@ function unrecognizedGradeLine(id: string, kind: EnforcerReferenceItem['kind'], 
   return `Unrecognized ${name} "${String(grade ?? '')}" on ${id} (allowed: ${id.toUpperCase() === 'CK' ? 'STANDS, CONCEDED' : allowed})`;
 }
 
+/** An item that the Enforcer names as our page prints it, "COLLISION P1:" or "LINK D2 (KEYSTONE)", is the item P1 or D2 (Walls 19575 A 5, 19585 C). */
+export function withPlainItemIds<T extends Record<string, unknown> | null>(obj: T): T {
+  if (!obj || !Array.isArray(obj.items)) return obj;
+  const plainId = (id: string): string => /^(?:(?:LINK|COLLISION|ANSWER(?:\s+CHECK)?)\s+)?([DCPV]\d+|CK)(?:\s*\(KEYSTONE\))?\s*:?$/i.exec(id.trim())?.[1] ?? id;
+  return { ...obj, items: obj.items.map(x => (x && typeof x === 'object' && typeof x.id === 'string' ? { ...x, id: plainId(x.id) } : x)) };
+}
+
 /** What an Enforcer's item is, by its `kind`, or by its ID where `kind` holds something else. */
-function enforcerItemKind(id: string, kindRaw: unknown): EnforcerReferenceItem['kind'] {
+export function enforcerItemKind(id: string, kindRaw: unknown): EnforcerReferenceItem['kind'] {
   const k = String(kindRaw || '').trim().toLowerCase();
   if (k === 'link' || k === 'answer_check' || k === 'collision') return k;
   return /^(?:[DC]\d+|CK)$/i.test(id) ? 'link' : /^V\d+$/i.test(id) ? 'answer_check' : 'collision';

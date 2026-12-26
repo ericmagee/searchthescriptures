@@ -397,7 +397,7 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const)
     const bare = (m: string): string => m.split('/').pop()!.replace(/\./g, '-');
     const seat = (name: string, api_model: string) => ({ seat: name, fam: 'x', api_model, active: true });
     const go = async (d: D, given: JudgeConcedeAnswer, seats: Record<string, unknown>, lost: string[] = []) => {
-      d.cp.seats = { ...d.cp.seats, enforcer: undefined, enforcer2: undefined, ...seats } as DebateCheckpoint['seats'];
+      d.cp.seats = { ...d.cp.seats, enforcer: undefined, enforcer2: undefined, ...seats } as unknown as DebateCheckpoint['seats'];
       const { answers } = await run(d, [given], transports(r => (lost.includes(r.seat) ? new Error('timeout') : finding('SHOWN'))));
       for (const i of answers[0].counts!) {
         const by = i.checks!.filter(c => c.answer === 'SHOWN').map(c => bare(c.checker_model));

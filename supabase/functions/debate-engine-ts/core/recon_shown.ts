@@ -137,7 +137,9 @@ function withoutWithdrawals(paragraphs: string[]): string {
   return paragraphs.flatMap(x => {
     if (/^\s*#{1,6}\s/.test(x)) head = x.trim().split('\n')[0];
     const above = TAKES_BACK.test(unquoted(`${head}\n${lead}`));
-    if (!/^\s*(?:[-*\u2022]\s|\d+[.)]\s)/.test(x)) lead = /:\W*$/.test(x) || /^\W*[A-Z][A-Z\s]+\W*$/.test(x) ? x : '';
+    // A row of [L1] to [L3] whose verse ends in a colon opens no list (Wall 19462, LOW 2).
+    const row = /^[-*\u2022\s_]*\[L[1-3]\]/i.test(x.trim().split('\n').pop()!);
+    if (!/^\s*(?:[-*\u2022]\s|\d+[.)]\s)/.test(x)) lead = (!row && /:\W*$/.test(x)) || /^\W*[A-Z][A-Z\s]+\W*$/.test(x) ? x : '';
     if (above || TAKES_BACK.test(unquoted(lead))) return [];
     if (!TAKES_BACK.test(unquoted(x))) return [x];
     return x.split('\n').filter(l => /^[-*\u2022\s]*\[L[1-4]\]/i.test(l) && !WITHDRAWS.test(unquoted(l)));

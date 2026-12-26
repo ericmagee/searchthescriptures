@@ -84,7 +84,9 @@ export function headBindsSets(block: string): boolean {
 export function belongsTo(piece: string, before: string | undefined): boolean {
   if (!before) return false;
   if (FIRST_LAYER.test(piece)) return headBindsSets(before);
-  const head = before.trim().split('\n')[0];
+  // A title without a verse above the head of the answer is not that head (Wall 19462, LOW 1).
+  const lines = before.trim().split('\n').filter(l => l.trim());
+  const head = lines.find(l => !/^\s*#{1,6}\s/.test(l) || refsOf(l).length > 0) ?? lines[0];
   return MEANS_LINE.test(piece) && !MEANS_LINE.test(head) && headBindsSets(head);
 }
 
