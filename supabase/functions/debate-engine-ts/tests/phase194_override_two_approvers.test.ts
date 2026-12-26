@@ -331,6 +331,25 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
   });
 }
 
+for (const side of ['DEFENDER', 'CHALLENGER'] as const)
+  on(`TA-22 ${side}: a check that waits for its own step keeps the replies not taken in the first (ARK-1)`, async () => {
+    const d = byCount(side);
+    const short = finding('NOT SHOWN', 'statement');
+    // In the first step the first model's form is never whole and the time runs out for the others.
+    const late = await run(d, [answer(d, [item(d, 3), item(d, 4)])], transports(r => (r.seat === 'btd_admin' ? short : new Error('step_deadline_exceeded'))), { stepDeadlineMs: Date.now() + 700_000 });
+    assert.equal(late.answers[0].override_waits?.for, 'CHECK');
+    const first = late.answers[0].counts![0].checks![0].replies_not_taken!.length;
+    assert.ok(first >= 2);
+    for (const [say, seat, votes] of [[() => finding('SHOWN'), 'btd_admin', undefined], [(r: LlmCallRequest) => (r.seat === 'btd_admin' ? new Error('socket hang up') : finding('SHOWN')), 'btd_backup', 1]] as const) {
+      const { answers } = await run(d, late.answers, transports(say), { waited: true });
+      const [admin, enforcer] = answers[0].counts![0].checks!;
+      assert.deepEqual([admin.checker_seat, admin.answer, admin.votes_not_taken?.length], [seat, 'SHOWN', votes]);
+      assert.equal(admin.replies_not_taken![0].text, short);
+      assert.ok(admin.replies_not_taken!.length >= first && enforcer.replies_not_taken!.every(x => x.checker_seat !== 'btd_admin'));
+      assert.equal(stands(d, answers), false);
+    }
+  });
+
 test('TA-13: with the switch off nothing of it is served', () => {
   delete process.env.OVERRIDE_TWO_APPROVERS_ENABLED;
   assert.doesNotMatch(buildPhase2B3RuleText('judge'), /answers each entered line apart/);

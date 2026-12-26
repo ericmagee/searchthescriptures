@@ -279,7 +279,7 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
             return places.map(({ place, asked: a }) => named({ checker_seat: a[0]?.seat || place, checker_model: a[0]?.model || 'NONE', answer: 'NOT CHECKED', reason }, place));
           }
           return Promise.all(
-            places.map(async ({ place, asked: who }) => {
+            places.map(async ({ place, asked: who }, at) => {
               let last: OverrideGroundCheckRecord = { checker_seat: place, checker_model: 'NONE', answer: 'NOT CHECKED', reason: 'no model is seated' };
               const lost: NonNullable<OverrideGroundCheckRecord['replies_not_taken']> = [];
               for (const w of who) {
@@ -287,10 +287,12 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
                 lost.push(...(last.replies_not_taken || []));
                 if (last.answer !== 'NOT CHECKED') break;
               }
+              // A vote that waited for its second step keeps what was not taken in the first (Wall 19399, ARK-1).
+              const kept = [...(t.item.checks?.[at]?.replies_not_taken || []), ...lost];
               // The last vote of each model whose form was never whole; a model that answers in the end has its vote counted.
-              const votes = new Map(lost.filter(x => x.vote && (last.answer === 'NOT CHECKED' || x.checker_seat !== last.checker_seat)).map(x => [x.checker_seat, x]));
+              const votes = new Map(kept.filter(x => x.vote && (last.answer === 'NOT CHECKED' || x.checker_seat !== last.checker_seat)).map(x => [x.checker_seat, x]));
               const notTaken = [...votes.values()].map(x => `VOTE NOT TAKEN, its form was not whole: ${modelName(x.checker_model)}: ${x.vote === 'SHOWN' ? 'APPROVED' : 'REFUSED'}${x.lacks ? `, missing: ${x.lacks.join('; ')}` : ''}`);
-              return named(lost.length > 0 ? { ...last, replies_not_taken: lost, ...(notTaken.length > 0 ? { votes_not_taken: notTaken } : {}) } : last, place);
+              return named(kept.length > 0 ? { ...last, replies_not_taken: kept, ...(notTaken.length > 0 ? { votes_not_taken: notTaken } : {}) } : last, place);
             }),
           );
         };
