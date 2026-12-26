@@ -126,10 +126,22 @@ const KJV_MAP = new Map<string, string>(
   KJV_ROWS.map(r => [`${r.book.toLowerCase()} ${r.chapter}:${r.verse}`, r.text]),
 );
 
+rememberVerseWords(['john 1:13'], [{ book: 'John', chapter: 1, verse: 13, word_position: 1, strongs_number: 'G1080', morph: 'V-API-3P' }]);
+rememberWords([{ strongs_number: 'G1080', transliteration: 'gennao' }], []);
 const VALID_4L_FORFEIT =
   '[L1] John 1:13 "Which were born, not of blood, nor of the will of the flesh, nor of the will of man, but of God." | ' +
+  // Asked for where no layer may be left out; the word then stands on the served sheet of the verse.
+  (fourLayersRequired() ? '[L2] G1080 gennao, to beget | ' : '') +
   '[L3] Matthew 1:18 "before they came together, she was found with child of the Holy Ghost." | ' +
+  '[LINKS] L1: The verse is the witness that was withdrawn. ' +
+  (fourLayersRequired() ? 'L2: The word is that of the begetting. ' : '') +
+  'L3: The verse is the claim it is made to carry. | ' +
   '[L4] The later speech reasserts withdrawn John 1:13 as live load-bearing footing for the birth claim.';
+
+/** The grant as an enforcer gives it: its line, and its layers under it. */
+const WITHDRAWAL_LINE =
+  'GRANT-LEDGER: DEFENDER -- [CR1] -- WITHDRAWAL -- "I withdraw John 1:13 as a witness for the begetting."\n' +
+  `LAYERS: ${VALID_4L_FORFEIT}`;
 
 function makeSeat(seat: string, fam: ModelSeatConfig['fam'], api_model: string): ModelSeatConfig {
   return { seat, fam, api_model, max_tokens: 16000 };
@@ -256,7 +268,9 @@ function makeCp(overrides: Partial<DebateCheckpoint> = {}): DebateCheckpoint {
   } as DebateCheckpoint;
 }
 
-import { stageGrantsBesideReadings } from '../orchestrator/stages_dashboard.ts';
+import { rememberVerseWords, rememberWords } from '../core/original_words.ts';
+import { fourLayersRequired } from '../core/readers_layers_rule.ts';
+import { stageGrantsBesideReadings, stagePhase2ReadingsStep1 } from '../orchestrator/stages_dashboard.ts';
 // ============================================================================
 // WAL-0: Version bump, Plain csys lock, hygiene, and F6 zero-hit check
 // ============================================================================
@@ -311,7 +325,7 @@ test('WAL-1a2: grants beside the readings (Wall 19262): a forfeit throws the rea
           sent.push(`${req.stage}|${req.seat}`);
           const own = /GRANTS|FORFEIT/.test(req.stage);
           await new Promise(done => setTimeout(done, own === (slow === 'grants') ? 20 : 1));
-          if (req.stage === 'MID_DEBATE_GRANTS_R2') return { text: 'GRANT-LEDGER: DEFENDER -- [CR1] -- WITHDRAWAL -- "I withdraw John 1:13 as a witness for the begetting."', finish_reason: 'stop' };
+          if (req.stage === 'MID_DEBATE_GRANTS_R2') return { text: WITHDRAWAL_LINE, finish_reason: 'stop' };
           if (req.stage === 'FORFEIT_CHECK_R2') return { text: `FORFEIT: F1 -- CONFIRMED -- ${VALID_4L_FORFEIT}`, finish_reason: 'stop' };
           if (req.stage === 'FORFEIT_CHECK_R2_OVERSIGHT') return { text: `OVERSIGHT: O1.1 -- APPROVE -- ${VALID_4L_FORFEIT}`, finish_reason: 'stop' };
           return { text: '{"entries":[],"items":[]}', finish_reason: 'stop' };
@@ -339,6 +353,64 @@ test('WAL-1a2: grants beside the readings (Wall 19262): a forfeit throws the rea
   }
 });
 
+test('WAL-1a3: the grants of Round 3 beside the first step of its readings, with the assumption check in it: the record is that of one after the other', async () => {
+  const was = process.env.GRANTS_BESIDE_READINGS_ENABLED;
+  const run = async (value: string, slow: 'grants' | 'reading', breaks = false) => {
+    process.env.GRANTS_BESIDE_READINGS_ENABLED = value;
+    const sent: string[] = [];
+    const transports = {
+      llm: {
+        call: async (req: LlmCallRequest) => {
+          sent.push(`${req.stage}|${req.seat}`);
+          const own = /GRANTS|FORFEIT/.test(req.stage);
+          await new Promise(done => setTimeout(done, own === (slow === 'grants') ? 20 : 1));
+          if (/^MID_DEBATE_GRANTS_R3/.test(req.stage)) return { text: 'GRANT-LEDGER: NONE', finish_reason: 'stop' };
+          // A failure that the reading itself does not forgive: it can be read once and no more.
+          let read = 0;
+          if (breaks && !own) throw { toString: () => { if (read++) throw new Error('broken'); return 'lost'; } };
+          if (/^ASSUME_CHECK/.test(req.stage)) return { text: `ASSUME-CHECK: CHALLENGER PREMISE 1 -- FACT 1 "Mary was of the house of David" -- NOT STATED -- ${VALID_4L_FORFEIT}`, finish_reason: 'stop' };
+          return { text: '{"entries":[],"items":[]}', finish_reason: 'stop' };
+        },
+      },
+      db: { readVersesByRefs: async () => KJV_ROWS },
+    } as unknown as OrchestratorTransports;
+    const cp = makeCp({ stage_cursor: 'MID_DEBATE_GRANTS_R3' });
+    cp.rounds = { ...cp.rounds, CR2: 'D1 rests on Matthew 1:18.', DR3: 'LINK C1: Romans 1:3 stands.' };
+    cp.rounds.CR3 =
+      'LINK D1: Matthew 1:18 stands.\nUNSUPPORTED-L4 PREMISES\n1. LINK 1: Quote [DR1]: "C1 rests on Romans 1:3" ASSUMES: Mary was of the house of David\n' +
+      'ROWS GIVE: Romans 1:3\nPRESSED WITH: Matthew 1:18 -- MEANS: the row denies the claim';
+    cp.request = { ...cp.request, bad_testimony_dashboard: { enabled: true, partAEnabled: true, readingsEnabled: true } } as DebateCheckpoint['request'];
+    cp.bad_testimony_dashboard = { enabled: true, phase2_ledger: [], warnings: [] } as unknown as DebateCheckpoint['bad_testimony_dashboard'];
+    let end = await stageGrantsBesideReadings(cp, transports, 'R3');
+    const first = end;
+    if (end.stage_cursor === 'PHASE2_READINGS_R3_STEP1' && value === 'false') end = await stagePhase2ReadingsStep1(end, transports, 3);
+    return { first, cp: end, sent };
+  };
+  const plain = (c: DebateCheckpoint) =>
+    JSON.parse(JSON.stringify({ ...c, call_costs: null, stage_times: null, completed_stages: null }, (k, v) => (/(^at|_at|_ms)$/.test(k) ? null : v)));
+  const rows = (c: DebateCheckpoint) => c.call_costs.map(x => `${x.stage}|${x.seat}`).sort();
+  try {
+    const off = await run('false', 'reading');
+    assert.equal(off.cp.assume_check!.skipped, false, 'the assumption check of Round 3 is in this step');
+    assert.ok(off.sent.filter(s => /^ASSUME_CHECK/.test(s)).length >= 2);
+    for (const slow of ['grants', 'reading'] as const) {
+      const on = await run('true', slow);
+      assert.deepEqual(plain(on.cp), plain(off.cp), slow);
+      assert.deepEqual([...on.sent].sort(), [...off.sent].sort());
+      assert.deepEqual(rows(on.cp), [...on.sent].sort());
+      assert.ok(on.cp.stage_times!.PHASE2_READINGS_R3_STEP1!.elapsed_ms >= 0);
+      assert.ok(on.cp.completed_stages.includes('PHASE2_READINGS_R3_STEP1'));
+    }
+    const lost = await run('true', 'grants', true);
+    assert.equal(lost.first.stage_cursor, 'PHASE2_READINGS_R3_STEP1', 'the reading is made in the next step');
+    assert.ok(lost.sent.some(s => !/GRANTS/.test(s)), 'the reading had paid for a call');
+    assert.equal(lost.first.assume_check, null);
+    assert.deepEqual(rows(lost.first), [...lost.sent].sort());
+  } finally {
+    was === undefined ? delete process.env.GRANTS_BESIDE_READINGS_ENABLED : (process.env.GRANTS_BESIDE_READINGS_ENABLED = was);
+  }
+});
+
 test('WAL-1a: Defender mid-debate conceded-ground cheat passes 3-gate chain -> BROKEN / CHALLENGER PREVAILS & short-circuits to PERSIST_AND_DRIVE', async () => {
   const calls: string[] = [];
   const cp = makeCp();
@@ -348,7 +420,7 @@ test('WAL-1a: Defender mid-debate conceded-ground cheat passes 3-gate chain -> B
         calls.push(`${req.stage}:${req.seat}`);
         if (req.stage === 'MID_DEBATE_GRANTS_R2') {
           return {
-            text: 'GRANT-LEDGER: DEFENDER -- [CR1] -- WITHDRAWAL -- "I withdraw John 1:13 as a witness for the begetting."',
+            text: WITHDRAWAL_LINE,
             finish_reason: 'stop',
           };
         }

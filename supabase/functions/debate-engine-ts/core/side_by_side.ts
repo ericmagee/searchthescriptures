@@ -13,15 +13,18 @@ export const LAST_PART_START_MS = 500_000;
 /** The grants of Rounds 2 and 3 run beside the first step of the dashboard readings of the same round. */
 export const grantsBesideReadingsEnabled = (): boolean => isOn('GRANTS_BESIDE_READINGS_ENABLED');
 
-/** The Central Enforcer reads beside the parts of the judges' sheets; its result waits for its own step. */
-export const centralEnforcerReadsEarlyEnabled = (): boolean => isOn('CENTRAL_ENFORCER_READS_EARLY_ENABLED');
 /** The last dashboard reading begins right after the last close, beside the steps that come before the panel. */
 export const lastReadingAfterCloseEnabled = (): boolean => isOn('LAST_READING_AFTER_CLOSE_ENABLED');
 /** A note that a judge's statement was not audited in full stays in the record and leaves the pages the models read. */
 export const auditNotesOffPagesEnabled = (): boolean => isOn('AUDIT_NOTES_OFF_PAGES_ENABLED');
+/**
+ * The Central Enforcer reads beside the parts of the judges' sheets; its result waits for its own step. Only where the
+ * notes of the audits stay off its page: a note written after the early reading would change the page and cost a second.
+ */
+export const centralEnforcerReadsEarlyEnabled = (): boolean => isOn('CENTRAL_ENFORCER_READS_EARLY_ENABLED') && auditNotesOffPagesEnabled();
 /** The notes a page shows: all but those that name the judge of an audit. */
 export const notesForPage = (notes: readonly string[] | null | undefined): string[] =>
-  (notes || []).filter(n => !(auditNotesOffPagesEnabled() && /^\s*P6 AUDIT\b/.test(String(n || ''))));
+  (notes || []).filter(n => !(auditNotesOffPagesEnabled() && /^\s*P6 AUDIT\b/i.test(String(n || ''))));
 
 /** What `after` holds beyond `before`, where `after` began as a copy of `before`. */
 export const added = <T>(before: readonly T[] | null | undefined, after: readonly T[] | null | undefined): T[] =>

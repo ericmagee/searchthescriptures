@@ -356,6 +356,7 @@ import {
   withFacts,
 } from './override_check.ts';
 import { toCallCostEntry, toFailedCallCostEntry } from './transports.ts';
+import { sideBySide, watchCalls } from './watched_calls.ts';
 import type {
   ActiveAlternatePassState,
   CallCostEntry,
@@ -5434,15 +5435,18 @@ const centralEnforcerPrompt = (cp: DebateCheckpoint, seat: ModelSeatConfig): str
   md5Hex(JSON.stringify(centralEnforcerThread(cp, seat, cp.canonical_checklist || extractCanonicalChecklist(cp.rounds), []).msgs));
 
 const CENTRAL_ENFORCER_COST_RE = /^WAVE_BJ_CENTRAL_ENFORCER/;
+/** What the log says where a send-back had no time, was lost, or came back unreadable. */
+const EARLY_READING_POOR_RE = /out_of_step_time|CALL_FAILED|NOT_REACHED|unparseable/;
 
 /**
  * The reading of the Central Enforcer beside the first step of the judges' sheets. Only the first seat reads early. The
- * cost rows are kept at once; the rest is held apart until its own step. A reading that failed holds nothing, and is
- * made there.
+ * cost rows are kept at once; the rest is held apart until its own step. A reading that failed, that lost a call or was
+ * cut by the clock, or whose answer holds no item, is thrown away whole and is made there.
  */
 async function readCentralEnforcerEarly(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
+  stepDeadlineMs: number,
 ): Promise<Pick<DebateCheckpoint, 'call_costs' | 'early_central_enforcer'> | null> {
   const seat = resolveEnforcerFailoverChain(cp)[0];
   if (
@@ -5456,10 +5460,16 @@ async function readCentralEnforcerEarly(
     return null;
   }
   const prompt = centralEnforcerPrompt(cp, seat);
-  const read = await runWaveBjCentralEnforcer(cp, transports).catch(() => null);
-  const failed = !read || added(cp.enforcer_log, read.enforcer_log).some(l => l.cure_status === 'ERROR');
+  const calls = watchCalls(transports, stepDeadlineMs);
+  const read = await runWaveBjCentralEnforcer(cp, calls.transports, stepDeadlineMs).catch(() => null);
+  const failed =
+    !read ||
+    calls.lost > 0 ||
+    !read.central_enforcer_ref?.items.length ||
+    Boolean(read.bad_testimony_dashboard?.phase2_central_sendback_not_reached) ||
+    added(cp.enforcer_log, read.enforcer_log).some(l => l.cure_status === 'ERROR' || EARLY_READING_POOR_RE.test(String(l.cure_reason || '')));
   return {
-    call_costs: read ? added(cp.call_costs, read.call_costs) : [],
+    call_costs: read ? added(cp.call_costs, read.call_costs) : calls.paid,
     early_central_enforcer: {
       seat: seat.seat,
       prompt,
@@ -5484,13 +5494,13 @@ function centralEnforcerReadBefore(cp: DebateCheckpoint): DebateCheckpoint | nul
 async function runWaveBjCentralEnforcer(
   cp: DebateCheckpoint,
   transports?: OrchestratorTransports,
+  stepDeadlineMs: number = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS,
 ): Promise<DebateCheckpoint> {
   const checklist: CanonicalChecklist = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
   const enfChain = resolveEnforcerFailoverChain(cp);
   const enfSeat = enfChain[0] || cp.seats?.enforcer || cp.seats?.enforcer2 || null;
   const newCosts = [...cp.call_costs];
   const newLogs = [...cp.enforcer_log];
-  const stepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
   let refTable: EnforcerReferenceTable = { items: [] };
   let updatedDashboard: BadTestimonyDashboardState | null = cp.bad_testimony_dashboard ?? null;
   const ceAnchorWarnings: string[] = [];
@@ -11430,15 +11440,9 @@ export async function stagePanelCall1SendBack(
 }
 
 /**
- * Draft 11 Slice (b): dedicated checkpointed Call 2 stage (`PANEL_JUDGING_CALL2`).
- * Serves each judge's sealed Call 1 statement back via verbatim `PHASE2_S3_SEALED_ECHO`,
- * asks for Call 2 grades (`links`, `answer_checks`, `collisions`, `concede_answers`,
- * `statement_answers`) on its warm Call 1 thread, validates Pass 1 via `parseAndValidateWaveBjPass1`,
- * and advances to `PANEL_CURING`.
- */
-/**
  * The parts of one judge, one after the other in one step, while there is room for a further one. A part begun beside the
- * clock that has no reply is asked for in the next step as if for the first time, so that its two attempts stay whole.
+ * clock that the clock cut is asked for in the next step as if for the first time, so that its two attempts stay whole;
+ * one that failed for another reason has used its first attempt.
  */
 async function runOwnSheetParts(
   ...[cp, j, seatCfg, transports, first, opts]: Parameters<typeof runSheetPartsStep>
@@ -11446,14 +11450,22 @@ async function runOwnSheetParts(
   const lastStartMs = opts.stepDeadlineMs - PANEL_RESERVE_SUB_STEP_BUDGET_MS + LAST_PART_START_MS;
   let got = await runSheetPartsStep(cp, j, seatCfg, transports, first, opts);
   while (judgeGoesOnWithPartsEnabled() && !got.outcome && !got.failed && !got.state.call_failed && Date.now() < lastStartMs) {
-    const next = await runSheetPartsStep(cp, j, seatCfg, transports, got.state, opts);
-    const state = next.state.call_failed ? got.state : next.state;
+    const calls = watchCalls(transports, opts.stepDeadlineMs);
+    const next = await runSheetPartsStep(cp, j, seatCfg, calls.transports, got.state, opts);
+    const state = next.state.call_failed && calls.cut ? got.state : next.state;
     got = { ...next, state, costs: [...got.costs, ...next.costs], logs: [...got.logs, ...next.logs] };
     if (next.state.call_failed) break;
   }
   return got;
 }
 
+/**
+ * Draft 11 Slice (b): dedicated checkpointed Call 2 stage (`PANEL_JUDGING_CALL2`).
+ * Serves each judge's sealed Call 1 statement back via verbatim `PHASE2_S3_SEALED_ECHO`,
+ * asks for Call 2 grades (`links`, `answer_checks`, `collisions`, `concede_answers`,
+ * `statement_answers`) on its warm Call 1 thread, validates Pass 1 via `parseAndValidateWaveBjPass1`,
+ * and advances to `PANEL_CURING`.
+ */
 export async function stagePanelJudgingCall2(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
@@ -11461,17 +11473,23 @@ export async function stagePanelJudgingCall2(
   if (!isPhase2TwoCallActive(resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard))) {
     return { ...cp, stage_cursor: 'PANEL_CURING' };
   }
-  const [next, early] = await Promise.all([judgesGiveSheets(cp, transports), readCentralEnforcerEarly(cp, transports)]);
+  const stepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
+  let paidEarly: CallCostEntry[] = [];
+  const [next, early] = await sideBySide(
+    judgesGiveSheets(cp, transports, stepDeadlineMs),
+    readCentralEnforcerEarly(cp, transports, stepDeadlineMs).then(r => ((paidEarly = r?.call_costs ?? []), r)),
+    () => paidEarly,
+  );
   return early ? { ...next, ...early, call_costs: [...next.call_costs, ...early.call_costs] } : next;
 }
 
 async function judgesGiveSheets(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
+  stageDeadlineMs: number,
 ): Promise<DebateCheckpoint> {
   const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   const stageT0 = Date.now();
-  const stageDeadlineMs = stageT0 + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
   const newCosts = [...cp.call_costs];
   const newLogs = [...cp.enforcer_log];
 
@@ -11783,7 +11801,7 @@ export async function stagePanelP6Audit(
       bad_testimony_dashboard: {
         ...had,
         // A line each audit writes in the same words (a reader without a signed posture) stands once, as when they ran one by one.
-        warnings: [...had.warnings, ...added(base.warnings, mine.warnings).filter(w => base.warnings.includes(w) || !had.warnings.includes(w))],
+        warnings: [...(had.warnings || []), ...added(base.warnings, mine.warnings).filter(w => base.warnings?.includes(w) || !had.warnings?.includes(w))],
         phase2_reading_notes: [...(had.phase2_reading_notes || []), ...added(base.phase2_reading_notes, mine.phase2_reading_notes)],
         phase2_judge_violations: { ...had.phase2_judge_violations, [seat]: mine.phase2_judge_violations![seat] },
         phase2_p6_audited_seats: [...(had.phase2_p6_audited_seats || []), seat],

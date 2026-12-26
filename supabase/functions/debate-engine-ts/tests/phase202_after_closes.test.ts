@@ -18,7 +18,7 @@ function make(takes: (s: string) => number = () => 0, end: Record<string, (cp: a
   const stage = (name: string, next: string) => async (cp: any) => {
     assert.ok(READING.includes(name) || cp.dash === null, `${name} was given the early reading`);
     ran.push(name);
-    await new Promise(done => setTimeout(done, takes(name) / 50_000));
+    await new Promise(done => setTimeout(done, takes(name) / 1_000));
     clock += takes(name);
     if (end[name]) return end[name](cp);
     const more = READING.includes(name) ? { dash: [...(cp.dash || []), name] } : {};
@@ -35,14 +35,14 @@ async function run(cp: any, on: boolean, takes?: (s: string) => number, end?: Re
   let steps = 0;
   try {
     while (m.checks[cp.stage_cursor] || m.reading[cp.stage_cursor]) {
-      cp = JSON.parse(JSON.stringify(lastReadingRunsBeside(cp, m.checks) ? await stageAfterCloses(cp, m.checks, m.reading) : await (m.checks[cp.stage_cursor] || m.reading[cp.stage_cursor])(cp)));
+      cp = JSON.parse(JSON.stringify(lastReadingRunsBeside(cp, m.checks) ? await stageAfterCloses(cp, {} as any, m.checks, m.reading) : await (m.checks[cp.stage_cursor] || m.reading[cp.stage_cursor])(cp)));
       steps++;
     }
   } finally {
     m.back();
     was === undefined ? delete process.env.LAST_READING_AFTER_CLOSE_ENABLED : (process.env.LAST_READING_AFTER_CLOSE_ENABLED = was);
   }
-  const { stage_times, call_costs, ...record } = cp;
+  const { stage_times, call_costs, completed_stages, ...record } = cp;
   return { record, stage_times, costs: [...call_costs].sort(), ran: m.ran, steps };
 }
 

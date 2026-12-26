@@ -134,7 +134,8 @@ async function withEnv(vars: Record<string, string>, fn: () => Promise<void> | v
     for (const [k, v] of Object.entries(prev)) v === undefined ? delete process.env[k] : (process.env[k] = v);
   }
 }
-const ON = { UNFINISHED_SHEET_NOT_COUNTED_ENABLED: 'true', JUDGE_SHEET_IN_PARTS_ENABLED: 'true' };
+// No model named: every judge gives its sheet in parts.
+const ON = { UNFINISHED_SHEET_NOT_COUNTED_ENABLED: 'true', JUDGE_SHEET_IN_PARTS_ENABLED: 'true', JUDGE_SHEET_IN_PARTS_MODELS: '' };
 
 // --- the cut -----------------------------------------------------------------------------------
 
@@ -803,6 +804,20 @@ test('SP-16: a part begun beside the clock without a reply is asked anew in the 
       const two = seen.filter(s => s.stage.includes('PART2')).map(s => s.stage.replace('PANEL_JUDGING_CALL2_', ''));
       assert.deepEqual(two, ['PART2', 'PART2', 'PART2_RETRY'].slice(0, Math.min(times + 1, 3)));
       assert.equal(r.cp.call_costs.length, seen.length, 'a call without a reply keeps its cost row');
+    }
+  });
+});
+
+test('SP-16b: a part lost for another reason than the clock has used its first attempt: one more, then a failed judge', async () => {
+  await withEnv(GO_ON, async () => {
+    for (const [times, removed] of [[1, false], [2, true]] as const) {
+      let n = 0;
+      const seen: any[] = [];
+      const r = await walk(checkpoint([pendingSeat('sol')]), transports((q, ids) => (q.stage.includes('PART2') && n++ < times ? new Error('HTTP 500') : reply(ids)), seen));
+      assert.equal(r.cp.panel_judgments[0].removed, removed, `${times}`);
+      const two = seen.filter(s => s.stage.includes('PART2')).map(s => s.stage.replace('PANEL_JUDGING_CALL2_', ''));
+      assert.deepEqual(two, ['PART2', 'PART2_RETRY']);
+      assert.equal(r.cp.call_costs.length, seen.length);
     }
   });
 });

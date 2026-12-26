@@ -41,7 +41,11 @@ const auditCp = (): any => ({
   })),
   bad_testimony_dashboard: { enabled: true, status: 'COMPLETE', warnings: ['earlier'], phase2_reading_notes: ['earlier note'], phase2_sealed_statements: {} },
 });
-const ITEMS = JSON.stringify({ items: [{ n: 1, meets: 'YES' }], unequal: 'NO', outside: 'NO', taken_as_given: 'NO', violations: [] });
+const LAYERS = { l1: 'Acts 2:30 "of the fruit of his loins"', l2: 'osphys (G3751), the loin', l3: 'Romans 1:3 "of the seed of David"', links: { l1: 'It says of whom.', l2: 'It is of the body.', l3: 'It says the same.' }, l4: 'The rows lead there.' };
+const ITEMS = JSON.stringify({
+  items: [{ side: 'DEFENDER', point: 'STRONGEST', named: 'YES', layers: LAYERS }], violations: [],
+  unequal: 'NO', unequal_layers: LAYERS, outside: 'NO', outside_layers: LAYERS, taken_as_given: 'NO', taken_as_given_layers: LAYERS,
+});
 const runAudits = async (value: string, wait: (r: any) => number, reply = (r: any) => (r.seat === 'p6_glm_two' ? '{"items":' : ITEMS)) => {
   const sent: any[] = [];
   const most = { now: 0, max: 0 };
