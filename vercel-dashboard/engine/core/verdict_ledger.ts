@@ -8474,7 +8474,7 @@ export function findJudgeDecisionsMissingLayers(
     const idUp = String(col.id || '').trim().toUpperCase();
     if (!idUp || (targetFilter && !targetFilter.has(idUp))) continue;
     // Its `reason` is its statement, as for a link; on a break `why_not_fit` says the same (Wall 19692 E).
-    const res = inspectDecision(col.id, 'collision', col.layers, checkCtx, statementText(col.reason) ?? col.why_not_fit);
+    const res = inspectDecision(col.id, 'collision', col.layers, checkCtx, statementText(col.reason) ?? (/_BROKEN$/i.test(String(col.grade || '').trim()) ? col.why_not_fit : undefined));
     if (hasActionableCodes(res.codes)) {
       missing.push({
         id: col.id,
@@ -8554,7 +8554,8 @@ export function parseJudgeLayersSendBackReply(raw: string | null | undefined): M
     for (const rawItem of arr) {
       if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) continue;
       const it = rawItem as Record<string, unknown>;
-      let idUp = String(it.id || '').trim().toUpperCase().replace(/\s+/g, ' ');
+      // The list that was sent names a collision "COLLISION P1"; its ID is P1 (Wall 19714 A).
+      let idUp = String(it.id || '').trim().toUpperCase().replace(/\s+/g, ' ').replace(/^COLLISION (?=P\d+$)/, '');
       if (it.side && it.point) idUp = statementAnswerId({ side: String(it.side), point: String(it.point) });
       if (!idUp) continue;
       if (prefixConcede && !idUp.startsWith('CONCEDE ')) {

@@ -37,7 +37,7 @@ export const WITHDRAWN_ANSWER_MARKS =
 
 /** The sentence on the reply, word for word (Wall 18996 A, final at 18997 A). */
 export const WITHDRAWN_ANSWER_REPLY =
-  'This item is your own to grade. Under WITHDRAWN stand the words in which this side takes back a part or the whole of the answer under THE LAST ANSWER. Weigh this collision again by Commitment 7, with that withdrawal in the record, and give in `new_grade` your own grade for it, the same as on your sheet or another. `layers.l1` to `layers.l4` and their links are filled in alike for either.';
+  'This item is your own to grade. Under WITHDRAWN stand the words in which this side takes back a part or the whole of the answer under THE LAST ANSWER. Weigh this collision again by Commitment 7, with that withdrawal in the record, and give in `new_grade` your own grade for it, the same as on your sheet or another. `reason` (your statement), `layers.l1` to `layers.l4`, and their links are filled in alike for either.';
 
 const QUOTE = /["\u201C]([^"\u201C\u201D]+)["\u201D]/g;
 const plain = (s: string): string =>
