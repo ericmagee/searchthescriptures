@@ -111,13 +111,14 @@ function approversOf(p: OverrideCheckParams, line: EnteredLine): Array<{ place: 
           },
           { seat: 'btd_backup', fam: cfg?.backupFam || 'openai', model: cfg?.backupModel || 'gpt-6-luna', max_tokens: 32_768, posture_max_tokens: 8_192, timeout_ms: 180_000 },
         ];
-  // An enforcer does not approve its own override: the other enforcer takes the place (Walls 19385 B 4, 19387 D 4).
+  // An enforcer does not approve its own override, at either place: the other enforcer takes the second (Walls 19385 B 4, 19387 D 4, 19449 ARK-2).
   const seats = p.cp.seats;
   const bare = (m: string | undefined): string => String(m || '').trim().toLowerCase().split('/').pop()!;
+  const notItself = (m: string | undefined): boolean => p.role === 'judge' || bare(m) !== bare(p.model);
   const chain = [p.role === 'central_enforcer' ? seats?.enforcer2 : p.role === 'final_oversight' ? seats?.enforcer : null, ...resolveEnforcerFailoverChain(p.cp), seats?.enforcer, seats?.enforcer2];
-  const enf = chain.find(m => m?.api_model && (p.role === 'judge' || bare(m.api_model) !== bare(p.model)));
+  const enf = chain.find(m => m?.api_model && notItself(m.api_model));
   return [
-    { place: 'Dashboard admin', asked: admin },
+    { place: 'Dashboard admin', asked: admin.filter(a => notItself(a.model)) },
     { place: 'Enforcer', asked: enf ? [{ seat: enf.seat, fam: enf.fam, model: enf.api_model, max_tokens: 32_768, posture_max_tokens: 8_192, timeout_ms: 300_000 }] : [] },
   ];
 }

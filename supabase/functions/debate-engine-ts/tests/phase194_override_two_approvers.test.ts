@@ -373,6 +373,16 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const)
     // With no other enforcer nobody takes the place, and the concede stands.
     const alone = await place2({ enforcer2: undefined }, central);
     assert.ok(!alone.seats.includes('sol62'));
+    // Luna 6 as an enforcer does not sit at the Dashboard's place either, where the first reader there gives no answer (Wall 19449 ARK-2).
+    const luna = async (model: string) => {
+      const d = byCount(side);
+      d.cp.seats = { ...d.cp.seats, enforcer2: FINAL } as DebateCheckpoint['seats'];
+      const asked: LlmCallRequest[] = [];
+      const { answers } = await run(d, [answer(d, [item(d, 3), item(d, 4)])], transports(r => (r.seat === 'btd_admin' ? 'no form' : finding('SHOWN')), asked), { ...central, model });
+      return [asks(asked).some(x => x.startsWith('btd_backup')), stands(d, answers)];
+    };
+    assert.deepEqual(await luna('openai/gpt-6-luna'), [false, true]);
+    assert.deepEqual(await luna('gpt-6.2-sol'), [true, false], 'for another enforcer it reads in the first reader\'s place, as before');
     // The same model under another name of the route is the same model.
     assert.ok(!(await place2({ enforcer2: { ...FINAL, api_model: 'openai/gpt-6.2-sol' } }, central)).seats.some(x => x === 'sol62' || x === 'ember11'));
   });
