@@ -210,7 +210,8 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
   // The verses of the item's own layers are laid too, so that the approver has layers to give; without any verse, the first [L1] of that link (Wall 19744 A 1).
   const versesIn = (t: (typeof todo)[number]): string => [...(t.item.shown || []).map(s => s.row), ...t.blocks, ...(['l1', 'l2', 'l3'] as const).map(k => String(t.item.layers?.[k] || ''))].join('\n');
   const firstL1 = (t: (typeof todo)[number]): string => {
-    const link = p.cp.canonical_checklist?.links?.find(l => l.side === t.e.ec.side && idOf(l.id) === idOf(t.ca.id));
+    const list = p.cp.canonical_checklist;
+    const link = (t.e.ec.side === 'DEFENDER' ? list?.defender_links : list?.challenger_links)?.find(l => idOf(l.id) === idOf(t.ca.id));
     const l1 = link ? blocksOfLink(rounds, link).flatMap(b => underTags(b.text)).filter(x => x.tag === 'L1') : [];
     return l1.map(x => x.content).find(x => refsIn(x).length > 0) || '';
   };

@@ -201,7 +201,7 @@ const has = (v: unknown): boolean => v !== null && v !== undefined && (typeof v 
 /** Whether `carries` says that the layers do not carry the line. */
 export function notCarried(carries: unknown): boolean {
   const c = String(carries || '').trim().toUpperCase();
-  return !/[A-Z0-9]/.test(c) || /^(?:NOT\s+CARRIED|NOT\s+LAID|NONE|N\/A|NA|NULL|OMITTED)(?:[\s.,:;!?\-\u2013\u2014()[\]]*)$/.test(c);
+  return !/[A-Z0-9]/.test(c) || /^\W*NOT\s+CARRIED\b(?!\s+OUT\b)/.test(c) || /^(?:NOT\s+CARRIED|NOT\s+LAID|NONE|N\/A|NA|NULL|OMITTED)(?:[\s.,:;!?\-\u2013\u2014()[\]]*)$/.test(c);
 }
 /** What a response comes to: an answer that is NOT CARRIED is a refusal. */
 const decisionOf = (x: Record<string, unknown>): string => {
