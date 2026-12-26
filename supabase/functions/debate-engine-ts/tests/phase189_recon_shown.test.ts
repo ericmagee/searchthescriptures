@@ -120,7 +120,7 @@ for (const [side, p, q, link] of SIDES) {
     return { sent, reply, check: out.ledger.answer_checks[0], log: res.logs.filter(l => l.rule === 'E-RECON-SHOWN') };
   };
   const shown = [{ means: MEANS, part: 'he brings the conception', words: `"${SECOND}"`, verse: 'Luke 1:35 "shall come upon thee"' }];
-  const bare = { item_id: 'V1', action: 'ACCEPT', new_grade: 'MISSES', quoted_answer: SECOND, layers: LAYERS, reason: 'new' };
+  const bare = { item_id: 'V1', action: 'ACCEPT', new_grade: 'MISSES', quoted_answer: SECOND, layers: LAYERS, reason: 'The sentence brings the conception.' };
 
   test(`shown at first goes nowhere; not shown goes back once, in either form, and is then taken: ${side}`, async () => {
     const first = await run([{ replies: [{ ...bare, shown }] }]);

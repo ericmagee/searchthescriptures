@@ -92,7 +92,8 @@ const ledger = (): any => ({
   answer_checks: [],
   collisions: ['P1', 'P2'].map(id => ({ id, target_side: 'DEFENDER', def_link: 'D5', chal_link: null, verse: 'Acts 2:30', grade: 'UNDERDETERMINED', layers: { ...LAYERS, l4: 'old' } })),
 });
-const reply = (o: object): any => ({ item_id: 'P1', action: 'ACCEPT', own_grade: 'collision', new_grade: 'UNDERDETERMINED', layers: LAYERS, ...o });
+const SAID = 'What stands is that he is of the seed of David.';
+const reply = (o: object): any => ({ item_id: 'P1', action: 'ACCEPT', own_grade: 'collision', new_grade: 'UNDERDETERMINED', reason: SAID, layers: LAYERS, ...o });
 
 test('the judge\'s own grade is taken, the same or another; without layers nothing changes', () => {
   const run = (r: any) => applyReconsiderationAndOversight(ledger(), 'sol', { items: [] }, [r], []).ledger.collisions;
@@ -123,7 +124,7 @@ const ask = async (cp: any, answer: object) => {
 test('a judge whose grade equals the Enforcer\'s is asked; one that differs there gets the item of today alone', async () => {
   const agreed = [{ id: 'P1', kind: 'collision', grade: 'UNDERDETERMINED', layers: LAYERS, reason: 'r' }];
   await on(async () => {
-    const { sent, res } = await ask(checkpoint(agreed), { item_id: 'P1', action: 'HOLD', layers: LAYERS });
+    const { sent, res } = await ask(checkpoint(agreed), { item_id: 'P1', action: 'HOLD', statement: SAID, layers: LAYERS });
     assert.equal(sent.length, 1);
     assert.equal(res.itemsSent, 1);
     assert.equal(res.repliesBySeat.sol[0].own_grade, 'collision');
@@ -134,10 +135,10 @@ test('a judge whose grade equals the Enforcer\'s is asked; one that differs ther
     const silent = await ask(checkpoint(agreed), { item_id: 'P9', new_grade: 'STANDS' });
     assert.equal(silent.res.logs.find(l => l.rule === 'E-WITHDRAWN-ANSWER')?.cure_status, 'MISSING');
     const link = { id: 'D5', kind: 'link', grade: 'CONCEDED', layers: LAYERS, reason: 'r' };
-    const both = await ask(checkpoint([...agreed, link]), { item_id: 'P1', new_grade: 'STANDS', layers: LAYERS });
+    const both = await ask(checkpoint([...agreed, link]), { item_id: 'P1', new_grade: 'STANDS', statement: SAID, layers: LAYERS });
     assert.match(both.sent[0], /ITEM D5 \(link\)[\s\S]+ITEM P1 \(collision -- DEFENDER D5\)[\s\S]+In `replies`, for P1: \{"item_id":"P1","new_grade"/);
     assert.equal(both.res.logs.find(l => l.rule === 'E-WITHDRAWN-ANSWER')?.cure_reason, 'UNDERDETERMINED -> STANDS');
-    const differs = await ask(checkpoint([{ ...agreed[0], grade: 'STANDS' }]), { item_id: 'P1', action: 'HOLD', layers: LAYERS });
+    const differs = await ask(checkpoint([{ ...agreed[0], grade: 'STANDS' }]), { item_id: 'P1', action: 'HOLD', statement: SAID, layers: LAYERS });
     assert.ok(!differs.sent[0].includes('### Commitment 7. '));
     assert.equal(differs.res.repliesBySeat.sol[0].own_grade, undefined);
   });
@@ -161,7 +162,7 @@ const askMarked = async (answers: object[]) => {
 };
 const KEPT = "What stands is that he is of David's seed.";
 const BREAK = { item_id: 'P1', new_grade: 'DEFENDER_LINK_BROKEN', pressed_verse: 'Acts 2:30 "of the fruit of his loins, according to the flesh"', quoted_answer: KEPT, why_not_fit: 'It names no carrier of the loins.', layers: LAYERS };
-const MARK = { item_id: 'V1', new_grade: 'MISSES', quoted_answer: KEPT, layers: LAYERS };
+const MARK = { item_id: 'V1', new_grade: 'MISSES', quoted_answer: KEPT, statement: SAID, layers: LAYERS };
 
 test('the judge may change its own mark and the collision in one reply; the mark is entered first', async () => {
   await on(async () => {

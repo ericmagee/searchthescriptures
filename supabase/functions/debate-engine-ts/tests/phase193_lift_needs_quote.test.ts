@@ -90,7 +90,7 @@ for (const [side, p, q, id] of SIDES) {
     const out = applyReconsiderationAndOversight(me.verdict_ledger, 'sol', { items } as any, res.repliesBySeat.sol, [], undefined, { rounds, checklist } as any, { oversightFindingsToJudgeOnly: true });
     return { sent, status: out.ledger.links[0].status, log: res.logs.filter(l => l.rule === 'E-RECON-SHOWN').map(l => l.cure_status) };
   };
-  const accept = (shown: any[]) => ({ replies: [{ item_id: id, action: 'ACCEPT', new_grade: 'STANDS', shown, layers: LAYERS, reason: 'new' }] });
+  const accept = (shown: any[]) => ({ replies: [{ item_id: id, action: 'ACCEPT', new_grade: 'STANDS', shown, layers: LAYERS, reason: 'Its own words show the step.' }] });
   const full = [...LINKED, own(`[${p}3] "${OWN}"`)];
 
   for (const from of ['UNFOOTED_L4', 'CONCEDED']) {

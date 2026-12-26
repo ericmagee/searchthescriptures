@@ -15,9 +15,9 @@ const layers = {
   links: { l1: 'It names the seed of David.', l2: 'The word is offspring.', l3: 'It names the loins of David.' },
   l4: 'The seed of David stands on both rows.',
 };
-const D1 = { id: 'D1', kind: 'link', grade: 'STANDS', layers, reason: 'r' };
-const P5 = { id: 'P5', kind: 'UNDERDETERMINED', layers, reason: 'r' };
-const C2 = { id: 'C2', kind: 'link', grade: 'UNDERDETERMINED', layers, reason: 'r' };
+const D1 = { id: 'D1', kind: 'link', grade: 'STANDS', layers, reason: 'The rows name the seed.' };
+const P5 = { id: 'P5', kind: 'UNDERDETERMINED', layers, reason: 'The rows name the seed.' };
+const C2 = { id: 'C2', kind: 'link', grade: 'UNDERDETERMINED', layers, reason: 'The rows name the seed.' };
 const line = 'Unrecognized collision grade "" on P5 (allowed: STANDS, DEFENDER_LINK_BROKEN, CHALLENGER_LINK_BROKEN, UNDERDETERMINED)';
 
 test('the items without a readable grade are named with the line that a judge gets', () => {

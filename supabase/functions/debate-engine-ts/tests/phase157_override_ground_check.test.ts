@@ -807,7 +807,7 @@ test('OC-20: with the layers asked for, an answer that Final Oversight corrects 
     const links = { l1: 'The verse names the matter.', l2: 'The word names the matter.', l3: 'The second row names the matter.' };
     const say = (answer: string) => {
       const o = override({ answer }) as any;
-      return JSON.stringify({ concede_answers: [{ ...o, layers: { ...o.layers, links } }], decisions: [] });
+      return JSON.stringify({ concede_answers: [{ ...o, statement: 'The words of the side show the ground.', layers: { ...o.layers, links } }], decisions: [] });
     };
     const reply = () => say(asked.at(-1)!.stage === 'WAVE_BJ_OVERSIGHT_FINAL_PHASE2_SENDBACK' ? 'AGREE' : 'OVERRIDE');
     const fo = await stageSendbackRereadGate(cp, transports(checkers(finding('NOT SHOWN'), finding('NOT SHOWN'), reply), asked));
