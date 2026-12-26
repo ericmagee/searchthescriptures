@@ -349,12 +349,14 @@ function makeSimpleLedger(
       layers: status === 'CONCEDED' ? VALID_LAYERS : undefined,
     });
   }
-  const totalChalLinks = Math.max(6, chalFailures + (opts?.chalNarrowedSpared || 0));
+  const totalChalLinks = Math.max(6, chalFailures + (opts?.chalNarrowedSpared || 0) + 1);
   for (let i = 1; i <= totalChalLinks; i++) {
+    const isKs = i === totalChalLinks;
     let status: VerdictLedger['links'][number]['status'] = 'STANDS';
-    if (i <= chalFailures) {
+    if (!isKs && i <= chalFailures) {
       status = 'CONCEDED';
     } else if (
+      !isKs &&
       opts?.chalNarrowedSpared &&
       i > chalFailures &&
       i <= chalFailures + opts.chalNarrowedSpared
@@ -365,7 +367,7 @@ function makeSimpleLedger(
       id: `C${i}`,
       side: 'CHALLENGER',
       status,
-      is_keystone: false,
+      is_keystone: isKs,
       layers: status === 'CONCEDED' ? VALID_LAYERS : undefined,
     });
   }
@@ -407,13 +409,13 @@ await test('T1: All 9 rows of Ruling 185 truth table + L1 (strictly HELD/BROKEN,
     expAlarm: boolean;
   }> = [
     { defFail: 0, chalFail: 0, expDef: 'SELF-SUPPORTED', expChal: 'SELF-SUPPORTED', expTag: 'HELD', expWord: 'DEFENDER WINS', expAlarm: true },
-    { defFail: 0, chalFail: 1, expDef: 'SELF-SUPPORTED', expChal: 'PROP-DEPENDENT', expTag: 'HELD', expWord: 'DEFENDER WINS', expAlarm: false },
+    { defFail: 0, chalFail: 1, expDef: 'SELF-SUPPORTED', expChal: 'ONE LINK FAILED', expTag: 'HELD', expWord: 'DEFENDER WINS', expAlarm: false },
     { defFail: 0, chalFail: 2, expDef: 'SELF-SUPPORTED', expChal: 'COLLAPSED', expTag: 'HELD', expWord: 'DEFENDER WINS', expAlarm: false },
-    { defFail: 1, chalFail: 0, expDef: 'PROP-DEPENDENT', expChal: 'SELF-SUPPORTED', expTag: 'HELD', expWord: 'DEFENDER WINS', expAlarm: false },
-    { defFail: 1, chalFail: 1, expDef: 'PROP-DEPENDENT', expChal: 'PROP-DEPENDENT', expTag: 'HELD', expWord: 'DEFENDER WINS', expAlarm: false },
-    { defFail: 1, chalFail: 2, expDef: 'PROP-DEPENDENT', expChal: 'COLLAPSED', expTag: 'HELD', expWord: 'DEFENDER WINS', expAlarm: false },
+    { defFail: 1, chalFail: 0, expDef: 'KEYSTONE NOT CHALLENGED', expChal: 'SELF-SUPPORTED', expTag: 'HELD', expWord: 'DEFENDER WINS', expAlarm: false },
+    { defFail: 1, chalFail: 1, expDef: 'KEYSTONE NOT CHALLENGED', expChal: 'ONE LINK FAILED', expTag: 'HELD', expWord: 'DEFENDER WINS', expAlarm: false },
+    { defFail: 1, chalFail: 2, expDef: 'KEYSTONE NOT CHALLENGED', expChal: 'COLLAPSED', expTag: 'HELD', expWord: 'DEFENDER WINS', expAlarm: false },
     { defFail: 2, chalFail: 0, expDef: 'COLLAPSED', expChal: 'SELF-SUPPORTED', expTag: 'BROKEN', expWord: 'CHALLENGER WINS', expAlarm: false },
-    { defFail: 2, chalFail: 1, expDef: 'COLLAPSED', expChal: 'PROP-DEPENDENT', expTag: 'BROKEN', expWord: 'CHALLENGER WINS', expAlarm: false },
+    { defFail: 2, chalFail: 1, expDef: 'COLLAPSED', expChal: 'KEYSTONE NOT CHALLENGED', expTag: 'BROKEN', expWord: 'CHALLENGER WINS', expAlarm: false },
     { defFail: 2, chalFail: 2, expDef: 'COLLAPSED', expChal: 'COLLAPSED', expTag: 'BROKEN', expWord: 'UNDERDETERMINED', expAlarm: false },
   ];
 
@@ -436,10 +438,10 @@ await test('T1: All 9 rows of Ruling 185 truth table + L1 (strictly HELD/BROKEN,
     }
   }
 
-  // Keystone BROKEN forces Defender COLLAPSED + BROKEN even with total=1
+  // Keystone BROKEN alone (1 failed link = keystone) -> KEYSTONE BROKEN + BROKEN + CHALLENGER WINS (WALL-19995 A Case 4)
   const ksBroken = deriveSeatOutcome(makeSimpleLedger(0, 1, { defKeystoneBroken: true }));
   assert.equal(ksBroken.keystone, 'BROKEN');
-  assert.equal(ksBroken.defense_standing, 'COLLAPSED');
+  assert.equal(ksBroken.defense_standing, 'KEYSTONE BROKEN');
   assert.equal(ksBroken.verdict_tag, 'BROKEN');
   assert.equal(ksBroken.result_word, 'CHALLENGER WINS');
 
@@ -447,7 +449,7 @@ await test('T1: All 9 rows of Ruling 185 truth table + L1 (strictly HELD/BROKEN,
   assert.equal(deriveSeatOutcome(makeSimpleLedger(0, 0, { defNarrowedSpared: 2 })).def_breakdown.narrow_cap, 0);
   const n3 = deriveSeatOutcome(makeSimpleLedger(0, 0, { defNarrowedSpared: 3 }));
   assert.equal(n3.def_breakdown.narrow_cap, 1);
-  assert.equal(n3.defense_standing, 'PROP-DEPENDENT');
+  assert.equal(n3.defense_standing, 'KEYSTONE NOT CHALLENGED');
   assert.equal(n3.verdict_tag, 'HELD');
   const n4 = deriveSeatOutcome(makeSimpleLedger(0, 0, { chalNarrowedSpared: 4 }));
   assert.equal(n4.chal_breakdown.narrow_cap, 2);
@@ -759,17 +761,17 @@ await test('T6 (WRONG-IF): SQL judgment_result_word & derive_debate_outcome rege
     ],
   };
   const propDef = deriveSeatOutcome(propDefLedger);
-  assert.equal(propDef.defense_standing, 'PROP-DEPENDENT');
+  assert.equal(propDef.defense_standing, 'KEYSTONE NOT CHALLENGED');
   assert.equal(propDef.verdict_tag, 'HELD');
   assert.equal(propDef.result_word, 'DEFENDER WINS');
-  assert.equal(propDef.broken_lines_flag, 'none', 'PROP-DEPENDENT Defender emits BROKEN LINES none for live SQL parity');
+  assert.equal(propDef.broken_lines_flag, 'none', '1-failed-link Defender emits BROKEN LINES none for live SQL parity');
 
   const md = renderLedgerMarkdown('sol', propDefLedger, propDef);
   const parsedDetail = parseLedgerDetailLine(md);
   assert.ok(parsedDetail);
   assert.equal(parsedDetail!.def_breaks, 1);
-  assert.equal(parsedDetail!.def_standing, 'PROP-DEPENDENT');
-  assert.equal(parsedDetail!.keystone, 'STANDS');
+  assert.equal(parsedDetail!.def_standing, 'KEYSTONE NOT CHALLENGED');
+  assert.equal(parsedDetail!.keystone, 'NOT CHALLENGED');
 
   // Verify live SQL judgment_result_word regex matches terminal [AUDIT v61] line cleanly
   const sqlWordMatch = md.match(/\[AUDIT v61: ENGINE RESULT -- SEAT: sol; WORD: (DEFENDER WINS|CHALLENGER WINS|UNDERDETERMINED); RULE: Ruling 185; BROKEN LINES ([^;]+); END\]/);
@@ -1139,7 +1141,10 @@ await test('T8: Full linear 4-phase orchestrator (Phase 1 Step-2 retry->Reserve 
   assert.equal(cp.score_result?.panel_split, '3-0');
 
   const md = formatDebateMarkdown(cp);
-  assert.ok(md.includes('b=0, u=0, c=0, nc=0, KS=STANDS'), 'Result table displays all 4 failure counts + KS');
+  assert.ok(
+    md.includes('b=0, u=0, c=0, nc=0, KS=NOT CHALLENGED') || md.includes('b=0, u=0, c=0, nc=0, KS=HELD'),
+    'Result table displays all 4 failure counts + KS',
+  );
   // DEF-WBJ-6(b): Disqualified seat row in ## Result when a removed seat exists
   const cpWithDisq: DebateCheckpoint = {
     ...cp,
@@ -1179,7 +1184,7 @@ await test('T8: Full linear 4-phase orchestrator (Phase 1 Step-2 retry->Reserve 
 
   const parsedOd = odLedgerDetail(solAfter.raw_text);
   assert.ok(parsedOd);
-  assert.equal(parsedOd!.keystone, 'STANDS');
+  assert.equal(parsedOd!.keystone, 'NOT CHALLENGED');
   assert.equal(parsedOd!.chal_conceded, 2);
   assert.equal(odJudgeWord({ verdict_raw: solAfter.raw_text }), 'DEFENDER WINS');
   assert.equal(odLedgerDetail(null), null);
@@ -1414,7 +1419,7 @@ await test('T10 (WALL-16001 F1/F2/N2/N3/N4): UNFOOTED_L4/narrowed keystone stand
   assert.equal(f1a.def_breakdown.unfooted, 1);
   assert.equal(f1a.def_breakdown.total, 1);
   assert.equal(f1a.keystone, 'STANDS', 'WALL-15804: UNFOOTED_L4 keystone does NOT break keystone');
-  assert.equal(f1a.defense_standing, 'PROP-DEPENDENT');
+  assert.equal(f1a.defense_standing, 'KEYSTONE NOT CHALLENGED');
   assert.equal(f1a.verdict_tag, 'HELD');
   assert.equal(f1a.result_word, 'DEFENDER WINS');
 
@@ -1430,7 +1435,7 @@ await test('T10 (WALL-16001 F1/F2/N2/N3/N4): UNFOOTED_L4/narrowed keystone stand
   };
   const f1b = deriveSeatOutcome(concededKsLedger);
   assert.equal(f1b.keystone, 'BROKEN');
-  assert.equal(f1b.defense_standing, 'COLLAPSED');
+  assert.equal(f1b.defense_standing, 'KEYSTONE BROKEN');
   assert.equal(f1b.verdict_tag, 'BROKEN');
   assert.equal(f1b.result_word, 'CHALLENGER WINS');
 
@@ -1449,7 +1454,7 @@ await test('T10 (WALL-16001 F1/F2/N2/N3/N4): UNFOOTED_L4/narrowed keystone stand
   const f1c = deriveSeatOutcome(q2ThreeNarrow);
   assert.equal(f1c.def_breakdown.narrow_cap, 1);
   assert.equal(f1c.keystone, 'STANDS');
-  assert.equal(f1c.defense_standing, 'PROP-DEPENDENT');
+  assert.equal(f1c.defense_standing, 'KEYSTONE NOT CHALLENGED');
   assert.equal(f1c.result_word, 'DEFENDER WINS');
 
   const q2FourNarrow: VerdictLedger = {

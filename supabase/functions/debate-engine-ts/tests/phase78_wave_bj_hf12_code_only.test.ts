@@ -349,7 +349,7 @@ await test('V1: validateJudgeLedger keeps NARROWED_BROKEN_CONTRADICTION without 
   };
   const capOut = deriveSeatOutcome(capCheck);
   assert.equal(capOut.def_breakdown.narrow_cap, 1);
-  assert.equal(capOut.defense_standing, 'PROP-DEPENDENT');
+  assert.equal(capOut.defense_standing, 'KEYSTONE NOT CHALLENGED');
 });
 
 await test('R6/V4: OPPONENT\'S GRANTS & CONTRADICTIONS do NOT exit on quoted/opponent-tagged LINK lines and resume cleanly on --- or own top-level heading', () => {

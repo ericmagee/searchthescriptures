@@ -4802,6 +4802,11 @@ export async function runUnfinishedSheetAskForOutcomes(
               removed: true,
               not_counted_unfinished_sheet: true,
               not_counted_unfinished_sheet_line: notCountedLine,
+              verdict_tag: 'UNPARSED',
+              framework_verdict: 'UNPARSED',
+              defense_standing: 'UNPARSED',
+              challenge_standing: 'UNPARSED',
+              engine_result_word: null,
               removed_reason: notCountedLine,
               second_judging_tail_pending: false,
             }
@@ -8689,8 +8694,28 @@ async function ensureLazyPostureAccepted(
 }
 
 const VALID_VERDICT_TAGS = new Set(['HELD', 'PARTIAL', 'BROKEN']);
-const VALID_STANDINGS = new Set(['SELF-SUPPORTED', 'UNPROVEN', 'PROP-DEPENDENT', 'COLLAPSED']);
-const VALID_CHALLENGE_STANDINGS = new Set(['SELF-SUPPORTED', 'PROP-DEPENDENT', 'COLLAPSED', 'UNPROVEN']);
+const VALID_STANDINGS = new Set([
+  'SELF-SUPPORTED',
+  'UNBROKEN',
+  'KEYSTONE HELD',
+  'KEYSTONE NOT CHALLENGED',
+  'KEYSTONE BROKEN',
+  'ONE LINK FAILED',
+  'UNPROVEN',
+  'PROP-DEPENDENT',
+  'COLLAPSED',
+]);
+const VALID_CHALLENGE_STANDINGS = new Set([
+  'SELF-SUPPORTED',
+  'UNBROKEN',
+  'KEYSTONE HELD',
+  'KEYSTONE NOT CHALLENGED',
+  'KEYSTONE BROKEN',
+  'ONE LINK FAILED',
+  'PROP-DEPENDENT',
+  'COLLAPSED',
+  'UNPROVEN',
+]);
 
 function repairJudgeJsonReasoning(raw: string): string {
   const s = String(raw || '')
@@ -9297,14 +9322,19 @@ export function extractGradeLockSignature(replyLine: string): {
     [/\bCHALLENGER\s+LINK\s+BROKEN\b/i, 'CHALLENGER LINK BROKEN'],
     [/\bDEFENDER\s+WINS\b/i, 'DEFENDER WINS'],
     [/\bCHALLENGER\s+WINS\b/i, 'CHALLENGER WINS'],
+    [/\bKEYSTONE\s+NOT\s+CHALLENGED\b/i, 'KEYSTONE NOT CHALLENGED'],
+    [/\bKEYSTONE\s+BROKEN\b/i, 'KEYSTONE BROKEN'],
+    [/\bKEYSTONE\s+HELD\b/i, 'KEYSTONE HELD'],
+    [/\bONE\s+LINK\s+FAILED\b/i, 'ONE LINK FAILED'],
+    [/\bUNBROKEN\b/i, 'UNBROKEN'],
     [/\bUNDERDETERMINED\b/i, 'UNDERDETERMINED'],
     [/\bWITHDRAWN\b/i, 'WITHDRAWN'],
     [/\bSTANDS\b/i, 'STANDS'],
     [/\bMEETS\b/i, 'MEETS'],
     [/\bMISSES\b/i, 'MISSES'],
     [/\bFAILS\b/i, 'FAILS'],
-    [/\bBROKEN\b/i, 'BROKEN'],
-    [/\bHELD\b/i, 'HELD'],
+    [/(?<!\b(?:not|KEYSTONE)\s+)\bBROKEN\b/i, 'BROKEN'],
+    [/(?<!\bKEYSTONE\s+)\bHELD\b/i, 'HELD'],
     [/\bPARTIAL\b/i, 'PARTIAL'],
   ];
   for (const [rx, label] of gradePatterns) {
@@ -21235,11 +21265,11 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
   const majStand = merged.seated.length >= 2 ? Math.floor(merged.seated.length / 2) + 1 : 2;
   const defSelfCnt = merged.seated.filter(j => {
     const ds = String(j.defense_standing || '').trim().toUpperCase();
-    return ds === 'SELF-SUPPORTED' || ds === 'UNPROVEN';
+    return ds === 'SELF-SUPPORTED' || ds === 'UNBROKEN' || ds === 'UNPROVEN';
   }).length;
   const chalSelfCnt = merged.seated.filter(j => {
     const cs = String(j.challenge_standing || '').trim().toUpperCase();
-    return cs === 'SELF-SUPPORTED' || cs === 'UNPROVEN';
+    return cs === 'SELF-SUPPORTED' || cs === 'UNBROKEN' || cs === 'UNPROVEN';
   }).length;
   const panelAggDual =
     merged.seated.length >= 2 && defSelfCnt >= majStand && chalSelfCnt >= majStand;
@@ -21311,9 +21341,11 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
           j =>
             (j.conceded_links === 0 &&
               j.defense_standing !== 'SELF-SUPPORTED' &&
+              j.defense_standing !== 'UNBROKEN' &&
               j.defense_standing !== 'UNPROVEN') ||
             (j.challenger_conceded_links === 0 &&
               j.challenge_standing !== 'SELF-SUPPORTED' &&
+              j.challenge_standing !== 'UNBROKEN' &&
               j.challenge_standing !== 'UNPROVEN'),
         )
           ? [`ASK 517 standing rule check: ${standingRuleNote}`]

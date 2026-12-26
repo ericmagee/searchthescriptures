@@ -7,7 +7,7 @@ export const RND = '\\[{0,2}\\s*((?:CR|DR)[1-4]|(?:Defender|Challenger)\\s*R(?:o
 export const TAG = '\\(\\s*[Cc]ommitment\\s+(\\d+)\\s*\\)';
 export const COL_GRADE = 'DEFENDER LINK BROKEN|CHALLENGER LINK BROKEN|UNDERDETERMINED|STANDS|WITHDRAWN';
 export const RES_TAG = 'BROKEN-1|BROKEN-2|PARTIAL-1|PARTIAL-2|PARTIAL-3|HELD-1';
-export const STAND = 'SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED|UNPROVEN|FORFEIT(?:ED)?';
+export const STAND = 'SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN|FORFEIT(?:ED)?';
 
 export const ORDER = [
   'REPLY', 'FORCED', 'CORRECTED RESULT', 'CORRECTED COUNT', 'CORRECTED STANDING',
@@ -202,10 +202,12 @@ P['ANSWER CHECK'] = s => {
 };
 
 P.KEYSTONE = s => {
-  const m = s.match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN|CONCEDED)\b/);
+  const m = s.match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)?\s*(STANDS|HELD|NOT\s+CHALLENGED|challenged,\s*not\s+broken|BROKEN|WITHDRAWN|CONCEDED)\b/i);
   if (!m) return /^KEYSTONE\s*:/i.test(s) ? { why: 'KEYSTONE: no D<i> and STANDS, BROKEN, WITHDRAWN or CONCEDED', code: 'KEYSTONE_NO_D_I_AND_STANDS_BROKEN_OR_WITHDRAWN' } : null;
   const r = s.slice(m[0].length);
-  return { link: m[1], grade: m[2], tag: m[3] ? +m[3] : null, reason: r.replace(new RegExp('^\\s*' + SEP + '\\s*'), '').trim(), derived: /derived by the engine/i.test(r) };
+  const rawG = m[2].toUpperCase().replace(/\s+/g, ' ');
+  const normG = rawG === 'HELD' || rawG === 'NOT CHALLENGED' || rawG === 'CHALLENGED, NOT BROKEN' ? 'STANDS' : rawG;
+  return { link: m[1], grade: normG, tag: m[3] ? +m[3] : null, reason: r.replace(new RegExp('^\\s*' + SEP + '\\s*'), '').trim(), derived: /derived by the engine/i.test(r) };
 };
 
 P.RESULT = s => {

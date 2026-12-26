@@ -115,9 +115,12 @@ function extractKeystoneStateFromRaw(rawText: string | null | undefined): string
   for (const rawLine of txt.split(/\r?\n/)) {
     const line = rawLine.replace(/^[\s\-\u2022>#]+/, '').trim();
     const m = line.match(
-      /^KEYSTONE\s*:\s*D\d+(?:\s+vs\.?\s+C\d+)?(?:\s*\([^)]*\))?\s*(?:(?:--|\u2014|\u2013|-|:)\s*|\s+)(STANDS|BROKEN|WITHDRAWN|UNDERDETERMINED)\b/i,
+      /^KEYSTONE\s*:\s*D\d+(?:\s+vs\.?\s+C\d+)?(?:\s*\([^)]*\))?\s*(?:(?:--|\u2014|\u2013|-|:)\s*|\s+)(STANDS|HELD|NOT\s+CHALLENGED|challenged,\s*not\s+broken|BROKEN|WITHDRAWN|UNDERDETERMINED)\b/i,
     );
-    if (m) return m[1].toUpperCase();
+    if (m) {
+      const tok = m[1].toUpperCase().replace(/\s+/g, ' ');
+      return tok === 'HELD' || tok === 'NOT CHALLENGED' || tok === 'CHALLENGED, NOT BROKEN' ? 'STANDS' : tok;
+    }
   }
   return null;
 }
@@ -184,8 +187,14 @@ function seatStep1ResultWord(j: PanelSeatScoreInput): 'DEFENDER WINS' | 'CHALLEN
   // Wave BJ (`v0.73.0`, `Rulings 184 & 185`, `L1`): authoritative [LEDGER DETAIL] 3-line matrix.
   const ledgerDetail = parseLedgerDetailLine(j.raw_text);
   if (ledgerDetail) {
-    const defStands = ledgerDetail.def_standing !== 'COLLAPSED' && ledgerDetail.keystone !== 'BROKEN';
-    const chalStands = ledgerDetail.chal_standing !== 'COLLAPSED';
+    const defStands =
+      ledgerDetail.def_standing !== 'COLLAPSED' &&
+      ledgerDetail.def_standing !== 'KEYSTONE BROKEN' &&
+      ledgerDetail.keystone !== 'BROKEN';
+    const chalStands =
+      ledgerDetail.chal_standing !== 'COLLAPSED' &&
+      ledgerDetail.chal_standing !== 'KEYSTONE BROKEN' &&
+      ledgerDetail.chal_keystone !== 'BROKEN';
     const bjWord: 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED' = defStands
       ? 'DEFENDER WINS'
       : chalStands
@@ -299,14 +308,14 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
     chalConceded += cc;
 
     // KB-0030 / operational_doc section 27 consistency checks (live engine standing enums)
-    if (v === 'HELD' && ds === 'COLLAPSED') {
-      flags.push({ seat: j.seat, issue: 'KB-0030: HELD verdict with COLLAPSED defense_standing' });
+    if (v === 'HELD' && (ds === 'COLLAPSED' || ds === 'KEYSTONE BROKEN')) {
+      flags.push({ seat: j.seat, issue: `KB-0030: HELD verdict with ${ds} defense_standing` });
     }
     if (v === 'HELD' && dc >= 2) {
       flags.push({ seat: j.seat, issue: `KB-0030: HELD verdict with ${dc} defender conceded_links` });
     }
-    if (v === 'BROKEN' && (ds === 'SELF-SUPPORTED' || ds === 'UNPROVEN') && cs === 'COLLAPSED' && dc === 0) {
-      flags.push({ seat: j.seat, issue: `KB-0030: BROKEN verdict while defense ${ds} (0 conceded) and challenge COLLAPSED` });
+    if (v === 'BROKEN' && (ds === 'SELF-SUPPORTED' || ds === 'UNBROKEN' || ds === 'UNPROVEN') && (cs === 'COLLAPSED' || cs === 'KEYSTONE BROKEN') && dc === 0) {
+      flags.push({ seat: j.seat, issue: `KB-0030: BROKEN verdict while defense ${ds} (0 conceded) and challenge ${cs}` });
     }
     // Wave BH (`BUG-TS56-2` / `Ruling 176` / `Ruling 179`): post-recompute 0 vs 0 alarm.
     if (hasDualSelfSupportedStanding(j.raw_text || '', ds, cs)) {
@@ -326,11 +335,11 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
   const majForStand = seated.length >= 2 ? Math.floor(seated.length / 2) + 1 : 2;
   const defSelfCount = seated.filter(j => {
     const ds = String(j.defense_standing || '').trim().toUpperCase();
-    return ds === 'SELF-SUPPORTED' || ds === 'UNPROVEN';
+    return ds === 'SELF-SUPPORTED' || ds === 'UNBROKEN' || ds === 'UNPROVEN';
   }).length;
   const chalSelfCount = seated.filter(j => {
     const cs = String(j.challenge_standing || '').trim().toUpperCase();
-    return cs === 'SELF-SUPPORTED' || cs === 'UNPROVEN';
+    return cs === 'SELF-SUPPORTED' || cs === 'UNBROKEN' || cs === 'UNPROVEN';
   }).length;
   const panelAggDualSelf =
     seated.length >= 2 && defSelfCount >= majForStand && chalSelfCount >= majForStand;
@@ -428,7 +437,7 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
             .toUpperCase();
           const conc = Number(isChal ? j.challenger_conceded_links : j.conceded_links || 0);
           const bl = extractLastAuditV61BrokenLines(j.raw_text, j.seat);
-          return st === 'COLLAPSED' || conc >= 2 || (Boolean(bl) && bl.includes(brokenNeedle));
+          return st === 'COLLAPSED' || st === 'KEYSTONE BROKEN' || conc >= 2 || (Boolean(bl) && bl.includes(brokenNeedle));
         }).length;
         if (collapsedOrBrokenCount >= 2) {
           outcome = 'UNDERDETERMINED';

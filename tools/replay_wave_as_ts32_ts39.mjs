@@ -77,7 +77,7 @@ function attributeSeatChange(row, storedWord, waveAsStoredWord, preSweepWord, ks
   if (swept) {
     return `Wave AS (retires C15 sweep + Ruling 118: ${storedWord} -> ${preSweepWord})`;
   }
-  if (kscCount > 0 && /BROKEN|WITHDRAWN/i.test(String(row.verdict_raw || '').match(/^KEYSTONE:[^\n]*/im)?.[0] || '')) {
+  if (kscCount > 0 && /\b(?:BROKEN|WITHDRAWN)\b/i.test(String(row.verdict_raw || '').match(/^KEYSTONE:[^\n]*/im)?.[0] || '')) {
     return `Wave AS (K-SC flags count-only keystone; cure to STANDS -> ${row.defense_standing === 'COLLAPSED' ? 'UNDERDETERMINED' : 'DEFENDER WINS'})`;
   }
   if (storedWord !== waveAsStoredWord) {

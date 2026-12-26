@@ -61,7 +61,7 @@ test('SW-1 (WALL-17665 / 17676 A): 4 symmetric standing words on BOTH sides (SEL
     ],
   };
   const dDefOpen = deriveSeatOutcome(defOpenOnly);
-  assert.equal(dDefOpen.defense_standing, 'UNPROVEN');
+  assert.equal(dDefOpen.defense_standing, 'UNBROKEN');
   assert.equal(dDefOpen.challenge_standing, 'SELF-SUPPORTED');
   assert.equal(dDefOpen.dual_self_supported_alarm, true);
   assert.equal(dDefOpen.result_word, 'DEFENDER WINS');
@@ -78,8 +78,8 @@ test('SW-1 (WALL-17665 / 17676 A): 4 symmetric standing words on BOTH sides (SEL
     ],
   };
   const dBothOpen = deriveSeatOutcome(bothOpen);
-  assert.equal(dBothOpen.defense_standing, 'UNPROVEN');
-  assert.equal(dBothOpen.challenge_standing, 'UNPROVEN');
+  assert.equal(dBothOpen.defense_standing, 'UNBROKEN');
+  assert.equal(dBothOpen.challenge_standing, 'UNBROKEN');
   assert.equal(dBothOpen.dual_self_supported_alarm, true);
   assert.equal(dBothOpen.result_word, 'DEFENDER WINS');
 
@@ -102,11 +102,11 @@ test('SW-1 (WALL-17665 / 17676 A): 4 symmetric standing words on BOTH sides (SEL
     ],
   };
   const dProp = deriveSeatOutcome(oneFailPlusOpen);
-  assert.equal(dProp.defense_standing, 'PROP-DEPENDENT');
-  assert.equal(dProp.challenge_standing, 'PROP-DEPENDENT');
+  assert.equal(dProp.defense_standing, 'KEYSTONE NOT CHALLENGED');
+  assert.equal(dProp.challenge_standing, 'ONE LINK FAILED');
   assert.equal(dProp.dual_self_supported_alarm, false);
 
-  // 5. 2 failed OR broken keystone -> COLLAPSED on either side (symmetric)
+  // 5. Only the keystone failed -> KEYSTONE BROKEN (WALL-19995 A Case 4; replaces COLLAPSED; broken keystone loses)
   const defCollapsedChalUnproven: VerdictLedger = {
     links: [
       { id: 'D1', side: 'DEFENDER', status: 'STANDS' },
@@ -120,8 +120,8 @@ test('SW-1 (WALL-17665 / 17676 A): 4 symmetric standing words on BOTH sides (SEL
     ],
   };
   const dChalWin = deriveSeatOutcome(defCollapsedChalUnproven);
-  assert.equal(dChalWin.defense_standing, 'COLLAPSED');
-  assert.equal(dChalWin.challenge_standing, 'UNPROVEN');
+  assert.equal(dChalWin.defense_standing, 'KEYSTONE BROKEN');
+  assert.equal(dChalWin.challenge_standing, 'UNBROKEN');
   assert.equal(dChalWin.result_word, 'CHALLENGER WINS');
   assert.equal(dChalWin.verdict_tag, 'BROKEN');
   assert.equal(dChalWin.dual_self_supported_alarm, false);
@@ -163,8 +163,8 @@ test('SW-2 (W4 B.1 / W1 17673 #5 / W3 17669 #2 / W4 B.2): OPEN covers UNDERDETER
   };
 
   const derived = deriveSeatOutcome(ledger);
-  assert.equal(derived.defense_standing, 'PROP-DEPENDENT');
-  assert.equal(derived.challenge_standing, 'UNPROVEN');
+  assert.equal(derived.defense_standing, 'KEYSTONE NOT CHALLENGED');
+  assert.equal(derived.challenge_standing, 'UNBROKEN');
 
   assert.deepEqual(derived.def_links_summary?.failed_links, ['D2']);
   assert.deepEqual(derived.def_links_summary?.open_links, ['D3', 'D4']);
@@ -177,10 +177,10 @@ test('SW-2 (W4 B.1 / W1 17673 #5 / W3 17669 #2 / W4 B.2): OPEN covers UNDERDETER
   assert.equal(derived.chal_links_summary?.misses, 1);
 
   const defLine = formatSideStandingLine('DEFENSE STANDING', derived.defense_standing, derived.def_breakdown, derived.def_links_summary);
-  assert.ok(defLine.includes('DEFENSE STANDING: PROP-DEPENDENT -- 1 FAILED: D2; 2 LINKS OPEN: D3, D4; NOT PRESSED: D1, D6 (KEYSTONE); MISSES: 2'));
+  assert.ok(defLine.includes('DEFENSE STANDING: KEYSTONE NOT CHALLENGED, 3/6 LINKS SUSTAINED, 2 NOT CHALLENGED: one link failed, the side won, and no listed press reached its keystone. -- 1 FAILED: D2; 2 LINKS OPEN: D3, D4; NOT PRESSED: D1, D6 (KEYSTONE); MISSES: 2'));
 
   const chalLine = formatSideStandingLine('CHALLENGE STANDING', derived.challenge_standing, derived.chal_breakdown, derived.chal_links_summary);
-  assert.ok(chalLine.includes('CHALLENGE STANDING: UNPROVEN -- 0 FAILED; 1 LINK OPEN: C1; NOT PRESSED: C2, CK (KEYSTONE); MISSES: 1'));
+  assert.ok(chalLine.includes('CHALLENGE STANDING: UNBROKEN, 1/3 LINKS SUSTAINED, 2 NOT CHALLENGED: no link broken, but a judge left at least one challenge undecided. -- 0 FAILED; 1 LINK OPEN: C1; NOT PRESSED: C2, CK (KEYSTONE); MISSES: 1'));
 
   // MISSES alone with 0 failed and 0 open NEVER changes SELF-SUPPORTED to UNPROVEN!
   const missesOnlyClean: VerdictLedger = {
@@ -221,14 +221,14 @@ test('SW-3: Downstream parsers, schema, score_panel, transcript, and Dashboard o
   };
   const derived = deriveSeatOutcome(ledger);
   const md = renderLedgerMarkdown('sol', ledger, derived);
-  assert.ok(md.includes('DEFENSE STANDING: UNPROVEN -- 0 FAILED; 1 LINK OPEN: D1; NOT PRESSED: D2 (KEYSTONE); MISSES: 0'));
-  assert.ok(md.includes('CHALLENGE STANDING: UNPROVEN -- 0 FAILED; 1 LINK OPEN: C1; NOT PRESSED: CK (KEYSTONE); MISSES: 0'));
-  assert.ok(md.includes('ALARM: RULING 176 -- 0 vs 0 (DEFENSE UNPROVEN / CHALLENGE UNPROVEN)'));
+  assert.ok(md.includes('DEFENSE STANDING: UNBROKEN, 1/2 LINKS SUSTAINED, 1 NOT CHALLENGED: no link broken, but a judge left at least one challenge undecided. -- 0 FAILED; 1 LINK OPEN: D1; NOT PRESSED: D2 (KEYSTONE); MISSES: 0'));
+  assert.ok(md.includes('CHALLENGE STANDING: UNBROKEN, 1/2 LINKS SUSTAINED, 1 NOT CHALLENGED: no link broken, but a judge left at least one challenge undecided. -- 0 FAILED; 1 LINK OPEN: C1; NOT PRESSED: CK (KEYSTONE); MISSES: 0'));
+  assert.ok(md.includes('ALARM: RULING 176 -- 0 vs 0 (DEFENSE UNBROKEN / CHALLENGE UNBROKEN)'));
 
   const detail = parseLedgerDetailLine(md);
   assert.ok(detail);
-  assert.equal(detail!.def_standing, 'UNPROVEN');
-  assert.equal(detail!.chal_standing, 'UNPROVEN');
+  assert.equal(detail!.def_standing, 'UNBROKEN');
+  assert.equal(detail!.chal_standing, 'UNBROKEN');
   assert.equal(hasDualSelfSupportedStanding(md, 'UNPROVEN', 'UNPROVEN'), true);
   assert.equal(deriveStandingForErt386(md, 'DEFENDER', 'UNPROVEN', 0), 'UNPROVEN');
   assert.equal(deriveStandingForErt386(md, 'CHALLENGER', 'UNPROVEN', 0), 'UNPROVEN');
@@ -300,8 +300,8 @@ test('SW-3: Downstream parsers, schema, score_panel, transcript, and Dashboard o
     grounding_summary: { citations_found: 0, l2_words_checked: 0 },
   } as unknown as DebateCheckpoint;
   const transcript = formatDebateMarkdown(cpMock);
-  assert.ok(transcript.includes('DEF UNPROVEN (0: b=0, u=0, c=0, nc=0, KS=STANDS)'));
-  assert.ok(transcript.includes('CHAL UNPROVEN (0: b=0, u=0, c=0, nc=0)'));
+  assert.ok(transcript.includes('DEF UNBROKEN, 1/2 LINKS SUSTAINED, 1 NOT CHALLENGED (0: b=0, u=0, c=0, nc=0, KS=NOT CHALLENGED)'));
+  assert.ok(transcript.includes('CHAL UNBROKEN, 1/2 LINKS SUSTAINED, 1 NOT CHALLENGED (0: b=0, u=0, c=0, nc=0, KS=NOT CHALLENGED)'));
   assert.ok(transcript.includes('> **[ALARM -- RULING 176] 0 vs 0 (0 FAILED vs 0 FAILED):**'));
 
   // Dashboard odv1.js VM verification
@@ -323,9 +323,9 @@ test('SW-3: Downstream parsers, schema, score_panel, transcript, and Dashboard o
   const isDualSelfSupported = sandbox.isDualSelfSupported as (r: Record<string, unknown>) => boolean;
 
   const parsedOdv1 = odLedgerDetail(md);
-  assert.ok(parsedOdv1, 'odv1.js must parse DEF UNPROVEN / CHAL UNPROVEN');
-  assert.equal(parsedOdv1!.def_standing, 'UNPROVEN');
-  assert.equal(parsedOdv1!.chal_standing, 'UNPROVEN');
+  assert.ok(parsedOdv1, 'odv1.js must parse DEF UNBROKEN / CHAL UNBROKEN');
+  assert.equal(parsedOdv1!.def_standing, 'UNBROKEN');
+  assert.equal(parsedOdv1!.chal_standing, 'UNBROKEN');
   assert.equal(odJudgeWord({ verdict_raw: md, defense_standing: 'UNPROVEN', challenge_standing: 'UNPROVEN' }), 'DEFENDER WINS');
   assert.equal(isSeatDualSelfSupported({ defense_standing: 'UNPROVEN', challenge_standing: 'UNPROVEN' }), true);
   assert.equal(isDualSelfSupported({ defense_standing: 'UNPROVEN', challenge_standing: 'UNPROVEN', judges: [] }), true);
@@ -391,7 +391,7 @@ test('SW-6 (WALL-17728 R1, R2, R3): 0 vs 0 alarm wording, 3+ narrowed links fail
     collisions: [],
   };
   const narrowedDerived = deriveSeatOutcome(narrowedBothLedger);
-  assert.equal(narrowedDerived.defense_standing, 'PROP-DEPENDENT');
+  assert.equal(narrowedDerived.defense_standing, 'KEYSTONE NOT CHALLENGED');
   assert.equal(narrowedDerived.challenge_standing, 'COLLAPSED');
   const defLineR2 = formatSideStandingLine(
     'DEFENSE STANDING',
@@ -420,8 +420,8 @@ test('SW-6 (WALL-17728 R1, R2, R3): 0 vs 0 alarm wording, 3+ narrowed links fail
     collisions: [],
   };
   const unrDerived = deriveSeatOutcome(unreadableBothLedger);
-  assert.equal(unrDerived.defense_standing, 'UNPROVEN');
-  assert.equal(unrDerived.challenge_standing, 'UNPROVEN');
+  assert.equal(unrDerived.defense_standing, 'UNBROKEN');
+  assert.equal(unrDerived.challenge_standing, 'UNBROKEN');
   assert.deepEqual(unrDerived.def_links_summary?.open_links, ['D1']);
   assert.deepEqual(unrDerived.chal_links_summary?.open_links, ['C1']);
   assert.deepEqual(unrDerived.def_links_summary?.not_pressed_links, ['D2']);
@@ -570,8 +570,8 @@ test('SW-8 (WALL-17745 N1, N2, N3): empty standing -> NOT STORED, symmetric E-DS
     collisions: [],
   };
   const derived = deriveSeatOutcome(statuslessBothLedger);
-  assert.equal(derived.defense_standing, 'UNPROVEN');
-  assert.equal(derived.challenge_standing, 'UNPROVEN');
+  assert.equal(derived.defense_standing, 'UNBROKEN');
+  assert.equal(derived.challenge_standing, 'UNBROKEN');
   assert.deepEqual(derived.def_links_summary?.open_links, ['D1', 'D2']);
   assert.deepEqual(derived.chal_links_summary?.open_links, ['C1', 'C2']);
   assert.deepEqual(derived.def_links_summary?.not_pressed_links, ['D3']);

@@ -49,7 +49,160 @@ export type CollisionGrade =
   | 'CHALLENGER_LINK_BROKEN'
   | 'UNDERDETERMINED'
   | 'UNREADABLE';
-export type StandingLabel = 'SELF-SUPPORTED' | 'PROP-DEPENDENT' | 'COLLAPSED' | 'UNPROVEN';
+export const STANDING_SELF_SUPPORTED = 'SELF-SUPPORTED' as const;
+export const STANDING_UNBROKEN = 'UNBROKEN' as const;
+export const STANDING_KEYSTONE_HELD = 'KEYSTONE HELD' as const;
+export const STANDING_KEYSTONE_NOT_CHALLENGED = 'KEYSTONE NOT CHALLENGED' as const;
+export const STANDING_KEYSTONE_BROKEN = 'KEYSTONE BROKEN' as const;
+export const STANDING_ONE_LINK_FAILED = 'ONE LINK FAILED' as const;
+export const STANDING_COLLAPSED = 'COLLAPSED' as const;
+/** Legacy read-only standing labels retained so historical stored debates stay readable. */
+export const STANDING_LEGACY_UNPROVEN = 'UNPROVEN' as const;
+export const STANDING_LEGACY_PROP_DEPENDENT = 'PROP-DEPENDENT' as const;
+
+export const KEYSTONE_STATUS_HELD = 'HELD' as const;
+export const KEYSTONE_STATUS_NOT_CHALLENGED = 'NOT CHALLENGED' as const;
+export const KEYSTONE_STATUS_CHALLENGED_NOT_BROKEN = 'challenged, not broken' as const;
+export const KEYSTONE_STATUS_BROKEN = 'BROKEN' as const;
+export type KeystoneDisplayStatus =
+  | typeof KEYSTONE_STATUS_HELD
+  | typeof KEYSTONE_STATUS_NOT_CHALLENGED
+  | typeof KEYSTONE_STATUS_CHALLENGED_NOT_BROKEN
+  | typeof KEYSTONE_STATUS_BROKEN;
+
+export type ActiveStandingLabel =
+  | typeof STANDING_SELF_SUPPORTED
+  | typeof STANDING_UNBROKEN
+  | typeof STANDING_KEYSTONE_HELD
+  | typeof STANDING_KEYSTONE_NOT_CHALLENGED
+  | typeof STANDING_KEYSTONE_BROKEN
+  | typeof STANDING_ONE_LINK_FAILED
+  | typeof STANDING_COLLAPSED;
+
+export type StandingLabel =
+  | ActiveStandingLabel
+  | typeof STANDING_LEGACY_UNPROVEN
+  | typeof STANDING_LEGACY_PROP_DEPENDENT;
+
+export const ALL_STANDING_LABELS: readonly StandingLabel[] = [
+  STANDING_SELF_SUPPORTED,
+  STANDING_UNBROKEN,
+  STANDING_KEYSTONE_HELD,
+  STANDING_KEYSTONE_NOT_CHALLENGED,
+  STANDING_KEYSTONE_BROKEN,
+  STANDING_ONE_LINK_FAILED,
+  STANDING_COLLAPSED,
+  STANDING_LEGACY_UNPROVEN,
+  STANDING_LEGACY_PROP_DEPENDENT,
+] as const;
+
+/** Exact definitions ruled in WALL-19970, WALL-19978, WALL-19988, WALL-19991, WALL-19995 A, and WALL-20000 (both sides alike). */
+export const STANDING_DEFINITIONS: Record<StandingLabel, string> = {
+  [STANDING_SELF_SUPPORTED]: 'no link broken, and no challenge left undecided.',
+  [STANDING_UNBROKEN]: 'no link broken, but a judge left at least one challenge undecided.',
+  [STANDING_KEYSTONE_HELD]: 'one link failed, the side won, and its keystone was challenged and held.',
+  [STANDING_KEYSTONE_NOT_CHALLENGED]: 'one link failed, the side won, and no listed press reached its keystone.',
+  [STANDING_KEYSTONE_BROKEN]: 'only the keystone failed.',
+  [STANDING_ONE_LINK_FAILED]: 'one link failed, not the keystone, and the side did not win.',
+  [STANDING_COLLAPSED]: 'two or more links failed.',
+  [STANDING_LEGACY_UNPROVEN]: 'no link broken, but a judge left at least one challenge undecided.',
+  [STANDING_LEGACY_PROP_DEPENDENT]: 'one link failed, and it is not the keystone.',
+};
+
+export function isFailedChainStandingLabel(standing: string | null | undefined): boolean {
+  const u = String(standing || '').trim().toUpperCase();
+  return u === STANDING_COLLAPSED || u === STANDING_KEYSTONE_BROKEN;
+}
+
+export function isZeroFailedStandingLabel(standing: string | null | undefined): boolean {
+  const u = String(standing || '').trim().toUpperCase();
+  return u === STANDING_SELF_SUPPORTED || u === STANDING_UNBROKEN || u === STANDING_LEGACY_UNPROVEN;
+}
+
+export function isOneFailedStandingLabel(standing: string | null | undefined): boolean {
+  const u = String(standing || '').trim().toUpperCase();
+  return (
+    u === STANDING_KEYSTONE_HELD ||
+    u === STANDING_KEYSTONE_NOT_CHALLENGED ||
+    u === STANDING_ONE_LINK_FAILED ||
+    u === STANDING_LEGACY_PROP_DEPENDENT
+  );
+}
+
+/**
+ * `WALL-19991 A`: sets the 1-failed-link standing label and keystone status after the sheet's
+ * (or panel's) result is known so a losing side prints `HELD` nowhere.
+ */
+export function resolveKeystoneStatusForResult(
+  ksStatus: KeystoneDisplayStatus | 'STANDS' | 'NONE' | string | null | undefined,
+  sideWon: boolean,
+): KeystoneDisplayStatus | 'NONE' {
+  const raw = String(ksStatus || '').trim();
+  const up = raw.toUpperCase();
+  if (!raw || up === 'NONE') return 'NONE';
+  if (up === KEYSTONE_STATUS_BROKEN || up === 'WITHDRAWN') return KEYSTONE_STATUS_BROKEN;
+  if (up === KEYSTONE_STATUS_NOT_CHALLENGED) return KEYSTONE_STATUS_NOT_CHALLENGED;
+  if (up === KEYSTONE_STATUS_HELD || up === 'CHALLENGED, NOT BROKEN' || up === 'STANDS') {
+    return sideWon ? KEYSTONE_STATUS_HELD : KEYSTONE_STATUS_CHALLENGED_NOT_BROKEN;
+  }
+  return sideWon ? KEYSTONE_STATUS_HELD : KEYSTONE_STATUS_CHALLENGED_NOT_BROKEN;
+}
+
+export function resolveStandingForResult(
+  standing: StandingLabel | string | null | undefined,
+  sideWon: boolean,
+  ksStatus?: KeystoneDisplayStatus | 'STANDS' | 'NONE' | string | null,
+): StandingLabel {
+  const up = String(standing || '').trim().toUpperCase() as StandingLabel;
+  if (
+    up === STANDING_KEYSTONE_HELD ||
+    up === STANDING_KEYSTONE_NOT_CHALLENGED ||
+    up === STANDING_ONE_LINK_FAILED
+  ) {
+    if (!sideWon) return STANDING_ONE_LINK_FAILED;
+    const ksUp = String(ksStatus || '').trim().toUpperCase();
+    if (!ksUp) return up;
+    if (ksUp === 'NONE') return STANDING_ONE_LINK_FAILED;
+    if (ksUp === KEYSTONE_STATUS_NOT_CHALLENGED || up === STANDING_KEYSTONE_NOT_CHALLENGED) {
+      return STANDING_KEYSTONE_NOT_CHALLENGED;
+    }
+    return STANDING_KEYSTONE_HELD;
+  }
+  return up;
+}
+
+export function formatStandingDisplay(
+  standing: StandingLabel | string,
+  opts?: {
+    sustainedLinks?: number | null;
+    totalLinks?: number | null;
+    notChallengedLinks?: number | null;
+    keystoneFailed?: boolean;
+    noKeystoneNamed?: boolean;
+    includeDefinition?: boolean;
+  },
+): string {
+  const label = String(standing || '').trim().toUpperCase() as StandingLabel;
+  const hasCount =
+    typeof opts?.sustainedLinks === 'number' &&
+    typeof opts?.totalLinks === 'number' &&
+    Number.isFinite(opts.sustainedLinks) &&
+    Number.isFinite(opts.totalLinks);
+  const notChal =
+    typeof opts?.notChallengedLinks === 'number' && Number.isFinite(opts.notChallengedLinks) && opts.notChallengedLinks > 0
+      ? Math.floor(opts.notChallengedLinks)
+      : 0;
+  const countPart = hasCount
+    ? `, ${opts!.sustainedLinks}/${opts!.totalLinks} LINKS SUSTAINED${notChal > 0 ? `, ${notChal} NOT CHALLENGED` : ''}`
+    : '';
+  const notes: string[] = [];
+  if ((label === STANDING_ONE_LINK_FAILED || label === STANDING_COLLAPSED) && opts?.noKeystoneNamed) {
+    notes.push('no keystone named');
+  }
+  const notePart = notes.length > 0 ? ` (${notes.join('; ')})` : '';
+  const defText = opts?.includeDefinition !== false ? STANDING_DEFINITIONS[label] || '' : '';
+  return `${label}${countPart}${notePart}${defText ? `: ${defText}` : ''}`;
+}
 export type SeatResultWord = 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED';
 export type VerdictTag = 'HELD' | 'BROKEN';
 
@@ -624,6 +777,14 @@ export interface SideStandingLinkSummary {
   not_pressed_links: string[];
   misses: number;
   keystone_id: string | null;
+  total_links?: number;
+  sustained_links?: number;
+  not_challenged_links?: number;
+  keystone_pressed?: boolean;
+  keystone_status?: KeystoneDisplayStatus | 'NONE';
+  keystone_failed?: boolean;
+  no_keystone_named?: boolean;
+  unfinished_items?: string[];
 }
 
 export interface DerivedSeatOutcome {
@@ -633,6 +794,11 @@ export interface DerivedSeatOutcome {
   challenge_standing: StandingLabel;
   keystone: 'STANDS' | 'BROKEN';
   chal_keystone?: 'STANDS' | 'BROKEN';
+  keystone_status?: KeystoneDisplayStatus | 'NONE';
+  chal_keystone_status?: KeystoneDisplayStatus | 'NONE';
+  def_keystone_named?: boolean;
+  chal_keystone_named?: boolean;
+  unfinished_sheet?: boolean;
   def_breakdown: SideBreakdown;
   chal_breakdown: SideBreakdown;
   def_links_summary?: SideStandingLinkSummary;
@@ -751,13 +917,19 @@ export interface ParsedLedgerDetail {
   def_unfooted: number;
   def_conceded: number;
   def_narrow_cap: number;
-  keystone: 'STANDS' | 'BROKEN';
-  chal_keystone?: 'STANDS' | 'BROKEN';
+  keystone: 'STANDS' | 'HELD' | 'NOT CHALLENGED' | 'challenged, not broken' | 'BROKEN' | 'NONE';
+  def_sustained_links?: number;
+  def_total_links?: number;
+  def_not_challenged_links?: number;
+  chal_keystone?: 'STANDS' | 'HELD' | 'NOT CHALLENGED' | 'challenged, not broken' | 'BROKEN' | 'NONE';
   chal_standing: StandingLabel;
   chal_breaks: number;
   chal_unfooted: number;
   chal_conceded: number;
   chal_narrow_cap: number;
+  chal_sustained_links?: number;
+  chal_total_links?: number;
+  chal_not_challenged_links?: number;
 }
 
 function normText(s: unknown): string {
@@ -4501,68 +4673,100 @@ export function deriveSeatOutcome(
   const defCalc = computeSide('DEFENDER', brokenDef, enteredConcededDef);
   const chalCalc = computeSide('CHALLENGER', brokenChal, enteredConcededChal);
 
-  // F1 (`WALL-15804` / `Q2`): keystone breaks ONLY on explicit collision break (`DEFENDER_LINK_BROKEN`),
-  // explicit `CONCEDED` (Commitment 15), or `cfoDef` -- NEVER for `UNFOOTED_L4` or `NARROWED_SPARED`.
+  // F1 (`WALL-15804` / `Q2`) + `WALL-19978` symmetric keystone handling:
+  // A keystone is recognized ONLY when explicitly named on the sheet (`is_keystone: true`,
+  // `CK` on Challenger, or `opts.keystone_ids`). Neither side fabricates a keystone when none
+  // is named, and a side with no named keystone never receives `KEYSTONE HELD`.
   const defLinks = (ledger.links || []).filter(l => l.side === 'DEFENDER');
-  let keystoneId = defLinks.find(l => l.is_keystone === true)?.id?.trim().toUpperCase() || '';
-  if (!keystoneId && defLinks.length > 0) {
-    let maxNum = -1;
-    for (const l of defLinks) {
-      const m = l.id.match(/(\d+)/);
-      const n = m ? Number(m[1]) : 0;
-      if (n >= maxNum) {
-        maxNum = n;
-        keystoneId = l.id.trim().toUpperCase();
-      }
-    }
-  }
-  const keystone: 'STANDS' | 'BROKEN' =
-    cfoDef || keystoneConceded('DEFENDER') || (keystoneId !== '' && (brokenDef.has(keystoneId) || defCalc.concededSet.has(keystoneId)))
-      ? 'BROKEN'
-      : 'STANDS';
+  const keystoneId =
+    defLinks.find(l => l.is_keystone === true)?.id?.trim().toUpperCase() ||
+    [...keystoneIds].find(id => defLinks.some(l => l.id.trim().toUpperCase() === id)) ||
+    '';
+  const hasDefKeystone = keystoneId !== '';
+  const defKeystoneBroken =
+    cfoDef ||
+    keystoneConceded('DEFENDER') ||
+    (keystoneId !== '' && (brokenDef.has(keystoneId) || defCalc.concededSet.has(keystoneId)));
+  const keystone: 'STANDS' | 'BROKEN' = defKeystoneBroken ? 'BROKEN' : 'STANDS';
 
-  // Wave BJ Hotfix 13 (Part 4 Item 1, Block G symmetric): Challenger keystone (`CK` or `is_keystone: true`)
-  // collapses Challenger symmetrically on `CONCEDED` (or collision break).
   const chalLinks = (ledger.links || []).filter(l => l.side === 'CHALLENGER');
   const chalKeystoneId =
-    chalLinks.find(l => l.is_keystone === true || l.id.trim().toUpperCase() === 'CK')?.id?.trim().toUpperCase() || '';
+    chalLinks.find(l => l.is_keystone === true || l.id.trim().toUpperCase() === 'CK')?.id?.trim().toUpperCase() ||
+    [...keystoneIds].find(id => chalLinks.some(l => l.id.trim().toUpperCase() === id)) ||
+    '';
+  const hasChalKeystone = chalKeystoneId !== '';
   const chalKeystoneBroken =
+    cfoChal ||
     keystoneConceded('CHALLENGER') ||
     (chalKeystoneId !== '' && (brokenChal.has(chalKeystoneId) || chalCalc.concededSet.has(chalKeystoneId)));
-  const chal_keystone: 'STANDS' | 'BROKEN' | undefined = chalKeystoneId || chalKeystoneBroken
-    ? cfoChal || chalKeystoneBroken
+  const chal_keystone: 'STANDS' | 'BROKEN' | undefined = hasChalKeystone || chalKeystoneBroken
+    ? chalKeystoneBroken
       ? 'BROKEN'
       : 'STANDS'
     : undefined;
 
-  // Symmetric Standing Words (`WALL-17665`, `17669 #2`, `17673 #5`, `17675 B`, `17676 A`):
-  // - OPEN collisions include `UNDERDETERMINED`, `UNREADABLE`, and `NOT ENTERED` / `NOT_ENTERED`.
+  // Four Settled Standing Labels (`WALL-19967 B`, `19969 A`, `19970`, `19974 A`, `19975`, `19978`):
+  // - OPEN collisions include `UNDERDETERMINED`, `UNREADABLE`, `NOT_ENTERED`, empty grade, or `not_entered_no_layers`.
   // - Failed links are listed under FAILED only (never also in OPEN or NOT PRESSED).
-  // - Unpressed links are listed under NOT PRESSED (marking keystone with `(KEYSTONE)` at render).
-  // - MISSES count is tracked per side and printed beside the standing line (does not change the word).
-  const isOpenCollisionGrade = (rawGrade: unknown): boolean => {
+  // - Unfinished items (`UNREADABLE`, `NOT_ENTERED`, empty status/grade, or `not_entered_no_layers`)
+  //   are tracked per side so an unfinished sheet NEVER becomes `SELF-SUPPORTED`.
+  // - Link counts: `total_links` = every distinct link of that side (keystone included);
+  //   `sustained_links` = `Math.max(0, total_links - bd.total)` (undecided challenges count as sustained).
+  const isUnfinishedGradeToken = (rawGrade: unknown): boolean => {
     const u = String(rawGrade || '').trim().toUpperCase().replace(/\s+/g, '_');
-    return u === 'UNDERDETERMINED' || u === 'UNREADABLE' || u === 'NOT_ENTERED';
+    return !u || u === 'UNREADABLE' || u === 'NOT_ENTERED';
+  };
+  const isOpenCollisionGrade = (rawGrade: unknown, notEnteredNoLayers?: boolean): boolean => {
+    if (notEnteredNoLayers === true) return true;
+    const u = String(rawGrade || '').trim().toUpperCase().replace(/\s+/g, '_');
+    return u === 'UNDERDETERMINED' || isUnfinishedGradeToken(u);
   };
   const buildLinkSummary = (
     side: LedgerSide,
     sideLinks: LedgerLinkEntry[],
+    bd: SideBreakdown,
     failedSet: Set<string>,
     failedLinks: string[],
     narrowedLinks: string[],
     sideKeystoneId: string,
+    sideKeystoneFailed: boolean,
   ): SideStandingLinkSummary => {
     const pressedSet = new Set<string>();
     const openCandidateSet = new Set<string>();
+    const unfinishedItems: string[] = [];
+    const seenUnfinished = new Set<string>();
+    const markUnfinished = (itemId: string) => {
+      const norm = itemId.trim().toUpperCase();
+      if (norm && !seenUnfinished.has(norm)) {
+        seenUnfinished.add(norm);
+        unfinishedItems.push(norm);
+      }
+    };
     for (const c of ledger.collisions || []) {
       const rawId = side === 'DEFENDER' ? c.def_link : c.chal_link;
       const id = String(rawId || '').trim().toUpperCase();
+      const targetsSide =
+        (side === 'DEFENDER' && Boolean(c.def_link)) ||
+        (side === 'CHALLENGER' && Boolean(c.chal_link));
+      if (targetsSide && (isUnfinishedGradeToken(c.grade) || c.not_entered_no_layers === true)) {
+        markUnfinished(c.id || id || 'COLLISION');
+      }
       if (!id) continue;
       pressedSet.add(id);
-      if (isOpenCollisionGrade(c.grade)) {
+      if (isOpenCollisionGrade(c.grade, c.not_entered_no_layers)) {
         openCandidateSet.add(id);
       }
     }
+    for (const a of ledger.answer_checks || []) {
+      if (!a || a.side !== side) continue;
+      if (isUnfinishedGradeToken(a.grade) || a.not_entered_no_layers === true) {
+        markUnfinished(a.id || 'ANSWER_CHECK');
+      }
+    }
+    const excessNarrowedSet = new Set(
+      narrowedLinks.slice(2).map(id => id.trim().toUpperCase()).filter(Boolean),
+    );
+    const distinctLinkIds = new Set<string>();
     const openLinks: string[] = [];
     const seenOpen = new Set<string>();
     const notPressedLinks: string[] = [];
@@ -4570,28 +4774,53 @@ export function deriveSeatOutcome(
     for (const l of sideLinks) {
       const id = l.id.trim().toUpperCase();
       if (!id) continue;
-      // R3 (`WALL-17728`) + N3 (`WALL-17745`): an UNREADABLE, NOT_ENTERED, or empty/missing-status
-      // link counts as open and is listed under LINKS OPEN on BOTH sides.
-      const linkStatus = String(l.status || '').trim().toUpperCase().replace(/\s+/g, '_');
-      const isOpenLink =
-        openCandidateSet.has(id) ||
-        !linkStatus ||
-        linkStatus === 'UNREADABLE' ||
-        linkStatus === 'NOT_ENTERED';
-      if (isOpenLink && !failedSet.has(id) && !seenOpen.has(id)) {
+      distinctLinkIds.add(id);
+      const isUnfinishedLink = isUnfinishedGradeToken(l.status) || l.not_entered_no_layers === true;
+      if (isUnfinishedLink) markUnfinished(id);
+      const isFailedOrExcess = failedSet.has(id) || excessNarrowedSet.has(id);
+      const isOpenLink = openCandidateSet.has(id) || isUnfinishedLink;
+      if (isOpenLink && !isFailedOrExcess && !seenOpen.has(id)) {
         seenOpen.add(id);
         openLinks.push(id);
-      } else if (!failedSet.has(id) && !pressedSet.has(id) && !seenNotPressed.has(id)) {
+      } else if (!isOpenLink && !isFailedOrExcess && !pressedSet.has(id) && !seenNotPressed.has(id)) {
         seenNotPressed.add(id);
         notPressedLinks.push(id);
       }
     }
+    for (const id of failedSet) {
+      if (id) distinctLinkIds.add(id);
+    }
+    if (sideKeystoneId) distinctLinkIds.add(sideKeystoneId);
     for (const id of openCandidateSet) {
-      if (!failedSet.has(id) && !seenOpen.has(id)) {
+      if (!failedSet.has(id) && !excessNarrowedSet.has(id) && !seenOpen.has(id)) {
         seenOpen.add(id);
         openLinks.push(id);
       }
     }
+    const totalLinks = distinctLinkIds.size;
+    // WALL-19995 B (confirmed WALL-19997 E): first number is links pressed and standing;
+    // links nobody pressed (that did NOT fail, e.g. by own concession or excess narrowing) are counted separately as NOT CHALLENGED.
+    // Keep open_links and not_pressed_links strictly disjoint for display (WALL-17728 R3 / WALL-17745 N3),
+    // while counting every unpressed non-failed distinct link in notChallengedLinks so unpressed UNREADABLE/NOT_ENTERED links never inflate sustained_links.
+    let notChallengedLinks = 0;
+    let pressedStandingCount = 0;
+    for (const id of distinctLinkIds) {
+      if (failedSet.has(id) || excessNarrowedSet.has(id)) continue;
+      if (pressedSet.has(id)) {
+        pressedStandingCount++;
+      } else {
+        notChallengedLinks++;
+      }
+    }
+    const sustainedLinks = Math.min(pressedStandingCount, Math.max(0, totalLinks - bd.total - notChallengedLinks));
+    const keystonePressed = Boolean(sideKeystoneId) && pressedSet.has(sideKeystoneId);
+    const keystoneStatus: KeystoneDisplayStatus | 'NONE' = sideKeystoneFailed
+      ? KEYSTONE_STATUS_BROKEN
+      : !sideKeystoneId
+        ? 'NONE'
+        : keystonePressed
+          ? KEYSTONE_STATUS_HELD
+          : KEYSTONE_STATUS_NOT_CHALLENGED;
     const misses = (ledger.answer_checks || []).filter(a => a && a.side === side && a.grade === 'MISSES').length;
     return {
       failed_links: failedLinks,
@@ -4600,56 +4829,156 @@ export function deriveSeatOutcome(
       not_pressed_links: notPressedLinks,
       misses,
       keystone_id: sideKeystoneId || null,
+      total_links: totalLinks,
+      sustained_links: sustainedLinks,
+      not_challenged_links: notChallengedLinks,
+      keystone_pressed: keystonePressed,
+      keystone_status: keystoneStatus,
+      keystone_failed: sideKeystoneFailed,
+      no_keystone_named: false,
+      ...(unfinishedItems.length > 0 ? { unfinished_items: unfinishedItems } : {}),
     };
   };
 
   const def_links_summary = buildLinkSummary(
     'DEFENDER',
     defLinks,
+    defCalc.bd,
     defCalc.failedSet,
     defCalc.failedLinks,
     defCalc.narrowedLinks,
     keystoneId,
+    defKeystoneBroken,
   );
   const chal_links_summary = buildLinkSummary(
     'CHALLENGER',
     chalLinks,
+    chalCalc.bd,
     chalCalc.failedSet,
     chalCalc.failedLinks,
     chalCalc.narrowedLinks,
     chalKeystoneId,
+    chalKeystoneBroken,
   );
 
-  const defense_standing: StandingLabel =
-    cfoDef || keystone === 'BROKEN' || defCalc.bd.total >= 2
-      ? 'COLLAPSED'
-      : defCalc.bd.total === 1
-        ? 'PROP-DEPENDENT'
-        : def_links_summary.open_links.length > 0
-          ? 'UNPROVEN'
-          : 'SELF-SUPPORTED';
-
-  const challenge_standing: StandingLabel =
-    cfoChal || chalKeystoneBroken || chalCalc.bd.total >= 2
-      ? 'COLLAPSED'
-      : chalCalc.bd.total === 1
-        ? 'PROP-DEPENDENT'
-        : chal_links_summary.open_links.length > 0
-          ? 'UNPROVEN'
-          : 'SELF-SUPPORTED';
-
-  const def_chain_failed = defense_standing === 'COLLAPSED';
-  const chal_chain_failed = challenge_standing === 'COLLAPSED';
+  // `WALL-19991 A` & `WALL-19988 C`: compute chain failure and sheet result FIRST with ZERO change
+  // to who wins, then set the standing label and keystone display status after the sheet's result
+  // is known so a losing side (or a side with no named keystone) prints `HELD` nowhere.
+  const def_chain_failed = cfoDef || defKeystoneBroken || defCalc.bd.total >= 2;
+  const chal_chain_failed = cfoChal || chalKeystoneBroken || chalCalc.bd.total >= 2;
 
   // L1 (`WALL-15993`): verdict_tag strictly HELD (Def stands) or BROKEN (Def breaks), zero PARTIAL.
   const verdict_tag: VerdictTag = def_chain_failed ? 'BROKEN' : 'HELD';
 
-  // Ruling 185: Permanent 3-Line Symmetric Matrix
+  // Ruling 185: Permanent 3-Line Symmetric Matrix (unchanged by standing display labels).
   const result_word: SeatResultWord = !def_chain_failed
     ? 'DEFENDER WINS'
     : !chal_chain_failed
       ? 'CHALLENGER WINS'
       : 'UNDERDETERMINED';
+
+  const defWon = result_word === 'DEFENDER WINS';
+  const chalWon = result_word === 'CHALLENGER WINS';
+
+  const resolveSheetKeystoneStatus = (
+    ksFailed: boolean,
+    hasKeystone: boolean,
+    ksPressed: boolean,
+    sideWon: boolean,
+  ): KeystoneDisplayStatus | 'NONE' => {
+    // Check failed/broken BEFORE not_challenged (`#7118` my3ta4a7 self-conceded unpressed CK -> BROKEN).
+    if (ksFailed) return KEYSTONE_STATUS_BROKEN;
+    if (!hasKeystone) return 'NONE';
+    if (!ksPressed) return KEYSTONE_STATUS_NOT_CHALLENGED;
+    return sideWon ? KEYSTONE_STATUS_HELD : KEYSTONE_STATUS_CHALLENGED_NOT_BROKEN;
+  };
+
+  const deriveSideStanding = (
+    cfo: boolean,
+    ksBroken: boolean,
+    hasKeystone: boolean,
+    ksPressed: boolean,
+    bdTotal: number,
+    openCount: number,
+    unfinishedCount: number,
+    sideWon: boolean,
+  ): { standing: ActiveStandingLabel; noKeystoneNamed: boolean } => {
+    // WALL-19995 A (Operator 14:38 CST) + WALL-20000 (Operator 14:44 CST) settled 6-case ladder:
+    // Case 5: 2+ links failed (or forfeit) -> COLLAPSED (keystone line says BROKEN if keystone failed).
+    if (cfo || bdTotal >= 2) {
+      return { standing: STANDING_COLLAPSED, noKeystoneNamed: false };
+    }
+    // Case 4: ONLY the keystone failed -> KEYSTONE BROKEN (replaces COLLAPSED; broken keystone still loses).
+    if (ksBroken) {
+      return { standing: STANDING_KEYSTONE_BROKEN, noKeystoneNamed: false };
+    }
+    if (bdTotal === 1) {
+      // Case 3 (wins) vs Case 6 (does not win, or no keystone named):
+      // - No keystone named -> ONE LINK FAILED (never KEYSTONE HELD, ZERO change to who wins).
+      // - Side DOES NOT WIN (e.g., Challenger 1 non-keystone fail vs standing Defender) -> ONE LINK FAILED.
+      // - Side WINS & a listed press reached keystone -> KEYSTONE HELD.
+      // - Side WINS & NO listed press reached keystone -> KEYSTONE NOT CHALLENGED.
+      if (!hasKeystone) {
+        return { standing: STANDING_ONE_LINK_FAILED, noKeystoneNamed: true };
+      }
+      if (!sideWon) {
+        return { standing: STANDING_ONE_LINK_FAILED, noKeystoneNamed: false };
+      }
+      return {
+        standing: ksPressed ? STANDING_KEYSTONE_HELD : STANDING_KEYSTONE_NOT_CHALLENGED,
+        noKeystoneNamed: false,
+      };
+    }
+    // Case 2: 0 failed, >=1 undecided (or unfinished) -> UNBROKEN.
+    if (openCount > 0 || unfinishedCount > 0) {
+      return { standing: STANDING_UNBROKEN, noKeystoneNamed: false };
+    }
+    // Case 1: 0 failed, 0 undecided -> SELF-SUPPORTED.
+    return { standing: STANDING_SELF_SUPPORTED, noKeystoneNamed: false };
+  };
+
+  const defUnfinishedCount = (def_links_summary.unfinished_items || []).length;
+  const chalUnfinishedCount = (chal_links_summary.unfinished_items || []).length;
+  const defRes = deriveSideStanding(
+    cfoDef,
+    defKeystoneBroken,
+    hasDefKeystone,
+    def_links_summary.keystone_pressed === true,
+    defCalc.bd.total,
+    def_links_summary.open_links.length,
+    defUnfinishedCount,
+    defWon,
+  );
+  const chalRes = deriveSideStanding(
+    cfoChal,
+    chalKeystoneBroken,
+    hasChalKeystone,
+    chal_links_summary.keystone_pressed === true,
+    chalCalc.bd.total,
+    chal_links_summary.open_links.length,
+    chalUnfinishedCount,
+    chalWon,
+  );
+  if (defRes.noKeystoneNamed) def_links_summary.no_keystone_named = true;
+  if (chalRes.noKeystoneNamed) chal_links_summary.no_keystone_named = true;
+
+  const defense_standing: StandingLabel = defRes.standing;
+  const challenge_standing: StandingLabel = chalRes.standing;
+  const unfinished_sheet = defUnfinishedCount > 0 || chalUnfinishedCount > 0;
+  const keystone_status: KeystoneDisplayStatus | 'NONE' = resolveSheetKeystoneStatus(
+    defKeystoneBroken,
+    hasDefKeystone,
+    def_links_summary.keystone_pressed === true,
+    defWon,
+  );
+  const chal_keystone_status: KeystoneDisplayStatus | 'NONE' = resolveSheetKeystoneStatus(
+    chalKeystoneBroken,
+    hasChalKeystone,
+    chal_links_summary.keystone_pressed === true,
+    chalWon,
+  );
+  def_links_summary.keystone_status = keystone_status;
+  chal_links_summary.keystone_status = chal_keystone_status;
 
   // Ruling 176: 0 vs 0 ringed alarm keys strictly on raw 0v0 counts (both chains stand with 0 failed links)
   const dual_self_supported_alarm =
@@ -4668,6 +4997,11 @@ export function deriveSeatOutcome(
     challenge_standing,
     keystone,
     ...(chal_keystone ? { chal_keystone } : {}),
+    keystone_status,
+    chal_keystone_status,
+    def_keystone_named: hasDefKeystone,
+    chal_keystone_named: hasChalKeystone,
+    ...(unfinished_sheet ? { unfinished_sheet: true } : {}),
     def_breakdown: defCalc.bd,
     chal_breakdown: chalCalc.bd,
     def_links_summary,
@@ -4795,8 +5129,16 @@ export function formatSideStandingLine(
   summary?: SideStandingLinkSummary,
 ): string {
   const detailTail = `(total=${bd.total}: breaks=${bd.breaks}, unfooted=${bd.unfooted}, conceded=${bd.conceded}, narrow_cap=${bd.narrow_cap})`;
+  const head = formatStandingDisplay(standing, {
+    sustainedLinks: summary?.sustained_links,
+    totalLinks: summary?.total_links,
+    notChallengedLinks: summary?.not_challenged_links,
+    keystoneFailed: summary?.keystone_failed,
+    noKeystoneNamed: summary?.no_keystone_named,
+    includeDefinition: true,
+  });
   if (!summary) {
-    return `${label}: ${standing} ${detailTail}`;
+    return `${label}: ${head} ${detailTail}`;
   }
   const segments: string[] = [];
   // R2 (`WALL-17728`): when 3+ narrowed links add to failed links (`bd.narrow_cap > 0`),
@@ -4824,7 +5166,7 @@ export function formatSideStandingLine(
     segments.push(`NOT PRESSED: ${npFormatted.join(', ')}`);
   }
   segments.push(`MISSES: ${summary.misses}`);
-  return `${label}: ${standing} -- ${segments.join('; ')} ${detailTail}`;
+  return `${label}: ${head} -- ${segments.join('; ')} ${detailTail}`;
 }
 
 /**
@@ -4951,10 +5293,35 @@ export function renderLedgerMarkdown(
 
   const d = derived.def_breakdown;
   const c = derived.chal_breakdown;
+  const defKsDetailTag: KeystoneDisplayStatus | 'STANDS' | 'NONE' =
+    derived.keystone_status ??
+    (derived.def_keystone_named === false && derived.keystone !== 'BROKEN' ? 'NONE' : derived.keystone);
+  const chalKsDetailTag: KeystoneDisplayStatus | 'STANDS' | 'NONE' =
+    derived.chal_keystone_status ?? derived.chal_keystone ?? 'NONE';
+  const defNcDetailSeg =
+    typeof derived.def_links_summary?.not_challenged_links === 'number' &&
+    derived.def_links_summary.not_challenged_links > 0
+      ? `, nc=${derived.def_links_summary.not_challenged_links}`
+      : '';
+  const chalNcDetailSeg =
+    typeof derived.chal_links_summary?.not_challenged_links === 'number' &&
+    derived.chal_links_summary.not_challenged_links > 0
+      ? `, nc=${derived.chal_links_summary.not_challenged_links}`
+      : '';
+  const defLinksDetailSeg =
+    typeof derived.def_links_summary?.sustained_links === 'number' &&
+    typeof derived.def_links_summary?.total_links === 'number'
+      ? `, links=${derived.def_links_summary.sustained_links}/${derived.def_links_summary.total_links}${defNcDetailSeg}`
+      : '';
+  const chalLinksDetailSeg =
+    typeof derived.chal_links_summary?.sustained_links === 'number' &&
+    typeof derived.chal_links_summary?.total_links === 'number'
+      ? `, links=${derived.chal_links_summary.sustained_links}/${derived.chal_links_summary.total_links}${chalNcDetailSeg}`
+      : '';
   const detailLine =
     `[LEDGER DETAIL -- v0.73.0 | ` +
-    `DEF ${derived.defense_standing} (breaks=${d.breaks}, unfooted=${d.unfooted}, conceded=${d.conceded}, narrow_cap=${d.narrow_cap}, KS=${derived.keystone}) | ` +
-    `CHAL ${derived.challenge_standing} (breaks=${c.breaks}, unfooted=${c.unfooted}, conceded=${c.conceded}, narrow_cap=${c.narrow_cap})]`;
+    `DEF ${derived.defense_standing} (breaks=${d.breaks}, unfooted=${d.unfooted}, conceded=${d.conceded}, narrow_cap=${d.narrow_cap}, KS=${defKsDetailTag}${defLinksDetailSeg}) | ` +
+    `CHAL ${derived.challenge_standing} (breaks=${c.breaks}, unfooted=${c.unfooted}, conceded=${c.conceded}, narrow_cap=${c.narrow_cap}, KS=${chalKsDetailTag}${chalLinksDetailSeg})]`;
 
   const auditLine =
     `[AUDIT v61: ENGINE RESULT -- SEAT: ${seat}; WORD: ${derived.result_word}; RULE: Ruling 185; BROKEN LINES ${derived.broken_lines_flag}; END]`;
@@ -5046,9 +5413,28 @@ export function renderLedgerMarkdown(
 
   const defKsId = derived.def_links_summary?.keystone_id || '';
   const chalKsId = derived.chal_links_summary?.keystone_id || '';
-  const defKeystoneLine = defKsId ? `KEYSTONE: ${defKsId} -- ${derived.keystone}` : `KEYSTONE: ${derived.keystone}`;
-  const chalKeystoneLine =
-    chalKsId && derived.chal_keystone ? `CHALLENGER KEYSTONE: ${chalKsId} -- ${derived.chal_keystone}` : null;
+  const defKsStatus = derived.keystone_status ?? (derived.keystone === 'BROKEN' ? KEYSTONE_STATUS_BROKEN : KEYSTONE_STATUS_NOT_CHALLENGED);
+  const chalKsStatus = derived.chal_keystone_status ?? (derived.chal_keystone === 'BROKEN' ? KEYSTONE_STATUS_BROKEN : chalKsId ? KEYSTONE_STATUS_NOT_CHALLENGED : 'NONE');
+  const defKeystoneLine = defKsId
+    ? `KEYSTONE: ${defKsId} -- ${defKsStatus}`
+    : defKsStatus === KEYSTONE_STATUS_BROKEN
+      ? `KEYSTONE: ${KEYSTONE_STATUS_BROKEN}`
+      : 'KEYSTONE: NONE (no keystone named)';
+  const chalKeystoneLine = chalKsId
+    ? `CHALLENGER KEYSTONE: ${chalKsId} -- ${chalKsStatus}`
+    : chalKsStatus === KEYSTONE_STATUS_BROKEN
+      ? `CHALLENGER KEYSTONE: ${KEYSTONE_STATUS_BROKEN}`
+      : 'CHALLENGER KEYSTONE: NONE (no keystone named)';
+  const isNotCountedUnfinished = Boolean(
+    phase2Extras?.notCountedMissingLayersLine &&
+      /ITEMS WITHOUT A GRADE/i.test(phase2Extras.notCountedMissingLayersLine),
+  );
+  const defStandingLine = isNotCountedUnfinished
+    ? 'DEFENSE STANDING: NOT COUNTED (unfinished sheet)'
+    : formatSideStandingLine('DEFENSE STANDING', derived.defense_standing, d, derived.def_links_summary);
+  const chalStandingLine = isNotCountedUnfinished
+    ? 'CHALLENGE STANDING: NOT COUNTED (unfinished sheet)'
+    : formatSideStandingLine('CHALLENGE STANDING', derived.challenge_standing, c, derived.chal_links_summary);
 
   return [
     ...notCountedBannerLines,
@@ -5057,10 +5443,10 @@ export function renderLedgerMarkdown(
     `VERDICT: ${derived.verdict_tag}`,
     `RESULT: ${derived.result_word}`,
     defKeystoneLine,
-    ...(chalKeystoneLine ? [chalKeystoneLine] : []),
-    formatSideStandingLine('DEFENSE STANDING', derived.defense_standing, d, derived.def_links_summary),
-    formatSideStandingLine('CHALLENGE STANDING', derived.challenge_standing, c, derived.chal_links_summary),
-    ...(derived.dual_self_supported_alarm
+    chalKeystoneLine,
+    defStandingLine,
+    chalStandingLine,
+    ...(!isNotCountedUnfinished && derived.dual_self_supported_alarm
       ? [`ALARM: RULING 176 -- 0 vs 0 (DEFENSE ${derived.defense_standing} / CHALLENGE ${derived.challenge_standing})`]
       : []),
     ...phase2AckLines,
@@ -5140,9 +5526,11 @@ export function resultStatementLines(ledger: VerdictLedger): string[] {
 export function parseLedgerDetailLine(rawText: string | null | undefined): ParsedLedgerDetail | null {
   const txt = String(rawText || '');
   const m = txt.match(
-    /\[LEDGER DETAIL -- (v[\d.]+) \| DEF (SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+), KS=(STANDS|BROKEN)\) \| CHAL (SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+)\)\]/,
+    /\[LEDGER DETAIL -- (v[\d.]+) \| DEF (SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+), KS=(STANDS|HELD|NOT CHALLENGED|challenged,\s*not broken|BROKEN|NONE)(?:, links=(\d+)\/(\d+)(?:, nc=(\d+))?)?\) \| CHAL (SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+)(?:, KS=(STANDS|HELD|NOT CHALLENGED|challenged,\s*not broken|BROKEN|NONE))?(?:, links=(\d+)\/(\d+)(?:, nc=(\d+))?)?\)\]/,
   );
   if (!m) return null;
+  const normKs = (raw: string): 'STANDS' | 'HELD' | 'NOT CHALLENGED' | 'challenged, not broken' | 'BROKEN' | 'NONE' =>
+    /^challenged,\s*not broken$/i.test(raw) ? 'challenged, not broken' : (raw as 'STANDS' | 'HELD' | 'NOT CHALLENGED' | 'BROKEN' | 'NONE');
   return {
     version: m[1],
     def_standing: m[2] as StandingLabel,
@@ -5150,12 +5538,29 @@ export function parseLedgerDetailLine(rawText: string | null | undefined): Parse
     def_unfooted: Number(m[4]),
     def_conceded: Number(m[5]),
     def_narrow_cap: Number(m[6]),
-    keystone: m[7] as 'STANDS' | 'BROKEN',
-    chal_standing: m[8] as StandingLabel,
-    chal_breaks: Number(m[9]),
-    chal_unfooted: Number(m[10]),
-    chal_conceded: Number(m[11]),
-    chal_narrow_cap: Number(m[12]),
+    keystone: normKs(m[7]),
+    ...(m[8] !== undefined && m[9] !== undefined
+      ? {
+          def_sustained_links: Number(m[8]),
+          def_total_links: Number(m[9]),
+          ...(m[10] !== undefined ? { def_not_challenged_links: Number(m[10]) } : {}),
+        }
+      : {}),
+    chal_standing: m[11] as StandingLabel,
+    chal_breaks: Number(m[12]),
+    chal_unfooted: Number(m[13]),
+    chal_conceded: Number(m[14]),
+    chal_narrow_cap: Number(m[15]),
+    ...(m[16] !== undefined
+      ? { chal_keystone: normKs(m[16]) }
+      : {}),
+    ...(m[17] !== undefined && m[18] !== undefined
+      ? {
+          chal_sustained_links: Number(m[17]),
+          chal_total_links: Number(m[18]),
+          ...(m[19] !== undefined ? { chal_not_challenged_links: Number(m[19]) } : {}),
+        }
+      : {}),
   };
 }
 
@@ -7848,10 +8253,16 @@ export function findUngradedChecklistItems(
 ): UnfinishedSheetItem[] {
   if (!checklist) return [];
   const sheet = ledger ? dropConflictingDuplicateGrades(ledger) : null;
-  const graded = (arr: Array<{ id: string; status?: string; grade?: string }> | undefined): Set<string> =>
+  const graded = (
+    arr: Array<{ id: string; status?: string; grade?: string; not_entered_no_layers?: boolean }> | undefined,
+  ): Set<string> =>
     new Set(
       (arr || [])
-        .filter(x => x && String(x.status ?? x.grade ?? '').trim() && (x.status ?? x.grade) !== 'UNREADABLE')
+        .filter(x => {
+          if (!x) return false;
+          const raw = String(x.status ?? x.grade ?? '').trim().toUpperCase().replace(/\s+/g, '_');
+          return Boolean(raw) && raw !== 'UNREADABLE' && raw !== 'NOT_ENTERED';
+        })
         .map(x => sheetItemId(x.id)),
     );
   const gradedLinks = graded(sheet?.links);
@@ -9121,9 +9532,23 @@ export function applyJudgesLeftOutLayersConsequence(params: {
   }
 
   // The answers of the sheet as it now stands: an OVERRIDE that was just marked not entered lifts nothing.
+  // Forward any explicit keystone IDs from `params.checklist` so checklist-named keystones stay honored.
+  const checklistKeystoneIds = [
+    ...(params.checklist?.defender_links || []).filter(l => l.is_keystone).map(l => l.id),
+    ...(params.checklist?.challenger_links || []).filter(l => l.is_keystone).map(l => l.id),
+  ];
+  const mergedKeystoneIds = [
+    ...new Set([...(params.deriveOpts?.keystone_ids || []), ...checklistKeystoneIds]),
+  ];
   const derived = deriveSeatOutcome(
     working,
-    params.deriveOpts ? { ...params.deriveOpts, concede_answers: working.concede_answers } : undefined,
+    params.deriveOpts || mergedKeystoneIds.length > 0
+      ? {
+          ...(params.deriveOpts || {}),
+          concede_answers: working.concede_answers,
+          ...(mergedKeystoneIds.length > 0 ? { keystone_ids: mergedKeystoneIds } : {}),
+        }
+      : undefined,
   );
   return {
     ledger: working,

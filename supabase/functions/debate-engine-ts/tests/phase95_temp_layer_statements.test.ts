@@ -675,7 +675,7 @@ test('P95-5: dedicated judge self-change apply path lands MEETS -> MISSES + coup
   const derived = deriveSeatOutcome(applied.ledger);
   assert.equal(derived.verdict_tag, 'BROKEN');
   assert.equal(derived.keystone, 'BROKEN');
-  assert.equal(derived.defense_standing, 'COLLAPSED');
+  assert.equal(derived.defense_standing, 'KEYSTONE BROKEN');
 });
 
 test('P95-6: invalid self-change (INTERNAL_CONTRADICTION / KJV_MISMATCH / uncoupled collision) is rejected with exact reason and keeps first_grade', () => {

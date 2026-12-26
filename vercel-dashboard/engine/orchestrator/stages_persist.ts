@@ -18,7 +18,12 @@ import {
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 import { commit12GroundADraft5Enabled } from '../prompts/panel_prompts.ts';
 import { auditHeldRecordCap, parseDeclaredLinks } from '../core/round_audit.ts';
-import { parseLedgerDetailLine } from '../core/verdict_ledger.ts';
+import {
+  formatStandingDisplay,
+  parseLedgerDetailLine,
+  resolveKeystoneStatusForResult,
+  resolveStandingForResult,
+} from '../core/verdict_ledger.ts';
 import { CHARGE_NOT_KNOWN } from '../handlers/call_costs.ts';
 import { buildDebateRowTokensPayload, DRIVE_STUDY_FOLDER_ID } from './transports.ts';
 import type { CallCostEntry, DebateCheckpoint, EnforcerLogEntry, JudgeSeatOutcome, OrchestratorTransports } from './types.ts';
@@ -272,7 +277,7 @@ export function countPlainRuleCodesLeft(md: string): number {
   const s = String(md || '');
   const sentAt = s.indexOf('\n## What the judges were sent\n');
   const head = sentAt >= 0 ? s.slice(0, sentAt) : s;
-  return (head.match(/BROKEN-\d|PARTIAL-\d|HELD-\d|2w > n|k >= 1/g) || []).length;
+  return (head.match(/\bBROKEN-\d|\bPARTIAL-\d|\bHELD-\d|2w > n|k >= 1/g) || []).length;
 }
 
 /**
@@ -674,11 +679,11 @@ export function formatDebateMarkdown(
   const majForAlarm = seated.length >= 2 ? Math.floor(seated.length / 2) + 1 : 2;
   const defSelfAlarmCnt = seated.filter(j => {
     const ds = String(j.defense_standing || '').trim().toUpperCase();
-    return ds === 'SELF-SUPPORTED' || ds === 'UNPROVEN';
+    return ds === 'SELF-SUPPORTED' || ds === 'UNBROKEN' || ds === 'UNPROVEN';
   }).length;
   const chalSelfAlarmCnt = seated.filter(j => {
     const cs = String(j.challenge_standing || '').trim().toUpperCase();
-    return cs === 'SELF-SUPPORTED' || cs === 'UNPROVEN';
+    return cs === 'SELF-SUPPORTED' || cs === 'UNBROKEN' || cs === 'UNPROVEN';
   }).length;
   const dualAlarmPanelAgg =
     seated.length >= 2 && defSelfAlarmCnt >= majForAlarm && chalSelfAlarmCnt >= majForAlarm;
@@ -689,6 +694,94 @@ export function formatDebateMarkdown(
   const dualAlarmTrails = (dualAlarmSeats.length > 0 ? dualAlarmSeats : seated)
     .map(j => buildRuling176SeatTrail(j, cp.enforcer_log || []))
     .join(' ; ');
+
+  const resolveSeatStandingView = (j: JudgeSeatOutcome) => {
+    const seatOut = resolveSeatTranscriptOutcome(j);
+    const defWon = seatOut === 'DEFENDER WINS';
+    const chalWon = seatOut === 'CHALLENGER WINS';
+    const ld = parseLedgerDetailLine(j.raw_text);
+    const dSum = j.derived_outcome?.def_links_summary;
+    const cSum = j.derived_outcome?.chal_links_summary;
+    const rawDefKs =
+      ld?.keystone ??
+      j.derived_outcome?.keystone_status ??
+      j.derived_outcome?.keystone ??
+      (j.derived_outcome?.def_keystone_named === false ? 'NONE' : null);
+    const rawChalKs =
+      ld?.chal_keystone ??
+      j.derived_outcome?.chal_keystone_status ??
+      j.derived_outcome?.chal_keystone ??
+      (j.derived_outcome?.chal_keystone_named === false ? 'NONE' : null);
+    const defKs = resolveKeystoneStatusForResult(rawDefKs ?? 'NONE', defWon);
+    const chalKs = resolveKeystoneStatusForResult(rawChalKs ?? 'NONE', chalWon);
+    const defStanding = resolveStandingForResult(
+      ld?.def_standing ?? j.defense_standing,
+      defWon,
+      rawDefKs == null ? null : defKs,
+    );
+    const chalStanding = resolveStandingForResult(
+      ld?.chal_standing ?? j.challenge_standing,
+      chalWon,
+      rawChalKs == null ? null : chalKs,
+    );
+    const defSust = ld?.def_sustained_links ?? dSum?.sustained_links ?? null;
+    const defTot = ld?.def_total_links ?? dSum?.total_links ?? null;
+    const defNc = ld?.def_not_challenged_links ?? dSum?.not_challenged_links ?? null;
+    const chalSust = ld?.chal_sustained_links ?? cSum?.sustained_links ?? null;
+    const chalTot = ld?.chal_total_links ?? cSum?.total_links ?? null;
+    const chalNc = ld?.chal_not_challenged_links ?? cSum?.not_challenged_links ?? null;
+    const defDispShort = formatStandingDisplay(defStanding, {
+      sustainedLinks: defSust,
+      totalLinks: defTot,
+      notChallengedLinks: defNc,
+      keystoneFailed: defKs === 'BROKEN',
+      noKeystoneNamed: dSum?.no_keystone_named,
+      includeDefinition: false,
+    });
+    const chalDispShort = formatStandingDisplay(chalStanding, {
+      sustainedLinks: chalSust,
+      totalLinks: chalTot,
+      notChallengedLinks: chalNc,
+      keystoneFailed: chalKs === 'BROKEN',
+      noKeystoneNamed: cSum?.no_keystone_named,
+      includeDefinition: false,
+    });
+    const defDispFull = formatStandingDisplay(defStanding, {
+      sustainedLinks: defSust,
+      totalLinks: defTot,
+      notChallengedLinks: defNc,
+      keystoneFailed: defKs === 'BROKEN',
+      noKeystoneNamed: dSum?.no_keystone_named,
+      includeDefinition: true,
+    });
+    const chalDispFull = formatStandingDisplay(chalStanding, {
+      sustainedLinks: chalSust,
+      totalLinks: chalTot,
+      notChallengedLinks: chalNc,
+      keystoneFailed: chalKs === 'BROKEN',
+      noKeystoneNamed: cSum?.no_keystone_named,
+      includeDefinition: true,
+    });
+    const defCountTail = ld
+      ? ` (${ld.def_breaks + ld.def_unfooted + ld.def_conceded + ld.def_narrow_cap}: b=${ld.def_breaks}, u=${ld.def_unfooted}, c=${ld.def_conceded}, nc=${ld.def_narrow_cap}, KS=${defKs})`
+      : ` (${j.conceded_links}${defKs !== 'NONE' ? `, KS=${defKs}` : ''})`;
+    const chalCountTail = ld
+      ? ` (${ld.chal_breaks + ld.chal_unfooted + ld.chal_conceded + ld.chal_narrow_cap}: b=${ld.chal_breaks}, u=${ld.chal_unfooted}, c=${ld.chal_conceded}, nc=${ld.chal_narrow_cap}, KS=${chalKs})`
+      : ` (${j.challenger_conceded_links}${chalKs !== 'NONE' ? `, KS=${chalKs}` : ''})`;
+    return {
+      seatOut,
+      defStanding,
+      chalStanding,
+      defKs,
+      chalKs,
+      defDispShort,
+      chalDispShort,
+      defDispFull,
+      chalDispFull,
+      defCountTail,
+      chalCountTail,
+    };
+  };
 
   // 1. Header
   const headerLines = [
@@ -708,11 +801,9 @@ export function formatDebateMarkdown(
     '**Judges:**\n' +
       seated
         .map((j, idx) => {
-          const ld = parseLedgerDetailLine(j.raw_text);
-          const standingDetail = ld
-            ? `DEF ${ld.def_standing} (${ld.def_breaks + ld.def_unfooted + ld.def_conceded + ld.def_narrow_cap}: b=${ld.def_breaks}, u=${ld.def_unfooted}, c=${ld.def_conceded}, nc=${ld.def_narrow_cap}, KS=${ld.keystone}) vs CHAL ${ld.chal_standing} (${ld.chal_breaks + ld.chal_unfooted + ld.chal_conceded + ld.chal_narrow_cap}: b=${ld.chal_breaks}, u=${ld.chal_unfooted}, c=${ld.chal_conceded}, nc=${ld.chal_narrow_cap})`
-            : `DEF ${j.defense_standing} ${j.conceded_links} vs CHAL ${j.challenge_standing} ${j.challenger_conceded_links}`;
-          return `- Panel judge ${idx + 1}: ${formatTranscriptSeat(j.seat)} (${j.api_model}) -- ${resolveSeatTranscriptOutcome(j)} (${standingDetail})`;
+          const v = resolveSeatStandingView(j);
+          const standingDetail = `DEF ${v.defDispShort}${v.defCountTail} vs CHAL ${v.chalDispShort}${v.chalCountTail}`;
+          return `- Panel judge ${idx + 1}: ${formatTranscriptSeat(j.seat)} (${j.api_model}) -- ${v.seatOut} (${standingDetail})`;
         })
         .join('\n'),
     (() => {
@@ -750,11 +841,9 @@ export function formatDebateMarkdown(
         ]
       : []),
     ...seated.map((j, idx) => {
-      const ld = parseLedgerDetailLine(j.raw_text);
-      const standingCell = ld
-        ? `DEF ${ld.def_standing} (${ld.def_breaks + ld.def_unfooted + ld.def_conceded + ld.def_narrow_cap}: b=${ld.def_breaks}, u=${ld.def_unfooted}, c=${ld.def_conceded}, nc=${ld.def_narrow_cap}, KS=${ld.keystone}) / CHAL ${ld.chal_standing} (${ld.chal_breaks + ld.chal_unfooted + ld.chal_conceded + ld.chal_narrow_cap}: b=${ld.chal_breaks}, u=${ld.chal_unfooted}, c=${ld.chal_conceded}, nc=${ld.chal_narrow_cap})`
-        : `DEF ${j.defense_standing} (${j.conceded_links}) / CHAL ${j.challenge_standing} (${j.challenger_conceded_links})`;
-      return `| Panel judge ${idx + 1} (${formatTranscriptSeat(j.seat)}) | ${resolveSeatTranscriptOutcome(j)} -- ${standingCell}${dualAlarmSeatSet.has(j.seat) ? ' [ALARM: 0 vs 0]' : ''} |`;
+      const v = resolveSeatStandingView(j);
+      const standingCell = `DEF ${v.defDispShort}${v.defCountTail} / CHAL ${v.chalDispShort}${v.chalCountTail}`;
+      return `| Panel judge ${idx + 1} (${formatTranscriptSeat(j.seat)}) | ${v.seatOut} -- ${standingCell}${dualAlarmSeatSet.has(j.seat) ? ' [ALARM: 0 vs 0]' : ''} |`;
     }),
     ...(allJudgments.some(j => j.removed)
       ? [
@@ -837,7 +926,7 @@ export function formatDebateMarkdown(
       '- **[L3] Cross-reference:** what the rest of scripture says.',
       `- **[L4] Inference:** ${CHAPTER2_LAYER4_RULE_VERBATIM}`,
     ].join('\n'),
-    '**How the case is judged.** To win, the challenger must collapse the defender\'s chain, the linked argument the defender builds for the topic. Defeating one isolated verse or term does not collapse the chain. A link fails when the other side shows from the text that the link cannot agree with the meaning of a verse pressed against it (with its layers) and its side shows no fit, or when the link is left without footing, conceded, or narrowed past the second valid narrowing. One failed non-keystone link leaves a side PROP-DEPENDENT (and the defender still wins if its keystone stands); a side\'s chain collapses only when 2 or more links fail, or when its keystone fails or is conceded. No one verse need state the contrary.',
+    '**How the case is judged.** To win, the challenger must break the defender\'s chain, the linked argument the defender builds for the topic. Defeating one isolated non-keystone verse or term does not break the chain. A link fails when the other side shows from the text that the link cannot agree with the meaning of a verse pressed against it (with its layers) and its side shows no fit, or when the link is left without footing, conceded, or narrowed past the second valid narrowing. One failed non-keystone link leaves a winning side KEYSTONE HELD (when its keystone was challenged and held) or KEYSTONE NOT CHALLENGED (when no listed press reached its keystone), and leaves a non-winning side ONE LINK FAILED; the defender still wins when its chain does not fail. A side\'s chain fails when only its keystone fails (KEYSTONE BROKEN) or when 2 or more links fail (COLLAPSED). No one verse need state the contrary.',
     '**The link round and close rounds.** The challenger ends its second round ([DR2]), and the defender ends its link round ([CR3]), by listing up to six of the other side\'s inferences that it says have no footing. Each side then answers every item on the list against it in Round 3 ([CR3] for Defender, [DR3] for Challenger), showing the verses and layers it rests on or conceding that it has no footing. Round 4 gives each side a close ([CR4] for Defender, [DR4] for Challenger): no new verses may be introduced in Close (any verse not already cited in Rounds 1 to 3 is marked NEW IN CLOSE and is not counted), and the Defender\'s close answers witnesses still pressed against its chain without grading or pressing Challenger links.',
     '**Labels in the judges\' texts.** [CR1], [CR2], [CR3], and [CR4] are the Defender\'s rounds 1 to 4; [DR1], [DR2], [DR3], and [DR4] are the Challenger\'s rounds 1 to 4. D1, D2, and so on are the links of the Defender\'s declared chain in [CR1], where the last link (Dn) is the Defender\'s keystone. C1, C2, and so on are the Challenger\'s premises answered in [DR3] (from the list charged in [CR3]), and CK is the Challenger\'s Round 1 final conclusion keystone.',
     '**How each judge reaches a verdict.** Every judge grades each link, pressed witness, and collision on the shared checklist, and each seat\'s outcome is derived symmetrically from the two chains:',
@@ -856,14 +945,17 @@ export function formatDebateMarkdown(
       '- **NARROWING vs. REWRITE.** A narrowing touches at most one Round 1 position sentence of a link (a dropped Round 1 step counts as a changed sentence) and is NARROWED_SPARED only when the kept words by themselves still carry that touched sentence. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is graded CONCEDED. Up to two valid narrowings are spared; each narrowing after the second counts as a failed link.',
       '- **VERSE CITATION (whole-verse rule).** A verse counts as evidence, footing, a witness, or an answer only when its book, chapter, and verse are stated and the exact 1611 KJV wording is written whole. Paraphrased, misquoted, or unreferenced text does not count.',
       '- **VOID PREMISE.** A premise charged without a verbatim quote from an earlier round of the opponent, or charged in terms stronger than its quote, is VOID and counts for neither side; a conceded answer to a void premise is not a concession.',
-      '- **KEYSTONE (both sides).** The keystone is the last line of each side\'s Round 1 declared chain (or topic answer): Dn for Defender and CK for Challenger. A keystone explicitly withdrawn, conceded, textually broken, or contradicted or agreed against by that side\'s own words in any round (automatic concede) collapses that side\'s chain. In the panel ledger summary at the top of each judge\'s section, the KEYSTONE: line prints the Defender\'s keystone status only (KEYSTONE: STANDS or KEYSTONE: BROKEN; a conceded Defender keystone is printed as KEYSTONE: BROKEN), while a failed or conceded CK collapses the Challenger\'s standing to COLLAPSED.',
+      '- **KEYSTONE (both sides).** The keystone is the last line of each side\'s Round 1 declared chain (or topic answer): Dn for Defender and CK for Challenger. A keystone explicitly withdrawn, conceded, textually broken, or contradicted or agreed against by that side\'s own words in any round (automatic concede) collapses that side\'s chain. Each side\'s keystone line (KEYSTONE: for Defender, CHALLENGER KEYSTONE: for Challenger) prints HELD (winning side, pressed and not broken), NOT CHALLENGED (no listed press reached the keystone), challenged, not broken (non-winning side, pressed and not broken), BROKEN (broken, withdrawn, or conceded), or NONE (no keystone named). A non-winning side never prints HELD.',
     ].join('\n'),
-    '**What the standings mean.** Both sides use the same four symmetric words based on failed links (across textual breaks, unfooted inferences, concessions, and narrowings past the second) and open links (UNDERDETERMINED, UNREADABLE, or NOT ENTERED):',
+    '**What the standings mean.** Both sides use the same symmetric standing labels with link counts (`X/Y LINKS SUSTAINED`, plus `, N NOT CHALLENGED` when links nobody pressed stand unfailed; `X` is the links pressed and standing, `Y` is all links on that side, and a link that failed by its own side\'s concession is failed, never NOT CHALLENGED):',
     [
-      '- **SELF-SUPPORTED:** 0 failed links and 0 open links.',
-      '- **UNPROVEN:** 0 failed links and 1 or more open links.',
-      '- **PROP-DEPENDENT:** 1 failed non-keystone link (with at least 2 links and the keystone standing).',
-      '- **COLLAPSED:** 2 or more failed links, or all links failed, or the keystone failed or conceded.',
+      '- **SELF-SUPPORTED:** no link broken, and no challenge left undecided.',
+      '- **UNBROKEN:** no link broken, but a judge left at least one challenge undecided.',
+      '- **KEYSTONE HELD:** one link failed, the side won, and its keystone was challenged and held.',
+      '- **KEYSTONE NOT CHALLENGED:** one link failed, the side won, and no listed press reached its keystone.',
+      '- **KEYSTONE BROKEN:** only the keystone failed.',
+      '- **COLLAPSED:** two or more links failed.',
+      '- **ONE LINK FAILED:** one link failed, not the keystone, and the side did not win.',
     ].join('\n'),
   ].join('\n\n');
 
@@ -941,12 +1033,14 @@ export function formatDebateMarkdown(
     );
   };
   const judgesSec = seated
-    .map(
-      (j, idx) =>
+    .map((j, idx) => {
+      const v = resolveSeatStandingView(j);
+      return (
         `## Panel judge ${idx + 1} (${formatTranscriptSeat(j.seat)} -- ${j.api_model})\n\n` +
-        `**Result:** ${resolveSeatTranscriptOutcome(j)} | **Defense Standing:** ${j.defense_standing} (${j.conceded_links}) | **Challenge Standing:** ${j.challenge_standing} (${j.challenger_conceded_links})\n\n` +
-        formatJudgeBody(j),
-    )
+        `**Result:** ${v.seatOut} | **Defense Standing:** ${v.defDispFull} | **Defense Keystone:** ${v.defKs} | **Challenge Standing:** ${v.chalDispFull} | **Challenge Keystone:** ${v.chalKs}\n\n` +
+        formatJudgeBody(j)
+      );
+    })
     .join('\n\n');
 
   // 11. Removed seats + completion stamp (Central time + elapsed m min s s per Format Markdown L179)
@@ -1254,8 +1348,8 @@ export function buildStudentBadTestimonyReportForCheckpoint(
 export function matchesCloseRoundGradingLine(line: string): boolean {
   const s = String(line || '');
   const structuralRe =
-    /\b(?:LINK\s+\d+\s+IS\s+BROKEN\b|CONCEDED\s+BY\s+(?:DEFENDER|CHALLENGER)\b|PRESSED\s+WITH\s*:|DEFENDER\s+CONCEDES\b|CHALLENGER\s+CONCEDES\b|LINK\s+\d+\s+FAILS\b|LINK\s+\d+\s+COLLAPSES\b|LINK\s+\d+\s+STANDS\b|VERDICT\s*:|RULING\s*:|UNSUPPORTED-L4\b|KEYSTONE\s*:|(?:(?:DEFENSE|CHALLENGE)\s+)?STANDING\s*:?\s*(?:SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b)/i;
-  const upperStandingRe = /\b(?:SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/;
+    /\b(?:LINK\s+\d+\s+IS\s+BROKEN\b|CONCEDED\s+BY\s+(?:DEFENDER|CHALLENGER)\b|PRESSED\s+WITH\s*:|DEFENDER\s+CONCEDES\b|CHALLENGER\s+CONCEDES\b|LINK\s+\d+\s+FAILS\b|LINK\s+\d+\s+COLLAPSES\b|LINK\s+\d+\s+STANDS\b|VERDICT\s*:|RULING\s*:|UNSUPPORTED-L4\b|KEYSTONE\s*:|(?:(?:DEFENSE|CHALLENGE)\s+)?STANDING\s*:?\s*(?:SELF-SUPPORTED|UNBROKEN|KEYSTONE\s+HELD|KEYSTONE\s+NOT\s+CHALLENGED|KEYSTONE\s+BROKEN|ONE\s+LINK\s+FAILED|PROP-DEPENDENT|COLLAPSED)\b)/i;
+  const upperStandingRe = /\b(?:SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED)\b/;
   return structuralRe.test(s) || upperStandingRe.test(s);
 }
 
