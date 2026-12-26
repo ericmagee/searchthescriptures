@@ -160,6 +160,13 @@ test('NS-7: an open grade has its parts only with two quotes of the pressed vers
   const whole = '"before they came together" carries the one and "was espoused to Joseph" the other; no [L3] row decides.';
   assert.deepEqual(openGradeLacks(c(whole), verse), []);
   assert.deepEqual(openGradeLacks({ ...c('Open.'), layers: { l2: 'no lexicon line decides', l3: whole, l4: whole, statement: whole } }, verse), ['two quotes of the pressed verse', 'the missing layer'], 'read in the reason alone');
+  // Two different quotes, neither inside the other, each of two words or more; and a layer that does not decide or is missing.
+  for (const bad of [
+    whole.replace('was espoused to Joseph', 'before they came together'), whole.replace('was espoused to Joseph', 'they came together'), whole.replace('was espoused to Joseph', 'she'),
+  ]) assert.deepEqual(openGradeLacks(c(bad), verse), ['two quotes of the pressed verse'], bad);
+  const says = (tail: string) => openGradeLacks(c(whole.replace('no [L3] row decides', tail)), verse);
+  for (const good of ['the [L2] line does not settle it', 'an [L3] row is missing', 'missing layer: [L2]', 'neither the lexicon nor a cross-reference decides', "the Greek doesn't exclude either", 'no lexicon line is laid that settles it']) assert.deepEqual(says(good), [], good);
+  for (const bad of ['no Greek word at issue', 'the lexicon is quoted', 'not of the flesh', '"not willing" stands in [L1]']) assert.deepEqual(says(bad), ['the missing layer'], bad);
   // Two reasons of the debate of 12-25 20:39 CST that passed while the layers beside the reason were read.
   for (const reason of ['P5 Matthew 1:23 with Isaiah 7:14 and Genesis 24:43 leaves timing open, UNDERDETERMINED.', "Luke 1:35 answers Luke 1:34; Genesis 21:1–2 supplies the compatibility analogy. V7's failure does not alone prove exclusion."])
     assert.equal(openGradeLacks({ ...c(reason), layers: { l2: 'not settled by lexicon', l3: whole } }, verse).length, 2);
@@ -188,7 +195,7 @@ for (const [side, id, p, d] of [['DEFENDER', 'P1', 'V1', 'D2'], ['CHALLENGER', '
     const formOnly = on(() => buildVerdictLedgerRetryUserPrompt([{ item_id: 'D1', code: 'MISSING_FOUR_PARTS', reason: 'no layers' }], true, { onlyItemsAtFault: true }));
     assert.ok(formOnly.includes('holds only these items, each in the form required before') && formOnly.includes('Where the list has no item of a kind') && !formOnly.includes('your ruling changes'));
     const both = on(() => buildVerdictLedgerRetryUserPrompt([{ item_id: 'D1', code: 'MISSING_FOUR_PARTS', reason: 'no layers' }, defect], true, { onlyItemsAtFault: true }));
-    assert.ok(/MECHANICAL VALIDATION FAILED on [^\n]*\n1\. D1: no layers\n\nFix ONLY/.test(both) && both.includes(`${GRADES_LEFT_OPEN}\n1. COLLISION`));
+    assert.ok(/MECHANICAL VALIDATION FAILED on [^\n]*\n1\. D1: no layers\n\nAnswer the open grade\(s\) and fix the mechanical\/citation\/schema defect\(s\) listed above\. Return/.test(both) && !both.includes('Fix ONLY') && both.includes(`${GRADES_LEFT_OPEN}\n1. COLLISION`));
     const sheetNow = ledger('Both stand.');
     stampUnresolvedWeighFirstLacks(sheetNow, [defect]);
     assert.deepEqual(partsMissingLines(sheetNow.collisions).map(x => x.replace(/^.*?PARTS/, 'PARTS')), ['PARTS MISSING: two quotes of the pressed verse; the missing layer']);
@@ -262,3 +269,23 @@ test('NS-11: with an older switch beside the new one a debate stops at its first
   }
   assert.equal(used, 0);
 });
+
+for (const [side, d] of [['DEFENDER', 'D'], ['CHALLENGER', 'C']] as const)
+  test(`NS-15 ${side}: a grade not entered for want of layers is an open one, at a link and at a collision; today it counts as neither (Wall 19401 B 2)`, () => {
+    const marks = (m: Mark): [Mark[], Mark[]] => (side === 'DEFENDER' ? [[S, m, S], [S, S, S]] : [[S, S, S], [S, m, S]]);
+    const read = (ledger: any, cl: any) => {
+      const o: any = deriveSeatOutcome(ledger, { checklist: cl } as any);
+      return [side === 'DEFENDER' ? o.defense_standing : o.challenge_standing, (side === 'DEFENDER' ? o.def_links_summary : o.chal_links_summary).open_links];
+    };
+    const atLink = sheet(...marks(S));
+    atLink.ledger.links.find((l: any) => l.id === `${d}2`).not_entered_no_layers = true;
+    assert.deepEqual(on(() => read(atLink.ledger, atLink.cl)), ['UNPROVEN', [`${d}2`]]);
+    assert.deepEqual(off(() => read(atLink.ledger, atLink.cl)), ['SELF-SUPPORTED', []]);
+    for (const grade of ['STANDS', `${side}_LINK_BROKEN`]) {
+      const at = sheet(...marks(O));
+      Object.assign(at.ledger.collisions[0], { grade, not_entered_no_layers: true });
+      assert.deepEqual(on(() => read(at.ledger, at.cl)), ['UNPROVEN', [`${d}2`]], grade);
+      const lines = on(() => openLinkCauseLines(at.ledger, deriveSeatOutcome(at.ledger, { checklist: at.cl } as any)));
+      assert.deepEqual(lines, [`- ${side === 'DEFENDER' ? 'Defender' : 'Challenger'} links open for want of a grade: ${d}2. Links that the judge left open: none.`]);
+    }
+  });

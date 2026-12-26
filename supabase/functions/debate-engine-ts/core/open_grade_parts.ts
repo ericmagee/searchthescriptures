@@ -10,16 +10,28 @@ import type { CanonicalChecklist, DerivedSeatOutcome, LedgerCollisionEntry, Ledg
 const id = (x: unknown): string => String(x ?? '').trim().toUpperCase();
 const words = (s: string): string => s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9']+/g, ' ').trim();
 const LAYER = '(?:\\[?L[1-3]\\b|layers?\\b|lexicon|cross-?references?\\b|Hebrew|Greek)';
-const MISSING = '(?:missing|lack(?:s|ing)?|absent|wanting|needed|needs?|no|not|none|neither|nor|without)';
-const NAMES_MISSING_LAYER = new RegExp(`\\b${MISSING}\\b[^.;]{0,120}${LAYER}|${LAYER}[^.;]{0,120}\\b${MISSING}\\b`, 'i');
+const DECIDES = '(?:decid|settl|exclud|resolv|determin|choos|rul(?:e|es|ing)\\b|shows?\\b|shown|stat(?:e|es|ed)\\b|names?\\b|says?\\b|tells?\\b|laid|given|found|decisive)';
+const LACKS = '(?:missing|lack(?:s|ing)?|absent|wanting|silent|needed|needs?)';
+/** A lower layer named as missing, or as one that does not decide; a "no" that stands near a layer word is not enough. */
+const NAMES_MISSING_LAYER = new RegExp(
+  [
+    `\\b${LACKS}\\b[^.;]{0,60}${LAYER}`,
+    `${LAYER}[^.;]{0,60}\\b${LACKS}\\b`,
+    `\\b(?:no|neither|nor|without)\\b[^.;]{0,60}${LAYER}[^.;]{0,60}\\b${DECIDES}`,
+    `${LAYER}[^.;]{0,60}(?:\\b(?:not|cannot|neither|never)\\b|n't\\b)[^.;]{0,40}\\b${DECIDES}`,
+  ].join('|'),
+  'i',
+);
 
 /** What an open grade still lacks: the pressed verse quoted twice, once for each meaning, and the lower layer that is missing. Read in `reason` alone, where the page orders them. */
 export function openGradeLacks(c: LedgerCollisionEntry, verseText: string): string[] {
   const said = String(c.reason ?? '');
+  const QUOTED = /["\u201C]([^"\u201C\u201D\n]+)["\u201D]/g;
   const verse = ` ${words(verseText)} `;
-  const quotes = [...said.matchAll(/["\u201C]([^"\u201C\u201D\n]+)["\u201D]/g)].map(m => words(m[1])).filter(Boolean);
-  const fromVerse = verse.trim() ? quotes.filter(q => verse.includes(` ${q} `)) : quotes;
-  return [...(fromVerse.length >= 2 ? [] : ['two quotes of the pressed verse']), ...(NAMES_MISSING_LAYER.test(said) ? [] : ['the missing layer'])];
+  const quotes = [...said.matchAll(QUOTED)].map(m => words(m[1])).filter(q => q.includes(' ') && (!verse.trim() || verse.includes(` ${q} `)));
+  // Two different quotes, neither inside the other.
+  const two = quotes.some((q, i) => quotes.slice(i + 1).some(r => !` ${q} `.includes(` ${r} `) && !` ${r} `.includes(` ${q} `)));
+  return [...(two ? [] : ['two quotes of the pressed verse']), ...(NAMES_MISSING_LAYER.test(said.replace(QUOTED, ' ')) ? [] : ['the missing layer'])];
 }
 
 export function openGradesWithoutTheirParts(
@@ -36,7 +48,7 @@ export function openGradesWithoutTheirParts(
     const lacks = openGradeLacks(c, verses.map(v => verseText(v) || '').join(' ') || c.pressed_verse || '');
     if (lacks.length === 0) return [];
     const side: LedgerSide = listed?.target_side ?? c.target_side ?? (c.def_link ? 'DEFENDER' : 'CHALLENGER');
-    return [{ c, lacks, side, verses, link: (side === 'DEFENDER' ? c.def_link : c.chal_link) || '' }];
+    return [{ c, lacks, side, verses, link: (side === 'DEFENDER' ? c.def_link || listed?.def_link : c.chal_link || listed?.chal_link) || '' }];
   });
   if (back.length === 0) return [];
   // One list for all of them, so that a block which stands under one item is named, not printed again, under the next.

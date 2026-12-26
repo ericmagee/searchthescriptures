@@ -1,5 +1,4 @@
 import { answerCheckConditionEnabled, checkConditionLines, checkStatementIs, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from '../core/answer_check_condition.ts';
-import { noFailedLink } from '../core/signed_words.ts';
 import { decisionStatementsEnabled, RESULT_STATEMENT_FORM, resultStatementOf, statementOf, statementText, withStatementOf } from '../core/decision_statements.ts';
 import { mendedLine, readWholeSheet, unreadableSheetReason } from '../core/sheet_mend.ts';
 import {
@@ -17,6 +16,7 @@ import {
   enforcerLinksRetryClause,
   hasValidDecisionLayers,
 } from '../core/readers_layers_rule.ts';
+import { noFailedLink } from '../core/signed_words.ts';
 import {
   buildLastWordsSendBackPrompt,
   checkLastWords,

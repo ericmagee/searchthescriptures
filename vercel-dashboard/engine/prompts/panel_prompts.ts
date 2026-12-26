@@ -1482,7 +1482,7 @@ export function buildVerdictLedgerRetryUserPrompt(
   // A grade left open is no fault of form: it stands under its own opening, and only the items of form are to be "fixed".
   const open = defects.filter(d => d.code === 'OPEN_WITHOUT_ITS_PARTS');
   const form = defects.filter(d => d.code !== 'OPEN_WITHOUT_ITS_PARTS');
-  const fix = form.length > 0 ? 'Fix ONLY the mechanical/citation/schema defect(s) listed above' : '';
+  const fix = form.length === 0 ? '' : open.length > 0 ? 'Answer the open grade(s) and fix the mechanical/citation/schema defect(s) listed above' : 'Fix ONLY the mechanical/citation/schema defect(s) listed above';
   const lines = [
     ...(phase2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(n5), ''] : []),
     JUDGE_ENFORCER_OPERATOR_MANTRA,
