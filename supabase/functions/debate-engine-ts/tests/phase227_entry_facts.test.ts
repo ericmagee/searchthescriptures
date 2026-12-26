@@ -26,14 +26,13 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
   };
   const entry = (over: object = {}): any => ({
     num: 1, side, round: `${me}1`, entered_after_round: 2, line_pos_in_round: 5, link_id: `${L}1`, quote: LINE, class: 'CLASS 1', status: 'OPEN', count: 2,
-    card: { l1_verse: '', l2_lexicon: {}, l3_support: '', l4_footing: { disputed_ground_used: `[${me}1] "the servant ate"` }, establishment: '' },
+    card: { l1_verse: '', l2_lexicon: {}, l3_support: '', l4_footing: { disputed_ground_used: `[${me}1] "the servant ate"` }, establishment: 'No row states the meal.' },
     laid_in_rounds: [`${me}1`, `${me}3`], laid_quotes: [LINE, AGAIN], laid_line_positions: [5, 3],
     laid_sightings: [{ round: `${me}1`, quote: LINE }, { round: `${me}3`, quote: AGAIN }], ...over,
   });
-  const print = (ledger: any[], over: object = {}) => entryFactsBlock({ phase2_ledger: ledger, ...over } as any, side, rounds);
+  const print = (ledger: any[], over: object = {}, o: object = {}) => entryFactsBlock({ phase2_ledger: ledger, ...over } as any, side, rounds, o);
 
-  test(`P227-1 ${side}: off, or with nothing that counts, it prints nothing; on, the whole print`, async () => {
-    for (const v of [undefined, '', 'false', '0']) await on(v, () => assert.equal(print([entry()]), ''));
+  test(`P227-1 ${side}: with nothing that counts it prints nothing; else the whole print`, async () => {
     await on('true', () => {
       for (const status of ['ANSWERED', 'DISPUTED', 'NOT_SHOWN', 'CORRECTED_BY_SIDE']) assert.equal(print([entry({ status })]), '', status);
       assert.equal(print([entry({ count: 0 })]), '');
@@ -41,16 +40,44 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
       for (const state of [null, undefined, {}]) assert.equal(entryFactsBlock(state as any, side, rounds), '');
       const p = print([entry()]);
       for (const part of [
-        `ENTRY 1 | circular | LINK ${L}1 | counts 2 | entered after Round 2`,
-        `THE LINE CHARGED: [${me}1] "${LINE}"`,
-        `ITS BLOCK AS IT STOOD IN [${me}1]:`, '[L2] H398 akal, "to eat"', '[L3] Genesis 24:33 "I will not eat"',
-        `THE REASON OF THE STEP, AS THE ADMIN COPIED IT: [${me}1] "the servant ate"`,
+        `ENTRY 1 | circular | LINK ${L}1 | counts 2 | open | entered after Round 2`,
+        `THE LINE CHARGED: [${me}1] "${LINE}"\nWHY IT IS ENTERED: [L1] `, `ITS BLOCK AS IT STOOD IN [${me}1]:`, "[L4] No row states the meal.", '[L2] H398 akal, "to eat"', '[L3] Genesis 24:33 "I will not eat"',
+        `THE REASON OF THE STEP, AS THE DASHBOARD ADMIN COPIED IT: [${me}1] "the servant ate"`,
         `WHAT MADE THE COUNT: (1) [${me}1] "${LINE}" (2) [${me}3] "${AGAIN}"`,
         `YOUR ANSWER: [${me}3] "Entry 1: `, 'YOUR COUNT: 2.',
       ]) assert.ok(p.includes(part), part);
       assert.ok(!/Other words|undefined|null|NOT TAKEN|YOU WITHDREW|CONCEDES LINK/.test(p), p);
     });
   });
+
+  test(`P227-7 ${side}: an open entry's layers stand once on the page of a round; no answer is asked for before its turn`, () => on('true', () => {
+    const why = 'WHY IT IS ENTERED:';
+    for (const page of [3, 4]) {
+      assert.ok(!print([entry()], {}, { page }).includes(why), 'printed just above');
+      assert.ok(print([entry({ status: 'WITHDRAWN', count: 1 })], {}, { page }).includes(why));
+    }
+    assert.ok(print([entry()]).includes(why), 'before the appeal, of every entry');
+    const bare = { quote: 'Words of no reply.', laid_quotes: ['Words of no reply.'], laid_sightings: undefined, laid_in_rounds: [`${me}1`], count: 1 };
+    for (const [after, page, want] of [[2, 3, 'NONE YET. This round is your turn to answer it.'], [3, 4, 'NONE YET. This round is your turn to answer it.'], [2, 4, 'NONE FOUND'], [2, undefined, 'NONE FOUND'], [3, undefined, 'NONE FOUND'], [4, undefined, 'NONE. The entry was made after the last round.']] as const)
+      assert.ok(print([entry({ ...bare, entered_after_round: after })], {}, { page }).includes(`YOUR ANSWER: ${want}\n`), `${after} ${page}`);
+  }));
+
+  test(`P227-8 ${side}: withdrawals in every form of a reply, the state in the head line, the newest reply, the round of an answer (Walls 19720 A, 19723 C)`, () => on('true', () => {
+    const with4 = (text: string, over: object = {}) => entryFactsBlock({ phase2_ledger: [entry(over)] } as any, side, { ...rounds, [`${me}4`]: text });
+    for (const t of [`I withdraw "${LINE}"`, `Entry 1: I withdraw "${LINE}"`, `**Entry 1:** I withdraw "${LINE}"`, `Entry 1: "${LINE}"\nI withdraw it.`, `Entry on my first line: "${LINE}" I withdraw it.`, `I withdraw:\n\n- "${LINE}"`, `I withdraw "${AGAIN}"`, `WITHDRAWN: I withdraw "${LINE}"`])
+      assert.ok(with4(t).includes(`YOU WITHDREW: [${me}4]`), t);
+    for (const t of [`I do not withdraw "${LINE}"`, `Entry 1: "${LINE}"\nI withdraw nothing.`, `The other side should withdraw "${LINE}"`, 'I withdraw "another line that was never entered here"', `"${LINE}" stands.`]) assert.ok(!with4(t).includes('YOU WITHDREW'), t);
+    for (const [status, word] of [['OPEN', 'open'], ['WITHDRAWN', 'withdrawn'], ['NARROWED', 'narrowed'], ['LAYERS_SHOWN', 'layers added']]) assert.ok(print([entry({ status })]).includes(`| counts 2 | ${word} | entered`), status);
+    const refused = { answer_refused: { round: `${me}3`, words: 'My layers stand.', admin: { reason: 'a' }, backup: { reason: 'b' } } };
+    const two = with4(`Entry 1: "${LINE}" ANSWERED. It stands.`, refused);
+    assert.ok(two.indexOf(`YOUR ANSWER: [${me}3] "My layers stand."\nNOT TAKEN BY THE DASHBOARD ADMIN: a`) > 0 && two.indexOf(`YOUR ANSWER: [${me}4] "Entry 1:`) > two.indexOf('NOT TAKEN'), two);
+    assert.equal(print([entry(refused)]).split('YOUR ANSWER:').length, 2, 'the same reply is printed once');
+    assert.ok(print([entry({ status: 'WITHDRAWN', response_round: `${me}3`, response_quote: `[${me}1] "${LINE}" I take it back.` })]).includes(`YOUR ANSWER: [${me}3] "[${me}1]`));
+    assert.ok(print([entry({ status: 'WITHDRAWN', response_round: `${me}3`, response_quote: `[${me}3] "I take it back."` })]).includes(`YOUR ANSWER: [${me}3] "I take it back."`));
+    assert.ok(!entryFactsBlock({ phase2_ledger: [entry()] } as any, side, { ...rounds, [`${me}3_RAW`]: `Entry 1: "${LINE}" raw words` }).includes('raw words'));
+    const three = [entry(), entry({ num: 2, link_id: `${L}2`, count: 1 })];
+    assert.ok(!print(three, { config: { concedeByCountEnabled: false } }).includes('CONCEDES') && print(three).includes('CONCEDES'));
+  }));
 
   test(`P227-2 ${side}: a refused answer comes with both reasons, in the words of the judges' page; no reply, no reasons`, () => on('true', () => {
     const refused = (over: object) => print([entry({ answer_refused: { round: `${me}3`, words: 'My layers stand.', admin: { reason: 'The row\nnames no meal.' }, backup: { reason: 'It names the errand.', no_layer_named: true }, ...over } })]);
@@ -88,10 +115,16 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
   }));
 }
 
-test('P227-5: the lines of the count are its first and its last ones', () => {
+test('P227-5: the lines of the count are its first and its last ones where one step is counted once, else its first ones', () => {
+  const was = process.env.ONE_STEP_COUNTS_ONCE_ENABLED;
+  process.env.ONE_STEP_COUNTS_ONCE_ENABLED = 'false';
+  assert.deepEqual(countedSightings({ laid_sightings: [1, 2, 3].map(n => ({ round: 'CR1', quote: `line ${n}` })), count: 2 } as any).map(x => x.quote), ['line 1', 'line 2']);
+  process.env.ONE_STEP_COUNTS_ONCE_ENABLED = 'true';
   const s = [1, 2, 3, 4].map(n => ({ round: 'CR1', quote: `line ${n}` }));
   assert.deepEqual(countedSightings({ laid_sightings: s, count: 2 } as any).map(x => x.quote), ['line 1', 'line 4']);
   assert.deepEqual(countedSightings({ laid_quotes: [], count: 1, round: 'CR2', quote: 'q' } as any), [{ round: 'CR2', quote: 'q' }]);
+  if (was === undefined) delete process.env.ONE_STEP_COUNTS_ONCE_ENABLED;
+  else process.env.ONE_STEP_COUNTS_ONCE_ENABLED = was;
 });
 
 test('P227-6: it reaches the page of its own side in Rounds 3 and 4; off, the request is the same to the letter', async () => {

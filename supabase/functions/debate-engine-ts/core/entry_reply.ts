@@ -39,7 +39,7 @@ export function replyIn(text: string, quote: string, norm: (s: string) => string
 }
 
 /** Letters and figures only: tags, marks and brackets fall away. */
-const plain = (s: string): string =>
+export const plain = (s: string): string =>
   s.replace(/\[(?:[CD]R[1-4]|L[1-4])\]/gi, ' ').toLowerCase().replace(/['\u2018\u2019`]/g, '').replace(/[^a-z0-9\u0370-\u03ff\u0590-\u05ff]+/g, ' ').trim();
 
 /** The reply to an entry in a round, by its first quotation or by another place where the line was laid. */
