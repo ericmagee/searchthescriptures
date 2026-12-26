@@ -1,4 +1,4 @@
-import { answerRefused, answerRefusedLine, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
+import { answerRefused, refusedLineOf, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
 import type { AnswerRefused } from './entry_reply.ts';
 import { decisionStatementsEnabled, READER_STATEMENT_RULE, STATEMENT_FORM, withStatementOf } from './decision_statements.ts';
 import { parseDeclaredLinks } from './round_audit.ts';
@@ -5300,7 +5300,8 @@ export function formatDashboardPartABlock(
         }
         const ly = formatEntryLayersFromCard(e.card, kjvMap, lexiconMap);
         lines.push(`[L1] ${ly.l1} [L2] ${ly.l2} [L3] ${ly.l3} [L4] ${ly.l4}`);
-        if (e.status === 'OPEN' && e.answer_refused) lines.push(answerRefusedLine(e.answer_refused));
+        const refused = refusedLineOf(e);
+        if (refused) lines.push(refused);
         if (e.quote_set_by_code_note) {
           lines.push(e.quote_set_by_code_note);
         }
@@ -6493,8 +6494,9 @@ export function renderBadTestimonyDashboardTranscriptSection(
           `  - **Response (${e.response_round || 'prior'}):** "${e.response_quote}"`,
         );
       }
-      if (e.status === 'OPEN' && e.answer_refused) {
-        lines.push(`  - ${answerRefusedLine(e.answer_refused)}`);
+      const refused = refusedLineOf(e);
+      if (e.answer_refused && refused) {
+        lines.push(`  - ${refused}`);
         for (const [who, r] of [['Dashboard admin', e.answer_refused.admin], ['Backup', e.answer_refused.backup]] as const) {
           if (r.layers) lines.push(`  - **${who}, layers:** ${formatReaderFourLayersOneLine(r.layers as FourLayers)}`);
         }
@@ -9137,11 +9139,15 @@ export function applyP5ResponseUpdates(
       lEff === 'ANSWERED' ? verifyLayersInPriorRound(e, l.layers_round, l.response_quote, roundTag) : null;
     const gAns = Boolean(gVerifiedRk) || gNot;
     const lAns = Boolean(lVerifiedRk) || lNot;
+    const isCureForm = (r: Phase2P5ResponseItem['response']): boolean =>
+      r === 'WITHDRAWN' || r === 'NARROWED' || r === 'LAYERS SHOWN';
     const had = e.answer_refused;
     delete e.answer_refused;
     const keepRefused = (): void => {
-      if (!refusedAnswerKeptEnabled() || e.status !== 'OPEN' || ![gEff, lEff].every(r => r === 'NONE' || r === 'ANSWERED')) return;
-      e.answer_refused = answerRefused(roundTag, [e.quote, ...orig.laid_quotes], String(rounds[roundTag] || ''), { ...g, response: gEff }, { ...l, response: lEff }, had);
+      if (!refusedAnswerKeptEnabled() || (isCureForm(gEff) && isCureForm(lEff))) return;
+      const kept = answerRefused(roundTag, [e.quote, ...orig.laid_quotes], String(rounds[roundTag] || ''), { ...g, response: gEff }, { ...l, response: lEff }, had);
+      // On an entry withdrawn or narrowed before, silence is no refused reply.
+      if (e.status === 'OPEN' || ((e.status === 'WITHDRAWN' || e.status === 'NARROWED') && kept.words)) e.answer_refused = kept;
     };
 
     if (gAns && lAns && (gNot || lNot)) {
@@ -9230,9 +9236,6 @@ export function applyP5ResponseUpdates(
       keepRefused();
       return e;
     }
-
-    const isCureForm = (r: Phase2P5ResponseItem['response']): boolean =>
-      r === 'WITHDRAWN' || r === 'NARROWED' || r === 'LAYERS SHOWN';
 
     // Item F (WALL-17102 #3): when both readers name one of the three cure forms
     // (WITHDRAWN, NARROWED, LAYERS SHOWN), update heading to the admin's form
@@ -11790,6 +11793,13 @@ export const NOT_SHOWN_REPORT_LINE =
   'This line was questioned after the last round. The side had no turn to answer it, and nothing is counted for it.';
 
 function formatStudentSideAction(entry: Phase2LedgerEntry): string {
+  const did = studentSideAction(entry);
+  const r = entry.answer_refused;
+  const refused = r && (r.words || r.admin.taken || r.backup.taken) ? refusedLineOf(entry) : undefined;
+  return !refused ? did : did === 'said nothing' ? refused : `${did}. ${refused}`;
+}
+
+function studentSideAction(entry: Phase2LedgerEntry): string {
   const rq = entry.response_quote ? ` ("${entry.response_quote}")` : '';
   switch (entry.status) {
     case 'WITHDRAWN':

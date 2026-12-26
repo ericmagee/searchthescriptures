@@ -58,33 +58,48 @@ export function standsInItsReply(laidQuote: string | null | undefined, quotes: s
 
 export const refusedAnswerKeptEnabled = (): boolean => isOn('REFUSED_ANSWER_KEPT_ENABLED');
 
-/** What a side wrote to an entry where neither reader took it, with the reason of each; `words` is null where no reply was found (Walls 19222 D, 19223 B). */
+/** What a side wrote to an entry where the readers did not both take it, with the reason of each; `words` is null where no reply was found (Walls 19222 D, 19223 B). `taken`: as what that reader took it (Wall 19282, 6). */
 export interface AnswerRefused {
   round: string;
   words: string | null;
-  admin: { reason: string; layers?: unknown };
-  backup: { reason: string; layers?: unknown };
+  admin: { reason: string; layers?: unknown; taken?: string };
+  backup: { reason: string; layers?: unknown; taken?: string };
 }
 interface Reading { why?: string; response?: string; response_quote?: string | null; layers?: unknown }
 
 /** A sentence with its closing point, also behind a closing mark. */
 const ended = (s: string): string => (/[.!?]["'\u2019\u201d)\]]*$/.test(s) ? s : `${s}.`);
 
-/** The record of a reply that neither reader took. The code finds the words; where it finds none, those a reader gave as the reply; a line laid again is no reply (Wall 19231 A 1). */
+const TAKES_IT = new Set(['WITHDRAWN', 'NARROWED', 'LAYERS SHOWN']);
+/** Words that a reader gives as the reply, where they stand in that round; "NONE" and words of an earlier round are none. */
+const saidInRound = (words: string | null | undefined, round: string): string => {
+  const said = String(words ?? '').trim();
+  const parts = said.split(/\.\s?\.\s?\.|\u2026/).map(plain).filter(Boolean);
+  const none = /^\W*(?:none|null|n\/?a|not laid|omitted)\W*$/i.test(said);
+  return !none && parts.length > 0 && parts.every(w => ` ${plain(round)} `.includes(` ${w} `)) ? said : '';
+};
+
+/** The record of a reply that the readers did not both take. The code finds the words; where it finds none, those a reader gave as the reply; a line laid again is no reply (Wall 19231 A 1). */
 export function answerRefused(round: string, quotes: string[], text: string, admin: Reading, backup: Reading, had?: AnswerRefused): AnswerRefused {
-  const given = [admin.response_quote, backup.response_quote].map(s => String(s ?? '').trim()).find(Boolean);
+  const given = [admin.response_quote, backup.response_quote].map(s => saidInRound(s, text)).find(Boolean);
   const words = replyToEntry(quotes, text.replace(/\r\n/g, '\n')) || given || null;
-  if (!words && had?.words) return had;
   const of = (r: Reading): AnswerRefused['admin'] => ({
     reason: [ended(String(r.why ?? '').trim() || 'NO REASON GIVEN'), ...(r.response === 'ANSWERED' ? ['The layers it names were not found in an earlier round.'] : [])].join(' '),
     ...(r.layers ? { layers: r.layers } : {}),
+    ...(TAKES_IT.has(r.response ?? '') ? { taken: r.response } : {}),
   });
-  return { round, words, admin: of(admin), backup: of(backup) };
+  const now = { round, words, admin: of(admin), backup: of(backup) };
+  return !words && had?.words && !now.admin.taken && !now.backup.taken ? had : now;
 }
 
 /** The line under the entry, for the judges, the report and the two approvers. It never says ANSWERED of its own. */
 export function answerRefusedLine(r: AnswerRefused): string {
-  if (!r.words) return 'NO REPLY FOUND TO THIS LINE.';
+  if (!r.words && !r.admin.taken && !r.backup.taken) return 'NO REPLY FOUND TO THIS LINE.';
   const flat = (s: string): string => s.replace(/\s+/g, ' ').trim();
-  return `ITS SIDE REPLIED IN [${r.round}]: "${flat(r.words)}". NOT TAKEN BY THE DASHBOARD ADMIN: ${flat(r.admin.reason)} NOT TAKEN BY THE BACKUP: ${flat(r.backup.reason)}`;
+  const by = (who: string, x: AnswerRefused['admin']): string => `${x.taken ? `TAKEN BY THE ${who} AS ${x.taken}` : `NOT TAKEN BY THE ${who}`}: ${flat(x.reason)}`;
+  return `${r.words ? `ITS SIDE REPLIED IN [${r.round}]: "${flat(r.words)}". ` : ''}${by('DASHBOARD ADMIN', r.admin)} ${by('BACKUP', r.backup)}`;
 }
+
+/** The line, where the entry still counts: open, or withdrawn or narrowed before this reply (Wall 19274 M7). */
+export const refusedLineOf = (e: { status: string; count: number; answer_refused?: AnswerRefused }): string | undefined =>
+  e.answer_refused && (e.status === 'OPEN' || (e.count > 0 && (e.status === 'WITHDRAWN' || e.status === 'NARROWED'))) ? answerRefusedLine(e.answer_refused) : undefined;

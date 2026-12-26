@@ -1,5 +1,5 @@
 /** The two approvers of an OVERRIDE, line by line, and what follows from their answers (Wall 19170 C, 19176 B). */
-import { answerRefusedLine } from '../core/entry_reply.ts';
+import { refusedLineOf } from '../core/entry_reply.ts';
 import {
   checkReaderPostureReply,
   CLASS_RULE_HEAD,
@@ -91,7 +91,7 @@ export function entryOf(ec: EnteredConcededLinkRef, dash: OverrideCheckParams['d
             places: laid.length > 0 ? laid : [{ round: e.round, quote: e.quote }],
             ledger_num: e.num, cls: e.class, reason: e.card?.establishment, count: Math.floor(e.count), shown_after: e.entered_after_round,
             answered: e.response_quote ? `${e.response_round ? `[${e.response_round}] ` : ''}${e.response_quote}` : undefined,
-            ...(e.status === 'OPEN' && e.answer_refused ? { refused: answerRefusedLine(e.answer_refused) } : {}),
+            ...(refusedLineOf(e) ? { refused: refusedLineOf(e) } : {}),
           };
         })
     : [];
