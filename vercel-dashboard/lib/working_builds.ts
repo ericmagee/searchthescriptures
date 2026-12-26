@@ -71,6 +71,9 @@ export const WORKING_BUILDS: readonly string[] = [
   // An OVERRIDE of a concede lifts a line only with its own four layers and the approval of the Dashboard admin and of
   // the Enforcer, both.
   'OVERRIDE_TWO_APPROVERS_ENABLED',
+  // An override of the Central Enforcer that both approvers approved reaches each judge that holds the concede; an answer
+  // that does not go with its grade goes back once. Both sides alike.
+  'CONCEDE_REPAIRS_ENABLED',
   // CONCEDED or UNFOOTED_L4 is lifted to STANDS only with that side's own words, for either side.
   'LIFT_NEEDS_QUOTE_ENABLED',
 ];
