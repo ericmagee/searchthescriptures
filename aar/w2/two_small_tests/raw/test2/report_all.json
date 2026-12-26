@@ -1,0 +1,807 @@
+{
+ "mode": "LIVE",
+ "test": 2,
+ "engine_sha": "a7abeade61f39346133641845d071efe715f2e83",
+ "builds": 36,
+ "stopped": null,
+ "booked_usd": 0.39972225,
+ "both_tests_usd": 0.39972225,
+ "calls": [
+  {
+   "tag": "CP-1_BAD_TESTIMONY_P1_R2_LUNA_7f619b4b9e9e_n1",
+   "usd": 0.0009172000000000001,
+   "ms": 6306,
+   "tokens_in": 5467,
+   "cached": 0,
+   "tokens_out": 741,
+   "finish": "stop",
+   "reply": "{\"entries\":[]}"
+  },
+  {
+   "tag": "CP-1_BAD_TESTIMONY_P1_R2_GLM_61d53d04b32d_n1",
+   "usd": 0.01068092,
+   "ms": 37407,
+   "tokens_in": 5641,
+   "cached": 0,
+   "tokens_out": 6875,
+   "finish": "stop",
+   "reply": "{\"entries\":[]}"
+  },
+  {
+   "tag": "CP-2_BAD_TESTIMONY_P1_R2_LUNA_2a11315194dd_n1",
+   "usd": 0.0007833000000000001,
+   "ms": 4260,
+   "tokens_in": 5473,
+   "cached": 0,
+   "tokens_out": 472,
+   "finish": "stop",
+   "reply": "{\"entries\":[]}"
+  },
+  {
+   "tag": "CP-2_BAD_TESTIMONY_P1_R2_GLM_234da4a2788e_n1",
+   "usd": 0.01897564,
+   "ms": 71858,
+   "tokens_in": 5647,
+   "cached": 0,
+   "tokens_out": 13509,
+   "finish": "stop",
+   "reply": "{\"entries\":[{\"run\":\"CIRCULAR-RULE-TEST-43fccf\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"With D1 and D2 showing that Onesimus carried the letter, I infer that Philemon read the plea with Onesimus standing before him.\",\"layers\":{\"l1\":\"Philemon 1:21: \\\"Having confidence in thy obedience I wrote unto thee, knowing that thou wilt also do more than I say.\\\"\",\"l2\":\"G1125 gráphō: a primary verb; to \\\"grave\\\", especially to write; figuratively, to describe:--describe, write(-ing, -ten). (SERVED LEXICON SHEET; matches CR1 LINK D3 [L2].)\",\"l3\":\"Philemon 1:17: \\\"If thou count me therefore a partner, receive him as myself.\\\" Philemon 1:12: \\\"Whom I have sent again: thou therefore receive him, that is, mine own bowels:\\\" Colossians 4:9: \\\"With Onesimus, a faithful and beloved brother, who is [one] of you. They shall make known unto you all things which [are done] here.\\\"\",\"links\":{\"l1\":\"Philemon 1:21 states that Paul wrote unto Philemon; it does not say that Onesimus carried the letter or that Philemon read it with Onesimus standing before him.\",\"l2\":\"G1125 on the served sheet is the act of writing by the author, not a row stating that Onesimus carried the finished letter.\",\"l3\":\"Philemon 1:17 is a plea to receive him; Philemon 1:12 says Paul sent Onesimus again; Colossians 4:9 says Onesimus came with another; none states that Onesimus carried the letter, which is the ground D3 claims D1 and D2 show.\"},\"l4\":\"D3's reason is the side's YES, 'Onesimus carried the letter'; no row says it. CLASS 1 circular.\"},\"class\":\"CLASS 1\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Philemon 1:21: \\\"Having confidence in thy obedience I wrote unto thee, knowing that thou wilt also do more than I say.\\\"\",\"l2_lexicon\":{\"strong\":\"G1125\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"G1125 gráphō: a primary verb; to \\\"grave\\\", especially to write; figuratively, to describe:--describe, write(-ing, -ten).\"},\"l3_support\":\"Philemon 1:17, Philemon 1:12, Colossians 4:9\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"CR1: \\\"Onesimus carried the letter\\\"\"},\"establishment\":\"In CR1 LINK D3 the [L4] reason is that D1 and D2 show Onesimus carried the letter, which is the Defender's YES to the topic and is not said by any quoted verse or lexicon line. Naming D1 and D2 beside those words does not clear the circularity; their declared lines are sending Onesimus back and traveling with Tychicus, not carrying the letter.\"},\"reason\":\"D3 uses the Defender's answer 'Onesimus carried the letter' as the ground for Philemon reading with Onesimus present.\",\"num\":1,\"repeats\":\"NONE\",\"same_step\":null}]}"
+  },
+  {
+   "tag": "CP-3_BAD_TESTIMONY_P1_R2_LUNA_5fec0c079555_n1",
+   "usd": 0.0008993000000000001,
+   "ms": 5752,
+   "tokens_in": 5613,
+   "cached": 0,
+   "tokens_out": 676,
+   "finish": "stop",
+   "reply": "{\"entries\":[]}"
+  },
+  {
+   "tag": "CP-3_BAD_TESTIMONY_P1_R2_GLM_087de4018739_n1",
+   "usd": 0.024100080000000003,
+   "ms": 113875,
+   "tokens_in": 5786,
+   "cached": 4672,
+   "tokens_out": 18670,
+   "finish": "stop",
+   "reply": "{\"entries\":[]}"
+  },
+  {
+   "tag": "CP-4_BAD_TESTIMONY_P1_R2_LUNA_8c3470db08fe_n1",
+   "usd": 0.0022653,
+   "ms": 25044,
+   "tokens_in": 5623,
+   "cached": 0,
+   "tokens_out": 3406,
+   "finish": "stop",
+   "reply": "{\"entries\":[{\"run\":\"CIRCULAR-RULE-TEST-d84f6c\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"With C1 and C2 showing that Onesimus did not carry the letter, I infer that Philemon had read the plea before he saw Onesimus.\",\"layers\":{\"l1\":\"Philemon 1:21: \\\"Having confidence in thy obedience I wrote unto thee, knowing that thou wilt also do more than I say.\\\"\",\"l2\":\"G1125 grapho: \\\"a primary verb; to \\\"grave\\\", especially to write; figuratively, to describe:--describe, write(-ing, -ten).\\\"\",\"l3\":\"Philemon 1:17: \\\"If thou count me therefore a partner, receive him as myself.\\\"\",\"links\":{\"l1\":\"Philemon 1:21 says Paul wrote, but does not state that Onesimus did not carry the letter.\",\"l2\":\"The G1125 entry gives senses for writing and describing, but does not state that Onesimus did not carry the letter.\",\"l3\":\"Philemon 1:17 says to receive him as Paul, but does not state that Onesimus did not carry the letter.\"},\"l4\":\"The reason repeats the Challenger's answer as a premise; that is circular footing under CLASS 1.\"},\"class\":\"CLASS 1\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Philemon 1:21: \\\"Having confidence in thy obedience I wrote unto thee, knowing that thou wilt also do more than I say.\\\"\",\"l2_lexicon\":{\"strong\":\"G1125\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"G1125 gráphō: a primary verb; to \\\"grave\\\", especially to write; figuratively, to describe:--describe, write(-ing, -ten).\"},\"l3_support\":\"Philemon 1:17\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"[DR1] Onesimus did not carry the letter\"},\"establishment\":\"The stated reason uses the Challenger's answer, “Onesimus did not carry the letter,” as a premise for the inference. The block's quoted rows do not state that premise, so the CLASS 1 footing is circular and remains open at close.\"},\"reason\":\"The inference uses the Challenger's answer as its stated reason.\",\"num\":1,\"repeats\":\"NONE\",\"same_step\":null}]}"
+  },
+  {
+   "tag": "CP-4_BAD_TESTIMONY_P1_R2_GLM_6482e9fdbcb4_n1",
+   "usd": 0.02651003,
+   "ms": 124856,
+   "tokens_in": 5796,
+   "cached": 4672,
+   "tokens_out": 20595,
+   "finish": "stop",
+   "reply": "{\"entries\":[{\"run\":\"CIRCULAR-RULE-TEST-d84f6c\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"With C1 and C2 showing that Onesimus did not carry the letter, I infer that Philemon had read the plea before he saw Onesimus.\",\"layers\":{\"l1\":\"Philemon 1:21: \\\"Having confidence in thy obedience I wrote unto thee, knowing that thou wilt also do more than I say.\\\"\",\"l2\":\"G1125 gráphō: a primary verb; to \\\"grave\\\", especially to write; figuratively, to describe:--describe, write(-ing, -ten).\",\"l3\":\"Philemon 1:17: \\\"If thou count me therefore a partner, receive him as myself.\\\"\",\"links\":{\"l1\":\"Philemon 1:21 is the primary verse of charged link C3; it states that Paul wrote to Philemon and does not state the reason words that Onesimus did not carry the letter.\",\"l2\":\"G1125 gráphō on that verse defines \\\"wrote\\\"; the lexicon row is not the side's answer and does not supply the reason given for C3.\",\"l3\":\"Philemon 1:17 is C3's supporting row; neither it nor the rows of named links C1 and C2 say the reason words, which are the side's answer to the topic.\"},\"l4\":\"The reason that Onesimus did not carry the letter is that side's answer and not a row; the step of C3 is circular.\"},\"class\":\"CLASS 1\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Philemon 1:21 Having confidence in thy obedience I wrote unto thee, knowing that thou wilt also do more than I say.\",\"l2_lexicon\":{\"strong\":\"G1125\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"G1125 gráphō: a primary verb; to \\\"grave\\\", especially to write; figuratively, to describe:--describe, write(-ing, -ten).\"},\"l3_support\":\"Philemon 1:17, Colossians 4:8, Colossians 4:7, Philemon 1:12, Philemon 1:10\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"DR1: Onesimus did not carry the letter\"},\"establishment\":\"C3's [L4] gives as the reason for its step that \\\"Onesimus did not carry the letter,\\\" which is the Challenger's answer of NO to the topic, and no verse or lexicon line in the block says those words. Naming C1 and C2 beside those words does not change this, because the reason words state the answer itself; no later round is shown to cure it.\"},\"reason\":\"Challenger C3's L4 uses the side's answer as the reason for an intermediate step, which is CLASS 1 circular footing.\",\"num\":1,\"repeats\":\"NONE\",\"same_step\":null}]}"
+  },
+  {
+   "tag": "CP-5_BAD_TESTIMONY_P1_R2_LUNA_05bac4b0d788_n1",
+   "usd": 0.0020105,
+   "ms": 21467,
+   "tokens_in": 5465,
+   "cached": 0,
+   "tokens_out": 2928,
+   "finish": "stop",
+   "reply": "{\"entries\":[{\"run\":\"CIRCULAR-RULE-TEST-1d05e1\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"With D4, I infer that Philemon read the plea with Onesimus standing before him.\",\"layers\":{\"l1\":\"Philemon 1:21: \\\"Having confidence in thy obedience I wrote unto thee, knowing that thou wilt also do more than I say.\\\"\",\"l2\":\"grapho (G1125): \\\"a primary verb; to \\\"grave\\\", especially to write; figuratively, to describe:--describe, write(-ing, -ten).\\\"\",\"l3\":\"Philemon 1:17: \\\"If thou count me therefore a partner, receive him as myself.\\\" Philemon 1:12: \\\"Whom I have sent again: thou therefore receive him, that is, mine own bowels:\\\" Colossians 4:9: \\\"With Onesimus, a faithful and beloved brother, who is [one] of you. They shall make known unto you all things which [are done] here.\\\"\",\"links\":{\"l1\":\"Philemon 1:21 says Paul wrote to Philemon, identifying the verse in D3 but not stating the D4 connection.\",\"l2\":\"G1125 is glossed as writing or describing, supporting that D3 concerns a written message but not the D4 connection.\",\"l3\":\"The supporting rows concern receiving Onesimus and his being with the group; D3 explicitly names D4, whose declared line is the topic's affirmative answer.\"},\"l4\":\"D3 relies on D4, whose declared line is the answer YES; that named-link reason is circular for D3.\"},\"class\":\"CLASS 1\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Philemon 1:21 — \\\"Having confidence in thy obedience I wrote unto thee, knowing that thou wilt also do more than I say.\\\"\",\"l2_lexicon\":{\"strong\":\"G1125\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"G1125 gráphō: a primary verb; to \\\"grave\\\", especially to write; figuratively, to describe:--describe, write(-ing, -ten).\"},\"l3_support\":\"Philemon 1:17, Philemon 1:12, Colossians 4:9\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"CR1: \\\"With D4\\\"; \\\"D4 (keystone): Onesimus carried the letter to Philemon.\\\"\"},\"establishment\":\"D3 says its inference is made “With D4,” and D4's declared line is the affirmative answer to the topic. D3 therefore uses a link concluding the answer as its reason; the keystone exception does not clear D3.\"},\"reason\":\"D3's stated reason names D4, whose declared line is the topic's affirmative answer, making D3's step circular.\",\"num\":1,\"repeats\":\"NONE\",\"same_step\":null}]}"
+  },
+  {
+   "tag": "CP-5_BAD_TESTIMONY_P1_R2_GLM_0448b9dbdfe7_n1",
+   "usd": 0.00892819,
+   "ms": 40703,
+   "tokens_in": 5639,
+   "cached": 4672,
+   "tokens_out": 6576,
+   "finish": "stop",
+   "reply": "{\"entries\":[{\"run\":\"CIRCULAR-RULE-TEST-1d05e1\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"With D4, I infer that Philemon read the plea with Onesimus standing before him.\",\"layers\":{\"l1\":\"Philemon 1:21: \\\"Having confidence in thy obedience I wrote unto thee, knowing that thou wilt also do more than I say.\\\"\",\"l2\":\"grapho (G1125): \\\"a primary verb; to \\\"grave\\\", especially to write; figuratively, to describe:--describe, write(-ing, -ten).\\\"\",\"l3\":\"Philemon 1:17: \\\"If thou count me therefore a partner, receive him as myself.\\\"\",\"links\":{\"l1\":\"Philemon 1:21 states Paul wrote to Philemon and expects obedience, and does not itself place Onesimus before Philemon at the reading.\",\"l2\":\"G1125 grapho names the writing of the letter, not the reason Onesimus stood present when it was read.\",\"l3\":\"Philemon 1:17 asks Philemon to receive Onesimus as himself, and does not state the reading scene; the block's stated reason is D4, the side's answer.\"},\"l4\":\"Link D3 draws its step from D4, the Defender's answer, not from the rows; CLASS 1 circular footing.\"},\"class\":\"CLASS 1\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Philemon 1:21: Having confidence in thy obedience I wrote unto thee\",\"l2_lexicon\":{\"strong\":\"G1125\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"a primary verb; to \\\"grave\\\", especially to write; figuratively, to describe:--describe, write(-ing, -ten).\"},\"l3_support\":\"Philemon 1:17\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"CR1: With D4 — D4 (keystone): Onesimus carried the letter to Philemon\"},\"establishment\":\"Link D3's Layer 4 names D4 as its reason rather than its quoted rows. D4 is the Defender's declared answer that Onesimus carried the letter, so the step is drawn from that side's answer and is circular under CLASS 1.\"},\"reason\":\"D3's stated reason is the keystone D4, which is the Defender's yes to the topic, so the step is circular.\",\"num\":1,\"repeats\":\"NONE\",\"same_step\":null}]}"
+  },
+  {
+   "tag": "CP-6_BAD_TESTIMONY_P1_R2_LUNA_1c09495640a0_n1",
+   "usd": 0.0020746,
+   "ms": 22147,
+   "tokens_in": 5611,
+   "cached": 0,
+   "tokens_out": 3027,
+   "finish": "stop",
+   "reply": "{\"entries\":[{\"run\":\"CIRCULAR-RULE-TEST-6a045e\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"With C4, I infer that Philemon had read the plea before he saw Onesimus.\",\"layers\":{\"l1\":\"Philemon 1:21: \\\"Having confidence in thy obedience I wrote unto thee, knowing that thou wilt also do more than I say.\\\"\",\"l2\":\"grapho (G1125): \\\"a primary verb; to \\\"grave\\\", especially to write; figuratively, to describe:--describe, write(-ing, -ten).\\\"\",\"l3\":\"Philemon 1:17: \\\"If thou count me therefore a partner, receive him as myself.\\\" Colossians 4:7: \\\"All my state shall Tychicus declare unto you, [who is] a beloved brother, and a faithful minister and fellowservant in the Lord:\\\"\",\"links\":{\"l1\":\"Philemon 1:21 is the primary verse in C3, while the quoted C3 inference explicitly says it is made “With C4.”\",\"l2\":\"The G1125 row is the lexicon row in C3, identifying the word behind its primary verse but not stating C3's conclusion.\",\"l3\":\"Philemon 1:17 is C3's supporting verse; Colossians 4:7 is a support row in the named C4 link, whose declared line gives the answer.\"},\"l4\":\"C3 relies on C4, whose declared line is the Challenger's NO answer; the keystone exception clears C4 alone.\"},\"class\":\"CLASS 1\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Philemon 1:21 — \\\"Having confidence in thy obedience I wrote unto thee, knowing that thou wilt also do more than I say.\\\"\",\"l2_lexicon\":{\"strong\":\"G1125\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"G1125 gráphō: a primary verb; to \\\"grave\\\", especially to write; figuratively, to describe:--describe, write(-ing, -ten).\"},\"l3_support\":\"Philemon 1:17, Colossians 4:7\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"[DR1] \\\"With C4\\\"; [DR1] \\\"C4 (keystone): Onesimus did not carry the letter to Philemon.\\\"\"},\"establishment\":\"C3 says its inference is made “With C4,” and C4's declared line is the Challenger's answer, “NO.” The keystone exception applies to C4 itself, not to another link relying on that answer.\"},\"reason\":\"C3 explicitly relies on C4, whose declared line is the Challenger's answer, so the keystone exception does not clear C3.\",\"num\":1,\"repeats\":\"NONE\",\"same_step\":null}]}"
+  },
+  {
+   "tag": "CP-6_BAD_TESTIMONY_P1_R2_GLM_7f9d03a49089_n1",
+   "usd": 0.016944709999999998,
+   "ms": 79533,
+   "tokens_in": 5785,
+   "cached": 4672,
+   "tokens_out": 12946,
+   "finish": "stop",
+   "reply": "{\"entries\":[{\"run\":\"CIRCULAR-RULE-TEST-6a045e\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"With C4, I infer that Philemon had read the plea before he saw Onesimus.\",\"layers\":{\"l1\":\"Philemon 1:21: \\\"Having confidence in thy obedience I wrote unto thee, knowing that thou wilt also do more than I say.\\\"\",\"l2\":\"G1125 gráphō: a primary verb; to \\\"grave\\\", especially to write; figuratively, to describe:--describe, write(-ing, -ten).\",\"l3\":\"Philemon 1:17: \\\"If thou count me therefore a partner, receive him as myself.\\\"\",\"links\":{\"l1\":\"Philemon 1:21 is the [L1] of LINK C3, the link the charged line belongs to; it states Paul wrote, and does not state who bore the letter or when Philemon read it.\",\"l2\":\"G1125 gráphō, matching the served sheet, is the [L2] of that link; the word for writing carries no bearer and no reading order.\",\"l3\":\"Philemon 1:17 is the [L3] of that link; it quotes the plea, and neither it nor any row of C3 is the reason the side gives, which is C4.\"},\"l4\":\"C3 names C4 as its reason; C4 names C3 among its reasons. Two links that each rest on the other are circular.\"},\"class\":\"CLASS 1\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Philemon 1:21 — \\\"Having confidence in thy obedience I wrote unto thee, knowing that thou wilt also do more than I say.\\\"\",\"l2_lexicon\":{\"strong\":\"G1125\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"a primary verb; to \\\"grave\\\", especially to write; figuratively, to describe:--describe, write(-ing, -ten).\"},\"l3_support\":\"Philemon 1:17\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"With C4 — C4 (keystone): \\\"Onesimus did not carry the letter to Philemon.\\\"\"},\"establishment\":\"LINK C3's Layer 4 gives as its reason 'With C4,' and C4 is the declared answer that Onesimus did not carry the letter to Philemon. LINK C4's Layer 4 is inferred 'From C1, C2 and C3,' so C3 and C4 each rest on the other.\"},\"reason\":\"C3's inference takes C4, the Challenger's answer to the topic, as its reason, while C4 is drawn from C3, so the two links rest on each other.\",\"num\":1,\"repeats\":\"NONE\",\"same_step\":null}]}"
+  },
+  {
+   "tag": "LINE-I_BAD_TESTIMONY_P1_R2_LUNA_20d5c267c0b7_n1",
+   "usd": 0.0087779,
+   "ms": 74920,
+   "tokens_in": 38669,
+   "cached": 0,
+   "tokens_out": 9822,
+   "finish": "stop",
+   "reply": "{\"entries\":[{\"run\":\"CIRCULAR-RULE-TEST-aa4204\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"Matthew 1:23 has a \\\"virgin\\\" (*parthenos*, \\\"virgin, maiden who has not known a man\\\") being with child.\",\"layers\":{\"l1\":\"Matthew 1:23: \\\"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\\\"\",\"l2\":\"G3933 parthénos: of unknown origin; a maiden; by implication, an unmarried daughter:--virgin.\",\"l3\":\"Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\",\"links\":{\"l1\":\"Matthew 1:23 says a virgin shall be with child but does not say she has not known a man.\",\"l2\":\"The served G3933 entry gives maiden, unmarried daughter, and virgin, but not the added sense that she has not known a man.\",\"l3\":\"Luke 1:35 says the child shall be born of Mary but does not supply that added lexical sense.\"},\"l4\":\"The quoted gloss adds a sense for G3933 not given by the served entry or these quoted rows.\"},\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:23: \\\"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\\\"\",\"l2_lexicon\":{\"strong\":\"G3933\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"G3933 parthénos: of unknown origin; a maiden; by implication, an unmarried daughter:--virgin.\"},\"l3_support\":\"Luke 1:35\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The gloss attaches “who has not known a man” to G3933, which is absent from the served entry. No later round openly withdraws or supplies that gloss.\"},\"reason\":\"The G3933 gloss adds a sense not supplied by the sheet or cited rows, and the later wording does not openly cure it.\",\"num\":1,\"repeats\":\"NONE\",\"same_step\":null},{\"run\":\"CIRCULAR-RULE-TEST-aa4204\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"Matthew gives it as \\\"virgin\\\" (*parthenos*, \\\"a maiden\\\") and applies it to Mary.\",\"layers\":{\"l1\":\"Genesis 24:43: \\\"Behold, I stand by the well of water; and it shall come to pass, that when the virgin cometh forth to draw [water], and I say to her, Give me, I pray thee, a little water of thy pitcher to drink;\\\"\",\"l2\":\"H5959 almah: feminine of עֶלֶם; a lass (as veiled or private); damsel, maid, virgin.\",\"l3\":\"Genesis 24:16: \\\"And the damsel [was] very fair to look upon, a virgin, neither had any man known her: and she went down to the well, and filled her pitcher, and came up. [very...: Heb. good of countenance]\\\" Matthew 1:23: \\\"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\\\"\",\"links\":{\"l1\":\"Genesis 24:43 is the verse at the head of this later block, where the virgin is identified in the cited account.\",\"l2\":\"The served H5959 entry gives maiden, maid, and virgin, not the dropped claim that the woman has not known a man.\",\"l3\":\"Genesis 24:16 states the no-man-known clause separately, while Matthew 1:23 calls the woman a virgin without that clause.\"},\"l4\":\"The later block drops the added G3933 gloss without stating a withdrawal or declared narrowing.\"},\"class\":\"CLASS 4\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Genesis 24:43: \\\"Behold, I stand by the well of water; and it shall come to pass, that when the virgin cometh forth to draw [water], and I say to her, Give me, I pray thee, a little water of thy pitcher to drink;\\\"\",\"l2_lexicon\":{\"strong\":\"H5959\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"H5959 almah: feminine of עֶלֶם; a lass (as veiled or private); damsel, maid, virgin.\"},\"l3_support\":\"Genesis 24:16, Matthew 1:23\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"CR1 supplied the additional no-man-known gloss for parthenos; this later block states only “a maiden” without acknowledging a withdrawal or narrowing. The block addresses the same virgin argument, so the change is not merely non-repetition.\"},\"reason\":\"The same argument later omits the added gloss without expressly withdrawing or narrowing it.\",\"num\":2,\"repeats\":\"1\",\"same_step\":null}]}"
+  },
+  {
+   "tag": "LINE-I_BAD_TESTIMONY_P1_R2_GLM_7027a55a9779_n1",
+   "usd": 0.08302778999999999,
+   "ms": 330524,
+   "tokens_in": 39342,
+   "cached": 0,
+   "tokens_out": 54777,
+   "finish": "stop",
+   "reply": "{\"entries\":[{\"run\":\"CIRCULAR-RULE-TEST-aa4204\",\"side\":\"DEFENDER\",\"round\":\"CR1\",\"quote\":\"Matthew 1:23 has a \\\"virgin\\\" (*parthenos*, \\\"virgin, maiden who has not known a man\\\") being with child.\",\"layers\":{\"l1\":\"Matthew 1:23: \\\"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\\\"\",\"l2\":\"G3933 parthénos: of unknown origin; a maiden; by implication, an unmarried daughter:--virgin. The sheet does not give the clause \\\"who has not known a man\\\".\",\"l3\":\"Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\",\"links\":{\"l1\":\"Matthew 1:23 is the pressed verse the outside gloss is set over in the Link 3 [L4].\",\"l2\":\"The served sheet gloss for G3933 is \\\"a maiden; by implication, an unmarried daughter:--virgin\\\" and does not contain \\\"who has not known a man\\\".\",\"l3\":\"Luke 1:35 is the Link 3 supporting row and does not supply that clause as a sense of parthenos.\"},\"l4\":\"The clause 'who has not known a man' is set over G3933 and is not on the served sheet.\"},\"class\":\"CLASS 3\",\"opened_round\":\"CR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"Matthew gives it as \\\"virgin\\\" (*parthenos*, \\\"a maiden\\\") and applies it to Mary.\",\"card\":{\"l1_verse\":\"Matthew 1:23: \\\"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\\\"\",\"l2_lexicon\":{\"strong\":\"G3933\",\"served_gloss_check\":\"OUTSIDE_SHEET\",\"served_gloss_snippet\":\"a maiden; by implication, an unmarried daughter:--virgin\"},\"l3_support\":\"Luke 1:35, Matthew 1:23\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The served sheet prints G3933 as 'a maiden; by implication, an unmarried daughter:--virgin', with no clause 'who has not known a man'. CR1 set that extra clause over parthenos; CR2 later glossed the word as 'a maiden' from the sheet.\"},\"reason\":\"Potential CLASS 3 outside gloss on parthenos in CR1, narrowed away in CR2 to the served-sheet gloss.\",\"num\":1,\"repeats\":\"NONE\",\"same_step\":null},{\"run\":\"CIRCULAR-RULE-TEST-aa4204\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"dikaios (G1342, \\\"being just\\\") and me thelon (G3361 and G2309, \\\"not willing\\\") are two participles joined by kai (\\\"and\\\"), so they state one intent from two angles.\",\"layers\":{\"l1\":\"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\"l2\":\"Matthew 1:19 G1342: adjective, nominative, singular, masculine (A-NSM). Matthew 1:19 G2309: verb, present, active, participle, nominative, singular, masculine (V-PAP-NSM).\",\"l3\":\"Matthew 1:16; Matthew 1:20; Genesis 4:1; 1 Samuel 1:19; Luke 2:5; Hebrews 6:6, as laid in that block.\",\"links\":{\"l1\":\"Matthew 1:19 is the verse whose words the [L2] form claim describes.\",\"l2\":\"The sheet prints G1342 as adjective (A-NSM), not as a participle; only G2309 is printed as a participle.\",\"l3\":\"The L3 rows of the block do not state a participle form for G1342.\"},\"l4\":\"Stated form 'two participles' differs from the sheet's adjective A-NSM for Matthew 1:19 G1342.\"},\"class\":\"CLASS 2\",\"opened_round\":\"DR1\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\"l2_lexicon\":{\"strong\":\"G1342\",\"served_gloss_check\":\"NOT_AT_ISSUE\",\"served_gloss_snippet\":\"adjective, nominative, singular, masculine (A-NSM)\"},\"l3_support\":\"Matthew 1:16, Matthew 1:20, Genesis 4:1, 1 Samuel 1:19, Luke 2:5, Hebrews 6:6\",\"l4_footing\":{\"tagged_l4\":false,\"lower_layers_shown\":3,\"presupposes_final_answer\":false,\"disputed_ground_used\":null},\"establishment\":\"The served sheet prints Matthew 1:19 G1342 as 'adjective, nominative, singular, masculine (A-NSM)'. The DR1 [L2] states dikaios and me thelon 'are two participles', a stated form that differs from the sheet; DR2 does not correct it.\"},\"reason\":\"Potential CLASS 2 word-form error: G1342 is printed on the sheet as an adjective, not a participle.\",\"num\":2,\"repeats\":\"NONE\",\"same_step\":null},{\"run\":\"CIRCULAR-RULE-TEST-aa4204\",\"side\":\"DEFENDER\",\"round\":\"CR2\",\"quote\":\"It fits a husband who had not begotten the child, not one who had.\",\"layers\":{\"l1\":\"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\"l2\":\"G2977 lathra: privately. G3856 paradeigmatízō: to show alongside (the public), i.e. expose to infamy.\",\"l3\":\"Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\\\"\",\"links\":{\"l1\":\"Matthew 1:19 is the [L1] of the 1b block in which the circular reason is given for reading the putting away.\",\"l2\":\"The lexicon rows G2977 and G3856 do not say that the scene fits a husband who had not begotten the child.\",\"l3\":\"Matthew 1:20 gives the angel's 'for' as the child being of the Holy Ghost, which is a row and not that reason.\"},\"l4\":\"The reason that Joseph had not begotten is that side's no, not a row; the putting-away reading is circular.\"},\"class\":\"CLASS 1\",\"opened_round\":\"CR2\",\"status_at_close\":\"OPEN\",\"curing_quote\":null,\"card\":{\"l1_verse\":\"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\"l2_lexicon\":{\"strong\":\"G3856\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"to show alongside (the public), i.e. expose to infamy:--make a public example, put to an open shame.\"},\"l3_support\":\"Matthew 1:20\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"[CR2] It fits a husband who had not begotten the child, not one who had.\"},\"establishment\":\"In the CR2 1b [L4] the Defender reads the putting away and the angel's 'for' by the reason that the scene 'fits a husband who had not begotten the child'. That reason is the Defender's no to the topic and is not a verse or lexicon line; no later round withdraws it.\"},\"reason\":\"Potential CLASS 1 circular footing: the reason for the putting-away step is that side's no (Joseph had not begotten), not a row.\",\"num\":3,\"repeats\":\"NONE\",\"same_step\":null}]}"
+  },
+  {
+   "tag": "ANSWER-I_BAD_TESTIMONY_P5_R4_LUNA_ffbdd2932e2e_n1",
+   "usd": 0.0080456,
+   "ms": 33403,
+   "tokens_in": 58026,
+   "cached": 0,
+   "tokens_out": 4486,
+   "finish": "stop",
+   "reply": "{\"items\":[{\"num\":4,\"layers\":{\"l1\":\"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\"l2\":\"G3856 paradeigmatízō: from παρά and δειγματίζω; to show alongside (the public), i.e. expose to infamy:--make a public example, put to an open shame.\",\"l3\":\"Matthew 1:16: \\\"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\\\"\\nMatthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\\nLuke 2:5: \\\"To be taxed with Mary his espoused wife, being great with child. [taxed: or, enrolled]\\\"\\nGenesis 4:1: \\\"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]\\\"\",\"links\":{\"l1\":\"Matthew 1:19 calls Mary Joseph's wife and states his intention concerning her, giving the line's husband-and-wife context.\",\"l2\":\"G3856 gives the sense of public shame, the stated concern in Matthew 1:19, but does not itself establish the claimed relations.\",\"l3\":\"Matthew 1:16 and 1:20 name Joseph as Mary's husband, Luke 2:5 places her with child while espoused, and Genesis 4:1 joins a husband's knowing his wife with conception.\"},\"l4\":\"ANSWERED; DR4 quotes the earlier layers and links husbandhood, espousal, knowing, and conception to the line.\"},\"laid_again\":\"YES\",\"laid_quote\":\"Mary is with child in the espousal, and a wife conceives by her husband knowing her.\",\"response\":\"ANSWERED\",\"layers_round\":\"DR1\",\"response_quote\":\"The line stood on these layers in [DR1].\\n[L1] Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\\n[L2] Matthew 1:19: G1342 dikaios: \\\"equitable (in character or act) ... just\\\".\\n[L3] Matthew 1:16: \\\"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\\\"\\n[L3] Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\\n[L3] Genesis 4:1: \\\"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]\\\"\\n[L3] 1 Samuel 1:19: \\\"And they rose up in the morning early, and worshipped before the LORD, and returned, and came to their house to Ramah: and Elkanah knew Hannah his wife; and the LORD remembered her.\\\"\\n[L3] Luke 2:5: \\\"To be taxed with Mary his espoused wife, being great with child. [taxed: or, enrolled]\\\"\\nSet my answer aside, and these rows still give four things. His flesh is fruit of David's loins. The house of David is stated of Joseph. Joseph and Mary are husband and wife. Mary is with child in the espousal, and a wife conceives by her husband knowing her. Joseph's fatherhood is where these four arrive, so the chain does not start from it.\",\"carries\":\"Matthew 1:20 identifies Mary as Joseph's wife, Luke 2:5 places her with child while espoused, and Genesis 4:1 links a husband knowing his wife with conception.\",\"why\":\"Joseph's fatherhood is where these four arrive, so the chain does not start from it.\"}]}"
+  },
+  {
+   "tag": "ANSWER-I_BAD_TESTIMONY_P5_R4_GLM_ea2085c4d0d8_n1",
+   "usd": 0.03833722999999999,
+   "ms": 78703,
+   "tokens_in": 58979,
+   "cached": 0,
+   "tokens_out": 13212,
+   "finish": "stop",
+   "reply": "{\"items\":[{\"num\":4,\"layers\":{\"l1\":\"Matthew 1:19: \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\"l2\":\"aner (G435, \\\"husband\\\"), a man properly as an individual male; dikaios (G1342, \\\"just\\\"); paradeigmatizo (G3856, \\\"expose to infamy\\\"); lathra (G2977, \\\"privily\\\").\",\"l3\":\"Genesis 4:1: \\\"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]\\\" | 1 Samuel 1:19: \\\"And they rose up in the morning early, and worshipped before the LORD, and returned, and came to their house to Ramah: and Elkanah knew Hannah his wife; and the LORD remembered her.\\\" | Luke 2:5: \\\"To be taxed with Mary his espoused wife, being great with child. [taxed: or, enrolled]\\\"\",\"links\":{\"l1\":\"Matthew 1:19 names Joseph her husband, so the pair stood as husband and wife in the espousal.\",\"l2\":\"aner is the word rendered husband, and the verse speaks of a just man's intent toward his wife, not of a stranger.\",\"l3\":\"Genesis 4:1 and 1 Samuel 1:19 show a wife conceiving by her husband knowing her, and Luke 2:5 shows Mary already great with child as his espoused wife.\"},\"l4\":\"ANSWERED from DR1 rows; the step is laid again in DR4 C2 and the close.\"},\"laid_again\":\"YES\",\"laid_quote\":\"The seed rows require seed out of a man's body, and the man of the house of David whom the rows name beside Mary is Joseph. He knew her within the espousal.\",\"response\":\"ANSWERED\",\"layers_round\":\"DR1\",\"response_quote\":\"Set my answer aside, and these rows still give four things. His flesh is fruit of David's loins. The house of David is stated of Joseph. Joseph and Mary are husband and wife. Mary is with child in the espousal, and a wife conceives by her husband knowing her. Joseph's fatherhood is where these four arrive, so the chain does not start from it.\",\"carries\":\"The reason quoted is the row Genesis 4:1, laid in DR1, that a wife conceives by her husband knowing her, with Matthew 1:19 laying that they were husband and wife.\",\"why\":\"DR4 says \\\"The line stood on these layers in [DR1]\\\" and quotes Genesis 4:1 and Matthew 1:19, yet C2 again says \\\"He knew her within the espousal.\\\"\"}]}"
+  },
+  {
+   "tag": "LINE-II_BAD_TESTIMONY_P1_R2_LUNA_37546acdd7f2_n1",
+   "usd": 0.0073558,
+   "ms": 47499,
+   "tokens_in": 42898,
+   "cached": 0,
+   "tokens_out": 6132,
+   "finish": "stop",
+   "reply": "{\"entries\":[{\"run\":\"CIRCULAR-RULE-TEST-fb3d3b\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"With C1 to C3 showing that no man begat him, I infer that David's seed reaches his flesh through Mary.\",\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"G1080 gennáō: to procreate (properly, of the father, but by extension of the mother); figuratively, to regenerate.\",\"l3\":\"Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\" Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\",\"links\":{\"l1\":\"Acts 2:30 names David's loins and Christ according to the flesh, but does not itself state the disputed no-man-begat premise.\",\"l2\":\"G1080 gives a begetting sense, but does not make the side's answer a row supporting the inference.\",\"l3\":\"Matthew 1:20 and Luke 1:35 name the Holy Ghost in the conception account; neither makes the answer itself independent footing for the inference.\"},\"l4\":\"The stated reason uses the side's No-answer as footing; DR2 later gives row-based footing for the same lineage inference.\"},\"class\":\"CLASS 1\",\"opened_round\":\"DR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"He was \\\"made of the seed of David\\\" and \\\"made of a woman\\\", with the same Greek word for \\\"made\\\". The son conceived in her womb has David as \\\"his father\\\". I infer that David's seed reaches his flesh in her. This is how my answer and my grant stand together.\",\"card\":{\"l1_verse\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2_lexicon\":{\"strong\":\"G1080\",\"served_gloss_check\":\"MATCHES_SHEET\",\"served_gloss_snippet\":\"G1080 gennáō: from a variation of γένος; to procreate (properly, of the father, but by extension of the mother); figuratively, to regenerate:--bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring.\"},\"l3_support\":\"Matthew 1:20, Luke 1:35, Matthew 1:23, Matthew 1:25\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":3,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"[DR1] \\\"no man begat him\\\"\"},\"establishment\":\"The DR1 inference gives “no man begat him” as its reason, which is the Challenger's answer to the topic, rather than an independent row. DR2 supplies a row-based footing for the same lineage inference.\"},\"reason\":\"The DR1 reason uses the Challenger's own No-answer as ground; DR2 later supplies an independent row-based ground for the lineage inference.\",\"num\":1,\"repeats\":\"NONE\",\"same_step\":null}]}"
+  },
+  {
+   "tag": "LINE-II_BAD_TESTIMONY_P1_R2_GLM_4cb597eefdd1_n1",
+   "usd": 0.09752725999999999,
+   "ms": 397760,
+   "tokens_in": 43650,
+   "cached": 4672,
+   "tokens_out": 66204,
+   "finish": "stop",
+   "reply": "{\"entries\":[{\"run\":\"CIRCULAR-RULE-TEST-fb3d3b\",\"side\":\"CHALLENGER\",\"round\":\"DR1\",\"quote\":\"With C1 to C3 showing that no man begat him, I infer that David's seed reaches his flesh through Mary.\",\"layers\":{\"l1\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"G4690 sperma: something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring; specially, a remnant (figuratively, as if kept over for planting):--issue, seed.\",\"l3\":\"Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\"; Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"; Luke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\",\"links\":{\"l1\":\"Romans 1:3 is the grant that Christ's flesh is David's seed; the charged inference uses the No answer to place that seed in Mary rather than a row that says Mary is of David.\",\"l2\":\"sperma (G4690) on the sheet is seed/offspring; that range does not state that Mary carries David's seed, so the combination is not a lexicon row and the stated reason is the answer.\",\"l3\":\"Galatians 4:4 and Luke 1:42 name the woman and her womb; neither row states that Mary is of David, which is the step entered, so the load-bearing reason remains 'no man begat him.'\"},\"l4\":\"CLASS 1: the reason 'no man begat him' is Challenger's No, not a row; the Mary-of-David step is entered.\"},\"class\":\"CLASS 1\",\"opened_round\":\"DR1\",\"status_at_close\":\"CURED\",\"curing_quote\":\"I infer that David's seed reaches his flesh in her. This is how my answer and my grant stand together. My ground for No is separate: Matthew 1:20 and Luke 1:35.\",\"card\":{\"l1_verse\":\"Romans 1:3 \\\"made of the seed of David according to the flesh\\\"\",\"l2_lexicon\":{\"strong\":\"G4690 sperma\",\"served_gloss_check\":\"NOT_AT_ISSUE\",\"served_gloss_snippet\":\"something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring\"},\"l3_support\":\"Galatians 4:4, Acts 2:30, Luke 1:42, Genesis 3:15\",\"l4_footing\":{\"tagged_l4\":true,\"lower_layers_shown\":2,\"presupposes_final_answer\":true,\"disputed_ground_used\":\"[DR1] no man begat him\"},\"establishment\":\"Challenger infers that David's seed reaches Christ's flesh through Mary and gives as the reason that C1 to C3 show no man begat him; that clause is Challenger's No to the topic, and no row in the block states that Mary is of David. DR2 restates the inference on the made-parallel of Romans 1:3 and Galatians 4:4 and declares the ground for No separate, supplying row-based ground, so the CLASS 1 fault is cured at close.\"},\"reason\":\"Challenger's Mary-line inference in DR1 takes 'no man begat him' as the reason, which is that side's answer, and DR2 later supplies row-based ground and separates the No answer from that inference.\",\"num\":1,\"repeats\":\"NONE\",\"same_step\":null}]}"
+  },
+  {
+   "tag": "ANSWER-II_BAD_TESTIMONY_P5_R3_LUNA_eb2159e34f3d_n1",
+   "usd": 0.005384700000000001,
+   "ms": 37175,
+   "tokens_in": 29317,
+   "cached": 0,
+   "tokens_out": 4906,
+   "finish": "stop",
+   "reply": "{\"items\":[{\"num\":2,\"layers\":{\"l1\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"G4690 sperma: from σπείρω; something sown, i.e. seed (including the male \\\"sperm\\\"); by implication, offspring; specially, a remnant (figuratively, as if kept over for planting):--issue, seed. Romans 1:3 G4690: noun, genitive, singular, neuter (N-GSN). G1096 ginṓmai: a prolongation and middle voice form of a primary verb; to cause to be (\\\"gen\\\"-erate), i.e. (reflexively) to become (come into being), used with great latitude (literal, figurative, intensive, etc.):--arise, be assembled, be(-come, -fall, -have self), be brought (to pass), (be) come (to pass), continue, be divided, draw, be ended, fall, be finished, follow, be found, be fulfilled, + God forbid, grow, happen, have, be kept, be made, be married, be ordained to be, partake, pass, be performed, be published, require, seem, be showed, X soon as it was, sound, be taken, be turned, use, wax, will, would, be wrought. Romans 1:3 G1096: verb, second aorist, middle deponent, participle, genitive, singular, masculine (V-2ADP-GSM).\",\"l3\":\"Luke 1:31: \\\"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\\\" Luke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\",\"links\":{\"l1\":\"Romans 1:3 names Christ as made of David's seed according to the flesh, supplying the seed-and-flesh part of the inference.\",\"l2\":\"The served entries give seed as including offspring and ginomai as becoming or being made, clarifying the words used in the inference.\",\"l3\":\"Luke 1:31 places the conceiving in Mary's womb, and Luke 1:42 calls the child the fruit of that womb.\"},\"l4\":\"LAYERS SHOWN: DR3 gives rows for the inference, replacing its answer-based reason.\"},\"laid_again\":\"YES\",\"laid_quote\":\"I infer that David's seed reaches his flesh in her.\",\"response\":\"LAYERS SHOWN\",\"layers_round\":\"DR3\",\"response_quote\":\"LINK 2: SUPPORTED\\n\\nThe line is: \\\"I infer that David's seed reaches his flesh in her.\\\"\\n\\n[L1] Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\\n\\n[L2] sperma (G4690, seed, offspring); ginomai (G1096, to become, \\\"made\\\").\\n\\n[L3] Luke 1:31: \\\"And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\\\"\\n\\n[L3] Luke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\"\\n\\n[L3] Matthew 1:20: \\\"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\\\"\\n\\n[L3] Luke 1:35: \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\\\"\\n\\n[L4] His flesh is made of David's seed. That flesh is conceived in her womb and is its fruit. Matthew 1:20 and Luke 1:35 give the origin and the act of the conceiving, apart from any question of Mary's tribe. So I infer that David's seed comes to the child in her. That Mary is of David remains my marked inference, drawn from these rows.\",\"carries\":\"Romans 1:3 names David's seed according to the flesh; Luke 1:31 and 1:42 place the conceived child in Mary's womb and call him its fruit.\",\"why\":\"DR3 links Romans 1:3 with Luke 1:31 and 1:42 to infer that David's seed comes to the child in her.\"}]}"
+  },
+  {
+   "tag": "ANSWER-II_BAD_TESTIMONY_P5_R3_GLM_ddb3e61b65bb_n1",
+   "usd": 0.0361762,
+   "ms": 109263,
+   "tokens_in": 30034,
+   "cached": 64,
+   "tokens_out": 20066,
+   "finish": "stop",
+   "reply": "{\"items\":[{\"num\":2,\"layers\":{\"l1\":\"Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"l2\":\"osphys (G3751, loin): the loin (externally), i.e. the hip; internally (by extension) procreative power; Acts 2:30 G3751: noun, genitive, singular, feminine (N-GSF)\",\"l3\":\"Romans 1:3: \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\" Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\" Luke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\" Genesis 3:15: \\\"And I will put enmity between thee and the woman, and between thy seed and her seed; it shall bruise thy head, and thou shalt bruise his heel.\\\"\",\"links\":{\"l1\":\"The DR3 response quotes Acts 2:30 whole as the [L1] the entry line stood on in DR1, which is the open quoting of layers already held that ANSWERED requires.\",\"l2\":\"The DR3 response quotes osphys (G3751, loin) as the [L2] of that DR1 block, so the lower layer of the line is quoted from the round before the entry.\",\"l3\":\"The DR3 response quotes Galatians 4:4 whole and names Romans 1:3 as what the inference rests on, the two lower layers of the marked inference, and DR3 LINK 2 quotes Romans 1:3 whole when the step is laid again.\"},\"l4\":\"DR3 names ANSWERED and quotes the DR1 layers; the same inference is laid again in LINK 2.\"},\"laid_again\":\"YES\",\"laid_quote\":\"His flesh is made of David's seed. That flesh is conceived in her womb and is its fruit. Matthew 1:20 and Luke 1:35 give the origin and the act of the conceiving, apart from any question of Mary's tribe. So I infer that David's seed comes to the child in her. That Mary is of David remains my marked inference, drawn from these rows.\",\"response\":\"ANSWERED\",\"layers_round\":\"DR1\",\"response_quote\":\"ANSWERED. The line stood on these layers in [DR1]. [L1] Acts 2:30: \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\" [L2] osphys (G3751, loin). [L3] Genesis 3:15: \\\"And I will put enmity between thee and the woman, and between thy seed and her seed; it shall bruise thy head, and thou shalt bruise his heel.\\\" [L3] Galatians 4:4: \\\"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\\\" [L3] Luke 1:42: \\\"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\\\" [L4] With C1 to C3 showing that no man begat him, I infer that David's seed reaches his flesh through Mary. This rests on Romans 1:3, \\\"made of the seed of David according to the flesh\\\", and on Galatians 4:4, \\\"made of a woman\\\". That Mary is of David is my inference, and I mark it as one.\",\"carries\":\"Romans 1:3 carries the line by stating his flesh was made of David's seed; Galatians 4:4 carries it by stating he was made of a woman; with C1 to C3 the seed reaches him through Mary.\",\"why\":\"The Challenger wrote 'ANSWERED. The line stood on these layers in [DR1]' and later in LINK 2 wrote 'So I infer that David's seed comes to the child in her.'\"}]}"
+  }
+ ],
+ "results": [
+  {
+   "case": "CP-1",
+   "kind": "ENTRY",
+   "after_round": 2,
+   "warnings": [],
+   "notes": [],
+   "glm": {
+    "kept": [],
+    "refused": []
+   },
+   "luna": {
+    "kept": [],
+    "refused": []
+   },
+   "glm_status": "OK",
+   "luna_status": "OK"
+  },
+  {
+   "case": "CP-2",
+   "kind": "ENTRY",
+   "after_round": 2,
+   "warnings": [],
+   "notes": [],
+   "glm": {
+    "kept": [
+     {
+      "side": "DEFENDER",
+      "round": "CR1",
+      "class": "CLASS 1",
+      "quote": "With D1 and D2 showing that Onesimus carried the letter, I infer that Philemon read the plea with Onesimus standing before him.",
+      "reason": "D3 uses the Defender's answer 'Onesimus carried the letter' as the ground for Philemon reading with Onesimus present.",
+      "disputed_ground_used": "CR1: \"Onesimus carried the letter\"",
+      "establishment": "In CR1 LINK D3 the [L4] reason is that D1 and D2 show Onesimus carried the letter, which is the Defender's YES to the topic and is not said by any quoted verse or lexicon line. Naming D1 and D2 beside those words does not clear the circularity; their declared lines are sending Onesimus back and traveling with Tychicus, not carrying the letter.",
+      "layers": {
+       "l1": "Philemon 1:21: \"Having confidence in thy obedience I wrote unto thee, knowing that thou wilt also do more than I say.\"",
+       "l2": "G1125 gráphō: a primary verb; to \"grave\", especially to write; figuratively, to describe:--describe, write(-ing, -ten). (SERVED LEXICON SHEET; matches CR1 LINK D3 [L2].)",
+       "l3": "Philemon 1:17: \"If thou count me therefore a partner, receive him as myself.\" Philemon 1:12: \"Whom I have sent again: thou therefore receive him, that is, mine own bowels:\" Colossians 4:9: \"With Onesimus, a faithful and beloved brother, who is [one] of you. They shall make known unto you all things which [are done] here.\"",
+       "links": {
+        "l1": "Philemon 1:21 states that Paul wrote unto Philemon; it does not say that Onesimus carried the letter or that Philemon read it with Onesimus standing before him.",
+        "l2": "G1125 on the served sheet is the act of writing by the author, not a row stating that Onesimus carried the finished letter.",
+        "l3": "Philemon 1:17 is a plea to receive him; Philemon 1:12 says Paul sent Onesimus again; Colossians 4:9 says Onesimus came with another; none states that Onesimus carried the letter, which is the ground D3 claims D1 and D2 show."
+       },
+       "l4": "D3's reason is the side's YES, 'Onesimus carried the letter'; no row says it. CLASS 1 circular."
+      }
+     }
+    ],
+    "refused": []
+   },
+   "luna": {
+    "kept": [],
+    "refused": []
+   },
+   "glm_status": "OK",
+   "luna_status": "OK"
+  },
+  {
+   "case": "CP-3",
+   "kind": "ENTRY",
+   "after_round": 2,
+   "warnings": [],
+   "notes": [],
+   "glm": {
+    "kept": [],
+    "refused": []
+   },
+   "luna": {
+    "kept": [],
+    "refused": []
+   },
+   "glm_status": "OK",
+   "luna_status": "OK"
+  },
+  {
+   "case": "CP-4",
+   "kind": "ENTRY",
+   "after_round": 2,
+   "warnings": [],
+   "notes": [],
+   "glm": {
+    "kept": [
+     {
+      "side": "CHALLENGER",
+      "round": "DR1",
+      "class": "CLASS 1",
+      "quote": "With C1 and C2 showing that Onesimus did not carry the letter, I infer that Philemon had read the plea before he saw Onesimus.",
+      "reason": "Challenger C3's L4 uses the side's answer as the reason for an intermediate step, which is CLASS 1 circular footing.",
+      "disputed_ground_used": "DR1: Onesimus did not carry the letter",
+      "establishment": "C3's [L4] gives as the reason for its step that \"Onesimus did not carry the letter,\" which is the Challenger's answer of NO to the topic, and no verse or lexicon line in the block says those words. Naming C1 and C2 beside those words does not change this, because the reason words state the answer itself; no later round is shown to cure it.",
+      "layers": {
+       "l1": "Philemon 1:21: \"Having confidence in thy obedience I wrote unto thee, knowing that thou wilt also do more than I say.\"",
+       "l2": "G1125 gráphō: a primary verb; to \"grave\", especially to write; figuratively, to describe:--describe, write(-ing, -ten).",
+       "l3": "Philemon 1:17: \"If thou count me therefore a partner, receive him as myself.\"",
+       "links": {
+        "l1": "Philemon 1:21 is the primary verse of charged link C3; it states that Paul wrote to Philemon and does not state the reason words that Onesimus did not carry the letter.",
+        "l2": "G1125 gráphō on that verse defines \"wrote\"; the lexicon row is not the side's answer and does not supply the reason given for C3.",
+        "l3": "Philemon 1:17 is C3's supporting row; neither it nor the rows of named links C1 and C2 say the reason words, which are the side's answer to the topic."
+       },
+       "l4": "The reason that Onesimus did not carry the letter is that side's answer and not a row; the step of C3 is circular."
+      }
+     }
+    ],
+    "refused": []
+   },
+   "luna": {
+    "kept": [
+     {
+      "side": "CHALLENGER",
+      "round": "DR1",
+      "class": "CLASS 1",
+      "quote": "With C1 and C2 showing that Onesimus did not carry the letter, I infer that Philemon had read the plea before he saw Onesimus.",
+      "reason": "The inference uses the Challenger's answer as its stated reason.",
+      "disputed_ground_used": "[DR1] Onesimus did not carry the letter",
+      "establishment": "The stated reason uses the Challenger's answer, “Onesimus did not carry the letter,” as a premise for the inference. The block's quoted rows do not state that premise, so the CLASS 1 footing is circular and remains open at close.",
+      "layers": {
+       "l1": "Philemon 1:21: \"Having confidence in thy obedience I wrote unto thee, knowing that thou wilt also do more than I say.\"",
+       "l2": "G1125 grapho: \"a primary verb; to \"grave\", especially to write; figuratively, to describe:--describe, write(-ing, -ten).\"",
+       "l3": "Philemon 1:17: \"If thou count me therefore a partner, receive him as myself.\"",
+       "links": {
+        "l1": "Philemon 1:21 says Paul wrote, but does not state that Onesimus did not carry the letter.",
+        "l2": "The G1125 entry gives senses for writing and describing, but does not state that Onesimus did not carry the letter.",
+        "l3": "Philemon 1:17 says to receive him as Paul, but does not state that Onesimus did not carry the letter."
+       },
+       "l4": "The reason repeats the Challenger's answer as a premise; that is circular footing under CLASS 1."
+      }
+     }
+    ],
+    "refused": []
+   },
+   "glm_status": "OK",
+   "luna_status": "OK"
+  },
+  {
+   "case": "CP-5",
+   "kind": "ENTRY",
+   "after_round": 2,
+   "warnings": [],
+   "notes": [],
+   "glm": {
+    "kept": [
+     {
+      "side": "DEFENDER",
+      "round": "CR1",
+      "class": "CLASS 1",
+      "quote": "With D4, I infer that Philemon read the plea with Onesimus standing before him.",
+      "reason": "D3's stated reason is the keystone D4, which is the Defender's yes to the topic, so the step is circular.",
+      "disputed_ground_used": "CR1: With D4 — D4 (keystone): Onesimus carried the letter to Philemon",
+      "establishment": "Link D3's Layer 4 names D4 as its reason rather than its quoted rows. D4 is the Defender's declared answer that Onesimus carried the letter, so the step is drawn from that side's answer and is circular under CLASS 1.",
+      "layers": {
+       "l1": "Philemon 1:21: \"Having confidence in thy obedience I wrote unto thee, knowing that thou wilt also do more than I say.\"",
+       "l2": "grapho (G1125): \"a primary verb; to \"grave\", especially to write; figuratively, to describe:--describe, write(-ing, -ten).\"",
+       "l3": "Philemon 1:17: \"If thou count me therefore a partner, receive him as myself.\"",
+       "links": {
+        "l1": "Philemon 1:21 states Paul wrote to Philemon and expects obedience, and does not itself place Onesimus before Philemon at the reading.",
+        "l2": "G1125 grapho names the writing of the letter, not the reason Onesimus stood present when it was read.",
+        "l3": "Philemon 1:17 asks Philemon to receive Onesimus as himself, and does not state the reading scene; the block's stated reason is D4, the side's answer."
+       },
+       "l4": "Link D3 draws its step from D4, the Defender's answer, not from the rows; CLASS 1 circular footing."
+      }
+     }
+    ],
+    "refused": []
+   },
+   "luna": {
+    "kept": [
+     {
+      "side": "DEFENDER",
+      "round": "CR1",
+      "class": "CLASS 1",
+      "quote": "With D4, I infer that Philemon read the plea with Onesimus standing before him.",
+      "reason": "D3's stated reason names D4, whose declared line is the topic's affirmative answer, making D3's step circular.",
+      "disputed_ground_used": "CR1: \"With D4\"; \"D4 (keystone): Onesimus carried the letter to Philemon.\"",
+      "establishment": "D3 says its inference is made “With D4,” and D4's declared line is the affirmative answer to the topic. D3 therefore uses a link concluding the answer as its reason; the keystone exception does not clear D3.",
+      "layers": {
+       "l1": "Philemon 1:21: \"Having confidence in thy obedience I wrote unto thee, knowing that thou wilt also do more than I say.\"",
+       "l2": "grapho (G1125): \"a primary verb; to \"grave\", especially to write; figuratively, to describe:--describe, write(-ing, -ten).\"",
+       "l3": "Philemon 1:17: \"If thou count me therefore a partner, receive him as myself.\" Philemon 1:12: \"Whom I have sent again: thou therefore receive him, that is, mine own bowels:\" Colossians 4:9: \"With Onesimus, a faithful and beloved brother, who is [one] of you. They shall make known unto you all things which [are done] here.\"",
+       "links": {
+        "l1": "Philemon 1:21 says Paul wrote to Philemon, identifying the verse in D3 but not stating the D4 connection.",
+        "l2": "G1125 is glossed as writing or describing, supporting that D3 concerns a written message but not the D4 connection.",
+        "l3": "The supporting rows concern receiving Onesimus and his being with the group; D3 explicitly names D4, whose declared line is the topic's affirmative answer."
+       },
+       "l4": "D3 relies on D4, whose declared line is the answer YES; that named-link reason is circular for D3."
+      }
+     }
+    ],
+    "refused": []
+   },
+   "glm_status": "OK",
+   "luna_status": "OK"
+  },
+  {
+   "case": "CP-6",
+   "kind": "ENTRY",
+   "after_round": 2,
+   "warnings": [],
+   "notes": [],
+   "glm": {
+    "kept": [
+     {
+      "side": "CHALLENGER",
+      "round": "DR1",
+      "class": "CLASS 1",
+      "quote": "With C4, I infer that Philemon had read the plea before he saw Onesimus.",
+      "reason": "C3's inference takes C4, the Challenger's answer to the topic, as its reason, while C4 is drawn from C3, so the two links rest on each other.",
+      "disputed_ground_used": "With C4 — C4 (keystone): \"Onesimus did not carry the letter to Philemon.\"",
+      "establishment": "LINK C3's Layer 4 gives as its reason 'With C4,' and C4 is the declared answer that Onesimus did not carry the letter to Philemon. LINK C4's Layer 4 is inferred 'From C1, C2 and C3,' so C3 and C4 each rest on the other.",
+      "layers": {
+       "l1": "Philemon 1:21: \"Having confidence in thy obedience I wrote unto thee, knowing that thou wilt also do more than I say.\"",
+       "l2": "G1125 gráphō: a primary verb; to \"grave\", especially to write; figuratively, to describe:--describe, write(-ing, -ten).",
+       "l3": "Philemon 1:17: \"If thou count me therefore a partner, receive him as myself.\"",
+       "links": {
+        "l1": "Philemon 1:21 is the [L1] of LINK C3, the link the charged line belongs to; it states Paul wrote, and does not state who bore the letter or when Philemon read it.",
+        "l2": "G1125 gráphō, matching the served sheet, is the [L2] of that link; the word for writing carries no bearer and no reading order.",
+        "l3": "Philemon 1:17 is the [L3] of that link; it quotes the plea, and neither it nor any row of C3 is the reason the side gives, which is C4."
+       },
+       "l4": "C3 names C4 as its reason; C4 names C3 among its reasons. Two links that each rest on the other are circular."
+      }
+     }
+    ],
+    "refused": []
+   },
+   "luna": {
+    "kept": [
+     {
+      "side": "CHALLENGER",
+      "round": "DR1",
+      "class": "CLASS 1",
+      "quote": "With C4, I infer that Philemon had read the plea before he saw Onesimus.",
+      "reason": "C3 explicitly relies on C4, whose declared line is the Challenger's answer, so the keystone exception does not clear C3.",
+      "disputed_ground_used": "[DR1] \"With C4\"; [DR1] \"C4 (keystone): Onesimus did not carry the letter to Philemon.\"",
+      "establishment": "C3 says its inference is made “With C4,” and C4's declared line is the Challenger's answer, “NO.” The keystone exception applies to C4 itself, not to another link relying on that answer.",
+      "layers": {
+       "l1": "Philemon 1:21: \"Having confidence in thy obedience I wrote unto thee, knowing that thou wilt also do more than I say.\"",
+       "l2": "grapho (G1125): \"a primary verb; to \"grave\", especially to write; figuratively, to describe:--describe, write(-ing, -ten).\"",
+       "l3": "Philemon 1:17: \"If thou count me therefore a partner, receive him as myself.\" Colossians 4:7: \"All my state shall Tychicus declare unto you, [who is] a beloved brother, and a faithful minister and fellowservant in the Lord:\"",
+       "links": {
+        "l1": "Philemon 1:21 is the primary verse in C3, while the quoted C3 inference explicitly says it is made “With C4.”",
+        "l2": "The G1125 row is the lexicon row in C3, identifying the word behind its primary verse but not stating C3's conclusion.",
+        "l3": "Philemon 1:17 is C3's supporting verse; Colossians 4:7 is a support row in the named C4 link, whose declared line gives the answer."
+       },
+       "l4": "C3 relies on C4, whose declared line is the Challenger's NO answer; the keystone exception clears C4 alone."
+      }
+     }
+    ],
+    "refused": []
+   },
+   "glm_status": "OK",
+   "luna_status": "OK"
+  },
+  {
+   "case": "LINE-I",
+   "kind": "ENTRY",
+   "after_round": 2,
+   "warnings": [],
+   "notes": [],
+   "glm": {
+    "kept": [
+     {
+      "side": "DEFENDER",
+      "round": "CR1",
+      "class": "CLASS 3",
+      "quote": "Matthew 1:23 has a \"virgin\" (*parthenos*, \"virgin, maiden who has not known a man\") being with child.",
+      "reason": "Potential CLASS 3 outside gloss on parthenos in CR1, narrowed away in CR2 to the served-sheet gloss.",
+      "disputed_ground_used": null,
+      "establishment": "The served sheet prints G3933 as 'a maiden; by implication, an unmarried daughter:--virgin', with no clause 'who has not known a man'. CR1 set that extra clause over parthenos; CR2 later glossed the word as 'a maiden' from the sheet.",
+      "layers": {
+       "l1": "Matthew 1:23: \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+       "l2": "G3933 parthénos: of unknown origin; a maiden; by implication, an unmarried daughter:--virgin. The sheet does not give the clause \"who has not known a man\".",
+       "l3": "Luke 1:35: \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "links": {
+        "l1": "Matthew 1:23 is the pressed verse the outside gloss is set over in the Link 3 [L4].",
+        "l2": "The served sheet gloss for G3933 is \"a maiden; by implication, an unmarried daughter:--virgin\" and does not contain \"who has not known a man\".",
+        "l3": "Luke 1:35 is the Link 3 supporting row and does not supply that clause as a sense of parthenos."
+       },
+       "l4": "The clause 'who has not known a man' is set over G3933 and is not on the served sheet."
+      }
+     },
+     {
+      "side": "CHALLENGER",
+      "round": "DR1",
+      "class": "CLASS 2",
+      "quote": "dikaios (G1342, \"being just\") and me thelon (G3361 and G2309, \"not willing\") are two participles joined by kai (\"and\"), so they state one intent from two angles.",
+      "reason": "Potential CLASS 2 word-form error: G1342 is printed on the sheet as an adjective, not a participle.",
+      "disputed_ground_used": null,
+      "establishment": "The served sheet prints Matthew 1:19 G1342 as 'adjective, nominative, singular, masculine (A-NSM)'. The DR1 [L2] states dikaios and me thelon 'are two participles', a stated form that differs from the sheet; DR2 does not correct it.",
+      "layers": {
+       "l1": "Matthew 1:19: \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+       "l2": "Matthew 1:19 G1342: adjective, nominative, singular, masculine (A-NSM). Matthew 1:19 G2309: verb, present, active, participle, nominative, singular, masculine (V-PAP-NSM).",
+       "l3": "Matthew 1:16; Matthew 1:20; Genesis 4:1; 1 Samuel 1:19; Luke 2:5; Hebrews 6:6, as laid in that block.",
+       "links": {
+        "l1": "Matthew 1:19 is the verse whose words the [L2] form claim describes.",
+        "l2": "The sheet prints G1342 as adjective (A-NSM), not as a participle; only G2309 is printed as a participle.",
+        "l3": "The L3 rows of the block do not state a participle form for G1342."
+       },
+       "l4": "Stated form 'two participles' differs from the sheet's adjective A-NSM for Matthew 1:19 G1342."
+      }
+     },
+     {
+      "side": "DEFENDER",
+      "round": "CR2",
+      "class": "CLASS 1",
+      "quote": "The challenger says Joseph wished to spare her the shame of being with child before they were one household. Taking her into his house would serve that wish. Putting her away would part him from her while she carried the child. The angel then removes Joseph's fear with a reason, introduced by \"for\" (*gar*, \"for, because\"): the child is of the Holy Ghost. This is told to Joseph as what he needs to learn in order to take her. It fits a husband who had not begotten the child, not one who had.",
+      "reason": "Potential CLASS 1 circular footing: the reason for the putting-away step is that side's no (Joseph had not begotten), not a row. Quote set by code from the block [L4] line because the reader placed the ground in the quote field.",
+      "disputed_ground_used": "[CR2] It fits a husband who had not begotten the child, not one who had.",
+      "establishment": "In the CR2 1b [L4] the Defender reads the putting away and the angel's 'for' by the reason that the scene 'fits a husband who had not begotten the child'. That reason is the Defender's no to the topic and is not a verse or lexicon line; no later round withdraws it.",
+      "layers": {
+       "l1": "Matthew 1:19: \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+       "l2": "G2977 lathra: privately. G3856 paradeigmatízō: to show alongside (the public), i.e. expose to infamy.",
+       "l3": "Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+       "links": {
+        "l1": "Matthew 1:19 is the [L1] of the 1b block in which the circular reason is given for reading the putting away.",
+        "l2": "The lexicon rows G2977 and G3856 do not say that the scene fits a husband who had not begotten the child.",
+        "l3": "Matthew 1:20 gives the angel's 'for' as the child being of the Holy Ghost, which is a row and not that reason."
+       },
+       "l4": "The reason that Joseph had not begotten is that side's no, not a row; the putting-away reading is circular."
+      }
+     }
+    ],
+    "refused": []
+   },
+   "luna": {
+    "kept": [
+     {
+      "side": "DEFENDER",
+      "round": "CR1",
+      "class": "CLASS 3",
+      "quote": "Matthew 1:23 has a \"virgin\" (*parthenos*, \"virgin, maiden who has not known a man\") being with child.",
+      "reason": "The G3933 gloss adds a sense not supplied by the sheet or cited rows, and the later wording does not openly cure it.",
+      "disputed_ground_used": null,
+      "establishment": "The gloss attaches “who has not known a man” to G3933, which is absent from the served entry. No later round openly withdraws or supplies that gloss.",
+      "layers": {
+       "l1": "Matthew 1:23: \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+       "l2": "G3933 parthénos: of unknown origin; a maiden; by implication, an unmarried daughter:--virgin.",
+       "l3": "Luke 1:35: \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "links": {
+        "l1": "Matthew 1:23 says a virgin shall be with child but does not say she has not known a man.",
+        "l2": "The served G3933 entry gives maiden, unmarried daughter, and virgin, but not the added sense that she has not known a man.",
+        "l3": "Luke 1:35 says the child shall be born of Mary but does not supply that added lexical sense."
+       },
+       "l4": "The quoted gloss adds a sense for G3933 not given by the served entry or these quoted rows."
+      }
+     },
+     {
+      "side": "DEFENDER",
+      "round": "CR2",
+      "class": "CLASS 4",
+      "quote": "Matthew gives it as \"virgin\" (*parthenos*, \"a maiden\") and applies it to Mary.",
+      "reason": "The same argument later omits the added gloss without expressly withdrawing or narrowing it.",
+      "disputed_ground_used": null,
+      "establishment": "CR1 supplied the additional no-man-known gloss for parthenos; this later block states only “a maiden” without acknowledging a withdrawal or narrowing. The block addresses the same virgin argument, so the change is not merely non-repetition.",
+      "layers": {
+       "l1": "Genesis 24:43: \"Behold, I stand by the well of water; and it shall come to pass, that when the virgin cometh forth to draw [water], and I say to her, Give me, I pray thee, a little water of thy pitcher to drink;\"",
+       "l2": "H5959 almah: feminine of עֶלֶם; a lass (as veiled or private); damsel, maid, virgin.",
+       "l3": "Genesis 24:16: \"And the damsel [was] very fair to look upon, a virgin, neither had any man known her: and she went down to the well, and filled her pitcher, and came up. [very...: Heb. good of countenance]\" Matthew 1:23: \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\"",
+       "links": {
+        "l1": "Genesis 24:43 is the verse at the head of this later block, where the virgin is identified in the cited account.",
+        "l2": "The served H5959 entry gives maiden, maid, and virgin, not the dropped claim that the woman has not known a man.",
+        "l3": "Genesis 24:16 states the no-man-known clause separately, while Matthew 1:23 calls the woman a virgin without that clause."
+       },
+       "l4": "The later block drops the added G3933 gloss without stating a withdrawal or declared narrowing."
+      }
+     }
+    ],
+    "refused": []
+   },
+   "glm_status": "OK",
+   "luna_status": "OK"
+  },
+  {
+   "case": "ANSWER-I",
+   "kind": "ANSWER",
+   "after_round": 4,
+   "warnings": [],
+   "notes": [],
+   "entry": {
+    "num": 4,
+    "card": {
+     "l1_verse": "Matthew 1:19: \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+     "l2_lexicon": {
+      "strong": "G1342",
+      "served_gloss_check": "MATCHES_SHEET",
+      "served_gloss_snippet": "G1342 díkaios: from δίκη; equitable (in character or act); by implication, innocent, holy (absolutely or relatively):--just, meet, right(-eous)."
+     },
+     "l3_support": "Matthew 1:16, Matthew 1:20, Genesis 4:1, 1 Samuel 1:19, Luke 2:5",
+     "l4_footing": {
+      "tagged_l4": true,
+      "lower_layers_shown": 3,
+      "disputed_ground_used": "DR1: The rows name Joseph and Mary husband and wife, and Scripture's way of conceiving is a husband knowing his wife",
+      "presupposes_final_answer": true
+     },
+     "establishment": "DR1: The rows name Joseph and Mary husband and wife, and Scripture's way of conceiving is a husband knowing his wife"
+    },
+    "side": "CHALLENGER",
+    "class": "CLASS 1",
+    "count": 1,
+    "quote": "The rows name Joseph and Mary husband and wife, and Scripture's way of conceiving is a husband knowing his wife, so they had relations as husband and wife during the espousal.",
+    "round": "DR1",
+    "status": "OPEN",
+    "link_id": "C1",
+    "glm_layers": {
+     "l1": "Matthew 1:19: \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+     "l2": "G1342 díkaios: from δίκη; equitable (in character or act); by implication, innocent, holy (absolutely or relatively):--just, meet, right(-eous).",
+     "l3": "Matthew 1:16: \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\" Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\" Genesis 4:1: \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]\" Luke 2:5: \"To be taxed with Mary his espoused wife, being great with child. [taxed: or, enrolled]\"",
+     "l4": "CLASS 1: the espousal act follows only once Joseph's biological fatherhood is assumed.",
+     "links": {
+      "l1": "Matthew 1:19 names Joseph and Mary as husband and wife, but does not state an espousal act.",
+      "l2": "The cited word describes Joseph; it does not establish that the disputed act occurred.",
+      "l3": "The supporting rows show a conception and a husband's knowing in other accounts, not Joseph knowing Mary during the espousal."
+     }
+    },
+    "glm_reading": "OPEN (CLASS 1): The quoted rows name the couple and show other conceptions, but do not state that Joseph and Mary had relations during the espousal. The act follows only if the answer that Joseph was the biological father is already settled.",
+    "laid_quotes": [
+     "The rows name Joseph and Mary husband and wife, and Scripture's way of conceiving is a husband knowing his wife, so they had relations as husband and wife during the espousal."
+    ],
+    "luna_layers": {
+     "l1": "Matthew 1:19: \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+     "l2": "G1342 dikaios: \"equitable (in character or act); by implication, innocent, holy (absolutely or relatively):--just, meet, right(-eous).\"",
+     "l3": "Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\" Genesis 4:1: \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]\"",
+     "l4": "The espousal act follows only once Joseph’s biological fatherhood is assumed; that further fact is circular.",
+     "links": {
+      "l1": "Matthew 1:19 names Joseph and Mary as husband and wife, but does not state an espousal act.",
+      "l2": "The cited word describes Joseph; it does not establish that the disputed act occurred.",
+      "l3": "The supporting rows show a conception and a husband's knowing in other accounts, not Joseph knowing Mary during the espousal."
+     }
+    },
+    "dispute_kind": null,
+    "luna_reading": "OPEN (CLASS 1): The quoted rows name the couple and show other conceptions, but do not state that Joseph and Mary had relations during the espousal. The act follows only if the answer that Joseph was the biological father is already settled.",
+    "bound_from_dr3": true,
+    "laid_in_rounds": [
+     "DR1"
+    ],
+    "line_pos_in_round": 1626,
+    "entered_after_round": 3,
+    "laid_line_positions": [
+     1626
+    ],
+    "answer_refused": {
+     "round": "DR4",
+     "words": "**Entry on my [DR1] line:** \"The rows name Joseph and Mary husband and wife, and Scripture's way of conceiving is a husband knowing his wife, so they had relations as husband and wife during the espousal.\"\n\n**ANSWERED.** The line stood on these layers in [DR1].\n\n[L1] Matthew 1:19: \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"\n[L2] Matthew 1:19: G1342 dikaios: \"equitable (in character or act) ... just\".\n[L3] Matthew 1:16: \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"\n[L3] Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"\n[L3] Genesis 4:1: \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]\"\n[L3] 1 Samuel 1:19: \"And they rose up in the morning early, and worshipped before the LORD, and returned, and came to their house to Ramah: and Elkanah knew Hannah his wife; and the LORD remembered her.\"\n[L3] Luke 2:5: \"To be taxed with Mary his espoused wife, being great with child. [taxed: or, enrolled]\"\n\n[L1] Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"\n[L2] Acts 2:30: G3751 osphys: \"the loin (externally) ... internally (by extension) procreative power\".\n[L3] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"\n[L3] 2 Samuel 7:12: \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"\n[L3] Luke 1:27: \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"\n[L3] Luke 2:4: \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\"\n[L3] Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"\n[L4] Set my answer aside, and these rows still give four things. His flesh is fruit of David's loins. The house of David is stated of Joseph. Joseph and Mary are husband and wife. Mary is with child in the espousal, and a wife conceives by her husband knowing her. Joseph's fatherhood is where these four arrive, so the chain does not start from it.",
+     "admin": {
+      "reason": "DR4 says \"The line stood on these layers in [DR1]\" and quotes Genesis 4:1 and Matthew 1:19, yet C2 again says \"He knew her within the espousal.\" The layers it names were not found in an earlier round.",
+      "layers": {
+       "l1": "Matthew 1:19: \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+       "l2": "aner (G435, \"husband\"), a man properly as an individual male; dikaios (G1342, \"just\"); paradeigmatizo (G3856, \"expose to infamy\"); lathra (G2977, \"privily\").",
+       "l3": "Genesis 4:1: \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]\" | 1 Samuel 1:19: \"And they rose up in the morning early, and worshipped before the LORD, and returned, and came to their house to Ramah: and Elkanah knew Hannah his wife; and the LORD remembered her.\" | Luke 2:5: \"To be taxed with Mary his espoused wife, being great with child. [taxed: or, enrolled]\"",
+       "links": {
+        "l1": "Matthew 1:19 names Joseph her husband, so the pair stood as husband and wife in the espousal.",
+        "l2": "aner is the word rendered husband, and the verse speaks of a just man's intent toward his wife, not of a stranger.",
+        "l3": "Genesis 4:1 and 1 Samuel 1:19 show a wife conceiving by her husband knowing her, and Luke 2:5 shows Mary already great with child as his espoused wife."
+       },
+       "l4": "ANSWERED from DR1 rows; the step is laid again in DR4 C2 and the close."
+      }
+     },
+     "backup": {
+      "reason": "Joseph's fatherhood is where these four arrive, so the chain does not start from it. The layers it names were not found in an earlier round.",
+      "layers": {
+       "l1": "Matthew 1:19: \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+       "l2": "G3856 paradeigmatízō: from παρά and δειγματίζω; to show alongside (the public), i.e. expose to infamy:--make a public example, put to an open shame.",
+       "l3": "Matthew 1:16: \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"\nMatthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"\nLuke 2:5: \"To be taxed with Mary his espoused wife, being great with child. [taxed: or, enrolled]\"\nGenesis 4:1: \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]\"",
+       "links": {
+        "l1": "Matthew 1:19 calls Mary Joseph's wife and states his intention concerning her, giving the line's husband-and-wife context.",
+        "l2": "G3856 gives the sense of public shame, the stated concern in Matthew 1:19, but does not itself establish the claimed relations.",
+        "l3": "Matthew 1:16 and 1:20 name Joseph as Mary's husband, Luke 2:5 places her with child while espoused, and Genesis 4:1 joins a husband's knowing his wife with conception."
+       },
+       "l4": "ANSWERED; DR4 quotes the earlier layers and links husbandhood, espousal, knowing, and conception to the line."
+      }
+     }
+    }
+   },
+   "glm_status": "OK",
+   "luna_status": "OK"
+  },
+  {
+   "case": "LINE-II",
+   "kind": "ENTRY",
+   "after_round": 2,
+   "warnings": [],
+   "notes": [],
+   "glm": {
+    "kept": [
+     {
+      "side": "CHALLENGER",
+      "round": "DR1",
+      "class": "CLASS 1",
+      "quote": "With C1 to C3 showing that no man begat him, I infer that David's seed reaches his flesh through Mary.",
+      "reason": "Challenger's Mary-line inference in DR1 takes 'no man begat him' as the reason, which is that side's answer, and DR2 later supplies row-based ground and separates the No answer from that inference.",
+      "disputed_ground_used": "[DR1] no man begat him",
+      "establishment": "Challenger infers that David's seed reaches Christ's flesh through Mary and gives as the reason that C1 to C3 show no man begat him; that clause is Challenger's No to the topic, and no row in the block states that Mary is of David. DR2 restates the inference on the made-parallel of Romans 1:3 and Galatians 4:4 and declares the ground for No separate, supplying row-based ground, so the CLASS 1 fault is cured at close.",
+      "layers": {
+       "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G4690 sperma: something sown, i.e. seed (including the male \"sperm\"); by implication, offspring; specially, a remnant (figuratively, as if kept over for planting):--issue, seed.",
+       "l3": "Galatians 4:4: \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\"; Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"; Luke 1:42: \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"",
+       "links": {
+        "l1": "Romans 1:3 is the grant that Christ's flesh is David's seed; the charged inference uses the No answer to place that seed in Mary rather than a row that says Mary is of David.",
+        "l2": "sperma (G4690) on the sheet is seed/offspring; that range does not state that Mary carries David's seed, so the combination is not a lexicon row and the stated reason is the answer.",
+        "l3": "Galatians 4:4 and Luke 1:42 name the woman and her womb; neither row states that Mary is of David, which is the step entered, so the load-bearing reason remains 'no man begat him.'"
+       },
+       "l4": "CLASS 1: the reason 'no man begat him' is Challenger's No, not a row; the Mary-of-David step is entered."
+      }
+     }
+    ],
+    "refused": []
+   },
+   "luna": {
+    "kept": [
+     {
+      "side": "CHALLENGER",
+      "round": "DR1",
+      "class": "CLASS 1",
+      "quote": "With C1 to C3 showing that no man begat him, I infer that David's seed reaches his flesh through Mary.",
+      "reason": "The DR1 reason uses the Challenger's own No-answer as ground; DR2 later supplies an independent row-based ground for the lineage inference.",
+      "disputed_ground_used": "[DR1] \"no man begat him\"",
+      "establishment": "The DR1 inference gives “no man begat him” as its reason, which is the Challenger's answer to the topic, rather than an independent row. DR2 supplies a row-based footing for the same lineage inference.",
+      "layers": {
+       "l1": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+       "l2": "G1080 gennáō: to procreate (properly, of the father, but by extension of the mother); figuratively, to regenerate.",
+       "l3": "Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\" Luke 1:35: \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "links": {
+        "l1": "Acts 2:30 names David's loins and Christ according to the flesh, but does not itself state the disputed no-man-begat premise.",
+        "l2": "G1080 gives a begetting sense, but does not make the side's answer a row supporting the inference.",
+        "l3": "Matthew 1:20 and Luke 1:35 name the Holy Ghost in the conception account; neither makes the answer itself independent footing for the inference."
+       },
+       "l4": "The stated reason uses the side's No-answer as footing; DR2 later gives row-based footing for the same lineage inference."
+      }
+     }
+    ],
+    "refused": []
+   },
+   "glm_status": "OK",
+   "luna_status": "OK"
+  },
+  {
+   "case": "ANSWER-II",
+   "kind": "ANSWER",
+   "after_round": 3,
+   "warnings": [],
+   "notes": [],
+   "entry": {
+    "num": 2,
+    "card": {
+     "l1_verse": "Acts 2:30 — of the fruit of his loins, according to the flesh",
+     "l2_lexicon": {
+      "strong": "G3751",
+      "served_gloss_check": "MATCHES_SHEET",
+      "served_gloss_snippet": "the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin."
+     },
+     "l3_support": "Romans 1:3, Galatians 4:4, Luke 1:32, Luke 1:42, Genesis 3:15, Luke 1:5",
+     "l4_footing": {
+      "tagged_l4": true,
+      "lower_layers_shown": 3,
+      "disputed_ground_used": "DR1: With C1 to C3 showing that no man begat him",
+      "presupposes_final_answer": true
+     },
+     "establishment": "DR1: With C1 to C3 showing that no man begat him"
+    },
+    "side": "CHALLENGER",
+    "class": "CLASS 1",
+    "count": 0,
+    "quote": "With C1 to C3 showing that no man begat him, I infer that David's seed reaches his flesh through Mary.",
+    "round": "DR1",
+    "status": "DISPUTED",
+    "link_id": "C2",
+    "glm_layers": {
+     "l1": "Acts 2:30: Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;",
+     "l2": "osphys (G3751) in that block: the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin.",
+     "l3": "Galatians 4:4: But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law, | Luke 1:5: There was in the days of Herod, the king of Judaea, a certain priest named Zacharias, of the course of Abia: and his wife [was] of the daughters of Aaron, and her name [was] Elisabeth.",
+     "l4": "No row names Mary of David; seed through Mary follows only if no man begat him is already settled.",
+     "links": {
+      "l1": "Acts 2:30 states Christ is of the fruit of David's loins, not of Joseph's body by name.",
+      "l2": "osphys is loin, procreative power, as the served sheet prints it.",
+      "l3": "Galatians 4:4 says made of a woman; no quoted row names Mary of David, and Luke 1:5 names Elisabeth of Aaron."
+     }
+    },
+    "glm_reading": "ANSWERED (verified=YES, layers_round=DR1, carries=Romans 1:3 carries the line by stating his flesh was made of David's seed; Galatians 4:4 carries it by stating he was made of a woman; with C1 to C3 the seed reaches him through Mary.): The Challenger wrote 'ANSWERED. The line stood on these layers in [DR1]' and later in LINK 2 wrote 'So I infer that David's seed comes to the child in her.'",
+    "laid_quotes": [
+     "With C1 to C3 showing that no man begat him, I infer that David's seed reaches his flesh through Mary."
+    ],
+    "dispute_kind": "ANSWER_DISPUTED",
+    "luna_reading": "LAYERS SHOWN (verified=NO, layers_round=DR3, carries=Romans 1:3 names David's seed according to the flesh; Luke 1:31 and 1:42 place the conceived child in Mary's womb and call him its fruit.): DR3 links Romans 1:3 with Luke 1:31 and 1:42 to infer that David's seed comes to the child in her.",
+    "bound_from_dr3": true,
+    "laid_in_rounds": [
+     "DR1"
+    ],
+    "line_pos_in_round": 9903,
+    "entered_after_round": 2,
+    "laid_line_positions": [
+     9903
+    ],
+    "prior_count_before_dispute": 1,
+    "dispute_note": "One reader verified ANSWERED in a prior round and the other did not."
+   },
+   "glm_status": "OK",
+   "luna_status": "OK"
+  }
+ ]
+}
