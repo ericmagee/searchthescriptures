@@ -5752,7 +5752,7 @@ async function runWaveBjCentralEnforcer(
                 toCallCostEntry('WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK', enfSeat.seat, enfSeat.api_model, sbRes),
               );
               ceSendbackReached = true;
-              const sbObj = parseWaveBjJsonObject(sbRes.text);
+              const sbObj = withPlainItemIds(parseWaveBjJsonObject(sbRes.text));
               if (obj && ceParted.length > 0 && Array.isArray(obj.items)) {
                 obj.items = takeGradeWithLayers(obj.items, sbObj, ceParted.map(d => d.link_id));
               }

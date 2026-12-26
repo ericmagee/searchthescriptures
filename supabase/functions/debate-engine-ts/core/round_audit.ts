@@ -1791,7 +1791,7 @@ export function checkPlyRequiredVerses(
   const roundMatt118Keys = new Set<string>();
   for (const b of blocks) {
     if (b.ref !== 'Matthew 1:18') continue;
-    for (const l of b.lines.filter(x => !/^[\s>*_-]*\[L4\]/i.test(x))) {
+    for (const l of b.together.filter(x => !/^[\s>*_-]*\[L4\]/i.test(x))) {
       for (const m of l.matchAll(refRe)) {
         for (const k of expandRangeKeys(m[1])) roundMatt118Keys.add(k);
       }

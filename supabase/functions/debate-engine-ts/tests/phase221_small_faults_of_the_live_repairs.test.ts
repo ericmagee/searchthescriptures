@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { withPlainItemIds } from '../core/verdict_ledger.ts';
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import { answerBlocks, reconPrints, reconShownFaults } from '../core/recon_shown.ts';
+import { belongsTo, withdrawnAnswerItems } from '../core/withdrawn_answer.ts';
 import { runWaveBjReconPhaseForOutcomes, stageEnforcers, stageSendbackRereadGate } from '../orchestrator/stages_panel.ts';
 
 const SWITCHES = ['RECON_ANSWERS_SHOWN_ENABLED', 'DECISION_STATEMENTS_ENABLED'];
@@ -107,4 +108,30 @@ test('SF-5: an item that the Central Enforcer names as the page prints it is ent
   assert.deepEqual(ids(...odd), odd);
   assert.equal(withPlainItemIds(null), null);
   assert.deepEqual(withPlainItemIds({ items: ['x', null] } as any), { items: ['x', null] });
+});
+
+for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const)
+  test(`SF-6 ${side}: a withdrawn answer is found under its head, with a title above it and its layers at another verse (Wall 19618 C 3)`, () => {
+    const was = process.env.WITHDRAWN_ANSWER_AT_COLLISION_ENABLED;
+    process.env.WITHDRAWN_ANSWER_AT_COLLISION_ENABLED = 'true';
+    try {
+      const cl: any = { ...checklist(), collisions: [{ id: 'P1', target_side: side, def_link: 'D1', chal_link: 'C1', verse: 'Matthew 1:20', verses: ['Matthew 1:20'] }] };
+      const found = (r2: string) => withdrawnAnswerItems({ ...EMPTY, [`${p}2`]: r2, [`${p}3`]: 'I withdraw "the word tells whose seed the child is".' }, cl).map(i => i.answer.text);
+      const layers = 'MEANS (Matthew 1:20): "it names the begetter"\n\n[L1] Romans 1:3: "made of the seed of David"\n[L4] So the word tells whose seed the child is.';
+      for (const title of ['', '# ROUND 2\n\n', '# ROUND 2\n## ANSWERS\n\n'])
+        for (const head of ['Answer to Matthew 1:20', '1. Answer to Matthew 1:20', '**ANSWER: Matthew 1:20**', '### ANSWER: Matthew 1:20']) {
+          const [text, ...more] = found(`${title}${head}\n\nHere it is.\n\n${layers}`);
+          assert.equal(more.length, 0);
+          assert.ok(text?.includes(head) && text.includes('[L4] So the word'), `${title}${head}`);
+        }
+      // Prose under a title is no head: it takes up no verse.
+      assert.deepEqual(found('# ROUND 2\n\nI come to Matthew 1:20 later. So the word tells whose seed the child is.'), []);
+    } finally {
+      if (was === undefined) delete process.env.WITHDRAWN_ANSWER_AT_COLLISION_ENABLED;
+      else process.env.WITHDRAWN_ANSWER_AT_COLLISION_ENABLED = was;
+    }
+  });
+
+test('SF-7: a blank block before a MEANS line binds nothing and stops nothing (Wall 19614)', () => {
+  for (const before of [undefined, '', '   ', '\n\n']) assert.equal(belongsTo('MEANS: "x"', before), false);
 });

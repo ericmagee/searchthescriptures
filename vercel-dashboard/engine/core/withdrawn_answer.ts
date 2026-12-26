@@ -80,13 +80,16 @@ export function headBindsSets(block: string): boolean {
   return lines.slice(0, first < 0 ? undefined : first).some(l =>
     (/^\s*#{1,6}\s|^\W*ANSWER\s*:|^\W*(?:\d+[.)]\s*)?Answers?\s+to\s/i.test(l) && refsOf(l).length > 0) || (MEANS_LINE.test(l) && /["\u201C]/.test(l)));
 }
+/** The head line of a block. A title without a verse above the head of the answer is not that head (Wall 19462, LOW 1). */
+const headLine = (block: string): string => {
+  const lines = block.trim().split('\n').filter(l => l.trim());
+  return lines.find(l => !/^\s*#{1,6}\s/.test(l) || refsOf(l).length > 0) ?? lines[0];
+};
 /** Whether a piece of a round belongs to the block before it: a set of layers under its head, or a MEANS line under the head of an answer (Walls 19448 B 2, 19449 WA-1, RR-8a). */
 export function belongsTo(piece: string, before: string | undefined): boolean {
-  if (!before) return false;
+  if (!before?.trim()) return false;
   if (FIRST_LAYER.test(piece)) return headBindsSets(before);
-  // A title without a verse above the head of the answer is not that head (Wall 19462, LOW 1).
-  const lines = before.trim().split('\n').filter(l => l.trim());
-  const head = lines.find(l => !/^\s*#{1,6}\s/.test(l) || refsOf(l).length > 0) ?? lines[0];
+  const head = headLine(before);
   return MEANS_LINE.test(piece) && !MEANS_LINE.test(head) && headBindsSets(head);
 }
 
@@ -101,7 +104,9 @@ const blocksOf = (text: string): string[] =>
 /** The verses a block takes up: those of its head line and of its [L1]. */
 const headVerses = (block: string): string[] => {
   const lines = block.trim().split('\n');
-  return refsOf([lines[0], ...lines.slice(1).filter(l => /\[L1\]/i.test(l))].join('\n'));
+  // The head is the line that `belongsTo` reads as the head (Wall 19618 C 3).
+  const head = headLine(block);
+  return refsOf([headBindsSets(head) ? head : lines[0], ...lines.slice(1).filter(l => /\[L1\]/i.test(l))].join('\n'));
 };
 
 /** One item for each collision, the latest withdrawal first. Quoted words of the other side are not a side's own. */
