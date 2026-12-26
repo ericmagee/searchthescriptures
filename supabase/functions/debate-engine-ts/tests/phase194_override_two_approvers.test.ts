@@ -391,6 +391,36 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const)
     assert.ok(!(await place2({ enforcer2: { ...FINAL, api_model: 'openai/gpt-6.2-sol' } }, central)).seats.some(x => x === 'sol62' || x === 'ember11'));
   });
 
+for (const side of ['DEFENDER', 'CHALLENGER'] as const)
+  on(`TA-24 ${side}: one model never gives both approvals, whoever stands in at the Enforcer's place (Walls 19482 C 4, 19579 B 3)`, async () => {
+    const GLM = 'glm-5.3-flashx-legal';
+    const bare = (m: string): string => m.split('/').pop()!.replace(/\./g, '-');
+    const seat = (name: string, api_model: string) => ({ seat: name, fam: 'x', api_model, active: true });
+    const go = async (d: D, given: JudgeConcedeAnswer, seats: Record<string, unknown>, lost: string[] = []) => {
+      d.cp.seats = { ...d.cp.seats, enforcer: undefined, enforcer2: undefined, ...seats } as DebateCheckpoint['seats'];
+      const { answers } = await run(d, [given], transports(r => (lost.includes(r.seat) ? new Error('timeout') : finding('SHOWN'))));
+      for (const i of answers[0].counts!) {
+        const by = i.checks!.filter(c => c.answer === 'SHOWN').map(c => bare(c.checker_model));
+        assert.equal(new Set(by).size, by.length, `one model approved twice: ${by}`);
+      }
+      return { by: answers[0].counts![0].checks!.map(c => (c.answer === 'SHOWN' ? c.checker_model : c.answer)), stands: stands(d, answers) };
+    };
+    const count = (seats: Record<string, unknown>, lost?: string[]) => { const d = byCount(side); return go(d, answer(d, [item(d, 3), item(d, 4)]), seats, lost); };
+    const FINAL = seat('ember11', 'meta/muse-ember-1.1');
+    // The stand-in is a model of the Dashboard admin's place: the next enforcer takes the Enforcer's place.
+    for (const m of [GLM, `zai/${GLM}`, 'gpt-6-luna', 'openai/gpt-6-luna'])
+      assert.deepEqual(await count({ enforcer: seat('spare', m), enforcer2: FINAL }), { by: [GLM, FINAL.api_model], stands: false }, m);
+    // No other enforcer is left: the two models of the first place share the two places.
+    assert.deepEqual(await count({ enforcer: seat('spare', 'gpt-6-luna') }), { by: [GLM, 'gpt-6-luna'], stands: false });
+    assert.deepEqual(await count({ enforcer: seat('spare', GLM) }), { by: ['gpt-6-luna', GLM], stands: false });
+    // One of the two gives no answer: there are not two approvals, and the concede stands.
+    assert.deepEqual(await count({ enforcer: seat('spare', 'gpt-6-luna') }, ['btd_admin']), { by: ['NOT CHECKED', 'gpt-6-luna'], stands: true });
+    // A line of a keystone's own words has one model at the first place, Terra 6.1: it is not seated at the second.
+    const key = (seats: Record<string, unknown>) => { const { d, fact, own } = keystone(side); return go(d, answer(d, [fact, own]), seats); };
+    assert.deepEqual(await key({ enforcer: seat('spare', 'gpt-6.1-terra'), enforcer2: FINAL }), { by: ['gpt-6.1-terra', FINAL.api_model], stands: false });
+    assert.deepEqual(await key({ enforcer: seat('spare', 'openai/gpt-6.1-terra') }), { by: ['gpt-6.1-terra', 'NOT CHECKED'], stands: true });
+  });
+
 test('TA-13: with the switch off nothing of it is served', () => {
   delete process.env.OVERRIDE_TWO_APPROVERS_ENABLED;
   assert.doesNotMatch(buildPhase2B3RuleText('judge'), /answers each entered line apart/);

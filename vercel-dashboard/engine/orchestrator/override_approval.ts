@@ -116,12 +116,16 @@ function approversOf(p: OverrideCheckParams, line: EnteredLine): Array<{ place: 
         ];
   // An enforcer does not approve its own override, at either place: the other enforcer takes the second (Walls 19385 B 4, 19387 D 4, 19449 ARK-2).
   const seats = p.cp.seats;
-  const bare = (m: string | undefined): string => String(m || '').trim().toLowerCase().split('/').pop()!;
+  const bare = (m: string | undefined): string => String(m || '').trim().toLowerCase().split('/').pop()!.replace(/\./g, '-');
   const notItself = (m: string | undefined): boolean => p.role === 'judge' || bare(m) !== bare(p.model);
   const chain = [p.role === 'central_enforcer' ? seats?.enforcer2 : p.role === 'final_oversight' ? seats?.enforcer : null, ...resolveEnforcerFailoverChain(p.cp), seats?.enforcer, seats?.enforcer2];
-  const enf = chain.find(m => m?.api_model && notItself(m.api_model));
+  // One model does not give both approvals: the Enforcer's place takes a model that cannot sit at the other; where only such
+  // a one is left, it leaves the other place to the rest (Walls 19482 C 4, 19579 B 3).
+  const first = admin.filter(a => notItself(a.model));
+  const free = chain.filter(m => m?.api_model && notItself(m.api_model));
+  const enf = free.find(m => !first.some(a => bare(a.model) === bare(m!.api_model))) || free.find(m => first.some(a => bare(a.model) !== bare(m!.api_model)));
   return [
-    { place: 'Dashboard admin', asked: admin.filter(a => notItself(a.model)) },
+    { place: 'Dashboard admin', asked: first.filter(a => bare(a.model) !== bare(enf?.api_model)) },
     { place: 'Enforcer', asked: enf ? [{ seat: enf.seat, fam: enf.fam, model: enf.api_model, max_tokens: 32_768, posture_max_tokens: 8_192, timeout_ms: 300_000 }] : [] },
   ];
 }
