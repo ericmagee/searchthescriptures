@@ -244,3 +244,16 @@ test('a return that changes the grade carries nothing of the first argument over
     else process.env.DECISION_STATEMENTS_ENABLED = was;
   }
 });
+
+for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const)
+  test(`under the head of an answer every set of layers is printed, with its head: ${side} (Wall 19438 C 2)`, async () => {
+    const head = '### ANSWER: Acts 2:30 and Luke 1:27';
+    const first = '[L1] Acts 2:30: "of the fruit of his loins"\n[L4] The first step.';
+    const third = '[L1] Luke 1:27: "of the house of David"\n[L4] The last step.';
+    const whole = [head, first, '', ANSWER, '', third].join('\n');
+    const lines = (s: string): string => s.replace(/\n+/g, '\n');
+    const rounds = { ...debate(p), [`${p}3`]: `## The answers\n\n[L1] Mark 1:1: "The beginning"\n\n${whole}\n\n### ANSWER: Mark 1:2\n[L1] Mark 1:2: "Behold"`, [`${p}4`]: `${CLOSE}\n\n${head}\n${first}\n\n${third}` };
+    const [item] = await on(() => withdrawnAnswerItems(rounds, checklist(side)));
+    assert.deepEqual([item.answer.round, lines(item.answer.text)], [`${p}3`, lines(whole)]);
+    assert.deepEqual(item.new_answers.map(lines), [`${head}\n${first}\n${third}`]);
+  });

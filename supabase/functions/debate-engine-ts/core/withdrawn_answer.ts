@@ -69,6 +69,15 @@ export function wordsWithdrawn(paragraph: string, next = ''): string[] {
 
 const BLOCK_START = /\n(?=\s*(?:#{1,6}\s|[*_]*ANSWER\s*:|[-*\s_]*\[L1\]))/i;
 
+/** The blocks of a round: every set of layers under a head that names a verse stands in the block of that head (Wall 19438 C 2). */
+const blocksOf = (text: string): string[] =>
+  text.split(BLOCK_START).filter(x => x.trim()).reduce<string[]>((out, piece) => {
+    const head = out.length > 0 ? out[out.length - 1].trim().split('\n')[0] : '';
+    if (/^[-*\s_]*\[L1\]/i.test(piece) && /^(?:#|[*_]*ANSWER\s*:)/i.test(head) && refsOf(head).length > 0) out[out.length - 1] += `\n${piece}`;
+    else out.push(piece);
+    return out;
+  }, []);
+
 /** The verses a block takes up: those of its head line and of its [L1]. */
 const headVerses = (block: string): string[] => {
   const lines = block.trim().split('\n');
@@ -99,7 +108,7 @@ export function withdrawnAnswerItems(rounds: Rounds, checklist: CanonicalCheckli
       let answer: WithdrawnAnswerItem['answer'] | null = null;
       let under: string[] = [];
       for (let k = w.n - 1; k >= 1 && !answer; k--) {
-        const blocks = String(rounds[`${w.tag}${k}`] || '').split(BLOCK_START);
+        const blocks = blocksOf(String(rounds[`${w.tag}${k}`] || ''));
         const at = blocks.filter(b => headVerses(b).some(r => verses.includes(r)) && w.words.some(q => ` ${plain(b)} `.includes(` ${plain(q)} `)));
         if (at.length === 0) continue;
         answer = { round: `${w.tag}${k}`, text: at[at.length - 1].trim() };
@@ -115,8 +124,7 @@ export function withdrawnAnswerItems(rounds: Rounds, checklist: CanonicalCheckli
           .map(v => ({ id: v.id, verse: v.verse, means: v.means, answered: sideAnsweredPressedVerse(rounds, v.side, v.verse) })),
         answer,
         withdrawal: { round: `${w.tag}${w.n}`, text: w.text },
-        new_answers: String(rounds[`${w.tag}${w.n}`] || '')
-          .split(BLOCK_START)
+        new_answers: blocksOf(String(rounds[`${w.tag}${w.n}`] || ''))
           .filter(b => b.trim().includes('\n') && headVerses(b).some(r => under.includes(r)) && !b.includes(w.text))
           .map(b => b.trim()),
       });
