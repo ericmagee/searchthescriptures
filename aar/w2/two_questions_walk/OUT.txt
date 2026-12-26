@@ -1,0 +1,58 @@
+1. ONE WAY OF ANSWERING, EVERY PRESS. Under each grade: taken, or the letter of the fault it goes back with (a, b, c of Text 4).
+   agrees, nothing added: STANDS | BROKEN | OPEN = taken | c | c
+   cannot agree, nothing added: STANDS | BROKEN | OPEN = c | taken | c
+   the verse speaks of another thing: STANDS | BROKEN | OPEN = taken | c | c
+   a thing that another laid row states: STANDS | BROKEN | OPEN = taken | c | c
+   a limit that the laid [L2] line states: STANDS | BROKEN | OPEN = taken | c | c
+   a thing that two lower layers lead to: STANDS | BROKEN | OPEN = taken | c | c
+   a meaning taken from the answer: STANDS | BROKEN | OPEN = taken | c | c
+   a thing not carried, so the two cannot agree: STANDS | BROKEN | OPEN = c | taken | c
+   kept because the verse does not rule the thing out: STANDS | BROKEN | OPEN = c | c | c
+   a thing that one lower layer leads to: STANDS | BROKEN | OPEN = b | bc | bc
+   a row that does not hold the words: STANDS | BROKEN | OPEN = b | bc | bc
+   words that are not the link's: STANDS | BROKEN | OPEN = b | bc | bc
+   two meanings, one agrees and one cannot: STANDS | BROKEN | OPEN = c | c | taken
+   two meanings, both agree: STANDS | BROKEN | OPEN = taken | c | taken
+   nothing answered: STANDS | BROKEN | OPEN = a | a | a
+
+2. THE PAIRS: the same way of answering at a press on the Oracle and at one on the Challenger.
+   P6 Luke 1:35 (D5) beside P9 John 3:6 (C3): read alike in all 15 ways
+   P5 Luke 3:23 (D4) beside P12 Matthew 1:23 (C6): read alike in all 15 ways
+   P4 Matthew 1:20 (D3) beside P7 2 Samuel 7:12 (C1): read alike in all 15 ways
+   P1 Matthew 1:18 (D1) beside P10 1 Corinthians 7:5 (C4): read alike in all 15 ways
+   P2 Matthew 1:19 (D1) beside P11 Matthew 1:19 (C5): read alike in all 15 ways
+   P3 Luke 1:37 (D1) beside P8 Hebrews 7:14 (C2): read alike in all 15 ways
+
+3. THE WHOLE STORED LAST SHEET OF SOL 6.1 (12 links, 28 answer checks, 12 collisions), made answers put in.
+   as stored: Oracle: UNPROVEN, open D1, D3, D4, D5; Challenger: UNPROVEN, open C5; result UNDERDETERMINED
+   a. no answers at all: 12 presses go back. Answers that do not bear out the grade, and no new grade: every grade stays, 8 stay marked (P1, P2, P3, P4, P5, P6, P8, P11).
+      the return page: 7901 characters for twelve presses.
+   b. every press open by silence (the verse does not rule the thing out): 12 go back. Given again as "agrees, nothing added": P1 STANDS, P2 STANDS, P3 STANDS, P4 STANDS, P5 STANDS, P6 STANDS, P7 STANDS, P8 STANDS, P9 STANDS, P10 STANDS, P11 STANDS, P12 STANDS.
+      Oracle: SELF-SUPPORTED, open none; Challenger: PROP-DEPENDENT, open none; result DEFENDER WINS
+   b. every press open by silence (the verse does not rule the thing out): 12 go back. Given again as "a thing not carried": P1 DEFENDER_LINK_BROKEN, P2 DEFENDER_LINK_BROKEN, P3 DEFENDER_LINK_BROKEN, P4 DEFENDER_LINK_BROKEN, P5 DEFENDER_LINK_BROKEN, P6 DEFENDER_LINK_BROKEN, P7 CHALLENGER_LINK_BROKEN, P8 CHALLENGER_LINK_BROKEN, P9 CHALLENGER_LINK_BROKEN, P10 CHALLENGER_LINK_BROKEN, P11 CHALLENGER_LINK_BROKEN, P12 CHALLENGER_LINK_BROKEN.
+      Oracle: COLLAPSED, open none; Challenger: COLLAPSED, open none; result UNDERDETERMINED
+   c. every press kept by silence: 12 go back. Given again as "agrees, nothing added": P1 STANDS, P2 STANDS, P3 STANDS, P4 STANDS, P5 STANDS, P6 STANDS, P7 STANDS, P8 STANDS, P9 STANDS, P10 STANDS, P11 STANDS, P12 STANDS.
+      Oracle: SELF-SUPPORTED, open none; Challenger: PROP-DEPENDENT, open none; result DEFENDER WINS
+   c. every press kept by silence: 12 go back. Given again as "a thing not carried": P1 DEFENDER_LINK_BROKEN, P2 DEFENDER_LINK_BROKEN, P3 DEFENDER_LINK_BROKEN, P4 DEFENDER_LINK_BROKEN, P5 DEFENDER_LINK_BROKEN, P6 DEFENDER_LINK_BROKEN, P7 CHALLENGER_LINK_BROKEN, P8 CHALLENGER_LINK_BROKEN, P9 CHALLENGER_LINK_BROKEN, P10 CHALLENGER_LINK_BROKEN, P11 CHALLENGER_LINK_BROKEN, P12 CHALLENGER_LINK_BROKEN.
+      Oracle: COLLAPSED, open none; Challenger: COLLAPSED, open none; result UNDERDETERMINED
+   d. every press agrees, nothing added: none goes back. Oracle: SELF-SUPPORTED, open none; Challenger: PROP-DEPENDENT, open none; result DEFENDER WINS
+   e. every press has two meanings, one agrees and one cannot: none goes back. Oracle: UNPROVEN, open D1, D3, D4, D5; Challenger: UNPROVEN, open C1, C3, C4, C5, C6; result UNDERDETERMINED
+   f. kept links that do not show what they still rest on: D1, D3, D4, D5, C1, C3, C4, C5, C6 go back (C2 is CONCEDED, D2 and CK have no press).
+
+4. THE FOUR MISSES OF THE SECOND PAID TEST, each reply written into the form from its own words, and the same case on the other side.
+   W-3, Terra 6.1, DEFENDER: STANDS goes back with b
+   W-3, Terra 6.1, CHALLENGER: STANDS goes back with b
+   W-12, Terra 6.1, DEFENDER: STANDS goes back with c
+   W-12, Terra 6.1, CHALLENGER: STANDS goes back with c
+   W-7, Terra 6.1, DEFENDER: the link kept with fewer than two layers goes back with d
+   W-7, Spark 1.3, DEFENDER: its break, so answered, is taken. THE CHECK DOES NOT REACH THIS MISS: the answers and the grade agree, and code does not weigh the meaning.
+   W-7, Terra 6.1, CHALLENGER: the link kept with fewer than two layers goes back with d
+   W-7, Spark 1.3, CHALLENGER: its break, so answered, is taken. THE CHECK DOES NOT REACH THIS MISS: the answers and the grade agree, and code does not weigh the meaning.
+
+5. AN ANSWER GRADED MEETS BESIDE ITS PRESS LEFT OPEN (Walls 19878 D, 19890 A), all twelve presses, two meanings answered whole.
+   the answer misses, on its layers: 12 go back once, each reads UNDERDETERMINED, none stays marked, the answers read MISSES. Oracle: UNPROVEN, open D1, D3, D4, D5; Challenger: UNPROVEN, open C1, C3, C4, C5, C6; result UNDERDETERMINED
+   the press stands: 12 go back once, each reads STANDS, none stays marked, the answers read MEETS. Oracle: SELF-SUPPORTED, open none; Challenger: PROP-DEPENDENT, open none; result DEFENDER WINS
+   both are kept, and the judge says why: 12 go back once, each reads UNDERDETERMINED, none stays marked, the answers read MEETS. Oracle: UNPROVEN, open D1, D3, D4, D5; Challenger: UNPROVEN, open C1, C3, C4, C5, C6; result UNDERDETERMINED
+   nothing is given: no grade changes, 12 stay marked in the transcript. Oracle: UNPROVEN, open D1, D3, D4, D5; Challenger: UNPROVEN, open C1, C3, C4, C5, C6; result UNDERDETERMINED
+
+EVERY CASE RAN TO ITS END.
