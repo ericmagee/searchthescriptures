@@ -1,0 +1,14 @@
+{
+ "lexicon_words": [
+  "G375 anapémpō: from ἀνά and πέμπω; to send up or back:--send (again).",
+  "G1125 gráphō: a primary verb; to \"grave\", especially to write; figuratively, to describe:--describe, write(-ing, -ten).",
+  "G3992 pémpō: apparently a primary verb; to dispatch (from the subjective view or point of departure, whereas  (as a stronger form of ) refers rather to the objective point or terminus ad quem, and στέλλω denotes properly, the orderly motion involved), especially on a temporary errand; also to transmit, bestow, or wield:--send, thrust in.",
+  "G4862 sýn: a primary preposition denoting union; with or together (but much closer than μετά or παρά), i.e. by association, companionship, process, resemblance, possession, instrumentality, addition, etc.:--beside, with. In composition it has similar applications, including completeness."
+ ],
+ "original_words": [
+  {"book": "Philemon", "chapter": 1, "verse": 12, "word_position": 2, "language": "Greek", "original_script": null, "transliteration": "anepemya", "strongs_number": "G375", "morph": "V-AAI-1S tvm=5656"},
+  {"book": "Philemon", "chapter": 1, "verse": 21, "word_position": 5, "language": "Greek", "original_script": null, "transliteration": "egraya", "strongs_number": "G1125", "morph": "V-AAI-1S tvm=5656"},
+  {"book": "Colossians", "chapter": 4, "verse": 8, "word_position": 2, "language": "Greek", "original_script": null, "transliteration": "epemya", "strongs_number": "G3992", "morph": "V-AAI-1S tvm=5656"},
+  {"book": "Colossians", "chapter": 4, "verse": 9, "word_position": 1, "language": "Greek", "original_script": null, "transliteration": "sun", "strongs_number": "G4862", "morph": "PREP"}
+ ]
+}
