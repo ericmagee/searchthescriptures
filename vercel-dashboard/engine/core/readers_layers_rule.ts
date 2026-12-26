@@ -77,8 +77,10 @@ const needsStatement = (key: string, item: Record<string, unknown>): boolean =>
   decisionStatementsEnabled() &&
   (key === 'stands' || (key === 'concede_answers' && String(item.answer || '').trim().toUpperCase() === 'AGREE') || reasonIsStatement(key, item));
 
-/** A decision whose `reason` is its statement: one of Final Oversight (Wall 19282, 2). */
-const reasonIsStatement = (key: string, item: Record<string, unknown>): boolean => key === 'decisions' && isOversightVerdict(item.verdict);
+/** A decision whose `reason` is its statement: one of Final Oversight, or a grade of the Central Enforcer (Wall 19282, 2 and 5). */
+const reasonIsStatement = (key: string, item: Record<string, unknown>): boolean =>
+  (key === 'decisions' && isOversightVerdict(item.verdict)) ||
+  (key === 'items' && /^(?:[DCVP]\d+|[DC]K)$/i.test(String(item.id ?? '').trim()) && Boolean(String(item.grade ?? '').trim()));
 const isOversightVerdict = (v: unknown): boolean => /^(?:APPROVE|VETO|ENFORCE[\s_-]CONCEDED)$/i.test(String(v ?? '').trim());
 
 /**
@@ -939,7 +941,7 @@ export function mergeLayersSendBackReply(
       if (v && typeof v === 'object' && !Array.isArray(v) && 'layers' in (v as Record<string, unknown>)) {
         recordCand(id, (v as Record<string, unknown>).layers, v);
       } else {
-        recordCand(id, v);
+        recordCand(id, v, v ?? undefined);
       }
     }
   }

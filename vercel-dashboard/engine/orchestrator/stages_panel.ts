@@ -224,6 +224,7 @@ import {
   countNotEnteredNoLayers,
   withResultStatementAfter,
   countSubstantiveLowerLayers,
+  hasFourValidLayers,
   deriveSeatOutcome,
   diffLedgerAgainstReference,
   expandVerseRangesInText,
@@ -5962,7 +5963,7 @@ async function runWaveBjCentralEnforcer(
                   l4: parsedLayers.l4 || '',
                 }
               : { l1: '', l2: '', l3: '', l4: '' },
-            reason: String(o.reason || statementOf(o) || '').trim(),
+            reason: reasonGiven(o) || statementOf(o) || '',
           };
         })
         .filter(x => Boolean(x.id) && Boolean(x.grade));
@@ -6376,36 +6377,42 @@ export async function runWaveBjReconPhaseForOutcomes(
             if (reasons.length > 0 && !needsNoLayers(p.kind, r!.action === 'ACCEPT' ? p.enforcer_grade : p.judge_grade) && !hasValidLayerLinks(r!.layers, true)) reasons.push('`links` are missing in `layers`');
             return reasons.length > 0 ? [{ item_id: p.item_id, code: 'MISSING_FOUR_PARTS' as const, reason: reasons.join('; ') }] : [];
           });
-        // A reply that ends on MEETS brings the sentence and its quote (Wall 19217 C 1, C 3, C 4); what is missing is asked for once.
+        // Every reply brings its sentence (Wall 19282, 5); one that ends on MEETS also its quote (Wall 19217 C 1, C 3, C 4). What is missing is asked for once.
         const finalKind = (r: ReconsiderationReply) => r.own_grade ?? diffById.get(r.item_id.trim().toUpperCase())?.kind;
         const finalGrade = (r: ReconsiderationReply): string | undefined => {
           const d = diffById.get(r.item_id.trim().toUpperCase());
           return r.own_grade ? r.new_grade : r.action === 'HOLD' ? d?.judge_grade : r.new_grade || d?.enforcer_grade;
         };
+        const reconConseqOn = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule).consequence_enabled;
+        const linksAreMissing = (r: ReconsiderationReply): boolean =>
+          Boolean(r.layers) && countSubstantiveLowerLayers(r.layers!) >= 2 && isSubstantiveLayerValue(r.layers!.l4, false) && !hasValidLayerLinks(r.layers, true);
+        /** The sentence of a reply; null where it has none and one is asked for. */
+        const saidIn = (r: ReconsiderationReply): string | null | undefined =>
+          decisionStatementsEnabled() ? statementText(r.reason) ?? statementText(r.why_not_fit) ?? statementText(r.layers?.statement) ?? null : undefined;
         const sentenceFaults = (): LedgerDefect[] =>
           parsedReplies.flatMap(r => {
-            if (!needsNoLayers(finalKind(r), finalGrade(r))) return [];
+            if (!decisionStatementsEnabled()) return [];
+            const kind = finalKind(r);
+            const isMeets = needsNoLayers(kind, finalGrade(r));
             const id = r.item_id.trim().toUpperCase();
             const side = j.verdict_ledger!.answer_checks.find(a => a.id.trim().toUpperCase() === id)?.side;
-            const said = statementText(r.reason);
-            if (said && quoteStandsInRounds(said, side, cp.rounds)) return [];
+            const said = isMeets ? statementText(r.reason) : saidIn(r);
+            if (said && (!isMeets || quoteStandsInRounds(said, side, cp.rounds))) return [];
             if (!said && r.own_grade) return []; // named by the check of own grades
-            return [{ item_id: r.item_id, code: 'MISSING_FOUR_PARTS' as const, reason: said ? `\`statement\` quotes no words that stand in the rounds of the ${side}` : 'missing `statement`' }];
+            return [{ item_id: r.item_id, code: 'MISSING_FOUR_PARTS' as const, reason: said ? `\`statement\` quotes no words that stand in the rounds of the ${side}` : `missing \`${kind === 'collision' ? 'reason' : 'statement'}\`${!isMeets && reconConseqOn && linksAreMissing(r) ? '; `links` are missing in `layers`' : ''}` }];
           });
         const shownFaultsAtFirst = new Set(notShown().map(d => d.item_id.trim().toUpperCase()));
         // WALL-17705 #4: when consequence switch is ON, send back ONCE for missing `links` on E-RECON replies
         // whose lower layers + l4 are already present, before refusal.
         const returnedForLinks = new Set<string>();
-        const reconConseqOn = resolveJudgesLayersRuleConfig(cp.request?.judges_layers_rule).consequence_enabled;
         if (reconConseqOn && parsedReplies.length > 0 && Date.now() < stepDeadlineMs - 15_000) {
           const repliesMissingOnlyLinks = parsedReplies.filter(
             r =>
               r.layers &&
               !needsNoLayers(finalKind(r), finalGrade(r)) &&
               !shownFaultsAtFirst.has(r.item_id.trim().toUpperCase()) &&
-              countSubstantiveLowerLayers(r.layers) >= 2 &&
-              isSubstantiveLayerValue(r.layers.l4, false) &&
-              !hasValidLayerLinks(r.layers, true),
+              saidIn(r) !== null && // asked for below, with its links
+              linksAreMissing(r),
           );
           if (repliesMissingOnlyLinks.length > 0) {
             const targetIds = repliesMissingOnlyLinks.map(r => r.item_id);
@@ -6558,7 +6565,8 @@ export async function runWaveBjReconPhaseForOutcomes(
                   const given = Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined && v !== null && v !== ''));
                   const same = new_grade && normalizeWaveBjGradeByKind(sent.kind, String(new_grade)) === normalizeWaveBjGradeByKind(sent.kind, sent.enforcer_grade);
                   const action = x.action ?? (new_grade ? (same ? 'ACCEPT' : 'HOLD') : first?.action);
-                  return { ...first, ...given, item_id, new_grade: new_grade ?? first?.new_grade, action, ...saidNow };
+                  const layers = given.layers && typeof given.layers === 'object' && !Array.isArray(given.layers) ? { ...first?.layers, ...given.layers } : first?.layers;
+                  return { ...first, ...given, layers, item_id, new_grade: new_grade ?? first?.new_grade, action, ...saidNow };
                 }),
             ).filter(r => toReturn.some(d => d.item_id.toUpperCase() === r.item_id.toUpperCase()));
             const givenIds = new Set(given.map(r => r.item_id.toUpperCase()));
@@ -6572,7 +6580,7 @@ export async function runWaveBjReconPhaseForOutcomes(
               kind: 'sendback',
               rule: shownFaultsAtFirst.size > 0 ? 'E-RECON-SHOWN-SENDBACK' : 'E-WITHDRAWN-ANSWER-SENDBACK',
               item: [...new Set(toReturn.map(d => d.item_id))].join(',').slice(0, 200),
-              cure_status: ownRefused.length === 0 && notShown().length === 0 ? 'FILLED' : 'NOT_ENTERED',
+              cure_status: ownRefused.length === 0 && notShown().length === 0 && sentenceFaults().length === 0 ? 'FILLED' : 'NOT_ENTERED',
               cure_reason: toReturn.map(d => `${d.item_id}[${d.code}]: ${d.reason}`).join(' ; ').slice(0, 600),
               ...cutEnforcerLogPrompt(returnPrompt),
               ...cutEnforcerLogReply(String(again.text || '')),
@@ -12314,7 +12322,7 @@ async function applyV2ViolationReplyToSeat(
             (item.missed_half !== undefined && item.missed_half !== target.missed_half) ||
             (Boolean(item.layers) && JSON.stringify(item.layers) !== JSON.stringify(target.layers));
           if (!changed) return false;
-          if (answerCheckConditionEnabled() && target.grade !== item.grade && !decisionIsGrounded('answer_check', item.grade, item.layers)) return false;
+          if (answerCheckConditionEnabled() && target.grade !== item.grade && !(needsNoLayers('answer_check', item.grade) ? decisionIsGrounded('answer_check', item.grade, item.layers) : hasFourValidLayers(item.layers))) return false; // a statement left out here is asked for in the layers send-back that follows
           target.grade = item.grade;
           if (item.quoted_answer !== undefined) target.quoted_answer = item.quoted_answer;
           if (item.grade === 'MISSES') {
