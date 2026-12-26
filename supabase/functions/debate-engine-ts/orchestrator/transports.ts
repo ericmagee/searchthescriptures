@@ -3356,7 +3356,7 @@ export function createLiveTransportsFromEnv(
     ['zai', ['Z_ai_API_KEY', 'Z_AI_API_KEY', 'ZAI_API_KEY'], ['ZAI_API_URL', 'Z_AI_API_URL']],
     ['minimax', 'MINIMAX_API_KEY', 'MINIMAX_API_URL'],
     ['moonshot', ['KIMI_API_KEY', 'KIMI_API', 'MOONSHOT_API_KEY'], ['MOONSHOT_API_URL', 'KIMI_API_URL']],
-    ['vercel_gateway', ['AI_GATEWAY_API_KEY', 'VERCEL_OIDC_TOKEN'], ['AI_GATEWAY_API_URL', 'VERCEL_AI_GATEWAY_URL']],
+    ['vercel_gateway', 'AI_GATEWAY_API_KEY', ['AI_GATEWAY_API_URL', 'VERCEL_AI_GATEWAY_URL']],
     ['openrouter', 'OPENROUTER_API_KEY', 'OPENROUTER_API_URL'],
   ];
   const firstEnv = (names: string | readonly string[]): string | undefined => {
@@ -3376,11 +3376,14 @@ export function createLiveTransportsFromEnv(
       };
     }
   }
-  if (!endpoints.vercel_gateway && options.vercelOidcToken && options.vercelOidcToken.trim()) {
-    endpoints.vercel_gateway = {
-      url: firstEnv(['AI_GATEWAY_API_URL', 'VERCEL_AI_GATEWAY_URL']) || DEFAULT_PROVIDER_URLS.vercel_gateway,
-      apiKey: options.vercelOidcToken.trim(),
-    };
+  if (!endpoints.vercel_gateway) {
+    const oidcToken = (options.vercelOidcToken || '').trim() || firstEnv('VERCEL_OIDC_TOKEN');
+    if (oidcToken) {
+      endpoints.vercel_gateway = {
+        url: firstEnv(['AI_GATEWAY_API_URL', 'VERCEL_AI_GATEWAY_URL']) || DEFAULT_PROVIDER_URLS.vercel_gateway,
+        apiKey: oidcToken,
+      };
+    }
   }
   const anthropicWorkspaceId = firstEnv('ANTHROPIC_WORKSPACE_ID');
   if (anthropicWorkspaceId && endpoints.anthropic) {

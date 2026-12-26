@@ -282,6 +282,63 @@ test('K32-5: createLiveTransportsFromEnv resolves KIMI_API_KEY/KIMI_API, AI_GATE
   });
   assert.deepEqual(seenAuth, ['Bearer kimi-alias-key', 'Bearer oidc-req-jwt-123']);
 
+  // (a2) DEF-KIMI-1 regression: per-request x-vercel-oidc-token MUST beat stale env VERCEL_OIDC_TOKEN,
+  // while explicit AI_GATEWAY_API_KEY beats both, and env VERCEL_OIDC_TOKEN remains fallback when header absent.
+  seenAuth.length = 0;
+  const tReqWins = createLiveTransportsFromEnv({
+    env: {
+      SUPABASE_URL: 'https://example.supabase.co',
+      SUPABASE_SERVICE_ROLE_KEY: 'svc-key',
+      VERCEL_OIDC_TOKEN: 'stale-boot-oidc-jwt',
+    },
+    vercelOidcToken: 'fresh-per-request-oidc-jwt',
+    fetchImpl: mockFetch,
+  });
+  await tReqWins.llm.call({
+    fam: 'vercel_gateway',
+    model: 'moonshotai/kimi-k3.2-flash',
+    stage: 'PANEL_JUDGING',
+    seat: 'kimi32flash',
+    messages: [{ role: 'user', content: 'hi' }],
+  });
+  const tKeyWins = createLiveTransportsFromEnv({
+    env: {
+      SUPABASE_URL: 'https://example.supabase.co',
+      SUPABASE_SERVICE_ROLE_KEY: 'svc-key',
+      AI_GATEWAY_API_KEY: 'explicit-gw-key',
+      VERCEL_OIDC_TOKEN: 'stale-boot-oidc-jwt',
+    },
+    vercelOidcToken: 'fresh-per-request-oidc-jwt',
+    fetchImpl: mockFetch,
+  });
+  await tKeyWins.llm.call({
+    fam: 'vercel_gateway',
+    model: 'moonshotai/kimi-k3.2-flash',
+    stage: 'PANEL_JUDGING',
+    seat: 'kimi32flash',
+    messages: [{ role: 'user', content: 'hi' }],
+  });
+  const tEnvFallback = createLiveTransportsFromEnv({
+    env: {
+      SUPABASE_URL: 'https://example.supabase.co',
+      SUPABASE_SERVICE_ROLE_KEY: 'svc-key',
+      VERCEL_OIDC_TOKEN: 'env-fallback-oidc-jwt',
+    },
+    fetchImpl: mockFetch,
+  });
+  await tEnvFallback.llm.call({
+    fam: 'vercel_gateway',
+    model: 'moonshotai/kimi-k3.2-flash',
+    stage: 'PANEL_JUDGING',
+    seat: 'kimi32flash',
+    messages: [{ role: 'user', content: 'hi' }],
+  });
+  assert.deepEqual(seenAuth, [
+    'Bearer fresh-per-request-oidc-jwt',
+    'Bearer explicit-gw-key',
+    'Bearer env-fallback-oidc-jwt',
+  ]);
+
   // (b) Fail-closed when neither env key nor OIDC token is present
   const tMissing = createLiveTransportsFromEnv({
     env: {
