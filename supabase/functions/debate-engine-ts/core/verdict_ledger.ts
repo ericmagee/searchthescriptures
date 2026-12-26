@@ -1397,12 +1397,14 @@ export function parseJudgeLedgerJson(
   const listedAs = <T extends { id: string }>(list: T[] | undefined, id: unknown): T | undefined =>
     (list || []).find(x => String(x.id || '').trim().toUpperCase() === String(id ?? '').trim().toUpperCase());
   const allListed = [...(checklist?.defender_links || []), ...(checklist?.challenger_links || [])];
+  /** A blank, "null" or "-" names nothing (Wall 19418 B 3, B 4). */
+  const named = (v: unknown): string => String(v ?? '').trim().replace(/^(?:null|undefined|none|n\/a|[-\u2013\u2014]+)$/i, '');
 
   const links: LedgerLinkEntry[] = obj.links
     .filter(x => x && typeof x === 'object')
     .map((rawItem, idx) => {
       const it = rawItem as Record<string, unknown>;
-      const side = it.side ? normSide(it.side) : listedAs(allListed, it.id)?.side ?? normSide(it.side);
+      const side = listedAs(allListed, it.id)?.side ?? normSide(it.side);
       const id = String(it.id || `${side === 'DEFENDER' ? 'D' : 'C'}${idx + 1}`).trim().toUpperCase();
       const isKs =
         side === 'DEFENDER'
@@ -1437,8 +1439,8 @@ export function parseJudgeLedgerJson(
       const listed = listedAs(checklist?.pressed_verses, id);
       return {
         id,
-        side: it.side ? normSide(it.side) : listed?.side ?? normSide(it.side),
-        verse: String(it.verse || listed?.verse || '').trim(),
+        side: listed?.side ?? normSide(it.side),
+        verse: named(it.verse) || String(listed?.verse || '').trim(),
         grade,
         ...(typeof it.quoted_answer === 'string' ? { quoted_answer: it.quoted_answer.trim() } : {}),
         ...(rowsAnswered ? { rows_answered: rowsAnswered } : {}),
@@ -1452,10 +1454,10 @@ export function parseJudgeLedgerJson(
     .map((rawItem, idx) => {
       const it = rawItem as Record<string, unknown>;
       const id = String(it.id || `P${idx + 1}`).trim();
-      const defLinkRaw = it.def_link === null || it.def_link === undefined ? '' : String(it.def_link).trim().toUpperCase();
-      const chalLinkRaw = it.chal_link === null || it.chal_link === undefined ? '' : String(it.chal_link).trim().toUpperCase();
+      const defLinkRaw = named(it.def_link).toUpperCase();
+      const chalLinkRaw = named(it.chal_link).toUpperCase();
       const listed = listedAs(checklist?.collisions, id);
-      const targetSideRaw = typeof it.target_side === 'string' ? normSide(it.target_side) : listed?.target_side;
+      const targetSideRaw = listed?.target_side ?? (named(it.target_side) ? normSide(it.target_side) : undefined);
       const grade = normColGrade(it.grade, id, gradeTwice(it));
       const meanings = parseMeaningsField(it.meanings);
       const bothAgree = typeof it.both_agree === 'string' && it.both_agree.trim() ? it.both_agree.trim() : undefined;
@@ -1465,7 +1467,7 @@ export function parseJudgeLedgerJson(
         ...(targetSideRaw ? { target_side: targetSideRaw } : {}),
         def_link: defLinkRaw || (listed?.target_side === 'DEFENDER' && listed.def_link) || null,
         chal_link: chalLinkRaw || (listed?.target_side === 'CHALLENGER' && listed.chal_link) || null,
-        verse: String(it.verse || listed?.verse || it.pressed_verse || '').trim(),
+        verse: named(it.verse) || String(listed?.verse || it.pressed_verse || '').trim(),
         grade,
         ...(typeof it.pressed_verse === 'string' ? { pressed_verse: it.pressed_verse.trim() } : {}),
         ...(typeof it.quoted_answer === 'string' ? { quoted_answer: it.quoted_answer.trim() } : {}),
@@ -3676,7 +3678,7 @@ export function mergeLedgerPreservingEarlierValidGrades(
     prior.collisions,
     (incoming.collisions || []).map(c => {
       const was = before(prior.collisions, c);
-      const target = c.target_side ?? was?.target_side;
+      const target = was?.target_side ?? c.target_side;
       return was ? { ...c, ...(target ? { target_side: target } : {}), def_link: c.def_link || was.def_link, chal_link: c.chal_link || was.chal_link, verse: c.verse || was.verse } : c;
     }),
     x => String(x.id || '').trim().toUpperCase(),
