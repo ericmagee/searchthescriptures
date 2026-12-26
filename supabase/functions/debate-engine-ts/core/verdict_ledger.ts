@@ -274,6 +274,10 @@ export interface OverrideGroundCheckRecord {
   /** The approver's own argument for its vote. */
   statement?: string;
   reason?: string;
+  /** Record only, read by no model: each reply that was not taken, whole, with what it lacked, and who gave it. */
+  replies_not_taken?: Array<{ checker_seat: string; checker_model: string; why: string; text: string; vote?: 'SHOWN' | 'NOT SHOWN'; lacks?: string[] }>;
+  /** Transcript only: each vote of a model of this place that did not count, because its form was never whole. */
+  votes_not_taken?: string[];
 }
 
 /** One entered line that an OVERRIDE lifts, with its own ground and its own four layers. */
@@ -350,7 +354,8 @@ export function formatOverrideOutcome(ca: JudgeConcedeAnswer): string {
   const quoted = (v: string): string => `"${v.trim().replace(/^["\u201C]+|["\u201D]+$/g, '')}"`;
   const said = (c: OverrideGroundCheckRecord): string =>
     `${c.checker_name || c.checker_seat}: ${c.answer === 'SHOWN' ? 'APPROVED' : c.answer === 'NOT SHOWN' ? 'REFUSED' : 'NO ANSWER'}` +
-    `${c.layers ? `, [L1] ${c.layers.l1} [L2] ${c.layers.l2} [L3] ${c.layers.l3} [L4] ${c.layers.l4}${c.statement ? ` STATEMENT: ${c.statement}` : ''}` : c.reason ? `, ${c.reason}` : ''}`;
+    `${c.layers ? `, [L1] ${c.layers.l1} [L2] ${c.layers.l2} [L3] ${c.layers.l3} [L4] ${c.layers.l4}${c.statement ? ` STATEMENT: ${c.statement}` : ''}` : c.reason ? `, ${c.reason}` : ''}` +
+    (c.votes_not_taken || []).map(v => `, ${v}`).join('');
   return [
     `${ca.override_ground_status}${overrideStands(ca) ? '' : ': THE CONCEDE STANDS'}`,
     ca.override_ground_note,

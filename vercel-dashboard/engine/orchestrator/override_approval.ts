@@ -114,9 +114,14 @@ function approversOf(p: OverrideCheckParams, line: EnteredLine): Array<{ place: 
           },
           { seat: 'btd_backup', fam: cfg?.backupFam || 'openai', model: cfg?.backupModel || 'gpt-6-luna', max_tokens: 32_768, posture_max_tokens: 8_192, timeout_ms: 180_000 },
         ];
-  const enf = resolveEnforcerFailoverChain(p.cp)[0] || p.cp.seats?.enforcer || p.cp.seats?.enforcer2;
+  // An enforcer does not approve its own override, at either place: the other enforcer takes the second (Walls 19385 B 4, 19387 D 4, 19449 ARK-2).
+  const seats = p.cp.seats;
+  const bare = (m: string | undefined): string => String(m || '').trim().toLowerCase().split('/').pop()!;
+  const notItself = (m: string | undefined): boolean => p.role === 'judge' || bare(m) !== bare(p.model);
+  const chain = [p.role === 'central_enforcer' ? seats?.enforcer2 : p.role === 'final_oversight' ? seats?.enforcer : null, ...resolveEnforcerFailoverChain(p.cp), seats?.enforcer, seats?.enforcer2];
+  const enf = chain.find(m => m?.api_model && notItself(m.api_model));
   return [
-    { place: 'Dashboard admin', asked: admin },
+    { place: 'Dashboard admin', asked: admin.filter(a => notItself(a.model)) },
     { place: 'Enforcer', asked: enf ? [{ seat: enf.seat, fam: enf.fam, model: enf.api_model, max_tokens: 32_768, posture_max_tokens: 8_192, timeout_ms: 300_000 }] : [] },
   ];
 }
@@ -306,13 +311,20 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
             return places.map(({ place, asked: a }) => named({ checker_seat: a[0]?.seat || place, checker_model: a[0]?.model || 'NONE', answer: 'NOT CHECKED', reason }, place));
           }
           return Promise.all(
-            places.map(async ({ place, asked: who }) => {
+            places.map(async ({ place, asked: who }, at) => {
               let last: OverrideGroundCheckRecord = { checker_seat: place, checker_model: 'NONE', answer: 'NOT CHECKED', reason: 'no model is seated' };
+              const lost: NonNullable<OverrideGroundCheckRecord['replies_not_taken']> = [];
               for (const w of who) {
                 last = await askChecker(calls, w, q);
+                lost.push(...(last.replies_not_taken || []));
                 if (last.answer !== 'NOT CHECKED') break;
               }
-              return named(last, place);
+              // A vote that waited for its second step keeps what was not taken in the first (Wall 19399, ARK-1).
+              const kept = [...(t.item.checks?.[at]?.replies_not_taken || []), ...lost];
+              // The last vote of each model whose form was never whole; a model that answers in the end has its vote counted.
+              const votes = new Map(kept.filter(x => x.vote && (last.answer === 'NOT CHECKED' || x.checker_seat !== last.checker_seat)).map(x => [x.checker_seat, x]));
+              const notTaken = [...votes.values()].map(x => `VOTE NOT TAKEN, its form was not whole: ${modelName(x.checker_model)}: ${x.vote === 'SHOWN' ? 'APPROVED' : 'REFUSED'}${x.lacks ? `, missing: ${x.lacks.join('; ')}` : ''}`);
+              return named(kept.length > 0 ? { ...last, replies_not_taken: kept, ...(notTaken.length > 0 ? { votes_not_taken: notTaken } : {}) } : last, place);
             }),
           );
         };
