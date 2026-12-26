@@ -324,3 +324,123 @@ test('CD-12 what is no such step goes on as today: no field, NONE, one lower lay
     under(OFF, () => assert.equal(door(side, text, TITLE[side], third), 'KEPT', 'off'));
   }
 });
+
+/** The faults of Wall 19528 part B, each on both sides. */
+test('CD-14 the link that is named is the link whose line is quoted, also in a block without a heading (BUG-CD3-1)', () =>
+  under(ON, () => {
+    const claims = (side: Side) => ['Paul sent Onesimus back to Philemon.', 'Onesimus went on the same journey as Tychicus.', `${SEAT[side].third}.`, SEAT[side].yes];
+    const link = (side: Side, n: number) => ({ id: `${SEAT[side].x}${n}`, num: n, side, claim: claims(side)[n - 1], is_keystone: n === 4 });
+    const all = (side: Side) => [1, 2, 3, 4].map(n => link(side, n));
+    const checklist = { defender_links: all('DEFENDER'), challenger_links: all('CHALLENGER'), collisions: [], pressed_verses: [] } as unknown as CanonicalChecklist;
+    const links = [...checklist.defender_links, ...checklist.challenger_links];
+    for (const side of SIDES) {
+      const { x, yes } = SEAT[side];
+      const r = side === 'DEFENDER' ? 'CR3' : 'DR3';
+      const l3 = links.find(l => l.id === `${x}3`)!;
+      const quoted = (text: string, ground: string) => [statementGroundQuoted({ id: `${x}3`, circular_ground: ground }, { [r]: text }, checklist), circularReasonLack(`CIRCULAR. ${ground}`, { [r]: text }, l3, links) === null];
+      assert.deepEqual(quoted(round(side, `With ${x}1`), `[${r}] With ${x}1: "${yes}"`), [false, false], `${side}: the block names 1, the line is of 4`);
+      assert.deepEqual(quoted(round(side, `With ${x}1`), `[${r}] With ${x}4: "${yes}"`), [false, false], `${side}: 4 is not named in the block`);
+      assert.deepEqual(quoted(round(side, `With ${x}1 and ${x}4`), `[${r}] With ${x}1: "${yes}"`), [false, false], `${side}: the name beside the line is another`);
+      assert.deepEqual(quoted(round(side, `With ${x}4`), `[${r}] With ${x}4: "${yes}"`), [true, true], side);
+      const bare = `With ${x}4, I infer that ${SEAT[side].third}, and this is ${x}3.\n${ROWS(1)}`;
+      assert.deepEqual(quoted(bare, `[${r}] With ${x}4: "${yes}"`), [true, true], `${side}: no heading`);
+    }
+  }));
+
+test('CD-15 a line is no reason for itself: the link of the block, or the charged line, as its own ground (BUG-CD3-2)', () =>
+  under(ON, () => {
+    for (const side of SIDES) {
+      const { x, yes, r, third } = SEAT[side];
+      for (const head of [`## LINK ${x}3`, `### CLAIM ${x}3`, `## PREMISE ${x}3`, `**${x}3.** `, `**3. LINK ${x}3:**`]) {
+        const text = round(side, `With ${x}4 beside ${x}3`).replace(`## LINK ${x}3`, head);
+        assert.equal(entered(side, text, `[${r}] ${x}3: ${third}.`), 'CLASS1_GROUND_EQUALS_QUOTE', `${side} ${head}`);
+        assert.equal(entered(side, text, `[${r}] With ${x}4: ${yes}`), 'KEPT', `${side} ${head}`);
+      }
+      for (const dash of ['--', '-', '\u2014', '\u2013', ':']) {
+        const line = `${x}4 ${dash} ${yes}`;
+        const chain = declaredLinesOf([round(side, 'With the rows', n => `${x}${n} ${dash}`)], side);
+        assert.equal(namedLinkGround(`[${r}] ${x}4: ${yes}`, side, line, chain, line)?.valid ?? false, false, `${side} ${dash}`);
+      }
+    }
+  }));
+
+test('CD-16 a heading clears only the step of its own link, and no line of prose (BUG-CD3-3 a to c)', () =>
+  under(ON, () => {
+    for (const side of SIDES) {
+      const { x, third, yes } = SEAT[side];
+      const text = doorRound(side);
+      const lower = text.split('\n').slice(1, 4).join('\n');
+      const chain = (n: number) => `## DECLARED CHAIN\n1. ${x}1: ${TITLE[side]}\n2. ${x}${n}: ${yes}`;
+      const wrong = `## LINK ${x}2: How ${x}1 stands with Tychicus\n${lower}\n[L4] I infer that ${third}.\n\n${chain(2)}`;
+      assert.equal(door(side, wrong, `${x}1: ${TITLE[side]}`, third), 'KEPT', `${side}: a heading that names the link further on`);
+      assert.equal(door(side, wrong.replace(`LINK ${x}2: How ${x}1`, `LINK ${x}1: How ${x}2`), `${x}1: ${TITLE[side]}`, third), SAME, side);
+      assert.equal(door(side, wrong.replace(`## LINK ${x}2: How ${x}1 stands`, `### ANSWER: Philemon 1:12 -- ${x}1 -- stands`), `${x}1: ${TITLE[side]}`, third), SAME, `${side}: the block of an answer`);
+      for (const above of [`# The case\n\n## MY CHAIN`, `# The case\n\n# PART II, my chain`]) {
+        assert.equal(door(side, `${above}\n\n${text.replaceAll('\n## ', '\n### ').replace(/^## /, '### ')}`, above.split('\n').at(-1)!.replace(/^#+ /, ''), third), 'KEPT', `${side}: ${above}`);
+      }
+      assert.equal(door(side, `${text}\n\n## LINK ${x}5\n${TITLE[side]}, and so it was.`, TITLE[side], third), 'KEPT', `${side}: the words stand in prose too`);
+    }
+  }));
+
+test('CD-17 the forms that stand in stored rounds are read: a bold head, a step over two lines, a dash, MY DECLARED CHAIN (BUG-CD3-3 d, 4)', () =>
+  under(ON, () => {
+    for (const side of SIDES) {
+      const { x, third, yes, r } = SEAT[side];
+      const [a, b] = [third.slice(0, third.indexOf(' ', 20)), third.slice(third.indexOf(' ', 20) + 1)];
+      assert.equal(door(side, doorRound(side, { head: n => `**${x}${n}.` }).replace(TITLE[side], `${TITLE[side]}.**`), TITLE[side], third), SAME, `${side}: bold`);
+      assert.equal(door(side, doorRound(side, { l4: `I infer that ${a}\n${b}` }), TITLE[side], third), SAME, `${side}: two lines`);
+      for (const dash of ['-', '--', '\u2013', '\u2014']) {
+        for (const head of ['DECLARED CHAIN', '## MY DECLARED CHAIN', '## 4. DECLARED CHAIN']) {
+          const text = round(side, `With ${x}4`, n => `**${x}${n}** ${dash}`).replace('DECLARED CHAIN', head);
+          assert.equal(entered(side, text, `[${r}] With ${x}4: ${yes}`), 'KEPT', `${side} ${dash} ${head}`);
+          assert.equal(entered(side, text, `[${r}] With ${x}4 ${dash} ${yes}`), 'KEPT', `${side} ${dash} ${head}`);
+        }
+      }
+      for (const head of ['## PRESSES ON THE DECLARED CHAIN', '## SUMMARY AGAINST THE DECLARED CHAIN']) assert.equal(declaredLinesOf([`${head}\n${x}4: ${yes}`], side).size, 0, head);
+    }
+  }));
+
+test('CD-18 "Links 1-4", "the defender\'s opening Link 4" and "**3. LINK 4:**" are read as they stand (BUG-CD3-6)', () =>
+  under(ON, () => {
+    for (const side of SIDES) {
+      const { x, yes, r } = SEAT[side];
+      const other = side === 'DEFENDER' ? 'challenger' : 'defender';
+      for (const words of ['Links 1-4', 'Links 1\u20134', `${x}1-${x}4`, 'With links 1 to 4']) assert.equal(entered(side, round(side, `With ${x}4`), `[${r}] ${words}`), 'CLASS1_GROUND_LINK_NAME_ALONE', words);
+      assert.deepEqual(linksNamedIn('Links 1-4', side), [1, 2, 3, 4].map(n => `${x}${n}`));
+      for (const words of [`the ${other}'s opening Link 4`, `The ${other} narrowed Link 4 in this round`, `the ${other}'s own Link 4`]) assert.deepEqual(linksNamedIn(words, side), [], words);
+      for (const words of [`I answer the ${other} with Link 4`, `against the ${other}, by Link 4`]) assert.deepEqual(linksNamedIn(words, side), [`${x}4`], words);
+      const press = `**3. LINK 4:** "their words on it"\n${ROWS(1)}\n[L4] With the rows, I infer that ${SEAT[side].third}.`;
+      const text = `DECLARED CHAIN\n${x}4: ${yes}\n\n${press}`;
+      assert.equal(entered(side, text, `[${r}] LINK 4: ${yes}`), 'CLASS1_GROUND_LINK_NOT_IN_BLOCK', side);
+    }
+  }));
+
+test('CD-19 the two switches that contradict each other stop the build (BUG-CD3-5)', () => {
+  assert.throws(() => under({ ...ON, CIRCULAR_THREE_CHECKS_ENABLED: 'true' }, pages), /are both on: only one of them may run/);
+  assert.doesNotThrow(() => under({ ...OFF, CIRCULAR_THREE_CHECKS_ENABLED: 'true' }, pages));
+});
+
+test('CD-20 a title that closes with its link, and words that stand elsewhere only in a quotation or inside a sentence', () =>
+  under(ON, () => {
+    for (const side of SIDES) {
+      const { x, third } = SEAT[side];
+      const text = doorRound(side);
+      for (const tail of [`(footing of ${x}3)`, `(link ${x}3)`, '(link 3)']) {
+        const titled = text.replace(`## ${x}3: ${TITLE[side]}`, `## THE READING ${tail}`);
+        assert.equal(door(side, titled, `${x}3: ${TITLE[side]}, as I say.`, third), SAME, `${side} ${tail}`);
+        assert.equal(door(side, titled, `THE READING ${tail}`, third), SAME, `${side} ${tail}`);
+      }
+      for (const tail of [`(links ${x}3 and ${x}4)`, `(footing of ${x}4)`, `(beside ${x}3)`]) {
+        const titled = text.replace(`## ${x}3: ${TITLE[side]}`, `## THE READING ${tail}`);
+        assert.equal(door(side, titled, `${x}3: ${TITLE[side]}, as I say.`, third), 'KEPT', `${side} ${tail}`);
+      }
+      const other = side === 'DEFENDER' ? 'DR1' : 'CR1';
+      assert.equal(door(side, `# The close\nMY OPPONENT GRANTS: [${other}] "${TITLE[side]}."\n\n${text}`, TITLE[side], third), SAME, `${side}: a grant copied`);
+      assert.equal(door(side, `# The close\nWe saw that ${TITLE[side][0].toLowerCase()}${TITLE[side].slice(1)}.\n\n${text}`, TITLE[side], third), SAME, `${side}: inside a sentence`);
+      assert.equal(door(side, `# The close\n${TITLE[side]}.\n\n${text}`, TITLE[side], third), 'KEPT', `${side}: a sentence of its own`);
+      assert.equal(door(side, `${text}\n\n## Closing stamp\n[L4] ${x}3: ${TITLE[side]}. So it stands.`, TITLE[side], third), SAME, `${side}: said again with its own name`);
+      assert.equal(door(side, `${text}\n\n## Closing stamp\n[L4] ${x}4: ${TITLE[side]}. So it stands.`, TITLE[side], third), 'KEPT', `${side}: said of another link`);
+      const lead = `# ${side} ONE\n${text.split('\n').slice(1, 5).join('\n')}\n\n${text.replace(third, 'nothing more follows from them')}`;
+      assert.equal(door(side, lead, `${side} ONE`, third), 'KEPT', `${side}: the title of the round is the heading of no step`);
+    }
+  }));

@@ -5,7 +5,7 @@
  */
 import { loose, quotationsOf, quotedPieces, blocksOfLink, blocksOfSide, underTags, versesOf, wordCount } from './side_blocks.ts';
 import type { Block, Rounds } from './side_blocks.ts';
-import { CIRCULAR_D3_GROUND, circularDraft3Enabled, linksNamedIn } from './circular_draft3.ts';
+import { CIRCULAR_D3_GROUND, circularDraft3Enabled, linksNamedIn, withoutHeadName } from './circular_draft3.ts';
 import { normalizeForVerbatimMatch } from './factual_appeal.ts';
 import type { CanonicalChecklist, CanonicalLink, LedgerDefect, LedgerLinkEntry } from './verdict_ledger.ts';
 
@@ -146,7 +146,7 @@ function readIn(piece: string, blocks: Block[], kjv?: KjvCheck): Reading {
 function readGround(quotations: string[], rounds: Rounds, link: CanonicalLink, links: CanonicalLink[], kjv?: KjvCheck): Reading {
   const own = blocksOfLink(rounds, link);
   const { told } = conclusionsOf(own);
-  const otherLines = declaredLines(rounds, link, links);
+  const otherLines = declaredLines(rounds, link, links).map(d => d.line);
   const others = links.filter(l => l.side === link.side && l.id !== link.id && l.id !== 'CK').map(l => blocksOfLink(rounds, l));
   const readPiece = (p: string): Reading => {
     // Draft 3: the declared line of another link is what that link concludes; it is a ground beside the name of that link, or as words of this link's own block.
@@ -176,21 +176,20 @@ function laidFor(rounds: Rounds, link: CanonicalLink): Block[] {
   return named.length > 0 ? named : laid.length > 0 ? laid : laidIn(blocksOfSide(rounds, link.side));
 }
 /** Draft 3: the declared lines of the other links of that side. */
-const declaredLines = (rounds: Rounds, link: CanonicalLink, links: CanonicalLink[]): string[] =>
+const declaredLines = (rounds: Rounds, link: CanonicalLink, links: CanonicalLink[]): Array<{ id: string; line: string }> =>
   !circularDraft3Enabled()
     ? []
     : links
         .filter(l => l.side === link.side && l.id !== link.id)
-        .flatMap(l => blocksOfLink(rounds, l).filter(b => b.round === 'DECLARED'))
-        .map(b => loose(b.text.trim()))
-        .filter(line => wordCount(line) >= 3);
-/** Draft 3: the name of a link that a block of this link gives, and the declared line of a link of that side, both quoted. */
+        .flatMap(l => blocksOfLink(rounds, l).filter(b => b.round === 'DECLARED').map(b => ({ id: l.id.trim().toUpperCase(), line: loose(b.text.trim()) })))
+        .filter(d => wordCount(d.line) >= 3);
+/** Draft 3: the name of another link that a block of this link gives, and the declared line of that same link, both quoted. */
 function namesALinkAndItsLine(text: string, rounds: Rounds, link: CanonicalLink, links: CanonicalLink[]): boolean {
   if (!circularDraft3Enabled()) return false;
   const said = loose(text);
-  const inBlocks = linksNamedIn(laidFor(rounds, link).map(b => b.text.replace(/^[^\n]*\n/, '')).join('\n'), link.side);
+  const inBlocks = linksNamedIn(laidFor(rounds, link).map(b => (/^\s*#/.test(b.text) ? b.text.replace(/^[^\n]*\n?/, '') : withoutHeadName(b.text))).join('\n'), link.side);
   return declaredLines(rounds, link, links).some(
-    line => said.includes(line) && linksNamedIn(said.split(line).join(' | '), link.side).some(id => inBlocks.includes(id)),
+    ({ id, line }) => said.includes(line) && inBlocks.includes(id) && linksNamedIn(said.split(line).join(' | '), link.side).includes(id),
   );
 }
 

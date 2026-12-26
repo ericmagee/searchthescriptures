@@ -8,7 +8,12 @@ const isOn = (name: string): boolean => {
   const e = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {};
   return /^(?:1|true|yes|on)$/i.test(String(e[name] ?? '').trim());
 };
-export const circularDraft3Enabled = (): boolean => isOn('CIRCULAR_RULE_DRAFT3_ENABLED') && isOn('CIRCULAR_STEP_DRAFT5_ENABLED');
+export const circularDraft3Enabled = (): boolean => {
+  if (!isOn('CIRCULAR_RULE_DRAFT3_ENABLED') || !isOn('CIRCULAR_STEP_DRAFT5_ENABLED')) return false;
+  // The three checks are drawn from the TEST that draft 3 takes away: a page with both would contradict itself.
+  if (isOn('CIRCULAR_THREE_CHECKS_ENABLED')) throw new Error('CIRCULAR_RULE_DRAFT3_ENABLED and CIRCULAR_THREE_CHECKS_ENABLED are both on: only one of them may run.');
+  return true;
+};
 
 /** Between the first paragraph of the live rule and its paragraph "Not circular". */
 export const CIRCULAR_D3_MIDDLE = [
@@ -170,6 +175,11 @@ export const reconWordsDraft3 = (text: string): string =>
 
 const flat = (s: string): string =>
   s.toLowerCase().replace(/["'\u2018\u2019\u201c\u201d`*_~()[\]{}.,;:!?]/g, ' ').replace(/\s+/g, ' ').trim();
+/** The same with its capital letters kept. */
+const spaced = (s: string): string => s.replace(/["'\u2018\u2019\u201c\u201d`*_~()[\]{}.,;:!?#]/g, ' ').replace(/\s+/g, ' ').trim();
+/** The same without its dashes; "D1-D3" and "Links 1-4" keep their two ends as "to". */
+const bare = (s: string): string =>
+  flat(s.replace(/(\d)\s*[-\u2010-\u2015]+\s*(?=(?:link\s+)?[dc]?\d)/gi, '$1 to ').replace(/[-\u2010-\u2015]+/g, ' '));
 const LINK_NAME = /\b(?:link )?([dc]\d+|ck)\b/g;
 
 const OTHER_SIDE = (side: string): string => `(?:${side === 'DEFENDER' ? 'challenger' : 'defender'}|opponent|other side|your)`;
@@ -177,13 +187,16 @@ const OTHER_SIDE = (side: string): string => `(?:${side === 'DEFENDER' ? 'challe
 const NOT_A_BOOK = '(?! (?:samuel|kings|chronicles|corinthians|thessalonians|timothy|peter|john|esdras|maccabees)\\b)';
 const NUMBERED = new RegExp(`\\blink(s?) (\\d+)((?: (?:(?:to|through|and|or|-) )?\\d+\\b${NOT_A_BOOK})*)`, 'g');
 
+/** One word may stand between the side and its link, "the defender's opening Link 4"; none of these is such a word. */
+const NO_NAME_BETWEEN = '(?:with|by|in|from|on|at|and|or|see|through|against|under|to|of|as|that|is|then|but|for)\\b';
+
 /** "LINK 4", "Links 1 to 4", "Links 1, 2 and 4": the links of the side that writes, unless the words give them to the other side (W4, Wall 19514 B). */
 function numberedLinks(t: string, side: string): number[] {
   const other = OTHER_SIDE(side);
   return [...t.matchAll(NUMBERED)].flatMap(m => {
     const before = t.slice(0, m.index);
     const after = t.slice(m.index! + m[0].length);
-    if (new RegExp(`\\b${other}(?: s)?(?: own)? $`).test(before) || new RegExp(`^ of (?:the |its |his )?${other}\\b`).test(after)) return [];
+    if (new RegExp(`\\b${other}(?: s)?(?: (?!${NO_NAME_BETWEEN})[a-z]+)? $`).test(before) || new RegExp(`^ of (?:the |its |his )?${other}\\b`).test(after)) return [];
     const out = [Number(m[2])];
     for (const n of m[3].matchAll(/(?: (to|through|and|or|-))? (\d+)/g)) {
       // One link, "LINK 4", takes no bare number after it into its name.
@@ -208,6 +221,21 @@ export function linksNamedIn(words: string, side: string): string[] {
   return [...new Set(ids)].map(x => x.toUpperCase());
 }
 
+/** The name of a link at the head of a line, "## LINK D3:", "**3. LINK 4:**", "D3 -", "CLAIM D3"; a name further on in it names no block. */
+const HEAD_NAME = /^\s*(?:#+\s*)?(?:[*_`]+\s*)?(?:\d+\s*[.)]\s*)?(?:[*_`]+\s*)?(?:(?:(?:LINK|CLAIM|PREMISE)\s+)?([DC]\d+|CK)|(?:LINK|CLAIM|PREMISE)\s+(\d+))\b/i;
+/** Beside it the heading of an answer: "### ANSWER: Luke 1:35 -- D4 --". */
+const ANSWER_NAME = /^\s*#+\s*ANSWER\s*:.*?\s(?:-{1,2}|[\u2013\u2014])\s*([DC]\d+|CK)\b/i;
+/** Or a title that closes with the one link it serves: "## THE ACCOUNT (footing of D3)", "## THE UNTOLD ACT (link D4)". */
+const TAIL_NAME = /^\s*#+\s.*\(\s*(?:the\s+)?((?:footing\s+(?:of|for)|links?)\b[^()]*)\)[\s*_`:.]*$/i;
+function headLink(line: string, side: string): string | null {
+  const m = line.match(HEAD_NAME) || line.match(ANSWER_NAME);
+  if (m) return (m[1] || `${side === 'DEFENDER' ? 'D' : 'C'}${m[2]}`).toUpperCase();
+  const served = linksNamedIn(line.match(TAIL_NAME)?.[1] || '', side);
+  return served.length === 1 ? served[0] : null;
+}
+/** The words of a block without the name that it bears at its head. */
+export const withoutHeadName = (block: string): string => block.replace(/^[^\n]*/, first => first.replace(HEAD_NAME, ''));
+
 /**
  * A ground that only names a link: the name, which stands in the charged block, and the declared line of that link, both
  * copied (Wall 19411 B). `null` where the words are no such ground; the older check then judges them.
@@ -217,20 +245,28 @@ export function namedLinkGround(
   side: string,
   block: string,
   declared: ReadonlyMap<string, string>,
+  /** The line that is charged. */
+  quote = '',
 ): { valid: boolean; reject_code?: string } | null {
-  const g = flat(ground.replace(/\[(?:CR|DR)[1-4]\]/gi, ' '));
-  const inBlock = flat(block);
+  const g = bare(ground.replace(/\[(?:CR|DR)[1-4]\]/gi, ' '));
+  const inBlock = bare(block);
+  // The link of the block itself; the head of a press, `LINK 4: "their words"`, is the other side's.
+  const first = block.split('\n')[0];
+  const own = /\bLINK\s+\d+\b[*\s]*:[*\s]*["\u201c]/i.test(first) ? null : headLink(first, side);
   // What the link claims: its line without its number and without the rows named after it.
   const lineOf = (id: string): string =>
-    flat((declared.get(id) || '').replace(/\s*(?:\bFooting\s*:|[(:]?\s*\[L[1-3]\]).*$/i, '')).replace(/^(?:(?:link )?(?:[dc]?\d+|ck)\b ?){1,2}(?:keystone\b ?)?/, '');
+    bare((declared.get(id) || '').replace(/\s*(?:\bFooting\s*:|[(:]?\s*\[L[1-3]\]).*$/i, '')).replace(/^(?:(?:link )?(?:[dc]?\d+|ck)\b ?){1,2}(?:keystone\b ?)?/, '');
   const quoted = [...declared.keys()].filter(id => lineOf(id).split(' ').length >= 3 && g.includes(lineOf(id)));
   if (quoted.length > 0) {
     // Words of the charged block itself are its own reason, whatever a declared line says too.
     if (inBlock.includes(g)) return null;
-    const named = linksNamedIn(block.replace(/^[^\n]*/, first => first.replace(/^\s*(?:#+\s*)?(?:\d+[.)]\s*)?(?:\**)(?:(?:LINK\s+)?(?:[DC]\d+|CK)|LINK\s+\d+)\b/i, '')), side);
+    const named = linksNamedIn(withoutHeadName(block), side);
     const beside = quoted.filter(id => linksNamedIn(g.split(lineOf(id)).join(' | '), side).includes(id));
     if (beside.length === 0) return { valid: false, reject_code: 'CLASS1_GROUND_LINK_NOT_NAMED' };
-    return beside.some(id => named.includes(id)) ? { valid: true } : { valid: false, reject_code: 'CLASS1_GROUND_LINK_NOT_IN_BLOCK' };
+    // A line is no reason for itself, nor is what it concludes.
+    const charged = bare(quote).replace(/^(?:l[1-4] )?(?:(?:link )?(?:[dc]?\d+|ck)\b ?){1,2}(?:keystone\b ?)?/, '');
+    if (beside.every(id => id === own || (charged !== '' && (lineOf(id).includes(charged) || charged.endsWith(lineOf(id)))))) return { valid: false, reject_code: 'CLASS1_GROUND_EQUALS_QUOTE' };
+    return beside.some(id => id !== own && named.includes(id)) ? { valid: true } : { valid: false, reject_code: 'CLASS1_GROUND_LINK_NOT_IN_BLOCK' };
   }
   // A name alone shows no reason, of whichever side the link is.
   const left = g
@@ -251,7 +287,7 @@ function declaredIn(roundText: string, side: string): Map<string, string> {
   let open = false;
   for (const raw of String(roundText || '').split(/\r?\n/)) {
     const line = raw.replace(/[*_`#]+/g, '').trim();
-    if (/^DECLARED\s+CHAIN\b/i.test(line)) open = true;
+    if (/^(?:\d+\s*[.)]\s*)?(?:MY\s+)?DECLARED\s+CHAIN\b/i.test(line)) open = true;
     else if (open && /^\s*#/.test(raw)) open = false;
     else if (open && line) {
       const m = line.match(new RegExp(`^(?:[-\\u2022]\\s*)?(?:\\d+\\s*[.)]\\s*(?=${letter}\\d|CK\\b))?(?:LINK\\s+)?(?:(${letter}\\d+|CK)\\b|(\\d+)\\s*[.):])`, 'i'));
@@ -291,24 +327,37 @@ export function sameStepStands(
   const said = typeof words === 'string' ? words.replace(/^\s*(?:\[(?:CR|DR)[1-4]\]\s*)?(?:\[L4\]\s*:?\s*)?["\u201c]?|["\u201d]?\s*$/gi, '').trim() : '';
   if (flat(said).split(' ').length < 3) return false;
   const lines = String(roundText || '').split(/\r?\n/);
-  const level = (l: string): number => l.match(/^\s*(#{1,6})\s/)?.[1].length ?? (/^\s*(?:\*\*|__)?(?:LINK|CLAIM)\s+[A-Z0-9]+/i.test(l) ? 7 : 0);
+  const level = (l: string): number => l.match(/^\s*(#{1,6})\s/)?.[1].length ?? (/^\s*(?:\*\*|__)?(?:LINK|CLAIM)\s+[A-Z0-9]+|^\s*(?:\*\*|__)(?:[DC]\d+|CK)\s*(?:\([^)]*\)\s*)?[.:]/i.test(l) ? 7 : 0);
   const q = flat(quote);
+  if (!q) return false;
+  const heads = lines.map(l => (level(l) > 0 ? headLink(l, side) : null));
   const starts = new Set<number>();
-  for (const [i, l] of lines.entries()) if (level(l) > 0 && q && flat(l).includes(q)) starts.add(i);
-  const letter = side === 'DEFENDER' ? 'D' : 'C';
-  for (const [id, line] of declaredLinesOf([roundText], side)) {
-    if (!q || !flat(line).includes(q)) continue;
-    const name = new RegExp(`\\b(?:${id}|LINK\\s+${letter}?${id.replace(/\D/g, '') || 'K'})\\b`, 'i');
-    for (const [i, l] of lines.entries()) if (level(l) > 0 && name.test(l)) starts.add(i);
-  }
+  for (const [i, l] of lines.entries()) if (level(l) > 0 && flat(l).includes(q)) starts.add(i);
+  const declared = [...declaredLinesOf([roundText], side)].filter(([, line]) => flat(line).includes(q));
+  for (const [id] of declared) for (const [i, head] of heads.entries()) if (head === id) starts.add(i);
+  const endOf = (i: number): number => {
+    const to = lines.findIndex((l, j) => j > i && level(l) > 0 && (level(l) <= level(lines[i]) || (heads[j] !== null && heads[j] !== heads[i])));
+    return to < 0 ? lines.length : to;
+  };
+  // The same words in prose of another place are a step of their own, which no heading names again.
+  const again = (i: number): boolean =>
+    level(lines[i]) > 0 || declared.some(([, line]) => flat(line) === flat(lines[i].replace(/[*_`#]+/g, ''))) || [...starts].some(s => i > s && i < endOf(s));
+  // A quotation is not a step: a grant copied from the other side, or a row. Capital letters part a title from the same words in a sentence.
+  // With its own name before it, "D3: ...", it is the same link, said again.
+  const ids = [...new Set([...declared.map(([id]) => id), ...[...starts].map(i => heads[i])])].filter((id): id is string => id !== null);
+  const title = spaced(quote).replace(/^(?:LINK )?(?:[DC]\d+|CK) /, '');
+  const own = (l: string): string => ids.reduce((o, id) => o.split(`${id} ${title}`).join(' | '), spaced(l.replace(/"[^"]*"|\u201c[^\u201d]*\u201d/g, ' | ')));
+  if (lines.some((l, i) => own(l).includes(spaced(quote)) && !again(i))) return false;
   return [...starts].some(i => {
-    const to = lines.findIndex((l, j) => j > i && level(l) > 0 && level(l) <= level(lines[i]));
+    const to = endOf(i);
     // The title of the round has every block of it below: it is the heading of none.
-    if (to < 0 && i === lines.findIndex(l => level(l) > 0) && lines.some((l, j) => j > i && level(l) > 0)) return false;
+    const first = i === lines.findIndex(l => level(l) > 0) && !lines.some((l, j) => j > i && level(l) > 0 && level(l) <= level(lines[i]));
+    if (first && lines.some((l, j) => j > i && level(l) > 0)) return false;
     // A heading may say the words too: only what stands under it is read.
-    const under = lines.slice(i + 1, to < 0 ? undefined : to).map(l => (level(l) > 0 ? l.replace(/^(\s*#+\s).*/, '$1-') : l));
+    const under = lines.slice(i + 1, to).map(l => (level(l) > 0 ? l.replace(/^(\s*#+\s).*/, '$1-') : l));
     for (let n = 0; n < 12; n++) {
-      const at = under.findIndex(l => flat(l).includes(flat(said)));
+      // The words may run over the end of a line.
+      const at = under.findIndex((l, k) => [1, 2, 3, 4].some(w => l.trim() && flat(under.slice(k, k + w).join(' ')).includes(flat(said))));
       if (at < 0) return false;
       const read = layersOf(under.join('\n'), said);
       if (read.in_l4 && read.lower >= 2) return true;

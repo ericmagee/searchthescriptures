@@ -4551,23 +4551,16 @@ export function validateCardsDeterministic(
       );
       const disputedGround =
         typeof cL4.disputed_ground_used === 'string' ? cL4.disputed_ground_used : null;
-      const byName = circularDraft3Enabled()
-        ? namedLinkGround(
-            disputedGround || '',
+      const declared = circularDraft3Enabled()
+        ? declaredLinesOf(
+            SIDE_ROUNDS[side as BadTestimonySide].filter(k => PHASE2_ROUND_ORDER[k] <= PHASE2_ROUND_ORDER[rk]).map(k => String(rounds[k] || '')),
             side,
-            blk,
-            declaredLinesOf(
-              SIDE_ROUNDS[side as BadTestimonySide].filter(k => PHASE2_ROUND_ORDER[k] <= PHASE2_ROUND_ORDER[rk]).map(k => String(rounds[k] || '')),
-              side,
-            ),
           )
         : null;
-      let c1Check = byName || validateClass1DisputedGround(
-        effectiveQuote,
-        disputedGround,
-        blk,
-        namedLinkBlocks,
-      );
+      const checkGround = (charged: string): { valid: boolean; reject_code?: string } =>
+        (declared && namedLinkGround(disputedGround || '', side, blk, declared, charged)) ||
+        validateClass1DisputedGround(charged, disputedGround, blk, namedLinkBlocks);
+      let c1Check = checkGround(effectiveQuote);
       if (!c1Check.valid && c1Check.reject_code === 'CLASS1_GROUND_EQUALS_QUOTE') {
         const repairedQ = findLastL4LineAtOrBeforeQuote(blk, effectiveQuote);
         const repairedNorm = repairedQ ? normText(repairedQ) : '';
@@ -4577,12 +4570,7 @@ export function validateCardsDeterministic(
             (targetRound.includes(repairedQ) || normText(targetRound).includes(repairedNorm)),
         );
         if (repairedQ && repairedInRound) {
-          const recheck = validateClass1DisputedGround(
-            repairedQ,
-            disputedGround,
-            blk,
-            namedLinkBlocks,
-          );
+          const recheck = checkGround(repairedQ);
           if (recheck.valid) {
             effectiveQuote = repairedQ;
             layerAudit = computeLowerLayersShown(targetRound, effectiveQuote, c);
