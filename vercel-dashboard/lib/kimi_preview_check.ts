@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -6,11 +7,13 @@ import {
   extractCanonicalChecklist,
   parseJudgeLedgerJson,
   validateJudgeLedger,
+  type CanonicalChecklist,
   type VerdictLedger,
 } from '../engine/core/verdict_ledger.ts';
 import { createLiveLlmTransport, DEFAULT_PROVIDER_URLS } from '../engine/orchestrator/transports.ts';
 import { resolveCallCostUsd } from '../engine/orchestrator/stages_persist.ts';
 import { buildInitSystemPrompts, buildRoundUserPrompt } from '../engine/prompts/intake_prompts.ts';
+import { KIMI_PREVIEW_RUN84_FIXTURE, type KimiPreviewBundledFixture } from './kimi_preview_run84_fixture.ts';
 import { createNodeLongTimeoutFetch } from './vercel_adapter.ts';
 
 const DEFAULT_PREVIEW_FETCH = createNodeLongTimeoutFetch();
@@ -97,7 +100,7 @@ export interface KimiPreviewCheckOptions {
   env?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
   waitUntil?: (promise: Promise<unknown>) => void;
-  /** Optional injected stored checkpoint for offline unit tests (bypasses Supabase GET). */
+  /** Optional injected stored checkpoint for offline unit tests (overrides bundled fixture). */
   checkpointOverride?: Record<string, unknown> | null;
   /** Optional directory for persisted per-run JSON state (defaults to os.tmpdir()). */
   stateDir?: string;
@@ -123,7 +126,8 @@ function jsonResponse(body: Record<string, unknown>, status = 200): Response {
 }
 
 function stateFilePath(run: string, stateDir?: string): string {
-  const dir = stateDir || os.tmpdir();
+  const raw = stateDir && stateDir.trim() ? stateDir : os.tmpdir();
+  const dir = raw && !raw.startsWith('undefined') ? raw : '/tmp';
   return path.join(dir, `kimi_check_${run}.json`);
 }
 
@@ -244,37 +248,306 @@ function emitRawChunksToRuntimeLog(
   }
 }
 
-async function fetchStoredCheckpointReadOnly(
+function md5Hex(text: string): string {
+  return crypto.createHash('md5').update(text, 'utf8').digest('hex');
+}
+
+export interface KimiPreviewInputPartDigest {
+  idx?: number;
+  role?: string;
+  key?: string;
+  chars: number;
+  md5: string;
+}
+
+export interface KimiPreviewBuiltInputsSummary {
+  ok: boolean;
+  source: 'bundled_fixture' | 'checkpoint_override';
+  run_token: string;
+  topic_md5: string;
+  rounds: {
+    ok: boolean;
+    count: number;
+    total_chars: number;
+    json_md5: string;
+    parts: Record<string, { chars: number; md5: string }>;
+  };
+  round: {
+    ok: boolean;
+    message_count: number;
+    total_chars: number;
+    messages_json_md5: string;
+    parts: KimiPreviewInputPartDigest[];
+  };
+  judge: {
+    ok: boolean;
+    prompt_source: string;
+    message_count: number;
+    total_chars: number;
+    messages_json_md5: string;
+    checklist_counts: {
+      defender_links: number;
+      challenger_links: number;
+      pressed_verses: number;
+      collisions: number;
+    };
+    parts: KimiPreviewInputPartDigest[];
+  };
+  integrity_mismatches: string[];
+  error?: string;
+}
+
+export interface KimiPreviewBuiltInputs {
+  ok: boolean;
+  summary: KimiPreviewBuiltInputsSummary;
+  rounds: Record<string, string>;
+  round_messages: Array<{ role: string; content: string }>;
+  judge_messages: Array<{ role: string; content: string }>;
+  judge_prompt_source: string;
+  checklist: CanonicalChecklist | null;
+  error?: string;
+}
+
+const REQUIRED_ROUND_KEYS = ['CR1', 'CR2', 'CR3', 'CR4', 'DR1', 'DR2', 'DR3', 'DR4'] as const;
+
+export function buildAndVerifyKimiPreviewInputs(
   runToken: string,
-  env: Record<string, string | undefined>,
-  fetchImpl: typeof fetch,
-): Promise<Record<string, unknown>> {
-  const supabaseUrl = (env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
-  const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-  if (!supabaseUrl || !serviceKey) {
-    throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required for read-only checkpoint load');
-  }
-  const url =
-    `${supabaseUrl}/rest/v1/debate_checkpoints` +
-    `?run_token=eq.${encodeURIComponent(runToken)}&select=run_token,checkpoint&limit=1`;
-  const res = await fetchImpl(url, {
-    method: 'GET',
-    headers: {
-      apikey: serviceKey,
-      authorization: `Bearer ${serviceKey}`,
-      accept: 'application/json',
+  checkpointOverride?: Record<string, unknown> | null,
+): KimiPreviewBuiltInputs {
+  const usingBundled = checkpointOverride === undefined;
+  const source: 'bundled_fixture' | 'checkpoint_override' = usingBundled
+    ? 'bundled_fixture'
+    : 'checkpoint_override';
+  const mismatches: string[] = [];
+
+  const fail = (reason: string): KimiPreviewBuiltInputs => ({
+    ok: false,
+    error: reason,
+    rounds: {},
+    round_messages: [],
+    judge_messages: [],
+    judge_prompt_source: '',
+    checklist: null,
+    summary: {
+      ok: false,
+      source,
+      run_token: runToken,
+      topic_md5: '',
+      rounds: { ok: false, count: 0, total_chars: 0, json_md5: '', parts: {} },
+      round: { ok: false, message_count: 0, total_chars: 0, messages_json_md5: '', parts: [] },
+      judge: {
+        ok: false,
+        prompt_source: '',
+        message_count: 0,
+        total_chars: 0,
+        messages_json_md5: '',
+        checklist_counts: { defender_links: 0, challenger_links: 0, pressed_verses: 0, collisions: 0 },
+        parts: [],
+      },
+      integrity_mismatches: [...mismatches, reason],
+      error: reason,
     },
   });
-  if (!res.ok) {
-    const txt = await res.text().catch(() => '');
-    throw new Error(`Read-only checkpoint GET failed (HTTP ${res.status}): ${txt.slice(0, 200)}`);
+
+  if (usingBundled && runToken !== KIMI_PREVIEW_RUN84_FIXTURE.run_token) {
+    return fail(
+      `Bundled preview fixture holds run_token "${KIMI_PREVIEW_RUN84_FIXTURE.run_token}" only; requested "${runToken}"`,
+    );
   }
-  const rows = (await res.json()) as Array<{ run_token?: string; checkpoint?: Record<string, unknown> }>;
-  const cp = rows?.[0]?.checkpoint;
+
+  const cp: Record<string, unknown> | null = usingBundled
+    ? (KIMI_PREVIEW_RUN84_FIXTURE as unknown as Record<string, unknown>)
+    : checkpointOverride ?? null;
   if (!cp || typeof cp !== 'object') {
-    throw new Error(`Stored checkpoint not found for run_token "${runToken}"`);
+    return fail('Stored checkpoint input is missing or not an object');
   }
-  return cp;
+
+  const reqObj = (cp.request || {}) as { topic?: string };
+  const topic = String(reqObj.topic || '').trim();
+  if (!topic) {
+    return fail('Stored checkpoint input is missing request.topic');
+  }
+  const topicMd5 = md5Hex(topic);
+
+  const rawRounds = (cp.rounds || {}) as Record<string, unknown>;
+  const rounds: Record<string, string> = {};
+  const roundParts: Record<string, { chars: number; md5: string }> = {};
+  let roundsTotalChars = 0;
+  for (const k of REQUIRED_ROUND_KEYS) {
+    const val = String(rawRounds[k] || '');
+    if (!val.trim()) {
+      mismatches.push(`missing or empty round ${k}`);
+    }
+    rounds[k] = val;
+    roundParts[k] = { chars: val.length, md5: md5Hex(val) };
+    roundsTotalChars += val.length;
+  }
+  const roundsJsonMd5 = md5Hex(JSON.stringify(rounds));
+  const roundsOk = mismatches.length === 0;
+
+  let roundMessages: Array<{ role: string; content: string }> = [];
+  let roundPartsDigest: KimiPreviewInputPartDigest[] = [];
+  let roundTotalChars = 0;
+  let roundJsonMd5 = '';
+  let roundOk = false;
+  try {
+    const initPrompts = buildInitSystemPrompts({
+      defenderProfile: 'plain',
+      challengerProfile: 'plain',
+    });
+    const userPrompt = buildRoundUserPrompt({
+      roundKey: 'C1',
+      topic,
+      isOracle: false,
+      rounds: { CR1: rounds.CR1 || '' },
+    });
+    roundMessages = [
+      { role: 'system', content: initPrompts.csys },
+      { role: 'user', content: userPrompt },
+    ];
+    roundPartsDigest = roundMessages.map((m, idx) => ({
+      idx,
+      role: m.role,
+      chars: m.content.length,
+      md5: md5Hex(m.content),
+    }));
+    roundTotalChars = roundMessages.reduce((acc, m) => acc + m.content.length, 0);
+    roundJsonMd5 = md5Hex(JSON.stringify(roundMessages));
+    roundOk =
+      roundsOk &&
+      roundMessages.length === 2 &&
+      roundMessages.every(m => m.content.trim().length > 100);
+    if (!roundOk) mismatches.push('round prompt build produced incomplete messages');
+  } catch (err) {
+    mismatches.push(`round prompt build failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
+  let judgeMessages: Array<{ role: string; content: string }> = [];
+  let judgePromptSource = '';
+  let judgePartsDigest: KimiPreviewInputPartDigest[] = [];
+  let judgeTotalChars = 0;
+  let judgeJsonMd5 = '';
+  let checklist: CanonicalChecklist | null = null;
+  let checklistCounts = { defender_links: 0, challenger_links: 0, pressed_verses: 0, collisions: 0 };
+  let judgeOk = false;
+  try {
+    const resolved = resolveJudgePromptMessages(cp);
+    judgePromptSource = resolved.source;
+    judgeMessages = resolved.messages;
+    checklist = extractCanonicalChecklist(rounds);
+    checklistCounts = {
+      defender_links: checklist.defender_links.length,
+      challenger_links: checklist.challenger_links.length,
+      pressed_verses: checklist.pressed_verses.length,
+      collisions: checklist.collisions.length,
+    };
+    judgePartsDigest = judgeMessages.map((m, idx) => ({
+      idx,
+      role: m.role,
+      chars: m.content.length,
+      md5: md5Hex(m.content),
+    }));
+    judgeTotalChars = judgeMessages.reduce((acc, m) => acc + m.content.length, 0);
+    judgeJsonMd5 = md5Hex(JSON.stringify(judgeMessages));
+    judgeOk =
+      roundsOk &&
+      judgeMessages.length >= 2 &&
+      judgeMessages.every(m => Boolean(m.role.trim()) && m.content.trim().length > 0) &&
+      (!usingBundled || (checklistCounts.defender_links > 0 && checklistCounts.challenger_links > 0));
+    if (!judgeOk) mismatches.push('judge prompt or checklist build is incomplete');
+  } catch (err) {
+    mismatches.push(`judge prompt build failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
+  if (usingBundled) {
+    const exp: KimiPreviewBundledFixture['expected_integrity'] = KIMI_PREVIEW_RUN84_FIXTURE.expected_integrity;
+    if (topicMd5 !== exp.topic_md5) {
+      mismatches.push(`topic_md5 mismatch: got ${topicMd5}, expected ${exp.topic_md5}`);
+    }
+    if (roundsJsonMd5 !== exp.rounds_json_md5 || roundsTotalChars !== exp.rounds_total_chars) {
+      mismatches.push(`rounds_json_md5 mismatch: got ${roundsJsonMd5} (${roundsTotalChars}), expected ${exp.rounds_json_md5} (${exp.rounds_total_chars})`);
+    }
+    for (const k of REQUIRED_ROUND_KEYS) {
+      const expR = exp.rounds[k];
+      if (!expR || roundParts[k].md5 !== expR.md5 || roundParts[k].chars !== expR.chars) {
+        mismatches.push(`round ${k} hash mismatch`);
+      }
+    }
+    if (
+      roundJsonMd5 !== exp.round_built.messages_json_md5 ||
+      roundTotalChars !== exp.round_built.total_chars
+    ) {
+      mismatches.push(`round_built mismatch: got ${roundJsonMd5} (${roundTotalChars}), expected ${exp.round_built.messages_json_md5} (${exp.round_built.total_chars})`);
+    }
+    if (
+      judgeJsonMd5 !== exp.judge_built.messages_json_md5 ||
+      judgeTotalChars !== exp.judge_built.total_chars ||
+      judgeMessages.length !== exp.judge_built.message_count
+    ) {
+      mismatches.push(`judge_built mismatch: got ${judgeJsonMd5} (${judgeTotalChars}), expected ${exp.judge_built.messages_json_md5} (${exp.judge_built.total_chars})`);
+    }
+    for (let i = 0; i < exp.judge_built.parts.length; i++) {
+      const expP = exp.judge_built.parts[i];
+      const gotP = judgePartsDigest[i];
+      if (!gotP || gotP.md5 !== expP.md5 || gotP.chars !== expP.chars || gotP.role !== expP.role) {
+        mismatches.push(`judge_built part[${i}] hash mismatch`);
+      }
+    }
+    if (
+      checklistCounts.defender_links !== exp.judge_built.checklist_counts.defender_links ||
+      checklistCounts.challenger_links !== exp.judge_built.checklist_counts.challenger_links ||
+      checklistCounts.pressed_verses !== exp.judge_built.checklist_counts.pressed_verses ||
+      checklistCounts.collisions !== exp.judge_built.checklist_counts.collisions
+    ) {
+      mismatches.push('judge checklist_counts mismatch against bundled fixture');
+    }
+    if (!isCall2LedgerUserMessage(judgeMessages[judgeMessages.length - 1]?.content || '')) {
+      mismatches.push('bundled judge prompt final message is not a Call 2 ledger prompt');
+    }
+  }
+
+  const ok = roundsOk && roundOk && judgeOk && mismatches.length === 0;
+  const errMsg = ok ? undefined : `Preview input verification failed: ${mismatches.join('; ')}`;
+  return {
+    ok,
+    error: errMsg,
+    rounds,
+    round_messages: roundMessages,
+    judge_messages: judgeMessages,
+    judge_prompt_source: judgePromptSource,
+    checklist,
+    summary: {
+      ok,
+      source,
+      run_token: runToken,
+      topic_md5: topicMd5,
+      rounds: {
+        ok: roundsOk,
+        count: REQUIRED_ROUND_KEYS.length,
+        total_chars: roundsTotalChars,
+        json_md5: roundsJsonMd5,
+        parts: roundParts,
+      },
+      round: {
+        ok: roundOk,
+        message_count: roundMessages.length,
+        total_chars: roundTotalChars,
+        messages_json_md5: roundJsonMd5,
+        parts: roundPartsDigest,
+      },
+      judge: {
+        ok: judgeOk,
+        prompt_source: judgePromptSource,
+        message_count: judgeMessages.length,
+        total_chars: judgeTotalChars,
+        messages_json_md5: judgeJsonMd5,
+        checklist_counts: checklistCounts,
+        parts: judgePartsDigest,
+      },
+      integrity_mismatches: mismatches,
+      ...(errMsg ? { error: errMsg } : {}),
+    },
+  };
 }
 
 function parseRoundC1Output(rawText: string): {
@@ -317,6 +590,15 @@ export function resolveJudgePromptMessages(cp: Record<string, unknown>): {
   messages: Array<{ role: string; content: string }>;
   source: string;
 } {
+  if (Array.isArray(cp.judge_messages) && cp.judge_messages.length >= 2) {
+    const msgs = (cp.judge_messages as Array<{ role?: string; content?: string }>).map(m => ({
+      role: String(m?.role || ''),
+      content: String(m?.content || ''),
+    }));
+    const src = String(cp.judge_prompt_source || 'bundled_fixture:judge_messages');
+    return { messages: msgs, source: src };
+  }
+
   const panelPrompts = Array.isArray(cp.panel_prompts)
     ? (cp.panel_prompts as Array<{ seat?: string; messages?: Array<{ role?: string; content?: string }> }>)
     : [];
@@ -376,6 +658,7 @@ async function executePaidStep(
   reqOidc: string,
   authSource: string,
   allowReturn: boolean,
+  builtInputs: KimiPreviewBuiltInputs,
   opts: KimiPreviewCheckOptions,
 ): Promise<void> {
   const env = opts.env ?? process.env;
@@ -384,9 +667,9 @@ async function executePaidStep(
   const stepState = state.steps[step]!;
 
   try {
-    const cp =
-      opts.checkpointOverride ??
-      (await fetchStoredCheckpointReadOnly(state.run_token, env, fetchImpl));
+    if (!builtInputs.ok) {
+      throw new Error(builtInputs.error || 'Preview inputs failed verification');
+    }
 
     const gatewayEndpoint = resolveGatewayEndpoint(env, reqOidc);
     const llm = createLiveLlmTransport({
@@ -468,23 +751,7 @@ async function executePaidStep(
     };
 
     if (step === 'round') {
-      const reqObj = (cp.request || {}) as { topic?: string };
-      const rounds = (cp.rounds || {}) as Record<string, string>;
-      const topic = String(reqObj.topic || 'Did Christ have a biological father?');
-      const initPrompts = buildInitSystemPrompts({
-        defenderProfile: 'plain',
-        challengerProfile: 'plain',
-      });
-      const userPrompt = buildRoundUserPrompt({
-        roundKey: 'C1',
-        topic,
-        isOracle: false,
-        rounds: { CR1: String(rounds.CR1 || '') },
-      });
-      const callRec = await runSingleCall(1, 'ROUND_C1', [
-        { role: 'system', content: initPrompts.csys },
-        { role: 'user', content: userPrompt },
-      ]);
+      const callRec = await runSingleCall(1, 'ROUND_C1', builtInputs.round_messages);
 
       let parseResult: Record<string, unknown>;
       let parserPassed = false;
@@ -528,10 +795,10 @@ async function executePaidStep(
     }
 
     // step === 'judge'
-    const resolvedJudgePrompt = resolveJudgePromptMessages(cp);
-    const rounds = (cp.rounds || {}) as Record<string, string>;
-    const checklist = extractCanonicalChecklist(rounds);
-    const judgeMessages = resolvedJudgePrompt.messages;
+    const rounds = builtInputs.rounds;
+    const checklist = builtInputs.checklist ?? extractCanonicalChecklist(rounds);
+    const judgeMessages = builtInputs.judge_messages;
+    const judgePromptSource = builtInputs.judge_prompt_source;
 
     const firstCall = await runSingleCall(1, 'PANEL_JUDGING', judgeMessages);
 
@@ -607,7 +874,7 @@ async function executePaidStep(
 
     stepState.status = 'done';
     stepState.finished_at = new Date().toISOString();
-    stepState.parse_result = { ...finalEval, prompt_source: resolvedJudgePrompt.source };
+    stepState.parse_result = { ...finalEval, prompt_source: judgePromptSource };
     stepState.pass_mark = {
       within_720s: within720s,
       not_cut_by_length: notCutByLength,
@@ -690,7 +957,19 @@ export async function handleKimiPreviewCheckRequest(
   const authSource = resolveGatewayAuthSource(env, reqOidc);
 
   if (stepRaw === 'preflight') {
-    const ok = authSource !== 'none';
+    const preflightRunToken =
+      (url.searchParams.get('run_token') || KIMI_PREVIEW_DEFAULT_RUN_TOKEN).trim() ||
+      KIMI_PREVIEW_DEFAULT_RUN_TOKEN;
+    const builtInputs = buildAndVerifyKimiPreviewInputs(preflightRunToken, opts.checkpointOverride);
+    const authOk = authSource !== 'none';
+    const ok = authOk && builtInputs.ok;
+    const errors: string[] = [];
+    if (!authOk) {
+      errors.push('No Vercel AI Gateway sign-in token or API key found on this preview instance; refusing paid calls.');
+    }
+    if (!builtInputs.ok) {
+      errors.push(builtInputs.error || 'Bundled preview inputs failed to load or build whole.');
+    }
     return jsonResponse(
       {
         ok,
@@ -701,13 +980,14 @@ export async function handleKimiPreviewCheckRequest(
         has_gateway_key: Boolean((env.AI_GATEWAY_API_KEY || '').trim()),
         has_request_oidc_token: Boolean(reqOidc),
         has_env_oidc_token: Boolean((env.VERCEL_OIDC_TOKEN || '').trim()),
+        inputs_ok: builtInputs.ok,
+        inputs: builtInputs.summary,
         cap_usd: KIMI_PREVIEW_HARD_CAP_USD,
         time_limit_sec: KIMI_PREVIEW_TIME_LIMIT_SEC,
+        db_reads: 0,
         db_writes: 0,
         storage_note: KIMI_PREVIEW_STORAGE_NOTE,
-        ...(ok
-          ? {}
-          : { error: 'No Vercel AI Gateway sign-in token or API key found on this preview instance; refusing paid calls.' }),
+        ...(errors.length ? { error: errors.join(' ') } : {}),
       },
       ok ? 200 : 503,
     );
@@ -839,7 +1119,8 @@ export async function handleKimiPreviewCheckRequest(
     );
   }
 
-  // Free pre-check BEFORE first paid call (WALL-19947 #3)
+  // Free pre-check BEFORE first paid call (WALL-19947 #3 & WALL-19982 A #2):
+  // Refuse if Gateway auth is absent OR if bundled inputs fail to load/build whole.
   if (authSource === 'none') {
     return jsonResponse(
       {
@@ -848,8 +1129,28 @@ export async function handleKimiPreviewCheckRequest(
         run,
         step,
         auth_source: 'none',
+        db_reads: 0,
         db_writes: 0,
         error: 'No Vercel AI Gateway sign-in token or API key found on this preview instance; refusing paid call.',
+      },
+      503,
+    );
+  }
+
+  const builtInputs = buildAndVerifyKimiPreviewInputs(runToken, opts.checkpointOverride);
+  if (!builtInputs.ok) {
+    return jsonResponse(
+      {
+        ok: false,
+        paid_call_made: false,
+        run,
+        step,
+        auth_source: authSource,
+        inputs_ok: false,
+        inputs: builtInputs.summary,
+        db_reads: 0,
+        db_writes: 0,
+        error: builtInputs.error || 'Preview inputs failed verification; refusing paid call.',
       },
       503,
     );
@@ -919,7 +1220,7 @@ export async function handleKimiPreviewCheckRequest(
   saveRunState(state, opts.stateDir);
 
   const syncMode = (url.searchParams.get('sync') || '').trim() === '1' || !opts.waitUntil;
-  const work = executePaidStep(state, step, reqOidc, authSource, allowReturn, opts);
+  const work = executePaidStep(state, step, reqOidc, authSource, allowReturn, builtInputs, opts);
 
   if (!syncMode && opts.waitUntil) {
     opts.waitUntil(work);

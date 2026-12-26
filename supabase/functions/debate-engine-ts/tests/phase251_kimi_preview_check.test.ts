@@ -5,11 +5,14 @@ import path from 'node:path';
 import test from 'node:test';
 
 import {
+  buildAndVerifyKimiPreviewInputs,
   clearKimiPreviewMemoryStoreForTest,
   handleKimiPreviewCheckRequest,
+  KIMI_PREVIEW_DEFAULT_RUN_TOKEN,
   KIMI_PREVIEW_HARD_CAP_USD,
   resolveJudgePromptMessages,
 } from '../../../../vercel-dashboard/lib/kimi_preview_check.ts';
+import { KIMI_PREVIEW_RUN84_FIXTURE } from '../../../../vercel-dashboard/lib/kimi_preview_run84_fixture.ts';
 
 const REASONING_EFFORT_KEY = ['reasoning', 'effort'].join('_');
 
@@ -128,7 +131,7 @@ test('KPC-2: free step=preflight reports missing/present Gateway OIDC token with
   assert.equal(called, 0);
 });
 
-test('KPC-3: plain GET step=round uses waitUntil (202), forwards x-vercel-oidc-token, is one-use per (run, step), and makes GET-only DB read', async () => {
+test('KPC-3: plain GET step=round uses waitUntil (202), forwards x-vercel-oidc-token, is one-use per (run, step), and makes ZERO DB calls', async () => {
   clearKimiPreviewMemoryStoreForTest();
   const stateDir = makeTmpDir();
   const requests: Array<{ url: string; method: string; auth: string | null; body?: Record<string, unknown> }> = [];
@@ -148,12 +151,8 @@ test('KPC-3: plain GET step=round uses waitUntil (202), forwards x-vercel-oidc-t
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     const method = (init?.method || 'GET').toUpperCase();
     const headers = new Headers(init?.headers || {});
-    if (url.includes('/rest/v1/debate_checkpoints')) {
-      requests.push({ url, method, auth: headers.get('authorization') });
-      return new Response(JSON.stringify([{ run_token: MOCK_CP.run_token, checkpoint: MOCK_CP }]), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      });
+    if (url.includes('/rest/v1/')) {
+      throw new Error(`Unexpected DB call on preview check: ${url}`);
     }
     const body = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
     requests.push({ url, method, auth: headers.get('authorization'), body });
@@ -161,18 +160,14 @@ test('KPC-3: plain GET step=round uses waitUntil (202), forwards x-vercel-oidc-t
   }) as typeof fetch;
 
   const opts = {
-    env: {
-      VERCEL_ENV: 'preview',
-      SUPABASE_URL: 'https://example.supabase.co',
-      SUPABASE_SERVICE_ROLE_KEY: 'svc-read-key',
-    },
+    env: {},
     fetchImpl: mockFetch,
     waitUntil: (p: Promise<unknown>) => bgPromises.push(p),
     stateDir,
     logLine: (l: string) => logs.push(l),
   };
 
-  // 1st GET: starts via waitUntil, returns fast HTTP 202 (no ENGINE_AUTH_TOKEN needed!)
+  // 1st GET: starts via waitUntil, returns fast HTTP 202 (no ENGINE_AUTH_TOKEN and no SUPABASE env needed!)
   const rStart = await handleKimiPreviewCheckRequest(
     new Request('https://preview.local/api/preview/kimi-check?step=round&run=w1run1', {
       method: 'GET',
@@ -201,16 +196,15 @@ test('KPC-3: plain GET step=round uses waitUntil (202), forwards x-vercel-oidc-t
   assert.equal(repeatData.already_started, true);
   assert.equal(repeatData.paid_call_made, false);
 
-  // Strictly 1 GET to Supabase (ZERO writes) + 1 POST to Vercel AI Gateway
-  assert.equal(requests.length, 2);
-  assert.equal(requests[0].method, 'GET');
-  assert.equal(requests[1].method, 'POST');
-  assert.equal(requests[1].url, 'https://ai-gateway.vercel.sh/v1/chat/completions');
-  assert.equal(requests[1].auth, 'Bearer fresh-preview-oidc-jwt');
-  assert.equal(requests[1].body?.[REASONING_EFFORT_KEY], 'high');
-  assert.equal(requests[1].body?.max_tokens, 65_536);
-  assert.equal('temperature' in (requests[1].body || {}), false);
-  assert.equal('top_p' in (requests[1].body || {}), false);
+  // Strictly 1 POST to Vercel AI Gateway (ZERO Supabase / DB requests)
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, 'POST');
+  assert.equal(requests[0].url, 'https://ai-gateway.vercel.sh/v1/chat/completions');
+  assert.equal(requests[0].auth, 'Bearer fresh-preview-oidc-jwt');
+  assert.equal(requests[0].body?.[REASONING_EFFORT_KEY], 'high');
+  assert.equal(requests[0].body?.max_tokens, 65_536);
+  assert.equal('temperature' in (requests[0].body || {}), false);
+  assert.equal('top_p' in (requests[0].body || {}), false);
 
   // Read back chunked raw reply via GET ?step=result&run=w1run1&target=round&part=0 and part=1
   const rPart0 = await handleKimiPreviewCheckRequest(
@@ -511,4 +505,167 @@ test('KPC-6 (DEF-KPC-3 regression): when panel_prompts is Call 1 (dashboard_ackn
   assert.equal(sentMessages.length, 4);
   assert.ok(sentMessages[3].content.includes('"answer_checks"'));
   assert.equal((stepState.pass_mark as Record<string, unknown>).pass, true);
+});
+
+test('KPC-7 (WALL-19982 A): bundled Run 84 fixture loads & builds whole with env={} (ZERO env vars) across preflight, round, and judge', async () => {
+  clearKimiPreviewMemoryStoreForTest();
+  const stateDir = makeTmpDir();
+  const built = buildAndVerifyKimiPreviewInputs(KIMI_PREVIEW_DEFAULT_RUN_TOKEN);
+  assert.equal(built.ok, true, `bundled fixture must verify cleanly: ${built.error || ''}`);
+  assert.equal(built.summary.rounds.count, 8);
+  assert.equal(
+    built.summary.rounds.json_md5,
+    KIMI_PREVIEW_RUN84_FIXTURE.expected_integrity.rounds_json_md5,
+  );
+  assert.equal(
+    built.summary.round.messages_json_md5,
+    KIMI_PREVIEW_RUN84_FIXTURE.expected_integrity.round_built.messages_json_md5,
+  );
+  assert.equal(
+    built.summary.judge.messages_json_md5,
+    KIMI_PREVIEW_RUN84_FIXTURE.expected_integrity.judge_built.messages_json_md5,
+  );
+
+  // 1. Free preflight with env={} and ONLY x-vercel-oidc-token header
+  let outboundCalls = 0;
+  const rPre = await handleKimiPreviewCheckRequest(
+    new Request('https://preview.local/api/preview/kimi-check?step=preflight', {
+      method: 'GET',
+      headers: { 'x-vercel-oidc-token': 'oidc-zero-env-token' },
+    }),
+    {
+      env: {},
+      fetchImpl: (async () => {
+        outboundCalls++;
+        return new Response('{}');
+      }) as typeof fetch,
+      stateDir,
+    },
+  );
+  assert.equal(rPre.status, 200);
+  assert.equal(outboundCalls, 0);
+  const dPre = (await rPre.json()) as Record<string, unknown>;
+  assert.equal(dPre.ok, true);
+  assert.equal(dPre.inputs_ok, true);
+  assert.equal(dPre.db_reads, 0);
+  assert.equal(dPre.db_writes, 0);
+  const preInputs = dPre.inputs as Record<string, unknown>;
+  const preRound = preInputs.round as Record<string, unknown>;
+  const preJudge = preInputs.judge as Record<string, unknown>;
+  assert.equal(preRound.ok, true);
+  assert.equal(preRound.messages_json_md5, KIMI_PREVIEW_RUN84_FIXTURE.expected_integrity.round_built.messages_json_md5);
+  assert.equal(preRound.total_chars, KIMI_PREVIEW_RUN84_FIXTURE.expected_integrity.round_built.total_chars);
+  assert.equal(preJudge.ok, true);
+  assert.equal(preJudge.messages_json_md5, KIMI_PREVIEW_RUN84_FIXTURE.expected_integrity.judge_built.messages_json_md5);
+  assert.equal(preJudge.total_chars, KIMI_PREVIEW_RUN84_FIXTURE.expected_integrity.judge_built.total_chars);
+
+  // 2. Both paid steps (round + judge) run with env={} (ZERO env vars set) and stub Gateway call
+  const capturedCalls: Array<{ url: string; auth: string | null; msgCount: number; totalChars: number }> = [];
+  const stubRoundReply = [
+    '## LINK 1: Mary knew no man when Gabriel spoke.',
+    '[L1] Luke 1:34 "Then said Mary unto the angel, How shall this be, seeing I know not a man?"',
+    '[L2] ginosko (G1097): to know.',
+    '[L3] Luke 1:35 "The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee"',
+    '[L4] Inference: The conception is attributed directly to the Spirit before human union.',
+    'Z'.repeat(300),
+  ].join('\n');
+  const stubJudgeReply = JSON.stringify({
+    links: [
+      { id: 'D1', side: 'DEFENDER', status: 'STANDS', is_keystone: true, reason: 'Stands on Luke 2:48.' },
+      { id: 'C1', side: 'CHALLENGER', status: 'STANDS', is_keystone: true, reason: 'Stands on Luke 1:34.' },
+    ],
+    answer_checks: [],
+    collisions: [],
+  });
+
+  const stubFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    assert.equal(url, 'https://ai-gateway.vercel.sh/v1/chat/completions', 'only Gateway endpoint may be called');
+    const headers = new Headers(init?.headers || {});
+    const body = JSON.parse(String(init?.body || '{}')) as { messages?: Array<{ role: string; content: string }> };
+    const msgs = body.messages || [];
+    const totalChars = msgs.reduce((acc, m) => acc + String(m.content || '').length, 0);
+    capturedCalls.push({ url, auth: headers.get('authorization'), msgCount: msgs.length, totalChars });
+    const isRound = msgs.length === 2;
+    return makeSse(isRound ? stubRoundReply : stubJudgeReply, 'stop', 100_000, 20_000, 2_000, 0.027);
+  }) as typeof fetch;
+
+  const rRound = await handleKimiPreviewCheckRequest(
+    new Request('https://preview.local/api/preview/kimi-check?step=round&run=zeroenv1&sync=1', {
+      method: 'GET',
+      headers: { 'x-vercel-oidc-token': 'oidc-zero-env-token' },
+    }),
+    { env: {}, fetchImpl: stubFetch, stateDir, logLine: () => {} },
+  );
+  assert.equal(rRound.status, 200);
+  const dRound = (await rRound.json()) as Record<string, unknown>;
+  assert.equal(dRound.ok, true);
+  assert.equal(dRound.status, 'done');
+  assert.equal(capturedCalls.length, 1);
+  assert.equal(capturedCalls[0].auth, 'Bearer oidc-zero-env-token');
+  assert.equal(capturedCalls[0].msgCount, 2);
+  assert.equal(capturedCalls[0].totalChars, KIMI_PREVIEW_RUN84_FIXTURE.expected_integrity.round_built.total_chars);
+
+  const rJudge = await handleKimiPreviewCheckRequest(
+    new Request('https://preview.local/api/preview/kimi-check?step=judge&run=zeroenv1&allow_return=false&sync=1', {
+      method: 'GET',
+      headers: { 'x-vercel-oidc-token': 'oidc-zero-env-token' },
+    }),
+    { env: {}, fetchImpl: stubFetch, stateDir, logLine: () => {} },
+  );
+  assert.equal(rJudge.status, 200);
+  const dJudge = (await rJudge.json()) as Record<string, unknown>;
+  assert.equal(dJudge.status, 'done');
+  assert.equal(capturedCalls.length, 2);
+  assert.equal(capturedCalls[1].auth, 'Bearer oidc-zero-env-token');
+  assert.equal(capturedCalls[1].msgCount, 10);
+  assert.equal(capturedCalls[1].totalChars, KIMI_PREVIEW_RUN84_FIXTURE.expected_integrity.judge_built.total_chars);
+});
+
+test('KPC-8 (WALL-19982 A #2): broken or mismatched inputs fail closed on BOTH preflight and paid steps with 0 paid calls', async () => {
+  clearKimiPreviewMemoryStoreForTest();
+  const stateDir = makeTmpDir();
+  let calls = 0;
+  const neverFetch = (async () => {
+    calls++;
+    return new Response('{}');
+  }) as typeof fetch;
+
+  const badCp = { request: { topic: 'Only topic' }, rounds: {} };
+
+  const rPreBad = await handleKimiPreviewCheckRequest(
+    new Request('https://preview.local/api/preview/kimi-check?step=preflight', {
+      method: 'GET',
+      headers: { 'x-vercel-oidc-token': 'oidc-token' },
+    }),
+    { env: {}, fetchImpl: neverFetch, checkpointOverride: badCp, stateDir },
+  );
+  assert.equal(rPreBad.status, 503);
+  const dPreBad = (await rPreBad.json()) as Record<string, unknown>;
+  assert.equal(dPreBad.ok, false);
+  assert.equal(dPreBad.inputs_ok, false);
+
+  const rRoundBad = await handleKimiPreviewCheckRequest(
+    new Request('https://preview.local/api/preview/kimi-check?step=round&run=badin1&sync=1', {
+      method: 'GET',
+      headers: { 'x-vercel-oidc-token': 'oidc-token' },
+    }),
+    { env: {}, fetchImpl: neverFetch, checkpointOverride: badCp, stateDir },
+  );
+  assert.equal(rRoundBad.status, 503);
+  const dRoundBad = (await rRoundBad.json()) as Record<string, unknown>;
+  assert.equal(dRoundBad.paid_call_made, false);
+  assert.equal(dRoundBad.inputs_ok, false);
+
+  const rWrongToken = await handleKimiPreviewCheckRequest(
+    new Request('https://preview.local/api/preview/kimi-check?step=judge&run=badin2&run_token=ODV1-other&sync=1', {
+      method: 'GET',
+      headers: { 'x-vercel-oidc-token': 'oidc-token' },
+    }),
+    { env: {}, fetchImpl: neverFetch, stateDir },
+  );
+  assert.equal(rWrongToken.status, 503);
+  const dWrongToken = (await rWrongToken.json()) as Record<string, unknown>;
+  assert.equal(dWrongToken.paid_call_made, false);
+  assert.equal(calls, 0);
 });
