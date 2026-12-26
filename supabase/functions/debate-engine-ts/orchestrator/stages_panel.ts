@@ -6524,6 +6524,9 @@ export async function runWaveBjReconPhaseForOutcomes(
             .map(p => ({ item_id: p.id, code: 'INTERNAL_CONTRADICTION', reason: WITHDRAWN_ANSWER_MARKS }));
         });
         const toReturn = [...faults, ...marksBeside, ...notShown(), ...sentenceFaults()];
+        // The grades that the kept statement speaks of; where one of them ends otherwise, the statement is an older one (Wall 19387 D 2).
+        const gradesNow = (): string => parsedReplies.map(r => `${r.item_id.trim().toUpperCase()} ${(r.own_grade && r.new_grade) || r.action}`).sort().join('|');
+        let stated = gradesNow();
         if (toReturn.length > 0 && Date.now() < stepDeadlineMs - 15_000) {
           const returnPrompt = buildVerdictLedgerRetryUserPrompt(toReturn, phase2Notice, { onlyItemsAtFault: true });
           const returnMsgs = [...(threadsBySeat.get(j.seat) || []), { role: 'user', content: returnPrompt }];
@@ -6547,7 +6550,8 @@ export async function runWaveBjReconPhaseForOutcomes(
             const o = parseWaveBjJsonObject(again.text);
             // This reply answers only what was sent back: its statement takes the place of the first where it speaks of both sides (Wall 19382 B).
             const resultNow = resultStatementOf(o);
-            if (resultNow && (!resultGiven || namesBothSides(resultNow))) resultGiven = resultNow;
+            const takesPlace = Boolean(resultNow && (!resultGiven || namesBothSides(resultNow)));
+            if (takesPlace) resultGiven = resultNow;
             const given = repliesOf(
               [o?.links, o?.answer_checks, o?.collisions, o?.replies]
                 .flatMap(list => (Array.isArray(list) ? list : []))
@@ -6573,6 +6577,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             ).filter(r => toReturn.some(d => d.item_id.toUpperCase() === r.item_id.toUpperCase()));
             const givenIds = new Set(given.map(r => r.item_id.toUpperCase()));
             parsedReplies = [...parsedReplies.filter(r => !givenIds.has(r.item_id.toUpperCase())), ...given];
+            if (takesPlace) stated = gradesNow();
             ownRefused = await refusedOwn();
             addedLogs.push({
               run_token: cp.run_token,
@@ -6594,7 +6599,6 @@ export async function runWaveBjReconPhaseForOutcomes(
           }
         }
         // After the one return the first grade stands where a quote is still missing.
-        let notEntered = false;
         const stillNotShown = new Map(notShown().map(d => [d.item_id.trim().toUpperCase(), d.reason]));
         for (const p of prints) {
           const id = p.item_id.trim().toUpperCase();
@@ -6615,13 +6619,12 @@ export async function runWaveBjReconPhaseForOutcomes(
             at: new Date().toISOString(),
           });
           if (missing && r.action === 'ACCEPT') {
-            notEntered = true;
             const own = [...j.verdict_ledger!.links, ...j.verdict_ledger!.answer_checks, ...j.verdict_ledger!.collisions].find(x => x.id.trim().toUpperCase() === id);
             parsedReplies = parsedReplies.map(x => (x === r ? { item_id: r.item_id, action: 'HOLD', ...(own?.layers ? { layers: own.layers } : {}) } : x));
           }
         }
         repliesBySeat[j.seat] = parsedReplies;
-        if (resultGiven) resultAfterRecon.set(j.seat, { text: resultGiven, older: notEntered });
+        if (resultGiven) resultAfterRecon.set(j.seat, { text: resultGiven, older: gradesNow() !== stated });
         const repliedIdSet = new Set(parsedReplies.map(r => r.item_id.trim().toUpperCase()));
         const askedIds = [...diffs, ...withdrawn].map(d => d.item_id);
         const missingIds = askedIds.filter(id => !repliedIdSet.has(id.trim().toUpperCase()));

@@ -19,6 +19,7 @@ async function on<T>(f: () => T | Promise<T>): Promise<T> {
 }
 const GROUND = 'With the first links showing his answer to be so, I infer the way of the descent.';
 const LAYERS = { l1: 'Romans 1:3 "made of the seed of David"', l2: 'sperma, G4690, "seed"', l3: 'Galatians 4:4 "made of a woman"', l4: 'The step stands on the rows.', links: { l1: 'It says so.', l2: 'It says so.', l3: 'It says so.' } };
+const LOWER = [{ layer: '[L1]', words: 'made of the seed of David', link: 'NO LINK' }];
 const FULL = 'DEFENDER: D1 stands on its rows. CHALLENGER: C1 falls, for its reason is its own answer.';
 
 for (const [side, p, q, link] of [['DEFENDER', 'CR', 'DR', 'D1'], ['CHALLENGER', 'DR', 'CR', 'C1']] as const) {
@@ -50,6 +51,16 @@ for (const [side, p, q, link] of [['DEFENDER', 'CR', 'DR', 'D1'], ['CHALLENGER',
     assert.equal(ask(reason, 'CONCEDED')[0].blocks.length, 1);
   }));
 
+  test(`RR-6 ${side}: a circular ground that its side took back in a later round is not charged, and is not printed`, () => on(() => {
+    const back = { ...rounds, [`${p}4`]: `I withdraw "${GROUND}"` };
+    const [print] = reconPrints(back, cl, [{ kind: 'link', item_id: link, judge_grade: 'STANDS', enforcer_grade: 'UNFOOTED_L4', ref: { reason } }]);
+    assert.equal(print.blocks.length, 1);
+    const faults = (r: Record<string, string>) => reconShownFaults(print, 'UNFOOTED_L4', [{ layer: 'CIRCULAR STEP', words: `[${p}1] "${GROUND}"` }], r);
+    assert.deepEqual(faults(back), [`that side withdrew the quoted step in [${p}4]`]);
+    assert.deepEqual(faults({ ...rounds, [`${p}4`]: `I do not withdraw "${GROUND}"` }), [], 'a denial takes nothing back');
+    assert.deepEqual(faults({ ...rounds, [`${q}4`]: `I withdraw "${GROUND}"` }), [], 'the other side takes nothing back for it');
+  }));
+
   const run = async (answers: object[]) => {
     const items = [{ id: link, kind: 'link', side, grade: 'UNFOOTED_L4', layers: LAYERS, reason }];
     const cp: any = { run_token: 't', rounds, canonical_checklist: cl, central_enforcer_ref: { items }, request: {}, seats: { judges: [], enforcer: null, reserve: null, alternates: [] }, call_costs: [], enforcer_log: [] };
@@ -67,6 +78,9 @@ for (const [side, p, q, link] of [['DEFENDER', 'CR', 'DR', 'D1'], ['CHALLENGER',
     assert.deepEqual([mended.n, mended.reply.action, mended.out.recon_result_statement, mended.out.recon_result_statement_older], [2, 'ACCEPT', FULL, undefined]);
     const whole = await run([{ replies: [reply('no such words here')], result_statement: 'Nothing.' }, { replies: [reply(GROUND)], result_statement: FULL }]);
     assert.equal(whole.out.recon_result_statement, FULL);
+    // The second reply gives up the grade that the first statement speaks of, and its own remark names one side only.
+    const turned = await run([{ replies: [reply('no such words here')], result_statement: FULL }, { replies: [{ ...reply(GROUND), action: 'HOLD', new_grade: 'STANDS', shown: LOWER }], result_statement: 'C1 stands after all.' }]);
+    assert.deepEqual([turned.reply.action, turned.out.recon_result_statement, turned.out.recon_result_statement_older], ['HOLD', FULL, true]);
     // The grade was accepted and in the end not entered: the statement speaks of a grade that does not stand.
     const lost = await run([{ replies: [reply('no such words here')], result_statement: FULL }, { replies: [reply('nor these')] }]);
     assert.deepEqual([lost.reply.action, lost.out.recon_result_statement, lost.out.recon_result_statement_older], ['HOLD', FULL, true]);

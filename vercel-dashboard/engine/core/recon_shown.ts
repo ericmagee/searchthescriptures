@@ -6,6 +6,7 @@
 import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
 import { extractMeansHeaderQuote } from './panel_artifacts.ts';
 import type { CanonicalChecklist, LedgerSide } from './verdict_ledger.ts';
+import { wordsWithdrawn } from './withdrawn_answer.ts';
 
 type Rounds = Record<string, string | null | undefined>;
 
@@ -119,12 +120,26 @@ export function linkBlocks(rounds: Rounds, checklist: CanonicalChecklist, id: st
 const roundsOf = (side: LedgerSide, rounds: Rounds): Array<{ round: string; text: string }> =>
   [1, 2, 3, 4].map(n => ({ round: `${prefix(side)}${n}`, text: String(rounds[`${prefix(side)}${n}`] || '') }));
 
+/** The round in which that side took back quoted words that it had laid in an earlier round (Wall 19387 D 1). */
+function takenBackIn(quote: string, side: LedgerSide, rounds: Rounds): string | null {
+  const inner = [...quote.matchAll(/["\u201C]([^"\u201C\u201D]+)["\u201D]/g)].map(m => m[1]);
+  const parts = (inner.length > 0 ? inner : [quote]).flatMap(q => q.split(/\[?\.\.\.\]?|\u2026/)).map(plain).filter(Boolean);
+  const all = roundsOf(side, rounds);
+  const laid = all.findIndex(r => stands(quote, [r.text]));
+  if (laid < 0) return null;
+  const later = all.slice(laid + 1).find(r => {
+    const paragraphs = r.text.split(/\n\s*\n/);
+    return paragraphs.some((x, i) => wordsWithdrawn(x, paragraphs[i + 1]).map(plain).some(w => parts.some(q => ` ${q} `.includes(` ${w} `) || ` ${w} `.includes(` ${q} `))));
+  });
+  return later?.round ?? null;
+}
+
 /** The blocks of that side's rounds that hold words an enforcer quotes for a circular step, where no printed block holds them. */
 function quotedBlocks(rounds: Rounds, side: LedgerSide, reason: string, printed: ReconPrint['blocks']): ReconPrint['blocks'] {
   if (!/\bCIRCULAR\b/i.test(reason)) return [];
   const out: ReconPrint['blocks'] = [];
   for (const m of reason.matchAll(/["\u201C]([^"\u201C\u201D]+)["\u201D]/g)) {
-    if (plain(m[1]).split(' ').length < 4 || stands(m[1], [...printed, ...out].map(b => b.text))) continue;
+    if (plain(m[1]).split(' ').length < 4 || stands(m[1], [...printed, ...out].map(b => b.text)) || takenBackIn(m[1], side, rounds)) continue;
     for (const r of roundsOf(side, rounds)) {
       const text = blocksOfRound(r.text).find(t => stands(m[1], [t]));
       if (!text) continue;
@@ -257,7 +272,11 @@ export function reconShownFaults(p: ReconPrint, finalGrade: string, shown: Recon
       const circular = at(/CIRCULAR/i);
       const said = roundsOf(p.sides[0], rounds).map(r => r.text);
       // The ground may stand in another round of that side than the block printed (Wall 19377 C 1).
-      for (const s of circular) if (!stands(s.words || '', said)) faults.add('the circular step is not quoted from the rounds of that side');
+      for (const s of circular) {
+        const back = takenBackIn(s.words || '', p.sides[0], rounds);
+        if (!stands(s.words || '', said)) faults.add('the circular step is not quoted from the rounds of that side');
+        else if (back) faults.add(`that side withdrew the quoted step in [${back}]`);
+      }
       for (const layer of circular.length > 0 ? [] : ['L1', 'L2', 'L3'].filter(l => own.some(t => t.includes(`[${l}]`)))) {
         const given = at(new RegExp(`\\b${layer}\\b`, 'i'));
         if (!given.some(s => stands(s.words || '', own))) faults.add(`the [${layer}] of the block is not quoted`);
