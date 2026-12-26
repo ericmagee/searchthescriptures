@@ -1334,7 +1334,8 @@ export function buildRuling176SeatTrail(
     | 'challenger_conceded_links'
     | 'verdict_raw_before_cure'
     | 'first_read_standing'
-  >,
+  > &
+    Partial<Pick<JudgeSeatOutcome, 'api_model'>>,
   logs: EnforcerLogEntry[] = [],
 ): string {
   const firstRead =

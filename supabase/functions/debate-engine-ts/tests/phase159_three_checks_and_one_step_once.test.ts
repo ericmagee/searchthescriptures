@@ -200,12 +200,12 @@ test('TC-6b: a circular line of the first reader alone says what the second did 
       const objected = read(side, r, [0]);
       assert.equal(objected[0].dispute_note, SECOND_OBJECTED);
       assert.equal(countOf(objected, side), 0);
-      assert.match(String(read(side, r, [], [])[0].dispute_note), /Luna did not match/, 'a line that was not shown is not called shown');
+      assert.match(String(read(side, r, [], [])[0].dispute_note), /Luna 6 did not match/, 'a line that was not shown is not called shown');
       const later = read(side, r, [0], [0], stood as never);
       assert.equal(later.length, 1);
       assert.equal(later[0].dispute_note, SECOND_OBJECTED, 'shown again and refused, the record says the later answer');
     });
-    under({ ...ON, SECOND_READER_SHOWN_LINE_ENABLED: undefined }, () => assert.match(String(read(side, r, [])[0].dispute_note), /Luna did not match/));
+    under({ ...ON, SECOND_READER_SHOWN_LINE_ENABLED: undefined }, () => assert.match(String(read(side, r, [])[0].dispute_note), /Luna 6 did not match/));
   }
 });
 
