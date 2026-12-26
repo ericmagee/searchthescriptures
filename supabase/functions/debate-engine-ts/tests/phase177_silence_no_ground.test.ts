@@ -23,6 +23,7 @@ test('P177-2: silence alone is seen; any other ground beside it leaves the decis
     'No row states espousal knowing; assumes father, so CIRCULAR maps to UNFOOTED_L4.', 'No row states it; conceded by count, grade CONCEDED.',
     'Matthew 1:25 does not state the act before the taking, and Genesis 4:1 has the knowing first.', 'Matthew 1:25 says he knew her not.', 'The row says nothing of the act, and its [L2] gloss does not lead to the step.', 'Matthew 1:23 is silent on the act; Genesis 4:1 has the knowing before the conceiving.', 'The word is not stated of the act, but of the taking at Matthew 1:24.', 'Romans 1:3 and Acts 2:30 tell of his seed, and Luke 1:35 does not state it.', "'without knowing' is not stated by the command, and the whence claim survives.",
     'Kingdom scope does not meet stated condition that the nation turn from evil.', 'The rows place the birth of the child in the house of David.', "The withdrawal removes an unstated route, not the keystone's own evidence.",
+    'The link says nothing that the verse denies.', 'The gloss of G435 says nothing of an espousal, for it reads "a man".', 'Zacharias was silent until John was born.', 'The Defender was silent on this press.',
     'Scripture, read precept upon precept, does not give a father of this child.', '',
   ]) assert.equal(onlyGroundIsSilence([more]), false, more);
   assert.equal(onlyGroundIsSilence(['The act is unstated.', 'The pressed verse excludes the link.']), false, 'one field gives another ground');

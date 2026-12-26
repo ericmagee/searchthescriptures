@@ -23,9 +23,8 @@ const SILENT = new RegExp(
     `\\b${ROW}\\b(?: \\w+){0,4}? (?:${TELL}(?:e|es|s)? no|(?:do|does|did) not (?:\\w+ly )?${TELL}e?|(?:never|nowhere) ${TELL}(?:e|es|s)?)\\b`,
     '\\b(?:not|never|nowhere) (?:\\w+ly )?(?:stated|narrated|told|mentioned)\\b',
     '\\b(?:is|are|was|were|be|remains?|left|leaves?) (?:\\w+ ){0,4}?unstated\\b',
-    // "says nothing", "is silent on" (Wall 19674 A): beside a named row or another ground they do no harm, as for the words above.
-    `\\b${TELL}(?:e|es|s)? nothing\\b`,
-    '\\b(?:is|are|was|were|be|remains?|stays?) (?:\\w+ ){0,2}?silent\\b',
+    // "says nothing", "is silent" (Wall 19674 A), where a row is what says nothing (Wall 19700 A 2).
+    `\\b${ROW}\\b(?: \\w+){0,4}? (?:${TELL}(?:e|es|s)? nothing|(?:is|are|was|were|be|remains?|stays?) (?:\\w+ ){0,2}?silent)\\b`,
   ].join('|'),
   'i',
 );
