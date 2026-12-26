@@ -89,15 +89,18 @@ test('NS-2: no page of a judge, of the Central Enforcer or of Final Oversight sa
   assert.equal(count(on(pages.oversight), 'that rests on silence alone, or whose layers do not show'), 1);
 });
 
-test('NS-2b: an enforcer, who signs its own agreement, is shown the commitment that its rule names, as the judges signed it', () => {
+test('NS-2b: an enforcer, who signs its own agreement, is shown every commitment that its rule names, as the judges signed it', () => {
   const signed = on(() => buildPanelPosturePrompt(true, true, true, true));
-  const commitment = signed.slice(signed.indexOf('### Commitment 7. '), signed.indexOf('### Commitment 8. ')).trim();
+  const commitment = (n: number) => signed.slice(signed.indexOf(`### Commitment ${n}. `), signed.indexOf(`### Commitment ${n + 1}. `)).trim();
+  const shown = `COMMITMENTS 2, 3 AND 7 OF THE JUDGES' AGREEMENT, as the judges signed them:\n${[2, 3, 7].map(commitment).join('\n')}\n`;
   for (const page of [pages.enforcer, pages.oversight]) {
     const now = on(page);
-    assert.equal(count(now, `COMMITMENT 7 OF THE JUDGES' AGREEMENT, as the judges signed it:\n${commitment}\n`), 1);
-    assert.ok(now.indexOf('COLLISIONS are graded by Commitment 7') < now.indexOf(commitment));
-    assert.equal(count(off(page), 'Commitment 7'), 0);
+    assert.equal(count(now, shown), 1);
+    assert.ok(now.indexOf('COLLISIONS are graded by Commitment 7') < now.indexOf(shown));
+    assert.equal(count(off(page), "OF THE JUDGES' AGREEMENT, as the judges signed them"), 0);
   }
+  // What is shown names no commitment that is not shown.
+  for (const [, n] of shown.matchAll(/Commitment (\d+)/g)) assert.ok(['2', '3', '7'].includes(n), `Commitment ${n} is named and not shown`);
 });
 
 test('NS-3: the page of Reconsideration and its alarm', () => {
