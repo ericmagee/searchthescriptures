@@ -645,6 +645,7 @@ if (LIVE) {
       return (lines[m] ??= {});
     }),
     maxTries: 1,
+    idleTimeoutMs: 1_200_000,
   });
 } else if (MONEY) {
   realCaller = {
