@@ -14191,7 +14191,7 @@ export async function runErgoOversightGate(
     '- If the Primary Enforcer override passes (for an E-LAY RE-EVALUATE item: the flagged line lacks the named layer; for a non-E-LAY item: passes all three checks): OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; for E-LAY, cite the record verses from [L1]/[L3] and confirm the flagged line lacks the named layer; for non-E-LAY, state what [L1]-[L3] establish from the record.>' +
     `${statementPlace}\n` +
     '- If the Primary Enforcer override fails (for an E-LAY RE-EVALUATE item: the flagged line already carries the named layer; for a non-E-LAY item: fails ANY check): OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; for E-LAY, cite the record verses from [L1]/[L3] and confirm the flagged line already carries the named layer; for non-E-LAY, state from [L1]-[L3] why the primary override fails.>' +
-    `${statementPlace}${opts?.withLinks ? enforcerLinksForm() + enforcerStatementRule('an APPROVE', 'a VETO') : ''}\n\n` +
+    `${statementPlace}${opts?.withLinks ? enforcerLinksForm() + enforcerStatementRule('an APPROVE or a VETO line without it is held and enters no forfeit') : ''}\n\n` +
     itemsText;
 
   const p2CommitFlags: Phase2CommitmentFlags | undefined = (() => {
@@ -14411,8 +14411,8 @@ export async function runErgoOversightGate(
               rChk = { ...rChk, ok: false, missing: [...rChk.missing, rBp.reason], reason: rBp.reason };
             }
           }
-          // With the statements, the return may take back an APPROVE; it never turns a VETO into one (Wall 19806 D).
-          const linksOnly = checks.get(key)?.linksOnly && !(enforcerLineStatementsEnabled() && rh.decision === 'VETO');
+          // With the statements, a whole return may give either ruling (Wall 19817 C 2).
+          const linksOnly = checks.get(key)?.linksOnly && !enforcerLineStatementsEnabled();
           if (rChk.ok && !(linksOnly && rh.decision !== parsedMap.get(key)?.decision)) {
             parsedMap.set(key, rh);
             checks.set(key, rChk);
@@ -20684,7 +20684,7 @@ export async function stageJudgeContradiction(
   const buildJccCopyMessages = (copySpec: (typeof build.copies)[number], targetSeat: ModelSeatConfig) => {
     const withAppendix = copySpec.messages.map((m, idx) =>
       idx === copySpec.messages.length - 1 && m.role === 'user'
-        ? { ...m, content: `${m.content.replace(JCC_L4_PLACE, x => x + enforcerStatementPlace())}${JCC_FOUR_LAYER_APPENDIX}${enforcerLinksForm()}${enforcerStatementRule('a CONFIRMED', 'a NOT A CONTRADICTION')}` }
+        ? { ...m, content: `${m.content.replace(JCC_L4_PLACE, x => x + enforcerStatementPlace())}${JCC_FOUR_LAYER_APPENDIX}${enforcerLinksForm()}${enforcerStatementRule('a CONFIRMED or a NOT A CONTRADICTION line without it is held and counts nothing')}` }
         : m,
     );
     return injectEnforcerPostureTurns(

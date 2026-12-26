@@ -4469,7 +4469,7 @@ export async function runMidDebateConcededGroundForfeitCheck(
         enforcerStatementPlace() +
         enforcerLinksForm().slice(enforcerLinksForm().lastIndexOf('\n'))
       : 'FORFEIT: <id> -- CONFIRMED | NOT CONFIRMED -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word (Strong\'s) when at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>' + enforcerStatementPlace()) +
-    enforcerStatementRule('a CONFIRMED', 'a NOT CONFIRMED') +
+    enforcerStatementRule('a CONFIRMED line without it is held and enters no forfeit, and a NOT CONFIRMED line without it is recorded as lacking a statement') +
     '\n\n' +
     itemsText;
 
@@ -4579,7 +4579,8 @@ export async function runMidDebateConcededGroundForfeitCheck(
     });
 
   // A line with a layer left out goes back once: CONFIRMED, so that a true forfeit is not lost (W4, Wall 18426 A 3), and
-  // NOT CONFIRMED, because it is a decision (L8-4 b, Wall 19767 C). The return never turns NOT CONFIRMED into a forfeit.
+  // NOT CONFIRMED, because it is a decision (L8-4 b, Wall 19767 C). The return never turns NOT CONFIRMED into a forfeit; with
+  // the statements, a whole return may give either ruling, and a forfeit still needs its second hand (Wall 19817 C 2).
   const sentBack = candidates.flatMap(c => {
     const hit = parsedPrimary.get(c.id);
     const chk = hit ? checkWhy(c, hit.why) : null;
@@ -4610,8 +4611,16 @@ export async function runMidDebateConcededGroundForfeitCheck(
       readReply(reply);
       // Only the lines sent back are read from the second reply.
       for (const [id, hit] of first) if (!sentBack.some(x => x.id === id)) parsedPrimary.set(id, hit);
-      for (const x of sentBack) if (x.linksOnly && !enforcerLineStatementsEnabled() && parsedPrimary.get(x.id)?.decision !== 'CONFIRMED') parsedPrimary.set(x.id, first.get(x.id)!);
-      for (const [id, hit] of first) if (hit.decision === 'NOT CONFIRMED' && parsedPrimary.get(id)?.decision !== 'NOT CONFIRMED') parsedPrimary.set(id, hit);
+      if (enforcerLineStatementsEnabled()) {
+        for (const c of candidates) {
+          const before = first.get(c.id);
+          const now = parsedPrimary.get(c.id);
+          if (before && now && now.decision !== before.decision && !checkWhy(c, now.why).ok) parsedPrimary.set(c.id, before);
+        }
+      } else {
+        for (const x of sentBack) if (x.linksOnly && parsedPrimary.get(x.id)?.decision !== 'CONFIRMED') parsedPrimary.set(x.id, first.get(x.id)!);
+        for (const [id, hit] of first) if (hit.decision === 'NOT CONFIRMED' && parsedPrimary.get(id)?.decision !== 'NOT CONFIRMED') parsedPrimary.set(id, hit);
+      }
       for (const id of [...parsedPrimary.keys()]) if (!first.has(id)) parsedPrimary.delete(id);
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
@@ -9421,7 +9430,7 @@ export function getCloseEnforcerFourLayerAppendix(): string {
       )
     : CLOSE_ENFORCER_FOUR_LAYER_APPENDIX;
   const form = closeEnforcerLinksEnabled() ? `${base}${CLOSE_ENFORCER_LINKS_APPENDIX_ADD}` : base;
-  return `${form.replace(/ \| \[L4\] <inference>/, m => m + enforcerStatementPlace())}${enforcerStatementRule('a CONFIRMED or REVERSED READING', 'a NOT A CONTRADICTION')}`;
+  return `${form.replace(/ \| \[L4\] <inference>/, m => m + enforcerStatementPlace())}${enforcerStatementRule('a CONFIRMED, REVERSED READING or NOT A CONTRADICTION line without it is held and counts nothing')}`;
 }
 
 const DET_CLOSE_REJ_RE = /\((?:ovsGov:|Check [ABC]:|__occ:|BUG-TS9-ECLOSECON-GAP:|already stated in )/i;

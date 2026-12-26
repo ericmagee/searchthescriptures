@@ -116,12 +116,20 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
       const both = await forfeit(F('CONFIRMED', null, 'NOT LAID'), F('CONFIRMED', SAID));
       assert.match(both.page(1), /\[L1\][^\n]*the statement is absent/);
       assert.deepEqual(both.res.forfeit?.offending_sides, [side]);
-      // NOT CONFIRMED is a decision too, and its return never makes a forfeit of it.
-      for (const second of [F('NOT CONFIRMED', SAID), F('CONFIRMED', SAID)]) {
+      // NOT CONFIRMED is a decision too. A return that is not whole never changes it, in either direction.
+      for (const second of [F('NOT CONFIRMED', SAID), F('CONFIRMED', null), F('CONFIRMED', SAID, 'NOT LAID'), F('CONFIRMED', '-')]) {
         const no = await forfeit(F('NOT CONFIRMED', null), second);
         assert.equal(no.asked.length, 2);
         assert.equal(no.res.forfeit, null);
+        assert.match(no.res.logs[0].cure_reason!, /^NOT CONFIRMED by Primary Enforcer/);
       }
+      assert.match((await forfeit(F('CONFIRMED', null), F('NOT CONFIRMED', null))).res.logs[0].cure_reason!, /^FORFEIT HELD .*the statement is absent/);
+      // A whole return may confirm it; the forfeit still needs its second hand (Wall 19817 C 2).
+      const turned = await forfeit(F('NOT CONFIRMED', null), F('CONFIRMED', SAID));
+      assert.deepEqual(turned.stages, ['FORFEIT_CHECK_R2', 'FORFEIT_CHECK_R2_SENDBACK', 'FORFEIT_CHECK_R2_OVERSIGHT']);
+      assert.deepEqual(turned.res.forfeit?.offending_sides, [side]);
+      assert.equal((await forfeit(F('NOT CONFIRMED', null), F('CONFIRMED', SAID), { first: O('VETO', SAID) })).res.forfeit, null);
+      assert.match(both.page(0), /After that, a CONFIRMED line without it is held and enters no forfeit, and a NOT CONFIRMED line without it is recorded as lacking a statement\./);
       assert.match((await forfeit(F('NOT CONFIRMED', null), '')).res.logs[0].cure_reason!, /^NOT CONFIRMED .*its layers are not whole: the statement is absent/);
     }));
 
@@ -132,7 +140,7 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
       assert.equal(whole.res.forfeit, null);
       assert.equal(whole.asked.length, 2);
       assert.equal(whole.page(1).split(' | [STATEMENT] <').length, 3, 'in both forms');
-      assert.match(whole.page(1), /After that, an APPROVE line without it is not entered, and a VETO line without it is recorded as lacking a statement\./);
+      assert.match(whole.page(1), /After that, an APPROVE or a VETO line without it is held and enters no forfeit\./);
       for (const e of EMPTY) {
         const r = await forfeit(yes, '', { first: O('APPROVE', e), second: O('APPROVE', SAID) });
         assert.equal(r.asked.length, 3, String(e));
@@ -140,12 +148,21 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
         assert.deepEqual(r.res.forfeit?.offending_sides, [side], String(e));
       }
       for (const second of [O('APPROVE', null), O('APPROVE', '-'), O('VETO', SAID), '', new Error('down')]) assert.equal((await forfeit(yes, '', { first: O('APPROVE', null), second })).res.forfeit, null);
-      // A VETO without its statement is asked for it, and stays a VETO whatever comes back.
-      for (const second of [O('VETO', SAID), O('APPROVE', SAID), O('VETO', null), '', new Error('down')]) {
+      // Without its statement after the return, either ruling is HELD with the reason, and no forfeit is entered.
+      for (const v of ['APPROVE', 'VETO']) {
+        const held = await forfeit(yes, '', { first: O(v, null), second: O(v, null) });
+        assert.equal(held.res.forfeit, null);
+        const row = held.res.logs.find(l => l.rule === 'E-ERGO-OVERSIGHT' && !/SUMMARY/.test(String(l.item)))!;
+        assert.equal(row.cure_status, 'HELD');
+        assert.match(row.cure_reason!, /the statement is absent/);
+      }
+      // A VETO without its statement is asked for it. Only a whole APPROVE in the return changes it.
+      for (const second of [O('VETO', SAID), O('APPROVE', null), O('VETO', null), '', new Error('down')]) {
         const r = await forfeit(yes, '', { first: O('VETO', null), second });
         assert.equal(r.asked.length, 3);
         assert.equal(r.res.forfeit, null);
       }
+      assert.deepEqual((await forfeit(yes, '', { first: O('VETO', null), second: O('APPROVE', SAID) })).res.forfeit?.offending_sides, [side]);
     }));
 
   test(`P239-5 (${side}): off, the page and the outcome of the forfeit check are as before`, () =>
@@ -216,7 +233,7 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
       assert.equal(turned.confirmed, 0);
       assert.ok(turned.rows.every((x: any) => x.cure_status === 'NOT A CONTRADICTION'), turned.log);
       assert.ok(turned.pages.some((p: string) => p.includes('give the ruling that they do bear out') && !p.includes('ruling unchanged')));
-      assert.ok(turned.pages.every((p: string) => p.includes('After that, a CONFIRMED or REVERSED READING line without it is not entered, and a NOT A CONTRADICTION line without it is recorded as lacking a statement.')));
+      assert.ok(turned.pages.every((p: string) => p.includes('After that, a CONFIRMED, REVERSED READING or NOT A CONTRADICTION line without it is held and counts nothing.')));
     }));
 
   const judges = async (v: string, first: string | null, second: string | null | Error, v2 = v) => {
@@ -250,7 +267,7 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
       assert.equal(whole.returns, 0);
       for (const p of whole.pages) {
         assert.match(p, /\| \[L4\] <inference; L4 field length MAX is 130 char\.> \| \[STATEMENT\] </);
-        assert.match(p, /After that, a CONFIRMED line without it is not entered, and a NOT A CONTRADICTION line without it is recorded as lacking a statement\./);
+        assert.match(p, /After that, a CONFIRMED or a NOT A CONTRADICTION line without it is held and counts nothing\./);
       }
       for (const e of EMPTY) {
         const r = await judges('CONFIRMED', e, SAID);

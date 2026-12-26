@@ -19,9 +19,9 @@ const when = (text: string): string => (enforcerLineStatementsEnabled() ? text :
 
 /** The place in the form of the line, after [L4]. */
 export const enforcerStatementPlace = (): string => when(` | [STATEMENT] <${FIRST}>`);
-/** The rule that stands with the form; `entered` and `recorded` are the rulings of that page (AG, Wall 19809 A 3). */
-export const enforcerStatementRule = (entered: string, recorded: string): string =>
-  when(`\n[STATEMENT], after [L4]: ${WORDS} A line that lacks it is sent back once. After that, ${entered} line without it is not entered, and ${recorded} line without it is recorded as lacking a statement.`);
+/** The rule that stands with the form; `after` names the rulings of that page and what becomes of a line that still lacks it (AG, Walls 19809 A 3, 19816 C 4). */
+export const enforcerStatementRule = (after: string): string =>
+  when(`\n[STATEMENT], after [L4]: ${WORDS} A line that lacks it is sent back once. After that, ${after}.`);
 /** The clause of the return, inside its list of places. */
 export const enforcerStatementRetryClause = (): string => when(` | [STATEMENT] ${FIRST}`);
 
