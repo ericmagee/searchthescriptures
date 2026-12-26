@@ -80,6 +80,10 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const)
           assert.deepEqual([again.action, again.new_grade, again.reason], ['ACCEPT', third, FIRST]);
           const its3 = await ask({ ...rest, new_grade: its }, { new_grade: third });
           assert.deepEqual([its3.action, its3.new_grade, its3.reason], ['ACCEPT', its, undefined]);
+          // A new third grade without an action is an ACCEPT of it (Wall 19437 C); a word that is no grade is a HOLD.
+          const own3 = await ask({ new_grade: third, shown: LOWER, layers: LAYERS });
+          assert.deepEqual([own3.action, own3.new_grade, own3.reason], ['ACCEPT', third, undefined]);
+          assert.equal((await ask({ new_grade: 'MAYBE', shown: LOWER, layers: LAYERS })).action, 'HOLD');
           const said = await ask({ new_grade: own, shown: LOWER, layers: LAYERS, reason: 'It stands on the row.' });
           assert.equal(said.reason, 'It stands on the row.');
         });
