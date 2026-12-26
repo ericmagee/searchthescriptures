@@ -62,7 +62,7 @@
 ```ts
   if (dualAlarm && diffs.length === 0) {
     const alarmResultRule = decisionStatementsEnabled()
-      ? [`Include \`result_statement\` whether you change any grade or return \`"replies":[]\`. ${RESULT_STATEMENT_RULE}`]
+      ? [`Include \`result_statement\` whether or not you change any grade. ${RESULT_STATEMENT_RULE}`]
       : [];
     return [
       ...(phase2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(useN5), ''] : []),
@@ -72,7 +72,9 @@
       '',
       COMPREHENSION_LINE,
       'BOUNDED RECONSIDERATION (`E-RECON`, 0 vs 0 Alarm review): Both chains currently stand at 0 failed links while the Central Enforcer had no differing items. You keep the decision on every link, answer check, and collision.',
-      `- If you keep all of your prior grades unchanged, return \`{"replies":[]${resultStatementTail()}}\`.`,
+      withdrawn.length > 0
+        ? '- Give one entry in `replies` for each item asked under the withdrawn answer below. If you keep all of your other prior grades unchanged, return no other entry.'
+        : `- If you keep all of your prior grades unchanged, return \`{"replies":[]${resultStatementTail()}}\`.`,
       `- If on re-reading the record you change any link, answer check, or collision grade, emit one entry in \`replies\` with \`"action":"ACCEPT"\`, \`"item_id"\`, your \`"new_grade"\`, full 4-layer grounding (\`layers.l1\`..\`layers.l4\` and \`links\`), and every required field for that grade, whichever way the grade changes and on whichever side (for a break: exact 1611 KJV \`pressed_verse\`, verbatim \`quoted_answer\`, \`why_not_fit\`, and any matching \`answer_check\` updated to \`MISSES\`).`,
       wfOn
         ? '  * On `ACCEPT -> DEFENDER_LINK_BROKEN` or `CHALLENGER_LINK_BROKEN`, you MUST include exact 1611 KJV `pressed_verse`, verbatim `quoted_answer` copied from that side\'s laid answer block at that verse, `why_not_fit`, `meanings`, and `rows_answered` answering every printed row of that side (never copy `layers.l4` into `quoted_answer`). On any collision ACCEPT, include `meanings` (and `both_agree` when both rulings are AGREES).'
@@ -165,9 +167,9 @@
   ...
   - Any layerless, malformed, or contradictory reply is sent back once and, if still uncured, refused so your prior grade stands unchanged.
   ...
-  Include `result_statement` whether you change any grade or return `"replies":[]`. `result_statement`: for each side, by the grades you gave: which of its links stand and which do not, its keystone first, and the rows and words, from the layers you gave, that decided it. It changes no grade.
+  Include `result_statement` whether or not you change any grade. `result_statement`: for each side, by the grades you gave: which of its links stand and which do not, its keystone first, and the rows and words, from the layers you gave, that decided it. It changes no grade.
   ```
-  *(Note: when `DECISION_STATEMENTS_ENABLED` is OFF, `resultStatementTail()` is empty so bullet 1 renders `{"replies":[]}` and the `result_statement` line is omitted.)*
+  *(Note: when a withdrawn answer is on the page (`withdrawn.length > 0`), bullet 1 renders instead: ``- Give one entry in `replies` for each item asked under the withdrawn answer below. If you keep all of your other prior grades unchanged, return no other entry.``; when `DECISION_STATEMENTS_ENABLED` is OFF, `resultStatementTail()` is empty so bullet 1 without a withdrawn answer renders `{"replies":[]}` and the `result_statement` line is omitted.)*
 
 ### Case 2: `dualAlarm === true && diffs.length > 0` (Disagreeing items plus 0 vs 0 Alarm)
 
