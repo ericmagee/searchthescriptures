@@ -212,7 +212,7 @@ for (const [side, id, p, d] of [['DEFENDER', 'P1', 'V1', 'D2'], ['CHALLENGER', '
     assert.ok(page.includes(`COLLISION ${id}: you left it UNDERDETERMINED. Rule first which shown meaning the verse's own layers support: its words, the lexicon line quoted whole, its cross-references. If they support one, grade the link by that meaning. If they support both alike, quote the words of the pressed verse that support each and name the missing layer. The same words may stand for both meanings. Write the quotes and the missing layer in \`reason\`. The quotes stand whole; the rest of \`reason\` has its 160 characters.`));
     assert.ok(page.includes(`${leftOpen}\n1. COLLISION`) && !/MECHANICAL|Fix ONLY|Do not repeat them/.test(page), 'its own opening, and no fault of form');
     const kinds = 'Where there is no item of a kind, that array is empty.';
-    assert.ok(page.includes('holds only these items, and each link whose grade your ruling changes, each in the form required before') && page.includes(kinds), 'the close of the page leaves room for the changed link');
+    assert.ok(page.includes('holds only these items, and each link and answer check whose grade your ruling changes, each in the form required before') && page.includes(kinds), 'the close of the page leaves room for the changed link and the judge\'s own mark at the verse');
     const formOnly = on(() => buildVerdictLedgerRetryUserPrompt([{ item_id: 'D1', code: 'MISSING_FOUR_PARTS', reason: 'no layers' }], true, { onlyItemsAtFault: true }));
     assert.ok(formOnly.includes('holds only these items, each in the form required before') && formOnly.includes('Where the list has no item of a kind') && !formOnly.includes('your ruling changes'));
     const both = on(() => buildVerdictLedgerRetryUserPrompt([{ item_id: 'D1', code: 'MISSING_FOUR_PARTS', reason: 'no layers' }, defect], true, { onlyItemsAtFault: true }));
@@ -226,7 +226,7 @@ for (const [side, id, p, d] of [['DEFENDER', 'P1', 'V1', 'D2'], ['CHALLENGER', '
     assert.ok(page.includes(CHECKLIST.pressed_verses.find((v: any) => v.id === p).means), 'the meaning of the pressing side is printed');
     assert.ok(page.includes(side === 'DEFENDER' ? 'The espousal stood.' : 'The oath is of the throne.'), 'the pressed link is printed');
     assert.ok(!/exclude/i.test(defect.send_line!));
-    assert.match(defect.reason, new RegExp(`\\(LINK ${d}\\)$`));
+    assert.match(defect.reason, new RegExp(`\\(LINK ${d}, ${p}\\)$`));
   });
 
 for (const [side, id, link, other] of [['DEFENDER', 'P1', 'D2', 'D1'], ['CHALLENGER', 'P2', 'C2', 'C1']] as const)
@@ -258,7 +258,7 @@ for (const [side, id, link, other] of [['DEFENDER', 'P1', 'D2', 'D1'], ['CHALLEN
         assert.equal(now.links.length, all.links.length);
         assert.ok(/holds only these items/.test(asked) && !/complete strict JSON object/.test(asked));
         const said = `The words "one" and "two"; the [L3] is missing. ${'x'.repeat(300)}`;
-        const kept = await run({ links: [], answer_checks: [], collisions: [{ ...named, grade: 'UNDERDETERMINED', reason: said, layers: LAYERS }] }, parts);
+        const kept = await run({ links: [], answer_checks: [], collisions: [{ ...named, grade: 'UNDERDETERMINED', reason: said, kept_open_because: 'The answer meets one meaning only.', layers: LAYERS }] }, parts);
         assert.equal(kept.collisions.find(c => c.id === id)!.reason, said, 'the reason is kept whole');
       }
     } finally {
@@ -319,15 +319,15 @@ const partPages = (first: boolean): string[] => {
 };
 const COME_FIRST = 'The links come first in this sheet: change the link in `changed` at the part of the collisions.';
 
-test('NS-14: the rule on a verse taken away fits every page: no array is named, and a sheet asked with its links first says where the link is changed', () => {
+test('NS-14: the rule on a verse taken away fits every page: no array is named, and the collisions are asked first', () => {
   for (const [name, page] of Object.entries(pages)) assert.equal(count(on(page), 'before you write `links[]`'), 0, name);
   for (const page of [pages.judge, pages.enforcer, pages.oversight]) assert.ok(count(on(page), "rule the collisions before you grade the links, so that the link's grade there carries it.") >= 1);
-  const kinds = startSheetParts(FEW, false)!.parts.map(p => p.kind);
-  assert.deepEqual([...new Set(kinds)], ['links', 'collisions']);
-  on(() => partPages(false)).forEach((p, i) => assert.deepEqual(
-    [count(p, COME_FIRST), count(p, 'A link that loses a verse under (a) by a ruling of this part is changed here.')], kinds[i] === 'links' ? [1, 0] : [0, 1], `part ${i + 1}`));
-  assert.ok(on(() => partPages(true)).every(p => !p.includes(COME_FIRST)), 'collisions first: nothing to say');
-  assert.ok(off(() => partPages(false)).every(p => !p.includes(COME_FIRST)));
+  // The collisions are asked first (Wall 19817 B), so no page says that the links come first, and each later part offers a change of a collision.
+  assert.ok(!on(() => [...partPages(false), ...partPages(true)]).some(p => p.includes(COME_FIRST)));
+  const kinds = startSheetParts(FEW, true)!.parts.map(p => p.kind);
+  assert.equal(kinds[0], 'collisions');
+  assert.deepEqual(on(() => partPages(true)).map(p => count(p, '"changed":{')), kinds.map(k => (k === 'links' ? 1 : 0)));
+  assert.deepEqual(off(() => partPages(true)).map(p => count(p, '"changed":{')), kinds.map(() => 0));
 });
 
 test('NS-15: the returns name the statement beside the layers, and an unfinished sheet asks for the words of the link', () => {

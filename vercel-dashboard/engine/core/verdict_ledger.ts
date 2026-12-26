@@ -10,9 +10,10 @@
 import type { ReconShown } from './recon_shown.ts';
 import { keystoneStatementEnabled, parseKeystoneEntries, type KeystoneEntry } from './keystone_statement.ts';
 import { collisionName, collisionsWithoutLinkWords, linkWordsOf, setLinkWords, wordsBesideGrade } from './link_words.ts';
+import { answersBesideGrade, collisionsWithoutTwoQuestions, formatStillRestsOn, formatTwoQuestions, keptOpenOf, linksWithoutTheirFooting, meetsBesideOpen, setStillRestsOn, setTwoQuestions, stampTwoQuestions, stillRestsOnOf, twoQuestionsOf, type StillRestsOn, type TwoQuestionsEntry } from './two_questions.ts';
 import { openGradesWithoutTheirParts } from './open_grade_parts.ts';
 import { judgesNewSignedWordsEnabled, unprovenCannotWin } from './signed_words.ts';
-import { breakRuleSignedWordsEnabled, NO_OTHER_LINK_NAMED, openCollisionsWithoutOtherLink } from './break_rule.ts';
+import { NO_OTHER_LINK_NAMED, openCollisionsWithoutOtherLink, pressWeighedAlone } from './break_rule.ts';
 import { decisionsGroundedOnSilence, silenceNotAGroundEnabled } from './silence_ground.ts';
 import { linkIdNow } from './concede_repairs.ts';
 import { circularGroundQuoted, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from './circular_ground.ts';
@@ -135,6 +136,9 @@ export interface LedgerLinkEntry {
   not_entered_reason?: string;
   /** The keystone statement (`KEYSTONE_STATEMENT_ENABLED`): this side's words beside each printed line, given before the grade. */
   keystone_lines?: KeystoneEntry[];
+  /** What a kept link that was pressed still rests on, and the mark where it is not shown after the one return (`two_questions.ts`). */
+  still_rests_on?: StillRestsOn;
+  still_rests_on_missing?: string;
 }
 
 export interface LedgerAnswerCheck {
@@ -170,6 +174,11 @@ export interface LedgerCollisionEntry {
   /** The words of the pressed link on which the collision is ruled, and what they still lack after the one return (`link_words.ts`). */
   link_words?: string;
   link_words_missing?: string;
+  /** The two questions of Commitment 7, answered before the grade, and what they still lack after the one return (`two_questions.ts`). */
+  two_questions?: TwoQuestionsEntry[];
+  two_questions_missing?: string;
+  /** Why the press stays open beside an answer graded MEETS. */
+  kept_open_because?: string;
   /** What an open grade still lacks after its one return (`open_grade_parts.ts`). */
   parts_missing?: string;
   reason?: string;
@@ -542,7 +551,8 @@ export interface VerdictLedger {
 }
 
 export interface SheetPartChange {
-  kind: 'link' | 'answer_check';
+  /** A collision only under the judges' new signed words, where the collisions are asked first. */
+  kind: 'link' | 'answer_check' | 'collision';
   id: string;
   from: string;
   to: string;
@@ -634,6 +644,9 @@ export interface LedgerDefect {
     | 'SILENCE_IS_THE_ONLY_GROUND'
     | 'OPEN_WITHOUT_ITS_PARTS'
     | 'LINK_WORDS_MISSING'
+    | 'TWO_QUESTIONS_NOT_SHOWN'
+    | 'STILL_RESTS_ON_NOT_SHOWN'
+    | 'MEETS_BESIDE_OPEN'
     | 'INTERNAL_CONTRADICTION'
     | 'NARROWED_BROKEN_CONTRADICTION'
     | 'UNREPORTED_NARROWING'
@@ -666,6 +679,9 @@ export interface EnforcerReferenceItem {
   layers: FourLayers;
   reason: string;
   link_words?: string;
+  two_questions?: TwoQuestionsEntry[];
+  kept_open_because?: string;
+  still_rests_on?: StillRestsOn;
 }
 
 export interface EnforcerReferenceTable {
@@ -688,6 +704,8 @@ export interface ReconsiderationReply {
   layers?: FourLayers;
   reason?: string;
   link_words?: string;
+  two_questions?: TwoQuestionsEntry[];
+  still_rests_on?: StillRestsOn;
   /** The withdrawn answer at the collision: the judge gives its own grade, the same or another, never the Enforcer's. */
   own_grade?: 'collision' | 'answer_check';
   /** The quotes for the grade (`RECON_ANSWERS_SHOWN_ENABLED`). */
@@ -1439,6 +1457,7 @@ export function parseJudgeLedgerJson(
           : {}),
         ...(typeof it.reason === 'string' ? { reason: it.reason.trim() } : {}),
         ...layersField(it, normLayers(it.layers, it.links)),
+        ...stillRestsOnOf(it.still_rests_on),
       };
     });
 
@@ -1490,6 +1509,8 @@ export function parseJudgeLedgerJson(
         ...(typeof it.quoted_answer === 'string' ? { quoted_answer: it.quoted_answer.trim() } : {}),
         ...(typeof it.why_not_fit === 'string' ? { why_not_fit: it.why_not_fit.trim() } : {}),
         ...linkWordsOf(it.link_words),
+        ...twoQuestionsOf(it.two_questions),
+        ...keptOpenOf(it.kept_open_because),
         ...(meanings ? { meanings } : {}),
         ...(bothAgree ? { both_agree: bothAgree } : {}),
         ...(rowsAnswered ? { rows_answered: rowsAnswered } : {}),
@@ -2998,7 +3019,10 @@ export function isWeighFirstFormDefect(d: { code?: string } | null | undefined):
     c === 'OTHER_LINK_NOT_NAMED' ||
     c === 'SILENCE_IS_THE_ONLY_GROUND' ||
     c === 'OPEN_WITHOUT_ITS_PARTS' ||
-    c === 'LINK_WORDS_MISSING'
+    c === 'LINK_WORDS_MISSING' ||
+    c === 'TWO_QUESTIONS_NOT_SHOWN' ||
+    c === 'STILL_RESTS_ON_NOT_SHOWN' ||
+    c === 'MEETS_BESIDE_OPEN'
   );
 }
 
@@ -3545,6 +3569,7 @@ export function stampUnresolvedWeighFirstLacks(
     if (noWords) c.link_words_missing = noWords;
     else delete c.link_words_missing;
   }
+  stampTwoQuestions(ledger, defects);
   for (const l of ledger.links || []) {
     const id = String(l.id || '').trim().toUpperCase();
     if ((defects || []).some(d => d.code === 'CIRCULAR_GROUND_NOT_QUOTED' && String(d.item_id || '').trim().toUpperCase() === id)) {
@@ -3679,6 +3704,13 @@ export function mergeLedgerPreservingEarlierValidGrades(
     // The keystone statement is kept when only the grade comes back, and the grade when only the statement does.
     const lines = [...(incoming.links || []), ...(prior.links || [])].find(x => x.id === l.id && x.keystone_lines?.length)?.keystone_lines;
     return lines && l.keystone_lines !== lines ? { ...l, keystone_lines: lines } : l;
+  }).map(l => {
+    // As with the words of a link at a collision: what it rests on is kept when only the grade comes back, and the other way about.
+    const was = before(prior.links, l);
+    const said = answersBesideGrade(was && { grade: was.status, answers: was.still_rests_on }, l.status, before(incoming.links, l)?.still_rests_on);
+    if (said === l.still_rests_on) return l;
+    const { still_rests_on: _other, ...rest } = l;
+    return said ? { ...rest, still_rests_on: said } : rest;
   });
   const answer_checks = mergeByKey(
     prior.answer_checks,
@@ -3713,6 +3745,18 @@ export function mergeLedgerPreservingEarlierValidGrades(
     if (said === c.link_words) return c;
     const { link_words: _other, ...rest } = c;
     return said ? { ...rest, link_words: said } : rest;
+  }).map(c => {
+    const was = before(prior.collisions, c);
+    const said = answersBesideGrade(was && { grade: was.grade, answers: was.two_questions }, c.grade, before(incoming.collisions, c)?.two_questions);
+    if (said === c.two_questions) return c;
+    const { two_questions: _other, ...rest } = c;
+    return said ? { ...rest, two_questions: said } : rest;
+  }).map(c => {
+    // Why a press stays open beside an answer that meets it is kept while the press stays open.
+    const why = c.grade === 'UNDERDETERMINED' ? before(incoming.collisions, c)?.kept_open_because ?? before(prior.collisions, c)?.kept_open_because : undefined;
+    if (why === c.kept_open_because) return c;
+    const { kept_open_because: _other, ...rest } = c;
+    return why ? { ...rest, kept_open_because: why } : rest;
   });
   const concede_answers = mergeByKey(
     prior.concede_answers,
@@ -3846,6 +3890,7 @@ export function validateJudgeLedger(
   if (silenceNotAGroundEnabled()) defects.push(...decisionsGroundedOnSilence(ledger));
   defects.push(...openGradesWithoutTheirParts(ledger.collisions || [], checklist, rounds, ref => findVerseTextForRef(ref, rounds, opts?.kjvTextByRef)));
   defects.push(...collisionsWithoutLinkWords(ledger.collisions || [], checklist, rounds));
+  defects.push(...collisionsWithoutTwoQuestions(ledger.collisions || [], checklist, rounds, opts?.kjvTextByRef), ...meetsBesideOpen(ledger.collisions || [], ledger.answer_checks || [], checklist), ...linksWithoutTheirFooting(ledger.links || [], checklist));
   if (circularGroundQuoted()) defects.push(...validateCircularGrounds(ledger.links || [], rounds, checklist, kjvCheckFn));
 
   const ansBySideVerse = new Map<string, AnswerGrade>();
@@ -4060,13 +4105,13 @@ export function validateJudgeLedger(
       const contradicted = decidingRefs.find(
         r =>
           ansBySideVerse.get(`${brokenSide}|${r}`) === 'MEETS' ||
-          (!breakRuleSignedWordsEnabled() && undBySideVerse.has(`${brokenSide}|${r}`)),
+          (!pressWeighedAlone() && undBySideVerse.has(`${brokenSide}|${r}`)),
       );
       if (contradicted) {
         defects.push({
           item_id: c.id,
           code: 'INTERNAL_CONTRADICTION',
-          reason: `${c.id} breaks ${brokenSide} on deciding verse ${contradicted}, which the same judge graded MEETS${breakRuleSignedWordsEnabled() ? '' : ' or UNDERDETERMINED'} for ${brokenSide}`,
+          reason: `${c.id} breaks ${brokenSide} on deciding verse ${contradicted}, which the same judge graded MEETS${pressWeighedAlone() ? '' : ' or UNDERDETERMINED'} for ${brokenSide}`,
         });
       }
     }
@@ -4743,7 +4788,7 @@ export function renderLedgerMarkdown(
       l.status !== 'CONCEDED' && derived.entered_concedes_standing?.includes(l.id.trim().toUpperCase())
         ? ' [ENTERED CONCEDED: IT COUNTS AS CONCEDED]'
         : '';
-    return `- ${l.side} ${l.id}${ks}: ${l.status}${ne}${counts}${l.ground_check ? ` -- ${l.ground_check}` : ''}${tail ? ` -- ${tail}` : ''}${fmtPartChange('link', l.id)}${verseTakenAway(l)}`;
+    return `- ${l.side} ${l.id}${ks}: ${l.status}${ne}${counts}${l.ground_check ? ` -- ${l.ground_check}` : ''}${tail ? ` -- ${tail}` : ''}${l.still_rests_on ? ` -- STILL RESTS ON: ${formatStillRestsOn(l.still_rests_on)}` : ''}${fmtPartChange('link', l.id)}${verseTakenAway(l)}`;
   });
 
   const fmtRowsAnswered = (entries?: LedgerRowAnsweredEntry[]): string => {
@@ -4792,6 +4837,8 @@ export function renderLedgerMarkdown(
           : `${c.chal_link || '?'} (CHALLENGER)`;
     const ne = c.not_entered_no_layers ? ` [${c.not_entered_reason || 'NOT ENTERED: NO LAYERS'}]` : '';
     const lw = c.link_words && !c.link_words_missing ? ` -- LINK WORDS: ${c.link_words}` : '';
+    const tq = c.two_questions ? ` -- THE TWO QUESTIONS: ${formatTwoQuestions(c.two_questions)}` : '';
+    const ko = c.kept_open_because ? ` -- KEPT OPEN BECAUSE: ${c.kept_open_because}` : '';
     const q = c.quoted_answer ? ` -- ANSWER: "${c.quoted_answer}"` : '';
     const why = c.why_not_fit ? ` -- WHY: ${c.why_not_fit}` : '';
     const mText = fmtMeanings(c.meanings);
@@ -4805,7 +4852,7 @@ export function renderLedgerMarkdown(
         : '';
     const rsn = c.reason ? ` -- REASON: ${c.reason}` : '';
     const lay = fmtLayers(c.layers);
-    return `- ${c.id}: ${pairLabel} (${c.pressed_verse || c.verse}): ${c.grade}${ne}${lw}${q}${why}${mSeg}${baSeg}${raSeg}${wfLacks}${rsn}${lay ? ` -- ${lay}` : ''}`;
+    return `- ${c.id}: ${pairLabel} (${c.pressed_verse || c.verse}): ${c.grade}${ne}${lw}${tq}${ko}${q}${why}${mSeg}${baSeg}${raSeg}${wfLacks}${rsn}${lay ? ` -- ${lay}` : ''}${fmtPartChange('collision', c.id)}`;
   });
 
   const d = derived.def_breakdown;
@@ -5274,6 +5321,7 @@ export function extractWholeLedgerReconFallback(
           action: 'ACCEPT',
           new_grade: l.status,
           layers: l.layers,
+          ...stillRestsOnOf(l.still_rests_on),
           reason: l.reason,
         });
       }
@@ -5302,6 +5350,7 @@ export function extractWholeLedgerReconFallback(
           quoted_answer: c.quoted_answer,
           why_not_fit: c.why_not_fit,
           ...linkWordsOf(c.link_words),
+          ...twoQuestionsOf(c.two_questions),
           ...(c.meanings ? { meanings: c.meanings } : {}),
           ...(c.both_agree ? { both_agree: c.both_agree } : {}),
           ...(c.rows_answered ? { rows_answered: c.rows_answered } : {}),
@@ -5522,6 +5571,7 @@ export function applyReconsiderationAndOversight(
     if (refItem.kind === 'link') {
       const l = candidate.links.find(x => x.id.toUpperCase() === idKey);
       if (l && targetGrade !== l.status) {
+        setStillRestsOn(l, targetGrade, r.still_rests_on);
         l.status = targetGrade as LinkStatus;
         l.layers = r.layers;
         if (r.reason) l.reason = r.reason;
@@ -5560,6 +5610,7 @@ export function applyReconsiderationAndOversight(
     const c = candidate.collisions.find(x => x.id.toUpperCase() === idKey);
     if (c && (targetGrade !== c.grade || r.own_grade)) {
       setLinkWords(c, wordsBesideGrade(c, targetGrade, r.link_words));
+      setTwoQuestions(c, targetGrade, r.two_questions);
       c.grade = targetGrade as CollisionGrade;
       c.layers = r.layers;
       if (r.meanings && r.meanings.length > 0) {
@@ -5827,6 +5878,7 @@ export function applyReconsiderationAndOversight(
           layers: ov.layers,
         });
       } else {
+        setTwoQuestions(col, 'UNDERDETERMINED', undefined);
         col.grade = 'UNDERDETERMINED';
         col.layers = ov.layers;
         delete col.pressed_verse;
@@ -6082,6 +6134,7 @@ export function applyJudgeOversightAnswers(
       if (item.finding.kind === 'link') {
         const l = cand.links.find(x => x.id.toUpperCase() === item.idKey);
         if (l) {
+          setStillRestsOn(l, item.normGrade, undefined);
           l.status = item.normGrade as LinkStatus;
           if (item.ans.layers) l.layers = item.ans.layers;
           if (item.ans.words) l.reason = item.ans.words;
@@ -6113,6 +6166,7 @@ export function applyJudgeOversightAnswers(
         const c = cand.collisions.find(x => x.id.toUpperCase() === item.idKey);
         if (c) {
           setLinkWords(c, wordsBesideGrade(c, item.normGrade, item.ans.link_words));
+          setTwoQuestions(c, item.normGrade, undefined);
           c.grade = item.normGrade as CollisionGrade;
           if (item.ans.layers) c.layers = item.ans.layers;
           if (item.ans.meanings && item.ans.meanings.length > 0) {
@@ -7108,6 +7162,7 @@ export function applyTempLayerStatementReply(params: {
         const trial = cloneLedger(workingLedger);
         const col = trial.collisions.find(c => c.id.trim().toUpperCase() === t.id.trim().toUpperCase());
         if (col) {
+          setTwoQuestions(col, normProposed, undefined);
           col.grade = normProposed;
           if (item.meanings && item.meanings.length > 0) {
             col.meanings = item.meanings.map(m => ({ ...m, ...(m.laid ? { laid: [...m.laid] } : {}) }));
@@ -7269,6 +7324,7 @@ export function applyTempLayerStatementReply(params: {
     const baseKeys = new Set(baseVal.defects.map(d => `${d.item_id.toUpperCase()}|${d.code}`));
     const trial = cloneLedger(workingLedger);
     const targetCol = trial.collisions.find(c => c.id.trim().toUpperCase() === idUp)!;
+    setTwoQuestions(targetCol, normGrade, undefined);
     targetCol.grade = normGrade;
     if (cc.meanings && cc.meanings.length > 0) {
       targetCol.meanings = cc.meanings.map(m => ({ ...m, ...(m.laid ? { laid: [...m.laid] } : {}) }));

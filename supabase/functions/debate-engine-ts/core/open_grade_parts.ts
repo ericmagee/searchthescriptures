@@ -6,6 +6,7 @@
 import { answerBlocks, formatReconPrints, linkBlocks, type ReconPrint } from './recon_shown.ts';
 import { linkWordsMissingLines } from './link_words.ts';
 import { judgesNewSignedWordsEnabled } from './signed_words.ts';
+import { checksAt } from './two_questions.ts';
 import type { CanonicalChecklist, DerivedSeatOutcome, LedgerCollisionEntry, LedgerDefect, LedgerSide, VerdictLedger } from './verdict_ledger.ts';
 
 const id = (x: unknown): string => String(x ?? '').trim().toUpperCase();
@@ -75,8 +76,8 @@ export function openGradesWithoutTheirParts(
     return {
       item_id: c.id,
       code: 'OPEN_WITHOUT_ITS_PARTS' as const,
-      // The link is named here so that a sheet given in parts takes its grade too, where the ruling changes it.
-      reason: `${line} (LINK ${link})`,
+      // The link and the answer checks are named here so that their grades are taken too, where the ruling changes them.
+      reason: `${line} (LINK ${[link, ...checksAt(c, checklist)].join(', ')})`,
       send_line: line,
       parts_missing: lacks.join('; '),
       send_print: [printed.get(`${id(c.id)} LINK`), printed.get(`${id(c.id)} ANSWER`)].filter(Boolean).join('\n'),

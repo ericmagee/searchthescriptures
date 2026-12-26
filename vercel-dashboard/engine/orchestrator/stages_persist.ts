@@ -8,6 +8,7 @@ import {
   type StudentBadTestimonyReportPayload,
 } from '../core/bad_testimony_dashboard.ts';
 import { judgesNewSignedWordsEnabled, noFailedLink } from '../core/signed_words.ts';
+import { twoQuestionsMissingLines } from '../core/two_questions.ts';
 import { openLinkCauseLines, partsMissingLines } from '../core/open_grade_parts.ts';
 import { krulText, unwrapJudgeTextForDisplay } from '../core/cure.ts';
 export { unwrapJudgeTextForDisplay };
@@ -940,7 +941,7 @@ export function formatDebateMarkdown(
         ? '### FIRST JUDGING SHEET, NOT COUNTED\n\n' +
           noMarkers(unwrapJudgeTextForDisplay(j.first_judging_sheet))
         : '';
-    const partsMissing = [...openLinkCauseLines(j.verdict_ledger, j.derived_outcome), ...partsMissingLines(j.verdict_ledger?.collisions)];
+    const partsMissing = [...openLinkCauseLines(j.verdict_ledger, j.derived_outcome), ...partsMissingLines(j.verdict_ledger?.collisions), ...twoQuestionsMissingLines(j.verdict_ledger)];
     return (
       cleaned +
       (partsMissing.length ? '\n\n' + partsMissing.join('\n') : '') +

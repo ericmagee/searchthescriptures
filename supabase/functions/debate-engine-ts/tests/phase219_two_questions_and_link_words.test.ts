@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { LINK_WORDS_RULE, linkWordsFault, linkWordsOf, soundLinkWords } from '../core/link_words.ts';
+import { TWO_QUESTIONS_FORM } from '../core/two_questions.ts';
 import { partsMissingLines } from '../core/open_grade_parts.ts';
 import { COMMITMENT_13, TWO_QUESTIONS } from '../core/signed_words.ts';
 import { applyReconsiderationAndOversight, deriveSeatOutcome, renderLedgerMarkdown, stampUnresolvedWeighFirstLacks, validateJudgeLedger } from '../core/verdict_ledger.ts';
@@ -56,6 +57,10 @@ const ROWS = [
 ];
 const GRADES = ['STANDS', 'DEFENDER_LINK_BROKEN', 'CHALLENGER_LINK_BROKEN', 'UNDERDETERMINED'] as const;
 const ABSENT: unknown[] = [undefined, null, '', '   ', 'null', '"null"', 'none', 'None.', 'n/a', 'N/A', 'undefined', '-', '--', '\u2013', '\u2014', '...'];
+/** Answers under the two questions that go with a grade (phase242 holds their own cases). */
+const CAN = { meaning: 'The row tells the birth.', speaks_of_it: 'NO', added: 'NOT ASKED', rests_on: 'NOT ASKED', both_true: 'NOT ASKED' };
+const CANNOT = { meaning: 'The row tells the birth.', speaks_of_it: 'YES', added: 'a later time', rests_on: 'NOT CARRIED', both_true: 'NO' };
+const answers = (grade: string) => ({ two_questions: grade === 'STANDS' ? [CAN] : grade === 'UNDERDETERMINED' ? [CAN, CANNOT] : [CANNOT] });
 const SIDES = [['DEFENDER', 'P1', 'D2', 'begat the child within the espousal', 'by the oath and not by the flesh'], ['CHALLENGER', 'P2', 'C2', 'by the oath and not by the flesh', 'begat the child within the espousal']] as const;
 
 test('LW-1: the text of Commitment 7 is the one that was agreed, letter for letter, and stands after the sentence on the cut lexicon line', async () => {
@@ -92,7 +97,7 @@ test('LW-3: with it on, each form that shows a collision holds the field once, a
   const warnings: string[] = [];
   const enforcer = await on(() => text(buildCentralEnforcerMessages(ROUNDS, CHECKLIST, undefined, undefined, warnings)));
   assert.deepEqual(warnings.filter(w => /ANCHOR MISSING/.test(w)), []);
-  assert.ok(enforcer.includes('"kind":"collision","link_words":"...","layers":{"l1"'), 'the layers rule stands in the form');
+  assert.ok(enforcer.includes(`"kind":"collision","link_words":"...",${TWO_QUESTIONS_FORM},"layers":{"l1"`), 'the layers rule stands in the form');
   assert.ok(/`why_not_fit`, `link_words`, and the answering/.test(await on(PAGES.oversight)));
   assert.ok(/link_words/.test(await on(PAGES.retry)));
   const others = await on(() => buildReconsiderationUserPrompt([diff('link', 'D2')], true));
@@ -243,7 +248,7 @@ for (const [side, id, pressed, good, wrong] of SIDES) {
       const x: any = (after.central_enforcer_ref?.items || [])[0];
       return { asked, x: x && [x.grade, x.link_words], note: after.enforcer_log.map(l => l.cure_reason || '').join(' ') };
     };
-    const item = (over: object) => ({ id, kind: 'collision', side, verse, grade: 'STANDS', layers: LAYERS, reason: SAID, ...over });
+    const item = (over: object) => ({ id, kind: 'collision', side, verse, grade: 'STANDS', layers: LAYERS, reason: SAID, ...answers((over as any).grade || 'STANDS'), ...over });
     await on(async () => {
       let r = await run(item({ link_words: good }), {});
       assert.deepEqual([r.asked.length, r.x], [0, ['STANDS', good]]);
@@ -293,7 +298,7 @@ for (const [side, id, pressed, good, wrong] of SIDES) {
       const res: any = await runWaveBjReconPhaseForOutcomes(cp, [me], { llm } as any, Date.now() + 600_000);
       return { sent, reply: res.repliesBySeat.sol[0], after: applyReconsiderationAndOversight(me.verdict_ledger, 'sol', cp.central_enforcer_ref, res.repliesBySeat.sol, [], undefined, { rounds: ROUNDS, checklist: CHECKLIST, kjvCheckFn: () => true } as any).ledger.collisions.find((x: any) => x.id === id)! };
     };
-    const accept = { action: 'ACCEPT', new_grade: 'UNDERDETERMINED' };
+    const accept = { action: 'ACCEPT', new_grade: 'UNDERDETERMINED', ...answers('UNDERDETERMINED') };
     const other = side === 'DEFENDER' ? 'The espousal stood' : 'The oath is of the throne';
     await on(async () => {
       let r = await run({ ...accept, link_words: other }, {});

@@ -22,7 +22,7 @@ export const withLinkWordsInForms = (form: string): string =>
 export const linkWordsField = (owed: string): string => (judgesNewSignedWordsEnabled() ? `"link_words":"words copied from the pressed link (required on ${owed})",` : '');
 export const withLinkWordsRule = (line: string): string =>
   judgesNewSignedWordsEnabled()
-    ? `${line.replace('(emit only ID/link/verse/status or grade)', '(emit only ID/link/verse/status or grade, and `link_words` on a collision)')} ${LINK_WORDS_RULE}`
+    ? `${line.replace('(emit only ID/link/verse/status or grade)', '(emit only ID/link/verse/status or grade, `link_words` and `two_questions` on a collision, and `still_rests_on` on a kept link that has a collision)')} ${LINK_WORDS_RULE}`
     : line;
 /** Final Oversight reads the field with the others of a break. */
 export const readsLinkWords = (line: string): string => (judgesNewSignedWordsEnabled() ? line.replace('`why_not_fit`, and the answering', '`why_not_fit`, `link_words`, and the answering') : line);

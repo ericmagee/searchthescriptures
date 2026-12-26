@@ -7,6 +7,7 @@ import { normalizeForVerbatimMatch } from './factual_appeal.ts';
 import { needsNoLayers } from './answer_check_condition.ts';
 import { statementText } from './decision_statements.ts';
 import { layersLeftBlank } from './readers_layers_rule.ts';
+import { judgesNewSignedWordsEnabled } from './signed_words.ts';
 import {
   countSubstantiveLowerLayers,
   isSubstantiveLayerValue,
@@ -153,6 +154,10 @@ export function startSheetParts(
   };
 }
 
+/** With the collisions first under the judges' new signed words, every later part offers `changed` for what was graded before it. */
+export const changedInThisPart = (state: SheetPartsState): boolean =>
+  judgesNewSignedWordsEnabled() && state.collisions_first && state.parts[state.index].kind === 'links' && state.parts.slice(0, state.index).some(p => p.kind === 'collisions');
+
 export const ungradedOfPart = (state: SheetPartsState): UnfinishedSheetItem[] =>
   state.parts[state.index].items.filter(i => !state.entries[i.id]);
 
@@ -180,10 +185,11 @@ function takeChanges(
   const notes = [...state.notes];
   const record = normalizeForVerbatimMatch(Object.values(rounds || {}).join('\n')).toLowerCase();
   const items = new Map(state.parts.flatMap(p => p.items).map(i => [`${i.kind}|${i.id}`, i]));
-  if (Array.isArray(changed.collisions) && changed.collisions.length > 0) {
+  const collisionsToo = changedInThisPart(state);
+  if (!collisionsToo && Array.isArray(changed.collisions) && changed.collisions.length > 0) {
     notes.push('CHANGE NOT TAKEN: `changed` holds links and answer checks only; a collision was given in it');
   }
-  for (const [key, kind] of [['links', 'link'], ['answer_checks', 'answer_check']] as const) {
+  for (const [key, kind] of [['links', 'link'], ['answer_checks', 'answer_check'], ...(collisionsToo ? [['collisions', 'collision'] as const] : [])] as const) {
     const list = Array.isArray(changed[key]) ? (changed[key] as unknown[]) : [];
     const byId = new Map<string, SheetRawEntry[]>();
     for (const x of list) {
@@ -253,7 +259,7 @@ export function takeSheetPartReply(
 
   const part = state.parts[state.index];
   const linkIds = new Set(part.items.filter(i => i.kind === 'link').map(i => i.id));
-  const lastAsk = !state.collisions_first && part.kind === 'collisions';
+  const lastAsk = (!state.collisions_first && part.kind === 'collisions') || (changedInThisPart(state) && state.index === state.parts.length - 1);
   const answerLink = (x: unknown): string =>
     upper((x as SheetRawEntry)?.id ?? (x as SheetRawEntry)?.link_id).replace(/^LINK\s+/, '');
   const statementPoint = (x: unknown): string =>
@@ -279,7 +285,7 @@ export function takeSheetPartReply(
     notes,
     ...(state.index === state.parts.length - 1 && got.result_statement ? { result_statement: got.result_statement } : {}),
   };
-  return lastAsk && state.ask === 'PART' && got.changed
+  return (lastAsk || changedInThisPart(state)) && state.ask === 'PART' && got.changed
     ? { ...next, ...takeChanges(next, got.changed, checklist, rounds) }
     : next;
 }

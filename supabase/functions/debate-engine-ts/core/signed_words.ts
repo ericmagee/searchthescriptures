@@ -74,9 +74,6 @@ const COLLISIONS: Swap = [
   'Grade "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" ONLY when the pressed 1611 KJV witnesses read together actually contradict or exclude the link -- never merely because a verse does not state the link or leaves an inferred act unstated (when both readings remain open on the quoted text, grade "UNDERDETERMINED").',
   'COLLISIONS are graded by Commitment 7. The pressed link "STANDS" when it agrees with the meaning that each pressed verse\'s own layers support; name that meaning. It is broken ("DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN") when it cannot agree with one of those meanings (settled by the two questions of Commitment 7) and each step of the answer laid there is met. That a verse does not state the link, or leaves an inferred act unstated, is no ground for a break, and no ground for "UNDERDETERMINED". Where the ruled meaning takes away a verse the link stood on, (a) is applied: rule the collisions before you grade the links, so that the link\'s grade there carries it.',
 ];
-/** On a page asked in parts with the links first (W1, Wall 19728 C, P2-1). */
-const LINKS_COME_FIRST = 'The links come first in this sheet: change the link in `changed` at the part of the collisions.';
-const CHANGED_HERE = ' A link that loses a verse under (a) by a ruling of this part is changed here.';
 const OVERSIGHT: Swap = [
   'that relies on mere non-statement rather than proved textual exclusion.',
   'that rests on silence alone, or whose layers do not show that the link cannot agree with the meaning ruled at the pressed verse.',
@@ -131,9 +128,7 @@ export const silenceLeavesNothingOpen = (line: string, tick: '"' | '`'): string 
 export const oversightMeaningWords = (line: string): string => when(line, OVERSIGHT);
 export const engineComputesWords = (line: string): string => when(line, ENGINE_COMPUTES);
 export const reconStepWords = (page: string): string => when(page, RECON_STEP, RECON_STILL_STAND);
-export const changedHereWords = (line: string): string => (judgesNewSignedWordsEnabled() ? line + CHANGED_HERE : line);
 export const openReasonWords = (rule: string): string => (judgesNewSignedWordsEnabled() ? put(rule, REASON_LENGTH) + OPEN_REASON : rule);
-export const linksComeFirst = (): string[] => (judgesNewSignedWordsEnabled() ? [LINKS_COME_FIRST] : []);
 export const alarmWords = (line: string): string => (judgesNewSignedWordsEnabled() ? line + ALARM_NO_GROUND : line);
 
 /**

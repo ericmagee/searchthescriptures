@@ -3,6 +3,7 @@
  * 18636 and 18637; the reason of an open collision and its send-back: 18637 A and B, 18638 B). Every sentence a model
  * reads is taken from those posts by string. One switch, OFF unless it is set; OFF changes no byte.
  */
+import { judgesNewSignedWordsEnabled } from './signed_words.ts';
 import type { CanonicalChecklist, LedgerCollisionEntry, LedgerDefect } from './verdict_ledger.ts';
 
 const isOn = (v: unknown): boolean => /^(?:1|true|yes|on)$/i.test(String(v ?? '').trim());
@@ -16,6 +17,9 @@ export function breakRuleSignedWordsEnabled(env?: Record<string, string | undefi
   }
   return true;
 }
+
+/** Two of these texts hold under the judges' new signed words as well (Wall 19890 B): Commitment 7 has their words there too. */
+export const pressWeighedAlone = (): boolean => breakRuleSignedWordsEnabled() || judgesNewSignedWordsEnabled();
 
 type Swap = readonly [out: string, into: string];
 
@@ -50,21 +54,21 @@ const LINK_GRADE =
   ' On a link entry, `links` shows for each lower layer "the link from each to the inference": the inference is that side\'s own [L4], and not your grade. Where nothing that side wrote in the block, its [L4] included, joins a layer to that inference, say so in that sentence; a layer without its link does not count toward "at least two of the lower layers".';
 
 /** Each text goes in once, at the place agreed, or the build stops: a swap that finds nothing is never passed over. */
-function put(text: string, [out, into]: Swap): string {
-  if (!breakRuleSignedWordsEnabled()) return text;
+function put(text: string, [out, into]: Swap, on = breakRuleSignedWordsEnabled()): string {
+  if (!on) return text;
   const parts = text.split(out);
   if (parts.length !== 2) throw new Error(`Break rule: its place was found ${parts.length - 1} times: ${out.slice(0, 80)}`);
   return parts.join(into);
 }
-const add = (text: string, more: string): string => (breakRuleSignedWordsEnabled() ? text + more : text);
+const add = (text: string, more: string, on = breakRuleSignedWordsEnabled()): string => (on ? text + more : text);
 
 export const collisionWords = (footingRule: string): string => put(footingRule, COLLISION);
-export const meetsWords = (line: string): string => add(line, MEETS);
+export const meetsWords = (line: string): string => add(line, MEETS, pressWeighedAlone());
 export const silenceWords = (line: string, tick: '"' | '`'): string =>
   put(line, [`mere non-statement without proved textual contradiction or exclusion is ${tick}UNDERDETERMINED${tick}, not a break`, SILENCE]);
 export const oversightVetoWords = (line: string): string => put(line, OVERSIGHT);
 export const otherCollisionWords = (line: string, tick: '"' | '`'): string =>
-  put(line, [`graded ${tick}MEETS${tick} or ${tick}UNDERDETERMINED${tick} for that side`, `graded ${tick}MEETS${tick} for that side`]);
+  put(line, [`graded ${tick}MEETS${tick} or ${tick}UNDERDETERMINED${tick} for that side`, `graded ${tick}MEETS${tick} for that side`], pressWeighedAlone());
 export const acceptWords = (line: string): string => put(line, ACCEPT);
 export const enforcerIsNoGround = (): string[] => (breakRuleSignedWordsEnabled() ? [NO_GROUND] : []);
 export const findingWords = (prompt: string): string => put(prompt, [FINDING_AT, FINDING_AT + FINDING]);
