@@ -54,7 +54,7 @@ export interface FactsOptions {
   lexicon?: Texts;
 }
 
-/** The facts of one entry (words of W1: the four texts of the appeal, draft 2, Text 1). */
+/** The facts of one entry (words of W1: the four texts of the appeal, final, Text 1). */
 export function factsOfEntry(e: Phase2LedgerEntry, rounds: Rounds, conceded: string[], { whose = 'YOUR', page, kjv, lexicon }: FactsOptions = {}): string[] {
   const own = Object.keys(rounds).filter(r => (e.side === 'DEFENDER' ? /^CR[1-4]$/ : /^DR[1-4]$/).test(r)).sort();
   const block = extractEnclosingBlock(String(rounds[e.round] || ''), e.quote).trim();

@@ -1,3 +1,5 @@
+import { appealReportLines, refusedAppealLines } from './testimony_appeal.ts';
+import type { AppealRecord } from './testimony_appeal.ts';
 import { answerRefused, refusedLineOf, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
 import { notCarried, refusalForm, refusedAnswerNamesLayerEnabled, twoLayersStoodBefore, withRefusedAnswerRule, type RefusalForm, type RefusalSentBack } from './refused_answer.ts';
 import type { AnswerRefused } from './entry_reply.ts';
@@ -1436,6 +1438,8 @@ export interface BadTestimonyDashboardState {
   backup_objected_lines?: Array<{ side: BadTestimonySide; quote: string }>;
   phase2_pending_step?: Phase2PendingStepState | null;
   facts_marked_not_stated?: string[];
+  /** The appeals after Round 4, with what an upheld one took out (`testimony_appeal.ts`). */
+  appeal?: AppealRecord;
   // Draft 11 Slice (b) persistent judge acknowledgments, sealed statements, violations, records, and oversight V4/V5 state
   phase2_judge_acknowledgments?: Record<string, JudgeAcknowledgmentItem[]>;
   phase2_judge_ack_missing?: Record<string, number[]>;
@@ -5346,6 +5350,7 @@ export function formatDashboardPartABlock(
         lines.push(`[L1] ${ly.l1} [L2] ${ly.l2} [L3] ${ly.l3} [L4] ${ly.l4}`);
         const refused = refusedLineOf(e);
         if (refused) lines.push(refused);
+        lines.push(...refusedAppealLines(state, ke.side, e.num));
         if (e.quote_set_by_code_note) {
           lines.push(e.quote_set_by_code_note);
         }
@@ -5390,6 +5395,7 @@ export function formatDashboardPartABlock(
             const withdrawn_ow = latestWithdrawalOf(ow, ke.grants);
             if (withdrawn_ow) lines.push(withdrawalLine(withdrawn_ow));
           }
+          lines.push(...refusedAppealLines(state, ke.side, 'KEYSTONE'));
           if (ec.source === 'COUNT' && (ec.line_nums || []).length > 0) {
             const countMapped = (ec.line_nums || [])
               .map(n => phase2Extras.btPageNumByLedgerNum.get(n))
@@ -6565,6 +6571,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
       `- **CONCEDE COUNT SUMMARY:** DEFENDER=0 of 2 allowed, CHALLENGER=0 of 2 allowed | **HELD ENTRIES PRESENT (${state.held_layer_decisions.length} held: HELD: SEND-BACK CALL FAILED; NOT COMPLETE -- a forced concede may have been lost here)**`,
     );
   }
+  lines.push(...appealReportLines(state));
   const flagsWithLayers: Array<{ roundLabel: string; flag: BadTestimonyBackupAuditFlag }> = [];
   if (state.phase2_readings_by_round) {
     for (const rk of ['R2', 'R3', 'R4'] as const) {
@@ -10021,7 +10028,8 @@ function computePhase2PageExtras(state: BadTestimonyDashboardState | null | unde
       btPageNumByLedgerNum.set(e.num, pageNum);
     }
     // The left out line still keeps its fact from being listed below as a second charge.
-    const sideBtNormQuotes = charged.filter(e => e.side === side).map(e => normalizeOverlapText(`${e.quote} ${e.card?.establishment || ''}`));
+    // So does a line whose appeal was upheld: struck testimony does not come back as a fact.
+    const sideBtNormQuotes = [...charged, ...(state.appeal?.struck_entries || [])].filter(e => e.side === side).map(e => normalizeOverlapText(`${e.quote} ${e.card?.establishment || ''}`));
     const seenFacts = new Set<string>();
     for (const raw of rawNotStated) {
       const trimmed = String(raw || '').trim();
