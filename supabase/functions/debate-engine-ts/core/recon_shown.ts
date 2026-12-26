@@ -57,17 +57,26 @@ const BLOCK_START = /\n(?=\s*(?:#{1,6}\s|[*_\-\u2022]*\s*ANSWER\s*:|[*_\-\u2022]
 const HEAD_ONLY = /^\s*(?:#|\**ANSWER|\**LINK|[-*\s_]*MEANS)/i;
 const ANSWER_HEAD = /^\s*#{1,6}\s|^\W*ANSWER\s*:|^\W*(?:\d+[.)]\s*)?Answers?\s+to\s/i;
 
-/** The blocks of a round, each head kept with the body below it. */
+const L1_FIRST = /^[-*\s_]*\[L1\]/i;
+
+/** The blocks of a round, each head kept with the body below it: every set of layers under one answer's head stands in its block. */
 function blocksOfRound(text: string): string[] {
   const out: string[] = [];
   let head = '';
+  let underAnswer = false;
   for (const piece of text.split(BLOCK_START).filter(x => x.trim())) {
     const headOnly = !/\[L1\]/i.test(piece) && HEAD_ONLY.test(piece) && piece.trim().split('\n').filter(x => x.trim()).length <= 1;
     if (headOnly) {
       head += `${head ? '\n' : ''}${piece}`;
       continue;
     }
-    out.push((head ? `${head}\n${piece}` : piece).trim());
+    if (!head && underAnswer && L1_FIRST.test(piece)) {
+      out[out.length - 1] += `\n${piece.trimEnd()}`;
+      continue;
+    }
+    const block = (head ? `${head}\n${piece}` : piece).trim();
+    out.push(block);
+    underAnswer = block.split('\n').filter(l => ANSWER_HEAD.test(l)).some(l => refsOf(l).length > 0);
     head = '';
   }
   if (head) out.push(head.trim());
@@ -127,11 +136,17 @@ function takenBackIn(quote: string, side: LedgerSide, rounds: Rounds): string | 
   const all = roundsOf(side, rounds);
   const laid = all.findIndex(r => stands(quote, [r.text]));
   if (laid < 0) return null;
-  const later = all.slice(laid + 1).find(r => {
+  const long = (s: string): boolean => s.split(' ').length >= 4;
+  let back: string | null = null;
+  // The last word of that side decides: words withdrawn and laid again later stand.
+  for (const r of all.slice(laid + 1)) {
     const paragraphs = r.text.split(/\n\s*\n/);
-    return paragraphs.some((x, i) => wordsWithdrawn(x, paragraphs[i + 1]).map(plain).some(w => parts.some(q => ` ${q} `.includes(` ${w} `) || ` ${w} `.includes(` ${q} `))));
-  });
-  return later?.round ?? null;
+    const gone = paragraphs.flatMap((x, i) => wordsWithdrawn(x, paragraphs[i + 1]).map(plain));
+    const hit = (q: string): boolean => gone.some(w => ` ${w} `.includes(` ${q} `) || (long(w) && ` ${q} `.includes(` ${w} `)));
+    if (parts.every(hit) || parts.some(q => long(q) && hit(q))) back = r.round;
+    else if (back && stands(quote, [r.text])) back = null;
+  }
+  return back;
 }
 
 /** The blocks of that side's rounds that hold words an enforcer quotes for a circular step, where no printed block holds them. */

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { namesBothSides } from '../core/decision_statements.ts';
-import { formatReconPrints, reconPrints, reconShownFaults } from '../core/recon_shown.ts';
+import { answerBlocks, formatReconPrints, reconPrints, reconShownFaults } from '../core/recon_shown.ts';
 import { withResultStatementAfter } from '../core/verdict_ledger.ts';
 import { runWaveBjReconPhaseForOutcomes } from '../orchestrator/stages_panel.ts';
 import { buildReconsiderationUserPrompt } from '../prompts/panel_prompts.ts';
@@ -59,6 +59,33 @@ for (const [side, p, q, link] of [['DEFENDER', 'CR', 'DR', 'D1'], ['CHALLENGER',
     assert.deepEqual(faults(back), [`that side withdrew the quoted step in [${p}4]`]);
     assert.deepEqual(faults({ ...rounds, [`${p}4`]: `I do not withdraw "${GROUND}"` }), [], 'a denial takes nothing back');
     assert.deepEqual(faults({ ...rounds, [`${q}4`]: `I withdraw "${GROUND}"` }), [], 'the other side takes nothing back for it');
+  }));
+
+  test(`RR-8 ${side}: every set of layers under the head of an answer is printed, under each verse the head names`, () => on(() => {
+    const set = (ref: string, n: number) => `[L1] ${ref}: "words ${n}"\n[L2] word ${n}\n[L4] Step ${n}.`;
+    const text = [
+      '# ANSWERS TO THE PRESSES', set('Mark 1:1', 1), set('Mark 1:2', 2), // a head that names no verse binds nothing
+      '### ANSWER: Acts 2:30 and Luke 1:27 -- D1 --', 'MEANS: "it names no man"', set('Acts 2:30', 3), '', set('Luke 1:27', 4), '', set('Romans 1:3', 5),
+      '### ANSWER: Luke 1:34', set('Luke 1:34', 6), '## The close', set('Mark 1:3', 7),
+    ].join('\n');
+    const steps = (n: number, verse: string) => answerBlocks({ ...rounds, [`${p}${n}`]: text }, side, verse).filter(b => b.round === `${p}${n}`).map(b => [...b.text.matchAll(/Step (\d)/g)].map(m => m[1]).join(''));
+    for (const n of [2, 3, 4]) {
+      for (const verse of ['Acts 2:30', 'Luke 1:27']) assert.deepEqual(steps(n, verse), ['345'], `${n} ${verse}`);
+      assert.deepEqual(steps(n, 'Luke 1:34'), ['6']);
+    }
+    assert.deepEqual([steps(3, 'Mark 1:1'), steps(3, 'Mark 1:2')], [['1'], ['2']]);
+  }));
+
+  test(`RR-9 ${side}: a short part of a quote does not make it withdrawn, and the last word of a side decides`, () => on(() => {
+    const step = 'The child is of David and his line comes ... of David';
+    const said = { ...rounds, [`${p}1`]: 'The child is of David and his line comes down by the promise, a son of David.' };
+    const print = { ...ask(reason)[0], blocks: [] };
+    const faults = (r: Record<string, string>, words = step) => reconShownFaults(print, 'UNFOOTED_L4', [{ layer: 'CIRCULAR STEP', words: `"${words}"` }], r);
+    assert.deepEqual(faults({ ...said, [`${p}2`]: 'I withdraw "Mary is of the house of David".' }), [], 'one short part');
+    assert.equal(faults({ ...said, [`${p}2`]: 'I withdraw "The child is of David and his line comes down by the promise".' }).length, 1, 'a long part');
+    const gone = { ...said, [`${p}2`]: 'I withdraw "The child is of David and his line comes down by the promise".' };
+    assert.deepEqual(faults({ ...gone, [`${p}3`]: said[`${p}1`] }), [], 'laid again');
+    assert.equal(faults({ ...gone, [`${p}3`]: said[`${p}1`], [`${p}4`]: gone[`${p}2`] }).length, 1, 'and withdrawn again');
   }));
 
   const run = async (answers: object[]) => {
