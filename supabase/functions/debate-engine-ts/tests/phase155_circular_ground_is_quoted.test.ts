@@ -4,7 +4,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CIRCULAR_GROUND_GRADE_RULE, CIRCULAR_GROUND_STATEMENT_RULE, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from '../core/circular_ground.ts';
+import { CIRCULAR_D3_GROUND, circularDraft3Enabled } from '../core/circular_draft3.ts';
+import { CIRCULAR_GROUND_GRADE_RULE, circularGroundStatementRule, CIRCULAR_GROUND_STATEMENT_RULE, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from '../core/circular_ground.ts';
 import { findStatementVsGradePartings, renderBadTestimonyDashboardTranscriptSection } from '../core/bad_testimony_dashboard.ts';
 import { deriveSeatOutcome, isWeighFirstFormDefect, parseStatementArray, renderLedgerMarkdown, stampUnresolvedWeighFirstLacks, validateJudgeLedger, validateJudgeStatement } from '../core/verdict_ledger.ts';
 import { buildPhase2JudgeCall1Messages, buildPhase2JudgeCall2UserPrompt, formatPhase2Call1StmtDefectLine, getWaveBjL4FootingAndExclusionRule } from '../prompts/panel_prompts.ts';
@@ -19,6 +20,9 @@ function on(fn: () => void, value = 'true') {
     before === undefined ? delete process.env[SWITCH] : (process.env[SWITCH] = before);
   }
 }
+
+/** What a return says is missing: the words of the rule in force. */
+const NOT_THE_GROUND = () => (circularDraft3Enabled() ? "not the words of the reason that are that side's answer" : 'not the ground that takes the matter in dispute as given');
 
 const SIDES = [
   { side: 'DEFENDER', p: 'D', r: 'CR' },
@@ -95,7 +99,7 @@ test('CG-3: the reason of an UNFOOTED_L4 goes back once, by the agreed lines, an
         `${p}1: the \`reason\` says that a step is circular and quotes no words of a block of the ${side} for this link or the link it rests on`,
       ]);
       assert.deepEqual(read(`CIRCULAR: [${r}3] "So the husband knew his wife in that house."`), [
-        `${p}1: the \`reason\` says that a step is circular and quotes only the conclusion of the link, not the ground that takes the matter in dispute as given`,
+        `${p}1: the \`reason\` says that a step is circular and quotes only the conclusion of the link, ${NOT_THE_GROUND()}`,
       ]);
       assert.deepEqual(read(`[${r}3] "So the husband knew his wife in that house."`), [
         `${p}1: the \`reason\` for UNFOOTED_L4 names neither a lower layer that is missing or does not support the [L4], nor a circular step`,
@@ -142,7 +146,7 @@ test('CG-4: in the first request a CIRCULAR point without its ground goes back; 
       for (const ground of [null, `[${r}3] "So the husband knew his wife in that house."`]) {
         const bad = signed(ground);
         assert.deepEqual(bad.defects.map(d => d.slot), [`${side}:WEAKEST`]);
-        assert.ok(formatPhase2Call1StmtDefectLine(bad.defects[0]).endsWith(CIRCULAR_GROUND_STATEMENT_RULE));
+        assert.ok(formatPhase2Call1StmtDefectLine(bad.defects[0]).endsWith(circularGroundStatementRule()));
         assert.deepEqual(findStatementVsGradePartings(bad.st, ledger, ROUNDS), []);
         const page = renderBadTestimonyDashboardTranscriptSection(null, [{ seat: 'sol', judge_statement: bad.st, statement_defects: [] } as any], ROUNDS);
         assert.ok(page.includes(NO_GROUND_QUOTED));
@@ -158,6 +162,10 @@ test('CG-5: the words stand in the requests once, word for word, and nowhere whi
     'For a circular step, the `reason` of the strike begins with CIRCULAR and quotes its ground: the words of that side for that link in which the matter in dispute is taken as given, or, where the step rests on another link of that side, the words of that other link that take it so, or that rest back on this one. What the [L4] concludes is not its ground. Where no such words can be quoted, the step is not circular.';
   assert.equal(CIRCULAR_GROUND_STATEMENT_RULE, said);
   assert.equal(CIRCULAR_GROUND_GRADE_RULE, graded);
+  const draft3 = circularDraft3Enabled();
+  const saidNow = draft3 ? circularGroundStatementRule() : said;
+  if (draft3) assert.ok(saidNow.includes(CIRCULAR_D3_GROUND) && !/TEST: set|taken as given/.test(saidNow));
+  const gradedNow = draft3 ? `begins with CIRCULAR and quotes its ground: ${CIRCULAR_D3_GROUND}` : graded;
   const first = () =>
     buildPhase2JudgeCall1Messages({ topic: 'T', rounds: ROUNDS } as any, CHECKLIST, {
       acknowledgmentEnabled: true, statementHeldAgainstGradesEnabled: true, violationStatementsEnabled: true, concedeByCountEnabled: true,
@@ -167,9 +175,9 @@ test('CG-5: the words stand in the requests once, word for word, and nowhere whi
     const before = process.env.COMMIT12_GROUND_A_DRAFT5_ENABLED;
     process.env.COMMIT12_GROUND_A_DRAFT5_ENABLED = draft5;
     on(() => {
-      assert.equal(count(first(), `or NONE. ${said} With NONE,`), 1);
+      assert.equal(count(first(), `or NONE. ${saidNow} With NONE,`), 1);
       assert.equal(count(first(), '"circular_ground":'), 1);
-      assert.equal(count(getWaveBjL4FootingAndExclusionRule(), graded), 1);
+      assert.equal(count(getWaveBjL4FootingAndExclusionRule(), gradedNow), 1);
       assert.equal(count(getWaveBjL4FootingAndExclusionRule(), 'Quote the circular step in `reason`.'), 0);
     });
     on(() => {
@@ -190,7 +198,7 @@ test('CG-6: the words of a verse are no ground, quoted in marks or not; what a s
       assert.equal(lacks.length, ground ? 0 : 1, words);
       return ground ? 'GROUND' : lacks[0].reason;
     };
-    const verse = `${p}1: the \`reason\` says that a step is circular and quotes only a verse, not the ground that takes the matter in dispute as given`;
+    const verse = `${p}1: the \`reason\` says that a step is circular and quotes only a verse, ${NOT_THE_GROUND()}`;
     assert.equal(goes('"And Adam knew Eve his wife; and she conceived"'), verse, side);
     assert.equal(goes('"Genesis 4:1 And Adam knew Eve his wife; and she conceived"'), verse, side);
     assert.match(goes('"And Adam knew Eve his wife" and "So the husband knew his wife in that house."'), /quotes only the conclusion/);

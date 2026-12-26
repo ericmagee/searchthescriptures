@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import test from 'node:test';
 
 import { PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE, type BadTestimonyDashboardState } from '../core/bad_testimony_dashboard.ts';
+import { overrideRuleNow } from '../core/concede_repairs.ts';
 import {
   OVERRIDE_CHECK_SYSTEM_PROMPT,
   OVERRIDE_V2_DRAFT2_RULE,
@@ -464,10 +465,10 @@ test('OC-1: the words served are the words that passed the paid test, and the ru
     assert.equal(crypto.createHash('md5').update(OVERRIDE_CHECK_SYSTEM_PROMPT).digest('hex'), 'eb7f8c9f45164038feafb8ce0e560d45');
     for (const role of ['judge', 'central_enforcer', 'final_oversight'] as const) {
       const rule = buildPhase2B3RuleText(role);
-      assert.equal(rule.split(OVERRIDE_V2_DRAFT2_RULE).length, 2);
+      assert.equal(rule.split(overrideRuleNow(OVERRIDE_V2_DRAFT2_RULE)).length, 2);
       assert.equal(rule.split(PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE).length, 2);
       assert.equal(rule.split('Other words that the side kept are no ground for OVERRIDE.').length, 2);
-      assert.ok(rule.includes(KEYSTONE_OVERRIDE_WORDS));
+      assert.ok(rule.includes(overrideRuleNow(KEYSTONE_OVERRIDE_WORDS)));
     }
     withEnv({ OVERRIDE_KEYSTONE_FACT_ENABLED: undefined }, () =>
       assert.equal(buildPhase2B3RuleText('judge').includes('Where the entry names a fact'), false));

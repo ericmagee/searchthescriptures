@@ -37,6 +37,7 @@ import {
   buildFinalOversightMessages,
   buildPhase2JudgeCall2UserPrompt,
 } from '../prompts/panel_prompts.ts';
+import { circularDraft3Enabled } from '../core/circular_draft3.ts';
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import {
   runClass2LinkQuestionCall,
@@ -243,7 +244,9 @@ test('P132-2: Verbatim 2fb8771a2 §1 prompt and §5 switch-ON wording across deb
   );
   assert.ok(
     linkQuestionSysPrompt.includes(
-      'THE QUESTION, for each step: set that side\'s own answer to the topic aside. Do the lower layers shown, two or more together, lead to the step? Where the step is itself that answer, ask whether the layers lead to it without taking it as given.',
+      circularDraft3Enabled()
+        ? '\nTHE QUESTION, for each step: do the lower layers shown, two or more together, lead to the step?'
+        : 'THE QUESTION, for each step: set that side\'s own answer to the topic aside. Do the lower layers shown, two or more together, lead to the step? Where the step is itself that answer, ask whether the layers lead to it without taking it as given.',
     ),
   );
   assert.ok(linkQuestionSysPrompt.includes(CLASS2_LINK_QUESTION_LAYERS_ENDING));
@@ -255,10 +258,13 @@ test('P132-2: Verbatim 2fb8771a2 §1 prompt and §5 switch-ON wording across deb
   );
 
   await withEnv({ CLASS2_LINK_QUESTION_ENABLED: 'true' }, () => {
+    const draft3 = circularDraft3Enabled();
     const b1 = getEffectivePhase2BadTestimonyRule();
     assert.ok(
       b1.includes(
-        "(2) relies on a fact no quoted row states, where the step is not marked as inference, or shows fewer than two lower layers, or where the layers shown do not lead to it with that side's own answer to the topic set aside or, where the step is itself that answer, without taking it as given;",
+        draft3
+          ? '(2) relies on a fact no quoted row states, where the step is not marked as inference, or shows fewer than two lower layers, or does not show the link from each of two of them to the inference;'
+          : "(2) relies on a fact no quoted row states, where the step is not marked as inference, or shows fewer than two lower layers, or where the layers shown do not lead to it with that side's own answer to the topic set aside or, where the step is itself that answer, without taking it as given;",
       ),
     );
     assert.ok(
@@ -276,11 +282,12 @@ test('P132-2: Verbatim 2fb8771a2 §1 prompt and §5 switch-ON wording across deb
       ),
     );
     assert.equal(b1.includes('for a circular line the layers'), false);
-    assert.equal((b1.match(/for a circular line or a marked inference/g) || []).length, 2);
+    assert.equal((b1.match(draft3 ? /for a marked inference it quotes at least two of the lower layers, shown, with the link from each to the inference; for a circular line, instead,/g : /for a circular line or a marked inference/g) || []).length, 2);
 
     // Open entries header + formatted block
+    const marked = draft3 ? '(for a marked inference, at least two of the lower layers, shown, with the link from each to the inference)' : 'for a circular line or a marked inference,';
     assert.ok(
-      getEffectiveOpenEntriesHeader().includes('for a circular line or a marked inference,'),
+      getEffectiveOpenEntriesHeader().includes(marked),
     );
     const openState = {
       enabled: true,
@@ -315,12 +322,13 @@ test('P132-2: Verbatim 2fb8771a2 §1 prompt and §5 switch-ON wording across deb
       ],
     } as unknown as BadTestimonyDashboardState;
     const openBlock = formatDebaterOpenEntriesBlock(openState, 'CHALLENGER', 3);
-    assert.ok(openBlock.includes('for a circular line or a marked inference,'));
+    assert.ok(openBlock.includes(marked));
 
     // Response reader P5 + readers_layers_rule 0 anchor warnings
     const cfg = resolveBadTestimonyDashboardConfig({ enabled: true, readingsEnabled: true });
     const p5 = resolveBadTestimonyPrompts(cfg).prompts.responseP5Prompt!;
-    assert.equal((p5.match(/for a circular line or a marked inference/g) || []).length, 3);
+    assert.equal((p5.match(/for a circular line or a marked inference/g) || []).length, draft3 ? 0 : 3);
+    if (draft3) assert.equal((p5.match(/for a circular line, instead, it /g) || []).length, 2);
     const layerWarnings: string[] = [];
     const p5Layered = applyReadersLayersRule(p5, 'P5', true, layerWarnings);
     assert.equal(layerWarnings.length, 0);

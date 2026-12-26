@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { classRuleOf, classRulesOfCounts, computePhase2ConcedeCounts, validateConcedeAnswersVsAcknowledgment, type BadTestimonyDashboardState, type Phase2LedgerEntry } from '../core/bad_testimony_dashboard.ts';
+import { circularDraft3Enabled } from '../core/circular_draft3.ts';
 import { APPROVER_STATEMENT_FORM, APPROVER_STATEMENT_RULE, OVERRIDE_COUNTS_FORM, OVERRIDE_LINES_OPENING } from '../core/override_approval.ts';
 import { firstFault } from '../core/sheet_mend.ts';
 import { concedesThatStand, formatOverrideOutcome, parseConcedeAnswersArray, type FourLayers, type JudgeConcedeAnswer } from '../core/verdict_ledger.ts';
@@ -34,7 +35,10 @@ const LAYERS: FourLayers = {
   links: { l1: 'The oath is of the fruit of his loins.', l2: 'The word is of the body.', l3: 'The seed is according to the flesh.' },
   l4: 'The step is that side\'s answer, drawn from the rows.',
 };
-const NOT_CIRCULAR = "The step is that side's answer, or an act by which that answer is true, and the rows are laid to reach it.";
+// A ground is a sentence of the rule in force: each of the two rules on a circular step has its own.
+const DRAFT3 = process.env.CIRCULAR_RULE_DRAFT3_ENABLED === 'true';
+const NOT_CIRCULAR = DRAFT3 ? "No row has to state it, and it is not circular because the other side reads a row in another way." : "The step is that side's answer, or an act by which that answer is true, and the rows are laid to reach it.";
+const OTHER_GROUND = DRAFT3 ? 'It is tested by its footing.' : 'Otherwise it is not circular.';
 const LINES = ['Joseph begat him of his own body.', 'The seed came by Joseph alone.', 'Joseph knew Mary before the taking.', 'The oath is kept in Joseph.'];
 type Side = 'DEFENDER' | 'CHALLENGER';
 
@@ -126,11 +130,11 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
       assert.doesNotMatch(defects[0].send_line!, /line 3 .*the ground is not shown/);
       // The second answer repairs line 4 alone: line 3 stays approved and is not asked again.
       const asked: LlmCallRequest[] = [];
-      const again = await run(d, [answer(d, [item(d, 4, { ground: 'Otherwise it is not circular.' })])], transports(() => finding('SHOWN'), asked), { before: answers });
+      const again = await run(d, [answer(d, [item(d, 4, { ground: OTHER_GROUND })])], transports(() => finding('SHOWN'), asked), { before: answers });
       assert.equal(asks(asked).length, 2);
       assert.equal(stands(d, again.answers), false);
       // Refused again: the concede stands.
-      const no2 = await run(d, [answer(d, [item(d, 4, { ground: 'Otherwise it is not circular.' })])], transports(() => finding('NOT SHOWN')), { before: answers });
+      const no2 = await run(d, [answer(d, [item(d, 4, { ground: OTHER_GROUND })])], transports(() => finding('NOT SHOWN')), { before: answers });
       assert.equal(stands(d, no2.answers), true);
     }
   });
@@ -259,7 +263,7 @@ on('TA-11: the words stand once for each seat, and every form and class rule is 
   for (const role of ['judge', 'central_enforcer', 'final_oversight'] as const) assert.equal(buildPhase2B3RuleText(role).split(OVERRIDE_LINES_OPENING).length, 2);
   assert.match(formatPhase2ConcedeDefectLine({ link_id: 'D1', code: 'MISSING_CONCEDE_ANSWER', reason: '' }), /An OVERRIDE answers each entered line apart/);
   for (const n of [1, 2, 3, 4]) assert.match(classRuleOf(`CLASS ${n}`), new RegExp(`^CLASS ${n}, `));
-  assert.match(classRuleOf('CLASS 1'), /TEST, in two parts/);
+  assert.match(classRuleOf('CLASS 1'), circularDraft3Enabled() ? /are the words of the reason a row, or are they that side's answer\?/ : /TEST, in two parts/);
   assert.equal(JSON.parse(`{${OVERRIDE_COUNTS_FORM.replaceAll('<n>', '1')}}`).counts.length, 1);
 });
 

@@ -5,12 +5,15 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { gradeWordsDraft3 } from '../core/circular_draft3.ts';
+
 import {
   PHASE2_BACKUP_P2_PROMPT_CLASS3_RULE,
   PHASE2_BACKUP_P2_PROMPT_LEGACY,
   PHASE2_READER_P1_PROMPT,
   PHASE2_SENDBACK_P3_PROMPT,
   READER_POSTURE_D6_PROMPT,
+  circularAnswerRule,
 } from '../core/bad_testimony_dashboard.ts';
 import { L4_LAYER_DEFINITION_RULE, L4_MAX_CHARS_RULE } from '../core/cure.ts';
 import { DEBATER_POSTURE_PROMPT } from '../core/debater_posture.ts';
@@ -223,7 +226,7 @@ test('C11-3: Joined Commit 11+12 Ground (a) Draft 5 default-OFF switch, short sc
 
     // Switch ON: exact Commit 12 Draft 5 (`27e40fad6`) from shared CHAPTER2_LAYER4_RULE_VERBATIM
     process.env.COMMIT12_GROUND_A_DRAFT5_ENABLED = 'true';
-    assert.equal(getWaveBjL4FootingAndExclusionRule(), WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5);
+    assert.equal(getWaveBjL4FootingAndExclusionRule(), gradeWordsDraft3(WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5, circularAnswerRule()));
     assert.ok(
       getWaveBjL4FootingAndExclusionRule().includes(
         `(a) the [L4] fails this rule: "${CHAPTER2_LAYER4_RULE_VERBATIM}"; or `,

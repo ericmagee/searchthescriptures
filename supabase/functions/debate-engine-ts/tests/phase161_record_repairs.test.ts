@@ -127,7 +127,7 @@ test('RR-5: a keystone conceded by count and by its own words is held against bo
     const codes = (answer: string, own: string, counted: string, both = true) =>
       validateConcedeAnswersVsAcknowledgment(
         [{ id: `${p}5`, answer, layers: l, lines: [] } as any], [{ num: 8, against: own, layers: l }, { num: 37, against: counted, layers: l }] as any,
-        [{ side, id: `${p}5`, source: 'COUNT', line_nums: [37], ...(both ? { page_line_nums: [8] } : {}) }], [row], null,
+        [{ side, id: `${p}5`, source: 'COUNT', line_nums: [37], ...(both ? { page_line_nums: [8] } : {}) }], [row], null, 'judge', true, // the first sheet: a kept AGREE is charged by no later check
       ).defects.map(d => d.code);
     withSwitch('CONCEDE_BY_BOTH_KEEPS_OWN_WORDS_ENABLED', 'true', () => {
       assert.deepEqual(codes('OVERRIDE', 'YES', 'NO'), ['OVERRIDE_CONFLICTS_WITH_ACK_YES'], side);

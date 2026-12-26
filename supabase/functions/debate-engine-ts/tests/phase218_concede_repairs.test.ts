@@ -17,7 +17,7 @@ const LINE = 'The oath is kept in Joseph, of his own body.';
 const LAYERS = { l1: `Acts 2:30 "${ACTS}"`, l2: 'osphys (G3751), the loin', l3: `Romans 1:3 "${ROMANS}"`, links: { l1: 'The oath is of the fruit of his loins.', l2: 'The word is of the body.', l3: 'The seed is according to the flesh.' }, l4: 'The step is drawn from the rows.' };
 const OWN = { ...LAYERS, l4: 'By my own reading the rows carry the step.' };
 const SAID = 'Acts 2:30 and Romans 1:3 lead to the step, so the line is no fault.';
-const GROUND = "The step is that side's answer, or an act by which that answer is true, and the rows are laid to reach it.";
+const GROUND = process.env.CIRCULAR_RULE_DRAFT3_ENABLED === 'true' && process.env.CIRCULAR_STEP_DRAFT5_ENABLED === 'true' ? "No row has to state it, and it is not circular because the other side reads a row in another way." : "The step is that side's answer, or an act by which that answer is true, and the rows are laid to reach it.";
 const SHOWN = [{ row: 'Acts 2:30', words: 'of the fruit of his loins, according to the flesh', link: 'The rows are laid to reach it.' }];
 const POSTURE = 'R1. I will use only the authorized sources.\nI ACCEPT THIS READER POSTURE';
 const vote = (a: string) => JSON.stringify({ fault: 'It takes the answer as given.', affirms: 'x y', answer: a, needs: 'NOTHING', part: 'NONE', other: 'NOT ASKED', names: 'NOT ASKED', layers: LAYERS, statement: 'The rows lead there.' });
