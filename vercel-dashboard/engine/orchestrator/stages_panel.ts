@@ -206,6 +206,10 @@ import {
   type SheetPartsState,
 } from '../core/sheet_parts.ts';
 import {
+  added,
+  auditsSideBySideEnabled,
+} from '../core/side_by_side.ts';
+import {
   applyUnfinishedSheetReply,
   buildUnfinishedSheetNotCountedLine,
   dropConflictingDuplicateGrades,
@@ -11662,6 +11666,47 @@ export async function stagePanelJudgingCall2(
  * - Routes to `PANEL_V2_VIOLATION_REPLY` when any seated judge has >=1 violation, else advances.
  */
 export async function stagePanelP6Audit(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  const readersAsked = dashCfg.violationStatementsEnabled && dashCfg.statementHeldAgainstGradesEnabled && Boolean(transports?.llm);
+  const base = cp.bad_testimony_dashboard;
+  const audited = base?.phase2_p6_audited_seats || [];
+  const waiting = cp.panel_judgments.filter(j => !j.removed && j.verdict_ledger && !audited.includes(j.seat)).map(j => j.seat);
+  if (!auditsSideBySideEnabled() || !readersAsked || !base || waiting.length < 2) return auditNextSeat(cp, transports);
+  // Each audit starts from the same record and gives back its own parts; they are added in the order of the panel.
+  const alone = await Promise.all(
+    waiting.map(seat => {
+      const done = [...audited, ...waiting.filter(s => s !== seat)];
+      return auditNextSeat({ ...cp, bad_testimony_dashboard: { ...base, phase2_p6_audited_seats: done } }, transports);
+    }),
+  );
+  let out = cp;
+  waiting.forEach((seat, i) => {
+    const [had, mine] = [out.bad_testimony_dashboard!, alone[i].bad_testimony_dashboard!];
+    out = {
+      ...out,
+      bad_testimony_dashboard: {
+        ...had,
+        // A line each audit writes in the same words (a reader without a signed posture) stands once, as when they ran one by one.
+        warnings: [...had.warnings, ...added(base.warnings, mine.warnings).filter(w => base.warnings.includes(w) || !had.warnings.includes(w))],
+        phase2_reading_notes: [...(had.phase2_reading_notes || []), ...added(base.phase2_reading_notes, mine.phase2_reading_notes)],
+        phase2_judge_violations: { ...had.phase2_judge_violations, [seat]: mine.phase2_judge_violations![seat] },
+        phase2_p6_audited_seats: [...(had.phase2_p6_audited_seats || []), seat],
+        phase2_p6_audit_records: { ...had.phase2_p6_audit_records, [seat]: mine.phase2_p6_audit_records![seat] },
+      },
+      panel_judgments: out.panel_judgments.map((j, n) => (j.seat === seat ? alone[i].panel_judgments[n] : j)),
+      call_costs: [...out.call_costs, ...added(cp.call_costs, alone[i].call_costs)],
+      enforcer_log: [...out.enforcer_log, ...added(cp.enforcer_log, alone[i].enforcer_log)],
+    };
+  });
+  const toAnswer = out.panel_judgments.some(j => !j.removed && (j.phase2_violations || []).some(v => v.call1_settled !== true));
+  return { ...out, stage_cursor: toAnswer ? 'PANEL_V2_VIOLATION_REPLY' : nextStageBeforeEnforcers(out, out.panel_judgments) };
+}
+
+/** One judge: the next one not yet audited. */
+async function auditNextSeat(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {

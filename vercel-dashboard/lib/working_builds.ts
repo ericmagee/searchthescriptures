@@ -73,6 +73,9 @@ export const WORKING_BUILDS: readonly string[] = [
   'OVERRIDE_TWO_APPROVERS_ENABLED',
   // CONCEDED or UNFOOTED_L4 is lifted to STANDS only with that side's own words, for either side.
   'LIFT_NEEDS_QUOTE_ENABLED',
+  // 4. Shorter debates: work that waited for a result it never reads runs beside it.
+  // The audits of the judges' statements run at one time.
+  'AUDITS_SIDE_BY_SIDE_ENABLED',
 ];
 
 /**
