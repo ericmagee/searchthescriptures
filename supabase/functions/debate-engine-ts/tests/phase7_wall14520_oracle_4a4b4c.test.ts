@@ -273,17 +273,17 @@ async function main(): Promise<void> {
           'Luke 2:5',
         ]);
     const exact4bMissing = f4b && JSON.stringify(f4b.missing) === JSON.stringify(['Mark 3:20']);
-    const exact4cIsa =
-      f4cIsa &&
-      JSON.stringify(f4cIsa.missing) === JSON.stringify(['Matthew 1:18', 'Matthew 1:24', 'Matthew 1:25']);
-    const exact4cMat =
-      f4cMat &&
-      JSON.stringify(f4cMat.missing) === JSON.stringify(['Matthew 1:18', 'Matthew 1:24', 'Matthew 1:25']);
-    const exactCount = findings.length === 4;
+    // This round lays the three rows in its answers at Matthew 1:18 and 1:25, so rule 4c is met (Walls 19804, 19806 A 1).
+    // With those two answers taken out it asks for all three again.
+    const alone = checkPlyRequiredVerses(ts2Cr4.replace(/ANSWER: Matthew 1:(?:18|25) [\s\S]*?(?=\nANSWER:|$)/g, ''), rules).filter(f => f.rule === '4c');
+    const all3 = JSON.stringify(['Matthew 1:18', 'Matthew 1:24', 'Matthew 1:25']);
+    const exact4cIsa = !f4cIsa && alone.some(f => f.ref === 'Isaiah 7:14' && JSON.stringify(f.missing) === all3);
+    const exact4cMat = !f4cMat && alone.some(f => f.ref === 'Matthew 1:23' && JSON.stringify(f.missing) === all3);
+    const exactCount = findings.length === 2;
 
     check(
       'W14520-03',
-      'Real Run TS2 CR4 replay via unified checkPlyRequiredVerses catches exact 4 WALL-14520 omissions (4a: 6 rows, 4b: Mark 3:20, 4c: Isa 7:14 & Matt 1:23) with 0 FP',
+      'Real Run TS2 CR4 replay via unified checkPlyRequiredVerses catches the omissions of 4a (6 rows) and 4b (Mark 3:20), and those of 4c only where no answer at Matthew 1:18 or 1:25 lays the rows',
       Boolean(exactCount && exact4aMissing && exact4bMissing && exact4cIsa && exact4cMat),
       `rules=${rules.length}, count=${findings.length}, 4a=${JSON.stringify(f4a?.missing)}, 4b=${JSON.stringify(f4b?.missing)}, 4cIsa=${JSON.stringify(f4cIsa?.missing)}, 4cMat=${JSON.stringify(f4cMat?.missing)}`,
     );
@@ -494,8 +494,7 @@ async function main(): Promise<void> {
       telemetryNote &&
         telemetryNote.includes('4a@Matthew 1:18:2 Samuel 7:12,Acts 2:30,Romans 1:3,Matthew 1:19,Matthew 1:20,Luke 2:5') &&
         telemetryNote.includes('4b@1 Corinthians 7:5:Mark 3:20') &&
-        telemetryNote.includes('4c@Isaiah 7:14:Matthew 1:18,Matthew 1:24,Matthew 1:25') &&
-        telemetryNote.includes('4c@Matthew 1:23:Matthew 1:18,Matthew 1:24,Matthew 1:25'),
+        !telemetryNote.includes('4c@'),
     );
     const transcriptUnmutated = afterD4.rounds.CR4 === ts2Cr4WithJoined;
     const noRetryQueued = !afterD4.pending_round_retry;
@@ -522,7 +521,7 @@ async function main(): Promise<void> {
 
     check(
       'W14520-09',
-      'stageSingleRound D4 appends upgraded LIST-ONLY ORACLE PLY TELEMETRY with exact 4a/4b/4c rule@ref:missing (0 mutation, 0 retry); Plain C4 logs 0',
+      'stageSingleRound D4 appends upgraded LIST-ONLY ORACLE PLY TELEMETRY with exact 4a/4b rule@ref:missing (0 mutation, 0 retry); Plain C4 logs 0',
       hasExactDetails && transcriptUnmutated && noRetryQueued && chalGotNoTelemetry,
       `hasExactDetails=${hasExactDetails}, unmutated=${transcriptUnmutated}, noRetry=${noRetryQueued}, chalClean=${chalGotNoTelemetry}`,
     );

@@ -1798,6 +1798,19 @@ export function checkPlyRequiredVerses(
     }
   }
 
+  // Rule 4c asks Matthew 1:18, 1:24 and 1:25 under Matthew 1:23 and Isaiah 7:14. A row at [L1] or [L3] in an answer of the
+  // same round at Matthew 1:18 or 1:25 counts (Walls 19804, 19805 A, 19806 A 1).
+  const laidAtMatt118Or125 = new Set<string>();
+  for (const b of blocks) {
+    if (!expandRangeKeys(b.ref).some(k => k === 'Matthew 1:18' || k === 'Matthew 1:25')) continue;
+    let layer = '';
+    for (const l of b.lines) {
+      layer = l.match(/^[\s>*_-]*\[L([1-4])\]/i)?.[1] ?? layer;
+      if (layer !== '1' && layer !== '3') continue;
+      for (const m of l.matchAll(refRe)) for (const k of expandRangeKeys(m[1])) laidAtMatt118Or125.add(k);
+    }
+  }
+
   for (const b of blocks) {
     const bKeys = new Set<string>();
     const nonL4 = b.together.filter(l => !/^[\s>*_-]*\[L4\]/i.test(l));
@@ -1820,6 +1833,7 @@ export function checkPlyRequiredVerses(
       const missing = (sp.req || []).filter(k => {
         const ck = canonPressRef(k);
         if (bKeys.has(ck)) return false;
+        if (sp.rule === '4c' && laidAtMatt118Or125.has(ck)) return false;
         if (
           sp.rule === '4b' &&
           b.ref === '1 Corinthians 7:5' &&
@@ -2775,13 +2789,17 @@ export function checkSight32LukeSpan(
     if (blockHasAll5LukeRefs(ab.together, expandRangeKeys(ab.ref))) fullSpanBlockRefs.add(ab.ref);
   }
 
+  // Laid whole once, in the answers at Matthew 1:18 or in those at 1:25, the span counts for both (Walls 19799 B 2, 19806 A 2).
+  const wholeAtEitherHead = evaluated.some(e => e.t.together && e.missingRefs.length === 0);
+
   const out: Sight32SpanFinding[] = [];
   for (const e of evaluated) {
     const { t, d4SpiritMissing, fenceImperfectWarn } = e;
     const isSummaryLink = /^LINK\s+\d+$/i.test(t.ref);
     const anotherBlockSatisfiesFullSpan = [...fullSpanBlockRefs].some(ref => ref !== t.ref);
     const missingRefs =
-      isSummaryLink && anotherBlockSatisfiesFullSpan && e.missingRefs.length === SIGHT_32_SPAN_REQUIRED_REFS.length
+      (t.together && wholeAtEitherHead) ||
+      (isSummaryLink && anotherBlockSatisfiesFullSpan && e.missingRefs.length === SIGHT_32_SPAN_REQUIRED_REFS.length)
         ? []
         : e.missingRefs;
 
