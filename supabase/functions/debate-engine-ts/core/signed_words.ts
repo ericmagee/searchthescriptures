@@ -74,6 +74,14 @@ const RECON_STEP: Swap = [
   'A break that leaves a laid step unmet is not finished: weigh that step, and then grade the collision.',
 ];
 
+/** At the end of the REASON RULE on the page of the judges (W4, Wall 19354 A 3 b). */
+const OPEN_REASON =
+  ' On an `UNDERDETERMINED` collision `reason` quotes the words of the pressed verse that support each meaning and names the missing layer; the quotes stand whole.';
+
+/** The opening over the grades left open, on the page of the one return (W1, Wall 19351 A 4). */
+export const GRADES_LEFT_OPEN =
+  'GRADES LEFT OPEN, sent back once. This is no defect of form. Rule each collision named below by Commitment 7. Its grade may change, or it may stay. Where your ruling changes the grade of a link, give that link as well, in the form required before, with its `layers`. Your other grades stay as given.';
+
 /** Each text goes in once, at the place agreed, or the build stops: a swap that finds nothing is never passed over. */
 function put(text: string, [out, into]: Swap): string {
   const parts = text.split(out);
@@ -102,6 +110,7 @@ export const oversightMeaningWords = (line: string): string => when(line, OVERSI
 export const engineComputesWords = (line: string): string => when(line, ENGINE_COMPUTES);
 export const reconStepWords = (page: string): string => when(page, RECON_STEP);
 export const changedHereWords = (line: string): string => (judgesNewSignedWordsEnabled() ? line + CHANGED_HERE : line);
+export const openReasonWords = (rule: string): string => (judgesNewSignedWordsEnabled() ? rule + OPEN_REASON : rule);
 export const alarmWords = (line: string): string => (judgesNewSignedWordsEnabled() ? line + ALARM_NO_GROUND : line);
 
 /**

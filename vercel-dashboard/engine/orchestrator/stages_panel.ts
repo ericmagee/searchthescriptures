@@ -2644,6 +2644,8 @@ export async function runWaveBjStep2RetryInFreshStep(
         j.step2_pending_defects.every(d => isB3Defect(d) || isS4Defect(d));
       const besideKeystoneStatement = j.step2_pending_defects.filter(d => d.phase2_part !== 'KEYSTONE_STATEMENT');
       const onlyKeystoneStatement = besideKeystoneStatement.length === 0;
+      // With a grade left open the return holds only the items sent, whole sheet or parts: every other grade is kept by the merge.
+      const onlyItems = Boolean(j.sheet_given_in_parts) || j.step2_pending_defects.some(d => d.code === 'OPEN_WITHOUT_ITS_PARTS');
       const retryPrompt = onlyPhase2AnswerDefects
         ? buildPhase2Call2SendBackPrompt(
             j.step2_pending_defects.map(d => d.send_line || d.reason.replace(/^\[[^\]]+\]\s*/, '').trim()),
@@ -2651,11 +2653,11 @@ export async function runWaveBjStep2RetryInFreshStep(
             dashCfg,
           )
         : buildVerdictLedgerRetryUserPrompt(j.step2_pending_defects, phase2Active, {
-            includeConcedeAnswers: hasConcedeDefects || (!j.sheet_given_in_parts && dashCfg.concedeByCountEnabled),
+            includeConcedeAnswers: hasConcedeDefects || (!onlyItems && dashCfg.concedeByCountEnabled),
             includeStatementAnswers:
-              hasStatementDefects || (!j.sheet_given_in_parts && dashCfg.statementHeldAgainstGradesEnabled),
+              hasStatementDefects || (!onlyItems && dashCfg.statementHeldAgainstGradesEnabled),
             n5Active,
-            ...(j.sheet_given_in_parts || onlyKeystoneStatement ? { onlyItemsAtFault: true } : {}),
+            ...(onlyItems || onlyKeystoneStatement ? { onlyItemsAtFault: true } : {}),
           });
       const retryMsgs = [...baseThread, { role: 'user', content: retryPrompt }];
       const overridesBack = overridesSentBack(j.step2_pending_defects);
@@ -2741,7 +2743,7 @@ export async function runWaveBjStep2RetryInFreshStep(
               };
             }
           }
-          if (parsedRetry && j.sheet_given_in_parts) {
+          if (parsedRetry && onlyItems) {
             // Only the items at fault were asked for: an item that no fault names keeps its grade.
             const named = new Set(
               j.step2_pending_defects!
@@ -12378,6 +12380,7 @@ async function applyV2ViolationReplyToSeat(
             delete target.rows_answered;
           }
           delete target.weigh_first_lacks;
+          delete target.parts_missing;
           if (item.grade === 'DEFENDER_LINK_BROKEN' || item.grade === 'CHALLENGER_LINK_BROKEN') {
             if (item.pressed_verse) target.pressed_verse = item.pressed_verse;
             if (item.quoted_answer !== undefined) target.quoted_answer = item.quoted_answer;

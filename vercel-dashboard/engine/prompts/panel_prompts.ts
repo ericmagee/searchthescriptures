@@ -38,7 +38,7 @@ import { OVERRIDE_V2_DRAFT2_RULE, OVERRIDE_V2_REPLY_FORM_FIELDS } from '../core/
 import { overrideKeystoneFactEnabled, overrideTwoApproversEnabled } from '../core/panel_pipeline.ts';
 import { answersWordsWithGround, CIRCULAR_GROUND_STATEMENT_RULE, circularGroundQuoted, gradeWordsWithGround, statementWordsWithGround } from '../core/circular_ground.ts';
 import { acceptWords, collisionWords, enforcerIsNoGround, findingWords, linkGradeWords, meetsWords, otherCollisionWords, otherLinkWords, oversightVetoWords, silenceWords } from '../core/break_rule.ts';
-import { alarmWords, changedHereWords, engineComputesWords, liveRuleWords, oversightMeaningWords, reconStepWords, signedWords, silenceLeavesNothingOpen, judgesNewSignedWordsEnabled } from '../core/signed_words.ts';
+import { alarmWords, changedHereWords, engineComputesWords, GRADES_LEFT_OPEN, liveRuleWords, openReasonWords, oversightMeaningWords, reconStepWords, signedWords, silenceLeavesNothingOpen, judgesNewSignedWordsEnabled } from '../core/signed_words.ts';
 import { BARRED_L4_PHRASES_TEXT } from '../core/panel_cure_audit.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 import {
@@ -1336,13 +1336,13 @@ export function buildWaveBjLedgerRules1To4Lines(opts: {
     ? `   - ${getEffectiveJudgesLayersRule240(conseqOn)}`
     : '   - COMPACTNESS RULE: For non-adverse items (`STANDS`, `MEETS`, `UNDERDETERMINED`), OMIT `layers`, `pressed_verse`, `quoted_answer`, and `why_not_fit` (emit only ID/link/verse/status or grade). Emit full four-layer fields ONLY on adverse grades (`CONCEDED`, `UNFOOTED_L4`, `MISSES`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`).';
 
-  const compactnessAndReasonLine = otherLinkWords(
+  const compactnessAndReasonLine = openReasonWords(otherLinkWords(
     compactnessOrLayersHead +
     compactnessSuffix +
     ' REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. On these items `reason` field length MAX is 160 char. On any link whose own side heads it "NARROWED TO" (whatever grade you give it), and on every "NARROWED_SPARED" entry, `reason` MUST quote each changed or dropped Round 1 position sentence whole beside its later form (or marked dropped), plus the kept words if you grade it "NARROWED_SPARED". On a keystone graded "CONCEDED" under the KEYSTONE CONCEDE RULE the two quotes are given whole.' +
     positionsReasonSuffix +
     ' The rest of `reason` after those quotes: field length MAX is 160 char. On a collision, `reason` names the pressed verse and the answering verse by book, chapter and verse.',
-  );
+  ));
 
   const brokenBarLine =
     '   - 4-PART BROKEN BAR & STRICT [L1] RULE: Every "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" entry MUST include all four parts: (a) `pressed_verse` with Book Ch:V and exact KJV words, (b) `quoted_answer` verbatim substring copied from that side\'s laid answer block at that pressed verse (never a conclusion-only paraphrase; may be empty ONLY when no answer block exists at that verse), (c) `why_not_fit` explaining why the quoted answer fails to fit the pressed verse, and (d) `layers` (`l1`..`l4` with at least two lower layers `[L1]-[L3]` plus `[L4]`). STRICT LAYER 1 RULE: `layers.l1` MUST quote the collision\'s own `pressed_verse` (put all supporting verses in `layers.l3`).';
@@ -1464,7 +1464,7 @@ export function buildVerdictLedgerRetryUserPrompt(
 ): string {
   // Rev 2 Item 4: when Phase II is active, strip all engine bracket tags (`[CONCEDE_ANSWER:...]`,
   // `[STATEMENT_ANSWER:...]`, `[CODE]`) so only plain item/rule lines reach the judge.
-  const list = defects
+  const listOf = (ds: LedgerDefect[]): string => ds
     .map((d, i) => {
       if (phase2Notice) {
         if (d.send_line) return `${i + 1}. ${d.send_line}${d.send_print ? `\n${d.send_print}` : ''}`;
@@ -1479,19 +1479,22 @@ export function buildVerdictLedgerRetryUserPrompt(
     (opts?.includeStatementAnswers ? '"statement_answers":[...],' : '');
   const n5 = opts?.n5Active !== undefined ? opts.n5Active : phase2Notice;
   const resultForm = resultStatementTail(opts?.resultStatement !== false);
+  // A grade left open is no fault of form: it stands under its own opening, and only the items of form are to be "fixed".
+  const open = defects.filter(d => d.code === 'OPEN_WITHOUT_ITS_PARTS');
+  const form = defects.filter(d => d.code !== 'OPEN_WITHOUT_ITS_PARTS');
+  const fix = form.length > 0 ? 'Fix ONLY the mechanical/citation/schema defect(s) listed above' : '';
   const lines = [
     ...(phase2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(n5), ''] : []),
     JUDGE_ENFORCER_OPERATOR_MANTRA,
     '',
     JUDGE_FOUR_LAYER_CORE,
     '',
-    'STEP 2 MECHANICAL VALIDATION FAILED on the following item(s) in your Verdict Ledger JSON:',
-    list,
-    '',
+    ...(open.length > 0 ? [GRADES_LEFT_OPEN, listOf(open), ''] : []),
+    ...(form.length > 0 ? ['STEP 2 MECHANICAL VALIDATION FAILED on the following item(s) in your Verdict Ledger JSON:', listOf(form), ''] : []),
     `${
       opts?.onlyItemsAtFault
-        ? `Fix ONLY the mechanical/citation/schema defect(s) listed above. Return one strict JSON object that holds only these items, each in the form required before, with its \`layers\`: \`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]${resultForm}}\`. Where the list has no item of a kind, that array is empty. Your other grades stay as given. Do not repeat them or change them.`
-        : `Fix ONLY the mechanical/citation/schema defect(s) listed above and re-emit the complete strict JSON object (\`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]${resultForm}}\`) and nothing else.`
+        ? `${fix ? `${fix}. ` : ''}Return one strict JSON object that holds only these items, each in the form required before, with its \`layers\`: \`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]${resultForm}}\`. Where the list has no item of a kind, that array is empty.${open.length > 0 ? '' : ' Your other grades stay as given. Do not repeat them or change them.'}`
+        : `${fix ? `${fix} and re-emit` : 'Re-emit'} the complete strict JSON object (\`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]${resultForm}}\`) and nothing else.`
     } Every \`*_LINK_BROKEN\` MUST carry exact KJV \`pressed_verse\`, verbatim \`quoted_answer\` inside that side's laid answer block at that verse, \`why_not_fit\`, and \`layers\` (\`l1\`..\`l4\` with >=2 lower layers).${judgesWeighFirstOverrideEnabled() ? ' Every collision MUST carry `meanings` (and `both_agree` when both are AGREES), matching its grade, and `rows_answered` covering every printed row for any RULED AGAINST or UNFOOTED side with `words` quoted from a printed row; every `MISSES` MUST carry `rows_answered` covering every printed row of that side (and `missed_half` from the pressed verse on a half-answer MISSES).' : ''} Never grade \`UNANSWERED\` when an answer block exists at that verse.`,
     ...(defects.some(d => /^V\d+$/i.test(d.item_id.trim())) ? checkConditionLines(CHECK_FIELD_ORDER) : []),
   ];

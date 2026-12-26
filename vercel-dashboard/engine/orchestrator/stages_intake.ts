@@ -213,6 +213,7 @@ export async function stagePreChecks(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
+  judgesNewSignedWordsEnabled(); // It stops here, before any paid call, where another switch would put other words in its places.
   const [orderDetailed, models, gate] = await Promise.all([
     transports.db.readJudgeOrderDetailed
       ? transports.db.readJudgeOrderDetailed()

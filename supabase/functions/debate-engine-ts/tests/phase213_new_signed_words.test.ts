@@ -5,9 +5,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { evaluateOption1ChainSurvival } from '../core/contracts.ts';
-import { openGradeHasItsParts } from '../core/open_grade_parts.ts';
-import { judgesNewSignedWordsEnabled, noFailedLink } from '../core/signed_words.ts';
-import { deriveSeatOutcome, renderLedgerMarkdown, validateJudgeLedger } from '../core/verdict_ledger.ts';
+import { openGradeLacks, openLinkCauseLines, partsMissingLines } from '../core/open_grade_parts.ts';
+import { GRADES_LEFT_OPEN, judgesNewSignedWordsEnabled, noFailedLink } from '../core/signed_words.ts';
+import { deriveSeatOutcome, renderLedgerMarkdown, stampUnresolvedWeighFirstLacks, validateJudgeLedger } from '../core/verdict_ledger.ts';
+import { stagePreChecks } from '../orchestrator/stages_intake.ts';
+import { runWaveBjStep2RetryInFreshStep } from '../orchestrator/stages_panel.ts';
 import {
   buildCentralEnforcerMessages, buildFinalOversightMessages, buildPanelPosturePrompt, buildReconsiderationUserPrompt,
   buildVerdictLedgerJudgeMessages, buildVerdictLedgerRetryUserPrompt, JUDGE_ENFORCER_JAGR, POSTURE_PART2, PANEL_POSTURE_PROMPT,
@@ -80,6 +82,10 @@ test('NS-2: no page of a judge, of the Central Enforcer or of Final Oversight sa
       assert.ok(!/[^.!?"'] A verse that the meaning you ruled/.test(now), `${name}: the sentence before ends with a stop`);
     }
   }
+  const quotes = 'field length MAX is 160 char. On a collision, `reason` names the pressed verse and the answering verse by book, chapter and verse. On an `UNDERDETERMINED` collision `reason` quotes the words of the pressed verse that support each meaning and names the missing layer; the quotes stand whole.';
+  const ruled = Object.entries(pages).filter(([, page]) => off(page).includes(' REASON RULE: every `UNDERDETERMINED` collision'));
+  assert.ok(ruled.length > 0);
+  for (const [name, page] of ruled) assert.deepEqual([count(on(page), quotes), count(off(page), 'the quotes stand whole')], [1, 0], name);
   assert.equal(count(on(pages.oversight), 'that rests on silence alone, or whose layers do not show'), 1);
 });
 
@@ -152,10 +158,11 @@ test('NS-7: an open grade has its parts only with two quotes of the pressed vers
   const verse = 'When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.';
   const c = (reason: string): any => ({ id: 'P1', grade: 'UNDERDETERMINED', reason, layers: null });
   const whole = '"before they came together" carries the one and "was espoused to Joseph" the other; no [L3] row decides.';
-  assert.equal(openGradeHasItsParts(c(whole), verse), true);
-  assert.equal(openGradeHasItsParts(c(whole.replace('no [L3] row decides', 'both stand')), verse), false);
-  assert.equal(openGradeHasItsParts(c(whole.replace('was espoused to Joseph', 'words of another place')), verse), false);
-  assert.equal(openGradeHasItsParts(c('Both readings remain open.'), verse), false);
+  assert.deepEqual(openGradeLacks(c(whole), verse), []);
+  assert.deepEqual(openGradeLacks({ ...c('Open.'), layers: { statement: whole } }, verse), [], 'they may stand in the statement');
+  assert.deepEqual(openGradeLacks(c(whole.replace('no [L3] row decides', 'both stand')), verse), ['the missing layer']);
+  assert.deepEqual(openGradeLacks(c(whole.replace('was espoused to Joseph', 'words of another place')), verse), ['two quotes of the pressed verse']);
+  assert.deepEqual(openGradeLacks(c('Both readings remain open.'), verse), ['two quotes of the pressed verse', 'the missing layer']);
 });
 
 for (const [side, id, p, d] of [['DEFENDER', 'P1', 'V1', 'D2'], ['CHALLENGER', 'P2', 'V2', 'C2']] as const)
@@ -171,9 +178,80 @@ for (const [side, id, p, d] of [['DEFENDER', 'P1', 'V1', 'D2'], ['CHALLENGER', '
     const [defect, ...more] = on(() => back('Both stand.'));
     assert.equal(more.length, 0);
     const page = on(() => buildVerdictLedgerRetryUserPrompt([defect], true, { onlyItemsAtFault: true }));
-    assert.ok(page.includes(`COLLISION ${id}: you left it UNDERDETERMINED. Rule first which shown meaning the verse's own layers support: its words, the lexicon line quoted whole, its cross-references. If they support one, grade the link by that meaning. If they support both alike, quote the words of the pressed verse that support each and name the missing layer.`));
+    assert.ok(page.includes(`COLLISION ${id}: you left it UNDERDETERMINED. Rule first which shown meaning the verse's own layers support: its words, the lexicon line quoted whole, its cross-references. If they support one, grade the link by that meaning. If they support both alike, quote the words of the pressed verse that support each and name the missing layer. Write the two quotes and the missing layer in \`reason\`. The quotes stand whole; the rest of \`reason\` has its 160 characters.`));
+    assert.ok(page.includes(`${GRADES_LEFT_OPEN}\n1. COLLISION`) && !/MECHANICAL|Fix ONLY|Do not repeat them/.test(page), 'its own opening, and no fault of form');
+    const both = on(() => buildVerdictLedgerRetryUserPrompt([{ item_id: 'D1', code: 'MISSING_FOUR_PARTS', reason: 'no layers' }, defect], true, { onlyItemsAtFault: true }));
+    assert.ok(/MECHANICAL VALIDATION FAILED on [^\n]*\n1\. D1: no layers\n\nFix ONLY/.test(both) && both.includes(`${GRADES_LEFT_OPEN}\n1. COLLISION`));
+    const sheetNow = ledger('Both stand.');
+    stampUnresolvedWeighFirstLacks(sheetNow, [defect]);
+    assert.deepEqual(partsMissingLines(sheetNow.collisions).map(x => x.replace(/^.*?PARTS/, 'PARTS')), ['PARTS MISSING: two quotes of the pressed verse; the missing layer']);
+    assert.doesNotMatch(on(() => renderLedgerMarkdown('sol', sheetNow, deriveSeatOutcome(sheetNow))), /PARTS MISSING/, 'no page that a model reads holds the mark');
+    stampUnresolvedWeighFirstLacks(sheetNow, []);
+    assert.deepEqual(partsMissingLines(sheetNow.collisions), []);
     assert.ok(page.includes(CHECKLIST.pressed_verses.find((v: any) => v.id === p).means), 'the meaning of the pressing side is printed');
     assert.ok(page.includes(side === 'DEFENDER' ? 'The espousal stood.' : 'The oath is of the throne.'), 'the pressed link is printed');
     assert.ok(!/exclude/i.test(defect.send_line!));
     assert.match(defect.reason, new RegExp(`\\(LINK ${d}\\)$`));
   });
+
+for (const [side, id, link, other] of [['DEFENDER', 'P1', 'D2', 'D1'], ['CHALLENGER', 'P2', 'C2', 'C1']] as const)
+  test(`NS-9 ${side}: from a sheet in parts and from a whole sheet the return takes the open grade and the pressed link that its ruling changes, and nothing that only the printed answer names`, async () => {
+    const named = CHECKLIST.collisions.find((x: any) => x.id === id);
+    const all: any = {
+      links: [...CHECKLIST.defender_links, ...CHECKLIST.challenger_links].map((l: any) => ({ id: l.id, side: l.side, status: 'STANDS', reason: 'r', layers: LAYERS })),
+      answer_checks: CHECKLIST.pressed_verses.map((v: any) => ({ id: v.id, side: v.side, verse: v.verse, grade: 'MEETS', layers: LAYERS })),
+      collisions: CHECKLIST.collisions.map((x: any) => ({ ...x, grade: x.id === id ? 'UNDERDETERMINED' : 'STANDS', reason: 'r', layers: LAYERS })),
+    };
+    let asked = '';
+    const run = async (reply: any, parts: boolean) => {
+      const cp: any = { run_token: 't', rounds: ROUNDS, canonical_checklist: CHECKLIST, request: {}, seats: { judges: [], panel: [], alternates: [] }, enforcer_log: [] };
+      const j: any = { seat: 'sol', fam: 'openai', api_model: 'm', role: 'panel', raw_text: '', verdict_ledger: structuredClone(all), sheet_given_in_parts: parts, conversation_messages: [], step2_pending_defects: [{ item_id: id, code: 'OPEN_WITHOUT_ITS_PARTS', reason: `COLLISION ${id} (LINK ${link})`, send_line: `COLLISION ${id}: open.`, send_print: `BLOCK 1, LINK (${side}), [CR3]: LINK ${other}`, parts_missing: 'the missing layer' }] };
+      const kjv = { readVersesByRefs: async () => [] };
+      const out = await runWaveBjStep2RetryInFreshStep(cp, [j], { db: new Proxy(kjv, { get: (x: any, k) => x[k] ?? (async () => []) }), llm: { call: async (q: any) => (asked = q.messages.at(-1).content, { text: JSON.stringify(reply), finish_reason: 'stop', prompt_tokens: 1, completion_tokens: 1, elapsed_ms: 1 }) } } as any, 'PANEL_CURING');
+      return out.updatedOutcomes[0].verdict_ledger!;
+    };
+    const was = NAMES.concat('DECISION_STATEMENTS_ENABLED').map(n => [n, process.env[n]] as const);
+    Object.assign(process.env, { [NAMES[0]]: 'true', DECISION_STATEMENTS_ENABLED: 'true' });
+    NAMES.slice(1).forEach(n => delete process.env[n]);
+    try {
+      const lost = { id: link, side, status: 'UNFOOTED_L4', reason: `${named.verse} takes the verse away.`, layers: LAYERS };
+      const untold = { id: other, side, status: 'UNFOOTED_L4', reason: 'r', layers: LAYERS };
+      for (const parts of [true, false]) {
+        const now = await run({ links: [lost, untold], answer_checks: [], collisions: [{ ...named, grade: 'STANDS', reason: 'r', layers: LAYERS }] }, parts);
+        const status = (x: string) => now.links.find((y: any) => y.id === x)!.status;
+        assert.deepEqual([status(link), status(other), now.collisions.find(c => c.id === id)!.grade], ['UNFOOTED_L4', 'STANDS', 'STANDS'], `in parts: ${parts}`);
+        assert.equal(now.links.length, all.links.length);
+        assert.ok(/holds only these items/.test(asked) && !/complete strict JSON object/.test(asked));
+        const said = `The words "one" and "two"; the [L3] is missing. ${'x'.repeat(300)}`;
+        const kept = await run({ links: [], answer_checks: [], collisions: [{ ...named, grade: 'UNDERDETERMINED', reason: said, layers: LAYERS }] }, parts);
+        assert.equal(kept.collisions.find(c => c.id === id)!.reason, said, 'the reason is kept whole');
+      }
+    } finally {
+      was.forEach(([n, v]) => (v === undefined ? delete process.env[n] : (process.env[n] = v)));
+    }
+  });
+
+test('NS-10: a link that is open for want of a grade is told apart from one that the judge left open, on both sides', () => {
+  const { ledger, cl } = sheet([S, O, S], [S, O, S]);
+  for (const x of ledger.links) if (/3$/.test(x.id)) x.status = 'UNREADABLE';
+  const lines = on(() => openLinkCauseLines(ledger, deriveSeatOutcome(ledger, { checklist: cl } as any)));
+  assert.deepEqual(lines, ['Defender', 'Challenger'].map(s => `- ${s} links open for want of a grade: ${s[0]}3. Links that the judge left open: ${s[0]}2.`));
+  assert.deepEqual(off(() => openLinkCauseLines(ledger, deriveSeatOutcome(ledger, { checklist: cl } as any))), []);
+  ledger.collisions.forEach((c: any) => (c.grade = 'UNREADABLE'));
+  assert.match(on(() => openLinkCauseLines(ledger, deriveSeatOutcome(ledger, { checklist: cl } as any)))[0], /want of a grade: D2, D3\. Links that the judge left open: none/);
+  const clean = sheet([S, O, S], [S, S]);
+  assert.deepEqual(on(() => openLinkCauseLines(clean.ledger, deriveSeatOutcome(clean.ledger, { checklist: clean.cl } as any))), []);
+});
+
+test('NS-11: with an older switch beside the new one a debate stops at its first step, before anything is read or paid', async () => {
+  let used = 0;
+  const count: any = new Proxy({}, { get: () => () => { used++; return Promise.resolve({ ok: true, panel: [], alternate: [] }); } });
+  for (const other of NAMES.slice(1)) {
+    const was = NAMES.map(n => process.env[n]);
+    NAMES.forEach(n => delete process.env[n]);
+    process.env[NAMES[0]] = process.env[other] = 'true';
+    try { await assert.rejects(stagePreChecks({ request: { topic: 't' }, flags: {}, seats: {} } as any, { db: count, llm: count } as any), new RegExp(other)); }
+    finally { NAMES.forEach((n, i) => (was[i] === undefined ? delete process.env[n] : (process.env[n] = was[i]))); }
+  }
+  assert.equal(used, 0);
+});

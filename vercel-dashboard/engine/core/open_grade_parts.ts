@@ -5,7 +5,7 @@
  */
 import { answerBlocks, formatReconPrints, linkBlocks, type ReconPrint } from './recon_shown.ts';
 import { judgesNewSignedWordsEnabled } from './signed_words.ts';
-import type { CanonicalChecklist, LedgerCollisionEntry, LedgerDefect, LedgerSide } from './verdict_ledger.ts';
+import type { CanonicalChecklist, DerivedSeatOutcome, LedgerCollisionEntry, LedgerDefect, LedgerSide, VerdictLedger } from './verdict_ledger.ts';
 
 const id = (x: unknown): string => String(x ?? '').trim().toUpperCase();
 const words = (s: string): string => s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9']+/g, ' ').trim();
@@ -13,15 +13,15 @@ const LAYER = '(?:\\[?L[1-3]\\b|layers?\\b|lexicon|cross-?references?\\b|Hebrew|
 const MISSING = '(?:missing|lack(?:s|ing)?|absent|wanting|needed|needs?|no|not|none|neither|nor|without)';
 const NAMES_MISSING_LAYER = new RegExp(`\\b${MISSING}\\b[^.;]{0,120}${LAYER}|${LAYER}[^.;]{0,120}\\b${MISSING}\\b`, 'i');
 
-/** The words of the pressed verse quoted twice, once for each meaning, and the lower layer that is missing. */
-export function openGradeHasItsParts(c: LedgerCollisionEntry, verseText: string): boolean {
+/** What an open grade still lacks: the pressed verse quoted twice, once for each meaning, and the lower layer that is missing. */
+export function openGradeLacks(c: LedgerCollisionEntry, verseText: string): string[] {
   const l = c.layers;
   const links = l?.links && typeof l.links === 'object' ? Object.values(l.links) : [l?.links];
   const said = [c.reason, c.both_agree, l?.l2, l?.l3, ...links, l?.l4, l?.statement].filter((x): x is string => typeof x === 'string').join('\n');
   const verse = ` ${words(verseText)} `;
   const quotes = [...said.matchAll(/["\u201C]([^"\u201C\u201D\n]+)["\u201D]/g)].map(m => words(m[1])).filter(Boolean);
   const fromVerse = verse.trim() ? quotes.filter(q => verse.includes(` ${q} `)) : quotes;
-  return fromVerse.length >= 2 && NAMES_MISSING_LAYER.test(said);
+  return [...(fromVerse.length >= 2 ? [] : ['two quotes of the pressed verse']), ...(NAMES_MISSING_LAYER.test(said) ? [] : ['the missing layer'])];
 }
 
 export function openGradesWithoutTheirParts(
@@ -35,9 +35,10 @@ export function openGradesWithoutTheirParts(
     if (c.grade !== 'UNDERDETERMINED') return [];
     const listed = checklist?.collisions?.find(x => id(x.id) === id(c.id));
     const verses = listed?.verses?.length ? listed.verses : [listed?.verse || c.verse];
-    if (openGradeHasItsParts(c, verses.map(v => verseText(v) || '').join(' ') || c.pressed_verse || '')) return [];
+    const lacks = openGradeLacks(c, verses.map(v => verseText(v) || '').join(' ') || c.pressed_verse || '');
+    if (lacks.length === 0) return [];
     const side: LedgerSide = listed?.target_side ?? c.target_side ?? (c.def_link ? 'DEFENDER' : 'CHALLENGER');
-    return [{ c, side, verses, link: (side === 'DEFENDER' ? c.def_link : c.chal_link) || '' }];
+    return [{ c, lacks, side, verses, link: (side === 'DEFENDER' ? c.def_link : c.chal_link) || '' }];
   });
   if (back.length === 0) return [];
   // One list for all of them, so that a block which stands under one item is named, not printed again, under the next.
@@ -60,15 +61,31 @@ export function openGradesWithoutTheirParts(
     ];
   });
   const printed = formatReconPrints(prints);
-  return back.map(({ c, link }) => {
-    const line = `COLLISION ${c.id}: you left it UNDERDETERMINED. Rule first which shown meaning the verse's own layers support: its words, the lexicon line quoted whole, its cross-references. If they support one, grade the link by that meaning. If they support both alike, quote the words of the pressed verse that support each and name the missing layer.`;
+  return back.map(({ c, lacks, link }) => {
+    const line = `COLLISION ${c.id}: you left it UNDERDETERMINED. Rule first which shown meaning the verse's own layers support: its words, the lexicon line quoted whole, its cross-references. If they support one, grade the link by that meaning. If they support both alike, quote the words of the pressed verse that support each and name the missing layer. Write the two quotes and the missing layer in \`reason\`. The quotes stand whole; the rest of \`reason\` has its 160 characters.`;
     return {
       item_id: c.id,
       code: 'OPEN_WITHOUT_ITS_PARTS' as const,
       // The link is named here so that a sheet given in parts takes its grade too, where the ruling changes it.
       reason: `${line} (LINK ${link})`,
       send_line: line,
+      parts_missing: lacks.join('; '),
       send_print: [printed.get(`${id(c.id)} LINK`), printed.get(`${id(c.id)} ANSWER`)].filter(Boolean).join('\n'),
     };
   });
 }
+
+/** Each open link by its cause: the judge left a collision open, or a grade is not there to read. It stands in the transcript; no model reads it. */
+export function openLinkCauseLines(ledger: VerdictLedger | null | undefined, derived: DerivedSeatOutcome | null | undefined): string[] {
+  if (!judgesNewSignedWordsEnabled() || !ledger || !derived) return [];
+  return ([['Defender', derived.def_links_summary], ['Challenger', derived.chal_links_summary]] as const).flatMap(([side, summary]) => {
+    const open = summary?.open_links || [];
+    const left = open.filter(l => (ledger.collisions || []).some(c => c.grade === 'UNDERDETERMINED' && !c.not_entered_no_layers && id(side === 'Defender' ? c.def_link : c.chal_link) === id(l)));
+    const noGrade = open.filter(l => !left.includes(l));
+    return noGrade.length === 0 ? [] : [`- ${side} links open for want of a grade: ${noGrade.join(', ')}. Links that the judge left open: ${left.join(', ') || 'none'}.`];
+  });
+}
+
+/** The mark on an open grade whose parts are still missing after the one return. It is stored and stands in the transcript; no model reads it. */
+export const partsMissingLines = (collisions: LedgerCollisionEntry[] | null | undefined): string[] =>
+  (collisions || []).filter(c => c.grade === 'UNDERDETERMINED' && c.parts_missing).map(c => `- Collision ${c.id} (${c.verse}): PARTS MISSING: ${c.parts_missing}`);

@@ -8,6 +8,7 @@ import {
   type StudentBadTestimonyReportPayload,
 } from '../core/bad_testimony_dashboard.ts';
 import { judgesNewSignedWordsEnabled, noFailedLink } from '../core/signed_words.ts';
+import { openLinkCauseLines, partsMissingLines } from '../core/open_grade_parts.ts';
 import { krulText, unwrapJudgeTextForDisplay } from '../core/cure.ts';
 export { unwrapJudgeTextForDisplay };
 import { formatJudgeExitInterviewSection } from '../core/exit_interview.ts';
@@ -844,6 +845,7 @@ export function formatDebateMarkdown(
             '- **HELD (Defender Wins):** the Defender\'s chain is not collapsed and no link of it is left open.',
             '- **BROKEN (Challenger Wins):** the Defender\'s chain collapses (2 or more failed links, or its keystone is broken or conceded), the Challenger\'s chain is not collapsed, and no link of it is left open.',
             '- **UNDERDETERMINED:** every other case, or no valid 2-of-3 panel majority. An UNPROVEN side cannot win, the Defender and the Challenger alike.',
+            '- **HELD or BROKEN beside UNDERDETERMINED:** the word HELD or BROKEN in a judge\'s sheet says only whether the Defender\'s chain collapsed; the result says whether a side has won, and a chain that did not collapse is not by that alone proven.',
           ]
         : [
             '- **HELD (Defender Wins):** the Defender\'s chain stands and the Challenger\'s chain fails, OR both chains stand (an unbroken Defense holds on 0 vs 0).',
@@ -938,8 +940,10 @@ export function formatDebateMarkdown(
         ? '### FIRST JUDGING SHEET, NOT COUNTED\n\n' +
           noMarkers(unwrapJudgeTextForDisplay(j.first_judging_sheet))
         : '';
+    const partsMissing = [...openLinkCauseLines(j.verdict_ledger, j.derived_outcome), ...partsMissingLines(j.verdict_ledger?.collisions)];
     return (
       cleaned +
+      (partsMissing.length ? '\n\n' + partsMissing.join('\n') : '') +
       (cureNotes.length ? '\n\n' + cureNotes.join('\n') : '') +
       tieNotice +
       (exitInterviewBlock ? '\n\n' + exitInterviewBlock : '') +

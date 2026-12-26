@@ -165,6 +165,8 @@ export interface LedgerCollisionEntry {
   both_agree?: string;
   rows_answered?: LedgerRowAnsweredEntry[];
   weigh_first_lacks?: WeighFirstLackLabel[];
+  /** What an open grade still lacks after its one return (`open_grade_parts.ts`). */
+  parts_missing?: string;
   reason?: string;
   layers?: FourLayers;
   not_entered_no_layers?: boolean;
@@ -633,6 +635,8 @@ export interface LedgerDefect {
   send_line?: string;
   /** The words of the record printed under `send_line`. */
   send_print?: string;
+  /** What an open grade lacks. */
+  parts_missing?: string;
 }
 
 export type KjvCheckOutcome = boolean | 'OK' | 'MISMATCH' | 'ENGINE_FAULT';
@@ -3505,6 +3509,9 @@ export function stampUnresolvedWeighFirstLacks(
     const lacks = orderedLacks(idUp);
     if (lacks) c.weigh_first_lacks = lacks;
     else delete c.weigh_first_lacks;
+    const parts = (defects || []).find(d => d.code === 'OPEN_WITHOUT_ITS_PARTS' && String(d.item_id || '').trim().toUpperCase() === idUp)?.parts_missing;
+    if (parts) c.parts_missing = parts;
+    else delete c.parts_missing;
   }
   for (const l of ledger.links || []) {
     const id = String(l.id || '').trim().toUpperCase();
@@ -4666,7 +4673,8 @@ export function renderLedgerMarkdown(
       .flatMap(c => extractAllCanonicalKjvRefs(c.verse || c.pressed_verse || '').slice(0, 1))
       .filter((r, i, all) => named.has(r.key) && all.findIndex(x => x.key === r.key) === i)
       .map(r => r.key.replace(/\b[a-z]/g, m => m.toUpperCase()));
-    return at.length > 0 ? ` -- ${at.join(', ')} DID NOT BREAK THIS LINK: IT TOOK AWAY WHAT THE LINK STOOD ON` : '';
+    const by = [...(l.reason || '').matchAll(/["\u201C]([^"\u201C\u201D\n]+)["\u201D]/g)].map(m => `"${m[1].trim()}"`);
+    return at.length > 0 ? ` -- ${at.join(', ')} DID NOT BREAK THIS LINK: IT TOOK AWAY WHAT THE LINK STOOD ON${by.length > 0 ? `: ${by.join('; ')}` : ''}` : '';
   };
   const linkLines = (ledger.links || []).map(l => {
     const ks = l.is_keystone ? ' (KEYSTONE)' : '';
@@ -5477,6 +5485,7 @@ export function applyReconsiderationAndOversight(
         delete c.rows_answered;
       }
       delete c.weigh_first_lacks;
+      delete c.parts_missing;
       if (targetGrade === 'DEFENDER_LINK_BROKEN' || targetGrade === 'CHALLENGER_LINK_BROKEN') {
         // Hotfix 2 (`v0.73.2`): NEVER fabricate `quoted_answer = r.layers.l4` or bare `pressed_verse = c.verse`!
         if (r.pressed_verse && r.pressed_verse.trim()) c.pressed_verse = r.pressed_verse.trim();
@@ -5736,6 +5745,7 @@ export function applyReconsiderationAndOversight(
         delete col.quoted_answer;
         delete col.rows_answered;
         delete col.weigh_first_lacks;
+        delete col.parts_missing;
         if (ov.reason) col.why_not_fit = `OVERSIGHT VETO: ${ov.reason}`;
         else delete col.why_not_fit;
         applied++;
@@ -6026,6 +6036,7 @@ export function applyJudgeOversightAnswers(
             delete c.rows_answered;
           }
           delete c.weigh_first_lacks;
+          delete c.parts_missing;
           if (item.normGrade === 'DEFENDER_LINK_BROKEN' || item.normGrade === 'CHALLENGER_LINK_BROKEN') {
             if (item.ans.pressed_verse) c.pressed_verse = item.ans.pressed_verse;
             if (item.ans.quoted_answer) c.quoted_answer = item.ans.quoted_answer;
@@ -7019,6 +7030,7 @@ export function applyTempLayerStatementReply(params: {
             delete col.rows_answered;
           }
           delete col.weigh_first_lacks;
+          delete col.parts_missing;
           // The words of a break go with it (Wall 18922 C).
           if (normProposed === 'DEFENDER_LINK_BROKEN' || normProposed === 'CHALLENGER_LINK_BROKEN') {
             if (item.pressed_verse) col.pressed_verse = item.pressed_verse;
@@ -7179,6 +7191,7 @@ export function applyTempLayerStatementReply(params: {
       delete targetCol.rows_answered;
     }
     delete targetCol.weigh_first_lacks;
+    delete targetCol.parts_missing;
     if (normGrade === 'DEFENDER_LINK_BROKEN' || normGrade === 'CHALLENGER_LINK_BROKEN') {
       if (cc.pressed_verse) targetCol.pressed_verse = cc.pressed_verse;
       if (cc.quoted_answer) {
