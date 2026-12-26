@@ -79,6 +79,28 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
     assert.ok(!print(three, { config: { concedeByCountEnabled: false } }).includes('CONCEDES') && print(three).includes('CONCEDES'));
   }));
 
+  test(`P227-9 ${side}: a withdrawal with its tags or as a list, printed whole; as the answer where none was found; a reading of a round where the code found no words (Walls 19757 A, 19758 A)`, () => on('true', () => {
+    const bare = { quote: 'The servant sat by the well at the evening.', laid_quotes: ['The servant sat by the well at the evening.'], laid_sightings: undefined, laid_in_rounds: [`${me}1`], count: 1 };
+    const with4 = (text: string, over: object = {}) => entryFactsBlock({ phase2_ledger: [entry({ ...bare, ...over })] } as any, side, { ...rounds, [`${me}4`]: text });
+    const MORE = 'The camels knelt down there without the city.';
+    for (const t of [`I withdraw "[${me}1] ${bare.quote}"`, `I withdraw "[L4] ${bare.quote}"`, `I withdraw:\n- "${MORE}"\n- [${me}1] "${bare.quote}"`, `I withdraw:\n\n- "${MORE}"\n- "${bare.quote}"`, `I withdraw:\n\n> "${bare.quote}"\n> "${MORE}"`]) {
+      const p = with4(t);
+      assert.ok(p.includes(`YOUR ANSWER: [${me}4] "`) && !p.includes('NONE FOUND') && !/> "/.test(p), `${t}\n${p}`);
+      if (t.includes(MORE)) assert.ok(p.includes(MORE) && p.includes(`"${bare.quote}"`), `${t}\n${p}`);
+      assert.equal(p.split('I withdraw').length <= 3, true, p);
+    }
+    // Before the entry was shown it is a withdrawal and no answer.
+    const early = with4(`I withdraw "${bare.quote}"`, { entered_after_round: 4 });
+    assert.ok(early.includes('YOUR ANSWER: NONE. The entry was made after the last round.') && early.includes(`YOU WITHDREW: [${me}4]`), early);
+    for (const words of [null, '']) {
+      const read3 = { answer_refused: { round: `${me}3`, words, admin: { reason: 'It narrows.', taken: 'NARROWED' }, backup: { reason: 'It does not.' } } };
+      const p = with4(`Entry 1: "${bare.quote}" ANSWERED. It stands.`, read3);
+      const at = ['YOUR ANSWER: NONE FOUND', 'TAKEN BY THE DASHBOARD ADMIN AS NARROWED: It narrows.', `YOUR ANSWER: [${me}4] "Entry 1:`].map(x => p.indexOf(x));
+      assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2], p);
+      assert.ok(with4('Nothing on it.', read3).includes('YOUR ANSWER: NONE FOUND\nTAKEN BY THE DASHBOARD ADMIN'));
+    }
+  }));
+
   test(`P227-2 ${side}: a refused answer comes with both reasons, in the words of the judges' page; no reply, no reasons`, () => on('true', () => {
     const refused = (over: object) => print([entry({ answer_refused: { round: `${me}3`, words: 'My layers stand.', admin: { reason: 'The row\nnames no meal.' }, backup: { reason: 'It names the errand.', no_layer_named: true }, ...over } })]);
     assert.ok(refused({}).includes(`YOUR ANSWER: [${me}3] "My layers stand."\nNOT TAKEN BY THE DASHBOARD ADMIN: The row names no meal. NOT TAKEN BY THE BACKUP, NO LAYER NAMED: It names the errand.`));

@@ -6,7 +6,7 @@
 import { computePhase2ConcedeCounts, countedLinesOf, extractEnclosingBlock, formatBadTestimonyClassPlain, formatEntryLayersFromCard } from './bad_testimony_dashboard.ts';
 import type { BadTestimonyDashboardState, BadTestimonySide, Phase2LedgerEntry } from './bad_testimony_dashboard.ts';
 import { oneStepCountsOnceEnabled } from './circular_checks.ts';
-import { readersOfReply, replyToEntry } from './entry_reply.ts';
+import { plain, readersOfReply, replyToEntry } from './entry_reply.ts';
 import { wordsWithdrawn } from './withdrawn_answer.ts';
 
 type Rounds = Record<string, string | null | undefined>;
@@ -29,17 +29,17 @@ export function countedSightings(e: Phase2LedgerEntry): Array<{ round: string; q
   return all.length <= e.count ? all : Array.from({ length: e.count }, (_, k) => all[placeOfCount(all.length, e.count, k)]);
 }
 
-/** Where a side took the line, or a later laying of it, back in its own words after it laid it: the paragraph, with its round. */
-function withdrawalsOfEntry(e: Phase2LedgerEntry, own: string[], rounds: Rounds): string[] {
-  const plain = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** Where a side took the line, or a later laying of it, back in its own words after it laid it: the paragraph, with its round, and the list below it where the line stands there. */
+function withdrawalsOfEntry(e: Phase2LedgerEntry, own: string[], rounds: Rounds): Array<{ round: string; words: string }> {
   const lines = [{ round: e.round as string, words: e.quote }, ...e.laid_quotes.map((words, i) => ({ round: e.laid_in_rounds[i] || e.round, words }))];
   return own.flatMap(round => {
     const paras = String(rounds[round] || '').replace(/\r\n/g, '\n').split(/\n\s*\n/);
     return paras.flatMap((p, i) => {
       // "Entry 1:" before the withdrawal, or before the line that it takes back, is the head of the reply.
       const bare = p.replace(/^[\s>*_#-]*Entry\b[^":\u201c\n]{0,60}:[\s*_]*/gim, '');
-      const took = wordsWithdrawn(bare, paras[i + 1]).some(q => lines.some(l => l.round[2] < round[2] && ` ${plain(l.words)} `.includes(` ${plain(q)} `)));
-      return took ? [said(round, p)] : [];
+      const took = (next = ''): boolean => wordsWithdrawn(bare, next).some(q => lines.some(l => l.round[2] < round[2] && ` ${plain(l.words)} `.includes(` ${plain(q)} `)));
+      const list = wordsWithdrawn(bare, paras[i + 1]).length > wordsWithdrawn(bare).length ? `\n${paras[i + 1]}` : '';
+      return took(paras[i + 1]) ? [{ round, words: `${p}${list}`.replace(/^[ \t]*>[ \t]?/gm, '') }] : [];
     });
   });
 }
@@ -62,14 +62,20 @@ export function factsOfEntry(e: Phase2LedgerEntry, rounds: Rounds, conceded: str
   // The record holds the answer that a reader found; where none did, the code looks in the rounds after the entry was shown.
   const found = own.filter(r => Number(r[2]) > e.entered_after_round).map(round => ({ round, words: replyToEntry([e.quote, ...e.laid_quotes], String(rounds[round] || '').replace(/\r\n/g, '\n')) })).filter(x => x.words).pop();
   const read = refused?.words ? said(refused.round, refused.words) : e.response_quote && e.response_round ? tagged(e.response_round, e.response_quote) : '';
-  const readIn = refused?.words ? refused.round : read ? e.response_round! : '';
+  // A reader that took words which the code did not find has read that round too (AG, Wall 19758 A 3).
+  const wasRead = Boolean(refused && (refused.words || refused.admin.taken || refused.backup.taken));
+  const readIn = wasRead ? refused!.round : read ? e.response_round! : '';
   // A reply that is newer than the one the admins read stands behind it.
-  const newer = read && found && found.round[2] > readIn[2] ? said(found.round, found.words) : '';
-  const answer = read || (found ? said(found.round, found.words) : page === e.entered_after_round + 1 ? 'NONE YET. This round is your turn to answer it.' : e.entered_after_round >= 4 ? 'NONE. The entry was made after the last round.' : 'NONE FOUND');
+  const newer = readIn && found && found.round[2] > readIn[2] ? said(found.round, found.words) : '';
+  const withdrew = withdrawalsOfEntry(e, own, rounds);
+  // A withdrawal written after the entry was shown is the side's answer to it (W4, Wall 19757 A 3).
+  const after = withdrew.filter(w => Number(w.round[2]) > e.entered_after_round);
+  const tookBack = !read && !found && after.length > 0;
+  const answer = read || (tookBack ? after.map(w => said(w.round, w.words)).join(' ') : found && !newer ? said(found.round, found.words) : page === e.entered_after_round + 1 ? 'NONE YET. This round is your turn to answer it.' : e.entered_after_round >= 4 ? 'NONE. The entry was made after the last round.' : 'NONE FOUND');
   const reason = e.class === 'CLASS 1' ? flat(e.card?.l4_footing?.disputed_ground_used) : '';
   // The open entries of the page, just above, print these layers for an entry that is open.
   const why = page && e.status === 'OPEN' ? null : formatEntryLayersFromCard(e.card, kjv, lexicon);
-  const withdrew = withdrawalsOfEntry(e, own, rounds);
+  const alsoWithdrew = tookBack ? withdrew.filter(w => !after.includes(w)) : withdrew;
   return [
     `ENTRY ${e.num} | ${formatBadTestimonyClassPlain(e.class)} | ${flat(e.link_id) ? `LINK ${flat(e.link_id).replace(/^LINK\s+/i, '')}` : 'NO LINK'} | counts ${e.count}${STATE[e.status] ? ` | ${STATE[e.status]}` : ''} | entered after Round ${e.entered_after_round}`,
     `THE LINE CHARGED: ${said(e.round, e.quote)}`,
@@ -78,9 +84,9 @@ export function factsOfEntry(e: Phase2LedgerEntry, rounds: Rounds, conceded: str
     ...(reason && !/^NONE/i.test(reason) ? [`THE REASON OF THE STEP, AS THE DASHBOARD ADMIN COPIED IT: ${reason}`] : []),
     `WHAT MADE THE COUNT: ${countedSightings(e).map((s, i) => `(${i + 1}) ${said(s.round, s.quote)}`).join(' ')}`,
     `${whose} ANSWER: ${answer}`,
-    ...(refused && (refused.words || refused.admin.taken || refused.backup.taken) ? [readersOfReply(refused)] : []),
+    ...(refused && wasRead ? [readersOfReply(refused)] : []),
     ...(newer ? [`${whose} ANSWER: ${newer}`] : []),
-    ...(withdrew.length > 0 ? [`${whose === 'YOUR' ? 'YOU' : 'IT'} WITHDREW: ${withdrew.join(' ')}`] : []),
+    ...(alsoWithdrew.length > 0 ? [`${whose === 'YOUR' ? 'YOU' : 'IT'} WITHDREW: ${alsoWithdrew.map(w => said(w.round, w.words)).join(' ')}`] : []),
     ...(conceded.length > 0 ? [`THIS ENTRY CONCEDES ${conceded.map(id => `LINK ${id}`).join(', ')}.`] : []),
   ];
 }
@@ -94,7 +100,7 @@ export function keystoneConcedeOf(state: BadTestimonyDashboardState, side: BadTe
 }
 
 /** The print of one side; empty where nothing counts or concedes. The caller asks for the switch. */
-export function entryFactsBlock(state: BadTestimonyDashboardState | null | undefined, side: BadTestimonySide, rounds: Rounds, o: FactsOptions = {}): string {
+export function entryFactsBlock(state: BadTestimonyDashboardState | null | undefined, side: BadTestimonySide, rounds: Rounds, o: Omit<FactsOptions, 'whose'> = {}): string {
   if (!state) return '';
   const ledger = state.phase2_ledger || [];
   const counted = countedLinesOf(ledger, side);
