@@ -319,7 +319,7 @@ const partPages = (first: boolean): string[] => {
 };
 const COME_FIRST = 'The links come first in this sheet: change the link in `changed` at the part of the collisions.';
 
-test('NS-10: the rule on a verse taken away fits every page: no array is named, and a sheet asked with its links first says where the link is changed', () => {
+test('NS-14: the rule on a verse taken away fits every page: no array is named, and a sheet asked with its links first says where the link is changed', () => {
   for (const [name, page] of Object.entries(pages)) assert.equal(count(on(page), 'before you write `links[]`'), 0, name);
   for (const page of [pages.judge, pages.enforcer, pages.oversight]) assert.ok(count(on(page), "rule the collisions before you grade the links, so that the link's grade there carries it.") >= 1);
   const kinds = startSheetParts(FEW, false)!.parts.map(p => p.kind);
@@ -330,7 +330,7 @@ test('NS-10: the rule on a verse taken away fits every page: no array is named, 
   assert.ok(off(() => partPages(false)).every(p => !p.includes(COME_FIRST)));
 });
 
-test('NS-11: the returns name the statement beside the layers, and an unfinished sheet asks for the words of the link', () => {
+test('NS-15: the returns name the statement beside the layers, and an unfinished sheet asks for the words of the link', () => {
   const said = process.env.DECISION_STATEMENTS_ENABLED;
   try {
     for (const statements of ['true', 'false']) {
@@ -369,6 +369,25 @@ for (const [side, p, q, id] of [['DEFENDER', 'CR', 'DR', 'D2'], ['CHALLENGER', '
   assert.deepEqual(faults(on, [gone('Luke 2:5, [L3]')]), [FEWER]);
   assert.deepEqual(faults(on, [gone('Acts 2:30, [L3]')]), [], 'another [L3] verse still carries the layer');
   assert.deepEqual(faults(off, [gone('Matthew 1:18, [L1]')]), [], 'off: as today');
+  // Several sets of layers in one link (Walls 19752 B, 19754 B).
+  const second = '[L1] Matthew 1:19 "Then Joseph her husband"\n\n[L1] Matthew 1:20 "Mary thy wife"\n[L2] aner (G435), "husband"\n[L3] "And Adam knew Eve his wife" (Genesis 4:1); "of the seed of David" (Romans 1:3)\n[L4] The row names him husband, and the word is the word for a man, and the third tells the means.';
+  const more = [row('[L1]', 'Then Joseph her husband', 'The row names him husband'), row('[L2]', 'aner (G435)', 'the word is the word for a man'), row('[L3]', 'And Adam knew Eve his wife', 'the third tells the means'), { layer: 'OWN WORDS', words: `[${p}3] "The row names him husband"` }];
+  const first = rounds[`${p}3`];
+  const twoSets = (rows: any[], extra: any[], blocks = [`${first}\n\n${second}`]) => {
+    const all = { ...rounds, [`${p}3`]: blocks.join('\n\n') };
+    const pr = { ...lift, blocks: blocks.map(text => ({ side, round: `${p}3`, text })) };
+    return on(() => reconShownFaults(pr, 'STANDS', [...rows, ...extra], all));
+  };
+  const lost = gone('Matthew 1:18, [L1]');
+  for (const blocks of [undefined, [first, second]]) {
+    assert.deepEqual(twoSets([...shown, ...more], [lost], blocks), [], 'the other set stands');
+    assert.deepEqual(twoSets(shown, [lost], blocks), ['the [L2] of the block is not quoted', FEWER], 'only the lost set is shown');
+    assert.deepEqual(twoSets(more, [gone('Matthew 1:19, [L1]')], blocks), [], 'one [L1] of two is taken: the set stands on the other');
+    assert.deepEqual(twoSets(more, [gone('Matthew 1:19, [L1]'), gone('Matthew 1:20, [L1]')], blocks), [FEWER], 'both [L1] taken: the set falls');
+  }
+  // Words quoted without the name of their verse fall with it; those beside them in one line stand.
+  assert.deepEqual(twoSets([more[0], { ...more[1], link: 'NO LINK' }, more[2], more[3]], [gone('Genesis 4:1, [L3]')]), [FEWER]);
+  assert.deepEqual(twoSets([more[0], { ...more[1], link: 'NO LINK' }, row('[L3]', 'of the seed of David', 'the third tells the means'), more[3]], [gone('Genesis 4:1, [L3]')]), []);
   // The grade that rests on the loss.
   const press = print('STANDS', 'UNFOOTED_L4');
   assert.deepEqual(faults(on, [gone('Matthew 1:18, [L1]')], press, 'UNFOOTED_L4'), []);
@@ -382,6 +401,7 @@ for (const [side, p, q, id] of [['DEFENDER', 'CR', 'DR', 'D2'], ['CHALLENGER', '
   assert.equal(count(on(() => reconShownForms([print('CONCEDED', 'STANDS')])), form), 0, 'asked for only where the footing is in question');
   const still = 'Where two or more still stand, each with its link, ground (a) does not stand.';
   assert.deepEqual([on, off].map(at => at(() => [count(reconStepWords(RECON_SHOWN_WORDS), still), count(reconStepWords(RECON_SHOWN_WORDS), 'Where two or more are shown')])), [[1, 0], [0, 1]]);
+  assert.equal(count(on(() => reconStepWords(RECON_SHOWN_WORDS)), 'a set of layers that loses its [L1] loses its [L2] and [L3] with it, and the other sets of the link stand.'), 1);
 });
 
 test('NS-13: where the words of the link are owed, on the pages that do not ask for every collision whole', () => {

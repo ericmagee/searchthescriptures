@@ -285,6 +285,38 @@ function stands(quote: string, texts: string[]): boolean {
   return holds([quote]) || holds([...quote.matchAll(/["\u201C]([^"\u201C\u201D]+)["\u201D]/g)].map(m => m[1]));
 }
 
+/**
+ * What still stands of a block once verses are taken away (W4, Wall 19752 B; AG, Wall 19754 B). A block can hold several sets of layers: a set
+ * opens at an [L1] line that does not follow another one, and it falls only when every [L1] verse in it is taken away. In a set that is left, the
+ * words of a verse taken away do not stand either, also where they are quoted without its name.
+ */
+function stillStanding(block: string, goneL1: string[], gone: string[]): string[] {
+  const sets: Array<{ l1: string[]; lines: string[] }> = [{ l1: [], lines: [] }];
+  let afterL1 = false;
+  for (const line of block.split('\n').filter(l => l.trim())) {
+    const isL1 = /^[\s>*_\-\u2022]*\[L1\]/i.test(line);
+    if (isL1 && !afterL1) sets.push({ l1: [], lines: [] });
+    const set = sets[sets.length - 1];
+    if (isL1) set.l1.push(...refsOf(line.split(/\[L[2-4]\]/i)[0]));
+    set.lines.push(line);
+    afterL1 = isL1;
+  }
+  return sets.filter(s => s.l1.length === 0 || !s.l1.every(v => goneL1.includes(v))).flatMap(s => {
+    const texts = [''];
+    for (const line of s.lines) {
+      const parts = /^[\s>*_\-\u2022]*\[L[13]\]/i.test(line) ? line.split(/["\u201C\u201D]/) : [line];
+      const nameFirst = refsOf(parts[0]).length > 0;
+      parts.forEach((part, i) => {
+        const itsVerse = i % 2 === 1 ? refsOf((nameFirst ? parts[i - 1] : parts[i + 1]) || '') : [];
+        if (itsVerse.some(v => gone.includes(v))) texts.push('');
+        else texts[texts.length - 1] += `${i % 2 === 1 ? '"' : ' '}${part}${i % 2 === 1 ? '"' : ''}`;
+      });
+      texts[texts.length - 1] += '\n';
+    }
+    return texts;
+  });
+}
+
 /** What the judge has not shown for the grade it ends on. */
 export function reconShownFaults(p: ReconPrint, finalGrade: string, shown: ReconShown[], rounds: Rounds): string[] {
   const grade = upper(finalGrade);
@@ -328,11 +360,13 @@ export function reconShownFaults(p: ReconPrint, finalGrade: string, shown: Recon
         if (!refsOf(s.verse || '')[0] || !/\bL[13]\b/i.test(s.verse || '')) faults.add('the verse taken away and its layer are not named');
       }
       const goneVerses = gone.flatMap(s => refsOf(s.verse || ''));
-      const counts = (s: ReconShown): boolean => !gone.includes(s) && !gone.some(g => /\bL1\b/i.test(g.verse || '')) && !refsOf(s.words || '').some(v => goneVerses.includes(v));
+      const goneL1 = gone.filter(s => /\bL1\b/i.test(s.verse || '')).flatMap(s => refsOf(s.verse || ''));
+      const left = gone.length > 0 ? own.flatMap(t => stillStanding(t, goneL1, goneVerses)) : own;
+      const counts = (s: ReconShown): boolean => !gone.includes(s) && !refsOf(s.words || '').some(v => goneVerses.includes(v)) && stands(s.words || '', left);
       // Ground (a) falls only where two or more are shown, each with its link (Wall 19167 C).
       if (p.lift && grade === 'STANDS' && upper(p.judge_grade) === 'UNFOOTED_L4' && circular.length === 0) {
         const linked = ['L1', 'L2', 'L3'].filter(l =>
-          at(new RegExp(`\\b${l}\\b`, 'i')).some(s => counts(s) && stands(s.words || '', own) && !NO_LINK.test(s.link || '') && stands(s.link || '', own)));
+          at(new RegExp(`\\b${l}\\b`, 'i')).some(s => counts(s) && !NO_LINK.test(s.link || '') && stands(s.link || '', own)));
         if (linked.length < 2) faults.add('STANDS is given, and fewer than two of the lower layers are quoted, each with its link to the step');
       }
     }

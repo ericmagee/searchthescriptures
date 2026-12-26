@@ -89,10 +89,10 @@ const RECON_STEP: Swap = [
   'A step left unmet makes the collision UNDERDETERMINED at most.',
   'A break that leaves a laid step unmet is not finished: weigh that step, and then grade the collision.',
 ];
-/** The same page counts a layer only where its verse still stands (W1, Wall 19728 C, P2-2). */
+/** The same page counts a layer only where its verse still stands (W1, Wall 19728 C, P2-2; the sets of a link, W4, Wall 19752 B). */
 const RECON_STILL_STAND: Swap = [
   'Where two or more are shown, each with its link, ground (a) does not stand.',
-  'Where two or more still stand, each with its link, ground (a) does not stand. A layer on a verse that is taken away under Commitment 7 does not stand, and a block that loses its [L1] loses its [L2] and [L3] with it. Where the grade rests on that, quote the words that take the verse away, and name the verse and its layer.',
+  'Where two or more still stand, each with its link, ground (a) does not stand. A layer on a verse that is taken away under Commitment 7 does not stand, and a set of layers that loses its [L1] loses its [L2] and [L3] with it, and the other sets of the link stand. Where the grade rests on that, quote the words that take the verse away, and name the verse and its layer.',
 ];
 
 /** At the end of the REASON RULE on the page of the judges (W4, Wall 19354 A 3 b). */
