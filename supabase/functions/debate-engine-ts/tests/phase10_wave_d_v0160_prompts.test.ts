@@ -77,7 +77,7 @@ async function main(): Promise<void> {
   {
     const requiredLiveDsysSnippets = [
       'THE SPAN FROM ANNOUNCEMENT TO FINDING AND D4 COVENANT-ORIGIN',
-      'Whenever Matthew 1:18, Matthew 1:25, or Luke 1:34 is pressed',
+      'Whenever Matthew 1:18, Matthew 1:23, Matthew 1:25, Luke 1:34, or Luke 1:35 is pressed',
       '"Of the Holy Ghost" is the covenant-origin marker, not the begetter',
       'Luke 1:31',
       'Luke 1:34',
@@ -106,7 +106,7 @@ async function main(): Promise<void> {
       '(6) CLOSE NEW-VERSE GUARD (B10):',
       '(7) THE SPAN FROM ANNOUNCEMENT TO FINDING AND D4 COVENANT-ORIGIN:',
       '(8) THE ANGEL\'S "FOR" ON MATTHEW 1:20:',
-      'whenever Matthew 1:18, Matthew 1:25, or Luke 1:34 is pressed',
+      'whenever Matthew 1:18, Matthew 1:23, Matthew 1:25, Luke 1:34, or Luke 1:35 is pressed',
       '"Of the Holy Ghost" is the covenant-origin marker, not the begetter',
     ].filter(s => !REV49_ORACLE_HARDENING_DIRECTIVE.includes(s));
 
