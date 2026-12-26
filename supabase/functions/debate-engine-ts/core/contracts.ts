@@ -227,8 +227,8 @@ export function evaluateOption1ChainSurvival(
       ? input.challengerConceded
       : NaN;
 
-  const defCollapsed = ds === 'COLLAPSED' || (Number.isFinite(dc) && dc >= 2);
-  const chalCollapsed = cs === 'COLLAPSED' || (Number.isFinite(cc) && cc >= 2);
+  const defCollapsed = ds === 'COLLAPSED' || ds === 'KEYSTONE BROKEN' || (Number.isFinite(dc) && dc >= 2);
+  const chalCollapsed = cs === 'COLLAPSED' || cs === 'KEYSTONE BROKEN' || (Number.isFinite(cc) && cc >= 2);
   const ks = input.keyState ? String(input.keyState).trim().toUpperCase() : null;
   const keystoneFailedPositively = ks === 'BROKEN' || ks === 'WITHDRAWN' || ks === 'CONCEDED';
 
@@ -284,7 +284,7 @@ export function evaluateOption1ChainSurvival(
     const why = chalExclBar
       ? chalExclBar
       : chalCollapsed
-        ? 'CHALLENGE STANDING is COLLAPSED (Rulings 110 & 122 / two-strike rule: a COLLAPSED challenger cannot hold CHALLENGER WINS)'
+        ? `CHALLENGE STANDING is ${cs === 'KEYSTONE BROKEN' ? 'KEYSTONE BROKEN' : 'COLLAPSED'} (Rulings 110 & 122 / two-strike rule: a failed challenger chain cannot hold CHALLENGER WINS)`
         : `${chalBrokenLinks} CHALLENGER LINK BROKEN collision(s) (Rulings 110 & 122: CHALLENGER WINS requires 0 challenger broken links)`;
     return {
       word: 'UNDERDETERMINED',

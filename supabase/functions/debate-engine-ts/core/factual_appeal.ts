@@ -48,6 +48,11 @@ const ALLOWED_VERDICT_TAGS = new Set<string>([
 ]);
 const ALLOWED_STANDINGS = new Set<string>([
   'SELF-SUPPORTED',
+  'UNBROKEN',
+  'KEYSTONE HELD',
+  'KEYSTONE NOT CHALLENGED',
+  'KEYSTONE BROKEN',
+  'ONE LINK FAILED',
   'UNPROVEN',
   'PROP-DEPENDENT',
   'COLLAPSED',
@@ -251,16 +256,21 @@ export function inspectJudgeInternalConsistency(
     const rm = line.match(/^RESULT\s*:\s*(DEFENDER WINS|CHALLENGER WINS|UNDERDETERMINED|NO VERDICT|HELD|BROKEN)\b/i);
     if (rm) resultWord = rm[1].toUpperCase();
 
-    const km = line.match(/^KEYSTONE\s*:\s*.*?\b(STANDS|BROKEN|WITHDRAWN|CONCEDED)\b/i);
+    const km = line.match(
+      /^KEYSTONE\s*:\s*(?:D\d+\s*(?:--|\u2014|\u2013|-|:)\s*|.*?(?:--|\u2014|\u2013|-|:)\s*)(STANDS|HELD|NOT\s+CHALLENGED|challenged,\s*not\s+broken|BROKEN|WITHDRAWN|CONCEDED)\b/i,
+    );
     if (km) {
-      const ks = km[1].toUpperCase();
-      keystoneStatus = ks === 'STANDS' ? 'STANDS' : 'BROKEN';
+      const ks = km[1].toUpperCase().replace(/\s+/g, ' ');
+      keystoneStatus =
+        ks === 'STANDS' || ks === 'HELD' || ks === 'NOT CHALLENGED' || ks === 'CHALLENGED, NOT BROKEN'
+          ? 'STANDS'
+          : 'BROKEN';
     }
 
-    const dsm = line.match(/^DEFENSE STANDING\s*:\s*(SELF-SUPPORTED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i);
+    const dsm = line.match(/^DEFENSE STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i);
     if (dsm) defenseStanding = dsm[1].toUpperCase();
 
-    const csm = line.match(/^CHALLENGE STANDING\s*:\s*(SELF-SUPPORTED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i);
+    const csm = line.match(/^CHALLENGE STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i);
     if (csm) challengeStanding = csm[1].toUpperCase();
 
     const dcm = line.match(/^CONCEDED LINKS\s*:\s*(\d+)\b/i);
@@ -284,16 +294,16 @@ export function inspectJudgeInternalConsistency(
   if (resultWord === 'DEFENDER WINS' && keystoneStatus === 'BROKEN') {
     contradictions.push('RESULT states DEFENDER WINS while KEYSTONE states BROKEN');
   }
-  if (resultWord === 'DEFENDER WINS' && defenseStanding === 'COLLAPSED') {
-    contradictions.push('RESULT states DEFENDER WINS while DEFENSE STANDING is COLLAPSED');
+  if (resultWord === 'DEFENDER WINS' && (defenseStanding === 'COLLAPSED' || defenseStanding === 'KEYSTONE BROKEN')) {
+    contradictions.push(`RESULT states DEFENDER WINS while DEFENSE STANDING is ${defenseStanding}`);
   }
-  if (resultWord === 'CHALLENGER WINS' && challengeStanding === 'COLLAPSED') {
-    contradictions.push('RESULT states CHALLENGER WINS while CHALLENGE STANDING is COLLAPSED');
+  if (resultWord === 'CHALLENGER WINS' && (challengeStanding === 'COLLAPSED' || challengeStanding === 'KEYSTONE BROKEN')) {
+    contradictions.push(`RESULT states CHALLENGER WINS while CHALLENGE STANDING is ${challengeStanding}`);
   }
-  if ((defenseStanding === 'SELF-SUPPORTED' || defenseStanding === 'UNPROVEN') && concededLinks !== null && concededLinks > 0) {
+  if ((defenseStanding === 'SELF-SUPPORTED' || defenseStanding === 'UNBROKEN' || defenseStanding === 'UNPROVEN') && concededLinks !== null && concededLinks > 0) {
     contradictions.push(`DEFENSE STANDING is ${defenseStanding} while CONCEDED LINKS is ${concededLinks}`);
   }
-  if ((challengeStanding === 'SELF-SUPPORTED' || challengeStanding === 'UNPROVEN') && chalConcededLinks !== null && chalConcededLinks > 0) {
+  if ((challengeStanding === 'SELF-SUPPORTED' || challengeStanding === 'UNBROKEN' || challengeStanding === 'UNPROVEN') && chalConcededLinks !== null && chalConcededLinks > 0) {
     contradictions.push(`CHALLENGE STANDING is ${challengeStanding} while CHALLENGER CONCEDED LINKS is ${chalConcededLinks}`);
   }
   // Note (v0.8.5 calibration from Run 45733 1344/1345/1346): live `pkgRCD` derives
@@ -566,7 +576,7 @@ export function detectDeterministicContradictionClaims(
     // - An error favoring Challenger (CHALLENGER WINS over KEYSTONE STANDS / COLLAPSED, or CHALLENGE STANDING SELF-SUPPORTED despite concessions/broken links) aggrieves Defender.
     // - An error favoring Defender (DEFENDER WINS over KEYSTONE BROKEN / COLLAPSED, or DEFENSE STANDING SELF-SUPPORTED despite concessions/broken links) aggrieves Challenger.
     const side: AppealSide =
-      /^RESULT states CHALLENGER WINS|^CHALLENGE STANDING is (?:SELF-SUPPORTED|UNPROVEN)/i.test(c)
+      /^RESULT states CHALLENGER WINS|^CHALLENGE STANDING is (?:SELF-SUPPORTED|UNBROKEN|UNPROVEN)/i.test(c)
         ? 'defender'
         : 'challenger';
     const excerpt = /^RESULT states/i.test(c)
@@ -719,7 +729,7 @@ export function applyFactualAppealResponse<
         : anyFieldChanged
           ? null
           : outcome.engine_result_word;
-    const isZeroFailed = (s: string): boolean => s === 'SELF-SUPPORTED' || s === 'UNPROVEN';
+    const isZeroFailed = (s: string): boolean => s === 'SELF-SUPPORTED' || s === 'UNBROKEN' || s === 'UNPROVEN';
     const isAdverseAppealMove =
       nextDefConceded > outcome.conceded_links ||
       nextChalConceded > outcome.challenger_conceded_links ||

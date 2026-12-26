@@ -207,16 +207,16 @@ test('OLC-3 (WALL-17904 b): renderLedgerMarkdown emits Defender & Challenger key
     collisions: [],
   });
 
-  // Case A: Defender D6 STANDS, Challenger CK BROKEN (conceded)
+  // Case A: Defender D6 NOT CHALLENGED (unpressed, not broken), Challenger CK BROKEN (conceded)
   const ledA = makeLedger('STANDS', 'CONCEDED');
   const derA = deriveSeatOutcome(ledA);
   const mdA = renderLedgerMarkdown('sol', ledA, derA);
-  assert.equal(mdA.includes('\nKEYSTONE: D6 -- STANDS\n'), true, `Expected Defender keystone link name; got:\n${mdA.slice(0, 300)}`);
+  assert.equal(mdA.includes('\nKEYSTONE: D6 -- NOT CHALLENGED\n'), true, `Expected Defender keystone link name; got:\n${mdA.slice(0, 300)}`);
   assert.equal(mdA.includes('\nCHALLENGER KEYSTONE: CK -- BROKEN\n'), true, `Expected Challenger keystone link name; got:\n${mdA.slice(0, 300)}`);
 
   const rcA = rcLines386(mdA);
-  assert.equal(rcA.key?.raw, 'KEYSTONE: D6 -- STANDS', 'rcLines386 must capture Defender KEYSTONE line without Challenger clobbering it');
-  assert.equal(ks586(rcA.key?.raw), 'STANDS', 'ks586 must parse STANDS (no longer null)');
+  assert.equal(rcA.key?.raw, 'KEYSTONE: D6 -- NOT CHALLENGED', 'rcLines386 must capture Defender KEYSTONE line without Challenger clobbering it');
+  assert.equal(ks586(rcA.key?.raw), 'STANDS', 'ks586 must normalize NOT CHALLENGED to STANDS');
   assert.equal(isSubstantiveJudgeRewriteLine('KEYSTONE: D6 -- STANDS'), true);
   assert.equal(isAdverseJudgeRewriteLine('CHALLENGER KEYSTONE: CK -- BROKEN'), true);
 
@@ -237,12 +237,12 @@ test('OLC-3 (WALL-17904 b): renderLedgerMarkdown emits Defender & Challenger key
   assert.equal(scoreA.outcome, 'DEFENDER PREVAILS');
   assert.equal(scoreA.panel_verdict, 'HELD');
 
-  // Case B: Defender D6 BROKEN (conceded), Challenger CK STANDS
+  // Case B: Defender D6 BROKEN (conceded), Challenger CK NOT CHALLENGED (unpressed, not broken)
   const ledB = makeLedger('CONCEDED', 'STANDS');
   const derB = deriveSeatOutcome(ledB);
   const mdB = renderLedgerMarkdown('sol', ledB, derB);
   assert.equal(mdB.includes('\nKEYSTONE: D6 -- BROKEN\n'), true);
-  assert.equal(mdB.includes('\nCHALLENGER KEYSTONE: CK -- STANDS\n'), true);
+  assert.equal(mdB.includes('\nCHALLENGER KEYSTONE: CK -- NOT CHALLENGED\n'), true);
 
   const rcB = rcLines386(mdB);
   assert.equal(rcB.key?.raw, 'KEYSTONE: D6 -- BROKEN');

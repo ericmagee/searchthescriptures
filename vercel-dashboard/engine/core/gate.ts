@@ -1977,8 +1977,8 @@ export function scanSck624SelfCheck(
     if (!standLine || !concLine) return;
     const standRe =
       side === 'DEFENDER'
-        ? /^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i
-        : /^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i;
+        ? /^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i
+        : /^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i;
     const concRe =
       side === 'DEFENDER'
         ? /^CONCEDED\s+LINKS\s*:\s*(\d+|NONE)\b/i
@@ -1998,12 +1998,12 @@ export function scanSck624SelfCheck(
 
     const expected = expectedStandingForCount(c, effL);
     const faults: string[] = [];
-    const isZeroStand = st === 'SELF-SUPPORTED' || st === 'UNPROVEN';
+    const isZeroStand = st === 'SELF-SUPPORTED' || st === 'UNBROKEN' || st === 'UNPROVEN';
     if (c === 0 && !isZeroStand) {
       faults.push(`${label} (${st}) disagrees with ${concLabel} (0)`);
     } else if (c > 0 && isZeroStand) {
       faults.push(`${label} (${st}) disagrees with ${concLabel} (${c})`);
-    } else if (expected === 'COLLAPSED' && st !== 'COLLAPSED') {
+    } else if (expected === 'COLLAPSED' && st !== 'COLLAPSED' && !(c === 1 && st === 'KEYSTONE BROKEN')) {
       faults.push(
         `${label} (${st}) disagrees with ${effL !== null ? `L=${effL} ` : ''}c=${c} (two-strike collapse: c >= 2 or c >= L is COLLAPSED)`,
       );
@@ -2039,23 +2039,39 @@ export function scanSck624SelfCheck(
   // `PARTIAL` + `KEYSTONE: D<k> -- STANDS` + `RESULT: CHALLENGER WINS` + `WHICH HOLDS: CHALLENGER`
   // is 100% consistent and must NEVER trigger `E-RTL` or `E-WHL` (Run 44 `GPT-6.3 Astra` fix!).
   const defStandVal =
-    (dStand.match(/^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1] || '').toUpperCase();
+    (dStand.match(/^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1] || '').toUpperCase();
   const chalStandVal =
-    (cStand.match(/^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1] || '').toUpperCase();
+    (cStand.match(/^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1] || '').toUpperCase();
   const option1ChallengerWins =
-    defStandVal === 'COLLAPSED' &&
-    (chalStandVal === 'SELF-SUPPORTED' || chalStandVal === 'UNPROVEN' || chalStandVal === 'PROP-DEPENDENT');
+    (defStandVal === 'COLLAPSED' || defStandVal === 'KEYSTONE BROKEN') &&
+    (chalStandVal === 'SELF-SUPPORTED' ||
+      chalStandVal === 'UNBROKEN' ||
+      chalStandVal === 'KEYSTONE HELD' ||
+      chalStandVal === 'KEYSTONE NOT CHALLENGED' ||
+      chalStandVal === 'ONE LINK FAILED' ||
+      chalStandVal === 'UNPROVEN' ||
+      chalStandVal === 'PROP-DEPENDENT');
   const option1DefenderWins =
-    chalStandVal === 'COLLAPSED' &&
-    (defStandVal === 'SELF-SUPPORTED' || defStandVal === 'UNPROVEN' || defStandVal === 'PROP-DEPENDENT');
+    (chalStandVal === 'COLLAPSED' || chalStandVal === 'KEYSTONE BROKEN') &&
+    (defStandVal === 'SELF-SUPPORTED' ||
+      defStandVal === 'UNBROKEN' ||
+      defStandVal === 'KEYSTONE HELD' ||
+      defStandVal === 'KEYSTONE NOT CHALLENGED' ||
+      defStandVal === 'ONE LINK FAILED' ||
+      defStandVal === 'UNPROVEN' ||
+      defStandVal === 'PROP-DEPENDENT');
 
   // 3. E-RTL: RESULT disagrees with DEFENDER LINK BROKEN / KEYSTONE (SOFT 1-time ruling question),
   //    OR RETRACTION LEFT STANDING (HARD)
   let parsedResWord: string | null = null;
   if (resLine) {
     const rm = resLine.match(/^RESULT\s*:\s*(HELD|BROKEN|PARTIAL|DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)\b/i);
-    const km = keyLine.match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN|CONCEDED)\b/i);
-    const keyState = km ? km[2].toUpperCase() : null;
+    const km = keyLine.match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|HELD|NOT\s+CHALLENGED|challenged,\s*not\s+broken|BROKEN|WITHDRAWN|CONCEDED)\b/i);
+    const rawKeyState = km ? km[2].toUpperCase().replace(/\s+/g, ' ') : null;
+    const keyState =
+      rawKeyState === 'HELD' || rawKeyState === 'NOT CHALLENGED' || rawKeyState === 'CHALLENGED, NOT BROKEN'
+        ? 'STANDS'
+        : rawKeyState;
     if (rm) {
       const rWord = rm[1].replace(/\s+/g, ' ').toUpperCase();
       parsedResWord = rWord;
@@ -2078,8 +2094,8 @@ export function scanSck624SelfCheck(
         keyState !== 'BROKEN' &&
         keyState !== 'WITHDRAWN' &&
         keyState !== 'CONCEDED' &&
-        !/BROKEN-2/i.test(resLine) &&
-        !/BROKEN-2/i.test(clauseLine)
+        !/\bBROKEN-2\b/i.test(resLine) &&
+        !/\bBROKEN-2\b/i.test(clauseLine)
       ) {
         seq++;
         out.push({
@@ -2109,7 +2125,7 @@ export function scanSck624SelfCheck(
     const pm = rl.match(/\b(D\d+)\s+vs\.?\s+(C\d+)\b/i);
     if (!pm) continue;
     const pair = `${pm[1].toUpperCase()} vs ${pm[2].toUpperCase()}`;
-    const active = (pairGrades.get(pair) || []).filter(e => e.grade.includes('BROKEN'));
+    const active = (pairGrades.get(pair) || []).filter(e => /\bBROKEN\b/i.test(e.grade));
     if (active.length > 0) {
       seq++;
       out.push({
@@ -2158,10 +2174,11 @@ export function scanSck624SelfCheck(
 
   // 5. E-KSC: KEYSTONE consistency (`SCK624.ksc`) (HARD)
   if (keyLine) {
-    const km = keyLine.match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN|CONCEDED)\b/i);
+    const km = keyLine.match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|HELD|NOT\s+CHALLENGED|challenged,\s*not\s+broken|BROKEN|WITHDRAWN|CONCEDED)\b/i);
     if (km) {
       const kId = km[1].toUpperCase();
-      const kState = km[2].toUpperCase();
+      const rawK = km[2].toUpperCase().replace(/\s+/g, ' ');
+      const kState = rawK === 'HELD' || rawK === 'NOT CHALLENGED' || rawK === 'CHALLENGED, NOT BROKEN' ? 'STANDS' : rawK;
       if (kState === 'STANDS' && brokenDefLinks.has(kId)) {
         seq++;
         out.push({

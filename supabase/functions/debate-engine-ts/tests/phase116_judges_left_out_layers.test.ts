@@ -728,7 +728,7 @@ test('JLL-3: applyJudgesLeftOutLayersConsequence + deriveSeatOutcome (unentered 
   });
   assert.equal(chalConseq.ledger.concede_answers?.[0]?.not_entered_no_layers, true);
   assert.equal(chalConseq.derived.challenger_conceded_links, 1);
-  assert.equal(chalConseq.derived.challenge_standing, 'COLLAPSED');
+  assert.equal(chalConseq.derived.challenge_standing, 'KEYSTONE BROKEN');
   assert.equal(chalConseq.derived.result_word, 'DEFENDER WINS');
 
   // Also test CONCEDE send-back reply parsing & merging
@@ -1886,10 +1886,10 @@ test('JLL-12: WALL-17748 F4 + #6015 first judging sheet stays OUT of raw_text/ve
     assert.equal(pj.summary.verdict_tag, 'DEFENDER WINS');
     assert.equal(pj.summary.engine_result_word, 'DEFENDER WINS');
 
-    // 3) core/verdict_ledger.ts parseLedgerDetailLine reads ONLY 2nd judging (DEF=UNPROVEN on open collisions under live d22cc7e2e, CHAL=COLLAPSED, c=2 -- NOT 1st sheet's SELF-SUPPORTED/SELF-SUPPORTED!)
+    // 3) core/verdict_ledger.ts parseLedgerDetailLine reads ONLY 2nd judging (DEF=UNBROKEN on open collisions, CHAL=COLLAPSED, c=2 -- NOT 1st sheet's SELF-SUPPORTED/SELF-SUPPORTED!)
     const ld = parseLedgerDetailLine(verdictRaw);
     assert.ok(ld);
-    assert.equal(ld!.def_standing, 'UNPROVEN');
+    assert.equal(ld!.def_standing, 'UNBROKEN');
     assert.equal(ld!.chal_standing, 'COLLAPSED');
     assert.equal(ld!.chal_conceded, 2);
 

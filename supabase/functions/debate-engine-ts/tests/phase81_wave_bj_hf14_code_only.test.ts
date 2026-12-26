@@ -808,14 +808,14 @@ await test('T6 (BUG-TS73-3): Ruling 176 display wording aligned (0 vs 0 symmetri
   };
   const derived = deriveSeatOutcome(ledger);
   assert.equal(derived.defense_standing, 'SELF-SUPPORTED');
-  assert.equal(derived.challenge_standing, 'UNPROVEN');
+  assert.equal(derived.challenge_standing, 'UNBROKEN');
   assert.equal(derived.dual_self_supported_alarm, true);
   assert.equal(derived.result_word, 'DEFENDER WINS');
 
   const md = renderLedgerMarkdown('sol', ledger, derived);
-  assert.ok(md.includes('CHALLENGE STANDING: UNPROVEN -- 0 FAILED; 1 LINK OPEN: C1;'));
-  assert.ok(md.includes('ALARM: RULING 176 -- 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNPROVEN)'));
-  assert.ok(!md.includes('BOTH SIDES SELF-SUPPORTED'), 'ledger markdown must never print contradictory BOTH SIDES SELF-SUPPORTED beside UNPROVEN');
+  assert.ok(md.includes('CHALLENGE STANDING: UNBROKEN, 1/1 LINKS SUSTAINED: no link broken, but a judge left at least one challenge undecided. -- 0 FAILED; 1 LINK OPEN: C1;'));
+  assert.ok(md.includes('ALARM: RULING 176 -- 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE UNBROKEN)'));
+  assert.ok(!md.includes('BOTH SIDES SELF-SUPPORTED'), 'ledger markdown must never print contradictory BOTH SIDES SELF-SUPPORTED beside UNBROKEN');
 
   const seatObj: JudgeSeatOutcome = {
     seat: 'sol',

@@ -4169,7 +4169,7 @@ export function evaluateCureReplySubstance(
     'i',
   );
   const CORRECTED_STANDING_LINE_RE = new RegExp(
-    `^${CORRECTED_RULE_PFX}(?:CORRECTED\\s+COUNT\\s*:[^\\n]*?(?:--|\\u2014|\\u2013|;|\\|\\|)\\s*)?CORRECTED\\s+STANDING\\s*:\\s*(DEFENDER|CHALLENGER|DEFENSE|CHALLENGE)?\\s*(SELF-SUPPORTED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\\b`,
+    `^${CORRECTED_RULE_PFX}(?:CORRECTED\\s+COUNT\\s*:[^\\n]*?(?:--|\\u2014|\\u2013|;|\\|\\|)\\s*)?CORRECTED\\s+STANDING\\s*:\\s*(DEFENDER|CHALLENGER|DEFENSE|CHALLENGE)?\\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\\b`,
     'i',
   );
 
@@ -4279,7 +4279,7 @@ export function evaluateCureReplySubstance(
           retracted: false,
         };
       }
-      const restatedSt = respLine?.match(/\b(?:DEFENSE|CHALLENGE)\s+STANDING\s*:\s*(SELF-SUPPORTED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i);
+      const restatedSt = respLine?.match(/\b(?:DEFENSE|CHALLENGE)\s+STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i);
       const restatedCnt = respLine?.match(/\b(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:\s*(\d+)\b/i);
       if (restatedSt || restatedCnt) {
         const cntVal = restatedCnt ? Number(restatedCnt[1]) : null;
@@ -4296,7 +4296,7 @@ export function evaluateCureReplySubstance(
             retracted: false,
           };
         }
-        if (cntVal !== null && cntVal > 0 && (stVal === 'SELF-SUPPORTED' || stVal === 'UNPROVEN')) {
+        if (cntVal !== null && cntVal > 0 && (stVal === 'SELF-SUPPORTED' || stVal === 'UNBROKEN' || stVal === 'UNPROVEN')) {
           return {
             rule,
             link,
@@ -4354,7 +4354,7 @@ export function evaluateCureReplySubstance(
           retracted: false,
         };
       }
-      if (n > 0 && (st === 'SELF-SUPPORTED' || st === 'UNPROVEN')) {
+      if (n > 0 && (st === 'SELF-SUPPORTED' || st === 'UNBROKEN' || st === 'UNPROVEN')) {
         return {
           rule,
           link,
@@ -4366,7 +4366,7 @@ export function evaluateCureReplySubstance(
           retracted: false,
         };
       }
-      if (n === 0 && st && st !== 'SELF-SUPPORTED' && st !== 'UNPROVEN') {
+      if (n === 0 && st && st !== 'SELF-SUPPORTED' && st !== 'UNBROKEN' && st !== 'UNPROVEN') {
         return {
           rule,
           link,
@@ -5161,7 +5161,9 @@ export function evaluateCureReplySubstance(
       const ss = parseCorrectedStandings(side);
       const sv = [...new Set(ss.map(s => s.st))];
       const hasForced = /\bFORCED(?:\s*\([^)]*\))?\s*:/i.test(activeLine) && /\bMEANS\b/i.test(activeLine) && /\bANSWER\b/i.test(activeLine);
-      const ok = hasForced || (sv.length === 1 && sv[0] !== 'SELF-SUPPORTED' && sv[0] !== 'UNPROVEN');
+      const ok =
+        hasForced ||
+        (sv.length === 1 && sv[0] !== 'SELF-SUPPORTED' && sv[0] !== 'UNBROKEN' && sv[0] !== 'UNPROVEN');
       results.push({
         rule,
         link,

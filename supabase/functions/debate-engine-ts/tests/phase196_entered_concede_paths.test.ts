@@ -82,7 +82,7 @@ for (const [side, p, key] of SIDES) {
     }] as never;
     const llm = async () => ({ text: '{"statement":[]}', finish_reason: 'stop', costs: [] });
     const res = await runWaveBjStatementRetryForOutcomes(cp, cp.panel_judgments, { llm } as unknown as OrchestratorTransports, 'PANEL_JUDGING');
-    const line = side === 'DEFENDER' ? /DEFENSE STANDING: COLLAPSED/ : /CHALLENGE STANDING: COLLAPSED/;
+    const line = side === 'DEFENDER' ? /DEFENSE STANDING: KEYSTONE BROKEN/ : /CHALLENGE STANDING: KEYSTONE BROKEN/;
     assert.match(JSON.stringify(res), line);
   });
 

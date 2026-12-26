@@ -387,7 +387,7 @@ export function extractReplacedWordGrade(rule: unknown, to: unknown, item: unkno
     m = t.match(
       /^D\d+\s+vs\.?\s+C\d+\b(?:\s*\([^)\n]*\))?[^:\n(]*:\s*(DEFENDER LINK BROKEN|CHALLENGER LINK BROKEN|UNDERDETERMINED|STANDS|WITHDRAWN)\b/,
     );
-    return m ? (/BROKEN$/.test(m[1]) ? 'BROKEN' : m[1]) : '';
+    return m ? (/\bBROKEN$/.test(m[1]) ? 'BROKEN' : m[1]) : '';
   }
   if (rule === 'E-PREM') {
     const itemStr = String(item == null ? '' : item).trim();
@@ -412,8 +412,10 @@ export function extractReplacedWordGrade(rule: unknown, to: unknown, item: unkno
     return '';
   }
   if (rule === 'E-KEY') {
-    m = t.match(/^KEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b/);
-    return m ? m[1] : '';
+    m = t.match(/^KEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|HELD|NOT\s+CHALLENGED|challenged,\s*not\s+broken|BROKEN|WITHDRAWN)\b/i);
+    if (!m) return '';
+    const tok = m[1].toUpperCase().replace(/\s+/g, ' ');
+    return tok === 'HELD' || tok === 'NOT CHALLENGED' || tok === 'CHALLENGED, NOT BROKEN' ? 'STANDS' : tok;
   }
   return '';
 }

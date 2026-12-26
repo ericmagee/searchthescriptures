@@ -8,7 +8,16 @@ export type CollisionStatus =
   | 'UNDERDETERMINED'
   | 'WITHDRAWN';
 export type PremiseGrade = 'SPARED' | 'UNEXHIBITED' | 'CONCEDED' | 'VOID';
-export type StandingLevel = 'SELF-SUPPORTED' | 'PROP-DEPENDENT' | 'COLLAPSED' | 'UNPROVEN';
+export type StandingLevel =
+  | 'SELF-SUPPORTED'
+  | 'UNBROKEN'
+  | 'KEYSTONE HELD'
+  | 'KEYSTONE NOT CHALLENGED'
+  | 'KEYSTONE BROKEN'
+  | 'ONE LINK FAILED'
+  | 'PROP-DEPENDENT'
+  | 'COLLAPSED'
+  | 'UNPROVEN';
 export type VerdictWord = 'DEFENDER WINS' | 'CHALLENGER WINS' | 'HELD' | 'BROKEN' | 'TIE' | 'UNDERDETERMINED';
 
 export interface FourLayerFooting {
@@ -186,8 +195,8 @@ export const JUDGMENT_OUTPUT_SCHEMA = {
       additionalProperties: false,
       required: ['defense', 'challenge', 'which_holds'],
       properties: {
-        defense: { type: 'string', enum: ['SELF-SUPPORTED', 'UNPROVEN', 'PROP-DEPENDENT', 'COLLAPSED'] },
-        challenge: { type: 'string', enum: ['SELF-SUPPORTED', 'PROP-DEPENDENT', 'COLLAPSED', 'UNPROVEN'] },
+        defense: { type: 'string', enum: ['SELF-SUPPORTED', 'UNBROKEN', 'KEYSTONE HELD', 'KEYSTONE NOT CHALLENGED', 'KEYSTONE BROKEN', 'ONE LINK FAILED', 'UNPROVEN', 'PROP-DEPENDENT', 'COLLAPSED'] },
+        challenge: { type: 'string', enum: ['SELF-SUPPORTED', 'UNBROKEN', 'KEYSTONE HELD', 'KEYSTONE NOT CHALLENGED', 'KEYSTONE BROKEN', 'ONE LINK FAILED', 'PROP-DEPENDENT', 'COLLAPSED', 'UNPROVEN'] },
         which_holds: { type: 'string', enum: ['DEFENDER', 'CHALLENGER', 'NEITHER'] },
       },
     },
@@ -230,8 +239,8 @@ const ANS_GRADES = new Set<string>(['MEETS', 'MISSES', 'FAILS']);
 const COL_STATUSES = new Set<string>(['STANDS', 'DEFENDER_LINK_BROKEN', 'CHALLENGER_LINK_BROKEN', 'UNDERDETERMINED', 'WITHDRAWN']);
 const PREM_GRADES = new Set<string>(['SPARED', 'UNEXHIBITED', 'CONCEDED', 'VOID']);
 const KEYSTONE_STATUSES = new Set<string>(['STANDS', 'BROKEN', 'CONCEDED']);
-const STANDING_LEVELS = new Set<string>(['SELF-SUPPORTED', 'UNPROVEN', 'PROP-DEPENDENT', 'COLLAPSED']);
-const CHALLENGE_STANDING_LEVELS = new Set<string>(['SELF-SUPPORTED', 'PROP-DEPENDENT', 'COLLAPSED', 'UNPROVEN']);
+const STANDING_LEVELS = new Set<string>(['SELF-SUPPORTED', 'UNBROKEN', 'KEYSTONE HELD', 'KEYSTONE NOT CHALLENGED', 'KEYSTONE BROKEN', 'ONE LINK FAILED', 'UNPROVEN', 'PROP-DEPENDENT', 'COLLAPSED']);
+const CHALLENGE_STANDING_LEVELS = new Set<string>(['SELF-SUPPORTED', 'UNBROKEN', 'KEYSTONE HELD', 'KEYSTONE NOT CHALLENGED', 'KEYSTONE BROKEN', 'ONE LINK FAILED', 'PROP-DEPENDENT', 'COLLAPSED', 'UNPROVEN']);
 const WHICH_HOLDS = new Set<string>(['DEFENDER', 'CHALLENGER', 'NEITHER']);
 const VERDICTS = new Set<string>(['DEFENDER WINS', 'CHALLENGER WINS', 'HELD', 'BROKEN', 'TIE', 'UNDERDETERMINED']);
 

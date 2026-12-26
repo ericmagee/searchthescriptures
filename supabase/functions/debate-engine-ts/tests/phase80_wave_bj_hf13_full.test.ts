@@ -123,30 +123,30 @@ await test('T1 (WALL-16382): Conceded Defender keystone collapses Defender (CHAL
     collisions: [],
   });
 
-  // (a) Defender keystone D5 CONCEDED, Challenger CK STANDS -> CHALLENGER WINS
+  // (a) Defender keystone D5 CONCEDED alone -> KEYSTONE BROKEN (WALL-19995 A Case 4), CHALLENGER WINS
   const defDown = deriveSeatOutcome(mkLedger('CONCEDED', 'STANDS'));
   assert.equal(defDown.keystone, 'BROKEN');
-  assert.equal(defDown.defense_standing, 'COLLAPSED');
+  assert.equal(defDown.defense_standing, 'KEYSTONE BROKEN');
   assert.equal(defDown.challenge_standing, 'SELF-SUPPORTED');
   assert.equal(defDown.def_chain_failed, true);
   assert.equal(defDown.chal_chain_failed, false);
   assert.equal(defDown.verdict_tag, 'BROKEN');
   assert.equal(defDown.result_word, 'CHALLENGER WINS');
 
-  // (b) Challenger keystone CK CONCEDED, Defender D5 STANDS -> DEFENDER WINS
+  // (b) Challenger keystone CK CONCEDED alone -> KEYSTONE BROKEN (WALL-19995 A Case 4), DEFENDER WINS
   const chalDown = deriveSeatOutcome(mkLedger('STANDS', 'CONCEDED'));
   assert.equal(chalDown.keystone, 'STANDS');
   assert.equal(chalDown.defense_standing, 'SELF-SUPPORTED');
-  assert.equal(chalDown.challenge_standing, 'COLLAPSED');
+  assert.equal(chalDown.challenge_standing, 'KEYSTONE BROKEN');
   assert.equal(chalDown.def_chain_failed, false);
   assert.equal(chalDown.chal_chain_failed, true);
   assert.equal(chalDown.verdict_tag, 'HELD');
   assert.equal(chalDown.result_word, 'DEFENDER WINS');
 
-  // (c) Both keystones CONCEDED -> UNDERDETERMINED
+  // (c) Both keystones CONCEDED alone -> both KEYSTONE BROKEN -> UNDERDETERMINED
   const bothDown = deriveSeatOutcome(mkLedger('CONCEDED', 'CONCEDED'));
-  assert.equal(bothDown.defense_standing, 'COLLAPSED');
-  assert.equal(bothDown.challenge_standing, 'COLLAPSED');
+  assert.equal(bothDown.defense_standing, 'KEYSTONE BROKEN');
+  assert.equal(bothDown.challenge_standing, 'KEYSTONE BROKEN');
   assert.equal(bothDown.def_chain_failed, true);
   assert.equal(bothDown.chal_chain_failed, true);
   assert.equal(bothDown.verdict_tag, 'BROKEN');
@@ -481,7 +481,7 @@ await test('T3 (Part 4 Item 2): Dual-proof ENFORCE_CONCEDED (Block G requires >=
   const j1After = afterGate.panel_judgments.find(j => j.seat === 'j1')!;
   assert.equal(j1After.verdict_ledger!.links.find(l => l.id === 'CK')!.status, 'CONCEDED');
   assert.equal(j1After.verdict_ledger!.links.find(l => l.id === 'D2')!.status, 'CONCEDED');
-  assert.equal(j1After.derived_outcome!.challenge_standing, 'COLLAPSED');
+  assert.equal(j1After.derived_outcome!.challenge_standing, 'KEYSTONE BROKEN');
   assert.equal(j1After.derived_outcome!.result_word, 'DEFENDER WINS');
   const ovLog = afterGate.enforcer_log.find(e => e.rule === 'E-OVERSIGHT-FINAL')!;
   assert.ok(ovLog.cure_reason?.includes('ENFORCE_CONCEDED=[j1:CK,j1:D2]'), `Expected ENFORCE_CONCEDED log; got: ${ovLog.cure_reason}`);
@@ -848,8 +848,8 @@ await test('T7 (Part 4 Item 3 + Legacy Readers): K-SC exempts KEYSTONE: D5 -- CO
     call_costs: [],
   } as unknown as DebateCheckpoint);
   assert.ok(md.includes('or contradicted or agreed against by that side\'s own words in any round (automatic concede)'));
-  assert.ok(md.includes('the KEYSTONE: line prints the Defender\'s keystone status only (KEYSTONE: STANDS or KEYSTONE: BROKEN'));
-  assert.ok(md.includes('One failed non-keystone link leaves a side PROP-DEPENDENT (and the defender still wins if its keystone stands); a side\'s chain collapses only when 2 or more links fail, or when its keystone fails or is conceded.'));
+  assert.ok(md.includes('Each side\'s keystone line (KEYSTONE: for Defender, CHALLENGER KEYSTONE: for Challenger) prints HELD'));
+  assert.ok(md.includes('One failed non-keystone link leaves a winning side KEYSTONE HELD (when its keystone was challenged and held) or KEYSTONE NOT CHALLENGED (when no listed press reached its keystone), and leaves a non-winning side ONE LINK FAILED'));
   assert.ok(!md.includes('A chain breaks in one of two ways: the challenger shows from the text that a link cannot agree'));
 });
 

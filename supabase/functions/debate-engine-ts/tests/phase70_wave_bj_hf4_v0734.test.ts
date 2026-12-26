@@ -77,7 +77,7 @@ function makeSimpleLedger(
     { id: 'D3', side: 'DEFENDER', status: 'STANDS', is_keystone: true },
     { id: 'C1', side: 'CHALLENGER', status: 'STANDS' },
     { id: 'C2', side: 'CHALLENGER', status: 'STANDS' },
-    { id: 'C3', side: 'CHALLENGER', status: 'STANDS' },
+    { id: 'C3', side: 'CHALLENGER', status: 'STANDS', is_keystone: true },
   ];
   const collisions: VerdictLedger['collisions'] = [];
   for (let i = 1; i <= defBreaks; i++) {
@@ -129,8 +129,8 @@ async function main(): Promise<void> {
     assert.equal(derived.chal_breakdown.total, 0);
 
     const md = renderLedgerMarkdown('sol', ledger, derived);
-    assert.ok(md.includes('DEFENSE STANDING: SELF-SUPPORTED -- 0 FAILED; 0 LINKS OPEN;'), 'MD emits DEF SELF-SUPPORTED with link summary');
-    assert.ok(md.includes('CHALLENGE STANDING: SELF-SUPPORTED -- 0 FAILED; 0 LINKS OPEN;'), 'MD emits CHAL SELF-SUPPORTED with link summary');
+    assert.ok(md.includes('DEFENSE STANDING: SELF-SUPPORTED, 0/3 LINKS SUSTAINED, 3 NOT CHALLENGED: no link broken, and no challenge left undecided. -- 0 FAILED; 0 LINKS OPEN;'), 'MD emits DEF SELF-SUPPORTED with link summary');
+    assert.ok(md.includes('CHALLENGE STANDING: SELF-SUPPORTED, 0/3 LINKS SUSTAINED, 3 NOT CHALLENGED: no link broken, and no challenge left undecided. -- 0 FAILED; 0 LINKS OPEN;'), 'MD emits CHAL SELF-SUPPORTED with link summary');
     assert.ok(md.includes('ALARM: RULING 176 -- 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE SELF-SUPPORTED)'), 'MD keeps Ruling 176 alarm');
 
     const parsed = parseLedgerDetailLine(md);
@@ -220,18 +220,18 @@ async function main(): Promise<void> {
   });
 
   await test('T2: Zero bleed across 1v0, 0v1, 2v0, 0v2, 2v2, and keystone-broken 0v0', () => {
-    // 1 vs 0: Defender PROP-DEPENDENT wins, Challenger MUST stay SELF-SUPPORTED (ZERO bleed!)
+    // 1 vs 0: Defender wins with 1 fail & unpressed KS -> KEYSTONE NOT CHALLENGED, Challenger stays SELF-SUPPORTED (ZERO bleed!)
     const r1v0 = deriveSeatOutcome(makeSimpleLedger(1, 0));
-    assert.equal(r1v0.defense_standing, 'PROP-DEPENDENT');
+    assert.equal(r1v0.defense_standing, 'KEYSTONE NOT CHALLENGED');
     assert.equal(r1v0.challenge_standing, 'SELF-SUPPORTED');
     assert.equal(r1v0.verdict_tag, 'HELD');
     assert.equal(r1v0.result_word, 'DEFENDER WINS');
     assert.equal(r1v0.dual_self_supported_alarm, false);
 
-    // 0 vs 1: Defender SELF-SUPPORTED wins, Challenger PROP-DEPENDENT
+    // 0 vs 1: Defender SELF-SUPPORTED wins, Challenger loses with 1 fail -> ONE LINK FAILED (never KEYSTONE HELD!)
     const r0v1 = deriveSeatOutcome(makeSimpleLedger(0, 1));
     assert.equal(r0v1.defense_standing, 'SELF-SUPPORTED');
-    assert.equal(r0v1.challenge_standing, 'PROP-DEPENDENT');
+    assert.equal(r0v1.challenge_standing, 'ONE LINK FAILED');
     assert.equal(r0v1.verdict_tag, 'HELD');
     assert.equal(r0v1.result_word, 'DEFENDER WINS');
     assert.equal(r0v1.dual_self_supported_alarm, false);
@@ -260,10 +260,10 @@ async function main(): Promise<void> {
     assert.equal(r2v2.result_word, 'UNDERDETERMINED');
     assert.equal(r2v2.dual_self_supported_alarm, false);
 
-    // Keystone broken on 0v0: Challenger wins, Challenger SELF-SUPPORTED (ZERO bleed!)
+    // Keystone broken alone on 0v0: KEYSTONE BROKEN (WALL-19995 A Case 4), Challenger wins, Challenger SELF-SUPPORTED
     const rKs = deriveSeatOutcome(makeSimpleLedger(0, 0, { defKeystoneBroken: true }));
     assert.equal(rKs.keystone, 'BROKEN');
-    assert.equal(rKs.defense_standing, 'COLLAPSED');
+    assert.equal(rKs.defense_standing, 'KEYSTONE BROKEN');
     assert.equal(rKs.challenge_standing, 'SELF-SUPPORTED');
     assert.equal(rKs.verdict_tag, 'BROKEN');
     assert.equal(rKs.result_word, 'CHALLENGER WINS');
@@ -308,12 +308,12 @@ async function main(): Promise<void> {
       const chalOpenCount = derived.chal_links_summary?.open_links.length ?? 0;
       assert.equal(
         derived.defense_standing,
-        defOpenCount > 0 ? 'UNPROVEN' : 'SELF-SUPPORTED',
+        defOpenCount > 0 ? 'UNBROKEN' : 'SELF-SUPPORTED',
         `Run 64 ${s.seat} defense_standing`,
       );
       assert.equal(
         derived.challenge_standing,
-        chalOpenCount > 0 ? 'UNPROVEN' : 'SELF-SUPPORTED',
+        chalOpenCount > 0 ? 'UNBROKEN' : 'SELF-SUPPORTED',
         `Run 64 ${s.seat} challenge_standing`,
       );
       assert.equal(derived.dual_self_supported_alarm, true, `Run 64 ${s.seat} Ruling 176 alarm stays true`);
@@ -405,12 +405,13 @@ async function main(): Promise<void> {
     } as unknown as DebateCheckpoint;
 
     const transcript = formatDebateMarkdown(cpMock);
-    assert.ok(transcript.includes('DEF UNPROVEN (0: b=0, u=0, c=0, nc=0, KS=STANDS)'), 'Transcript renders DEF UNPROVEN when open collisions exist');
+    assert.ok(transcript.includes('DEF UNBROKEN, '), 'Transcript renders DEF UNBROKEN with sustained link count when open collisions exist');
     assert.ok(transcript.includes('[ALARM -- RULING 176] 0 vs 0 (0 FAILED vs 0 FAILED)'), 'Transcript keeps Ruling 176 alarm banner');
     assert.ok(
-      transcript.includes('Both sides use the same four symmetric words based on failed links') &&
-        transcript.includes('- **UNPROVEN:** 0 failed links and 1 or more open links.'),
-      'Transcript legend accurately defines symmetric UNPROVEN on both sides',
+      transcript.includes('Both sides use the same symmetric standing labels with link counts') &&
+        transcript.includes('- **UNBROKEN:** no link broken, but a judge left at least one challenge undecided.') &&
+        transcript.includes('- **KEYSTONE BROKEN:** only the keystone failed.'),
+      'Transcript legend accurately defines symmetric UNBROKEN and KEYSTONE BROKEN on both sides',
     );
   });
 

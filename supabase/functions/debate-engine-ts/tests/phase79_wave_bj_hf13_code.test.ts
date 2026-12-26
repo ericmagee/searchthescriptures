@@ -638,12 +638,14 @@ await test('TRANSCRIPT-GUIDE: formatDebateMarkdown restores full updated "How to
     '**VOID PREMISE.**',
     '**KEYSTONE (both sides).**',
     'contradicted or agreed against by that side\'s own words in any round (automatic concede)',
-    'prints the Defender\'s keystone status only (KEYSTONE: STANDS or KEYSTONE: BROKEN; a conceded Defender keystone is printed as KEYSTONE: BROKEN)',
+    'KEYSTONE: for Defender, CHALLENGER KEYSTONE: for Challenger',
     '**What the standings mean.**',
     '**SELF-SUPPORTED:**',
-    '**PROP-DEPENDENT:**',
+    '**UNBROKEN:**',
+    '**KEYSTONE HELD:**',
+    '**KEYSTONE NOT CHALLENGED:**',
+    '**ONE LINK FAILED:**',
     '**COLLAPSED:**',
-    '**UNPROVEN:**',
   ];
   for (const phrase of requiredPhrases) {
     assert.ok(section.includes(phrase), `How to read this debate missing required phrase: ${phrase}`);

@@ -34,11 +34,53 @@ function odOpts(pre,sel){return ODV1_PICK.map(function(x){var off=!!ODV1_NOKEY[x
 /* One side, and only one, is The Oracle: choosing one side's part sets the other's. */
 function odOracle(me,other){var o=document.getElementById(other);if(o)o.value=odVal(me)==='oracle'?'plain':'oracle';}
 function odJName(e,m){return odMName(m)||odEng(e);}
+var OD_STAND_DEF={
+ 'SELF-SUPPORTED':'no link broken, and no challenge left undecided.',
+ 'UNBROKEN':'no link broken, but a judge left at least one challenge undecided.',
+ 'KEYSTONE HELD':'one link failed, the side won, and its keystone was challenged and held.',
+ 'KEYSTONE NOT CHALLENGED':'one link failed, the side won, and no listed press reached its keystone.',
+ 'KEYSTONE BROKEN':'only the keystone failed.',
+ 'ONE LINK FAILED':'one link failed, not the keystone, and the side did not win.',
+ 'COLLAPSED':'two or more links failed.',
+ 'UNPROVEN':'no link broken, but a judge left at least one challenge undecided.',
+ 'PROP-DEPENDENT':'one link failed, and it is not the keystone.'
+};
+function odResolveKs(ks,sideWon){
+ var raw=String(ks||'').trim(),up=raw.toUpperCase().replace(/\s+/g,' ');
+ if(!raw||up==='NONE')return 'NONE';
+ if(up==='BROKEN'||up==='WITHDRAWN')return 'BROKEN';
+ if(up==='NOT CHALLENGED')return 'NOT CHALLENGED';
+ if(up==='HELD'||up==='CHALLENGED, NOT BROKEN'||up==='STANDS')return sideWon?'HELD':'challenged, not broken';
+ return sideWon?'HELD':'challenged, not broken';
+}
+function odResolveStand(st,sideWon,ks){
+ var up=String(st||'').trim().toUpperCase().replace(/\s+/g,' ');
+ if(up==='KEYSTONE HELD'||up==='KEYSTONE NOT CHALLENGED'||up==='ONE LINK FAILED'){
+  if(!sideWon)return 'ONE LINK FAILED';
+  var ksUp=String(ks||'').trim().toUpperCase();
+  if(!ksUp)return up;
+  if(ksUp==='NONE')return 'ONE LINK FAILED';
+  if(ksUp==='NOT CHALLENGED'||up==='KEYSTONE NOT CHALLENGED')return 'KEYSTONE NOT CHALLENGED';
+  return 'KEYSTONE HELD';
+ }
+ return up;
+}
+function odFormatStand(st,sust,tot,ks,sideWon,withDef,notChal){
+ var ksDisp=(ks===null||ks===undefined||String(ks).trim()==='')?'':odResolveKs(ks,sideWon);
+ var label=odResolveStand(st,sideWon,ksDisp);
+ if(!label)return '';
+ var hasCnt=(typeof sust==='number'&&typeof tot==='number'&&isFinite(sust)&&isFinite(tot));
+ var ncVal=(typeof notChal==='number'&&isFinite(notChal)&&notChal>0)?Math.floor(notChal):0;
+ var cntPart=hasCnt?(', '+sust+'/'+tot+' LINKS SUSTAINED'+(ncVal>0?(', '+ncVal+' NOT CHALLENGED'):'')):'';
+ var def=(withDef&&OD_STAND_DEF[label])?(': '+OD_STAND_DEF[label]):'';
+ return label+cntPart+def;
+}
 function odLedgerDetail(raw){
  var txt=String(raw||'');if(!txt)return null;
- var m=txt.match(/\[LEDGER DETAIL -- (v[\d.]+) \| DEF (SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+), KS=(STANDS|BROKEN)\) \| CHAL (SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+)\)\]/);
+ var m=txt.match(/\[LEDGER DETAIL -- (v[\d.]+) \| DEF (SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+), KS=(STANDS|HELD|NOT CHALLENGED|challenged,\s*not broken|BROKEN|NONE)(?:, links=(\d+)\/(\d+)(?:, nc=(\d+))?)?\) \| CHAL (SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+)(?:, KS=(STANDS|HELD|NOT CHALLENGED|challenged,\s*not broken|BROKEN|NONE))?(?:, links=(\d+)\/(\d+)(?:, nc=(\d+))?)?\)\]/);
  if(!m)return null;
- return {version:m[1],def_standing:m[2],def_breaks:Number(m[3]),def_unfooted:Number(m[4]),def_conceded:Number(m[5]),def_narrow_cap:Number(m[6]),keystone:m[7],chal_standing:m[8],chal_breaks:Number(m[9]),chal_unfooted:Number(m[10]),chal_conceded:Number(m[11]),chal_narrow_cap:Number(m[12])};
+ var nk=function(v){return /^challenged,\s*not broken$/i.test(String(v||''))?'challenged, not broken':v;};
+ return {version:m[1],def_standing:m[2],def_breaks:Number(m[3]),def_unfooted:Number(m[4]),def_conceded:Number(m[5]),def_narrow_cap:Number(m[6]),keystone:nk(m[7]),def_sustained_links:m[8]!==undefined?Number(m[8]):null,def_total_links:m[9]!==undefined?Number(m[9]):null,def_not_challenged_links:m[10]!==undefined?Number(m[10]):null,chal_standing:m[11],chal_breaks:Number(m[12]),chal_unfooted:Number(m[13]),chal_conceded:Number(m[14]),chal_narrow_cap:Number(m[15]),chal_keystone:m[16]!==undefined?nk(m[16]):null,chal_sustained_links:m[17]!==undefined?Number(m[17]):null,chal_total_links:m[18]!==undefined?Number(m[18]):null,chal_not_challenged_links:m[19]!==undefined?Number(m[19]):null};
 }
 function odJudgeWord(j,row){
  if(!j)return 'UNDERDETERMINED';
@@ -51,8 +93,8 @@ function odJudgeWord(j,row){
   if(last)return last;
   var ld=odLedgerDetail(raw);
   if(ld){
-   var defStands=(ld.def_standing!=='COLLAPSED'&&ld.keystone!=='BROKEN');
-   var chalStands=(ld.chal_standing!=='COLLAPSED');
+   var defStands=(ld.def_standing!=='COLLAPSED'&&ld.def_standing!=='KEYSTONE BROKEN'&&ld.keystone!=='BROKEN');
+   var chalStands=(ld.chal_standing!=='COLLAPSED'&&ld.chal_standing!=='KEYSTONE BROKEN'&&ld.chal_keystone!=='BROKEN');
    return defStands?'DEFENDER WINS':(chalStands?'CHALLENGER WINS':'UNDERDETERMINED');
   }
   var rm,rLast=null,rRe=/^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RESULT[*_`]*\s*:\s*[*_`]*\s*(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)\b/gim;
@@ -67,8 +109,8 @@ function odJudgeWord(j,row){
  var cs=(csRaw&&csRaw!=='UNKNOWN')?csRaw:'';
  var dc=(j&&j.conceded_links!==null&&j.conceded_links!==undefined&&j.conceded_links!==''&&isFinite(Number(j.conceded_links)))?Number(j.conceded_links):NaN;
  var cc=(j&&j.challenger_conceded_links!==null&&j.challenger_conceded_links!==undefined&&j.challenger_conceded_links!==''&&isFinite(Number(j.challenger_conceded_links)))?Number(j.challenger_conceded_links):NaN;
- var defCollapsed=(ds==='COLLAPSED'||(isFinite(dc)&&dc>=2));
- var chalCollapsed=(cs==='COLLAPSED'||(isFinite(cc)&&cc>=2));
+ var defCollapsed=(ds==='COLLAPSED'||ds==='KEYSTONE BROKEN'||(isFinite(dc)&&dc>=2));
+ var chalCollapsed=(cs==='COLLAPSED'||cs==='KEYSTONE BROKEN'||(isFinite(cc)&&cc>=2));
  var hasDefInfo=Boolean(ds)||isFinite(dc);
  var hasChalInfo=Boolean(cs)||isFinite(cc);
  var createdMs=(row&&row.created_at)?Date.parse(row.created_at):NaN;
@@ -89,7 +131,7 @@ function odJudgeWord(j,row){
  if(v==='HELD')return 'DEFENDER WINS';
  if(/^PARTIAL(?:[-_\s]\d+)?$/.test(v))return 'UNDERDETERMINED';
  if(v==='BROKEN'){
-  if(cs==='SELF-SUPPORTED'||cs==='UNPROVEN')return 'CHALLENGER WINS';
+  if(cs==='SELF-SUPPORTED'||cs==='UNBROKEN'||cs==='UNPROVEN')return 'CHALLENGER WINS';
   if(hasDefInfo||hasChalInfo)return 'UNDERDETERMINED';
   return 'BROKEN';
  }
@@ -126,9 +168,9 @@ function odCT(x){try{var t=new Date(x);if(isNaN(t.getTime()))return String(x||''
 function odDur(sec){var n=Math.floor(Number(sec));if(!isFinite(n)||n<=0)return '';var h=Math.floor(n/3600),m=Math.floor((n%3600)/60),s=n%60;return h>0?(h+'h '+m+'m'):(m>0?(m+'m '+s+'s'):(s+'s'));}
 /* audience-facing text: record labels are back-office; the saved rows and the synthesis are untouched (operator 2026-10-17) */
 var odSAN=x=>String(x==null?'':x).replace(/\s*\([^()\n]{0,160}?(?:DG-\d+|\bS-\d+|#\d+|\bSights?\s+#?\d+|\bConclusions?\s*#?\d+)[^()\n]{0,160}?\)/gi,'').replace(/\b(?:per|see|cf\.?)\s+(?:(?:DG-\d+|S-\d+|#\d+|Sights?\s+#?\d+|Conclusions?\s*#?\d+)\s*(?:,|and|&)?\s*)+[:,.;]?\s*/gi,'').replace(/(?:DG-\d+|\bS-\d+|\bSights?\s+#?\d+|\bConclusions?\s*#?\d+)(?:\s*\([a-z]\))?/gi,'').replace(/(^|[\s(])#\d+\b/g,'$1').replace(/^[ \t]*[,.;:]+[ \t]*$/gm,'').replace(/[ \t]{2,}/g,' ').replace(/ ([,.;:)])/g,'$1').replace(/\(\s*[,;]?\s*\)/g,'').replace(/\n{3,}/g,'\n\n');
-function odTagCls(v){v=String(v||'').toUpperCase();if(/DEFENDER|HELD/.test(v))return 't-green';if(/CHALLENGER|BROKEN/.test(v))return 't-red';return 't-gold';}
-function isSeatDualSelfSupported(j){if(!j)return false;var ds=String(j.defense_standing||'').trim().toUpperCase(),cs=String(j.challenge_standing||'').trim().toUpperCase();return (ds==='SELF-SUPPORTED'||ds==='UNPROVEN')&&(cs==='SELF-SUPPORTED'||cs==='UNPROVEN');}
-function isDualSelfSupported(r){if(!r)return false;var ds=String(r.defense_standing||'').trim().toUpperCase(),cs=String(r.challenge_standing||'').trim().toUpperCase();if((ds==='SELF-SUPPORTED'||ds==='UNPROVEN')&&(cs==='SELF-SUPPORTED'||cs==='UNPROVEN'))return true;var js=Array.isArray(r.judges)?r.judges:[];return js.filter(isSeatDualSelfSupported).length>=2;}
+function odTagCls(v){v=String(v||'').trim().toUpperCase();if(/\bDEFENDER\b/.test(v)||v==='HELD')return 't-green';if(/\bCHALLENGER\b/.test(v)||v==='BROKEN')return 't-red';return 't-gold';}
+function isSeatDualSelfSupported(j){if(!j)return false;var ds=String(j.defense_standing||'').trim().toUpperCase(),cs=String(j.challenge_standing||'').trim().toUpperCase();return (ds==='SELF-SUPPORTED'||ds==='UNBROKEN'||ds==='UNPROVEN')&&(cs==='SELF-SUPPORTED'||cs==='UNBROKEN'||cs==='UNPROVEN');}
+function isDualSelfSupported(r){if(!r)return false;var ds=String(r.defense_standing||'').trim().toUpperCase(),cs=String(r.challenge_standing||'').trim().toUpperCase();if((ds==='SELF-SUPPORTED'||ds==='UNBROKEN'||ds==='UNPROVEN')&&(cs==='SELF-SUPPORTED'||cs==='UNBROKEN'||cs==='UNPROVEN'))return true;var js=Array.isArray(r.judges)?r.judges:[];return js.filter(isSeatDualSelfSupported).length>=2;}
 function odVal(id){var e=document.getElementById(id);return e?e.value:'';}
 function odBtn(){var b=document.getElementById('odbtn');if(b){b.disabled=false;b.textContent='Launch debate';}}
 function odStop(){if(window.__odpoll){clearInterval(window.__odpoll);window.__odpoll=null;}}
@@ -261,7 +303,10 @@ function odOpen(id){
    +row('Date',esc(ctm(d.created_at))+(d.run_token?' &middot; run '+esc(d.run_token):''))
    +(d.runtime_sec>0?row('Runtime',esc(odDur(d.runtime_sec))):'')
    +'</div>';
-  h+='<div class="h2">Judges</div><div class="card"><div class="item"><div class="g"><span class="sub" style="white-space:normal">Every grade on this card shows '+esc(odVSideT(d))+'.</span></div></div>'+J.map(function(j,i){var jw=odJudgeWord(j,d),jdss=isSeatDualSelfSupported(j),ld=odLedgerDetail(j&&j.verdict_raw);var subTxt=ld?(esc(j.model||'')+' &middot; DEF '+esc(ld.def_standing)+' (b='+ld.def_breaks+', u='+ld.def_unfooted+', c='+ld.def_conceded+', nc='+ld.def_narrow_cap+', KS='+esc(ld.keystone)+') &middot; CHAL '+esc(ld.chal_standing)+' (b='+ld.chal_breaks+', u='+ld.chal_unfooted+', c='+ld.chal_conceded+', nc='+ld.chal_narrow_cap+')'):(esc(j.model||'')+(j.defense_standing?' &middot; defense '+esc(j.defense_standing):'')+(j.challenge_standing?' &middot; challenge '+esc(j.challenge_standing):''));return '<div class="item od-item"><div class="g"><span class="ttl">Panel judge '+(i+1)+' &middot; '+esc(odJName(j.seat,j.model))+'</span><span class="sub" style="white-space:normal">'+subTxt+'</span><div class="od-tags"><span class="tag '+odTagCls(jw)+'">'+esc(jw)+'</span>'+(jdss?'<span class="tag t-red">ALARM: 0 vs 0 (0 FAILED vs 0 FAILED)</span>':'')+'</div></div></div>';}).join('')+(J.length?'':'<div class="item"><div class="g"><span class="ttl">No panel judgments recorded</span></div></div>')+'<div class="item od-item"><div class="g"><span class="ttl">Panel result</span><span class="sub">'+esc(step2Split)+'</span><div class="od-tags"><span class="tag '+odTagCls(panelDisp)+'">'+esc(panelDisp||'?')+'</span>'+(dssPanel?'<span class="tag t-red">ALARM: 0 vs 0 (0 FAILED vs 0 FAILED)</span>':'')+'</div></div></div></div>';
+  var panelDefWon=/\bDEFENDER\b/i.test(String(panelDisp||''));
+  var panelChalWon=/\bCHALLENGER\b/i.test(String(panelDisp||''));
+  var panelStandSub=(d.defense_standing||d.challenge_standing)?((d.defense_standing?('DEF '+esc(odFormatStand(d.defense_standing,null,null,null,panelDefWon,false))):'')+(d.defense_standing&&d.challenge_standing?' &middot; ':'')+(d.challenge_standing?('CHAL '+esc(odFormatStand(d.challenge_standing,null,null,null,panelChalWon,false))):'')):'';
+  h+='<div class="h2">Judges</div><div class="card"><div class="item"><div class="g"><span class="sub" style="white-space:normal">Every grade on this card shows '+esc(odVSideT(d))+'.</span></div></div>'+J.map(function(j,i){var jw=odJudgeWord(j,d),jdss=isSeatDualSelfSupported(j),ld=odLedgerDetail(j&&j.verdict_raw),defWon=(jw==='DEFENDER WINS'),chalWon=(jw==='CHALLENGER WINS');var subTxt;if(ld){var dKs=odResolveKs(ld.keystone,defWon),cKs=ld.chal_keystone?odResolveKs(ld.chal_keystone,chalWon):'NONE';var dDisp=odFormatStand(ld.def_standing,ld.def_sustained_links,ld.def_total_links,dKs,defWon,true,ld.def_not_challenged_links);var cDisp=odFormatStand(ld.chal_standing,ld.chal_sustained_links,ld.chal_total_links,cKs,chalWon,true,ld.chal_not_challenged_links);subTxt=esc(j.model||'')+'<br>DEF '+esc(dDisp)+' (b='+ld.def_breaks+', u='+ld.def_unfooted+', c='+ld.def_conceded+', nc='+ld.def_narrow_cap+', KS='+esc(dKs)+')<br>CHAL '+esc(cDisp)+' (b='+ld.chal_breaks+', u='+ld.chal_unfooted+', c='+ld.chal_conceded+', nc='+ld.chal_narrow_cap+(cKs!=='NONE'?', KS='+esc(cKs):'')+')';}else{var dF=j.defense_standing?odFormatStand(j.defense_standing,null,null,null,defWon,true):'';var cF=j.challenge_standing?odFormatStand(j.challenge_standing,null,null,null,chalWon,true):'';subTxt=esc(j.model||'')+(dF?'<br>DEF '+esc(dF):'')+(cF?'<br>CHAL '+esc(cF):'');}return '<div class="item od-item"><div class="g"><span class="ttl">Panel judge '+(i+1)+' &middot; '+esc(odJName(j.seat,j.model))+'</span><span class="sub" style="white-space:normal">'+subTxt+'</span><div class="od-tags"><span class="tag '+odTagCls(jw)+'">'+esc(jw)+'</span>'+(jdss?'<span class="tag t-red">ALARM: 0 vs 0 (0 FAILED vs 0 FAILED)</span>':'')+'</div></div></div>';}).join('')+(J.length?'':'<div class="item"><div class="g"><span class="ttl">No panel judgments recorded</span></div></div>')+'<div class="item od-item"><div class="g"><span class="ttl">Panel result</span><span class="sub">'+esc(step2Split)+(panelStandSub?' &middot; '+panelStandSub:'')+'</span><div class="od-tags"><span class="tag '+odTagCls(panelDisp)+'">'+esc(panelDisp||'?')+'</span>'+(dssPanel?'<span class="tag t-red">ALARM: 0 vs 0 (0 FAILED vs 0 FAILED)</span>':'')+'</div></div></div></div>';
   h+=turn('Defender &mdash; '+esc(D)+' &middot; Constructive [CR1]','who-def',odSAN(d.def_r1));
   h+=turn('Challenger &mdash; '+esc(C)+' &middot; Constructive [DR1]','who-cha',odSAN(d.cha_r1));
   h+=turn('Defender &mdash; '+esc(D)+' &middot; Rebuttal [CR2]','who-def',odSAN(d.def_r2));
