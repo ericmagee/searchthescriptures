@@ -12,7 +12,17 @@ export type ProviderFamily =
   | 'mimo'
   | 'zai'
   | 'bedrock'
-  | 'minimax';
+  | 'minimax'
+  | 'moonshot'
+  | 'vercel_gateway';
+
+/** Ruling 263 (`WALL-19897 A`): safe max_tokens ceiling under 720s Vercel Fluid Compute timeout for Kimi K3.2 Flash. */
+export const KIMI_K32_FLASH_MAX_TOKENS = 65_536;
+
+/** Strict single-model predicate for Kimi K3.2 Flash (`Rulings 262-263`). */
+export function isKimiK32Flash(model: unknown): boolean {
+  return /^(?:(?:moonshot|moonshotai)\/)?kimi-k3\.2-flash$/i.test(String(model || '').trim());
+}
 
 export interface StructuredSchemaSpec {
   name: string;
@@ -560,6 +570,15 @@ export function stripDirectModelPrefix(fam: ProviderFamily, model: string): stri
     if (mm) return `MiniMax-M${mm[1]}`;
     return trimmed.replace(/^minimax\//i, '');
   }
+  if (fam === 'moonshot') {
+    return m.trim().replace(/^(?:moonshot|moonshotai)\//i, '');
+  }
+  if (fam === 'vercel_gateway') {
+    const trimmed = m.trim();
+    if (/^kimi-/i.test(trimmed)) return `moonshotai/${trimmed}`;
+    if (/^moonshot\/(kimi-.*)$/i.test(trimmed)) return trimmed.replace(/^moonshot\//i, 'moonshotai/');
+    return trimmed;
+  }
   return m;
 }
 
@@ -1054,6 +1073,40 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
     req.messages = cleanedMsgs;
     req.inferenceConfig = inferenceConfig;
 
+    return {
+      fam,
+      model: cleanModel,
+      conv_id: convId,
+      is_one_shot: isOneShot,
+      is_terminal_tail: isTerminalTail,
+      timeout_ms: PROVIDER_TIMEOUT_MS,
+      req_body: req,
+    };
+  }
+
+  // Moonshot direct / Vercel AI Gateway (`Rulings 262-263`, `WALL-19891 A` / `WALL-19897 A`)
+  if (fam === 'moonshot' || fam === 'vercel_gateway') {
+    const msgs = Array.isArray(o.messages) ? o.messages : (Array.isArray(o.contents) ? geminiToMessages(o) : []);
+    const rawMaxTokens =
+      o.max_tokens != null ? Number(o.max_tokens) : (o.max_completion_tokens != null ? Number(o.max_completion_tokens) : 8192);
+    const resolvedMaxTokens =
+      Number.isFinite(rawMaxTokens) && rawMaxTokens > 0 ? Math.floor(rawMaxTokens) : 8192;
+    const kimi32 = isKimiK32Flash(cleanModel) || isKimiK32Flash(rawModel);
+    const finalMaxTokens = kimi32 ? Math.min(resolvedMaxTokens, KIMI_K32_FLASH_MAX_TOKENS) : resolvedMaxTokens;
+    const req: Record<string, unknown> = {
+      model: cleanModel,
+      messages: (msgs as Array<{ role?: string; content?: unknown }>).map(m => ({
+        role: m.role === 'model' ? 'assistant' : String(m.role || 'user'),
+        content: flattenProviderContent(m.content),
+      })),
+      max_tokens: finalMaxTokens,
+    };
+    // Kimi K3.2 Flash omits temperature/top_p and sets reasoning_effort = 'high' strictly AFTER 04.0 stripping.
+    if (!kimi32 && typeof o.temperature === 'number') req.temperature = o.temperature;
+    if (o.response_format) req.response_format = o.response_format;
+    if (kimi32) {
+      req[['reasoning', 'effort'].join('_')] = 'high';
+    }
     return {
       fam,
       model: cleanModel,

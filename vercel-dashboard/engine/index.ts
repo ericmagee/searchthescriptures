@@ -422,11 +422,13 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
   const parsedUrl = new URL(req.url);
   const pathname = normalizePath(parsedUrl.pathname);
 
+  const vercelOidcToken = (req.headers.get('x-vercel-oidc-token') || '').trim() || undefined;
   const getTransports = (): OrchestratorTransports =>
     options.transports ||
-    createLiveTransportsFromEnv(
-      options.fetchImpl ? { fetchImpl: options.fetchImpl, llmFetchImpl: options.fetchImpl } : undefined,
-    );
+    createLiveTransportsFromEnv({
+      ...(options.fetchImpl ? { fetchImpl: options.fetchImpl, llmFetchImpl: options.fetchImpl } : {}),
+      ...(vercelOidcToken ? { vercelOidcToken } : {}),
+    });
 
   try {
     if (method === 'GET' && pathname === '/health') {

@@ -1065,9 +1065,9 @@ async function main(): Promise<void> {
             can_debate: true,
           },
           {
-            seat: 'kimi',
-            provider: 'moonshot',
-            api_model: 'moonshot/kimi-k2',
+            seat: 'bogus_seat',
+            provider: 'bogus_vendor',
+            api_model: 'bogus/model-1',
             active: true,
             can_judge: true,
             can_enforce: false,
@@ -1084,25 +1084,25 @@ async function main(): Promise<void> {
       fetchImpl: mockFetch as unknown as typeof fetch,
     });
     const catalog = await liveDb.readActiveModels();
-    const reason = formatUnsupportedSeatReason('kimi', catalog);
+    const reason = formatUnsupportedSeatReason('bogus_seat', catalog);
     check(
       'WA-25',
-      'WALL-14621 N2: readActiveModels skips unsupported provider and formatUnsupportedSeatReason surfaces moonshot reason',
+      'WALL-14621 N2: readActiveModels skips unsupported provider and formatUnsupportedSeatReason surfaces unsupported vendor reason',
       catalog.some(m => m.seat === 'sol') &&
-        !catalog.some(m => m.seat === 'kimi') &&
-        Boolean(reason && /kimi/i.test(reason) && /moonshot/i.test(reason) && /unsupported/i.test(reason)),
+        !catalog.some(m => m.seat === 'bogus_seat') &&
+        Boolean(reason && /bogus_seat/i.test(reason) && /bogus_vendor/i.test(reason) && /unsupported/i.test(reason)),
       `reason=${reason}`,
     );
 
     let resolveErr = '';
     try {
-      const cpKimi = createInitialCheckpoint({
+      const cpBogus = createInitialCheckpoint({
         topic: 'Test topic',
-        defender: { engine: 'kimi', profile: 'oracle' },
+        defender: { engine: 'bogus_seat', profile: 'oracle' },
         challenger: { engine: 'sol', profile: 'plain' },
       });
       stageResolveSeats({
-        ...cpKimi,
+        ...cpBogus,
         stage_cursor: 'RESOLVE_SEATS',
         model_catalog: catalog,
         judge_order: ['sol'],
@@ -1112,15 +1112,15 @@ async function main(): Promise<void> {
     }
     check(
       'WA-25b',
-      'WALL-14621 N2: stageResolveSeats fails closed with explicit moonshot unsupported-provider reason',
-      /Resolve refused/i.test(resolveErr) && /kimi/i.test(resolveErr) && /moonshot/i.test(resolveErr) && /unsupported/i.test(resolveErr),
+      'WALL-14621 N2: stageResolveSeats fails closed with explicit unsupported-provider reason',
+      /Resolve refused/i.test(resolveErr) && /bogus_seat/i.test(resolveErr) && /bogus_vendor/i.test(resolveErr) && /unsupported/i.test(resolveErr),
       `err=${resolveErr}`,
     );
 
     // W4 N6 / W1 N5: zero cross-catalog leak (WeakMap only, no LAST_SKIPPED_UNSUPPORTED fallback)
-    const leakClone = formatUnsupportedSeatReason('kimi', [...catalog]);
-    const leakEmpty = formatUnsupportedSeatReason('kimi', []);
-    const leakNull = formatUnsupportedSeatReason('kimi', null);
+    const leakClone = formatUnsupportedSeatReason('bogus_seat', [...catalog]);
+    const leakEmpty = formatUnsupportedSeatReason('bogus_seat', []);
+    const leakNull = formatUnsupportedSeatReason('bogus_seat', null);
     check(
       'WA-25c',
       'W4 N6 zero cross-catalog leak: cloned, empty, and null catalogs return null (WeakMap strictly scoped)',
@@ -2355,15 +2355,15 @@ async function main(): Promise<void> {
   console.log('\n9c. v0.13.2 Direct Z.AI Provider Routing, Z_ai_API_KEY Env, Caching & Offline SQL');
   {
     // WA-51: mapProviderToFamily maps zai / z-ai / z.ai / zhipu and rawModel glm-5.4 / glm-5.3 -> 'zai' (moonshot still fails closed)
-    let moonshotThrew = false;
+    let unknownThrew = false;
     try {
-      mapProviderToFamily('moonshot', 'kimi-k3');
+      mapProviderToFamily('bogus-vendor', 'kimi-k3');
     } catch {
-      moonshotThrew = true;
+      unknownThrew = true;
     }
     check(
       'WA-51',
-      'v0.13.2 mapProviderToFamily maps zai/z-ai/z.ai/zhipu and glm-5.4/glm-5.3 raw models to zai (moonshot still fails closed)',
+      'v0.13.2 mapProviderToFamily maps zai/z-ai/z.ai/zhipu and glm-5.4/glm-5.3 raw models to zai (unknown provider still fails closed)',
       mapProviderToFamily('zai') === 'zai' &&
         mapProviderToFamily('z-ai') === 'zai' &&
         mapProviderToFamily('z.ai') === 'zai' &&
@@ -2373,8 +2373,8 @@ async function main(): Promise<void> {
         mapProviderToFamily('', 'glm-5.4') === 'zai' &&
         mapProviderToFamily('', 'glm-5.3') === 'zai' &&
         DEFAULT_PROVIDER_URLS.zai === 'https://api.z.ai/api/paas/v4/chat/completions' &&
-        moonshotThrew === true,
-      `url=${DEFAULT_PROVIDER_URLS.zai} moonshotFailClosed=${moonshotThrew}`,
+        unknownThrew === true,
+      `url=${DEFAULT_PROVIDER_URLS.zai} unknownFailClosed=${unknownThrew}`,
     );
 
     // WA-52: stripDirectModelPrefix strips z-ai/ zai/ zhipu/ cleanly for glm-5.4 & glm-5.3

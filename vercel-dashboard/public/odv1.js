@@ -1,8 +1,8 @@
 /* ==== Any vs Any tab: the ORACLE_DEBATE_V1 flow (any engine in either seat, one seat may be The Oracle) ==== */
 /* ASK 482: display names, for new and old records alike (old debates may name qwen or deepseek; judges sit on the panel). */
-var ODV1_ENG=[['minimax4','MiniMax M4'],['spark','Meta Muse Spark'],['opus','Opus 5.6'],['claude','Sonnet 5.6'],['sol','GPT-6.1 Sol'],['chatgpt','GPT-6.1 Terra'],['sol62','GPT-6.2 Sol'],['qwen4max','Qwen 4 Max'],['grok','Grok 4.7'],['argon','Google 4 Argon'],['ergo','Amazon Ergo 1.0'],['neon','Google 4 Neon'],['gemini','Gemini'],['mimo','MiMo'],['haiku','Haiku'],['glm','GLM'],['qwen','Qwen'],['deepseek','DeepSeek'],['hydrogen','Google 4 Hydrogen'],['sonnet','Sonnet 5.6'],['luna','Luna'],['ember11','Meta Muse Ember 1.1'],['helium','Google Gemini Helium']];
+var ODV1_ENG=[['minimax4','MiniMax M4'],['spark','Meta Muse Spark'],['opus','Opus 5.6'],['claude','Sonnet 5.6'],['sol','GPT-6.1 Sol'],['chatgpt','GPT-6.1 Terra'],['sol62','GPT-6.2 Sol'],['qwen4max','Qwen 4 Max'],['grok','Grok 4.7'],['argon','Google 4 Argon'],['ergo','Amazon Ergo 1.0'],['neon','Google 4 Neon'],['gemini','Gemini'],['mimo','MiMo'],['haiku','Haiku'],['glm','GLM'],['qwen','Qwen'],['deepseek','DeepSeek'],['hydrogen','Google 4 Hydrogen'],['sonnet','Sonnet 5.6'],['luna','Luna'],['ember11','Meta Muse Ember 1.1'],['helium','Google Gemini Helium'],['kimi32flash','Kimi K3.2 Flash']];
 /* ASK 482: the engines a debate may seat. Filled from the database (dash_api odv1_engines = dash_debaters(), the mirror of the engine's Init Seats list less refused engines), each with its model_config version. This static list is only the fallback when that read fails. */
-var ODV1_PICK=[['minimax4','MiniMax M4'],['spark','Meta Muse Spark'],['opus','Opus 5.6'],['claude','Sonnet 5.6'],['sol','GPT-6.1 Sol'],['chatgpt','GPT-6.1 Terra'],['sol62','GPT-6.2 Sol'],['qwen4max','Qwen 4 Max'],['grok','Grok 4.7'],['argon','Google 4 Argon'],['ergo','Amazon Ergo 1.0'],['ember11','Meta Muse Ember 1.1'],['helium','Google Gemini Helium']];var ODV1_VER={};
+var ODV1_PICK=[['minimax4','MiniMax M4'],['spark','Meta Muse Spark'],['opus','Opus 5.6'],['claude','Sonnet 5.6'],['sol','GPT-6.1 Sol'],['chatgpt','GPT-6.1 Terra'],['sol62','GPT-6.2 Sol'],['qwen4max','Qwen 4 Max'],['grok','Grok 4.7'],['argon','Google 4 Argon'],['ergo','Amazon Ergo 1.0'],['ember11','Meta Muse Ember 1.1'],['helium','Google Gemini Helium'],['kimi32flash','Kimi K3.2 Flash']];var ODV1_VER={};
 function odPickDef(pref,fallbackIdx){if(ODV1_PICK.some(function(x){return x[0]===pref;}))return pref;return (ODV1_PICK[fallbackIdx]&&ODV1_PICK[fallbackIdx][0])||(ODV1_PICK[0]&&ODV1_PICK[0][0])||pref;}
 function odLoadEng(){return rpc('odv1_engines').then(function(r){if(!Array.isArray(r)||!r.length)return;ODV1_PICK=r.map(function(x){ODV1_VER[x.key]=x.api_model||'';return [x.key,odMName(x.api_model)||x.name||odEng(x.key)];});var defD=odPickDef('minimax4',0),chD=odPickDef('spark',1);[['oddeng','Defender: ',defD],['odceng','Challenger: ',chD]].forEach(function(a){var el=document.getElementById(a[0]);if(!el)return;var v=el.value;el.innerHTML=odOpts(a[1],ODV1_PICK.some(function(x){return x[0]===v;})?v:a[2]);});}).catch(function(){});}
 /* Engines whose keys do not work yet: shown, not selectable. The database refuses them too (dash_launch_odv1). */
@@ -17,12 +17,13 @@ function odMName(m){
  var erg=low.match(/^ergo-([0-9.]+)$/);if(erg)return 'Amazon Ergo '+erg[1];
  var gem=low.match(/^gemini-([0-9.]+)-(argon|neon|hydrogen)$/);if(gem)return 'Google '+gem[1]+' '+gem[2].charAt(0).toUpperCase()+gem[2].slice(1);
  if(/^gemini-helium$/.test(low))return 'Google Gemini Helium';
+ var km=low.match(/^kimi-k([0-9.]+)-flash$/);if(km)return 'Kimi K'+km[1]+' Flash';
  if(/^(?:meta-)?muse-spark$/.test(low))return 'Meta Muse Spark';
  if(/^(?:meta-)?muse-ember-1\.1$/.test(low))return 'Meta Muse Ember 1.1';
  var qw=low.match(/^qwen-?([0-9.]+)-?max$/);if(qw)return 'Qwen '+qw[1]+' Max';
  var gr=low.match(/^grok-([0-9]+)[-.]([0-9]+)$/);if(gr)return 'Grok '+gr[1]+'.'+gr[2];
  var cl=low.match(/^claude-(opus|sonnet|haiku)-([0-9]+)[-.]([0-9]+)(?:-.*)?$/);if(cl)return cl[1].charAt(0).toUpperCase()+cl[1].slice(1)+' '+cl[2]+'.'+cl[3];
- var A={glm:'GLM',mimo:'MiMo',gpt:'GPT',deepseek:'DeepSeek',minimax:'MiniMax',qwen:'Qwen',grok:'Grok',ergo:'Ergo'};
+ var A={glm:'GLM',mimo:'MiMo',gpt:'GPT',deepseek:'DeepSeek',minimax:'MiniMax',qwen:'Qwen',grok:'Grok',ergo:'Ergo',kimi:'Kimi'};
  return s.split('-').map(function(t){var tl=t.toLowerCase();return A[tl]||(/^[a-z]/.test(t)&&!/^v[0-9]/.test(t)?t.charAt(0).toUpperCase()+t.slice(1):t);}).join(' ');
 }
 function odRName(e,m){return odMName(m)||odEng(e);}
