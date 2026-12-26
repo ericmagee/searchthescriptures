@@ -235,4 +235,76 @@ test('AQOS-4: real Run 84 rounds (WALL-19950 D 1 / WALL-19952 B) reject Challeng
     [],
     'Defender own words after [DR1] quote on the same line at Luke 1:35 MUST pass',
   );
+
+  // DEF-AQOS-1 & DEF-AQOS-2: Run 84 CR2 attribution-label quotes + CR3/DR2 UNSUPPORTED-L4 opponent premise lines.
+  for (const tc of [
+    { side: 'DEFENDER' as const, verse: 'Romans 1:3', quote: 'His flesh came through Mary, and no man begot him' },
+    { side: 'DEFENDER' as const, verse: 'Romans 1:3', quote: '"Made of the seed of David according to the flesh" requires true bodily descent, which a mother gives.' },
+    { side: 'DEFENDER' as const, verse: 'Matthew 1:19', quote: 'A husband who knew the child was his own would have no cause to put the mother away.' },
+    { side: 'CHALLENGER' as const, verse: 'Matthew 1:19', quote: 'It can be derived that Joseph wanted to spare his wife the public shame of being with child before they became one household.' },
+  ]) {
+    const val = validateJudgeLedger(makeBreakLedger(tc.side, tc.verse, tc.quote), rounds);
+    const qDefects = val.defects.filter(d => d.code === 'ANSWER_QUOTE_NOT_IN_BLOCK');
+    assert.equal(
+      qDefects.length,
+      2,
+      `Real Run 84 wrong-side quote (${tc.side} ${tc.verse}) "${tc.quote}" MUST fail ANSWER_QUOTE_NOT_IN_BLOCK on both V1 & P1, got ${JSON.stringify(qDefects)}`,
+    );
+  }
+
+  // DEF-AQOS-3: Run 84 DR4:8 double-open ""Therefore" inside nested [CR2] "[L4] [DR1] ""Therefore"... What it brings in is a calling."
+  const dr4Nested = verifyTempStatementQuotedAnswer('What it brings in is a calling.', rounds, 'CHALLENGER');
+  assert.equal(dr4Nested.verified, false, 'Run 84 DR4:8 Defender sentence inside nested ""Therefore" [CR2] quote MUST be stripped');
+});
+
+test('AQOS-5: DEF-AQOS-1 strips ASCII double-dash (--), 1-word attribution labels/verbs, parenthetical link ids, mixed curly-open/straight-close quotes, and UNSUPPORTED-L4 opponent premise lines symmetrically', () => {
+  const defText = [
+    '[DR1] conclusion: "His flesh came through Mary, and no man begot him" My reply stands on Joseph.',
+    '[DR1] grant: ""Made of the seed of David according to the flesh" requires true bodily descent, which a mother gives."',
+    '[DR2] -- "No man was involved." My own line holds 2 Samuel 7:12.',
+    'DR2 claims "Joseph was only legal." My own rebuttal answers from Luke 2:48.',
+    '[DR1] (C1): "Spirit begot the flesh." My own answer cites John 3:6.',
+    '[DR2] \u201CThe putting away needs a cause." My own line cites Matthew 1:19.',
+    '## CHALLENGER\'S UNSUPPORTED-L4 PREMISES',
+    '1. LINK C5: The keystone line reads "**C5 and conclusion:** His flesh came through Mary, and no man begot him."',
+    'Romans 1:3 "seed of David" -- MEANS: His flesh is David\'s seed.',
+  ].join('\n');
+
+  const strippedDef = stripOtherSideQuotesForAnswerMatch(defText, 'DEFENDER');
+  assert.ok(!strippedDef.includes('His flesh came through Mary'), '[DR1] conclusion & UNSUPPORTED-L4 LINK C5 stripped');
+  assert.ok(!strippedDef.includes('requires true bodily descent'), '[DR1] grant: nested quote stripped');
+  assert.ok(!strippedDef.includes('No man was involved'), '[DR2] -- stripped');
+  assert.ok(!strippedDef.includes('Joseph was only legal'), 'bare DR2 claims stripped');
+  assert.ok(!strippedDef.includes('Spirit begot the flesh'), '[DR1] (C1): stripped');
+  assert.ok(!strippedDef.includes('The putting away needs a cause'), 'mixed curly-open/straight-close stripped');
+  assert.ok(strippedDef.includes('My reply stands on Joseph.'), 'Defender words after [DR1] conclusion kept');
+  assert.ok(strippedDef.includes('My own line holds 2 Samuel 7:12.'), 'Defender words after [DR2] -- kept');
+  assert.ok(strippedDef.includes('My own rebuttal answers from Luke 2:48.'), 'Defender words after DR2 claims kept');
+  assert.ok(strippedDef.includes('My own answer cites John 3:6.'), 'Defender words after [DR1] (C1) kept');
+  assert.ok(strippedDef.includes('My own line cites Matthew 1:19.'), 'Defender words after mixed quote kept');
+  assert.ok(strippedDef.includes("His flesh is David's seed."), 'Defender own PRESSED WITH MEANS line kept');
+
+  const chalText = [
+    '[CR1] -- "Joseph knew Mary." My own line holds Matthew 1:25.',
+    '[CR2] conclusion: "Joseph is the named biological father." My answer holds Luke 1:34.',
+    'CR1 says "Seed proceeds from loins." My reply cites Galatians 4:4.',
+    '[CR1] (D1): "Espoused meant married." My own reply cites Matthew 1:18.',
+    '[CR2] \u201CJoseph spared her public shame." My own answer cites Matthew 1:19.',
+    '## UNSUPPORTED-L4 PREMISES',
+    '1. LINK 1: "So I infer that Joseph knew Mary his wife within the espousal."',
+    'Matthew 1:18 "before they came together" -- MEANS: She was with child before the marriage union.',
+  ].join('\n');
+
+  const strippedChal = stripOtherSideQuotesForAnswerMatch(chalText, 'CHALLENGER');
+  assert.ok(!strippedChal.includes('Joseph knew Mary'), '[CR1] -- & UNSUPPORTED-L4 LINK 1 stripped');
+  assert.ok(!strippedChal.includes('named biological father'), '[CR2] conclusion: stripped');
+  assert.ok(!strippedChal.includes('Seed proceeds from loins'), 'bare CR1 says stripped');
+  assert.ok(!strippedChal.includes('Espoused meant married'), '[CR1] (D1): stripped');
+  assert.ok(!strippedChal.includes('Joseph spared her public shame'), 'mixed curly-open/straight-close stripped');
+  assert.ok(strippedChal.includes('My own line holds Matthew 1:25.'), 'Challenger words after [CR1] -- kept');
+  assert.ok(strippedChal.includes('My answer holds Luke 1:34.'), 'Challenger words after [CR2] conclusion kept');
+  assert.ok(strippedChal.includes('My reply cites Galatians 4:4.'), 'Challenger words after CR1 says kept');
+  assert.ok(strippedChal.includes('My own reply cites Matthew 1:18.'), 'Challenger words after [CR1] (D1) kept');
+  assert.ok(strippedChal.includes('My own answer cites Matthew 1:19.'), 'Challenger words after mixed quote kept');
+  assert.ok(strippedChal.includes('She was with child before the marriage union.'), 'Challenger own PRESSED WITH MEANS line kept');
 });

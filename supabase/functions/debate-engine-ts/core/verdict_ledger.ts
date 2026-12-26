@@ -747,10 +747,15 @@ export function stripOtherSideQuotesForAnswerMatch(text: string, side: LedgerSid
     `^[\\s#*_\\-\\u2022>]*(?:\\d+[.)]\\s*)?[*_\`]*MEANS\\s+(?:\\[\\s*${opp}[1-4]\\s*\\]|\\(\\s*${opp}[1-4]\\s*\\)|${opp}[1-4]\\b)`,
     'i',
   );
+  const oppLabel =
+    '(?:\\(\\s*(?:P\\d+|LINK[ \\t]+[CD]?\\d+|[CD]\\d+)\\s*\\)|P\\d+|LINK[ \\t]+[CD]?\\d+|[CD]\\d+|conclusion|grant|claim|position|premise|keystone|line|words|statement|sentence|says|said|writes|wrote|states|stated|claims|claimed|reads|argues|argued|asserts|asserted)';
   const oppTagQuoteRe = new RegExp(
-    `(?:\\[\\s*${opp}[1-4]\\s*\\]|\\(\\s*${opp}[1-4]\\s*\\)|\\b${opp}[1-4]\\b(?=[ \\t]*(?:(?:P\\d+|LINK[ \\t]+[CD]?\\d+|[CD]\\d+)[ \\t]*)?[:\\-\\u2013\\u2014]))[*_\`]*(?:[ \\t]+(?:P\\d+|LINK[ \\t]+[CD]?\\d+|[CD]\\d+))?[ \\t]*[,:\\-\\u2013\\u2014]?[ \\t]*[*_\`]*(?=["\\u201C])`,
+    `(?:\\[\\s*${opp}[1-4]\\s*\\]|\\(\\s*${opp}[1-4]\\s*\\)|\\b${opp}[1-4]\\b(?=[ \\t]*(?:${oppLabel}(?:[ \\t]*(?:--|[,:\\-\\u2013\\u2014])|[ \\t]+(?=["\\u201C]))|(?:--|[:\\-\\u2013\\u2014]))))[*_\`]*(?:[ \\t]+${oppLabel})?[ \\t]*(?:--|[,:\\-\\u2013\\u2014])?[ \\t]*[*_\`]*(?=["\\u201C])`,
     'gi',
   );
+  const unsupportedL4HeadRe =
+    /^\s*(?:#{1,6}\s+)?[*_`]*\s*(?:THE\s+)?(?:(?:DEFENDER|CHALLENGER|OPPONENT)(?:'|\u2019)?S\s+)?UNSUPPORTED[-\s]*\[?L4\]?\s+PREMISES\b/i;
+  const unsupportedL4LinkQuoteRe = /^\s*[*_\-\u2022>]*\s*\d+[.)]\s*[*_`]*LINK\s+[CD]?\d+\b/i;
 
   const findClosingQuoteEnd = (line: string, qStart: number): number => {
     const openCh = line[qStart];
@@ -764,7 +769,7 @@ export function stripOtherSideQuotesForAnswerMatch(text: string, side: LedgerSid
           else return i + 1;
         }
       }
-      return qStart + 1;
+      // Fallback for mixed curly open (\u201C) + straight close (") on the same line.
     }
     let depth = 0;
     let lastQuote = -1;
@@ -774,7 +779,7 @@ export function stripOtherSideQuotesForAnswerMatch(text: string, side: LedgerSid
       const prev = line[i - 1] ?? '';
       const next = line[i + 1] ?? '';
       const isInnerOpen =
-        (i === qStart + 1 || /[\s([{:;\u2014-]/.test(prev)) &&
+        (i === qStart + 1 || /[\s([{:;\u2014"\-]/.test(prev)) &&
         Boolean(next) &&
         !/[\s.,;:!?)\]}|]/.test(next);
       if (isInnerOpen) {
@@ -788,9 +793,18 @@ export function stripOtherSideQuotesForAnswerMatch(text: string, side: LedgerSid
     return lastQuote >= 0 ? lastQuote + 1 : qStart + 1;
   };
 
+  let inUnsupportedL4Section = false;
   return String(text ?? '')
     .split(/\r?\n/)
     .map(line => {
+      if (unsupportedL4HeadRe.test(line)) {
+        inUnsupportedL4Section = true;
+        return line;
+      }
+      if (/^\s*#{1,6}\s+/.test(line)) {
+        inUnsupportedL4Section = false;
+      }
+      if (inUnsupportedL4Section && unsupportedL4LinkQuoteRe.test(line)) return '';
       if (meansHeadRe.test(line)) return '';
       oppTagQuoteRe.lastIndex = 0;
       let out = '';
