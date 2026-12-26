@@ -47,15 +47,22 @@ const WITHDRAWS = new RegExp(`^(?:(?:CURED|WITHDRAWN|and|so|therefore)[:,]?\\s+)
 const WITHDRAWS_IT = new RegExp(`\\b${TAKES_BACK_VERB}\\s+(?:it|this|that|them)\\b`, 'i');
 const REFUSED = /\b(?:nothing|not|never|refuse[ds]?|cannot|none)\b|n['\u2019]t\b/i;
 
+/** A line that is only a quotation, its round tag and the mark of its list allowed. */
+const ONLY_QUOTED = /^[\s>*\u2022\u2013-]*(?:\d+[.)]\s+)?(?:\[[CD]R[1-4]\]:?\s*)?\u0001\d+\u0002[.,;]?(?:\s+and)?\s*$/;
+/** The list that follows a closing colon: its lines up to the first that is not only a quotation (W4, Wall 19757 A 2; AG, Wall 19758 A 2). */
+const listAfter = (lines: string[]): string => {
+  const end = lines.findIndex(l => l.trim() && !ONLY_QUOTED.test(l));
+  return lines.slice(0, end < 0 ? undefined : end).join('\n');
+};
+
 /**
  * The words that a paragraph withdraws: the quotes in the sentence that withdraws, the quote that is the whole sentence
  * before "I withdraw it", and the list after a closing colon. A sentence that denies withdraws nothing.
  */
 export function wordsWithdrawn(paragraph: string, next = ''): string[] {
   const quotes: string[] = [];
-  const masked = paragraph
-    .replace(/\*+/g, '')
-    .replace(QUOTE, (_m, q: string) => `\u0001${quotes.push(q) - 1}\u0002${/[.?!]\s*$/.test(q) ? '.' : ''}`);
+  const mask = (t: string): string => t.replace(/\*+/g, '').replace(QUOTE, (_m, q: string) => `\u0001${quotes.push(q) - 1}\u0002${/[.?!]\s*$/.test(q) ? '.' : ''}`);
+  const masked = mask(paragraph);
   const sentences = masked.split(/(?<=[.?!])\s+(?=[A-Z[\u0001])|\n+/).map(withoutListMark).filter(Boolean);
   const inside = (x: string): string[] => [...x.matchAll(/\u0001(\d+)\u0002/g)].map(m => quotes[Number(m[1])]);
   const out = sentences.flatMap((x, i) => {
@@ -63,7 +70,15 @@ export function wordsWithdrawn(paragraph: string, next = ''): string[] {
     const own = inside(x);
     const before = sentences[i - 1] || '';
     if (WITHDRAWS_IT.test(x) && /^(?:\[[CD]R[1-4]\]\s*)?\u0001\d+\u0002\.?$/.test(before)) own.push(...inside(before));
-    if (/:$/.test(x) && i === sentences.length - 1 && /^\s*[-*\u2022]\s/.test(next)) own.push(...[...next.matchAll(QUOTE)].map(m => m[1]));
+    if (/:$/.test(x)) {
+      const lines = masked.split('\n');
+      const below = lines.slice(lines.findIndex(l => l.trim().endsWith(x)) + 1);
+      own.push(...inside(listAfter(below)));
+      if (i === sentences.length - 1) {
+        const all = mask(next).split('\n');
+        own.push(...inside(/^\s*[-*\u2022]\s/.test(next) ? all.join('\n') : all.every(l => !l.trim() || ONLY_QUOTED.test(l)) ? all.join('\n') : ''));
+      }
+    }
     return own;
   });
   return out.filter(q => plain(q).split(' ').length >= 5);

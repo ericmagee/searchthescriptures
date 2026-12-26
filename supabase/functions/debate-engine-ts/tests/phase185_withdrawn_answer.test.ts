@@ -46,6 +46,18 @@ test('the words are found in the withdrawing sentence, before it and in its list
   assert.deepEqual(wordsWithdrawn('**"So the line of David runs through his mother."** CURED: I withdraw it.'), ['So the line of David runs through his mother.']);
   assert.deepEqual(wordsWithdrawn('I also withdraw what hangs on it: "his line comes to him by her".'), ['his line comes to him by her']);
   assert.deepEqual(wordsWithdrawn('I withdraw the same claim where I laid it elsewhere:', '- [CR2] "his line comes to him by her"'), ['his line comes to him by her']);
+  // The list on the next lines, or below a blank line, in each form (Walls 19757 A 2, 19758 A 2).
+  const two = ['his line comes to him by her', 'the line runs through his mother alone.'];
+  for (const mark of ['- ', '* ', '\u2022 ', '1. ', '> ', '> - ', '', '**']) for (const tag of ['', '[CR2] ', '[DR3]: ']) {
+    const list = two.map(q => `${mark}${tag}"${q}"${mark === '**' ? '**' : ''}`).join('\n');
+    assert.deepEqual(wordsWithdrawn(`I withdraw:\n${list}`), two, list);
+    assert.deepEqual(wordsWithdrawn(`I withdraw the same claim where I laid it elsewhere:\n${list}\nWhat stands is the row: "the child is of the seed of David".`), two, list);
+    assert.deepEqual(wordsWithdrawn('I withdraw:', list), two, list);
+    assert.deepEqual(wordsWithdrawn(`I withdraw nothing:\n${list}`), []);
+    assert.deepEqual(wordsWithdrawn(`These stand:\n${list}`), []);
+  }
+  assert.deepEqual(wordsWithdrawn(`I withdraw:\n- "${two[0]}"`, `"${two[1]}"\nLAYERS SHOWN.`), [two[0]], 'the next entry is not in the list');
+  assert.deepEqual(wordsWithdrawn('I withdraw it for this reason:', `"${two[1]}"\nThat row stands.`), []);
   assert.deepEqual(wordsWithdrawn('I withdraw nothing. "his line comes to him by her" stands.'), []);
   assert.deepEqual(wordsWithdrawn('He wrote: "I withdraw it as a claim about that verse alone."'), []);
   assert.deepEqual(wordsWithdrawn('"his line comes to him by her" is the press. The row answers it. I withdraw it.'), []);
