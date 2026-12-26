@@ -233,6 +233,7 @@ import {
   findJudgeDecisionsMissingLayers,
   findTempLayerStatementTargets,
   findUngradedChecklistItems,
+  BLOCKING_JUDGE_LAYER_DEFECT_CODES,
   decisionIsGrounded,
   hasValidLayerLinks,
   isSubstantiveLayerValue,
@@ -3695,8 +3696,10 @@ export async function runWaveBjLayersSendBackForOutcomes(
 
       // WALL-17653 #2(e) + WALL-17751 #1 + WALL-17755 #5: when consequence switch is ON and both
       // send-back attempts fail, mark as NOT COMPLETE with its reason and NO result word (HELD/BROKEN),
-      // treated as a failed judge rather than left-out layers.
-      if (conseqOn && callError && missingItems.length > 0) {
+      // treated as a failed judge rather than left-out layers. Only for what makes a ruling not entered: a quote that was
+      // not found or an [L4] that is too long leaves the judge and its sheet (Wall 19282, 4).
+      const blocks = missingItems.some(m => m.codes.some(c => BLOCKING_JUDGE_LAYER_DEFECT_CODES.has(c)));
+      if (conseqOn && callError && blocks) {
         const heldReason = `NOT COMPLETE: layers send-back failed twice (${callError.slice(0, 180)})`;
         addedLogs.push({
           run_token: cp.run_token,
@@ -3823,10 +3826,11 @@ export async function runWaveBjLayersSendBackForOutcomes(
           kind: 'sendback',
           rule: 'JUDGES-LAYERS-SENDBACK',
           item: applied.report.target_ids.join(',').slice(0, 200),
-          cure_status: conseq.notEnteredItems.length === 0 ? 'FILLED' : 'NOT_ENTERED_NO_LAYERS',
+          cure_status: conseq.notEnteredItems.length > 0 ? 'NOT_ENTERED_NO_LAYERS' : callError ? 'ERROR' : 'FILLED',
           cure_reason:
             `targets=${applied.report.target_ids.length}, filled=${applied.report.filled_ids.length}, not_entered=${conseq.notEnteredItems.length}` +
             (resultMissing ? `, result_statement=${applied.ledger.result_statement ? 'given' : 'NOT GIVEN'}` : '') +
+            (callError ? `, error=${callError.slice(0, 200)}` : '') +
             (conseq.notCountedLine ? ` | ${conseq.notCountedLine}` : ''),
           ...cutEnforcerLogPrompt(prompt),
           ...cutEnforcerLogReply(rawReply),
