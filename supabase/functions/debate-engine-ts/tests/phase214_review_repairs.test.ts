@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { namesBothSides } from '../core/decision_statements.ts';
 import { answerBlocks, formatReconPrints, reconPrints, reconShownFaults } from '../core/recon_shown.ts';
-import { withResultStatementAfter } from '../core/verdict_ledger.ts';
+import { mergeLedgerPreservingEarlierValidGrades, withResultStatementAfter } from '../core/verdict_ledger.ts';
 import { runWaveBjReconPhaseForOutcomes } from '../orchestrator/stages_panel.ts';
 import { buildReconsiderationUserPrompt } from '../prompts/panel_prompts.ts';
 
@@ -150,3 +150,14 @@ test('RR-5: a check graded MEETS without layers prints the reason and no empty l
   assert.match(page({ l1: 'Luke 1:35 "x"' }), /ENFORCER LAYERS: \[L1\] Luke 1:35 "x"/);
   assert.match(page({}, 'link'), /ENFORCER LAYERS/);
 }));
+
+test('RR-10: an answer on the signed statement that leaves out its link keeps the link of the first (Wall 19430 AG-5)', () => {
+  for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
+    const of = (id: string, grade: string): any => ({ links: [], answer_checks: [], collisions: [], statement_answers: [{ side, point: 'WEAKEST', id, grade, layers: LAYERS }, { side, point: 'STRONGEST', id: 'CK', grade: 'STANDS', layers: LAYERS }] });
+    for (const none of ['', '-', 'NULL', 'NONE']) {
+      const now = mergeLedgerPreservingEarlierValidGrades(of(`${side[0]}2`, 'STANDS'), of(none, 'UNFOOTED_L4'))!.statement_answers!;
+      assert.deepEqual(now.map(s => [s.point, s.id, s.grade]), [['WEAKEST', `${side[0]}2`, 'UNFOOTED_L4'], ['STRONGEST', 'CK', 'STANDS']]);
+    }
+    assert.equal(mergeLedgerPreservingEarlierValidGrades(of('D2', 'STANDS'), of('D3', 'STANDS'))!.statement_answers![0].id, 'D3');
+  }
+});

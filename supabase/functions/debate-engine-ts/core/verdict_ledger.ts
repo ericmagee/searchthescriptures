@@ -3680,7 +3680,10 @@ export function mergeLedgerPreservingEarlierValidGrades(
   );
   const statement_answers = mergeByKey(
     prior.statement_answers,
-    incoming.statement_answers,
+    (incoming.statement_answers || []).map(s => {
+      const was = (prior.statement_answers || []).find(x => x.side === s.side && x.point === s.point);
+      return was && !/^(?:CK|[A-Z]+\d+)/.test(s.id) ? { ...s, id: was.id } : s;
+    }),
     x => `${String(x.side || '').toUpperCase()}|${String(x.point || '').toUpperCase()}`,
     () => false,
   );

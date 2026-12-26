@@ -6572,9 +6572,10 @@ export async function runWaveBjReconPhaseForOutcomes(
                   const before = parsedReplies.find(r => r.item_id.trim().toUpperCase() === idUp);
                   const given = Object.fromEntries(Object.entries(x).filter(([, v]) => filled(v)));
                   const norm = (g: unknown): string => (g && kind ? String(normalizeWaveBjGradeByKind(kind, String(g)) ?? '') : '');
-                  const same = new_grade && sent && norm(new_grade) === norm(sent.enforcer_grade);
+                  // A grade that is not the judge's own is an ACCEPT of it, a third grade too (Wall 19437 C).
+                  const taken = sent && norm(new_grade) && norm(new_grade) !== norm(sent.judge_grade);
                   const again = before && norm(new_grade) === norm(finalGrade(before));
-                  const action = filled(x.action) ? x.action : (new_grade && !again ? (same ? 'ACCEPT' : 'HOLD') : before?.action);
+                  const action = filled(x.action) ? x.action : (new_grade && !again ? (taken ? 'ACCEPT' : 'HOLD') : before?.action);
                   // ACCEPT without a grade, after an ACCEPT, stays on the grade of the first reply (Wall 19430 AG-1).
                   const grade = new_grade ?? (before?.action === 'ACCEPT' && toReply({ item_id, action }).action === 'ACCEPT' ? before.new_grade : undefined);
                   // With another grade than the first reply ends on, nothing of its argument is carried over (Wall 19391 A). The action is read as the reader of a reply reads it: ACCEPT, else HOLD (Wall 19418 B 2).
