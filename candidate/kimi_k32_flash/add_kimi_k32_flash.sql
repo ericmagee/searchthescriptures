@@ -19,7 +19,7 @@
 
 BEGIN;
 
-SET LOCAL truth.session_id = 'Anti_Neon_C1';
+SET LOCAL truth.session_id = 'session_01H1X3ANxr57MZvsu7fHB9kh';
 
 -- 1. Assert exact prior live state before any write (operational_doc s30, Entry 36 CRLF-safe MD5)
 DO $$
@@ -81,7 +81,7 @@ VALUES (
   false,
   true,
   'moonshot',
-  'Added per Rulings 262-263 (2026-12-26, WALL-19891 A, WALL-19897 A, WALL-19930): Kimi K3.2 Flash via Vercel AI Gateway (65536 safe max_tokens ceiling under 720s Vercel Fluid Compute timeout; reasoning_effort="high" enforced in engine strictly for this model; temperature/top_p omitted; existing kimi row untouched). Undo: DELETE FROM model_config WHERE seat = ''kimi32flash'';'
+  'Added per Rulings 262-263 (2026-12-26, WALL-19891 A, WALL-19897 A, WALL-19930): Kimi K3.2 Flash via Vercel AI Gateway (65536 safe max_tokens ceiling under 720s Vercel Fluid Compute timeout; reasoning_effort="high" enforced in engine strictly for this model; temperature/top_p omitted; existing kimi row untouched). Undo: run candidate/kimi_k32_flash/revert_kimi_k32_flash.sql (removes odv1_judge_order row first, then model_config row, restores the three functions, then deletes the two model_prices rows).'
 )
 ON CONFLICT (seat) DO NOTHING;
 
@@ -309,7 +309,7 @@ BEGIN
   END IF;
 
   INSERT INTO public.odv1_judge_order_log (saved_by, before, after)
-  VALUES ('Anti_Neon_C1', v_before, v_after);
+  VALUES ('session_01H1X3ANxr57MZvsu7fHB9kh', v_before, v_after);
 END
 $$;
 

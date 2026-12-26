@@ -465,7 +465,7 @@ test('K32-7: Dashboard UI displays Kimi K3.2 Flash cleanly and offline SQL candi
   assert.deepEqual([...ODV1_PICK[ODV1_PICK.length - 1]], ['kimi32flash', 'Kimi K3.2 Flash']);
 
   const sqlSrc = fs.readFileSync(path.join(REPO_ROOT, 'candidate/kimi_k32_flash/add_kimi_k32_flash.sql'), 'utf8');
-  assert.ok(sqlSrc.includes("SET LOCAL truth.session_id = 'Anti_Neon_C1';"));
+  assert.ok(sqlSrc.includes("SET LOCAL truth.session_id = 'session_01H1X3ANxr57MZvsu7fHB9kh';"));
   assert.ok(sqlSrc.includes("replace(p.prosrc, chr(13)||chr(10), chr(10))"), 'Entry 36 CRLF-safe MD5 guard required');
   assert.ok(sqlSrc.includes("'kimi32flash'"));
   assert.ok(sqlSrc.includes("'moonshotai/kimi-k3.2-flash'"));
@@ -475,4 +475,22 @@ test('K32-7: Dashboard UI displays Kimi K3.2 Flash cleanly and offline SQL candi
   assert.ok(sqlSrc.includes('public.dash_debaters'));
   assert.ok(sqlSrc.includes('moonshotai|moonshot'), 'Entry 13 prefix strip required in odv1_record_panel_alternates');
   assert.ok(!/UPDATE\s+public\.model_config\s+SET[\s\S]*WHERE\s+seat\s*=\s*'kimi'/i.test(sqlSrc), 'existing kimi row must stay untouched');
+
+  const revSrc = fs.readFileSync(path.join(REPO_ROOT, 'candidate/kimi_k32_flash/revert_kimi_k32_flash.sql'), 'utf8');
+  assert.ok(!revSrc.includes('\r'), 'revert SQL must be LF-only');
+  assert.ok(revSrc.includes("SET LOCAL truth.session_id = 'session_01H1X3ANxr57MZvsu7fHB9kh';"));
+  assert.ok(revSrc.includes("replace(p.prosrc, chr(13)||chr(10), chr(10))"), 'Entry 36 CRLF-safe MD5 guard required on revert');
+  // Exact FK-safe revert order per WALL-19944 #2: judge order -> model_config -> 3 functions -> 2 price rows
+  const idxOrder = revSrc.indexOf("DELETE FROM public.odv1_judge_order WHERE seat = 'kimi32flash'");
+  const idxModel = revSrc.indexOf("DELETE FROM public.model_config WHERE seat = 'kimi32flash'");
+  const idxFn1 = revSrc.indexOf('CREATE OR REPLACE FUNCTION public.dash_debaters()');
+  const idxFn2 = revSrc.indexOf('CREATE OR REPLACE FUNCTION public.odv1_record_panel_substitution(');
+  const idxFn3 = revSrc.indexOf('CREATE OR REPLACE FUNCTION public.odv1_record_panel_alternates(');
+  const idxPrices = revSrc.indexOf("DELETE FROM public.model_prices WHERE model IN ('kimi-k3.2-flash', 'moonshotai/kimi-k3.2-flash')");
+  assert.ok(idxOrder > 0 && idxModel > idxOrder, 'revert must delete odv1_judge_order BEFORE model_config (FK)');
+  assert.ok(idxFn1 > idxModel && idxFn2 > idxFn1 && idxFn3 > idxFn2, 'revert must restore all 3 functions after model_config delete');
+  assert.ok(idxPrices > idxFn3, 'revert must delete the 2 model_prices rows last');
+  assert.ok(revSrc.includes('d5763951b8c4924a4b5005a58713d7d8'), 'revert verifies live dash_debaters MD5');
+  assert.ok(revSrc.includes('fbc8257961a3063db883ad3f7632b883'), 'revert verifies live odv1_record_panel_substitution MD5');
+  assert.ok(revSrc.includes('94c3eba97a7a8ed6f1a2c56939df8b4d'), 'revert verifies live odv1_record_panel_alternates MD5');
 });
