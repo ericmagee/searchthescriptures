@@ -8,7 +8,7 @@ import { firstFault } from '../core/sheet_mend.ts';
 import { concedesThatStand, formatOverrideOutcome, parseConcedeAnswersArray, type FourLayers, type JudgeConcedeAnswer } from '../core/verdict_ledger.ts';
 import { checkOverrides, overrideChecksWait, withFacts } from '../orchestrator/override_check.ts';
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
-import { stagePanelOverrideCheck } from '../orchestrator/stages_panel.ts';
+import { stageEnforcers, stagePanelJudgingCall2, stagePanelOverrideCheck } from '../orchestrator/stages_panel.ts';
 import type { CallCostEntry, DebateCheckpoint, LlmCallRequest, OrchestratorTransports } from '../orchestrator/types.ts';
 import { applyReadersLayersRule } from '../core/readers_layers_rule.ts';
 import { buildPhase2B3RuleText, buildPhase2JudgeCall2UserPrompt, formatPhase2ConcedeDefectLine } from '../prompts/panel_prompts.ts';
@@ -348,3 +348,87 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
     assert.match(defects[0].reason, new RegExp(`is 3, which is more than two\\. line 3 was laid in \\[${R}2\\] and \\[${R}3\\]; your item takes up \\[${R}2\\] only\\.`));
   });
 }
+
+// --- the Central Enforcer reads beside the judges' sheets (Walls 19248 A 4, 19262 A and D, 19263 B 3) ---
+const READS_EARLY = 'CENTRAL_ENFORCER_READS_EARLY_ENABLED';
+/** From the judges' sheets (one judge, already given) to the end of the step of the Central Enforcer and of the check that waited. */
+async function readBeside(d: D, early: string, o: { took?: number; fail?: boolean; change?: (c: DebateCheckpoint) => DebateCheckpoint } = {}) {
+  process.env[READS_EARLY] = early;
+  const cp = JSON.parse(JSON.stringify(d.cp)) as DebateCheckpoint;
+  cp.request.bad_testimony_dashboard = { ...cp.request.bad_testimony_dashboard, readingsEnabled: true, noticeEnabled: true, twoCallJudgesEnabled: true, violationStatementsEnabled: true } as never;
+  cp.bad_testimony_dashboard!.config = { ...cp.bad_testimony_dashboard!.config, ...cp.request.bad_testimony_dashboard } as never;
+  cp.panel_judgments = [{ seat: 'sol', role: 'panel', fam: 'openai', api_model: 'gpt-6.1-sol', removed: false, raw_text: '{}', verdict_tag: 'HELD', verdict_ledger: { links: [], answer_checks: [], collisions: [] } }] as never;
+  cp.stage_cursor = 'PANEL_JUDGING_CALL2';
+  const asked: LlmCallRequest[] = [];
+  const real = Date.now;
+  let now = real();
+  Date.now = () => now;
+  const start = now;
+  const REPLY = JSON.stringify({ items: [{ id: d.id, kind: 'link', grade: 'STANDS', layers: LAYERS }], concede_answers: [{ id: d.id, answer: 'OVERRIDE', counts: [item(d, 3), item(d, 4)], lines: ['x', 'x'], layers: LAYERS }] });
+  let failed = false;
+  const t = transports(r => {
+    if (!/^WAVE_BJ_CENTRAL_ENFORCER$/.test(r.stage)) return finding('SHOWN');
+    if (o.fail && !failed) { failed = true; return new Error('no reply'); }
+    now += o.took ?? 0;
+    return REPLY;
+  }, asked);
+  try {
+    const first = await stagePanelJudgingCall2(cp, t);
+    const atSheets = asked.map(r => r.stage);
+    now += 1000;
+    const second = await stageEnforcers({ ...(o.change ? o.change(first) : first), stage_cursor: 'ENFORCERS' }, t);
+    const last = overrideChecksWait(second) ? await stagePanelOverrideCheck({ ...second, override_check_resume: second.stage_cursor }, t) : second;
+    return { first, second, last, asked, atSheets, start };
+  } finally { Date.now = real; delete process.env[READS_EARLY]; }
+}
+const plainRecord = (c: DebateCheckpoint) => JSON.parse(JSON.stringify({ ...c, call_costs: null }, (k, v) => (/(^at|_at|_ms)$/.test(k) ? null : k === 'cure_reason' ? String(v).replace(/in \d+ms/, '') : v)));
+const requests = (asked: LlmCallRequest[]) => asked.map(r => JSON.stringify([r.stage, r.seat, r.model, r.messages])).sort();
+const isCentral = (s: string): boolean => /^WAVE_BJ_CENTRAL_ENFORCER$/.test(s);
+
+on('TA-19: the reading beside the sheets, added in its own step: the same requests, its approvers too, and the same record', async () => {
+  for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
+    for (const took of [0, 650_000]) {
+      const d = byCount(side);
+      const off = await readBeside(d, 'false', { took });
+      const early = await readBeside(d, 'true', { took });
+      assert.equal(off.atSheets.length, 0);
+      assert.ok(early.atSheets.some(isCentral));
+      assert.ok(asks(early.asked).length === 4, 'both approvers were asked');
+      // Out of time in the reading, the approvers are asked in the check after its own step, never after the sheets.
+      assert.equal(overrideChecksWait(early.first), false);
+      assert.equal(overrideChecksWait(early.second), took > 0);
+      assert.equal(early.atSheets.some(s => /_ASK/.test(s)), took === 0);
+      // Until its own step nothing of it stands where a judge or a count reads.
+      assert.deepEqual(early.first.bad_testimony_dashboard, off.first.bad_testimony_dashboard);
+      assert.equal(early.first.central_enforcer_ref ?? null, null);
+      assert.deepEqual(requests(early.asked), requests(off.asked));
+      assert.deepEqual(plainRecord(early.last), plainRecord(off.last));
+      assert.equal(early.last.call_costs.length, early.asked.length);
+      // It has the time of the step it runs in, and no more.
+      for (const r of early.asked.filter(x => early.atSheets.includes(x.stage) && isCentral(x.stage))) assert.ok(r.stepDeadlineMs! <= early.start + 720_000);
+    }
+  }
+});
+
+on('TA-20: a reading that failed holds nothing and is made in its own step; its cost row stays', async () => {
+  const d = byCount('DEFENDER');
+  const off = await readBeside(d, 'false');
+  const r = await readBeside(d, 'true', { fail: true });
+  assert.equal(r.first.early_central_enforcer!.changes, null);
+  assert.equal(r.asked.filter(x => isCentral(x.stage)).length, 2);
+  assert.deepEqual(plainRecord(r.last), plainRecord(off.last));
+  assert.equal(r.last.call_costs.length, r.asked.length);
+});
+
+on('TA-21: where the page or the seat has changed since, the reading held is not used and is made again', async () => {
+  const note = (c: DebateCheckpoint): DebateCheckpoint => ({ ...c, bad_testimony_dashboard: { ...c.bad_testimony_dashboard!, keystone_grants_entries: [], phase2_reading_notes: ['x'] } as never });
+  const round = (c: DebateCheckpoint): DebateCheckpoint => ({ ...note(c), rounds: { ...c.rounds, CR3: `${c.rounds.CR3}\nOne line more.` } });
+  const seat = (c: DebateCheckpoint): DebateCheckpoint => ({ ...c, seats: { ...c.seats!, enforcer: { ...c.seats!.enforcer!, seat: 'other' } } });
+  for (const [change, times] of [[(c: DebateCheckpoint) => c, 1], [round, 2], [seat, 2]] as const) {
+    const d = byCount('DEFENDER');
+    const r = await readBeside(d, 'true', { change });
+    assert.equal(r.asked.filter(x => isCentral(x.stage)).length, times);
+    assert.equal(r.last.early_central_enforcer, undefined);
+    assert.equal(r.last.call_costs.length, r.asked.length);
+  }
+});
