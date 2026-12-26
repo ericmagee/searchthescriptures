@@ -88,6 +88,11 @@ test('LW-3: with it on, each form that shows a collision holds the field once, a
     for (const [form] of page.matchAll(/\{"id":"P\d+"[^\n]*?"grade":"/g)) assert.equal(count(form, '"link_words":"'), 1, `${name}: ${form}`);
     if (name !== 'call2') assert.equal(count(page, LINK_WORDS_RULE), 1, `${name}: the rule`);
   }
+  // The field takes no other rule off a page: without its own words each page is the page that the field was set in.
+  const warnings: string[] = [];
+  const enforcer = await on(() => text(buildCentralEnforcerMessages(ROUNDS, CHECKLIST, undefined, undefined, warnings)));
+  assert.deepEqual(warnings.filter(w => /ANCHOR MISSING/.test(w)), []);
+  assert.ok(enforcer.includes('"kind":"collision","link_words":"...","layers":{"l1"'), 'the layers rule stands in the form');
   assert.ok(/`why_not_fit`, `link_words`, and the answering/.test(await on(PAGES.oversight)));
   assert.ok(/link_words/.test(await on(PAGES.retry)));
   const others = await on(() => buildReconsiderationUserPrompt([diff('link', 'D2')], true));

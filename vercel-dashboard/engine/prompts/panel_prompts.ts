@@ -2339,10 +2339,11 @@ export function buildCentralEnforcerMessages(
   const baseSchemaLine = p2Concede
     ? '{"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE",' + overrideFields() + '"lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}],"items":[{"id":"D1","kind":"link","grade":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"V1","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"P1","kind":"collision","grade":"STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}'
     : '{"items":[{"id":"D1","kind":"link","grade":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"V1","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"P1","kind":"collision","grade":"STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}';
-  const schemaLine = withLinkWordsInForms(lastWordsOn
+  const schemaLine = lastWordsOn
     ? baseSchemaLine.replace('"items":[', () => `${LAST_WORDS_REPLY_FORM},"items":[`)
-    : baseSchemaLine);
-  const sysText = applyReadersLayersRule(
+    : baseSchemaLine;
+  // The field is set in after the layers rule, which finds its place by the words of the form.
+  const sysText = withLinkWordsInForms(applyReadersLayersRule(
     [
       ...(p2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(false), ''] : []),
       JUDGE_ENFORCER_OPERATOR_MANTRA,
@@ -2380,7 +2381,7 @@ export function buildCentralEnforcerMessages(
     'CENTRAL_ENFORCER',
     undefined,
     warningsOut,
-  );
+  ));
 
   const userText = [
     'SHARED CANONICAL CHECKLIST:',
