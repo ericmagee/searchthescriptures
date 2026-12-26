@@ -1,0 +1,16 @@
+== a1329
+ALL: PANEL_JUDGING_CALL2 > PANEL_CURING > PANEL_P6_AUDIT > PANEL_V2_VIOLATION_REPLY > ENFORCERS
+spark prompts the same 4 | differ 0 | fields of its record that differ: none | violations same true 
+     PANEL_JUDGING_CALL2 > PANEL_CURING > PANEL_P6_AUDIT > ENFORCERS
+sol prompts the same 10 | differ 0 | fields of its record that differ: none | violations same true 
+     PANEL_JUDGING_CALL2 > PANEL_CURING > PANEL_P6_AUDIT > ENFORCERS
+chatgpt prompts the same 11 | differ 0 | fields of its record that differ: none | violations same true 
+     PANEL_JUDGING_CALL2 > PANEL_CURING > PANEL_P6_AUDIT > PANEL_V2_VIOLATION_REPLY > ENFORCERS
+== b2220
+ALL: PANEL_JUDGING_CALL2 > PANEL_CURING > PANEL_P6_AUDIT > PANEL_V2_VIOLATION_REPLY > ENFORCERS
+spark prompts the same 5 | differ 0 | fields of its record that differ: none | violations same true 
+     PANEL_JUDGING_CALL2 > PANEL_CURING > PANEL_P6_AUDIT > PANEL_V2_VIOLATION_REPLY > ENFORCERS
+sol prompts the same 10 | differ 0 | fields of its record that differ: none | violations same true 
+     PANEL_JUDGING_CALL2 > PANEL_CURING > PANEL_P6_AUDIT > PANEL_V2_VIOLATION_REPLY > ENFORCERS
+chatgpt prompts the same 13 | differ 0 | fields of its record that differ: none | violations same true 
+     PANEL_JUDGING_CALL2 > PANEL_CURING > PANEL_P6_AUDIT > PANEL_V2_VIOLATION_REPLY > ENFORCERS
