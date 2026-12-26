@@ -281,11 +281,13 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
           return Promise.all(
             places.map(async ({ place, asked: who }) => {
               let last: OverrideGroundCheckRecord = { checker_seat: place, checker_model: 'NONE', answer: 'NOT CHECKED', reason: 'no model is seated' };
+              const lost: NonNullable<OverrideGroundCheckRecord['replies_not_taken']> = [];
               for (const w of who) {
                 last = await askChecker(calls, w, q);
+                lost.push(...(last.replies_not_taken || []));
                 if (last.answer !== 'NOT CHECKED') break;
               }
-              return named(last, place);
+              return named(lost.length > 0 ? { ...last, replies_not_taken: lost } : last, place);
             }),
           );
         };

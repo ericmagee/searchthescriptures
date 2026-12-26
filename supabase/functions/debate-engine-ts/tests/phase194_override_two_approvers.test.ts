@@ -270,6 +270,26 @@ on('TA-12: a sheet with items is no fault for the check of closing marks', () =>
   assert.equal(firstFault(sheet.replace('"counts":[{', '"counts":[{"grade":"x",'))?.kind, 'PLACE');
 });
 
+for (const side of ['DEFENDER', 'CHALLENGER'] as const)
+  on(`TA-20 ${side}: each reply of an approver that was not taken is kept whole with what it lacked, also where another model then answers; no page prints it`, async () => {
+    const d = byCount(side);
+    const noStatement = finding('NOT SHOWN', 'statement');
+    const { answers } = await run(d, [answer(d, [item(d, 3), item(d, 4)])], transports(r => (r.seat === 'btd_admin' ? (/ASK_AGAIN/.test(r.stage) ? new Error('socket hang up') : noStatement) : finding('SHOWN'))));
+    const [admin, enforcer] = answers[0].counts![0].checks!;
+    assert.deepEqual([admin.checker_seat, admin.answer], ['btd_backup', 'SHOWN']);
+    assert.deepEqual(admin.replies_not_taken!.map(x => [x.checker_seat, x.text]), [['btd_admin', noStatement], ['btd_admin', '']]);
+    assert.match(admin.replies_not_taken![0].why, /statement/);
+    assert.equal(admin.replies_not_taken![1].why, 'socket hang up');
+    assert.equal(enforcer.replies_not_taken, undefined);
+    assert.doesNotMatch(formatOverrideOutcome(answers[0]), /not_taken|socket hang up/);
+    // A model that mends its own reply keeps the first one too; with no reply lost nothing is written.
+    const mended = await run(d, [answer(d, [item(d, 3), item(d, 4)])], transports(r => (r.seat === 'btd_admin' && !/ASK_AGAIN/.test(r.stage) ? noStatement : finding('SHOWN'))));
+    const c = mended.answers[0].counts![0].checks![0];
+    assert.deepEqual([c.checker_seat, c.answer, c.replies_not_taken!.length], ['btd_admin', 'SHOWN', 1]);
+    const clean = await run(d, [answer(d, [item(d, 3), item(d, 4)])], transports(() => finding('SHOWN')));
+    assert.ok(!JSON.stringify(clean.answers).includes('replies_not_taken'));
+  });
+
 test('TA-13: with the switch off nothing of it is served', () => {
   delete process.env.OVERRIDE_TWO_APPROVERS_ENABLED;
   assert.doesNotMatch(buildPhase2B3RuleText('judge'), /answers each entered line apart/);

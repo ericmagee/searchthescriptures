@@ -702,16 +702,19 @@ export async function askChecker(c: OverrideCheckCalls, who: Asked, q: OverrideQ
   ];
   let messages = [...head, question];
   let why = '';
+  const lost: NonNullable<OverrideGroundCheckRecord['replies_not_taken']> = [];
+  const kept = () => (lost.length > 0 ? { replies_not_taken: lost } : {});
   for (const tag of ['ASK', 'ASK_AGAIN']) {
     const reply = await ask(c, who, `${c.stage}_${tag}`, messages, true);
     const read = q.read(reply.text);
-    if (read.sendBack === null) return { ...record, ...read.record };
+    if (read.sendBack === null) return { ...record, ...read.record, ...kept() };
     why = reply.error || (reply.text.trim() ? read.sendBack : 'the reply was empty');
+    lost.push({ ...record, why, text: reply.text });
     messages = reply.text.trim()
       ? [...head, question, { role: 'assistant', content: reply.text }, { role: 'user', content: read.sendBack }]
       : [...head, { role: 'user', content: `${text}\n\n${read.sendBack}` }];
   }
-  return { ...record, answer: 'NOT CHECKED', reason: why };
+  return { ...record, answer: 'NOT CHECKED', reason: why, ...kept() };
 }
 
 /** SHOWN by both: the override stands. One refusal: it goes back. Else it was not checked, and the concede stands. */

@@ -274,6 +274,8 @@ export interface OverrideGroundCheckRecord {
   /** The approver's own argument for its vote. */
   statement?: string;
   reason?: string;
+  /** Record only, read by no model: each reply that was not taken, whole, with what it lacked, and who gave it. */
+  replies_not_taken?: Array<{ checker_seat: string; checker_model: string; why: string; text: string }>;
 }
 
 /** One entered line that an OVERRIDE lifts, with its own ground and its own four layers. */
