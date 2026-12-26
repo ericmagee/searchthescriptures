@@ -244,3 +244,24 @@ test('a return that changes the grade carries nothing of the first argument over
     else process.env.DECISION_STATEMENTS_ENABLED = was;
   }
 });
+
+for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const)
+  for (const head of ['### ANSWER: Acts 2:30 and Luke 1:27', 'MEANS: "He is the fruit of the loins."', '**ANSWER: Acts 2:30**\nMEANS: "He is the fruit of the loins."', '### ANSWER: Acts 2:30\nI take it as it stands.\nMEANS: "He is the fruit of the loins."'])
+    test(`under the head "${head.split('\n').map(h => h.slice(0, 6)).join(' + ')}" every set of layers is printed, with its head: ${side} (Wall 19438 C 2)`, async () => {
+      const first = '[L1] Acts 2:30: "of the fruit of his loins"\n[L4] The first step.';
+      const third = '[L1] Luke 1:27: "of the house of David"\n[L4] The last step.';
+      const whole = [head, first, '', ANSWER, '', '---', third].join('\n');
+      const lines = (s: string): string => s.split('\n').filter(l => l && l !== '---').join('\n');
+      const rounds = { ...debate(p), [`${p}3`]: `## The answers\n\n[L1] Mark 1:1: "The beginning"\n\n${whole}\n\n### ANSWER: Mark 1:2\n[L1] Mark 1:2: "Behold"`, [`${p}4`]: `${CLOSE}\n\n${head}\n${first}\n\n${third}` };
+      const [item] = await on(() => withdrawnAnswerItems(rounds, checklist(side)));
+      assert.deepEqual([item.answer.round, lines(item.answer.text)], [`${p}3`, lines(whole)]);
+      assert.deepEqual(item.new_answers.map(lines), [`${head}\n${first}\n${third}`]);
+    });
+
+test('an answer is found by its head where a MEANS line stands between and the [L1] is another verse (Wall 19449 WA-1)', async () => {
+  const cl = checklist('DEFENDER');
+  cl.collisions = [{ ...cl.collisions[0], verse: 'Luke 1:27', verses: ['Luke 1:27'] }];
+  const whole = `### ANSWER: Luke 1:27\nMEANS: "It names the house of the man."\n${ANSWER}`;
+  const [item] = await on(() => withdrawnAnswerItems({ ...debate('CR'), CR3: `x\n\n${whole}` }, cl));
+  assert.equal(item.answer.text, whole);
+});

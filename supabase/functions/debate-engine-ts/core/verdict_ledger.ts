@@ -3711,7 +3711,10 @@ export function mergeLedgerPreservingEarlierValidGrades(
   );
   const statement_answers = mergeByKey(
     prior.statement_answers,
-    incoming.statement_answers,
+    (incoming.statement_answers || []).map(s => {
+      const was = (prior.statement_answers || []).find(x => x.side === s.side && x.point === s.point);
+      return was && !/^(?:CK|[A-Z]+\d+)/.test(s.id) ? { ...s, id: was.id } : s;
+    }),
     x => `${String(x.side || '').toUpperCase()}|${String(x.point || '').toUpperCase()}`,
     () => false,
   );
@@ -4913,13 +4916,13 @@ const resultStatementFields = (src: VerdictLedger): Pick<VerdictLedger, 'result_
 });
 
 /** The sheet after a reply that may have changed grades: `given` is taken where one did change, and else the first one stands. */
-export function withResultStatementAfter(before: VerdictLedger, after: VerdictLedger, given: string | undefined): VerdictLedger {
+export function withResultStatementAfter(before: VerdictLedger, after: VerdictLedger, given: string | undefined, older = false): VerdictLedger {
   if (!decisionStatementsEnabled()) return after;
   const grades = (l: VerdictLedger): string =>
     JSON.stringify([(l.links || []).map(x => [x.id, x.status]), (l.answer_checks || []).map(x => [x.id, x.grade]), (l.collisions || []).map(x => [x.id, x.grade])]);
   if (grades(before) === grades(after)) return after;
   const { result_statement_older: _older, ...rest } = after;
-  if (given) return { ...rest, result_statement: given };
+  if (given) return { ...rest, result_statement: given, ...(older ? { result_statement_older: true } : {}) };
   return after.result_statement ? { ...rest, result_statement_older: true } : after;
 }
 

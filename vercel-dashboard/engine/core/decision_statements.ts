@@ -53,6 +53,10 @@ export function resultStatementOf(obj: unknown): string | undefined {
   return statementText(v);
 }
 
+/** Whether a statement of the result speaks of both sides, by name or by their links. */
+export const namesBothSides = (statement: string | undefined): boolean =>
+  /\bDEFENDER\b|\bD\d+\b/i.test(statement || '') && /\bCHALLENGER\b|\bC(?:\d+|K)\b/i.test(statement || '');
+
 /** A reply form with `statement` after the layers of every entry that needs one. A link with a `reason` and a collision need none. */
 export function withStatementFields(form: string): string {
   return form.replace(
