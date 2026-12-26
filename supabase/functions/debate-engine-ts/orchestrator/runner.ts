@@ -4,6 +4,7 @@ import {
   stagePhase2ReadingsStep1,
   stagePhase2ReadingsStep2,
 } from './stages_dashboard.ts';
+import { withRowsOf, withStepCalls } from './failed_tries.ts';
 import { withFourLayers } from './four_layers_request.ts';
 import {
   DEFAULT_REV45_FLAGS,
@@ -313,7 +314,8 @@ export async function stepDebate(
   cp: DebateCheckpoint,
   plainTransports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
-  const transports = withFourLayers(plainTransports);
+  const { transports: told, calls } = withStepCalls(plainTransports);
+  const transports = withFourLayers(told);
   if (cp.done || cp.cancelled || cp.stage_cursor === 'DONE' || cp.stage_cursor === 'FAILED') {
     return cp;
   }
@@ -519,7 +521,9 @@ export async function stepDebate(
           throw new Error(`Unsupported stage_cursor: ${String(current)}`);
       }
     }
+    next = withRowsOf(cp, next, calls);
   } catch (err) {
+    cp = withRowsOf(cp, cp, calls, true);
     if (await isRunCancelled(cp, transports)) {
       return {
         ...cp,
@@ -649,6 +653,7 @@ export async function stepDebate(
   if (next.cancelled || (await isRunCancelled(cp, transports))) {
     return {
       ...cp,
+      call_costs: next.call_costs,
       done: true,
       cancelled: true,
       error: next.error || cp.error || 'cancelled by operator',
