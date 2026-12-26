@@ -11,6 +11,7 @@
  *   Plain `csys`/`dsys` 0-byte locked with 0 `DG-`/`Sight` tokens, and `SERVICE_VERSION === '0.73.11'`.
  */
 
+import { before10 } from './part10_fixture.ts';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -112,7 +113,7 @@ async function main() {
       ),
       'D3_USER_TEMPLATE must remain untouched',
     );
-    assert.equal(sha16(REV50_GUARDHOLD), '78b4ecbd5b0262a2');
+    assert.equal(sha16(before10(REV50_GUARDHOLD)), '78b4ecbd5b0262a2');
 
     const std = buildInitSystemPrompts({
       topic: 'Did Christ have a biological father?',

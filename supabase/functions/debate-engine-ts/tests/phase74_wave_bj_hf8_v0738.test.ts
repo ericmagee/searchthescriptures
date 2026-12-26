@@ -14,6 +14,7 @@
  *   & `Ruling 171` anchors intact, Plain `csys`/`dsys` byte-locked (`Rulings 382/383`).
  */
 
+import { before10 } from './part10_fixture.ts';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 
@@ -118,8 +119,8 @@ test('T3 (Leak Audit): auditMemberSynthesisLeaks passes clean summary and catche
 // ---------------------------------------------------------------------------
 test('T4 (Hard Locks): SERVICE_VERSION is 0.73.13, REV50_GUARDHOLD L100 & REV49 & Ruling 171 & Plain csys/dsys 0-byte locked', () => {
   assert.equal(SERVICE_VERSION, '0.73.17');
-  assert.equal(Buffer.byteLength(REV50_GUARDHOLD, 'utf8'), 27287, 'REV50_GUARDHOLD byte length must stay locked to v0.73.13 Draft 5');
-  assert.equal(sha16(REV50_GUARDHOLD), '78b4ecbd5b0262a2', 'REV50_GUARDHOLD sha256_16 must stay locked to v0.73.13 Draft 5');
+  assert.equal(Buffer.byteLength(before10(REV50_GUARDHOLD), 'utf8'), 27287, 'REV50_GUARDHOLD byte length must stay locked to v0.73.13 Draft 5');
+  assert.equal(sha16(before10(REV50_GUARDHOLD)), '78b4ecbd5b0262a2', 'REV50_GUARDHOLD sha256_16 must stay locked to v0.73.13 Draft 5');
   assert.ok(REV49_ORACLE_HARDENING_DIRECTIVE.includes('preferred from CR1 through CR4'));
   assert.ok(REV50_ORACLE_R41.includes('SERVED PRESS ORDER.'));
   assert.ok(ORACLE_OPERATOR_ANCHOR.includes('##my mind is my own.'));

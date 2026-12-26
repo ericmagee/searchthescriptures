@@ -8964,9 +8964,13 @@ function withOneStepCountedOnce(
   return ledger.filter(e => !gone.has(e.num));
 }
 
-/** What the response of an admin comes to: without layers that carry the line it is NONE. */
+/**
+ * What the response of an admin comes to: without layers that carry the line it is NONE. An answer to an outside sense or
+ * to a silent change does not rest on two lower layers, so `carries` may be left empty there, as the page says (Wall 19735 D).
+ */
 function effectiveResponse(r: Phase2P5ResponseItem, e: Phase2LedgerEntry): Phase2P5ResponseItem['response'] {
   if (r.response === 'NOT CIRCULAR' && (e.class !== 'CLASS 1' || !r.check)) return 'NONE';
+  if (r.response === 'ANSWERED' && /^CLASS [34]$/.test(e.class)) return /^\W*NOT\s+CARRIED\b/i.test(String(r.carries ?? '')) ? 'NONE' : 'ANSWERED';
   return (r.response === 'ANSWERED' || r.response === 'LAYERS SHOWN') && notCarried(r.carries) ? 'NONE' : r.response;
 }
 

@@ -196,6 +196,28 @@ function cecNormalize(s: unknown): string {
     .trim();
 }
 
+/**
+ * A contradiction within the closing round counts where a later sentence of it takes back an earlier one (the operator,
+ * 16:15 CST 11-13, ASK 234). The fault of a pair that is no such thing, or '' (pkgJ2): one rule for the judges' and the close check.
+ */
+export function closeRoundPairFault(round: string, earlier: unknown, closing: unknown, roundText: unknown): string {
+  const a = cecNormalize(earlier);
+  const b = cecNormalize(closing);
+  if (!a || !b || a.includes(b) || b.includes(a)) {
+    return `both quotations are in ${round} and one holds the other: a contradiction within the closing round needs two different sentences (pkgJ2)`;
+  }
+  const T = cecNormalize(roundText);
+  const at = (q: unknown): number => {
+    const x = String(q || '').split(/\.\.\.|\u2026/).map(cecNormalize).filter(Boolean)[0];
+    return x ? T.indexOf(x) : -1;
+  };
+  const pe = at(earlier);
+  const pc = at(closing);
+  return pe >= 0 && pc >= 0 && pe > pc
+    ? `both quotations are in ${round} and the earlier quotation stands after the closing one: within the closing round the earlier sentence must come first (pkgJ2 rev 2)`
+    : '';
+}
+
 function cecStripSup(s: unknown): string {
   const t = String(s || '');
   const pts = t
@@ -1213,30 +1235,8 @@ export function recordJudgeContradictionResults(
           );
         }
         if (er === P + '4' && cr === P + '4') {
-          const a = cecNormalize(row.earlier_q);
-          const b = cecNormalize(row.closing_q);
-          if (!a || !b || a.includes(b) || b.includes(a)) {
-            f.push(
-              `both quotations are in ${P}4 and one holds the other: a contradiction within the closing round needs two different sentences (pkgJ2)`,
-            );
-          } else {
-            const rk4 = CEC_ROUND_KEY[P + '4'];
-            const T = cecNormalize(rk4 ? rounds[rk4] : '');
-            const at = (q: string | undefined) => {
-              const x = String(q || '')
-                .split(/\.\.\.|\u2026/)
-                .map(cecNormalize)
-                .filter(Boolean)[0];
-              return x ? T.indexOf(x) : -1;
-            };
-            const pe = at(row.earlier_q);
-            const pc = at(row.closing_q);
-            if (pe >= 0 && pc >= 0 && pe > pc) {
-              f.push(
-                `both quotations are in ${P}4 and the earlier quotation stands after the closing one: within the closing round the earlier sentence must come first (pkgJ2 rev 2)`,
-              );
-            }
-          }
+          const fault = closeRoundPairFault(P + '4', row.earlier_q, row.closing_q, rounds[CEC_ROUND_KEY[P + '4']]);
+          if (fault) f.push(fault);
         }
         if (cr !== P + '4') {
           f.push(

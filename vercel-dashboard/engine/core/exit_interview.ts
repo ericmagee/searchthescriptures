@@ -2,7 +2,7 @@ import { PHASE2_N1_APPROVED_NOTICE, dedupServedLexiconSheet } from './bad_testim
 import { JUDGE_L4_MAX_CHARS } from './cure.ts';
 import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from './prompt_rules.ts';
-import { layersNotGiven, missingLayerMark } from './readers_layers_rule.ts';
+import { fourLayersRequired, layersNotGiven, missingLayerMark } from './readers_layers_rule.ts';
 import {
   expandVerseRangesInText,
   parseLayersRecord,
@@ -648,7 +648,8 @@ export function parseAndValidateExitInterviewReply(
       if (layer !== 'l4' && !defects.some(d => d.startsWith(at))) defects.push(`${at} ${why || 'missing'}`);
     }
     const missingLinkLayers = findMissingLinkLayers(lay, shownLowerLayers);
-    for (const mk of missingLinkLayers) {
+    // The page asks for links from at least two of them; from two they are enough (Wall 19744 A 7).
+    for (const mk of fourLayersRequired() && shownLowerLayers.length - missingLinkLayers.length >= 2 ? [] : missingLinkLayers) {
       defects.push(`Question ${qNum}, links.${mk}: missing one-sentence link for shown layer ${mk}`);
     }
     if (!l4) {
