@@ -4,6 +4,7 @@
  * No grade is named as the wanted one and none is changed by code; after the one send-back the sheet stands as given.
  */
 import { answerBlocks, formatReconPrints, linkBlocks, type ReconPrint } from './recon_shown.ts';
+import { linkWordsMissingLines } from './link_words.ts';
 import { judgesNewSignedWordsEnabled } from './signed_words.ts';
 import type { CanonicalChecklist, DerivedSeatOutcome, LedgerCollisionEntry, LedgerDefect, LedgerSide, VerdictLedger } from './verdict_ledger.ts';
 
@@ -95,5 +96,7 @@ export function openLinkCauseLines(ledger: VerdictLedger | null | undefined, der
 }
 
 /** The mark on an open grade whose parts are still missing after the one return. It is stored and stands in the transcript; no model reads it. */
-export const partsMissingLines = (collisions: LedgerCollisionEntry[] | null | undefined): string[] =>
-  (collisions || []).filter(c => c.grade === 'UNDERDETERMINED' && c.parts_missing).map(c => `- Collision ${c.id} (${c.verse}): PARTS MISSING: ${c.parts_missing}`);
+export const partsMissingLines = (collisions: LedgerCollisionEntry[] | null | undefined): string[] => [
+  ...(collisions || []).filter(c => c.grade === 'UNDERDETERMINED' && c.parts_missing).map(c => `- Collision ${c.id} (${c.verse}): PARTS MISSING: ${c.parts_missing}`),
+  ...linkWordsMissingLines(collisions),
+];

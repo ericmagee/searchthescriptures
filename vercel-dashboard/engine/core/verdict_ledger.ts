@@ -9,6 +9,7 @@
 
 import type { ReconShown } from './recon_shown.ts';
 import { keystoneStatementEnabled, parseKeystoneEntries, type KeystoneEntry } from './keystone_statement.ts';
+import { collisionsWithoutLinkWords, linkWordsOf } from './link_words.ts';
 import { openGradesWithoutTheirParts } from './open_grade_parts.ts';
 import { judgesNewSignedWordsEnabled, unprovenCannotWin } from './signed_words.ts';
 import { breakRuleSignedWordsEnabled, NO_OTHER_LINK_NAMED, openCollisionsWithoutOtherLink } from './break_rule.ts';
@@ -165,6 +166,9 @@ export interface LedgerCollisionEntry {
   both_agree?: string;
   rows_answered?: LedgerRowAnsweredEntry[];
   weigh_first_lacks?: WeighFirstLackLabel[];
+  /** The words of the pressed link on which the collision is ruled, and what they still lack after the one return (`link_words.ts`). */
+  link_words?: string;
+  link_words_missing?: string;
   /** What an open grade still lacks after its one return (`open_grade_parts.ts`). */
   parts_missing?: string;
   reason?: string;
@@ -231,6 +235,7 @@ export interface JudgeOversightAnswer {
   rows_answered?: LedgerRowAnsweredEntry[] | null;
   missed_half?: string | null;
   words: string;
+  link_words?: string;
   layers?: FourLayers | null;
   not_applied?: boolean;
   not_applied_reason?: string;
@@ -622,6 +627,7 @@ export interface LedgerDefect {
     | 'OTHER_LINK_NOT_NAMED'
     | 'SILENCE_IS_THE_ONLY_GROUND'
     | 'OPEN_WITHOUT_ITS_PARTS'
+    | 'LINK_WORDS_MISSING'
     | 'INTERNAL_CONTRADICTION'
     | 'NARROWED_BROKEN_CONTRADICTION'
     | 'UNREPORTED_NARROWING'
@@ -635,7 +641,7 @@ export interface LedgerDefect {
   send_line?: string;
   /** The words of the record printed under `send_line`. */
   send_print?: string;
-  /** What an open grade lacks. */
+  /** What an open grade lacks, or `link_words`. */
   parts_missing?: string;
 }
 
@@ -653,6 +659,7 @@ export interface EnforcerReferenceItem {
   grade: string;
   layers: FourLayers;
   reason: string;
+  link_words?: string;
 }
 
 export interface EnforcerReferenceTable {
@@ -674,6 +681,7 @@ export interface ReconsiderationReply {
   missed_half?: string;
   layers?: FourLayers;
   reason?: string;
+  link_words?: string;
   /** The withdrawn answer at the collision: the judge gives its own grade, the same or another, never the Enforcer's. */
   own_grade?: 'collision' | 'answer_check';
   /** The quotes for the grade (`RECON_ANSWERS_SHOWN_ENABLED`). */
@@ -1472,6 +1480,7 @@ export function parseJudgeLedgerJson(
         ...(typeof it.pressed_verse === 'string' ? { pressed_verse: it.pressed_verse.trim() } : {}),
         ...(typeof it.quoted_answer === 'string' ? { quoted_answer: it.quoted_answer.trim() } : {}),
         ...(typeof it.why_not_fit === 'string' ? { why_not_fit: it.why_not_fit.trim() } : {}),
+        ...linkWordsOf(it.link_words),
         ...(meanings ? { meanings } : {}),
         ...(bothAgree ? { both_agree: bothAgree } : {}),
         ...(rowsAnswered ? { rows_answered: rowsAnswered } : {}),
@@ -1873,6 +1882,7 @@ export function parseJudgeOversightAnswersJson(
       missed_half:
         typeof it.missed_half === 'string' && it.missed_half.trim() ? it.missed_half.trim() : null,
       words: String(it.words ?? '').trim(),
+      ...linkWordsOf(it.link_words),
       layers: parseLayersRecord(it.layers) || null,
     });
   }
@@ -2978,7 +2988,8 @@ export function isWeighFirstFormDefect(d: { code?: string } | null | undefined):
     c === 'OVERRIDE_GROUND_NOT_SHOWN' ||
     c === 'OTHER_LINK_NOT_NAMED' ||
     c === 'SILENCE_IS_THE_ONLY_GROUND' ||
-    c === 'OPEN_WITHOUT_ITS_PARTS'
+    c === 'OPEN_WITHOUT_ITS_PARTS' ||
+    c === 'LINK_WORDS_MISSING'
   );
 }
 
@@ -3521,6 +3532,9 @@ export function stampUnresolvedWeighFirstLacks(
     const parts = (defects || []).find(d => d.code === 'OPEN_WITHOUT_ITS_PARTS' && String(d.item_id || '').trim().toUpperCase() === idUp)?.parts_missing;
     if (parts) c.parts_missing = parts;
     else delete c.parts_missing;
+    const noWords = (defects || []).find(d => d.code === 'LINK_WORDS_MISSING' && String(d.item_id || '').trim().toUpperCase() === idUp)?.parts_missing;
+    if (noWords) c.link_words_missing = noWords;
+    else delete c.link_words_missing;
   }
   for (const l of ledger.links || []) {
     const id = String(l.id || '').trim().toUpperCase();
@@ -3684,7 +3698,11 @@ export function mergeLedgerPreservingEarlierValidGrades(
     }),
     x => String(x.id || '').trim().toUpperCase(),
     x => x.grade === 'UNREADABLE',
-  );
+  ).map(c => {
+    // The words of the link are kept when only the grade comes back, and the grade when only the words do.
+    const said = [incoming.collisions, prior.collisions].map(list => before(list, c)?.link_words).find(Boolean);
+    return said && said !== c.link_words ? { ...c, link_words: said } : c;
+  });
   const concede_answers = mergeByKey(
     prior.concede_answers,
     incoming.concede_answers,
@@ -3816,6 +3834,7 @@ export function validateJudgeLedger(
   defects.push(...openCollisionsWithoutOtherLink(ledger.collisions || [], checklist));
   if (silenceNotAGroundEnabled()) defects.push(...decisionsGroundedOnSilence(ledger));
   defects.push(...openGradesWithoutTheirParts(ledger.collisions || [], checklist, rounds, ref => findVerseTextForRef(ref, rounds, opts?.kjvTextByRef)));
+  defects.push(...collisionsWithoutLinkWords(ledger.collisions || [], checklist, rounds));
   if (circularGroundQuoted()) defects.push(...validateCircularGrounds(ledger.links || [], rounds, checklist, kjvCheckFn));
 
   const ansBySideVerse = new Map<string, AnswerGrade>();
@@ -4761,6 +4780,7 @@ export function renderLedgerMarkdown(
           ? `${c.def_link} (DEFENDER)`
           : `${c.chal_link || '?'} (CHALLENGER)`;
     const ne = c.not_entered_no_layers ? ` [${c.not_entered_reason || 'NOT ENTERED: NO LAYERS'}]` : '';
+    const lw = c.link_words ? ` -- LINK WORDS: ${c.link_words}` : '';
     const q = c.quoted_answer ? ` -- ANSWER: "${c.quoted_answer}"` : '';
     const why = c.why_not_fit ? ` -- WHY: ${c.why_not_fit}` : '';
     const mText = fmtMeanings(c.meanings);
@@ -4774,7 +4794,7 @@ export function renderLedgerMarkdown(
         : '';
     const rsn = c.reason ? ` -- REASON: ${c.reason}` : '';
     const lay = fmtLayers(c.layers);
-    return `- ${c.id}: ${pairLabel} (${c.pressed_verse || c.verse}): ${c.grade}${ne}${q}${why}${mSeg}${baSeg}${raSeg}${wfLacks}${rsn}${lay ? ` -- ${lay}` : ''}`;
+    return `- ${c.id}: ${pairLabel} (${c.pressed_verse || c.verse}): ${c.grade}${ne}${lw}${q}${why}${mSeg}${baSeg}${raSeg}${wfLacks}${rsn}${lay ? ` -- ${lay}` : ''}`;
   });
 
   const d = derived.def_breakdown;
@@ -5244,6 +5264,7 @@ export function extractWholeLedgerReconFallback(
           pressed_verse: c.pressed_verse,
           quoted_answer: c.quoted_answer,
           why_not_fit: c.why_not_fit,
+          ...linkWordsOf(c.link_words),
           ...(c.meanings ? { meanings: c.meanings } : {}),
           ...(c.both_agree ? { both_agree: c.both_agree } : {}),
           ...(c.rows_answered ? { rows_answered: c.rows_answered } : {}),
@@ -5502,6 +5523,7 @@ export function applyReconsiderationAndOversight(
     const c = candidate.collisions.find(x => x.id.toUpperCase() === idKey);
     if (c && (targetGrade !== c.grade || r.own_grade)) {
       c.grade = targetGrade as CollisionGrade;
+      if (r.link_words) c.link_words = r.link_words;
       c.layers = r.layers;
       if (r.meanings && r.meanings.length > 0) {
         c.meanings = r.meanings.map(m => ({ ...m, ...(m.laid ? { laid: [...m.laid] } : {}) }));
@@ -6053,6 +6075,7 @@ export function applyJudgeOversightAnswers(
         const c = cand.collisions.find(x => x.id.toUpperCase() === item.idKey);
         if (c) {
           c.grade = item.normGrade as CollisionGrade;
+          if (item.ans.link_words) c.link_words = item.ans.link_words;
           if (item.ans.layers) c.layers = item.ans.layers;
           if (item.ans.meanings && item.ans.meanings.length > 0) {
             c.meanings = item.ans.meanings.map(m => ({ ...m, ...(m.laid ? { laid: [...m.laid] } : {}) }));

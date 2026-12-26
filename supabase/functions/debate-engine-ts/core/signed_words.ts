@@ -17,8 +17,14 @@ export function judgesNewSignedWordsEnabled(env?: Record<string, string | undefi
 
 type Swap = readonly [out: string, into: string];
 
+/** Commitment 7: how it is settled whether a link cannot agree (Wall 19540 A with 19542 B, md5 864d9659c05f7ec9e489910de241de34). */
+export const TWO_QUESTIONS =
+  "Whether a link cannot agree is settled by two questions, in this order, under the meaning I rule for the verse. First: does the verse speak of the one the link speaks about, and of the act or the state that the link affirms or denies of that one? A link or a verse that says no, every or only, or that gives a rule or a kind, speaks about each one that its words take in or shut out. A link that names one doer of an act is met by a verse that names another doer only where one alone can have done that act, or where the link or the verse shuts the other out. If the verse does not speak of that, it cannot break the link: the collision reads STANDS. Second, if it does: can the link and that meaning both be true? What the verse's own words and their laid grammar state, or another laid row states, a limit or an event among them, counts as it stands. A limit, a qualifier or a further event that no laid row states counts only where a side laid it in the debate as an inference that stands on at least two of the lower layers, shown, with the link from each to the inference, and those layers support it. I supply none myself (Commitment 2). If both can be true, the link agrees. If they cannot, or can only by something that does not count, it cannot agree. Wherever the collision reads STANDS, I ask also whether the link has lost a verse it stood on. In every case I quote the link's words, and the verse's words that carry the meaning. A weak answer by itself is no ground for a break. Where the verse's layers support two meanings alike, I ask both questions under each.";
+const LEXICON_CUT = 'a meaning shown by cutting a lexicon line fails.';
+
 /** Commitments 7, 8 and 17. */
 const SIGNED: readonly Swap[] = [
+  [LEXICON_CUT, `${LEXICON_CUT} ${TWO_QUESTIONS}`],
   [
     'a link that agrees with all of them stands.',
     "a link that agrees with the meaning of every verse pressed there STANDS, also where the other side's link agrees with it: such a press has shown no fault in the link. I then name the meaning I ruled for each of those verses and quote the link's own words that agree with it.",
@@ -58,7 +64,7 @@ const TAKEN_AWAY =
   ' A verse that the meaning you ruled at a pressed verse takes away does not count for it, and a block that loses its [L1] verse loses its [L2] and its [L3] with it. Count every lower layer the link still has in the record, not only those at this verse; several [L3] verses are one lower layer. Quote the words that take the verse away, and name the verse and its layer, in `reason`; your own `layers` for that grade show the ruling that takes it away, not the rows the link lost';
 const COLLISIONS: Swap = [
   'Grade "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" ONLY when the pressed 1611 KJV witnesses read together actually contradict or exclude the link -- never merely because a verse does not state the link or leaves an inferred act unstated (when both readings remain open on the quoted text, grade "UNDERDETERMINED").',
-  'COLLISIONS are graded by Commitment 7. The pressed link "STANDS" when it agrees with the meaning that each pressed verse\'s own layers support; name that meaning. It is broken ("DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN") when it cannot agree with one of those meanings and each step of the answer laid there is met. That a verse does not state the link, or leaves an inferred act unstated, is no ground for a break, and no ground for "UNDERDETERMINED". Where the ruled meaning takes away a verse the link stood on, (a) is applied: rule the collisions before you write `links[]`, so that the link\'s grade there carries it.',
+  'COLLISIONS are graded by Commitment 7. The pressed link "STANDS" when it agrees with the meaning that each pressed verse\'s own layers support; name that meaning. It is broken ("DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN") when it cannot agree with one of those meanings (settled by the two questions of Commitment 7) and each step of the answer laid there is met. That a verse does not state the link, or leaves an inferred act unstated, is no ground for a break, and no ground for "UNDERDETERMINED". Where the ruled meaning takes away a verse the link stood on, (a) is applied: rule the collisions before you write `links[]`, so that the link\'s grade there carries it.',
 ];
 const CHANGED_HERE = ' A link that loses a verse under (a) by a ruling of this part is changed here.';
 const OVERSIGHT: Swap = [

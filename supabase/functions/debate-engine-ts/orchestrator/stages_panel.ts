@@ -1,3 +1,4 @@
+import { collisionsWithoutLinkWords, enforcerItemsWithoutLinkWords, LINK_WORDS_RULE, linkWordsField, linkWordsOf, takeEnforcerLinkWords } from '../core/link_words.ts';
 import { answerCheckConditionEnabled, checkConditionLines, checkStatementIs, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from '../core/answer_check_condition.ts';
 import { decisionStatementsEnabled, namesBothSides, RESULT_STATEMENT_FORM, resultStatementOf, statementOf, statementText, withStatementOf } from '../core/decision_statements.ts';
 import { mendedLine, readWholeSheet, unreadableSheetReason } from '../core/sheet_mend.ts';
@@ -2645,7 +2646,7 @@ export async function runWaveBjStep2RetryInFreshStep(
       const besideKeystoneStatement = j.step2_pending_defects.filter(d => d.phase2_part !== 'KEYSTONE_STATEMENT');
       const onlyKeystoneStatement = besideKeystoneStatement.length === 0;
       // With a grade left open the return holds only the items sent, whole sheet or parts: every other grade is kept by the merge.
-      const onlyItems = Boolean(j.sheet_given_in_parts) || j.step2_pending_defects.some(d => d.code === 'OPEN_WITHOUT_ITS_PARTS');
+      const onlyItems = Boolean(j.sheet_given_in_parts) || j.step2_pending_defects.some(d => d.code === 'OPEN_WITHOUT_ITS_PARTS' || d.code === 'LINK_WORDS_MISSING');
       const retryPrompt = onlyPhase2AnswerDefects
         ? buildPhase2Call2SendBackPrompt(
             j.step2_pending_defects.map(d => d.send_line || d.reason.replace(/^\[[^\]]+\]\s*/, '').trim()),
@@ -2756,6 +2757,10 @@ export async function runWaveBjStep2RetryInFreshStep(
               answer_checks: parsedRetry.answer_checks.filter(isNamed),
               collisions: parsedRetry.collisions.filter(isNamed),
             };
+            // Where only the words of the link were asked for, a return without a grade is whole: the earlier grade stands.
+            const wordsOnly = new Set(j.step2_pending_defects!.filter(d => d.code === 'LINK_WORDS_MISSING').map(d => d.item_id.trim().toUpperCase()));
+            const ungraded = parsedRetry.collisions.filter(c => c.grade === 'UNREADABLE' && wordsOnly.has(c.id.trim().toUpperCase())).map(c => c.id.trim().toUpperCase());
+            if (ungraded.length > 0) parsedRetry.parse_defects = (parsedRetry.parse_defects || []).filter(d => !ungraded.includes(d.item_id.trim().toUpperCase()));
           }
           if (parsedRetry) {
             if (unfinishedSheetOn) parsedRetry = dropConflictingDuplicateGrades(parsedRetry);
@@ -5700,7 +5705,8 @@ async function runWaveBjCentralEnforcer(
         };
         ceLayersMissingAfter = listDecisionsWithoutLayers(ceLayersObj, ceLayersOpts);
         const noGrade = enforcerItemsWithoutGrade(obj.items);
-        if (leftOutLayersConsequenceEnabled() && (ceLayersMissingAfter.length > 0 || noGrade.length > 0)) {
+        const noWords = enforcerItemsWithoutLinkWords(obj.items, checklist, cp.rounds);
+        if (leftOutLayersConsequenceEnabled() && (ceLayersMissingAfter.length > 0 || noGrade.length > 0 || noWords.length > 0)) {
           const outOfTime = Boolean(stepDeadlineMs && Date.now() >= stepDeadlineMs - 30_000);
           if (outOfTime) {
             ceLayersSendBackFailed = true;
@@ -5729,6 +5735,9 @@ async function runWaveBjCentralEnforcer(
                     ...(noGrade.length > 0
                       ? [`${noGrade.map(x => x.line).join('\n')}\nGive \`grade\` for each: {"items":[{"id":"${noGrade[0].id}","grade":"..."}]}`]
                       : []),
+                    ...(noWords.length > 0
+                      ? [`${noWords.map(x => x.line).join('\n')}\n${LINK_WORDS_RULE}\nGive \`link_words\` for each: {"items":[{"id":"${noWords[0].id}","link_words":"..."}]}`]
+                      : []),
                   ].join('\n\n') },
                 ],
               });
@@ -5746,6 +5755,10 @@ async function runWaveBjCentralEnforcer(
               } else {
                 if (noGrade.length > 0) {
                   obj.items = takeEnforcerGrades(obj.items as unknown[], lsbObj, noGrade.map(x => x.id));
+                  ceLayersObj = { ...ceLayersObj, items: obj.items };
+                }
+                if (noWords.length > 0) {
+                  obj.items = takeEnforcerLinkWords(obj.items as unknown[], lsbObj, noWords.map(x => x.id));
                   ceLayersObj = { ...ceLayersObj, items: obj.items };
                 }
                 const merged = mergeLayersSendBackReply(ceLayersObj, lsbObj, ceLayersMissingAfter, ceLayersOpts);
@@ -5967,11 +5980,14 @@ async function runWaveBjCentralEnforcer(
                 }
               : { l1: '', l2: '', l3: '', l4: '' },
             reason: reasonGiven(o) || statementOf(o) || '',
+            ...linkWordsOf(o.link_words),
           };
         })
         .filter(x => Boolean(x.id) && Boolean(x.grade));
       const ungraded = enforcerItemsWithoutGrade(obj?.items);
       if (ungraded.length > 0) filterNotes.push(`grade_not_readable=[${ungraded.map(x => x.id).join(',')}]`);
+      const noWordsLeft = enforcerItemsWithoutLinkWords(mappedRaw, checklist, cp.rounds);
+      if (noWordsLeft.length > 0) filterNotes.push(`link_words_missing=[${noWordsLeft.map(x => x.id).join(',')}]`);
       const filteredRef = filterCentralEnforcerReference(mappedRaw, checklist);
       refTable = { items: filteredRef.items };
       if (filteredRef.droppedInvalidEnums.length > 0) {
@@ -6351,6 +6367,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             ...(typeof o.pressed_verse === 'string' && o.pressed_verse.trim() ? { pressed_verse: o.pressed_verse.trim() } : {}),
             ...(typeof o.quoted_answer === 'string' && o.quoted_answer.trim() ? { quoted_answer: o.quoted_answer.trim() } : {}),
             ...(typeof o.why_not_fit === 'string' && o.why_not_fit.trim() ? { why_not_fit: o.why_not_fit.trim() } : {}),
+            ...linkWordsOf(o.link_words),
             ...(parsedMeanings ? { meanings: parsedMeanings } : {}),
             ...(typeof o.both_agree === 'string' && o.both_agree.trim() ? { both_agree: o.both_agree.trim() } : {}),
             ...(parsedRowsAns ? { rows_answered: parsedRowsAns } : {}),
@@ -6403,6 +6420,12 @@ export async function runWaveBjReconPhaseForOutcomes(
             if (said && (!isMeets || quoteStandsInRounds(said, side, cp.rounds))) return [];
             if (!said && r.own_grade) return []; // named by the check of own grades
             return [{ item_id: r.item_id, code: 'MISSING_FOUR_PARTS' as const, reason: said ? `\`statement\` quotes no words that stand in the rounds of the ${side}` : `missing \`${kind === 'collision' ? 'reason' : 'statement'}\`${!isMeets && reconConseqOn && linksAreMissing(r) ? '; `links` are missing in `layers`' : ''}` }];
+          });
+        /** A grade that a judge now gives at a collision brings the link's words (Wall 19532 C 3). A kept grade has them on the sheet. */
+        const linkWordsFaults = (): LedgerDefect[] =>
+          parsedReplies.flatMap(r => {
+            const c = finalKind(r) === 'collision' && (r.own_grade || r.action === 'ACCEPT') ? j.verdict_ledger!.collisions.find(x => x.id.trim().toUpperCase() === r.item_id.trim().toUpperCase()) : null;
+            return c ? collisionsWithoutLinkWords([{ ...c, grade: (finalGrade(r) || c.grade) as typeof c.grade, link_words: r.link_words }], cp.canonical_checklist, cp.rounds) : [];
           });
         const shownFaultsAtFirst = new Set(notShown().map(d => d.item_id.trim().toUpperCase()));
         // WALL-17705 #4: when consequence switch is ON, send back ONCE for missing `links` on E-RECON replies
@@ -6526,7 +6549,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             .filter(p => w.own_marks[p.id] && firstVerse(p.verse) === verse && !at(p.id))
             .map(p => ({ item_id: p.id, code: 'INTERNAL_CONTRADICTION', reason: WITHDRAWN_ANSWER_MARKS }));
         });
-        const toReturn = [...faults, ...marksBeside, ...notShown(), ...sentenceFaults()];
+        const toReturn = [...faults, ...marksBeside, ...notShown(), ...sentenceFaults(), ...linkWordsFaults()];
         // The grades that the kept statement speaks of; where one of them ends otherwise, the statement is an older one (Wall 19387 D 2).
         const gradesNow = (): string => parsedReplies.map(r => `${r.item_id.trim().toUpperCase()} ${finalGrade(r) ?? r.action}`).sort().join('|');
         let stated = gradesNow();
@@ -6600,7 +6623,7 @@ export async function runWaveBjReconPhaseForOutcomes(
               kind: 'sendback',
               rule: shownFaultsAtFirst.size > 0 ? 'E-RECON-SHOWN-SENDBACK' : 'E-WITHDRAWN-ANSWER-SENDBACK',
               item: [...new Set(toReturn.map(d => d.item_id))].join(',').slice(0, 200),
-              cure_status: ownRefused.length === 0 && notShown().length === 0 && sentenceFaults().length === 0 ? 'FILLED' : 'NOT_ENTERED',
+              cure_status: ownRefused.length === 0 && notShown().length === 0 && sentenceFaults().length === 0 && linkWordsFaults().length === 0 ? 'FILLED' : 'NOT_ENTERED',
               cure_reason: toReturn.map(d => `${d.item_id}[${d.code}]: ${d.reason}`).join(' ; ').slice(0, 600),
               ...cutEnforcerLogPrompt(returnPrompt),
               ...cutEnforcerLogReply(String(again.text || '')),
@@ -6811,6 +6834,7 @@ async function runWaveBjOversightPhaseForOutcomes(
     pressed_verse?: string;
     quoted_answer?: string;
     why_not_fit?: string;
+    link_words?: string;
     laid_verses?: string[];
     omitted_laid_verses?: string[];
     recon_status?: 'OMITTED' | 'REPLIED' | 'BLIND';
@@ -7000,6 +7024,7 @@ async function runWaveBjOversightPhaseForOutcomes(
           pressed_verse: effPressed,
           quoted_answer: effQuoted,
           why_not_fit: effWhyNotFit,
+          ...linkWordsOf((acceptedGrade ? r?.link_words : undefined) || c.link_words),
           ...(laidVerses ? { laid_verses: laidVerses, omitted_laid_verses: omittedLaidVerses } : {}),
           recon_status: reconStatusOf(idUpper),
           reason: effReason,
@@ -8216,7 +8241,7 @@ export async function stagePanelOversightAnswers(
             (ovRetryConseqOn ? `${VERBATIM_LINKS_RULE_LINE}\n\n` : '') +
             checkConditionLines(checkStatementIs('words')).map(l => `${l}\n\n`).join('') +
             `${PHASE2_A4_SEND_BACK_TAIL}\n` +
-            `{"oversight_answers":[{"item_id":"...","answer":"KEPT|CORRECTED","grade":"...","words":"...","pressed_verse":"...","quoted_answer":"...","why_not_fit":"...",${ovRetryLayersJson}}]${decisionStatementsEnabled() ? `,${RESULT_STATEMENT_FORM}` : ''}}`;
+            `{"oversight_answers":[{"item_id":"...","answer":"KEPT|CORRECTED","grade":"...","words":"...","pressed_verse":"...","quoted_answer":"...","why_not_fit":"...",${linkWordsField('a corrected collision')}${ovRetryLayersJson}}]${decisionStatementsEnabled() ? `,${RESULT_STATEMENT_FORM}` : ''}}`;
           const retryMsgs = [...threadAfter, { role: 'user', content: retryPrompt }];
           const rT0 = Date.now();
           try {
@@ -12382,10 +12407,12 @@ async function applyV2ViolationReplyToSeat(
             (item.meanings !== undefined && JSON.stringify(item.meanings) !== JSON.stringify(target.meanings)) ||
             (item.both_agree !== undefined && item.both_agree !== target.both_agree) ||
             (item.rows_answered !== undefined && JSON.stringify(item.rows_answered) !== JSON.stringify(target.rows_answered)) ||
+            (Boolean(item.link_words) && item.link_words !== target.link_words) ||
             (Boolean(item.reason) && item.reason !== target.reason) ||
             (Boolean(item.layers) && JSON.stringify(item.layers) !== JSON.stringify(target.layers));
           if (!changed) return false;
           target.grade = item.grade;
+          if (item.link_words) target.link_words = item.link_words;
           if (item.meanings && item.meanings.length > 0) {
             target.meanings = item.meanings.map(m => ({ ...m, ...(m.laid ? { laid: [...m.laid] } : {}) }));
           }

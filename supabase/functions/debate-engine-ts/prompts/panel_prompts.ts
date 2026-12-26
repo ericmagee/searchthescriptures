@@ -38,6 +38,7 @@ import { OVERRIDE_V2_DRAFT2_RULE, OVERRIDE_V2_REPLY_FORM_FIELDS } from '../core/
 import { overrideKeystoneFactEnabled, overrideTwoApproversEnabled } from '../core/panel_pipeline.ts';
 import { answersWordsWithGround, CIRCULAR_GROUND_STATEMENT_RULE, circularGroundQuoted, gradeWordsWithGround, statementWordsWithGround } from '../core/circular_ground.ts';
 import { acceptWords, collisionWords, enforcerIsNoGround, findingWords, linkGradeWords, meetsWords, otherCollisionWords, otherLinkWords, oversightVetoWords, silenceWords } from '../core/break_rule.ts';
+import { linkWordsField, linkWordsRuleLine, readsLinkWords, withLinkWordsInForms, withLinkWordsRule } from '../core/link_words.ts';
 import { alarmWords, changedHereWords, engineComputesWords, GRADES_LEFT_OPEN, liveRuleWords, openReasonWords, oversightMeaningWords, reconStepWords, signedWords, silenceLeavesNothingOpen, judgesNewSignedWordsEnabled } from '../core/signed_words.ts';
 import { BARRED_L4_PHRASES_TEXT } from '../core/panel_cure_audit.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
@@ -1279,10 +1280,10 @@ const WAVE_BJ_LEDGER_JSON_FIELDS_DRAFT7 =
 const WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS_DRAFT7 =
   '"links":[{"id":"D1","side":"DEFENDER","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"status":"STANDS"},{"id":"C2","side":"CHALLENGER","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"status":"UNFOOTED_L4","reason":"..."}],"answer_checks":[{"id":"V1","side":"DEFENDER","verse":"Book Ch:V","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"MEETS"},{"id":"V2","side":"DEFENDER","verse":"Book Ch:V","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"MISSES","quoted_answer":"...","rows_answered":[{"rows":["Book Ch:V"],"words":"...","answer":"..."}],"missed_half":"<only on half-answer MISSES when meaning not ruled against>"}],"collisions":[{"id":"P1","def_link":"D1","chal_link":null,"verse":"Book Ch:V","meanings":[{"side":"DEFENDER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES"},{"side":"CHALLENGER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES"}],"both_agree":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"UNDERDETERMINED","reason":"..."},{"id":"P2","def_link":"D4","chal_link":null,"verse":"Book Ch:V","meanings":[{"side":"DEFENDER","meaning":"...","laid":["Book Ch:V"],"ruling":"RULED AGAINST"},{"side":"CHALLENGER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES"}],"rows_answered":[{"rows":["Book Ch:V"],"words":"...","answer":"..."}],"layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"DEFENDER_LINK_BROKEN","pressed_verse":"Book Ch:V \\"exact KJV\\"","quoted_answer":"verbatim substring from answer block","why_not_fit":"..."}]';
 
-function getWaveBjLedgerJsonFields(
-  judgesLayersOn: boolean,
-  weighFirstOn = judgesWeighFirstOverrideEnabled(),
-): string {
+function getWaveBjLedgerJsonFields(judgesLayersOn: boolean, weighFirstOn = judgesWeighFirstOverrideEnabled()): string {
+  return withLinkWordsInForms(ledgerJsonFields(judgesLayersOn, weighFirstOn));
+}
+function ledgerJsonFields(judgesLayersOn: boolean, weighFirstOn: boolean): string {
   const statementsOn = judgesLayersOn && decisionStatementsEnabled();
   const form = weighFirstOn ? WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS_DRAFT7 : WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS;
   if (judgesLayersOn) return statementsOn ? withCheckCondition(withStatementFields(form)) : form;
@@ -1336,13 +1337,13 @@ export function buildWaveBjLedgerRules1To4Lines(opts: {
     ? `   - ${getEffectiveJudgesLayersRule240(conseqOn)}`
     : '   - COMPACTNESS RULE: For non-adverse items (`STANDS`, `MEETS`, `UNDERDETERMINED`), OMIT `layers`, `pressed_verse`, `quoted_answer`, and `why_not_fit` (emit only ID/link/verse/status or grade). Emit full four-layer fields ONLY on adverse grades (`CONCEDED`, `UNFOOTED_L4`, `MISSES`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`).';
 
-  const compactnessAndReasonLine = openReasonWords(otherLinkWords(
+  const compactnessAndReasonLine = withLinkWordsRule(openReasonWords(otherLinkWords(
     compactnessOrLayersHead +
     compactnessSuffix +
     ' REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. On these items `reason` field length MAX is 160 char. On any link whose own side heads it "NARROWED TO" (whatever grade you give it), and on every "NARROWED_SPARED" entry, `reason` MUST quote each changed or dropped Round 1 position sentence whole beside its later form (or marked dropped), plus the kept words if you grade it "NARROWED_SPARED". On a keystone graded "CONCEDED" under the KEYSTONE CONCEDE RULE the two quotes are given whole.' +
     positionsReasonSuffix +
     ' The rest of `reason` after those quotes: field length MAX is 160 char. On a collision, `reason` names the pressed verse and the answering verse by book, chapter and verse.',
-  ));
+  )));
 
   const brokenBarLine =
     '   - 4-PART BROKEN BAR & STRICT [L1] RULE: Every "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" entry MUST include all four parts: (a) `pressed_verse` with Book Ch:V and exact KJV words, (b) `quoted_answer` verbatim substring copied from that side\'s laid answer block at that pressed verse (never a conclusion-only paraphrase; may be empty ONLY when no answer block exists at that verse), (c) `why_not_fit` explaining why the quoted answer fails to fit the pressed verse, and (d) `layers` (`l1`..`l4` with at least two lower layers `[L1]-[L3]` plus `[L4]`). STRICT LAYER 1 RULE: `layers.l1` MUST quote the collision\'s own `pressed_verse` (put all supporting verses in `layers.l3`).';
@@ -1495,7 +1496,7 @@ export function buildVerdictLedgerRetryUserPrompt(
       opts?.onlyItemsAtFault
         ? `${fix ? `${fix}. ` : ''}Return one strict JSON object that holds only these items,${open.length > 0 ? ' and each link whose grade your ruling changes,' : ''} each in the form required before, with its \`layers\`: \`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]${resultForm}}\`. Where ${open.length > 0 ? 'there is' : 'the list has'} no item of a kind, that array is empty.${open.length > 0 ? '' : ' Your other grades stay as given. Do not repeat them or change them.'}`
         : `${fix ? `${fix} and re-emit` : 'Re-emit'} the complete strict JSON object (\`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]${resultForm}}\`) and nothing else.`
-    } Every \`*_LINK_BROKEN\` MUST carry exact KJV \`pressed_verse\`, verbatim \`quoted_answer\` inside that side's laid answer block at that verse, \`why_not_fit\`, and \`layers\` (\`l1\`..\`l4\` with >=2 lower layers).${judgesWeighFirstOverrideEnabled() ? ' Every collision MUST carry `meanings` (and `both_agree` when both are AGREES), matching its grade, and `rows_answered` covering every printed row for any RULED AGAINST or UNFOOTED side with `words` quoted from a printed row; every `MISSES` MUST carry `rows_answered` covering every printed row of that side (and `missed_half` from the pressed verse on a half-answer MISSES).' : ''} Never grade \`UNANSWERED\` when an answer block exists at that verse.`,
+    } Every \`*_LINK_BROKEN\` MUST carry exact KJV \`pressed_verse\`, verbatim \`quoted_answer\` inside that side's laid answer block at that verse, \`why_not_fit\`, and \`layers\` (\`l1\`..\`l4\` with >=2 lower layers).${judgesWeighFirstOverrideEnabled() ? ' Every collision MUST carry `meanings` (and `both_agree` when both are AGREES), matching its grade, and `rows_answered` covering every printed row for any RULED AGAINST or UNFOOTED side with `words` quoted from a printed row; every `MISSES` MUST carry `rows_answered` covering every printed row of that side (and `missed_half` from the pressed verse on a half-answer MISSES).' : ''}${linkWordsRuleLine(' ').join('')} Never grade \`UNANSWERED\` when an answer block exists at that verse.`,
     ...(defects.some(d => /^V\d+$/i.test(d.item_id.trim())) ? checkConditionLines(CHECK_FIELD_ORDER) : []),
   ];
   return lines.join('\n');
@@ -2226,6 +2227,11 @@ export function buildPhase2OversightFindingPrompt(findings: OversightPendingFind
         judgeLayersFormJson(true, false),
       );
   }
+  if (findings.some(f => f.kind === 'collision')) {
+    body = body
+      .replace('\nWrite ONLY what is owed above', at => linkWordsRuleLine('\n').join('') + at)
+      .replace('"words":"<your words, whole>",', at => at + linkWordsField('a corrected collision'));
+  }
   if (findings.some(f => f.kind === 'answer_check')) {
     body = body.replace('\nWrite ONLY what is owed above', at => ['', ...checkConditionLines(checkStatementIs('words'))].join('\n') + at);
   }
@@ -2333,9 +2339,9 @@ export function buildCentralEnforcerMessages(
   const baseSchemaLine = p2Concede
     ? '{"concede_answers":[{"id":"D2","answer":"AGREE|OVERRIDE",' + overrideFields() + '"lines":["[CR2] ..."],"layers":{"l1":"...","l2":"...","l3":"...","l4":"..."}}],"items":[{"id":"D1","kind":"link","grade":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"V1","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"P1","kind":"collision","grade":"STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}'
     : '{"items":[{"id":"D1","kind":"link","grade":"STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"V1","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."},{"id":"P1","kind":"collision","grade":"STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN|UNDERDETERMINED","layers":{"l1":"...","l2":"...","l3":"...","l4":"..."},"reason":"..."}]}';
-  const schemaLine = lastWordsOn
+  const schemaLine = withLinkWordsInForms(lastWordsOn
     ? baseSchemaLine.replace('"items":[', () => `${LAST_WORDS_REPLY_FORM},"items":[`)
-    : baseSchemaLine;
+    : baseSchemaLine);
   const sysText = applyReadersLayersRule(
     [
       ...(p2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(false), ''] : []),
@@ -2365,6 +2371,7 @@ export function buildCentralEnforcerMessages(
       linkGradeWords('   - `kind: "link"`: `STANDS | NARROWED_SPARED | CONCEDED | UNFOOTED_L4`', '.'),
       '   - `kind: "answer_check"`: `MEETS | MISSES | UNANSWERED` (NEVER emit `UNDERDETERMINED` on an `answer_check`)',
       otherLinkWords('   - `kind: "collision"`: `STANDS | DEFENDER_LINK_BROKEN | CHALLENGER_LINK_BROKEN | UNDERDETERMINED`', '.'),
+      ...linkWordsRuleLine('   - '),
       '',
       'RETURN STRICT JSON AND NOTHING ELSE:',
       schemaLine,
@@ -2465,6 +2472,7 @@ export function buildReconsiderationUserPrompt(
           ? ''
           : `   ENFORCER LAYERS: [L1] ${d.ref.layers.l1 || ''} | [L2] ${d.ref.layers.l2 || ''} | [L3] ${d.ref.layers.l3 || ''}${linksStr ? ` | [LINKS] ${linksStr}` : ''} | [L4] ${d.ref.layers.l4 || ''}\n`) +
         `   ENFORCER REASON: ${d.ref.reason}` +
+        (d.ref.link_words ? `\n   ENFORCER LINK WORDS: ${d.ref.link_words}` : '') +
         (lastWordsLine ? `\n   ${lastWordsLine}` : '') +
         (printed.has(d.item_id.trim().toUpperCase()) ? `\n${printed.get(d.item_id.trim().toUpperCase())}` : '')
       );
@@ -2481,7 +2489,7 @@ export function buildReconsiderationUserPrompt(
   const reconLayers = judgeLayersFormJson(conseqOn, false);
   const wfOn = judgesWeighFirstOverrideEnabled();
   // ACCEPT and HOLD stand in no reply on a withdrawn answer: there is no grade to accept (Wall 18995 B 5).
-  const ownForm = `{"item_id":"P1","new_grade":"...","pressed_verse":"Book Ch:V \\"exact KJV\\" (required on a break)","quoted_answer":"verbatim substring from laid answer block (required on a break)","why_not_fit":"why quoted answer fails to fit pressed_verse (required on a break)",${reconLayers},"reason":"..."}`;
+  const ownForm = `{"item_id":"P1","new_grade":"...","pressed_verse":"Book Ch:V \\"exact KJV\\" (required on a break)","quoted_answer":"verbatim substring from laid answer block (required on a break)","why_not_fit":"why quoted answer fails to fit pressed_verse (required on a break)",${linkWordsField('a collision')}${reconLayers},"reason":"..."}`;
   const markIds = [...new Set(withdrawn.flatMap(w => Object.keys(w.own_marks)))];
   // A grade that the sheet check refuses is not offered: UNANSWERED stands only where no answer block exists.
   const marked = markIds.map(id => ({ id, answered: withdrawn.some(w => w.presses.some(p => p.id === id && p.answered)) }));
@@ -2504,6 +2512,7 @@ export function buildReconsiderationUserPrompt(
       ...(conseqOn ? [VERBATIM_LINKS_RULE_LINE] : []),
       '',
       formatWithdrawnAnswers(withdrawn),
+      ...linkWordsRuleLine(),
       ...(markIds.length > 0 ? checkConditionLines(checkStatementIs('reason')) : []),
       ...reconResultRule,
       '',
@@ -2532,6 +2541,7 @@ export function buildReconsiderationUserPrompt(
     ...enforcerIsNoGround(),
     '- KEYSTONE CONCEDE RULE (both sides): a side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it. On a keystone the Central Enforcer grades `CONCEDED` on that ground, `HOLD` stands only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.',
     ...(conseqOn ? [`- ${VERBATIM_LINKS_RULE_LINE}`] : []),
+    ...(diffs.some(d => d.kind === 'collision') || withdrawn.length > 0 ? linkWordsRuleLine('- ') : []),
     '- Any layerless, malformed, contradictory, or mismatched-grade reply is automatically refused and your prior grade stands unchanged.',
     ...(diffs.some(d => d.kind === 'answer_check') || markIds.length > 0 ? checkConditionLines(checkStatementIs('reason'), ...(prints.some(p => p.kind === 'answer_check') ? [CHECK_SHOWN_TOO] : [])).map(l => `- ${l}`) : []),
     alarmNote,
@@ -2546,7 +2556,7 @@ export function buildReconsiderationUserPrompt(
     'RETURN STRICT JSON AND NOTHING ELSE:',
     wfOn
       ? `{"replies":[{"item_id":"P1","action":"ACCEPT|HOLD","new_grade":"...","pressed_verse":"Book Ch:V \\"exact KJV\\" (required on ACCEPT break)","quoted_answer":"verbatim substring from laid answer block (required on ACCEPT break or MISSES)","why_not_fit":"why quoted answer fails to fit pressed_verse (required on ACCEPT break)","meanings":[{"side":"DEFENDER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES|RULED AGAINST|UNFOOTED"},{"side":"CHALLENGER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES|RULED AGAINST|UNFOOTED"}],"both_agree":"<only when both AGREES>","rows_answered":[{"rows":["Book Ch:V"],"words":"...","answer":"..."}],"missed_half":"<only on half-answer MISSES>",${prints.length > 0 ? '"shown":[...],' : ''}${reconLayers},"reason":"..."}]${resultStatementTail()}}`
-      : `{"replies":[{"item_id":"P1","action":"ACCEPT|HOLD","new_grade":"...","pressed_verse":"Book Ch:V \\"exact KJV\\" (required on ACCEPT break)","quoted_answer":"verbatim substring from laid answer block (required on ACCEPT break or MISSES)","why_not_fit":"why quoted answer fails to fit pressed_verse (required on ACCEPT break)",${prints.length > 0 ? '"shown":[...],' : ''}${reconLayers},"reason":"..."}]${resultStatementTail()}}`,
+      : `{"replies":[{"item_id":"P1","action":"ACCEPT|HOLD","new_grade":"...","pressed_verse":"Book Ch:V \\"exact KJV\\" (required on ACCEPT break)","quoted_answer":"verbatim substring from laid answer block (required on ACCEPT break or MISSES)","why_not_fit":"why quoted answer fails to fit pressed_verse (required on ACCEPT break)",${linkWordsField('ACCEPT at a collision')}${prints.length > 0 ? '"shown":[...],' : ''}${reconLayers},"reason":"..."}]${resultStatementTail()}}`,
   ].join('\n');
 }
 
@@ -2612,6 +2622,7 @@ export function buildFinalOversightMessages(
     pressed_verse?: string;
     quoted_answer?: string;
     why_not_fit?: string;
+    link_words?: string;
     laid_verses?: string[];
     omitted_laid_verses?: string[];
     recon_status?: 'OMITTED' | 'REPLIED' | 'BLIND';
@@ -2639,7 +2650,7 @@ export function buildFinalOversightMessages(
     COMPREHENSION_LINE,
     'You are the FINAL-ITEM OVERSIGHT seat (`E-OVERSIGHT-FINAL`), running AFTER Reconsideration. Review ONLY the final adverse items, every "NARROWED_SPARED" link, and each side\'s keystone (and any `0 vs 0` alarm seats) below strictly from the 1611 KJV and debate transcript:',
     `- For each \`(seat, item_id)\`, emit \`"APPROVE"\` or \`"VETO"\` with full four-layer proof (\`layers.l1\`..\`layers.l4\`; ${CHAPTER2_LAYER4_RULE_VERBATIM}), or \`"ENFORCE_CONCEDED"\` with the proof that its rule below requires.`,
-    '- HALF-ANSWER MISREADING & TEXTUAL-BREAKS-ONLY (applies to BOTH collision breaks AND `answer_check` `MISSES` grades): Inspect `pressed_verse`, `quoted_answer`, `why_not_fit`, and the answering side\'s full laid answer block in the transcript directly. VETO any collision break (`DEFENDER_LINK_BROKEN` / `CHALLENGER_LINK_BROKEN`) OR `answer_check` `MISSES` grade that addresses only half or a truncated excerpt of a side\'s laid answer while ignoring laid `[L1]-[L3]` witnesses standing in that block or round (including any laid verses listed in `omitted_laid_verses` that answer the charge, and any `why_not_fit` that lists `MEETS:` steps without refuting each named step -- a misreading is NEVER a failed link or valid `MISSES`). VETO any non-textual break (only textual breaks count; a bare Commitment 15 flip without a textual break is NOT a break) and VETO any override that recasts the debater\'s stated link into an unmade claim, ignores laid `[L1]-[L3]` verses listed in `omitted_laid_verses` that answer the charge, treats the opposing side\'s contested `[L4]` reading as bare `[L1]` text, or rejects a footed `[L4]` inference as unstated.',
+    readsLinkWords('- HALF-ANSWER MISREADING & TEXTUAL-BREAKS-ONLY (applies to BOTH collision breaks AND `answer_check` `MISSES` grades): Inspect `pressed_verse`, `quoted_answer`, `why_not_fit`, and the answering side\'s full laid answer block in the transcript directly. VETO any collision break (`DEFENDER_LINK_BROKEN` / `CHALLENGER_LINK_BROKEN`) OR `answer_check` `MISSES` grade that addresses only half or a truncated excerpt of a side\'s laid answer while ignoring laid `[L1]-[L3]` witnesses standing in that block or round (including any laid verses listed in `omitted_laid_verses` that answer the charge, and any `why_not_fit` that lists `MEETS:` steps without refuting each named step -- a misreading is NEVER a failed link or valid `MISSES`). VETO any non-textual break (only textual breaks count; a bare Commitment 15 flip without a textual break is NOT a break) and VETO any override that recasts the debater\'s stated link into an unmade claim, ignores laid `[L1]-[L3]` verses listed in `omitted_laid_verses` that answer the charge, treats the opposing side\'s contested `[L4]` reading as bare `[L1]` text, or rejects a footed `[L4]` inference as unstated.'),
     '- ' +
       getEffectiveWaveBjL4FootingRule(undefined, true) +
       oversightMeaningWords(oversightVetoWords(commit12GroundADraft5Enabled()
