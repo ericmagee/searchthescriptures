@@ -5507,6 +5507,9 @@ export function applyReconsiderationAndOversight(
     const ov = oversightByKey.get(`${seat}|${idKey}`);
     if (r.action === 'HOLD') {
       // Judge held with 4-layer refutation; prior grade stands unless Oversight explicitly VETOes it in the final sweep below.
+      // A MEETS that is held takes the sentence of the reply, the one that Oversight reads (M4 of Wall 19274). No grade changes.
+      const heldCheck = needsNoLayers(refItem.kind, held) && statementText(r.reason) ? next.answer_checks.find(x => x.id.toUpperCase() === idKey) : undefined;
+      if (heldCheck) heldCheck.layers = withStatementOf(heldCheck.layers, { statement: r.reason });
       applied++;
       continue;
     }

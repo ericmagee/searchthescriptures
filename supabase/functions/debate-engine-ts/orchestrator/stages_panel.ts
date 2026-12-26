@@ -6353,7 +6353,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             ...(typeof o.missed_half === 'string' && o.missed_half.trim() ? { missed_half: o.missed_half.trim() } : {}),
             ...(prints.length > 0 && Array.isArray(o.shown) ? { shown: parseReconShown(o.shown) } : {}),
             layers: parseLayersRecord(o.layers),
-            reason: o.reason ? String(o.reason).trim() : needsNoLayers(diffMatch?.kind ?? own?.kind, normNg) ? statementOf(o) : undefined,
+            reason: reasonGiven(o),
           };
         };
         const repliesOf = (list: unknown[]): ReconsiderationReply[] =>
@@ -6390,7 +6390,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             const said = statementText(r.reason);
             if (said && quoteStandsInRounds(said, side, cp.rounds)) return [];
             if (!said && r.own_grade) return []; // named by the check of own grades
-            return [{ item_id: r.item_id, code: 'MISSING_FOUR_PARTS' as const, reason: said ? `\`reason\` quotes no words that stand in the rounds of the ${side}` : 'missing `reason`, the statement of this check' }];
+            return [{ item_id: r.item_id, code: 'MISSING_FOUR_PARTS' as const, reason: said ? `\`statement\` quotes no words that stand in the rounds of the ${side}` : 'missing `statement`' }];
           });
         const shownFaultsAtFirst = new Set(notShown().map(d => d.item_id.trim().toUpperCase()));
         // WALL-17705 #4: when consequence switch is ON, send back ONCE for missing `links` on E-RECON replies
@@ -6540,20 +6540,25 @@ export async function runWaveBjReconPhaseForOutcomes(
             const o = parseWaveBjJsonObject(again.text);
             resultGiven = resultStatementOf(o) ?? resultGiven;
             const given = repliesOf(
-              [...(prints.length > 0 ? [o?.links] : []), o?.answer_checks, o?.collisions, o?.replies]
+              [o?.links, o?.answer_checks, o?.collisions, o?.replies]
                 .flatMap(list => (Array.isArray(list) ? list : []))
                 .map(x => {
                   if (!x || typeof x !== 'object') return x;
                   const item_id = x.item_id ?? x.id;
-                  const new_grade = x.new_grade ?? x.grade ?? (prints.length > 0 ? x.status : undefined);
-                  const sent = prints.length > 0 ? diffById.get(String(item_id || '').trim().toUpperCase()) : undefined;
-                  if (!sent) return { ...x, item_id, new_grade };
+                  const new_grade = x.new_grade ?? x.grade ?? x.status;
+                  const idUp = String(item_id || '').trim().toUpperCase();
+                  const sent = diffById.get(idUp);
+                  // A sentence given in the return, in either field, takes the place of the first (Wall 19282, 3).
+                  const isCheck = (sent ?? ownItems.get(idUp))?.kind === 'answer_check';
+                  const said = isCheck ? statementOf(x) ?? statementText(x.reason) : statementText(x.reason) ?? statementOf(x);
+                  const saidNow = decisionStatementsEnabled() && said ? { reason: said } : {};
+                  if (!sent) return { ...x, item_id, new_grade, ...saidNow };
                   // The return asks for what was missing: the rest of the first reply stands.
                   const first = parsedReplies.find(r => r.item_id.trim().toUpperCase() === sent.item_id.trim().toUpperCase());
                   const given = Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined && v !== null && v !== ''));
                   const same = new_grade && normalizeWaveBjGradeByKind(sent.kind, String(new_grade)) === normalizeWaveBjGradeByKind(sent.kind, sent.enforcer_grade);
                   const action = x.action ?? (new_grade ? (same ? 'ACCEPT' : 'HOLD') : first?.action);
-                  return { ...first, ...given, item_id, new_grade: new_grade ?? first?.new_grade, action };
+                  return { ...first, ...given, item_id, new_grade: new_grade ?? first?.new_grade, action, ...saidNow };
                 }),
             ).filter(r => toReturn.some(d => d.item_id.toUpperCase() === r.item_id.toUpperCase()));
             const givenIds = new Set(given.map(r => r.item_id.toUpperCase()));
