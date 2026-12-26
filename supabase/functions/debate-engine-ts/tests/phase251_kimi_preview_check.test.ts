@@ -325,6 +325,10 @@ test('KPC-4: step=judge preserves raw BEFORE parse, allows at most 1 repair retu
   const capData = (await rCap.json()) as Record<string, unknown>;
   assert.equal(capData.stopped_by_cap, true);
   assert.equal(capData.cap_usd, KIMI_PREVIEW_HARD_CAP_USD);
+  assert.equal(
+    ((capData.step_state as Record<string, unknown>).pass_mark as Record<string, unknown>).provider_cost_reported,
+    false,
+  );
   assert.equal(capCalls, 0);
 });
 

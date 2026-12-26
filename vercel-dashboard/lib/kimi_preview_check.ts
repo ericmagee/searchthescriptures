@@ -886,6 +886,7 @@ export async function handleKimiPreviewCheckRequest(
         not_cut_by_length: false,
         parser_passed: false,
         charge_matches_price_rows: true,
+        provider_cost_reported: false,
         returns_used: 0,
         pass: false,
       },
