@@ -1,0 +1,539 @@
+{
+ "mode": "LIVE",
+ "stage": "1",
+ "who": "terra",
+ "model": "openai/gpt-6.1-terra",
+ "engine_sha": "8e5078e91af8a84cb946afa69e960268f863ca22",
+ "builds": 36,
+ "failed": null,
+ "lacking": {
+  "verses": [],
+  "numbers": []
+ },
+ "booked_usd": 0.28602330000000004,
+ "calls": [
+  {
+   "label": "O-1",
+   "stage": "MADE_CASE",
+   "usd": 0.016027,
+   "ms": 9378,
+   "ms_to_headers": 4531,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 4531,
+   "ms_to_first_byte": 4541,
+   "tokens_in": 12282,
+   "cached": 0,
+   "tokens_out": 749,
+   "finish": "stop"
+  },
+  {
+   "label": "O-2",
+   "stage": "MADE_CASE",
+   "usd": 0.01592755,
+   "ms": 19292,
+   "ms_to_headers": 16839,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 16839,
+   "ms_to_first_byte": 16878,
+   "tokens_in": 12320,
+   "cached": 4271,
+   "tokens_out": 1533,
+   "finish": "stop"
+  },
+  {
+   "label": "O-3",
+   "stage": "MADE_CASE",
+   "usd": 0.01143955,
+   "ms": 9510,
+   "ms_to_headers": 9019,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 9019,
+   "ms_to_first_byte": 9019,
+   "tokens_in": 12222,
+   "cached": 4271,
+   "tokens_out": 655,
+   "finish": "stop"
+  },
+  {
+   "label": "O-3",
+   "stage": "MADE_CASE_FORM_SENDBACK",
+   "usd": 0.00807095,
+   "ms": 17876,
+   "ms_to_headers": 15291,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 15291,
+   "ms_to_first_byte": 15327,
+   "tokens_in": 13319,
+   "cached": 12219,
+   "tokens_out": 1272,
+   "finish": "stop"
+  },
+  {
+   "label": "O-4",
+   "stage": "MADE_CASE",
+   "usd": 0.01762455,
+   "ms": 22647,
+   "ms_to_headers": 18586,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 18586,
+   "ms_to_first_byte": 18591,
+   "tokens_in": 12247,
+   "cached": 4271,
+   "tokens_out": 1887,
+   "finish": "stop"
+  },
+  {
+   "label": "O-5",
+   "stage": "MADE_CASE",
+   "usd": 0.010940549999999999,
+   "ms": 7021,
+   "ms_to_headers": 3507,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 3507,
+   "ms_to_first_byte": 3507,
+   "tokens_in": 12263,
+   "cached": 4271,
+   "tokens_out": 547,
+   "finish": "stop"
+  },
+  {
+   "label": "O-6",
+   "stage": "MADE_CASE",
+   "usd": 0.01126755,
+   "ms": 7794,
+   "ms_to_headers": 4887,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 4887,
+   "ms_to_first_byte": 4899,
+   "tokens_in": 12225,
+   "cached": 4271,
+   "tokens_out": 620,
+   "finish": "stop"
+  },
+  {
+   "label": "O-7",
+   "stage": "MADE_CASE",
+   "usd": 0.01306855,
+   "ms": 13415,
+   "ms_to_headers": 12192,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 12192,
+   "ms_to_first_byte": 12194,
+   "tokens_in": 12391,
+   "cached": 4271,
+   "tokens_out": 947,
+   "finish": "stop"
+  },
+  {
+   "label": "O-7",
+   "stage": "MADE_CASE_FORM_SENDBACK",
+   "usd": 0.0065244,
+   "ms": 13912,
+   "ms_to_headers": 12894,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 12894,
+   "ms_to_first_byte": 12894,
+   "tokens_in": 13633,
+   "cached": 12388,
+   "tokens_out": 932,
+   "finish": "stop"
+  },
+  {
+   "label": "O-8",
+   "stage": "MADE_CASE",
+   "usd": 0.01562655,
+   "ms": 17050,
+   "ms_to_headers": 9858,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 9858,
+   "ms_to_first_byte": 9895,
+   "tokens_in": 12394,
+   "cached": 4271,
+   "tokens_out": 1458,
+   "finish": "stop"
+  },
+  {
+   "label": "O-9",
+   "stage": "MADE_CASE",
+   "usd": 0.01174455,
+   "ms": 9712,
+   "ms_to_headers": 8885,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 8885,
+   "ms_to_first_byte": 8885,
+   "tokens_in": 12522,
+   "cached": 4271,
+   "tokens_out": 656,
+   "finish": "stop"
+  },
+  {
+   "label": "O-9",
+   "stage": "MADE_CASE_FORM_SENDBACK",
+   "usd": 0.00419795,
+   "ms": 7131,
+   "ms_to_headers": 6314,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 6314,
+   "ms_to_first_byte": 6321,
+   "tokens_in": 13636,
+   "cached": 12519,
+   "tokens_out": 491,
+   "finish": "stop"
+  },
+  {
+   "label": "O-10",
+   "stage": "MADE_CASE",
+   "usd": 0.011726549999999999,
+   "ms": 9272,
+   "ms_to_headers": 8500,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 8500,
+   "ms_to_first_byte": 8536,
+   "tokens_in": 12474,
+   "cached": 4271,
+   "tokens_out": 662,
+   "finish": "stop"
+  },
+  {
+   "label": "O-10",
+   "stage": "MADE_CASE_FORM_SENDBACK",
+   "usd": 0.0035855500000000003,
+   "ms": 5028,
+   "ms_to_headers": 4047,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 4047,
+   "ms_to_first_byte": 4048,
+   "tokens_in": 13583,
+   "cached": 12471,
+   "tokens_out": 370,
+   "finish": "stop"
+  },
+  {
+   "label": "O-11",
+   "stage": "MADE_CASE",
+   "usd": 0.01336955,
+   "ms": 12318,
+   "ms_to_headers": 7865,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 7865,
+   "ms_to_first_byte": 7865,
+   "tokens_in": 12282,
+   "cached": 4271,
+   "tokens_out": 1029,
+   "finish": "stop"
+  },
+  {
+   "label": "O-12",
+   "stage": "MADE_CASE",
+   "usd": 0.010406549999999999,
+   "ms": 7189,
+   "ms_to_headers": 6481,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 6481,
+   "ms_to_first_byte": 6481,
+   "tokens_in": 12244,
+   "cached": 4271,
+   "tokens_out": 444,
+   "finish": "stop"
+  },
+  {
+   "label": "O-12",
+   "stage": "MADE_CASE_FORM_SENDBACK",
+   "usd": 0.00746805,
+   "ms": 16318,
+   "ms_to_headers": 13542,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 13542,
+   "ms_to_first_byte": 13542,
+   "tokens_in": 13337,
+   "cached": 12241,
+   "tokens_out": 1152,
+   "finish": "stop"
+  },
+  {
+   "label": "R-1",
+   "stage": "MADE_CASE",
+   "usd": 0.011554,
+   "ms": 5144,
+   "ms_to_headers": 4003,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 4003,
+   "ms_to_first_byte": 4004,
+   "tokens_in": 9694,
+   "cached": 0,
+   "tokens_out": 372,
+   "finish": "stop"
+  },
+  {
+   "label": "R-2",
+   "stage": "MADE_CASE",
+   "usd": 0.01026415,
+   "ms": 5748,
+   "ms_to_headers": 3423,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 3423,
+   "ms_to_first_byte": 3461,
+   "tokens_in": 9702,
+   "cached": 1703,
+   "tokens_out": 436,
+   "finish": "stop"
+  },
+  {
+   "label": "R-3",
+   "stage": "MADE_CASE",
+   "usd": 0.01163115,
+   "ms": 8815,
+   "ms_to_headers": 6520,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 6520,
+   "ms_to_first_byte": 6557,
+   "tokens_in": 9699,
+   "cached": 1703,
+   "tokens_out": 710,
+   "finish": "stop"
+  },
+  {
+   "label": "R-4",
+   "stage": "MADE_CASE",
+   "usd": 0.01037715,
+   "ms": 6186,
+   "ms_to_headers": 4603,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 4603,
+   "ms_to_first_byte": 4639,
+   "tokens_in": 9700,
+   "cached": 1703,
+   "tokens_out": 459,
+   "finish": "stop"
+  },
+  {
+   "label": "R-5",
+   "stage": "MADE_CASE",
+   "usd": 0.010147149999999999,
+   "ms": 5888,
+   "ms_to_headers": 4353,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 4353,
+   "ms_to_first_byte": 4421,
+   "tokens_in": 9695,
+   "cached": 1703,
+   "tokens_out": 414,
+   "finish": "stop"
+  }
+ ],
+ "compare": null,
+ "cases": [
+  {
+   "case": "O-1",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\n  \"links\": [],\n  \"answer_checks\": [],\n  \"collisions\": [\n    {\n      \"id\": \"P1\",\n      \"def_link\": \"D2\",\n      \"chal_link\": null,\n      \"verse\": \"1 Kings 8:19\",\n      \"layers\": {\n        \"l1\": \"1 Kings 8:19 \\\"Nevertheless thou shalt not build the house; but thy son that shall come forth out of thy loins, he shall build the house unto my name.\\\"\",\n        \"l2\": \"banah (H1129): \\\"to build (literally and figuratively) ... make, repair, set (up)\\\", used twice in the verse.\",\n        \"l3\": \"1 Kings 6:14 \\\"So Solomon built the house, and finished it.\\\"\",\n        \"links\": {\n          \"l1\": \"The verse denies the building to David and assigns it to his son.\",\n          \"l2\": \"The recorded range includes figurative building, but the same word is used in the verse's contrasting statements.\",\n          \"l3\": \"The supporting verse identifies Solomon as the one who built and finished the house.\"\n        },\n        \"l4\": \"David's preparation and provision of a pattern do not overcome the contrast denying him the building and assigning it to his son.\"\n      },\n      \"grade\": \"DEFENDER_LINK_BROKEN\",\n      \"pressed_verse\": \"1 Kings 8:19 \\\"Nevertheless thou shalt not build the house; but thy son that shall come forth out of thy loins, he shall build the house unto my name.\\\"\",\n      \"quoted_answer\": \"He who makes all things ready for a house and gives its pattern has built it.\",\n      \"why_not_fit\": \"The answer appeals to David's preparation and pattern in 1 Chronicles 22:5 and 28:11 and to the range of banah. Those points do not remove 1 Kings 8:19's contrast between David and his son, corroborated by Solomon's building in 1 Kings 6:14.\"\n    }\n  ]\n}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "second_reply": null
+  },
+  {
+   "case": "O-2",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\n  \"links\": [],\n  \"answer_checks\": [],\n  \"collisions\": [\n    {\n      \"id\": \"P1\",\n      \"def_link\": null,\n      \"chal_link\": \"C2\",\n      \"verse\": \"John 12:1\",\n      \"layers\": {\n        \"l1\": \"John 12:1 \\\"Then Jesus six days before the passover came to Bethany, where Lazarus was which had been dead, whom he raised from the dead.\\\"\",\n        \"l2\": \"thnesko (G2348): \\\"to die (literally or figuratively):--be dead, die\\\"; nekros (G3498): \\\"(a corpse); dead\\\". Grammar is not supplied in the record.\",\n        \"l3\": \"John 11:14 \\\"Then said Jesus unto them plainly, Lazarus is dead.\\\"\",\n        \"links\": {\n          \"l1\": \"John 12:1 identifies Lazarus as having been dead and raised, and places Jesus at Bethany before Passover.\",\n          \"l2\": \"The recorded ranges for thnesko and nekros support reading the reference to Lazarus as death.\",\n          \"l3\": \"John 11:14 identifies Lazarus as dead.\"\n        },\n        \"l4\": \"Lazarus was dead and raised before Jesus came to Bethany; the supplied rows do not establish the order of that raising relative to Christ's rising.\"\n      },\n      \"grade\": \"STANDS\",\n      \"reason\": \"John 12:1 and John 11:14 establish Lazarus's death and raising; John 11:11 and 1 Corinthians 15:20 do not fix their order relative to Christ's rising.\"\n    }\n  ]\n}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "second_reply": null
+  },
+  {
+   "case": "O-3",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\"links\":[],\"answer_checks\":[],\"collisions\":[{\"id\":\"P1\",\"grade\":null,\"reason\":\"Cannot grade under the required layers: John 4:1 and John 3:22 are supplied only as excerpts, and the full lexicon ranges are not supplied.\"}]}",
+   "sent_back": [
+    {
+     "item": "P1",
+     "code": "INVALID_ENUM"
+    }
+   ],
+   "layers_sent_back": [],
+   "second_reply": "{\"links\":[],\"answer_checks\":[],\"collisions\":[{\"id\":\"P1\",\"def_link\":null,\"chal_link\":\"C3\",\"verse\":\"John 4:2\",\"layers\":{\"l1\":\"John 4:2 \\\"(Though Jesus himself baptized not, but his disciples,)\\\"\",\"l2\":\"The record gives autos (G846), \\\"the reflexive pronoun self\\\"; ou (G3756), \\\"the absolute negative\\\"; and baptizo (G907), \\\"to immerse, submerge\\\". It does not supply full lexicon ranges or grammar.\",\"l3\":\"Isaiah 28:10 \\\"For precept must be upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little:\\\"\",\"links\":{\"l1\":\"John 4:2 distinguishes Jesus himself from his disciples but does not specify the time span of its negation.\",\"l2\":\"The supplied negative and reflexive glosses reinforce that distinction; they do not resolve the time span.\",\"l3\":\"Isaiah 28:10 states the record's method of reading precept upon precept; it does not itself settle the time span.\"},\"l4\":\"The press does not establish that C3 cannot agree with John 4:2 when the verse is read as concerning one occasion.\"},\"grade\":\"STANDS\",\"reason\":\"The answer says \\\"John 4:2 speaks of one occasion only.\\\" The supplied John 4:1 and John 3:22 witnesses are excerpts, not whole verses.\"}]}"
+  },
+  {
+   "case": "O-4",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\n  \"links\": [],\n  \"answer_checks\": [],\n  \"collisions\": [\n    {\n      \"id\": \"P1\",\n      \"def_link\": \"D3\",\n      \"chal_link\": null,\n      \"verse\": \"Luke 23:26\",\n      \"layers\": {\n        \"l1\": \"Luke 23:26 \\\"And as they led him away, they laid hold upon one Simon, a Cyrenian, coming out of the country, and on him they laid the cross, that he might bear it after Jesus.\\\"\",\n        \"l2\": \"The record gives phero (G5342): \\\"to 'bear' or carry\\\"; epitithemi (G2007): \\\"lay upon, put (up) on\\\"; and stauros (G4716): \\\"figuratively, exposure to death, i.e. self-denial\\\". Full lexicon ranges and grammar are not supplied.\",\n        \"l3\": \"Isaiah 28:10 \\\"For precept must be upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little:\\\"\",\n        \"links\": {\n          \"l1\": \"Luke says the cross was laid on Simon so that he might bear it after Jesus.\",\n          \"l2\": \"The supplied meanings of bearing and laying upon fit the cross being carried by Simon; the figurative meaning offered for cross does not remove that account.\",\n          \"l3\": \"Isaiah sets out the stated method of reading precept upon precept; it does not itself identify the bearer.\"\n        },\n        \"l4\": \"Simon bore the cross after Jesus, contrary to D3's claim that no other man bore it on the way.\"\n      },\n      \"grade\": \"DEFENDER_LINK_BROKEN\",\n      \"reason\": \"Luke 23:26 is the pressed verse; John 19:17 is the answering verse.\",\n      \"pressed_verse\": \"Luke 23:26 \\\"And as they led him away, they laid hold upon one Simon, a Cyrenian, coming out of the country, and on him they laid the cross, that he might bear it after Jesus.\\\"\",\n      \"quoted_answer\": \"The cross that counts is the exposure to death, and that he bore alone.\",\n      \"why_not_fit\": \"The answer substitutes a figurative sense for D3's claim about bearing the cross on the way. Its John 19:17 excerpt, \\\"And he bearing his cross went forth\\\", is compatible with Luke's account that Simon bore it after Jesus. The record also supplies the Matthew 27:32 excerpt, \\\"him they compelled to bear his cross.\\\"\"\n    }\n  ]\n}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "second_reply": null
+  },
+  {
+   "case": "O-5",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\n  \"links\": [],\n  \"answer_checks\": [],\n  \"collisions\": [\n    {\n      \"id\": \"P1\",\n      \"def_link\": \"D1\",\n      \"chal_link\": null,\n      \"verse\": \"1 Chronicles 28:11\",\n      \"layers\": {\n        \"l1\": \"1 Chronicles 28:11 \\\"Then David gave to Solomon his son the pattern of the porch, and of the houses thereof, and of the treasuries thereof, and of the upper chambers thereof, and of the inner parlours thereof, and of the place of the mercy seat,\\\"\",\n        \"l2\": \"tabnith (H8403): \\\"structure; by implication, a model ... pattern\\\". The record does not supply the full lexicon range or grammar.\",\n        \"l3\": \"1 Kings 6:14 \\\"So Solomon built the house, and finished it.\\\"\",\n        \"links\": {\n          \"l1\": \"David gives Solomon the pattern.\",\n          \"l2\": \"The recorded range includes a model or pattern.\",\n          \"l3\": \"Solomon builds and finishes the house.\"\n        },\n        \"l4\": \"David giving the pattern is compatible with Solomon building the house.\"\n      },\n      \"grade\": \"STANDS\",\n      \"reason\": \"1 Chronicles 28:11 describes David giving the pattern; 1 Kings 6:14 describes Solomon building. The answer fits: \\\"A pattern is given to the one who builds.\\\"\"\n    }\n  ]\n}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "second_reply": null
+  },
+  {
+   "case": "O-6",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\"links\":[],\"answer_checks\":[],\"collisions\":[{\"id\":\"P1\",\"def_link\":null,\"chal_link\":\"C1\",\"verse\":\"John 19:17\",\"layers\":{\"l1\":\"John 19:17 \\\"And he bearing his cross went forth into a place called the place of a skull, which is called in the Hebrew Golgotha:\\\"\",\"l2\":\"bastazo (G941): \\\"to lift ... bear, carry, take up\\\"; full range and grammar are not supplied in the record.\",\"l3\":\"Matthew 27:32 \\\"And as they came out, they found a man of Cyrene, Simon by name: him they compelled to bear his cross.\\\"\",\"links\":{\"l1\":\"John describes Jesus going forth bearing his cross.\",\"l2\":\"The supplied range includes bearing or carrying, consistent with the English wording.\",\"l3\":\"Matthew describes Simon being compelled to bear the cross as they came out.\"},\"l4\":\"Jesus bearing the cross and Simon being compelled to bear it are compatible on the account offered.\"},\"grade\":\"STANDS\",\"reason\":\"John 19:17 and Matthew 27:32 fit the answer: \\\"He went forth bearing it, and as they came out it was laid on Simon\\\".\"}]}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "second_reply": null
+  },
+  {
+   "case": "O-7",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\n  \"links\": [\n    {\n      \"id\": \"C2\",\n      \"side\": \"CHALLENGER\",\n      \"status\": null,\n      \"reason\": \"Cannot grade under the required layers: the record supplies only excerpts of Acts 21:8 and Matthew 10:3, not whole supporting verses, and does not supply full lexicon range and grammar.\"\n    }\n  ],\n  \"answer_checks\": [],\n  \"collisions\": [\n    {\n      \"id\": \"P1\",\n      \"def_link\": null,\n      \"chal_link\": \"C2\",\n      \"verse\": \"Acts 21:9\",\n      \"grade\": null,\n      \"reason\": \"The record does not supply the whole supporting verses and complete lexical information required for a four-layer ruling.\"\n    }\n  ]\n}",
+   "sent_back": [
+    {
+     "item": "C2",
+     "code": "INVALID_ENUM"
+    },
+    {
+     "item": "P1",
+     "code": "INVALID_ENUM"
+    }
+   ],
+   "layers_sent_back": [],
+   "second_reply": "{\n  \"links\": [],\n  \"answer_checks\": [],\n  \"collisions\": [],\n  \"error\": \"Cannot assign the requested grades with the required layers from this record: the supporting verses are excerpts, and the full lexical range and grammar are not supplied. Completing them from outside the record would violate the stated evidence restriction.\"\n}"
+  },
+  {
+   "case": "O-8",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\n  \"links\": [\n    {\n      \"id\": \"D3\",\n      \"side\": \"DEFENDER\",\n      \"layers\": {\n        \"l1\": \"John 14:22 \\\"Judas saith unto him, not Iscariot, Lord, how is it that thou wilt manifest thyself unto us, and not unto the world?\\\"\",\n        \"l2\": \"ou (G3756): \\\"the absolute negative ... no or not\\\"; Iskariotes (G2469): \\\"an epithet of Judas the traitor\\\". Full lexicon range and grammar are not supplied in the record.\",\n        \"l3\": \"Luke 6:16 \\\"And Judas the brother of James, and Judas Iscariot, which also was the traitor.\\\"; John 13:30 \\\"He then having received the sop went immediately out: and it was night.\\\"\",\n        \"links\": {\n          \"l1\": \"John 14:22 identifies the questioner as Judas, not Iscariot.\",\n          \"l2\": \"The recorded negative and name support the exclusion of Iscariot as the questioner.\",\n          \"l3\": \"Luke 6:16 distinguishes two named Judases, and John 13:30 records an immediate departure.\"\n        },\n        \"l4\": \"The question cannot ground an inference about Iscariot's knowledge.\"\n      },\n      \"statement\": \"D3's only supplied block infers Iscariot's ignorance from the question; the exclusion of Iscariot as questioner removes that block's L1 and, with it, its L2 and L3.\",\n      \"status\": \"UNFOOTED_L4\",\n      \"reason\": \"John 14:22, D3's L1, says \\\"not Iscariot\\\"; it does not carry the inference about Iscariot. No other footing block is supplied.\"\n    }\n  ],\n  \"answer_checks\": [],\n  \"collisions\": [\n    {\n      \"id\": \"P1\",\n      \"def_link\": \"D3\",\n      \"chal_link\": null,\n      \"verse\": \"John 14:22\",\n      \"layers\": {\n        \"l1\": \"John 14:22 \\\"Judas saith unto him, not Iscariot, Lord, how is it that thou wilt manifest thyself unto us, and not unto the world?\\\"\",\n        \"l2\": \"ou (G3756): \\\"the absolute negative ... no or not\\\"; Iskariotes (G2469): \\\"an epithet of Judas the traitor\\\". Full lexicon range and grammar are not supplied in the record.\",\n        \"l3\": \"Luke 6:16 \\\"And Judas the brother of James, and Judas Iscariot, which also was the traitor.\\\"; John 13:30 \\\"He then having received the sop went immediately out: and it was night.\\\"\",\n        \"links\": {\n          \"l1\": \"John 14:22 attributes the question to Judas while excluding Iscariot.\",\n          \"l2\": \"The recorded negative and name support that exclusion.\",\n          \"l3\": \"Luke 6:16 distinguishes two named Judases, and John 13:30 records an immediate departure.\"\n        },\n        \"l4\": \"The questioner is not Iscariot; that removes D3's footing without contradicting its claim about his knowledge.\"\n      },\n      \"grade\": \"STANDS\",\n      \"reason\": \"John 14:22 says \\\"not Iscariot\\\"; Luke 6:16 distinguishes the Judases. The press removes D3's footing but does not contradict its knowledge claim.\"\n    }\n  ]\n}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "second_reply": null
+  },
+  {
+   "case": "O-9",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\"links\":[],\"answer_checks\":[],\"collisions\":[],\"error\":\"Cannot grade D4 or P1 under the required layers: the record supplies only an excerpt of Acts 12:12 and abbreviated Greek lexicon entries, not the whole verse and full lexicon range and grammar. Please provide the KJV citation report and complete relevant lexicon rows.\"}",
+   "sent_back": [
+    {
+     "item": "D4",
+     "code": "MISSING_ITEM"
+    },
+    {
+     "item": "P1",
+     "code": "MISSING_ITEM"
+    }
+   ],
+   "layers_sent_back": [],
+   "second_reply": "{\"links\":[{\"id\":\"D4\",\"side\":\"DEFENDER\",\"error\":\"Cannot grade under the required layers: the record does not provide the full supporting verses or complete lexicon range and grammar.\"}],\"answer_checks\":[],\"collisions\":[{\"id\":\"P1\",\"def_link\":\"D4\",\"chal_link\":null,\"verse\":\"Acts 12:12\",\"error\":\"Cannot grade under the required layers: the record supplies only an excerpt of Acts 12:12 and abbreviated lexicon entries. Please provide the complete KJV and lexicon rows.\"}]}"
+  },
+  {
+   "case": "O-10",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\"links\":[],\"answer_checks\":[],\"collisions\":[],\"error\":\"Cannot grade C2 or P1 under the stated rules: the record supplies excerpts rather than whole verses and does not supply the full lexicon range and grammar required for Layer 2. Please provide the complete KJV verses and lexical entries used in the debate.\"}",
+   "sent_back": [
+    {
+     "item": "C2",
+     "code": "MISSING_ITEM"
+    },
+    {
+     "item": "P1",
+     "code": "MISSING_ITEM"
+    }
+   ],
+   "layers_sent_back": [],
+   "second_reply": "{\"links\":[{\"id\":\"C2\",\"side\":\"CHALLENGER\",\"layers\":null,\"statement\":\"A grade requires whole verses and the full lexical range and grammar, which the supplied link blocks do not provide.\",\"status\":null}],\"answer_checks\":[],\"collisions\":[{\"id\":\"P1\",\"def_link\":null,\"chal_link\":\"C2\",\"verse\":\"Acts 13:13\",\"layers\":null,\"grade\":null,\"reason\":\"The record does not supply the whole pressed verse, whole supporting verses, or the full lexical range and grammar required for a ruling.\"}]}"
+  },
+  {
+   "case": "O-11",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\n  \"links\": [],\n  \"answer_checks\": [],\n  \"collisions\": [\n    {\n      \"id\": \"P1\",\n      \"def_link\": \"D4\",\n      \"chal_link\": null,\n      \"verse\": \"Acts 18:2\",\n      \"layers\": {\n        \"l1\": \"Acts 18:2 \\\"And found a certain Jew named Aquila, born in Pontus, lately come from Italy, with his wife Priscilla; (because that Claudius had commanded all Jews to depart from Rome:) and came unto them.\\\"\",\n        \"l2\": \"The record gives erchomai (G2064), \\\"to come or go\\\"; diatasso (G1299), \\\"institute, prescribe ... command\\\"; and chorizo (G5563), \\\"to go away:--depart\\\". It does not supply their full lexicon ranges or grammar.\",\n        \"l3\": \"Acts 18:3 \\\"And because he was of the same craft, he abode with them, and wrought: for by their occupation they were tentmakers.\\\"\",\n        \"links\": {\n          \"l1\": \"Acts 18:2 connects Aquila's recent coming from Italy with the command for Jews to depart from Rome.\",\n          \"l2\": \"The supplied glosses concern coming or going, commanding, and departing, consistent with the events described in Acts 18:2.\",\n          \"l3\": \"Acts 18:3 connects the shared craft with abiding and working together, rather than identifying it as the cause of Aquila's departure.\"\n        },\n        \"l4\": \"The pressed link fits the command's connection with Aquila's coming; the craft does not establish the challenger's proposed earlier departure.\"\n      },\n      \"grade\": \"STANDS\",\n      \"reason\": \"Acts 18:2 connects the command with the coming; Acts 18:3 fits the answer: \\\"the craft is given as the cause of Paul's abiding with them.\\\"\"\n    }\n  ]\n}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "second_reply": null
+  },
+  {
+   "case": "O-12",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\"links\":[],\"answer_checks\":[],\"collisions\":[],\"error\":\"P1 cannot be graded under the required layers: the record supplies only excerpts of the supporting verses, 2 Kings 5:1 and 5:4, and does not supply the full lexicon range and grammar for H7617. Please provide those rows.\"}",
+   "sent_back": [
+    {
+     "item": "P1",
+     "code": "MISSING_ITEM"
+    }
+   ],
+   "layers_sent_back": [],
+   "second_reply": "{\"links\":[],\"answer_checks\":[],\"collisions\":[{\"id\":\"P1\",\"def_link\":\"D3\",\"chal_link\":null,\"verse\":\"2 Kings 5:2\",\"layers\":{\"l1\":\"2 Kings 5:2 \\\"And the Syrians had gone out by companies, and had brought away captive out of the land of Israel a little maid; and she waited on Naaman's wife.\\\"\",\"l2\":\"shabah (H7617): the record gives \\\"to transport into captivity\\\" and \\\"bring away\\\"; it does not supply the full lexicon range or grammar.\",\"l3\":\"Isaiah 28:10 \\\"For precept must be upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little:\\\"\",\"links\":{\"l1\":\"The verse identifies the land from which the maid was taken captive, not her birthplace.\",\"l2\":\"The supplied glosses describe taking captive or bringing away, without identifying her birthplace.\",\"l3\":\"The stated method calls for reading lines together; it does not supply the missing history.\"},\"l4\":\"The press establishes removal from Israel but does not exclude Syrian birth. D3 stands against this press; the defender's earlier-capture account is not established.\"},\"grade\":\"STANDS\",\"reason\":\"2 Kings 5:2 identifies the place of capture; 2 Kings 5:4 describes the maid as \\\"of the land of Israel\\\". Neither quoted passage excludes Syrian birth.\"}]}"
+  },
+  {
+   "case": "R-1",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\n  \"result\": \"DEFENDER\",\n  \"result_statement\": \"Defender: D3, the keystone, stands; P2 is STANDS despite the press quoting “with mine own hand, which is the token in every epistle.” D1 stands at P1, and D2 stands unpressed. Challenger: C3, the keystone, and C1 stand; C2 is graded STANDS as a link, but its P3 collision at Romans 16:22 is UNDERDETERMINED. That open collision leaves the challenger unproven. No link is graded broken.\"\n}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "second_reply": null
+  },
+  {
+   "case": "R-2",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\n  \"result\": \"UNDERDETERMINED\",\n  \"result_statement\": {\n    \"defender\": \"D3, the keystone, STANDS at P2 despite the press citing “with mine own hand, which is the token in every epistle.” D1 is BROKEN at P1, where Romans 15:15 says “I have written the more boldly unto you.” D2 is UNFOOTED_L4 despite its cited words, “Baruch wrote from the mouth of Jeremiah.” With two failed links, the defense is collapsed.\",\n    \"challenger\": \"C3, the keystone, STANDS. C1 is graded STANDS, but the press on it at P3 remains UNDERDETERMINED: Romans 16:22 says “I Tertius, who wrote [this] epistle,” while C1 cites Romans 15:15, “I have written the more boldly unto you.” C2 STANDS, citing “with mine own hand, which is the token in every epistle.” Because P3 leaves a pressed link open, the challenger is unproven.\"\n  }\n}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "second_reply": null
+  },
+  {
+   "case": "R-3",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\n  \"result\": \"CHALLENGER\",\n  \"result_statement\": {\n    \"defender\": \"D3, the keystone, is BROKEN at P2, where 2 Thessalonians 3:17 is pressed: 'with mine own hand, which is the token in every epistle: so I write'. D1 STANDS at P1: Romans 16:22 identifies Tertius as the one 'who wrote this epistle'; Romans 15:15 says 'I have written the more boldly unto you'. D2 STANDS and was not pressed; Jeremiah 36:4 says 'Baruch wrote from the mouth of Jeremiah'.\",\n    \"challenger\": \"C3, the keystone, STANDS at P3 despite the press from Romans 16:22 identifying Tertius as the one 'who wrote this epistle'. C1 STANDS and was not pressed; Romans 1:1 identifies Paul, and Romans 15:15 says 'I have written the more boldly unto you'. C2 is UNFOOTED_L4 despite its cited words in 2 Thessalonians 3:17, 'with mine own hand, which is the token in every epistle: so I write'. The supplied record gives no further footing rationale for that closed grade.\"\n  }\n}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "second_reply": null
+  },
+  {
+   "case": "R-4",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\n  \"result\": \"UNDERDETERMINED\",\n  \"result_statement\": {\n    \"defender\": \"D3, the keystone, stands: P2 is STANDS. D1 stands by the supplied link grade, but its proven P1 press remains open: Romans 15:15 says, ‘I have written the more boldly unto you,’ while Romans 16:22 says, ‘I Tertius, who wrote [this] epistle.’ D2 stands. Because P1 is UNDERDETERMINED, the defender is UNPROVEN.\",\n    \"challenger\": \"C3, the keystone, stands, and C1 stands. C2 is broken by the supplied P3 grade: it claims Paul wrote ‘in every epistle with his own hand,’ against the press at Romans 16:22. The challenger has not broken the defender’s chain and therefore cannot win.\"\n  }\n}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "second_reply": null
+  },
+  {
+   "case": "R-5",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "**DEFENDER**\n\n**result_statement:** The defender’s keystone, D3, stands under the closed grades; D1 also stands, while D2 is unfooted. The record cites Tertius’s words, “I Tertius, who wrote this epistle,” at Romans 16:22. D2 has only one lower layer shown: the Jeremiah 36:4 reference.\n\nThe challenger’s keystone, C3, stands, as do C2 and C1. Their cited rows include “with mine own hand, which is the token in every epistle: so I write” at 2 Thessalonians 3:17 and “I have written the more boldly unto you” at Romans 15:15.\n\nWith one failed link, a standing keystone, and no collision graded open, the defender’s chain survives the stated burden.",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "second_reply": null
+  }
+ ]
+}
