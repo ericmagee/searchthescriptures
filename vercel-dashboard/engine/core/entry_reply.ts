@@ -5,7 +5,9 @@ const isOn = (name: string): boolean =>
   /^(?:1|true|yes|on)$/i.test(String(((globalThis as { process?: { env?: Env } }).process?.env || {})[name] ?? '').trim());
 export const answerNotLaidAgainEnabled = (): boolean => isOn('ANSWER_NOT_LAID_AGAIN_ENABLED');
 
-const ANSWERS_IT = /\b(?:ANSWERED|LAYERS\s+SHOWN|NOT\s+CIRCULAR|CURED|withdraw[ns]?|withdrew|narrow(?:s|ed)?)\b/i;
+/** The words by which a side takes its own words back, after "I" (Walls 19591 C 3, 19596 E). "I do not rely on" takes back nothing. */
+export const TAKES_BACK_VERB = '(?:withdraw|retract|no\\s+longer\\s+rely\\s+(?:up)?on)';
+const ANSWERS_IT = new RegExp(`\\b(?:ANSWERED|LAYERS\\s+SHOWN|NOT\\s+CIRCULAR|CURED|withdraw[ns]?|withdrew|I\\s+(?:(?:also|now|therefore)\\s+)?${TAKES_BACK_VERB}|narrow(?:s|ed)?)\\b`, 'i');
 /** The debaters' own form: the line that quotes the entry, or the line that leads to it, begins with "Entry" and names it. */
 const ENTRY_FORM = /^[\s>#*_-]*Entry[\s*_]*(?:[#:\d]|on\b)/i;
 const NEXT_PART = /^\s*(?:#{1,6}\s|-{3,}\s*$)/;

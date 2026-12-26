@@ -4,6 +4,7 @@
  * before its vote is final. One rule for both sides. Code finds the case and prints it; it gives and changes no grade.
  */
 import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
+import { TAKES_BACK_VERB } from './entry_reply.ts';
 import { sideAnsweredPressedVerse, type CanonicalChecklist, type LedgerSide } from './verdict_ledger.ts';
 
 type Rounds = Record<string, string | null | undefined>;
@@ -42,7 +43,8 @@ const QUOTE = /["\u201C]([^"\u201C\u201D]+)["\u201D]/g;
 const plain = (s: string): string =>
   s.replace(/\[[CD]R[1-4]\]/gi, ' ').toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').replace(/\s+/g, ' ').trim();
 const refsOf = (s: string): string[] => extractAllCanonicalKjvRefs(s).map(r => r.key).filter(Boolean);
-const WITHDRAWS = /^(?:(?:CURED|WITHDRAWN|and|so|therefore)[:,]?\s+)?I\s+(?:also\s+|now\s+|therefore\s+)?withdraw\b/i;
+const WITHDRAWS = new RegExp(`^(?:(?:CURED|WITHDRAWN|and|so|therefore)[:,]?\\s+)?I\\s+(?:also\\s+|now\\s+|therefore\\s+)?${TAKES_BACK_VERB}\\b`, 'i');
+const WITHDRAWS_IT = new RegExp(`\\b${TAKES_BACK_VERB}\\s+(?:it|this|that|them)\\b`, 'i');
 const REFUSED = /\b(?:nothing|not|never|refuse[ds]?|cannot|none)\b|n['\u2019]t\b/i;
 
 /**
@@ -60,7 +62,7 @@ export function wordsWithdrawn(paragraph: string, next = ''): string[] {
     if (!WITHDRAWS.test(x) || REFUSED.test(x)) return [];
     const own = inside(x);
     const before = sentences[i - 1] || '';
-    if (/\bwithdraw\s+(?:it|this|that|them)\b/i.test(x) && /^(?:\[[CD]R[1-4]\]\s*)?\u0001\d+\u0002\.?$/.test(before)) own.push(...inside(before));
+    if (WITHDRAWS_IT.test(x) && /^(?:\[[CD]R[1-4]\]\s*)?\u0001\d+\u0002\.?$/.test(before)) own.push(...inside(before));
     if (/:$/.test(x) && i === sentences.length - 1 && /^\s*[-*\u2022]\s/.test(next)) own.push(...[...next.matchAll(QUOTE)].map(m => m[1]));
     return own;
   });

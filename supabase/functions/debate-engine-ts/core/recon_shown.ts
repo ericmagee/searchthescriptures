@@ -124,8 +124,8 @@ export function linkBlocks(rounds: Rounds, checklist: CanonicalChecklist, id: st
 const roundsOf = (side: LedgerSide, rounds: Rounds): Array<{ round: string; text: string }> =>
   [1, 2, 3, 4].map(n => ({ round: `${prefix(side)}${n}`, text: String(rounds[`${prefix(side)}${n}`] || '') }));
 
-const WITHDRAWS = /\bwithdr[ae]w(?:n|s|al)?\b/i;
-const TAKES_BACK = /\b(?:withdr[ae]w(?:n|s|al)?|no longer|g[ai]ve(?:n|s)? up)\b/i;
+const WITHDRAWS = /\b(?:withdr[ae]w(?:n|s|al)?|I (?:(?:also|now|therefore) )?retract)\b/i;
+const TAKES_BACK = /\b(?:withdr[ae]w(?:n|s|al)?|I (?:(?:also|now|therefore) )?retract|no longer|g[ai]ve(?:n|s)? up)\b/i;
 const unquoted = (s: string): string => s.replace(/["\u201C][^"\u201C\u201D]*["\u201D]/g, ' ');
 /**
  * The words of a round that lay something: its paragraphs, each read with its head and the lead of its list, that speak of
