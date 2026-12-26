@@ -46,7 +46,7 @@ import {
   extractAllCanonicalKjvRefs,
   extractFourLayerVerseRefs,
 } from '../core/panel_pipeline.ts';
-import { isOpponentGapTrackingLine } from '../core/qr_and_contradiction.ts';
+import { closeRoundPairFault, isOpponentGapTrackingLine } from '../core/qr_and_contradiction.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 import {
   auditCloseNewVerses,
@@ -10925,13 +10925,14 @@ export async function stagePrePanelCloseChal(
           st = 'NOT A CONTRADICTION';
           note = `${note} (BUG-TS9-ECLOSECON-GAP: opponent-gap tracking line rejected)`.trim();
         } else if (p.earlier_round && p.closing_round && p.earlier_round === p.closing_round) {
-          // Wave Q (`BUG-TS14-8`): closing contradiction requires an EARLIER round vs the closing round,
-          // never an intra-round `[CR4]`-vs-`[CR4]` or `[DR4]`-vs-`[DR4]` pair (identical or distinct).
-          st = 'NOT A CONTRADICTION';
-          note =
-            foldQ(p.earlier_q) === foldQ(p.closing_q)
-              ? `${note} (Check B: identical earlier and closing quotes)`.trim()
-              : `${note} (Check B: intra-round ${p.earlier_round} vs ${p.closing_round} pair rejected; requires earlier round vs closing round)`.trim();
+          // Two sentences of the closing round contradict only by the rule that the judges' check applies (ASK 234).
+          const pair = /4$/.test(p.closing_round)
+            ? closeRoundPairFault(p.closing_round, p.earlier_q, p.closing_q, (cp.rounds as Record<string, string | undefined>)[p.closing_round])
+            : `both quotations are in ${p.closing_round}, which is not the closing round`;
+          if (pair) {
+            st = 'NOT A CONTRADICTION';
+            note = `${note} (Check B: ${pair})`.trim();
+          }
         }
       }
       if (st === 'CONFIRMED') {
