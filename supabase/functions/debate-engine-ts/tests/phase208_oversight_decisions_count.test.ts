@@ -42,11 +42,12 @@ for (const [side, target] of [['DEFENDER', 'D1'], ['CHALLENGER', 'C1']] as const
       db: { readVersesByRefs: async () => [{ book: 'Romans', chapter: 1, verse: 3, text: ROMANS }] },
       llm: { async call(r: any) {
         sent.push(r.messages.at(-1).content);
-        return { text: JSON.stringify({ decisions: replies[Math.min(sent.length, replies.length) - 1].map(d => ({ seat: 'sol', ...d })) }), usage: {}, elapsed_ms: 1, finish_reason: 'stop' };
+        const said = replies[Math.min(sent.length, replies.length) - 1].map(d => ({ seat: 'sol', ...d }));
+        return { text: JSON.stringify({ decisions: said.filter(d => !('num' in d)), violation_reviews: said.filter(d => 'num' in d) }), usage: {}, elapsed_ms: 1, finish_reason: 'stop' };
       } },
     };
     const out: any = await on(() => stageSendbackRereadGate(cp, t));
-    return { sent, log: out.enforcer_log.find((l: any) => l.rule === 'E-OVERSIGHT-FINAL').cure_reason as string, found: (out.bad_testimony_dashboard?.phase2_oversight_pending_findings?.sol || []).map((f: any) => [f.item_id, f.reason]) };
+    return { sent, reviews: (out.bad_testimony_dashboard?.phase2_oversight_violation_reviews || []).map((v: any) => [v.num, v.verdict, v.reason]), log: out.enforcer_log.find((l: any) => l.rule === 'E-OVERSIGHT-FINAL').cure_reason as string, found: (out.bad_testimony_dashboard?.phase2_oversight_pending_findings?.sol || []).map((f: any) => [f.item_id, f.reason]) };
   };
   const grounds = { layers: LAYERS };
   // Only V1 and V2 are looked at here; the two keystones of the sheet are approved whole.
@@ -78,6 +79,20 @@ for (const [side, target] of [['DEFENDER', 'D1'], ['CHALLENGER', 'C1']] as const
     }
     r = await run([...keys, veto(grounds)], [veto(grounds)]);
     assert.deepEqual([r.sent.length, r.found], [2, []]);
+  });
+
+  test(`P208-6 ${side}: a review of a violation without its sentence is asked for once; blank twice, it is not entered`, async () => {
+    const review = (over: object) => ({ num: 1, verdict: 'NOT UPHELD', ...grounds, ...over });
+    let r = await run([...keys, review({ reason: SAID })]);
+    assert.deepEqual([r.sent.length, r.reviews], [1, [[1, 'NOT UPHELD', SAID]]]);
+    for (const bare of [{}, { reason: 'wrong' }]) {
+      for (const field of ['reason', 'statement']) {
+        r = await run([...keys, review(bare)], [review({ [field]: SAID })]);
+        assert.deepEqual([r.sent.length, r.reviews], [2, [[1, 'NOT UPHELD', SAID]]], field);
+      }
+      r = await run([...keys, review(bare)], [review(bare)]);
+      assert.deepEqual([r.sent.length, r.reviews], [2, []]);
+    }
   });
 
   test(`P208-4 ${side}: an APPROVE of a MISSES needs its layers as before`, async () => {

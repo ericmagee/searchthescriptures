@@ -9146,8 +9146,8 @@ export function applyP5ResponseUpdates(
     const keepRefused = (): void => {
       if (!refusedAnswerKeptEnabled() || (isCureForm(gEff) && isCureForm(lEff))) return;
       const kept = answerRefused(roundTag, [e.quote, ...orig.laid_quotes], String(rounds[roundTag] || ''), { ...g, response: gEff }, { ...l, response: lEff }, had);
-      // On an entry withdrawn or narrowed before, silence is no refused reply.
-      if (e.status === 'OPEN' || ((e.status === 'WITHDRAWN' || e.status === 'NARROWED') && kept.words)) e.answer_refused = kept;
+      // On an entry withdrawn or narrowed before, silence is no refused reply; one that a reader takes is no silence.
+      if (e.status === 'OPEN' || ((e.status === 'WITHDRAWN' || e.status === 'NARROWED') && (kept.words || kept.admin.taken || kept.backup.taken))) e.answer_refused = kept;
     };
 
     if (gAns && lAns && (gNot || lNot)) {

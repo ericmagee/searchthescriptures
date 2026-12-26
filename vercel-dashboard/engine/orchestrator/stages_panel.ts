@@ -7558,7 +7558,9 @@ async function runWaveBjOversightPhaseForOutcomes(
                   { role: 'assistant', content: finalReplyText },
                   { role: 'user', content: ovSbPrompt },
                 ],
-              }, addedCosts, ovBack, text => parseConcedeAnswersArray(parseWaveBjJsonObject(text)?.concede_answers) || []);
+              }, addedCosts, ovBack, text => (parseConcedeAnswersArray(parseWaveBjJsonObject(text)?.concede_answers) || []).filter(
+                ca => !(readersLayersRuleEnabled() && leftOutLayersConsequenceEnabled()) || concedeAnswerIsWhole(ca),
+              ));
               addedCosts.push(
                 toCallCostEntry(
                   'WAVE_BJ_OVERSIGHT_FINAL_PHASE2_SENDBACK',
@@ -7659,7 +7661,7 @@ async function runWaveBjOversightPhaseForOutcomes(
               seat,
               num,
               verdict: rawV,
-              reason: String(r.reason || '').trim(),
+              reason: reasonGiven(r) ?? '',
               ...(revLayers ? { layers: revLayers } : {}),
             });
           }

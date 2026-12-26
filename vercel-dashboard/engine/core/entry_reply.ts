@@ -6,9 +6,9 @@ const isOn = (name: string): boolean =>
 export const answerNotLaidAgainEnabled = (): boolean => isOn('ANSWER_NOT_LAID_AGAIN_ENABLED');
 
 const ANSWERS_IT = /\b(?:ANSWERED|LAYERS\s+SHOWN|NOT\s+CIRCULAR|CURED|withdraw[ns]?|withdrew|narrow(?:s|ed)?)\b/i;
-/** The debaters' own form: the line that quotes the entry, or the line that leads to it, begins with "Entry". */
-const ENTRY_FORM = /^[\s>#*_-]*Entry\b/i;
-const NEXT_PART = /^\s*(?:#{1,6}\s|-{3,}\s*$|\**Entry\b)/i;
+/** The debaters' own form: the line that quotes the entry, or the line that leads to it, begins with "Entry" and names it. */
+const ENTRY_FORM = /^[\s>#*_-]*Entry[\s*_]*(?:[#:\d]|on\b)/i;
+const NEXT_PART = /^\s*(?:#{1,6}\s|-{3,}\s*$)/;
 
 /**
  * The reply in one round, whole: from the line that quotes the entry to the next part; or nothing. The quote may run over
@@ -26,7 +26,7 @@ export function replyIn(text: string, quote: string, norm: (s: string) => string
     let lead = i - 1;
     while (lead >= 0 && !lines[lead].trim()) lead--;
     const led = lead >= 0 && ENTRY_FORM.test(lines[lead]) && /:[\s*_]*$/.test(lines[lead]);
-    const next = lines.findIndex((l, n) => n > i + over && NEXT_PART.test(l));
+    const next = lines.findIndex((l, n) => n > i + over && (NEXT_PART.test(l) || ENTRY_FORM.test(l)));
     const end = next < 0 ? lines.length : next;
     if (!led && !ENTRY_FORM.test(lines[i]) && !ANSWERS_IT.test(lines.slice(i, Math.min(i + over + 4, end)).join('\n'))) continue;
     return lines.slice(led ? lead : i, end).join('\n').trim();
@@ -75,7 +75,7 @@ const TAKES_IT = new Set(['WITHDRAWN', 'NARROWED', 'LAYERS SHOWN']);
 const saidInRound = (words: string | null | undefined, round: string): string => {
   const said = String(words ?? '').trim();
   const parts = said.split(/\.\s?\.\s?\.|\u2026/).map(plain).filter(Boolean);
-  const none = /^\W*(?:none|null|n\/?a|not laid|omitted)\W*$/i.test(said);
+  const none = /^\W*(?:none(?: stated| given)?|no reply|null|n\/?a|not laid|omitted)\W*$/i.test(said);
   return !none && parts.length > 0 && parts.every(w => ` ${plain(round)} `.includes(` ${w} `)) ? said : '';
 };
 
@@ -89,7 +89,9 @@ export function answerRefused(round: string, quotes: string[], text: string, adm
     ...(TAKES_IT.has(r.response ?? '') ? { taken: r.response } : {}),
   });
   const now = { round, words, admin: of(admin), backup: of(backup) };
-  return !words && had?.words && !now.admin.taken && !now.backup.taken ? had : now;
+  if (words || !had?.words) return now;
+  // No words found in this round: those of the round before stay, with what a reader takes them for now.
+  return now.admin.taken || now.backup.taken ? { ...now, round: had.round, words: had.words } : had;
 }
 
 /** The line under the entry, for the judges, the report and the two approvers. It never says ANSWERED of its own. */

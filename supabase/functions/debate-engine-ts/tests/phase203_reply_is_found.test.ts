@@ -37,6 +37,26 @@ for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const) {
     isReply(over, over);
   });
 
+  test(`P203-4 ${side}: a quoted or listed entry ends where the next one begins; its own layers alone are its layers`, () => {
+    for (const m of ['> ', '- ', '* ', '**', '']) {
+      const first = `${m}Entry 1: "${LINE}"\n${m === '> ' ? '> ' : ''}No layers.`;
+      const e = read(`${first}\n${m}Entry 2: "Another line."\n${ROWS}\n[L4] ${STEP}`, LINE);
+      assert.deepEqual([e.count, e.answer_refused!.words], [2, first], m);
+      const whole = read(`${m}Entry 2: "Another line."\n${ROWS}\n${m}Entry 1: "${LINE}"\n${ROWS}\n[L4] ${STEP}`, LINE);
+      assert.equal(whole.count, 1, `${m}: with layers of its own it is a reply`);
+    }
+  });
+
+  test(`P203-5 ${side}: "Entry" in running words is no reply and ends none`, () => {
+    for (const prose of [`Entry into the covenant: "${LINE}"`, `Entry is by the seed. ${LINE}`]) {
+      const e = read(`${prose}\n${ROWS}`, LINE);
+      assert.deepEqual([e.count, answerRefusedLine(e.answer_refused!)], [2, 'NO REPLY FOUND TO THIS LINE.'], prose);
+    }
+    const text = `**Entry on my [${p}3] line:** "${LINE}"\n${ROWS}\nEntry into the covenant is by the seed.\n[L4] ${STEP}`;
+    isReply(text, text);
+    for (const head of ['Entry #6', 'Entry 6', 'Entry **6**', '**Entry:**', `Entry on my [${p}3] line:`]) isReply(`${head} "${LINE}"\n${ROWS}\n[L4] ${STEP}`, `${head} "${LINE}"\n${ROWS}\n[L4] ${STEP}`);
+  });
+
   test(`P203-3 ${side}: a line laid again with its layers and no label still counts`, () => {
     for (const text of [
       `**LINK 2**\n${ROWS}\n[L4] ${LINE}`,

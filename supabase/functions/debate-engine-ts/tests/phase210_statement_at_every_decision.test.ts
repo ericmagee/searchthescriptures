@@ -57,8 +57,29 @@ for (const [side, id, p] of [['DEFENDER', 'D1', 'CR'], ['CHALLENGER', 'C1', 'DR'
         }
       }
     }
+    // An item named with its star, or with the word LINK, is the same item.
+    for (const x of [`${id}*`, `LINK ${id}`, `link ${id} *`]) {
+      const o = (reason: string) => ({ items: [{ id: x, kind: 'link', grade: 'STANDS', layers: LAYERS, reason }] });
+      assert.deepEqual([listDecisionsWithoutLayers(o('')), listDecisionsWithoutLayers(o(SAID))], [['items[0]'], []], x);
+    }
     // The answers of the auditor and of the reader of answers are no grades of this kind: they ask nothing new.
     assert.deepEqual(listDecisionsWithoutLayers({ items: [{ num: 1, laid_again: 'NO', layers: LAYERS }, { side, point: 'WEAKEST', named: 'NO', layers: LAYERS }] }), []);
+  }));
+
+  test(`P210-7 ${side}, Final Oversight: its review of a violation holds a sentence; each comes to its own seat`, () => on(() => {
+    const o = (over: object) => ({ violation_reviews: ['sol', 'spark'].map(seat => ({ seat, num: 1, layers: LAYERS, ...over })) });
+    const ids = ['violation_reviews[0]', 'violation_reviews[1]'];
+    for (const verdict of ['UPHELD', 'NOT UPHELD', 'NOT_UPHELD']) {
+      for (const said of [{ reason: SAID }, { statement: SAID }]) assert.deepEqual(listDecisionsWithoutLayers(o({ verdict, ...said })), []);
+      for (const bare of [{}, { reason: 'Yes' }]) {
+        assert.deepEqual(listDecisionsWithoutLayers(o({ verdict, ...bare })), ids);
+        const back = { violation_reviews: ['spark', 'sol'].map(seat => ({ seat, num: 1, verdict, statement: `${SAID} So says the review of ${seat}.` })) };
+        const m = mergeLayersSendBackReply(o({ verdict, ...bare }), back, ids);
+        assert.deepEqual([m.stillMissingIds, (m.mergedObj.violation_reviews as any[]).map(r => r.statement.split(' ').at(-1))], [[], ['sol.', 'spark.']]);
+        const one = mergeLayersSendBackReply(o({ verdict, ...bare }), { violation_reviews: [{ seat: 'spark', num: 1, reason: SAID }] }, ids);
+        assert.deepEqual(one.stillMissingIds, [ids[0]]);
+      }
+    }
   }));
 
   test(`P210-2 ${side}, Central Enforcer: what comes back is the reason of the item; blank twice, the item is not entered`, async () => {

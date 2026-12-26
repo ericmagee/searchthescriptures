@@ -77,10 +77,11 @@ const needsStatement = (key: string, item: Record<string, unknown>): boolean =>
   decisionStatementsEnabled() &&
   (key === 'stands' || (key === 'concede_answers' && String(item.answer || '').trim().toUpperCase() === 'AGREE') || reasonIsStatement(key, item));
 
-/** A decision whose `reason` is its statement: one of Final Oversight, or a grade of the Central Enforcer (Wall 19282, 2 and 5). */
+/** A decision whose `reason` is its statement: one of Final Oversight, its review of a violation too, or a grade of the Central Enforcer (Walls 19282, 2 and 5; 19320). */
 const reasonIsStatement = (key: string, item: Record<string, unknown>): boolean =>
   (key === 'decisions' && isOversightVerdict(item.verdict)) ||
-  (key === 'items' && /^(?:[DCVP]\d+|[DC]K)$/i.test(String(item.id ?? '').trim()) && Boolean(String(item.grade ?? '').trim()));
+  (key === 'violation_reviews' && /^(?:NOT[\s_]+)?UPHELD$/i.test(String(item.verdict ?? '').trim())) ||
+  (key === 'items' && /^(?:LINK\s+)?(?:[DCVP]\d+|[DC]K)\s*\*?$/i.test(String(item.id ?? '').trim()) && Boolean(String(item.grade ?? '').trim()));
 const isOversightVerdict = (v: unknown): boolean => /^(?:APPROVE|VETO|ENFORCE[\s_-]CONCEDED)$/i.test(String(v ?? '').trim());
 
 /**
@@ -923,7 +924,7 @@ export function mergeLayersSendBackReply(
   const candById = new Map<string, unknown>();
   const statementById = new Map<string, string>();
   const reasonOf = (item: unknown): string | undefined =>
-    answerCheckConditionEnabled() ? statementText((item as { reason?: unknown } | undefined)?.reason) : undefined;
+    decisionStatementsEnabled() ? statementText((item as { reason?: unknown } | undefined)?.reason) : undefined;
   const recordCand = (idRaw: unknown, layersVal: unknown, item?: unknown) => {
     const id = String(idRaw || '').trim();
     const statement = decisionStatementsEnabled() ? statementOf(item ?? layersVal) ?? statementOf({ statement: layersVal, layers: layersVal }) ?? reasonOf(item) : undefined;
@@ -999,7 +1000,7 @@ export function mergeLayersSendBackReply(
           const o = orig as Record<string, unknown>;
           const matched =
             (r.step1_idx !== undefined && o.step1_idx !== undefined && Number(r.step1_idx) === Number(o.step1_idx)) ||
-            (r.num !== undefined && o.num !== undefined && Number(r.num) === Number(o.num)) ||
+            (r.num !== undefined && o.num !== undefined && Number(r.num) === Number(o.num) && (arrKey !== 'violation_reviews' || r.seat === undefined || r.seat === o.seat)) ||
             (typeof r.flag_id === 'string' && typeof o.flag_id === 'string' && r.flag_id === o.flag_id) ||
             (typeof r.id === 'string' && typeof o.id === 'string' && r.id === o.id) ||
             (typeof r.seat === 'string' &&

@@ -814,3 +814,30 @@ test('OC-20: with the layers asked for, an answer that Final Oversight corrects 
     assert.equal(asked.filter(q => q.stage === 'WAVE_BJ_OVERSIGHT_FINAL_PHASE2_SENDBACK').length, 1);
     assert.equal(fo.bad_testimony_dashboard!.phase2_oversight_concede_answers![0].answer, 'AGREE');
   }));
+
+for (const side of ['CHALLENGER', 'DEFENDER'] as const) {
+  test(`OC-21: ${side}: an AGREE of Final Oversight without its statement on the send-back is asked once more`, () =>
+    withEnv({ ...ON, FOUR_LAYERS_REQUIRED_ENABLED: 'true', READERS_ENFORCERS_LAYERS_RULE_ENABLED: 'true', LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED: 'true', DECISION_STATEMENTS_ENABLED: 'true' }, async () => {
+      const links = { l1: 'The verse names the matter.', l2: 'The word names the matter.', l3: 'The second row names the matter.' };
+      for (const [again, answer, status] of [['The words of the side stand as entered.', 'AGREE', undefined], ['', 'OVERRIDE', 'NO ANSWER TO THE SEND-BACK']] as const) {
+        const { cp, id } = debate(side);
+        const seat = (s: string, m: string, fam: string) => ({ seat: s, api_model: m, fam, max_tokens: 16384 });
+        cp.seats = { judges: [], alternates: [], enforcer: seat('enforcer', 'openai/gpt-6.2-sol', 'openai'), enforcer2: seat('enforcer2', 'meta/muse-ember-1.1', 'meta') } as unknown as DebateCheckpoint['seats'];
+        judge(cp, makeCleanLedger([]), []);
+        cp.stage_cursor = 'SENDBACK_REREAD_GATE' as never;
+        cp.central_enforcer_ref = { items: [], model: 'gpt-6.2-sol', at: '2026-12-24T00:00:00.000Z' } as never;
+        const asked: LlmCallRequest[] = [];
+        const BACK = 'WAVE_BJ_OVERSIGHT_FINAL_PHASE2_SENDBACK';
+        const reply = () => {
+          const stage = asked.at(-1)!.stage;
+          const o = override({ id, answer: stage.startsWith(BACK) ? 'AGREE' : 'OVERRIDE' }) as any;
+          return JSON.stringify({ concede_answers: [{ ...o, statement: stage === BACK ? '' : stage === `${BACK}_AGAIN` ? again : 'The words of the side show the ground.', layers: { ...o.layers, links } }], decisions: [] });
+        };
+        const fo = await stageSendbackRereadGate(cp, transports(checkers(finding('NOT SHOWN'), finding('NOT SHOWN'), reply), asked));
+        assert.deepEqual(asked.map(q => q.stage).filter(s => s.startsWith(BACK)), [BACK, `${BACK}_AGAIN`]);
+        const ca = fo.bad_testimony_dashboard!.phase2_oversight_concede_answers![0];
+        assert.equal(ca.answer, answer);
+        if (status) assert.equal(ca.override_ground_status, status);
+      }
+    }));
+}

@@ -35,9 +35,23 @@ for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const) {
     assert.match(refusedLineOf(read(says('WITHDRAWN'), says('NONE'), 'Of another matter.'))!, /^TAKEN BY THE DASHBOARD ADMIN AS WITHDRAWN: .* NOT TAKEN BY THE BACKUP: /);
   });
 
+  test(`P204-6 ${side}: no words found and one reader takes it: the words of the round before stay with it, also on an entry withdrawn before`, () => {
+    const had = { round: `${p}3`, words: 'the first reply', admin: { reason: 'no.' }, backup: { reason: 'no.' } };
+    for (const [a, b] of [['WITHDRAWN', 'NONE'], ['NONE', 'NARROWED']]) {
+      const e = read(says(a), says(b), 'Of another matter.', entry({ answer_refused: had }));
+      assert.deepEqual([e.answer_refused!.round, e.answer_refused!.words], [`${p}3`, 'the first reply']);
+      assert.match(refusedLineOf(e)!, /^ITS SIDE REPLIED IN \[.R3\]: "the first reply"\. .*TAKEN BY THE (?:DASHBOARD ADMIN|BACKUP) AS /);
+      for (const status of ['WITHDRAWN', 'NARROWED']) {
+        const gone = read(says(a), says(b), 'Of another matter.', entry({ status, response_quote: 'I withdraw it.', response_round: `${p}3` }));
+        assert.deepEqual([gone.status, gone.count], [status, 1]);
+        assert.match(refusedLineOf(gone)!, /TAKEN BY THE .* AS .*NOT TAKEN BY THE |NOT TAKEN BY THE .* TAKEN BY THE .* AS /);
+      }
+    }
+  });
+
   test(`P204-3 ${side}: NONE and words of an earlier round are no reply in this round`, () => {
-    for (const response_quote of ['NONE', '"None."', 'N/A', 'In the second round.']) {
-      const e = read(says('NONE', { response_quote }), says('NONE'), 'Of another matter.');
+    for (const response_quote of ['NONE', '"None."', 'N/A', 'No reply.', 'None stated', 'none given', 'In the second round.']) {
+      const e = read(says('NONE', { response_quote }), says('NONE'), 'Of another matter. No reply. None stated, none given.');
       assert.equal(refusedLineOf(e), 'NO REPLY FOUND TO THIS LINE.', response_quote);
     }
     assert.equal(read(says('NONE', { response_quote: 'Of another ... matter.' }), says('NONE'), 'Of another matter.').answer_refused!.words, 'Of another ... matter.');
