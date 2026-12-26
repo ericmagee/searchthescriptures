@@ -13,6 +13,8 @@ export const LAST_PART_START_MS = 500_000;
 /** The grants of Rounds 2 and 3 run beside the first step of the dashboard readings of the same round. */
 export const grantsBesideReadingsEnabled = (): boolean => isOn('GRANTS_BESIDE_READINGS_ENABLED');
 
+/** The Central Enforcer reads beside the parts of the judges' sheets; its result waits for its own step. */
+export const centralEnforcerReadsEarlyEnabled = (): boolean => isOn('CENTRAL_ENFORCER_READS_EARLY_ENABLED');
 /** A note that a judge's statement was not audited in full stays in the record and leaves the pages the models read. */
 export const auditNotesOffPagesEnabled = (): boolean => isOn('AUDIT_NOTES_OFF_PAGES_ENABLED');
 /** The notes a page shows: all but those that name the judge of an audit. */

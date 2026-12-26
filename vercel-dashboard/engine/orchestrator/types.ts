@@ -1,3 +1,4 @@
+import type { Changes } from '../core/side_by_side.ts';
 import type {
   AcknowledgmentDefect,
   BadTestimonyDashboardRequestOptions,
@@ -714,6 +715,8 @@ export interface DebateCheckpoint {
   /** Wave BJ (`v0.73.0`): shared canonical checklist and 1x blind Central Enforcer reference table. */
   canonical_checklist?: CanonicalChecklist | null;
   central_enforcer_ref?: EnforcerReferenceTable | null;
+  /** The reading of the Central Enforcer made beside the judges' sheets, held apart; only `stageEnforcers` reads it. */
+  early_central_enforcer?: { seat: string; prompt: string; changes: Changes | null } | null;
   /** Bad Testimony Dashboard offline plumbing state (Part A Positions + Part B Testimony + Sign-Offs; zero verdict authority). */
   bad_testimony_dashboard?: BadTestimonyDashboardState | null;
   /** Wave BJ Hotfix 1 (`v0.73.1`): single-LLM-phase checkpointing inside `stageSendbackRereadGate` (`RECON_DONE`). */

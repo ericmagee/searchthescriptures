@@ -209,7 +209,10 @@ import {
   LAST_PART_START_MS,
   added,
   auditsSideBySideEnabled,
+  centralEnforcerReadsEarlyEnabled,
+  changesOf,
   judgeGoesOnWithPartsEnabled,
+  withChanges,
 } from '../core/side_by_side.ts';
 import {
   applyUnfinishedSheetReply,
@@ -5377,6 +5380,86 @@ function isWaveBjLedgerPanel(outcomes: JudgeSeatOutcome[], cp?: DebateCheckpoint
   );
 }
 
+/** What the Central Enforcer is asked: the rounds, the checklist and the page. No judge is named in it. */
+function centralEnforcerThread(
+  cp: DebateCheckpoint,
+  enfSeat: ModelSeatConfig,
+  checklist: CanonicalChecklist,
+  warnings: string[],
+): { msgs: Array<{ role: string; content: string }>; dashboard: BadTestimonyDashboardState | null } {
+  let dashboard: BadTestimonyDashboardState | null = cp.bad_testimony_dashboard ?? null;
+  const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  const hasRounds = Boolean(cp.rounds?.CR1 || cp.rounds?.DR1 || cp.rounds?.CR4 || cp.rounds?.DR4);
+  const grantsListsBlock = hasRounds ? buildGrantsLists(cp.rounds).text : null;
+  const baseMsgs = buildCentralEnforcerMessages(
+    cp.rounds,
+    checklist,
+    grantsListsBlock,
+    isPhase2JudgesActive(dashCfg)
+      ? { noticeEnabled: true, concedeByCountEnabled: dashCfg.concedeByCountEnabled }
+      : undefined,
+    warnings,
+  );
+  if (warnings.length > 0 && dashboard) {
+    dashboard = { ...dashboard, warnings: [...(dashboard.warnings || []), ...warnings] };
+  }
+  const postureMsgs = injectEnforcerPostureTurns(baseMsgs, cp.enforcer_posture_exchanges?.[enfSeat.seat]);
+  // N9 & Draft 11 A1/A2/B3: Central Enforcer stays blind to judges (no acknowledgment; keeps live B question).
+  const { kjvMap, lexiconMap } = buildCheckpointKjvAndLexiconMaps(cp);
+  return { msgs: appendDashboardPartAToUserMessages(postureMsgs, dashboard, 'central_enforcer', kjvMap, lexiconMap), dashboard };
+}
+
+const centralEnforcerPrompt = (cp: DebateCheckpoint, seat: ModelSeatConfig): string =>
+  md5Hex(JSON.stringify(centralEnforcerThread(cp, seat, cp.canonical_checklist || extractCanonicalChecklist(cp.rounds), []).msgs));
+
+const CENTRAL_ENFORCER_COST_RE = /^WAVE_BJ_CENTRAL_ENFORCER/;
+
+/**
+ * The reading of the Central Enforcer beside the first step of the judges' sheets. Only the first seat reads early. The
+ * cost rows are kept at once; the rest is held apart until its own step. A reading that failed holds nothing, and is
+ * made there.
+ */
+async function readCentralEnforcerEarly(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<Pick<DebateCheckpoint, 'call_costs' | 'early_central_enforcer'> | null> {
+  const seat = resolveEnforcerFailoverChain(cp)[0];
+  if (
+    !centralEnforcerReadsEarlyEnabled() ||
+    cp.early_central_enforcer !== undefined ||
+    !transports?.llm ||
+    !seat ||
+    seat.seat !== cp.seats?.enforcer?.seat ||
+    cp.bad_testimony_dashboard?.phase2_pending_step
+  ) {
+    return null;
+  }
+  const prompt = centralEnforcerPrompt(cp, seat);
+  const read = await runWaveBjCentralEnforcer(cp, transports).catch(() => null);
+  const failed = !read || added(cp.enforcer_log, read.enforcer_log).some(l => l.cure_status === 'ERROR');
+  return {
+    call_costs: read ? added(cp.call_costs, read.call_costs) : [],
+    early_central_enforcer: {
+      seat: seat.seat,
+      prompt,
+      changes: failed ? null : changesOf(cp, read, ['call_costs', 'enforcer_seats_used']),
+    },
+  };
+}
+
+/** The early reading added at its own place, if the same seat would now be asked the same; else null. */
+function centralEnforcerReadBefore(cp: DebateCheckpoint): DebateCheckpoint | null {
+  const { early_central_enforcer: early, ...rest } = cp;
+  const seat = resolveEnforcerFailoverChain(cp)[0];
+  if (!early?.changes || seat?.seat !== early.seat) return null;
+  if (centralEnforcerPrompt(cp, seat) !== early.prompt) return null;
+  const own = (c: CallCostEntry): boolean => CENTRAL_ENFORCER_COST_RE.test(String(c.stage || ''));
+  return {
+    ...withChanges(rest, early.changes),
+    enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, [...cp.call_costs.filter(c => !own(c)), ...cp.call_costs.filter(own)]),
+  };
+}
+
 async function runWaveBjCentralEnforcer(
   cp: DebateCheckpoint,
   transports?: OrchestratorTransports,
@@ -5394,34 +5477,9 @@ async function runWaveBjCentralEnforcer(
 
   if (transports && enfSeat) {
     const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
-    const phase2Active = isPhase2JudgesActive(dashCfg);
-    const hasRounds = Boolean(cp.rounds?.CR1 || cp.rounds?.DR1 || cp.rounds?.CR4 || cp.rounds?.DR4);
-    const grantsListsBlock = hasRounds ? buildGrantsLists(cp.rounds).text : null;
-    const baseMsgs = buildCentralEnforcerMessages(
-      cp.rounds,
-      checklist,
-      grantsListsBlock,
-      phase2Active
-        ? { noticeEnabled: true, concedeByCountEnabled: dashCfg.concedeByCountEnabled }
-        : undefined,
-      ceAnchorWarnings,
-    );
-    if (ceAnchorWarnings.length > 0 && updatedDashboard) {
-      updatedDashboard = {
-        ...updatedDashboard,
-        warnings: [...(updatedDashboard.warnings || []), ...ceAnchorWarnings],
-      };
-    }
-    const postureMsgs = injectEnforcerPostureTurns(baseMsgs, cp.enforcer_posture_exchanges?.[enfSeat.seat]);
-    // N9 & Draft 11 A1/A2/B3: Central Enforcer stays blind to judges (no acknowledgment; keeps live B question).
-    const { kjvMap: ceKjvMap, lexiconMap: ceLexMap } = buildCheckpointKjvAndLexiconMaps(cp);
-    const msgs = appendDashboardPartAToUserMessages(
-      postureMsgs,
-      updatedDashboard,
-      'central_enforcer',
-      ceKjvMap,
-      ceLexMap,
-    );
+    const thread = centralEnforcerThread(cp, enfSeat, checklist, ceAnchorWarnings);
+    const msgs = thread.msgs;
+    updatedDashboard = thread.dashboard;
     const centralPromptForLog = formatWaveBjPromptForLog(msgs);
     const t0 = Date.now();
     try {
@@ -11353,16 +11411,25 @@ export async function stagePanelJudgingCall2(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
-  const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
-  if (!isPhase2TwoCallActive(dashCfg)) {
+  if (!isPhase2TwoCallActive(resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard))) {
     return { ...cp, stage_cursor: 'PANEL_CURING' };
   }
+  const [next, early] = await Promise.all([judgesGiveSheets(cp, transports), readCentralEnforcerEarly(cp, transports)]);
+  return early ? { ...next, ...early, call_costs: [...next.call_costs, ...early.call_costs] } : next;
+}
+
+async function judgesGiveSheets(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   const stageT0 = Date.now();
   const stageDeadlineMs = stageT0 + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
   const newCosts = [...cp.call_costs];
   const newLogs = [...cp.enforcer_log];
 
   const failedCall2Slots: Array<{ idx: number; seat: string; reason: string }> = [];
+  const partsGiven: Array<Awaited<ReturnType<typeof runOwnSheetParts>>> = [];
 
   const updatedOutcomes = await Promise.all(
     cp.panel_judgments.map(async (j, idx) => {
@@ -11393,8 +11460,7 @@ export async function stagePanelJudgingCall2(
           call2Prompt,
           stepDeadlineMs: stageDeadlineMs,
         });
-        newCosts.push(...step.costs);
-        newLogs.push(...step.logs);
+        partsGiven[idx] = step;
         if (step.failed) {
           failedCall2Slots.push({ idx, seat: j.seat, reason: step.failed });
           return {
@@ -11525,6 +11591,11 @@ export async function stagePanelJudgingCall2(
       }
     }),
   );
+  // In the order of the panel, whoever ended first.
+  for (const step of partsGiven.filter(Boolean)) {
+    newCosts.push(...step.costs);
+    newLogs.push(...step.logs);
+  }
 
   // DEFECT-SLICE-B-4a: if any judge failed Call 2 (crash or unparseable JSON), trigger
   // PANEL_RESERVE_SUB when bench candidates remain (or FAILED when bench is exhausted with <3 seats).
@@ -16320,7 +16391,7 @@ export async function stageEnforcers(
   transports?: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
   if (isWaveBjLedgerPanel(cp.panel_judgments, cp)) {
-    return await runWaveBjCentralEnforcer(cp, transports);
+    return centralEnforcerReadBefore(cp) ?? (await runWaveBjCentralEnforcer({ ...cp, early_central_enforcer: undefined }, transports));
   }
   // Delegates to runJudgeEnforcerForSeats (primary -> enforcer2 failover chain).
   const enfRes = await runJudgeEnforcerForSeats(

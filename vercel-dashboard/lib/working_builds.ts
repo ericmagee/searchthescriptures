@@ -82,6 +82,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'GRANTS_BESIDE_READINGS_ENABLED',
   // A note that names the judge of an audit stays in the record and leaves the pages the models read.
   'AUDIT_NOTES_OFF_PAGES_ENABLED',
+  // The Central Enforcer reads beside the parts of the judges' sheets; its result waits for its own step.
+  'CENTRAL_ENFORCER_READS_EARLY_ENABLED',
 ];
 
 /**
