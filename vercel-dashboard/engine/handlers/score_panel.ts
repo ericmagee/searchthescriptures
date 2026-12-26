@@ -1,4 +1,5 @@
 import { ContractError, evaluateOption1ChainSurvival } from '../core/contracts.ts';
+import { noFailedLink, unprovenCannotWin } from '../core/signed_words.ts';
 import { hasDualSelfSupportedStanding } from '../core/panel_pipeline.ts';
 import { isSeatNotCounted, parseLedgerDetailLine } from '../core/verdict_ledger.ts';
 
@@ -186,7 +187,9 @@ function seatStep1ResultWord(j: PanelSeatScoreInput): 'DEFENDER WINS' | 'CHALLEN
   if (ledgerDetail) {
     const defStands = ledgerDetail.def_standing !== 'COLLAPSED' && ledgerDetail.keystone !== 'BROKEN';
     const chalStands = ledgerDetail.chal_standing !== 'COLLAPSED';
-    const bjWord: 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED' = defStands
+    const bjWord: 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED' = unprovenCannotWin(defStands ? ledgerDetail.def_standing : ledgerDetail.chal_standing)
+      ? 'UNDERDETERMINED'
+      : defStands
       ? 'DEFENDER WINS'
       : chalStands
         ? 'CHALLENGER WINS'
@@ -309,7 +312,7 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
       flags.push({ seat: j.seat, issue: `KB-0030: BROKEN verdict while defense ${ds} (0 conceded) and challenge COLLAPSED` });
     }
     // Wave BH (`BUG-TS56-2` / `Ruling 176` / `Ruling 179`): post-recompute 0 vs 0 alarm.
-    if (hasDualSelfSupportedStanding(j.raw_text || '', ds, cs)) {
+    if (hasDualSelfSupportedStanding(j.raw_text || '', ds, cs, dc, cc)) {
       flags.push({ seat: j.seat, issue: `RULING-176: ${j.seat} 0 vs 0 (DEFENSE ${ds || 'NOT STORED'} / CHALLENGE ${cs || 'NOT STORED'})` });
     }
   }
@@ -321,16 +324,18 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
       j.raw_text || '',
       String(j.defense_standing || '').trim().toUpperCase(),
       String(j.challenge_standing || '').trim().toUpperCase(),
+      j.conceded_links,
+      j.challenger_conceded_links,
     ),
   );
   const majForStand = seated.length >= 2 ? Math.floor(seated.length / 2) + 1 : 2;
   const defSelfCount = seated.filter(j => {
     const ds = String(j.defense_standing || '').trim().toUpperCase();
-    return ds === 'SELF-SUPPORTED' || ds === 'UNPROVEN';
+    return noFailedLink(ds, j.conceded_links);
   }).length;
   const chalSelfCount = seated.filter(j => {
     const cs = String(j.challenge_standing || '').trim().toUpperCase();
-    return cs === 'SELF-SUPPORTED' || cs === 'UNPROVEN';
+    return noFailedLink(cs, j.challenger_conceded_links);
   }).length;
   const panelAggDualSelf =
     seated.length >= 2 && defSelfCount >= majForStand && chalSelfCount >= majForStand;

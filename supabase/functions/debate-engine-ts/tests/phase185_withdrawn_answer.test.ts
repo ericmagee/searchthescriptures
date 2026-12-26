@@ -5,6 +5,7 @@ import { withdrawnAnswerItems, wordsWithdrawn, WITHDRAWN_ANSWER_MARKS, WITHDRAWN
 import { applyReconsiderationAndOversight, resolveValidatedReconAcceptGrade } from '../core/verdict_ledger.ts';
 import { buildReconsiderationUserPrompt, POSTURE_PART2 } from '../prompts/panel_prompts.ts';
 import { runWaveBjReconPhaseForOutcomes } from '../orchestrator/stages_panel.ts';
+import { signedWords } from '../core/signed_words.ts';
 
 const NAME = 'WITHDRAWN_ANSWER_AT_COLLISION_ENABLED';
 async function on<T>(f: () => T | Promise<T>, value = 'true'): Promise<T> {
@@ -79,7 +80,8 @@ test('the item prints the record and Commitment 7 by string, and names no grade 
   const [item] = await on(() => withdrawnAnswerItems(debate('CR'), checklist('DEFENDER')));
   const text = buildReconsiderationUserPrompt([], false, false, undefined, null, null, [{ ...item, judge_grade: 'UNDERDETERMINED', own_marks: { V1: 'MEETS' } }]);
   const block = text.slice(text.indexOf('### Commitment 7. '), text.indexOf('RETURN STRICT JSON'));
-  const signed = POSTURE_PART2.slice(POSTURE_PART2.indexOf('### Commitment 7. '), POSTURE_PART2.indexOf('### Commitment 8. ')).trim();
+  const page = signedWords(POSTURE_PART2, POSTURE_PART2);
+  const signed = page.slice(page.indexOf('### Commitment 7. '), page.indexOf('### Commitment 8. ')).trim();
   assert.ok(signed.length > 1500 && block.startsWith(`${signed}\n\n${WITHDRAWN_ANSWER_REPLY}\n\n${WITHDRAWN_ANSWER_MARKS}\n\n`));
   assert.ok(block.includes('ITEM P1 (collision -- DEFENDER D5): YOUR GRADE = UNDERDETERMINED'));
   assert.ok(block.includes('- V1 Acts 2:30: He is the fruit of the loins. -- YOUR GRADE = MEETS') && block.includes(ANSWER));

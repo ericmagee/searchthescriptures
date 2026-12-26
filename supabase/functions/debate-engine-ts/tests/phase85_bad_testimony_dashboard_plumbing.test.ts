@@ -56,6 +56,7 @@ import type {
   LlmCallResponse,
   OrchestratorTransports,
 } from '../orchestrator/types.ts';
+import { olderSignedWords } from './older_signed_words.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..', '..');
 
@@ -835,7 +836,8 @@ test('P85-6: Full enabled Part A + Part B pipeline on real TS76 checkpoint (Step
   assert.ok(renderBadTestimonyDashboardTranscriptSection(dashPhase1).includes('PASSED OVER='));
 });
 
-test('P85-7 (Section 4.4 + F10 + N5): Fail-closed on empty Part A/B slots, max 1 retry, NOT_MADE when both fail, BACKUP_ONLY marked "backup only" when Admin fails and Backup succeeds, and zero verdict authority', async () => {
+test('P85-7 (Section 4.4 + F10 + N5): Fail-closed on empty Part A/B slots, max 1 retry, NOT_MADE when both fail, BACKUP_ONLY marked "backup only" when Admin fails and Backup succeeds, and zero verdict authority', async t => {
+  olderSignedWords(t);
   const ts75 = loadStoredCheckpoint('ts75');
 
   // (a) F10: Fail closed on unapproved empty prompt slots for BOTH Part A standalone AND Part A+B

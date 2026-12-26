@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { answerBlocks, formatReconPrints, linkBlocks, RECON_SHOWN_WORDS, reconPrints, reconShownFaults } from '../core/recon_shown.ts';
+import { reconStepWords } from '../core/signed_words.ts';
 import { applyReconsiderationAndOversight } from '../core/verdict_ledger.ts';
 import { buildReconsiderationUserPrompt } from '../prompts/panel_prompts.ts';
 import { runWaveBjReconPhaseForOutcomes } from '../orchestrator/stages_panel.ts';
@@ -125,7 +126,7 @@ for (const [side, p, q, link] of SIDES) {
   test(`shown at first goes nowhere; not shown goes back once, in either form, and is then taken: ${side}`, async () => {
     const first = await run([{ replies: [{ ...bare, shown }] }]);
     assert.deepEqual([first.sent.length, first.check.grade, first.log[0].cure_status], [1, 'MISSES', 'SHOWN']);
-    assert.ok(first.sent[0].includes(RECON_SHOWN_WORDS) && first.sent[0].includes(FIRST) && first.sent[0].includes(SECOND) && !first.sent[0].includes(HOLD_LINE));
+    assert.ok(first.sent[0].includes(reconStepWords(RECON_SHOWN_WORDS)) && first.sent[0].includes(FIRST) && first.sent[0].includes(SECOND) && !first.sent[0].includes(HOLD_LINE));
     for (const back of [{ replies: [{ ...bare, shown }] }, { answer_checks: [{ id: 'V1', grade: 'MISSES', shown }] }, { replies: [{ item_id: 'V1', shown }] }]) {
       const r = await run([{ replies: [bare] }, back]);
       assert.deepEqual([r.sent.length, r.check.grade, r.log[0].cure_status], [2, 'MISSES', 'SHOWN']);

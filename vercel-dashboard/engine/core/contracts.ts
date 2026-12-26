@@ -1,3 +1,5 @@
+import { unprovenCannotWin } from './signed_words.ts';
+
 export {
   DASHBOARD_ADMIN_SENDBACK_PROMPT_SLOT,
   DASHBOARD_ADMIN_STEP1_PROMPT_SLOT,
@@ -250,6 +252,9 @@ export function evaluateOption1ChainSurvival(
   const chalExclBar = input.challengerExclusivityBar || null;
 
   // Defender chain survives: KEYSTONE: STANDS AND not COLLAPSED (c <= 1) AND 0 defender broken links AND no exclusivity bar.
+  if (unprovenCannotWin(defCollapsed || keystoneFailedPositively ? cs : ds)) {
+    return { word: 'UNDERDETERMINED', why: 'a side with a link left open is UNPROVEN and cannot win', defCollapsed, chalCollapsed, keystoneFailedPositively };
+  }
   if (ks === 'STANDS' && !defCollapsed && defBrokenLinks === 0 && !defExclBar) {
     return {
       word: 'DEFENDER WINS',

@@ -66,6 +66,7 @@ import type {
   LlmCallResponse,
   OrchestratorTransports,
 } from '../orchestrator/types.ts';
+import { olderSignedWords } from './older_signed_words.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..', '..');
 
@@ -368,7 +369,8 @@ test('P86-2 (SWITCH-OFF ZERO-DIFF + SWITCH-ON EXACT PLACEMENT): Default OFF prod
   }
 });
 
-test('P86-3 (WALL-16719 Req 1): Independent statement parsing, validation (l2=NOT LAID allowed, quote check, 4 slots), grade parity, and Reconsideration/Oversight preservation', () => {
+test('P86-3 (WALL-16719 Req 1): Independent statement parsing, validation (l2=NOT LAID allowed, quote check, 4 slots), grade parity, and Reconsideration/Oversight preservation', t => {
+  olderSignedWords(t);
   const ts76 = loadStoredCheckpoint('ts76');
   const cl = ts76.canonical_checklist || extractCanonicalChecklist(ts76.rounds);
 
@@ -478,7 +480,8 @@ test('P86-3 (WALL-16719 Req 1): Independent statement parsing, validation (l2=NO
   assert.deepEqual(afterRecon.ledger.statement, parsedWithStmt.statement);
 });
 
-test('P86-4 (WALL-16719 Req 2): Dedicated non-disqualifying S5 statement-only retry path fires ONCE, merges partial fixes, and NEVER disqualifies or alters grades on S5 failure', async () => {
+test('P86-4 (WALL-16719 Req 2): Dedicated non-disqualifying S5 statement-only retry path fires ONCE, merges partial fixes, and NEVER disqualifies or alters grades on S5 failure', async t => {
+  olderSignedWords(t);
   const ts76 = loadStoredCheckpoint('ts76');
   const validStmt = buildValidStatementForCheckpoint(ts76, 0);
   const faultyStmtSeat2: JudgeStatementEntry[] = [
@@ -2171,7 +2174,8 @@ test('P86-11 (NON-WORDING FOUNDATION: BUG-TS77-1..3 + 32768 CAP + PARALLEL SIGNO
   );
 });
 
-test('P86-12: #5249 DEFECT-PART2-1 (reserve-seated sign-off) and DEFECT-PART2-2 (Step-2 retry sign-off refresh)', async () => {
+test('P86-12: #5249 DEFECT-PART2-1 (reserve-seated sign-off) and DEFECT-PART2-2 (Step-2 retry sign-off refresh)', async t => {
+  olderSignedWords(t);
   const ts76 = loadStoredCheckpoint('ts76');
   const cpDashBase = await stageBadTestimonyDashboard({
     ...ts76,

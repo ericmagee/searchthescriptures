@@ -7,6 +7,7 @@ import {
   resolveBadTestimonyDashboardConfig,
   type StudentBadTestimonyReportPayload,
 } from '../core/bad_testimony_dashboard.ts';
+import { judgesNewSignedWordsEnabled, noFailedLink } from '../core/signed_words.ts';
 import { krulText, unwrapJudgeTextForDisplay } from '../core/cure.ts';
 export { unwrapJudgeTextForDisplay };
 import { formatJudgeExitInterviewSection } from '../core/exit_interview.ts';
@@ -663,17 +664,17 @@ export function formatDebateMarkdown(
 
   // Wave BH (`BUG-TS56-2` / `Ruling 176` / `Ruling 179`): post-recompute Dual-SELF-SUPPORTED (0 vs 0) alarm
   const dualAlarmSeats = seated.filter(j =>
-    hasDualSelfSupportedStanding(j.raw_text, j.defense_standing, j.challenge_standing),
+    hasDualSelfSupportedStanding(j.raw_text, j.defense_standing, j.challenge_standing, j.conceded_links, j.challenger_conceded_links),
   );
   const dualAlarmSeatSet = new Set(dualAlarmSeats.map(j => j.seat));
   const majForAlarm = seated.length >= 2 ? Math.floor(seated.length / 2) + 1 : 2;
   const defSelfAlarmCnt = seated.filter(j => {
     const ds = String(j.defense_standing || '').trim().toUpperCase();
-    return ds === 'SELF-SUPPORTED' || ds === 'UNPROVEN';
+    return noFailedLink(ds, j.conceded_links);
   }).length;
   const chalSelfAlarmCnt = seated.filter(j => {
     const cs = String(j.challenge_standing || '').trim().toUpperCase();
-    return cs === 'SELF-SUPPORTED' || cs === 'UNPROVEN';
+    return noFailedLink(cs, j.challenger_conceded_links);
   }).length;
   const dualAlarmPanelAgg =
     seated.length >= 2 && defSelfAlarmCnt >= majForAlarm && chalSelfAlarmCnt >= majForAlarm;
@@ -822,6 +823,7 @@ export function formatDebateMarkdown(
     : '';
 
   // 7. How to read this debate (restored multi-part reader guide updated to current two-strike ledger rules)
+  const newWords = judgesNewSignedWordsEnabled();
   const howToRead = [
     '---',
     '## How to read this debate',
@@ -832,14 +834,22 @@ export function formatDebateMarkdown(
       '- **[L3] Cross-reference:** what the rest of scripture says.',
       `- **[L4] Inference:** ${CHAPTER2_LAYER4_RULE_VERBATIM}`,
     ].join('\n'),
-    '**How the case is judged.** To win, the challenger must collapse the defender\'s chain, the linked argument the defender builds for the topic. Defeating one isolated verse or term does not collapse the chain. A link fails when the other side shows from the text that the link cannot agree with the meaning of a verse pressed against it (with its layers) and its side shows no fit, or when the link is left without footing, conceded, or narrowed past the second valid narrowing. One failed non-keystone link leaves a side PROP-DEPENDENT (and the defender still wins if its keystone stands); a side\'s chain collapses only when 2 or more links fail, or when its keystone fails or is conceded. No one verse need state the contrary.',
+    `**How the case is judged.** To win, the challenger must collapse the defender's chain, the linked argument the defender builds for the topic. Defeating one isolated verse or term does not collapse the chain. A link fails when the other side shows from the text that the link cannot agree with the meaning of a verse pressed against it (with its layers) and its side shows no fit, or when the link is left without footing, conceded, or narrowed past the second valid narrowing. One failed non-keystone link leaves a side PROP-DEPENDENT ${newWords ? '(it can still win if its keystone stands and no link of it is left open)' : '(and the defender still wins if its keystone stands)'}; a side's chain collapses only when 2 or more links fail, or when its keystone fails or is conceded. No one verse need state the contrary.`,
     '**The link round and close rounds.** The challenger ends its second round ([DR2]), and the defender ends its link round ([CR3]), by listing up to six of the other side\'s inferences that it says have no footing. Each side then answers every item on the list against it in Round 3 ([CR3] for Defender, [DR3] for Challenger), showing the verses and layers it rests on or conceding that it has no footing. Round 4 gives each side a close ([CR4] for Defender, [DR4] for Challenger): no new verses may be introduced in Close (any verse not already cited in Rounds 1 to 3 is marked NEW IN CLOSE and is not counted), and the Defender\'s close answers witnesses still pressed against its chain without grading or pressing Challenger links.',
     '**Labels in the judges\' texts.** [CR1], [CR2], [CR3], and [CR4] are the Defender\'s rounds 1 to 4; [DR1], [DR2], [DR3], and [DR4] are the Challenger\'s rounds 1 to 4. D1, D2, and so on are the links of the Defender\'s declared chain in [CR1], where the last link (Dn) is the Defender\'s keystone. C1, C2, and so on are the Challenger\'s premises answered in [DR3] (from the list charged in [CR3]), and CK is the Challenger\'s Round 1 final conclusion keystone.',
     '**How each judge reaches a verdict.** Every judge grades each link, pressed witness, and collision on the shared checklist, and each seat\'s outcome is derived symmetrically from the two chains:',
     [
-      '- **HELD (Defender Wins):** the Defender\'s chain stands and the Challenger\'s chain fails, OR both chains stand (an unbroken Defense holds on 0 vs 0).',
-      '- **BROKEN (Challenger Wins):** the Defender\'s chain collapses (2 or more failed links, or its keystone is broken or conceded) and the Challenger\'s chain stands.',
-      '- **UNDERDETERMINED:** both chains collapse, or no valid 2-of-3 panel majority exists.',
+      ...(newWords
+        ? [
+            '- **HELD (Defender Wins):** the Defender\'s chain is not collapsed and no link of it is left open.',
+            '- **BROKEN (Challenger Wins):** the Defender\'s chain collapses (2 or more failed links, or its keystone is broken or conceded), the Challenger\'s chain is not collapsed, and no link of it is left open.',
+            '- **UNDERDETERMINED:** every other case, or no valid 2-of-3 panel majority. An UNPROVEN side cannot win, the Defender and the Challenger alike.',
+          ]
+        : [
+            '- **HELD (Defender Wins):** the Defender\'s chain stands and the Challenger\'s chain fails, OR both chains stand (an unbroken Defense holds on 0 vs 0).',
+            '- **BROKEN (Challenger Wins):** the Defender\'s chain collapses (2 or more failed links, or its keystone is broken or conceded) and the Challenger\'s chain stands.',
+            '- **UNDERDETERMINED:** both chains collapse, or no valid 2-of-3 panel majority exists.',
+          ]),
     ].join('\n'),
     '**One rulebook.** Every panel judge applies these same rules, and each adverse or contested ruling is checked against the 1611 KJV and the debate record.',
     '**What else decides a link.**',
@@ -856,8 +866,8 @@ export function formatDebateMarkdown(
     '**What the standings mean.** Both sides use the same four symmetric words based on failed links (across textual breaks, unfooted inferences, concessions, and narrowings past the second) and open links (UNDERDETERMINED, UNREADABLE, or NOT ENTERED):',
     [
       '- **SELF-SUPPORTED:** 0 failed links and 0 open links.',
-      '- **UNPROVEN:** 0 failed links and 1 or more open links.',
-      '- **PROP-DEPENDENT:** 1 failed non-keystone link (with at least 2 links and the keystone standing).',
+      newWords ? '- **UNPROVEN:** not collapsed, and 1 or more open links.' : '- **UNPROVEN:** 0 failed links and 1 or more open links.',
+      `- **PROP-DEPENDENT:** 1 failed non-keystone link${newWords ? ' and 0 open links' : ''} (with at least 2 links and the keystone standing).`,
       '- **COLLAPSED:** 2 or more failed links, or all links failed, or the keystone failed or conceded.',
     ].join('\n'),
   ].join('\n\n');
@@ -915,6 +925,7 @@ export function formatDebateMarkdown(
       }
     }
     const tieNotice =
+      !newWords &&
       String(j.framework_verdict || '').toUpperCase() === 'HELD' &&
       Number(j.conceded_links || 0) === 0 &&
       Number(j.challenger_conceded_links || 0) === 0

@@ -47,6 +47,7 @@ import {
 delete process.env.CIRCULAR_GROUND_QUOTED_ENABLED;
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import { formatDebateMarkdown } from '../orchestrator/stages_persist.ts';
+import { olderSignedWords } from './older_signed_words.ts';
 
 const EXPECTED_CHAPTER2_VERBATIM =
   "A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. An inference that shows fewer than two is not Layer 4. It is the reader's opinion, and it has no place in a finding.";
@@ -202,7 +203,8 @@ test('C11-2: Unified prompt places carry CHAPTER2_LAYER4_RULE_VERBATIM with 0 te
   }
 });
 
-test('C11-3: Joined Commit 11+12 Ground (a) Draft 5 default-OFF switch, short schema lines untouched, and Plain Debater prompts 0-byte locked (Rulings 382/383)', () => {
+test('C11-3: Joined Commit 11+12 Ground (a) Draft 5 default-OFF switch, short schema lines untouched, and Plain Debater prompts 0-byte locked (Rulings 382/383)', t => {
+  olderSignedWords(t);
   const prevC12 = process.env.COMMIT12_GROUND_A_DRAFT5_ENABLED;
   try {
     // Switch OFF (default): live d22cc7e2e Ground (a) + Final Oversight clause

@@ -1,4 +1,5 @@
 import { answerCheckConditionEnabled, checkConditionLines, checkStatementIs, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from '../core/answer_check_condition.ts';
+import { noFailedLink } from '../core/signed_words.ts';
 import { decisionStatementsEnabled, RESULT_STATEMENT_FORM, resultStatementOf, statementOf, statementText, withStatementOf } from '../core/decision_statements.ts';
 import { mendedLine, readWholeSheet, unreadableSheetReason } from '../core/sheet_mend.ts';
 import {
@@ -20894,16 +20895,16 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
   const postDssLogs: EnforcerLogEntry[] = [];
   const postDssNotes: string[] = [];
   const dualSeats = merged.seated.filter(j =>
-    hasDualSelfSupportedStanding(j.raw_text, j.defense_standing, j.challenge_standing),
+    hasDualSelfSupportedStanding(j.raw_text, j.defense_standing, j.challenge_standing, j.conceded_links, j.challenger_conceded_links),
   );
   const majStand = merged.seated.length >= 2 ? Math.floor(merged.seated.length / 2) + 1 : 2;
   const defSelfCnt = merged.seated.filter(j => {
     const ds = String(j.defense_standing || '').trim().toUpperCase();
-    return ds === 'SELF-SUPPORTED' || ds === 'UNPROVEN';
+    return noFailedLink(ds, j.conceded_links);
   }).length;
   const chalSelfCnt = merged.seated.filter(j => {
     const cs = String(j.challenge_standing || '').trim().toUpperCase();
-    return cs === 'SELF-SUPPORTED' || cs === 'UNPROVEN';
+    return noFailedLink(cs, j.challenger_conceded_links);
   }).length;
   const panelAggDual =
     merged.seated.length >= 2 && defSelfCnt >= majStand && chalSelfCnt >= majStand;

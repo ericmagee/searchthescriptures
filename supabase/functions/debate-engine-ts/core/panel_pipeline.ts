@@ -13,6 +13,7 @@
  */
 
 import { evaluateOption1ChainSurvival } from './contracts.ts';
+import { noFailedLink } from './signed_words.ts';
 import {
   b7Diff,
   b7ScanZeroUnmetPresses,
@@ -1235,6 +1236,8 @@ export function hasDualSelfSupportedStanding(
   rawText: unknown,
   fallbackDef?: string | null,
   fallbackChal?: string | null,
+  failedDef?: number | null,
+  failedChal?: number | null,
 ): boolean {
   const unwrapped = krulText(rawText).T;
   let lineDef: string | null = null;
@@ -1251,8 +1254,7 @@ export function hasDualSelfSupportedStanding(
   }
   const defStand = (lineDef || String(fallbackDef || '')).trim().toUpperCase();
   const chalStand = (lineChal || String(fallbackChal || '')).trim().toUpperCase();
-  const isZeroFailedStanding = (s: string): boolean => s === 'SELF-SUPPORTED' || s === 'UNPROVEN';
-  return isZeroFailedStanding(defStand) && isZeroFailedStanding(chalStand);
+  return noFailedLink(defStand, failedDef) && noFailedLink(chalStand, failedChal);
 }
 
 /**
@@ -1436,7 +1438,7 @@ export function extractJudgeEnforcerItems(
     }
     // Wave AY (`Ruling 138`): emit 1 warm-cache `E-DSS` (`H<n>.1`, SOFT tier) alarm item when
     // both opposing sides are graded `SELF-SUPPORTED` on the same seat. Zero items on normal seats.
-    if (hasDualSelfSupportedStanding(raw, j.defense_standing, j.challenge_standing)) {
+    if (hasDualSelfSupportedStanding(raw, j.defense_standing, j.challenge_standing, j.conceded_links, j.challenger_conceded_links)) {
       const summaryLines = raw
         .split('\n')
         .map(l => l.trim())
@@ -3140,7 +3142,7 @@ export function runEnforcerAudit(
 
     // Wave AY (`Ruling 138`): deterministic `K-DSS` RECORD-ONLY bell telemetry whenever a seat
     // grades both opposing sides `SELF-SUPPORTED` (always recorded even if Enforcer agrees).
-    if (hasDualSelfSupportedStanding(seatText, j.defense_standing, j.challenge_standing)) {
+    if (hasDualSelfSupportedStanding(seatText, j.defense_standing, j.challenge_standing, j.conceded_links, j.challenger_conceded_links)) {
       const defSt = String(j.defense_standing || '').trim().toUpperCase() || 'NOT STORED';
       const chalSt = String(j.challenge_standing || '').trim().toUpperCase() || 'NOT STORED';
       const dssLines = seatText

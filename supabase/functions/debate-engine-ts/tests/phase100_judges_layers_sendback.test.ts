@@ -41,6 +41,7 @@ import type {
   LlmCallRequest,
   OrchestratorTransports,
 } from '../orchestrator/types.ts';
+import { olderSignedWords } from './older_signed_words.ts';
 
 const SAMPLE_ROUNDS: Record<string, string> = {
   CR1: [
@@ -902,7 +903,8 @@ test('P100-7: DEFAULT_PANEL_MAX_TOKENS floor is 49152 while preserving higher st
   assert.equal(capturedMaxTokens.get('sol'), 64000);
 });
 
-test('P100-8: cut-reply guard keeps whole reply (stop) and refuses cut reply (length/max_tokens) as PENDING_STEP2 then DISQUALIFIED on cut retry', async () => {
+test('P100-8: cut-reply guard keeps whole reply (stop) and refuses cut reply (length/max_tokens) as PENDING_STEP2 then DISQUALIFIED on cut retry', async t => {
+  olderSignedWords(t);
   const seatCfg = { seat: 'meta', fam: 'meta', api_model: 'meta-muse-spark-1.3', active: true };
   const baseMsgs = [
     { role: 'system', content: 'Judge system prompt' },
@@ -1292,7 +1294,8 @@ test('P100-W2: a seated spare whose layers send-back is done goes to its second 
   assert.ok(stages.some(s => s.includes('SECOND')), `second judging must be called: ${stages.join(', ')}`);
 });
 
-test('P100-W3: one closing mark too many costs no judge its seat; a sheet that stays unreadable goes back with the place, and both replies are kept (Wall 18698)', async () => {
+test('P100-W3: one closing mark too many costs no judge its seat; a sheet that stays unreadable goes back with the place, and both replies are kept (Wall 18698)', async t => {
+  olderSignedWords(t);
   const names = ['JUDGE_SHEET_CLOSING_MARKS_MENDED_ENABLED', 'JUDGE_SHEET_FAULT_PLACE_NAMED_ENABLED'];
   const was = names.map(n => process.env[n]);
   names.forEach(n => (process.env[n] = 'true'));

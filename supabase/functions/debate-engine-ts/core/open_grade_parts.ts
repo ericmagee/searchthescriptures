@@ -1,0 +1,74 @@
+/**
+ * A collision left UNDERDETERMINED without the parts that Commitment 7 asks for goes back once, for either side
+ * (W4's list, section 6). The pressed link, its laid answer and the pressing side's meaning are printed under it.
+ * No grade is named as the wanted one and none is changed by code; after the one send-back the sheet stands as given.
+ */
+import { answerBlocks, formatReconPrints, linkBlocks, type ReconPrint } from './recon_shown.ts';
+import { judgesNewSignedWordsEnabled } from './signed_words.ts';
+import type { CanonicalChecklist, LedgerCollisionEntry, LedgerDefect, LedgerSide } from './verdict_ledger.ts';
+
+const id = (x: unknown): string => String(x ?? '').trim().toUpperCase();
+const words = (s: string): string => s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9']+/g, ' ').trim();
+const LAYER = '(?:\\[?L[1-3]\\b|layers?\\b|lexicon|cross-?references?\\b|Hebrew|Greek)';
+const MISSING = '(?:missing|lack(?:s|ing)?|absent|wanting|needed|needs?|no|not|none|neither|nor|without)';
+const NAMES_MISSING_LAYER = new RegExp(`\\b${MISSING}\\b[^.;]{0,120}${LAYER}|${LAYER}[^.;]{0,120}\\b${MISSING}\\b`, 'i');
+
+/** The words of the pressed verse quoted twice, once for each meaning, and the lower layer that is missing. */
+export function openGradeHasItsParts(c: LedgerCollisionEntry, verseText: string): boolean {
+  const l = c.layers;
+  const links = l?.links && typeof l.links === 'object' ? Object.values(l.links) : [l?.links];
+  const said = [c.reason, c.both_agree, l?.l2, l?.l3, ...links, l?.l4, l?.statement].filter((x): x is string => typeof x === 'string').join('\n');
+  const verse = ` ${words(verseText)} `;
+  const quotes = [...said.matchAll(/["\u201C]([^"\u201C\u201D\n]+)["\u201D]/g)].map(m => words(m[1])).filter(Boolean);
+  const fromVerse = verse.trim() ? quotes.filter(q => verse.includes(` ${q} `)) : quotes;
+  return fromVerse.length >= 2 && NAMES_MISSING_LAYER.test(said);
+}
+
+export function openGradesWithoutTheirParts(
+  collisions: LedgerCollisionEntry[],
+  checklist: CanonicalChecklist | null | undefined,
+  rounds: Record<string, string | null | undefined>,
+  verseText: (ref: string) => string | null | undefined,
+): LedgerDefect[] {
+  if (!judgesNewSignedWordsEnabled()) return [];
+  const back = (collisions || []).flatMap(c => {
+    if (c.grade !== 'UNDERDETERMINED') return [];
+    const listed = checklist?.collisions?.find(x => id(x.id) === id(c.id));
+    const verses = listed?.verses?.length ? listed.verses : [listed?.verse || c.verse];
+    if (openGradeHasItsParts(c, verses.map(v => verseText(v) || '').join(' ') || c.pressed_verse || '')) return [];
+    const side: LedgerSide = listed?.target_side ?? c.target_side ?? (c.def_link ? 'DEFENDER' : 'CHALLENGER');
+    return [{ c, side, verses, link: (side === 'DEFENDER' ? c.def_link : c.chal_link) || '' }];
+  });
+  if (back.length === 0) return [];
+  // One list for all of them, so that a block which stands under one item is named, not printed again, under the next.
+  const prints: ReconPrint[] = back.flatMap(({ c, side, verses, link }) => {
+    const item = { judge_grade: c.grade, enforcer_grade: '', sides: [side], lift: false };
+    const presses = (checklist?.pressed_verses || []).filter(p => p.side === side && verses.some(v => id(v) === id(p.verse)));
+    const laid = verses.flatMap(v => {
+      const at = presses.filter(p => id(p.verse) === id(v));
+      return at.length > 0 ? at.flatMap(p => answerBlocks(rounds, side, v, p.means)) : answerBlocks(rounds, side, v);
+    });
+    return [
+      { ...item, item_id: `${id(c.id)} LINK`, kind: 'link' as const, means: [], blocks: checklist && link ? linkBlocks(rounds, checklist, link) : [] },
+      {
+        ...item,
+        item_id: `${id(c.id)} ANSWER`,
+        kind: 'collision' as const,
+        means: presses.filter(p => p.means).map(p => ({ side, verse: p.verse, text: p.means! })),
+        blocks: laid.filter((b, i) => laid.findIndex(x => x.round === b.round && x.text === b.text) === i),
+      },
+    ];
+  });
+  const printed = formatReconPrints(prints);
+  return back.map(({ c, link }) => {
+    const line = `COLLISION ${c.id}: you left it UNDERDETERMINED. Rule first which shown meaning the verse's own layers support: its words, the lexicon line quoted whole, its cross-references. If they support one, grade the link by that meaning. If they support both alike, quote the words of the pressed verse that support each and name the missing layer.`;
+    return {
+      item_id: c.id,
+      code: 'OPEN_WITHOUT_ITS_PARTS' as const,
+      // The link is named here so that a sheet given in parts takes its grade too, where the ruling changes it.
+      reason: `${line} (LINK ${link})`,
+      send_line: line,
+      send_print: [printed.get(`${id(c.id)} LINK`), printed.get(`${id(c.id)} ANSWER`)].filter(Boolean).join('\n'),
+    };
+  });
+}

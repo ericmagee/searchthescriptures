@@ -26,11 +26,13 @@ import { runScorePanel } from '../handlers/score_panel.ts';
 import { validateJudgmentOutput } from '../schemas/judgment.ts';
 import { formatDebateMarkdown } from '../orchestrator/stages_persist.ts';
 import type { DebateCheckpoint, JudgeSeatOutcome } from '../orchestrator/types.ts';
+import { olderSignedWords } from './older_signed_words.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..', '..');
 const ODV1_PATH = path.join(REPO_ROOT, 'vercel-dashboard', 'public', 'odv1.js');
 
-test('SW-1 (WALL-17665 / 17676 A): 4 symmetric standing words on BOTH sides (SELF-SUPPORTED / UNPROVEN / PROP-DEPENDENT / COLLAPSED)', () => {
+test('SW-1 (WALL-17665 / 17676 A): 4 symmetric standing words on BOTH sides (SELF-SUPPORTED / UNPROVEN / PROP-DEPENDENT / COLLAPSED)', t => {
+  olderSignedWords(t);
   // 1. 0 failed, 0 open on both sides -> both SELF-SUPPORTED, 0v0 alarm active, Defender wins
   const bothClean: VerdictLedger = {
     links: [
@@ -127,7 +129,8 @@ test('SW-1 (WALL-17665 / 17676 A): 4 symmetric standing words on BOTH sides (SEL
   assert.equal(dChalWin.dual_self_supported_alarm, false);
 });
 
-test('SW-2 (W4 B.1 / W1 17673 #5 / W3 17669 #2 / W4 B.2): OPEN covers UNDERDETERMINED/UNREADABLE/NOT_ENTERED, failed links excluded from OPEN & NOT PRESSED, unpressed keystone marked (KEYSTONE), MISSES printed without changing word', () => {
+test('SW-2 (W4 B.1 / W1 17673 #5 / W3 17669 #2 / W4 B.2): OPEN covers UNDERDETERMINED/UNREADABLE/NOT_ENTERED, failed links excluded from OPEN & NOT PRESSED, unpressed keystone marked (KEYSTONE), MISSES printed without changing word', t => {
+  olderSignedWords(t);
   const ledger: VerdictLedger = {
     links: [
       { id: 'D1', side: 'DEFENDER', status: 'STANDS' },
@@ -205,7 +208,8 @@ test('SW-2 (W4 B.1 / W1 17673 #5 / W3 17669 #2 / W4 B.2): OPEN covers UNDERDETER
   assert.equal(dMisses.chal_links_summary?.misses, 1);
 });
 
-test('SW-3: Downstream parsers, schema, score_panel, transcript, and Dashboard odv1.js accept DEF UNPROVEN & CHAL UNPROVEN symmetrically', () => {
+test('SW-3: Downstream parsers, schema, score_panel, transcript, and Dashboard odv1.js accept DEF UNPROVEN & CHAL UNPROVEN symmetrically', t => {
+  olderSignedWords(t);
   const ledger: VerdictLedger = {
     links: [
       { id: 'D1', side: 'DEFENDER', status: 'STANDS' },

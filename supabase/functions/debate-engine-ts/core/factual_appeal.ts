@@ -8,6 +8,7 @@
  *
  * Pure TypeScript (zero `node:*` imports) for Supabase Edge Functions / Deno runtime.
  */
+import { noFailedLink } from './signed_words.ts';
 
 import type { DebateRoundsMap } from './cure.ts';
 import { JUDGE_ENFORCER_OPERATOR_MANTRA } from '../prompts/intake_prompts.ts';
@@ -290,10 +291,10 @@ export function inspectJudgeInternalConsistency(
   if (resultWord === 'CHALLENGER WINS' && challengeStanding === 'COLLAPSED') {
     contradictions.push('RESULT states CHALLENGER WINS while CHALLENGE STANDING is COLLAPSED');
   }
-  if ((defenseStanding === 'SELF-SUPPORTED' || defenseStanding === 'UNPROVEN') && concededLinks !== null && concededLinks > 0) {
+  if (noFailedLink(defenseStanding, concededLinks) && concededLinks !== null && concededLinks > 0) {
     contradictions.push(`DEFENSE STANDING is ${defenseStanding} while CONCEDED LINKS is ${concededLinks}`);
   }
-  if ((challengeStanding === 'SELF-SUPPORTED' || challengeStanding === 'UNPROVEN') && chalConcededLinks !== null && chalConcededLinks > 0) {
+  if (noFailedLink(challengeStanding, chalConcededLinks) && chalConcededLinks !== null && chalConcededLinks > 0) {
     contradictions.push(`CHALLENGE STANDING is ${challengeStanding} while CHALLENGER CONCEDED LINKS is ${chalConcededLinks}`);
   }
   // Note (v0.8.5 calibration from Run 45733 1344/1345/1346): live `pkgRCD` derives
@@ -719,13 +720,12 @@ export function applyFactualAppealResponse<
         : anyFieldChanged
           ? null
           : outcome.engine_result_word;
-    const isZeroFailed = (s: string): boolean => s === 'SELF-SUPPORTED' || s === 'UNPROVEN';
     const isAdverseAppealMove =
       nextDefConceded > outcome.conceded_links ||
       nextChalConceded > outcome.challenger_conceded_links ||
       (nextVerdict === 'BROKEN' && outcome.framework_verdict !== 'BROKEN') ||
-      (!isZeroFailed(nextDefStanding) && isZeroFailed(outcome.defense_standing)) ||
-      (!isZeroFailed(nextChalStanding) && isZeroFailed(outcome.challenge_standing));
+      (!noFailedLink(nextDefStanding, nextDefConceded) && noFailedLink(outcome.defense_standing, outcome.conceded_links)) ||
+      (!noFailedLink(nextChalStanding, nextChalConceded) && noFailedLink(outcome.challenge_standing, outcome.challenger_conceded_links));
     let appealBlockedByFourLayer = false;
     if (isAdverseAppealMove && fourLayerCheck) {
       const proofText = [

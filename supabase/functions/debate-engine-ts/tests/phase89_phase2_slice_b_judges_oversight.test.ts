@@ -99,6 +99,7 @@ import {
 } from '../orchestrator/stages_panel.ts';
 import { stagePhase2ReadingsStep2 } from '../orchestrator/stages_dashboard.ts';
 import type { DebateCheckpoint, OrchestratorTransports } from '../orchestrator/types.ts';
+import { olderSignedWords } from './older_signed_words.ts';
 
 function md5(s: string): string {
   return crypto.createHash('md5').update(s, 'utf8').digest('hex');
@@ -1149,7 +1150,8 @@ test('Slice (b) Test 7: end-to-end checkpointed Slice (b) pipeline stages', asyn
 // ============================================================================
 // TEST 8: N1/N2/N5 Placements, S6 Posture, and 100% Switch-OFF Zero-Diff Parity
 // ============================================================================
-test('Slice (b) Test 8: N1/N2/N5 placements, S6 Commitment 4, and 100% switch-OFF zero-diff parity', () => {
+test('Slice (b) Test 8: N1/N2/N5 placements, S6 Commitment 4, and 100% switch-OFF zero-diff parity', t => {
+  olderSignedWords(t);
   // Posture prompt: 0-byte diff when OFF; S6 + N1 + N5 when ON!
   assert.equal(buildPanelPosturePrompt(false, false), PANEL_POSTURE_PROMPT);
   const p2Posture = buildPanelPosturePrompt(true, true);

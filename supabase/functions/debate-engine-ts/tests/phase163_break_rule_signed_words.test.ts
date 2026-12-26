@@ -10,6 +10,7 @@ import {
   buildVerdictLedgerJudgeMessages, buildVerdictLedgerRetryUserPrompt, POSTURE_PART2,
 } from '../prompts/panel_prompts.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
+import { olderSignedWords } from './older_signed_words.ts';
 
 const SWITCH = 'BREAK_RULE_SIGNED_WORDS_ENABLED';
 function withEnv<T>(set: Record<string, string | undefined>, fn: () => T): T {
@@ -76,7 +77,8 @@ test('BR-1: what is quoted as signed stands word for word in the agreement the j
   for (const s of SIGNED) assert.equal(count(POSTURE_PART2, s) > 0, true, s);
 });
 
-test('BR-2: each page holds each new text once, and with the texts taken out again it is the page of today, byte for byte', () => {
+test('BR-2: each page holds each new text once, and with the texts taken out again it is the page of today, byte for byte', t => {
+  olderSignedWords(t);
   for (const draft5 of ['true', 'false']) {
     withEnv({ COMMIT12_GROUND_A_DRAFT5_ENABLED: draft5 }, () => {
       for (const [name, page] of Object.entries(pages) as Array<[keyof typeof pages, () => string]>) {
@@ -94,12 +96,14 @@ test('BR-2: each page holds each new text once, and with the texts taken out aga
   }
 });
 
-test('BR-3: the bullet of the Enforcer stands straight after HOLD', () => {
+test('BR-3: the bullet of the Enforcer stands straight after HOLD', t => {
+  olderSignedWords(t);
   const lines = on(pages.reconsider).split('\n');
   assert.ok(lines[lines.indexOf('- That the Enforcer graded otherwise is never a ground.') - 1].startsWith('- `HOLD`: keep your grade ONLY by directly refuting'));
 });
 
-test('BR-4: both this rule and Weigh First stop with an error; Weigh First alone works as today', () => {
+test('BR-4: both this rule and Weigh First stop with an error; Weigh First alone works as today', t => {
+  olderSignedWords(t);
   withEnv({ [SWITCH]: 'true', JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'true' }, () => {
     assert.throws(() => breakRuleSignedWordsEnabled(), /both on/);
     for (const page of [pages.judge, pages.enforcer, pages.oversight]) assert.throws(page, /both on/);
@@ -136,7 +140,8 @@ test('BR-5: an open collision that names no link of the pressing side goes back,
   off(() => assert.deepEqual(openCollisionsWithoutOtherLink(CASES.map(c => open(c, '')), CHECKLIST), []));
 });
 
-test('BR-6: after the one send-back the sheet stands and prints NO OTHER LINK NAMED, for NONE and for silence alike', () => {
+test('BR-6: after the one send-back the sheet stands and prints NO OTHER LINK NAMED, for NONE and for silence alike', t => {
+  olderSignedWords(t);
   on(() => {
     for (const c of CASES) {
       for (const reason of ['NONE', '']) {
@@ -151,7 +156,8 @@ test('BR-6: after the one send-back the sheet stands and prints NO OTHER LINK NA
   });
 });
 
-test('BR-7: another collision left open at the deciding verse no longer sends a break back; MEETS there still does', () => {
+test('BR-7: another collision left open at the deciding verse no longer sends a break back; MEETS there still does', t => {
+  olderSignedWords(t);
   for (const c of CASES) {
     const broken = `${c.pressed}_LINK_BROKEN`;
     const ledger = (grade: string): any => ({

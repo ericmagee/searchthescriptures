@@ -9,6 +9,8 @@
 
 import type { ReconShown } from './recon_shown.ts';
 import { keystoneStatementEnabled, parseKeystoneEntries, type KeystoneEntry } from './keystone_statement.ts';
+import { openGradesWithoutTheirParts } from './open_grade_parts.ts';
+import { judgesNewSignedWordsEnabled, unprovenCannotWin } from './signed_words.ts';
 import { breakRuleSignedWordsEnabled, NO_OTHER_LINK_NAMED, openCollisionsWithoutOtherLink } from './break_rule.ts';
 import { decisionsGroundedOnSilence, silenceNotAGroundEnabled } from './silence_ground.ts';
 import { circularGroundQuoted, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from './circular_ground.ts';
@@ -617,6 +619,7 @@ export interface LedgerDefect {
     | 'OVERRIDE_GROUND_NOT_SHOWN'
     | 'OTHER_LINK_NOT_NAMED'
     | 'SILENCE_IS_THE_ONLY_GROUND'
+    | 'OPEN_WITHOUT_ITS_PARTS'
     | 'INTERNAL_CONTRADICTION'
     | 'NARROWED_BROKEN_CONTRADICTION'
     | 'UNREPORTED_NARROWING'
@@ -628,6 +631,8 @@ export interface LedgerDefect {
   phase2_part?: 'A1' | 'S1' | 'S4' | 'B3' | 'KEYSTONE_STATEMENT';
   /** Draft 11 A4: the line the send-back prints for a B3 defect, in B3's own words. */
   send_line?: string;
+  /** The words of the record printed under `send_line`. */
+  send_print?: string;
 }
 
 export type KjvCheckOutcome = boolean | 'OK' | 'MISMATCH' | 'ENGINE_FAULT';
@@ -2959,7 +2964,8 @@ export function isWeighFirstFormDefect(d: { code?: string } | null | undefined):
     c === 'CIRCULAR_GROUND_NOT_QUOTED' ||
     c === 'OVERRIDE_GROUND_NOT_SHOWN' ||
     c === 'OTHER_LINK_NOT_NAMED' ||
-    c === 'SILENCE_IS_THE_ONLY_GROUND'
+    c === 'SILENCE_IS_THE_ONLY_GROUND' ||
+    c === 'OPEN_WITHOUT_ITS_PARTS'
   );
 }
 
@@ -3776,6 +3782,7 @@ export function validateJudgeLedger(
 
   defects.push(...openCollisionsWithoutOtherLink(ledger.collisions || [], checklist));
   if (silenceNotAGroundEnabled()) defects.push(...decisionsGroundedOnSilence(ledger));
+  defects.push(...openGradesWithoutTheirParts(ledger.collisions || [], checklist, rounds, ref => findVerseTextForRef(ref, rounds, opts?.kjvTextByRef)));
   if (circularGroundQuoted()) defects.push(...validateCircularGrounds(ledger.links || [], rounds, checklist, kjvCheckFn));
 
   const ansBySideVerse = new Map<string, AnswerGrade>();
@@ -4386,21 +4393,26 @@ export function deriveSeatOutcome(
     chalKeystoneId,
   );
 
+  // The new signed words: "A side that is not COLLAPSED and has a link left open is UNPROVEN. An UNPROVEN side cannot win."
+  const newWords = judgesNewSignedWordsEnabled();
+  const defOpen = def_links_summary.open_links.length > 0;
+  const chalOpen = chal_links_summary.open_links.length > 0;
+
   const defense_standing: StandingLabel =
     cfoDef || keystone === 'BROKEN' || defCalc.bd.total >= 2
       ? 'COLLAPSED'
-      : defCalc.bd.total === 1
+      : defCalc.bd.total === 1 && !(newWords && defOpen)
         ? 'PROP-DEPENDENT'
-        : def_links_summary.open_links.length > 0
+        : defOpen
           ? 'UNPROVEN'
           : 'SELF-SUPPORTED';
 
   const challenge_standing: StandingLabel =
     cfoChal || chalKeystoneBroken || chalCalc.bd.total >= 2
       ? 'COLLAPSED'
-      : chalCalc.bd.total === 1
+      : chalCalc.bd.total === 1 && !(newWords && chalOpen)
         ? 'PROP-DEPENDENT'
-        : chal_links_summary.open_links.length > 0
+        : chalOpen
           ? 'UNPROVEN'
           : 'SELF-SUPPORTED';
 
@@ -4411,11 +4423,12 @@ export function deriveSeatOutcome(
   const verdict_tag: VerdictTag = def_chain_failed ? 'BROKEN' : 'HELD';
 
   // Ruling 185: Permanent 3-Line Symmetric Matrix
-  const result_word: SeatResultWord = !def_chain_failed
+  const winner: SeatResultWord = !def_chain_failed
     ? 'DEFENDER WINS'
     : !chal_chain_failed
       ? 'CHALLENGER WINS'
       : 'UNDERDETERMINED';
+  const result_word: SeatResultWord = unprovenCannotWin(def_chain_failed ? challenge_standing : defense_standing) ? 'UNDERDETERMINED' : winner;
 
   // Ruling 176: 0 vs 0 ringed alarm keys strictly on raw 0v0 counts (both chains stand with 0 failed links)
   const dual_self_supported_alarm =
@@ -4643,6 +4656,18 @@ export function renderLedgerMarkdown(
       )
       .join('');
 
+  /** A link that lost its footing by a ruled meaning, while the verse did not break it (Commitment 7). */
+  const verseTakenAway = (l: LedgerLinkEntry): string => {
+    if (!judgesNewSignedWordsEnabled() || l.status !== 'UNFOOTED_L4' || /circular/i.test(l.reason || '')) return '';
+    const key = (x: unknown): string => String(x ?? '').trim().toUpperCase();
+    const named = new Set(extractAllCanonicalKjvRefs(l.reason || '').map(r => r.key));
+    const at = (ledger.collisions || [])
+      .filter(c => c.grade === 'STANDS' && key(l.side === 'DEFENDER' ? c.def_link : c.chal_link) === key(l.id))
+      .flatMap(c => extractAllCanonicalKjvRefs(c.verse || c.pressed_verse || '').slice(0, 1))
+      .filter((r, i, all) => named.has(r.key) && all.findIndex(x => x.key === r.key) === i)
+      .map(r => r.key.replace(/\b[a-z]/g, m => m.toUpperCase()));
+    return at.length > 0 ? ` -- ${at.join(', ')} DID NOT BREAK THIS LINK: IT TOOK AWAY WHAT THE LINK STOOD ON` : '';
+  };
   const linkLines = (ledger.links || []).map(l => {
     const ks = l.is_keystone ? ' (KEYSTONE)' : '';
     const ne = l.not_entered_no_layers ? ` [${l.not_entered_reason || 'NOT ENTERED: NO LAYERS'}]` : '';
@@ -4651,7 +4676,7 @@ export function renderLedgerMarkdown(
       l.status !== 'CONCEDED' && derived.entered_concedes_standing?.includes(l.id.trim().toUpperCase())
         ? ' [ENTERED CONCEDED: IT COUNTS AS CONCEDED]'
         : '';
-    return `- ${l.side} ${l.id}${ks}: ${l.status}${ne}${counts}${l.ground_check ? ` -- ${l.ground_check}` : ''}${tail ? ` -- ${tail}` : ''}${fmtPartChange('link', l.id)}`;
+    return `- ${l.side} ${l.id}${ks}: ${l.status}${ne}${counts}${l.ground_check ? ` -- ${l.ground_check}` : ''}${tail ? ` -- ${tail}` : ''}${fmtPartChange('link', l.id)}${verseTakenAway(l)}`;
   });
 
   const fmtRowsAnswered = (entries?: LedgerRowAnsweredEntry[]): string => {

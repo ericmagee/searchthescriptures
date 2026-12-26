@@ -12,6 +12,7 @@ import {
   WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
   WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5,
 } from '../prompts/panel_prompts.ts';
+import { olderSignedWords } from './older_signed_words.ts';
 
 // Ground (a) is compared here with the whole stored rule; the words that ask for a quoted ground under (b) have their own test (phase155).
 delete process.env.CIRCULAR_GROUND_QUOTED_ENABLED;
@@ -57,7 +58,8 @@ function buildAllThreeSys(): { blind_judge: string; central_enforcer: string; fi
   };
 }
 
-test('C12-1 (WALL-17822 #1 / WALL-17823 #3): switch defaults OFF (exact live d22cc7e2e text) and ON yields exact 244-char Chapter 2 Draft 5', () => {
+test('C12-1 (WALL-17822 #1 / WALL-17823 #3): switch defaults OFF (exact live d22cc7e2e text) and ON yields exact 244-char Chapter 2 Draft 5', t => {
+  olderSignedWords(t);
   assert.equal(CHAPTER2_LAYER4_RULE_VERBATIM.length, 244);
   const actualMd5 = createHash('md5').update(CHAPTER2_LAYER4_RULE_VERBATIM, 'utf8').digest('hex');
   assert.equal(actualMd5, EXPECTED_CH2_MD5);
@@ -88,7 +90,8 @@ test('C12-1 (WALL-17822 #1 / WALL-17823 #3): switch defaults OFF (exact live d22
   });
 });
 
-test('C12-2: switch OFF prints exact live d22cc7e2e text in BOTH Commit 12 places while Commit 11 places stay active', () => {
+test('C12-2: switch OFF prints exact live d22cc7e2e text in BOTH Commit 12 places while Commit 11 places stay active', t => {
+  olderSignedWords(t);
   const sysOff = withCommit12Switch(undefined, () => buildAllThreeSys());
   for (const [name, sys] of Object.entries(sysOff)) {
     assert.ok(sys.includes(EXPECTED_LIVE_GROUND_A), `${name} OFF must print exact live Ground (a)`);
@@ -100,7 +103,8 @@ test('C12-2: switch OFF prints exact live d22cc7e2e text in BOTH Commit 12 place
   assert.ok(!sysOff.final_oversight.includes(EXPECTED_DRAFT5_OVERSIGHT_CLAUSE), 'Final Oversight OFF must NOT print Draft 5 APPROVE/VETO sentence');
 });
 
-test('C12-3: switch ON prints exact Draft 5 (27e40fad6) Ground (a) and Final Oversight APPROVE/VETO sentence across all 3 builders', () => {
+test('C12-3: switch ON prints exact Draft 5 (27e40fad6) Ground (a) and Final Oversight APPROVE/VETO sentence across all 3 builders', t => {
+  olderSignedWords(t);
   const sysOn = withCommit12Switch('true', () => buildAllThreeSys());
   for (const [name, sys] of Object.entries(sysOn)) {
     assert.ok(sys.includes(EXPECTED_DRAFT5_GROUND_A), `${name} ON must carry exact Draft 5 Ground (a)`);

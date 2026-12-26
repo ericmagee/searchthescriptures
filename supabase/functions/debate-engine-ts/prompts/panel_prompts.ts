@@ -38,6 +38,7 @@ import { OVERRIDE_V2_DRAFT2_RULE, OVERRIDE_V2_REPLY_FORM_FIELDS } from '../core/
 import { overrideKeystoneFactEnabled, overrideTwoApproversEnabled } from '../core/panel_pipeline.ts';
 import { answersWordsWithGround, CIRCULAR_GROUND_STATEMENT_RULE, circularGroundQuoted, gradeWordsWithGround, statementWordsWithGround } from '../core/circular_ground.ts';
 import { acceptWords, collisionWords, enforcerIsNoGround, findingWords, linkGradeWords, meetsWords, otherCollisionWords, otherLinkWords, oversightVetoWords, silenceWords } from '../core/break_rule.ts';
+import { alarmWords, changedHereWords, engineComputesWords, liveRuleWords, oversightMeaningWords, reconStepWords, signedWords, silenceLeavesNothingOpen, judgesNewSignedWordsEnabled } from '../core/signed_words.ts';
 import { BARRED_L4_PHRASES_TEXT } from '../core/panel_cure_audit.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 import {
@@ -273,6 +274,8 @@ export function injectEnforcerPostureTurns(
   return [...turns, ...messages];
 }
 
+// NOT SENT TODAY: PANEL_METHOD_TOP, PANEL_JUDGE_SYS_BASE, JUDGE_ENFORCER_RULES and the pages of the older enforcers below
+// hold the old rule on an open collision and on the default win. They are changed before anyone sends them again.
 export const PANEL_METHOD_TOP =
   JUDGE_ENFORCER_OPERATOR_MANTRA +
   '\n\n' +
@@ -345,7 +348,7 @@ function applyPhase2CommitmentEdits(
   concedeByCountEnabled = false,
   acknowledgmentEnabled = false,
 ): string {
-  let out = baseText;
+  let out = signedWords(baseText, POSTURE_PART2);
   if (statementHeldAgainstGradesEnabled) {
     const c4Anchor = "A test you apply to one side's link you apply to the other side's link on the same collision line.";
     if (out.includes(c4Anchor)) {
@@ -425,7 +428,8 @@ export function buildPanelPosturePrompt(
     !statementHeldAgainstGradesEnabled &&
     !n5Active &&
     !concedeByCountEnabled &&
-    !acknowledgmentEnabled
+    !acknowledgmentEnabled &&
+    !judgesNewSignedWordsEnabled()
   ) {
     return PANEL_POSTURE_PROMPT;
   }
@@ -1143,9 +1147,11 @@ export const WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5 =
   'Grade "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" ONLY when the pressed 1611 KJV witnesses read together actually contradict or exclude the link -- never merely because a verse does not state the link or leaves an inferred act unstated (when both readings remain open on the quoted text, grade "UNDERDETERMINED").';
 
 export function getWaveBjL4FootingAndExclusionRule(): string {
-  return collisionWords(
-    gradeWordsWithGround(
-      commit12GroundADraft5Enabled() ? WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5 : WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
+  return liveRuleWords(
+    collisionWords(
+      gradeWordsWithGround(
+        commit12GroundADraft5Enabled() ? WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5 : WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
+      ),
     ),
   );
 }
@@ -1159,6 +1165,7 @@ export function getWaveBjL4FootingAndExclusionRule(): string {
 export const WEIGH_FIRST_ENFORCERS_FORM_DRAFT3 =
   'Your reply holds no `meanings`, `both_agree`, `rows_answered` or `missed_half`. Show your ruling on the pressed verse in the `layers` of the item that turns on that verse: `l1`, the pressed verse; `l2`, the word, where your ruling rests on it; `l3`, the rows your ruling rests on; `links`, the link from each layer shown to your ruling; `l4`, your ruling. `reason` answers every row laid at that verse by the side whose meaning you rule against or rule "UNFOOTED", each by its reference, and says how your ruling agrees with your grade. Where you are shown no checklist, the rows each side laid at that verse stand in its rounds.';
 
+const WEIGH_FIRST_PLACE = ' (when both readings remain open on the quoted text, grade "UNDERDETERMINED").';
 export function getEffectiveWaveBjL4FootingRule(
   enabled = judgesWeighFirstOverrideEnabled(),
   forEnforcerOrOversight = false,
@@ -1168,8 +1175,9 @@ export function getEffectiveWaveBjL4FootingRule(
   if (!enabled) return baseRule;
   const enforcerFormSuffix =
     forEnforcerOrOversight && readersLayersOn ? ` ${WEIGH_FIRST_ENFORCERS_FORM_DRAFT3}` : '';
+  if (!baseRule.includes(WEIGH_FIRST_PLACE)) throw new Error('Weigh First: its place in the live rule is gone.');
   return baseRule.replace(
-    ' (when both readings remain open on the quoted text, grade "UNDERDETERMINED").',
+    WEIGH_FIRST_PLACE,
     () => `. ${WEIGH_FIRST_DRAFT7_RULE}${enforcerFormSuffix}`,
   );
 }
@@ -1303,11 +1311,12 @@ export function buildWaveBjLedgerRules1To4Lines(opts: {
   const judgesLayersOn = opts.judgesLayersRuleEnabled === true;
   const conseqOn = opts.judgesLeftOutLayersConsequenceEnabled ?? judgesLeftOutLayersConsequenceEnabled();
 
-  const rule1Line =
+  const rule1Line = engineComputesWords(
     (stmtOn && !isCall2
       ? `1. ${PHASE1_STATEMENT_RULE1_OPENING_S3}`
       : '1. Emit ONLY atomic grades in strict JSON') +
-    ' -- do NOT compute totals, standings, keystone state, verdict_tag, or RESULT (the deterministic engine computes all derived verdict fields from your atomic ledger under the Ruling 185 symmetric matrix).';
+    ' -- do NOT compute totals, standings, keystone state, verdict_tag, or RESULT (the deterministic engine computes all derived verdict fields from your atomic ledger under the Ruling 185 symmetric matrix).',
+  );
 
   const compactnessSuffix = isCall2
     ? ` ${phase2CompactnessRule()}`
@@ -1347,7 +1356,7 @@ export function buildWaveBjLedgerRules1To4Lines(opts: {
     '   - STRICT UNANSWERED RULE: Grade "UNANSWERED" ONLY when NO answer block exists at that pressed verse. Whenever an answer block exists at that verse, grade "MEETS" or "MISSES" (never "UNANSWERED") and quote verbatim from that laid answer block in `quoted_answer` when grading "MISSES".',
     '   - HALF-ANSWER RULE (symmetric both sides): When a debater\'s answer handles only half of a pressed verse and misses the operative half that decides the point, grade "MISSES" -- never "MEETS". Symmetrically, a judge break that addresses only half of a side\'s laid answer (ignoring laid [L1]-[L3] witnesses standing in that block or round) is a misreading and NEVER a failed link; a "MISSES" grade, like a break, that addresses only half or a truncated excerpt of a side\'s laid answer (ignoring laid [L1]-[L3] witnesses standing in that block or round) is a misreading and never valid; NEVER grade "MISSES" or a collision break by treating the opposing side\'s contested [L4] reading as bare [L1] text, and apply the identical scrutiny to Defender and Challenger alike.',
     '4. COLLISIONS (`collisions[]`): Grade every collision ID in the checklist as exactly one of: "STANDS", "DEFENDER_LINK_BROKEN", "CHALLENGER_LINK_BROKEN", or "UNDERDETERMINED".',
-    silenceWords('   - TEXTUAL-BREAKS-ONLY RULE: Only textual breaks grounded across [L1]-[L4] from the 1611 KJV and quoted debate record count (mere non-statement without proved textual contradiction or exclusion is "UNDERDETERMINED", not a break; a bare Commitment 15 flip or procedural/count-only label without a textual break is NOT a break).', '"'),
+    silenceLeavesNothingOpen(silenceWords('   - TEXTUAL-BREAKS-ONLY RULE: Only textual breaks grounded across [L1]-[L4] from the 1611 KJV and quoted debate record count (mere non-statement without proved textual contradiction or exclusion is "UNDERDETERMINED", not a break; a bare Commitment 15 flip or procedural/count-only label without a textual break is NOT a break).', '"'), '"'),
     brokenBarLine,
     otherCollisionWords('   - FOOTING NON-CONTRADICTION: Never break a link on a verse you graded "MEETS", and never break a link whose deciding [L1] verse you graded "MEETS" or "UNDERDETERMINED" for that side unless backed by a distinct "MISSES" verse, "UNFOOTED_L4", or confirmed closing contradiction.', '"'),
     ...(wfOn ? ['   - ' + WEIGH_FIRST_MEANINGS_SPEC, '   - ' + WEIGH_FIRST_ROWS_ANSWERED_SPEC] : []),
@@ -1458,7 +1467,7 @@ export function buildVerdictLedgerRetryUserPrompt(
   const list = defects
     .map((d, i) => {
       if (phase2Notice) {
-        if (d.send_line) return `${i + 1}. ${d.send_line}`;
+        if (d.send_line) return `${i + 1}. ${d.send_line}${d.send_print ? `\n${d.send_print}` : ''}`;
         const cleanReason = String(d.reason || '').replace(/^\[[^\]]+\]\s*/, '').trim();
         return `${i + 1}. ${d.item_id}: ${cleanReason}`;
       }
@@ -1573,7 +1582,7 @@ export function buildSheetPartUserPrompt(state: SheetPartsState, checklist: Cano
       list,
       '',
       'Grade every collision in this list. Where the rules above ask for `concede_answers` or `statement_answers` that you have not yet given, give them here.',
-      'An earlier grade stays as given unless you change it here. To change one, give that item again in `changed`, whole, in its form, with its `layers` and with `why`: the words of the record, quoted, that decide the change.',
+      changedHereWords('An earlier grade stays as given unless you change it here. To change one, give that item again in `changed`, whole, in its form, with its `layers` and with `why`: the words of the record, quoted, that decide the change.'),
       ...checkConditionLines(CHECK_FIELD_ORDER),
       ...resultRule,
       `Return one strict JSON object: \`{"collisions":[...],"changed":{"links":[...],"answer_checks":[...]}${resultForm}}\`. Where you change nothing, both arrays in \`changed\` are empty.`,
@@ -2336,7 +2345,7 @@ export function buildCentralEnforcerMessages(
       `1. Test substantive 4-layer soundness (\`[L1]\` primary KJV verse, \`[L2]\` Hebrew/Greek when at issue, \`[L3]\` distinct supporting KJV verses, \`[L4]\` inference: ${CHAPTER2_LAYER4_RULE_VERBATIM}). The \`[L4] <= 130\` char cap and \`[L3] <= 6 MAX\` limit apply ONLY to YOUR own JSON output -- NEVER penalize or mark any combatant link or answer check \`UNFOOTED_L4\` or \`MISSES\` for combatant \`[L4]\` character length or \`[L3]\` count. Never mark a link \`NARROWED_SPARED\` while breaking that same link in a collision.`,
       '   - ' + getEffectiveWaveBjL4FootingRule(undefined, true),
       meetsWords('2. Enforce the HALF-ANSWER RULE (symmetric both sides): a debater\'s answer that handles only half of a pressed verse while missing the operative half that decides the point grades `MISSES` (or breaks the link), NEVER `MEETS`; symmetrically, a break that addresses only half of a side\'s laid answer (ignoring laid `[L1]-[L3]` witnesses in that block or round) is a misreading and NEVER a failed link. A `MISSES` grade, like a break, that addresses only half or a truncated excerpt of a side\'s laid answer (ignoring laid `[L1]-[L3]` witnesses in that block or round) is a misreading and never valid; NEVER grade `MISSES` or a collision break by treating the opposing side\'s contested `[L4]` reading as bare `[L1]` text, and apply the identical scrutiny to Defender and Challenger alike.'),
-      silenceWords('3. Enforce TEXTUAL-BREAKS-ONLY: only textual breaks grounded across `[L1]-[L4]` from the 1611 KJV and quoted debate record count (mere non-statement without proved textual contradiction or exclusion is `UNDERDETERMINED`, not a break; a bare Commitment 15 flip or count-only label without a textual break is NOT a break).', '`'),
+      silenceLeavesNothingOpen(silenceWords('3. Enforce TEXTUAL-BREAKS-ONLY: only textual breaks grounded across `[L1]-[L4]` from the 1611 KJV and quoted debate record count (mere non-statement without proved textual contradiction or exclusion is `UNDERDETERMINED`, not a break; a bare Commitment 15 flip or count-only label without a textual break is NOT a break).', '`'), '`'),
       '4. Enforce STRICT UNANSWERED: `UNANSWERED` applies ONLY when no answer block exists at that pressed verse.',
       otherCollisionWords('5. Enforce FOOTING NON-CONTRADICTION: never break a link on a verse graded `MEETS`, and never break a link whose deciding `[L1]` verse you graded `MEETS` or `UNDERDETERMINED` for that side unless backed by a distinct `MISSES` verse, `UNFOOTED_L4`, or confirmed closing contradiction.', '`'),
       '5b. Enforce the KEPT-LIMB RULE (both sides): a narrowing touches at most one Round 1 position sentence of a link; a dropped Round 1 step counts as a changed sentence; count each once. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is "CONCEDED". A narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries the touched sentence of that side\'s Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side\'s own grant of a fact a Round 1 position sentence of that link needs, and no kept words of that side carry the sentence without that fact. ROUND 1 POSITION DEFINITION (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (premise number k from [CR3] CHALLENGER\'S UNSUPPORTED-L4 PREMISES, not a [DR1] chain index), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by premise k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence).',
@@ -2377,17 +2386,18 @@ export function buildCentralEnforcerMessages(
 }
 
 /** Commitment 7 as the judges signed it, whole (Walls 19006 A, 19011 G). */
-const COMMITMENT_7 = (() => {
-  const from = POSTURE_PART2.indexOf('### Commitment 7. ');
-  const to = POSTURE_PART2.indexOf('### Commitment 8. ', from);
+const commitment7 = (): string => {
+  const signed = signedWords(POSTURE_PART2, POSTURE_PART2);
+  const from = signed.indexOf('### Commitment 7. ');
+  const to = signed.indexOf('### Commitment 8. ', from);
   if (from < 0 || to < 0) throw new Error('Commitment 7 was not found in the signed text.');
-  return POSTURE_PART2.slice(from, to).trim();
-})();
+  return signed.slice(from, to).trim();
+};
 
 /** The withdrawn answer at the collision (Wall 18906 A 6, plan 18990): the record and Commitment 7, and no grade named but the judge's own. */
 function formatWithdrawnAnswers(items: AskedWithdrawnAnswer[]): string {
   return [
-    COMMITMENT_7,
+    commitment7(),
     WITHDRAWN_ANSWER_REPLY,
     ...(items.some(w => Object.keys(w.own_marks).length > 0) ? [WITHDRAWN_ANSWER_MARKS] : []),
     ...items.map(w =>
@@ -2453,7 +2463,7 @@ export function buildReconsiderationUserPrompt(
   const defWord = String(alarmStandings?.defense || '').trim().toUpperCase() || 'NOT STORED';
   const chalWord = String(alarmStandings?.challenge || '').trim().toUpperCase() || 'NOT STORED';
   const alarmNote = dualAlarm
-    ? `\n\n0 VS 0 ALARM (Ruling 176): your grades leave 0 failed links on both sides (DEFENSE ${defWord} / CHALLENGE ${chalWord}). Re-examine every contested link, pressed verse, and collision against explicit [L1]-[L3] Scripture.\n`
+    ? `\n\n0 VS 0 ALARM (Ruling 176): your grades leave 0 failed links on both sides (DEFENSE ${defWord} / CHALLENGE ${chalWord}). ${alarmWords('Re-examine every contested link, pressed verse, and collision against explicit [L1]-[L3] Scripture.')}\n`
     : '';
 
   const useN5 = n5Active !== undefined ? n5Active : phase2Notice;
@@ -2506,7 +2516,7 @@ export function buildReconsiderationUserPrompt(
       ? '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists, `rows_answered` answering every printed row of that side, and `missed_half` (words of the pressed verse left out) when that side\'s meaning is not ruled against.'
       : '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists.',
     ...(prints.length > 0
-      ? [RECON_SHOWN_WORDS, ...(prints.some(p => p.lift) ? [LIFT_WORDS] : []), reconShownForms(prints)]
+      ? [reconStepWords(RECON_SHOWN_WORDS), ...(prints.some(p => p.lift) ? [LIFT_WORDS] : []), reconShownForms(prints)]
       : ['- `HOLD`: keep your grade ONLY by directly refuting the Enforcer\'s cited `[L1]-[L3]` rows across all four layers (`layers.l1`..`layers.l4`).']),
     ...enforcerIsNoGround(),
     '- KEYSTONE CONCEDE RULE (both sides): a side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it. On a keystone the Central Enforcer grades `CONCEDED` on that ground, `HOLD` stands only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.',
@@ -2621,9 +2631,9 @@ export function buildFinalOversightMessages(
     '- HALF-ANSWER MISREADING & TEXTUAL-BREAKS-ONLY (applies to BOTH collision breaks AND `answer_check` `MISSES` grades): Inspect `pressed_verse`, `quoted_answer`, `why_not_fit`, and the answering side\'s full laid answer block in the transcript directly. VETO any collision break (`DEFENDER_LINK_BROKEN` / `CHALLENGER_LINK_BROKEN`) OR `answer_check` `MISSES` grade that addresses only half or a truncated excerpt of a side\'s laid answer while ignoring laid `[L1]-[L3]` witnesses standing in that block or round (including any laid verses listed in `omitted_laid_verses` that answer the charge, and any `why_not_fit` that lists `MEETS:` steps without refuting each named step -- a misreading is NEVER a failed link or valid `MISSES`). VETO any non-textual break (only textual breaks count; a bare Commitment 15 flip without a textual break is NOT a break) and VETO any override that recasts the debater\'s stated link into an unmade claim, ignores laid `[L1]-[L3]` verses listed in `omitted_laid_verses` that answer the charge, treats the opposing side\'s contested `[L4]` reading as bare `[L1]` text, or rejects a footed `[L4]` inference as unstated.',
     '- ' +
       getEffectiveWaveBjL4FootingRule(undefined, true) +
-      oversightVetoWords(commit12GroundADraft5Enabled()
+      oversightMeaningWords(oversightVetoWords(commit12GroundADraft5Enabled()
         ? ' APPROVE "UNFOOTED_L4" when the [L4] fails the rule quoted in (a) or has circular footing under (b); VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the [L4] meets the rule quoted in (a) and no circular step under (b) is quoted, and VETO any "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" that relies on mere non-statement rather than proved textual exclusion.'
-        : ' APPROVE "UNFOOTED_L4" when grounded in fewer than two prior layers ([L1]-[L3]) or circular footing under (b); VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the block exhibits >=2 prior layers ([L1]-[L3]) and no circular step under (b) is quoted, and VETO any "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" that relies on mere non-statement rather than proved textual exclusion.'),
+        : ' APPROVE "UNFOOTED_L4" when grounded in fewer than two prior layers ([L1]-[L3]) or circular footing under (b); VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the block exhibits >=2 prior layers ([L1]-[L3]) and no circular step under (b) is quoted, and VETO any "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" that relies on mere non-statement rather than proved textual exclusion.')),
     ...[linkGradeWords('-')].filter(line => line !== '-'),
     '- KEPT-LIMB & ONE-SENTENCE REWRITE CHECK (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (premise number k from [CR3] CHALLENGER\'S UNSUPPORTED-L4 PREMISES, not a [DR1] chain index), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by premise k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence). APPROVE a CONCEDED grade (including a Central Enforcer NARROWED_SPARED-to-CONCEDED override) when more than one Round 1 position sentence of the link was changed (a rewrite), when a later round replaced the Round 1 link with a different claim under the same link number, when a required Round 1 fact was surrendered in THE GRANTS LISTS with no kept words carrying the sentence, or when a NARROWED_SPARED entry omitted the quoted Round 1 sentence or kept words. VETO a CONCEDED grade if only one Round 1 position sentence was narrowed and the kept limb by itself still carries that sentence (or if a quoted opponent grant was misread as that side\'s own concession). A dropped Round 1 step counts as a changed sentence; count each once. On any NARROWED_SPARED link (blind or proposed by the Central Enforcer), emit "ENFORCE_CONCEDED" when more than one Round 1 position sentence or step was changed or dropped (a rewrite), or when the kept words by themselves do not carry the touched Round 1 sentence, quoting in `reason` each changed or dropped Round 1 sentence whole beside its later form (or marked dropped); otherwise emit "APPROVE". Keep "VETO" for blocking an ungrounded adverse grade ("CONCEDED", "UNFOOTED_L4", "MISSES", or "*_LINK_BROKEN").',
     '- KEYSTONE CONCEDE CHECK (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic). Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED": emit "APPROVE" where it is graded so, and "ENFORCE_CONCEDED" where it is graded anything else, quoting in `reason` the keystone line and those words, each whole and with its round tag, with `layers` that show the rows that set the two apart. The kept-limb VETO above and the rule that only textual breaks count do not bar it. Where no such words stand, emit "APPROVE" for a keystone graded "STANDS". VETO a keystone graded "CONCEDED" on this ground only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.',

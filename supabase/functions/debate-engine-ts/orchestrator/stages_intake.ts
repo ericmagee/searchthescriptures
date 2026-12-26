@@ -26,6 +26,7 @@ import {
   ENFORCER_POSTURE_PROMPT,
   PANEL_POSTURE_PROMPT,
 } from '../prompts/panel_prompts.ts';
+import { judgesNewSignedWordsEnabled } from '../core/signed_words.ts';
 import { formatUnsupportedSeatReason, toCallCostEntry } from './transports.ts';
 import type {
   CallCostEntry,
@@ -275,7 +276,8 @@ export async function acceptPostureForSeat(
     btdCfg.statementHeldAgainstGradesEnabled ||
     btdCfg.concedeByCountEnabled ||
     btdCfg.acknowledgmentEnabled ||
-    n5Active
+    n5Active ||
+    judgesNewSignedWordsEnabled()
       ? buildPanelPosturePrompt(
           btdCfg.statementHeldAgainstGradesEnabled,
           n5Active,

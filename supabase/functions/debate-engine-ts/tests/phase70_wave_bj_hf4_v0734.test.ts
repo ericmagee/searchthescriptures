@@ -270,6 +270,9 @@ async function main(): Promise<void> {
     assert.equal(rKs.dual_self_supported_alarm, false);
   });
 
+  // The results of before: a side that is UNPROVEN could win then.
+  const newWords = process.env.JUDGES_NEW_SIGNED_WORDS_ENABLED;
+  process.env.JUDGES_NEW_SIGNED_WORDS_ENABLED = 'false';
   await test('T3: Real Run 64 (ODV1-mxw9b270-ybclnm8o) 3-seat replay -> UNPROVEN + 3-0 HELD + Ruling 176 alarm + transcript', () => {
     const fixture = JSON.parse(fs.readFileSync(FIXTURE_PATH, 'utf8')) as {
       run_token: string;
@@ -413,6 +416,9 @@ async function main(): Promise<void> {
       'Transcript legend accurately defines symmetric UNPROVEN on both sides',
     );
   });
+
+  if (newWords === undefined) delete process.env.JUDGES_NEW_SIGNED_WORDS_ENABLED;
+  else process.env.JUDGES_NEW_SIGNED_WORDS_ENABLED = newWords;
 
   await test('T4: Dashboard odv1.js parses CHAL UNPROVEN and preserves Ruling 176 alarm without bleed', () => {
     const src = fs.readFileSync(ODV1_PATH, 'utf8');

@@ -61,6 +61,7 @@ import type {
   LlmCallResponse,
   OrchestratorTransports,
 } from '../orchestrator/types.ts';
+import { olderSignedWords } from './older_signed_words.ts';
 
 const EXPECTED_WEIGH_FIRST_D7_VERBATIM =
   'WEIGH FIRST, THEN GRADE (both sides alike): where the sides show different meanings for one pressed verse, rule which shown meaning that verse\'s own layers support, and quote those layers. Fill `meanings` before the grade: for each side, the meaning it shows for the pressed verse, the layers it laid for that meaning, and your ruling. "RULED AGAINST": a quoted row, or a word of the verse, stands that the meaning cannot agree with; that no row states it is never a reason. "UNFOOTED": the meaning fails this rule: "A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. An inference that shows fewer than two is not Layer 4. It is the reader\'s opinion, and it has no place in a finding." "AGREES": neither. Two meanings that cannot both stand in the verse are never both "AGREES"; where both are, `both_agree` shows how both stand, with the layers each side laid. The checklist prints the rows each side laid at that verse. For a meaning ruled against or "UNFOOTED", `rows_answered` answers every printed row of that side. A link that cannot agree with the meanings so ruled, the pressed verses at that point read together, is excluded; no verse decides alone. An "UNFOOTED" meaning is no break and excludes no link; a link whose [L4] is that meaning is graded under UNFOOTED_L4 (a). Grade "UNDERDETERMINED" only when, after that ruling, both links agree with the meaning of every pressed verse, or when the meaning of the pressed link\'s own side is "UNFOOTED". That a point is disputed or contested is never a reason to leave it open. Rule the meaning before you mark MEETS or MISSES, and show the ruling in the layers of that answer: an answer that rests on a meaning ruled against does not meet the verse.';
@@ -119,7 +120,8 @@ async function withSwitchesAsync<T>(
   }
 }
 
-test('C8-1: Default OFF (unset, false, or WF=true with JL=false) leaves all prompts, checklists, and concede validation 0-byte unchanged', () => {
+test('C8-1: Default OFF (unset, false, or WF=true with JL=false) leaves all prompts, checklists, and concede validation 0-byte unchanged', t => {
+  olderSignedWords(t);
   for (const [wf, jl] of [
     [undefined, undefined],
     ['false', 'true'],
@@ -209,7 +211,8 @@ test('C8-1: Default OFF (unset, false, or WF=true with JL=false) leaves all prom
   }
 });
 
-test('C8-2: Switch ON (WF=true AND JL=true) places exact verbatim Draft 7 texts 1x each in Judges, Central Enforcer, and Final Oversight with zero anchor loss', () => {
+test('C8-2: Switch ON (WF=true AND JL=true) places exact verbatim Draft 7 texts 1x each in Judges, Central Enforcer, and Final Oversight with zero anchor loss', t => {
+  olderSignedWords(t);
   assert.equal(WEIGH_FIRST_DRAFT7_RULE, EXPECTED_WEIGH_FIRST_D7_VERBATIM);
   assert.equal(WEIGH_FIRST_MEANINGS_SPEC, EXPECTED_MEANINGS_SPEC);
   assert.equal(WEIGH_FIRST_ROWS_ANSWERED_SPEC, EXPECTED_ROWS_ANSWERED_SPEC);
@@ -441,7 +444,8 @@ test('C8-3: OVERRIDE_QUOTES_NONE_OF_THREE fires for judges (even empty ack), Cen
   });
 });
 
-test('C8-4: Central Enforcer sends back ONCE with verbatim OVERRIDE text when keystone OVERRIDE quotes none of the three', async () => {
+test('C8-4: Central Enforcer sends back ONCE with verbatim OVERRIDE text when keystone OVERRIDE quotes none of the three', async t => {
+  olderSignedWords(t);
   await withSwitchesAsync('true', 'true', async () => {
     const cp = createInitialCheckpoint(
       {
@@ -1090,7 +1094,8 @@ test('C8-6: Draft 7 s3.2-3.5 form checks enforce meanings, NOT SHOWN bounce, bot
   assert.ok(dOffColMisses[0].reason.includes('Luke 1:31'));
 });
 
-test('C8-7: Step 2 send-back sends Draft 7 defects once, never disqualifies or alters vote, and prints ROWS NOT ANSWERED / RULING AND GRADE DIFFER on unresolved lacks', async () => {
+test('C8-7: Step 2 send-back sends Draft 7 defects once, never disqualifies or alters vote, and prints ROWS NOT ANSWERED / RULING AND GRADE DIFFER on unresolved lacks', async t => {
+  olderSignedWords(t);
   const rounds = {
     CR1: 'DECLARED CHAIN:\nD1: Joseph is named father.\n[L1] Matthew 1:19 "Then Joseph her husband"\n[L3] Hebrews 6:6; Matthew 1:24\n[L4] Social shame.',
     CR2: 'ANSWER: Matthew 1:19\n[L1] Matthew 1:19 "Then Joseph her husband"\n[L3] Hebrews 6:6 "put [him] to an open shame."; Matthew 1:24 "took unto him his wife"\n[L4] Social shame before household taking.',
@@ -1257,7 +1262,8 @@ test('C8-7: Step 2 send-back sends Draft 7 defects once, never disqualifies or a
   });
 });
 
-test('C8-8: Draft 7 fields (meanings, both_agree, rows_answered, missed_half) parse, copy on Reconsideration/V5/Temp updates, clear on MISSES->MEETS downgrade, and render cleanly', () => {
+test('C8-8: Draft 7 fields (meanings, both_agree, rows_answered, missed_half) parse, copy on Reconsideration/V5/Temp updates, clear on MISSES->MEETS downgrade, and render cleanly', t => {
+  olderSignedWords(t);
   const validLayers = {
     l1: 'Matthew 1:19 "Then Joseph her husband"',
     l2: 'paradeigmatizo',
@@ -1472,7 +1478,8 @@ test('C8-8: Draft 7 fields (meanings, both_agree, rows_answered, missed_half) pa
   assert.ok(mdFlagged.includes(RULING_AND_GRADE_DIFFER_LABEL));
 });
 
-test('C8-9: Step 2 retry timeout/unparseable preserves vote, stamps Draft 7 lacks, and never leaks Draft 7 codes into V3 faults', async () => {
+test('C8-9: Step 2 retry timeout/unparseable preserves vote, stamps Draft 7 lacks, and never leaks Draft 7 codes into V3 faults', async t => {
+  olderSignedWords(t);
   const rounds = {
     CR1: 'DECLARED CHAIN:\nD1: Joseph is named father.\n[L1] Matthew 1:19 "Then Joseph her husband"\n[L3] Hebrews 6:6; Matthew 1:24\n[L4] Social shame.',
     CR2: 'ANSWER: Matthew 1:19\n[L1] Matthew 1:19 "Then Joseph her husband"\n[L3] Hebrews 6:6; Matthew 1:24\n[L4] Social shame before household taking.',
@@ -1884,7 +1891,8 @@ test('C8-10: #6017 delta checks -- missed_half on UNFOOTED/overlapping/off-colli
   assert.equal(dOffColOk.length, 0, 'Off-collision MISSES with real missed_half + Psalm 132:11 passes cleanly');
 });
 
-test('C8-D7-FA-FB (WALL-17782 F-A & F-B): switch-OFF parity for answer-check laid-verse reader and downgraded collision break fields on BOTH sides', () => {
+test('C8-D7-FA-FB (WALL-17782 F-A & F-B): switch-OFF parity for answer-check laid-verse reader and downgraded collision break fields on BOTH sides', t => {
+  olderSignedWords(t);
   const prevWf = process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
   const prevJl = process.env.JUDGES_LAYERS_RULE_ENABLED;
   try {
@@ -2085,7 +2093,8 @@ test('C8-D7-FA-FB (WALL-17782 F-A & F-B): switch-OFF parity for answer-check lai
   }
 });
 
-test('C8-D7-ENFORCERS-D3: verbatim 25bab20de Draft 3 placed straight after WEIGH_FIRST_DRAFT7_RULE in Central Enforcer & Final Oversight ONLY when BOTH switches ON (0-byte diff otherwise, Judges untouched)', async () => {
+test('C8-D7-ENFORCERS-D3: verbatim 25bab20de Draft 3 placed straight after WEIGH_FIRST_DRAFT7_RULE in Central Enforcer & Final Oversight ONLY when BOTH switches ON (0-byte diff otherwise, Judges untouched)', async t => {
+  olderSignedWords(t);
   const {
     WEIGH_FIRST_ENFORCERS_FORM_DRAFT3,
     buildCentralEnforcerMessages,
@@ -2165,7 +2174,8 @@ test('C8-D7-ENFORCERS-D3: verbatim 25bab20de Draft 3 placed straight after WEIGH
   }
 });
 
-test('C8-D7-COMMIT12-COMPOSE: 4-way matrix of COMMIT12_GROUND_A_DRAFT5_ENABLED x JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED composes cleanly across Judges, Central Enforcer, and Final Oversight', () => {
+test('C8-D7-COMMIT12-COMPOSE: 4-way matrix of COMMIT12_GROUND_A_DRAFT5_ENABLED x JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED composes cleanly across Judges, Central Enforcer, and Final Oversight', t => {
+  olderSignedWords(t);
   const prevC12 = process.env.COMMIT12_GROUND_A_DRAFT5_ENABLED;
   const prevWf = process.env.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED;
   const prevJl = process.env.JUDGES_LAYERS_RULE_ENABLED;

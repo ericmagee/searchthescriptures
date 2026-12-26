@@ -1,0 +1,179 @@
+/**
+ * The judges' new signed words: one finding, one grade, and an UNPROVEN side cannot win (order of Wall 19335).
+ * The three texts are the operator's page word for word, and W4's list. No model is called; each case stands on both sides.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { evaluateOption1ChainSurvival } from '../core/contracts.ts';
+import { openGradeHasItsParts } from '../core/open_grade_parts.ts';
+import { judgesNewSignedWordsEnabled, noFailedLink } from '../core/signed_words.ts';
+import { deriveSeatOutcome, renderLedgerMarkdown, validateJudgeLedger } from '../core/verdict_ledger.ts';
+import {
+  buildCentralEnforcerMessages, buildFinalOversightMessages, buildPanelPosturePrompt, buildReconsiderationUserPrompt,
+  buildVerdictLedgerJudgeMessages, buildVerdictLedgerRetryUserPrompt, JUDGE_ENFORCER_JAGR, POSTURE_PART2, PANEL_POSTURE_PROMPT,
+} from '../prompts/panel_prompts.ts';
+
+const NAMES = ['JUDGES_NEW_SIGNED_WORDS_ENABLED', 'BREAK_RULE_SIGNED_WORDS_ENABLED', 'JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED'];
+function withEnv<T>(set: Record<string, string>, fn: () => T): T {
+  const was = NAMES.map(n => process.env[n]);
+  NAMES.forEach(n => (set[n] === undefined ? delete process.env[n] : (process.env[n] = set[n])));
+  try { return fn(); } finally { NAMES.forEach((n, i) => (was[i] === undefined ? delete process.env[n] : (process.env[n] = was[i]))); }
+}
+const on = <T>(fn: () => T): T => withEnv({ [NAMES[0]]: 'true' }, fn);
+const off = <T>(fn: () => T): T => withEnv({}, fn);
+
+/** Commitments 7, 8 and 17 as the operator read them. */
+const NEW = [
+  "At each collision point I decide which link the pressed verses agree with. I read the meaning each side showed for each verse pressed there, set both links against those verses, and rule: a link that cannot agree with a pressed verse's meaning fails (Commitment 3); a link that agrees with the meaning of every verse pressed there STANDS, also where the other side's link agrees with it: such a press has shown no fault in the link. I then name the meaning I ruled for each of those verses and quote the link's own words that agree with it. Where the sides show different meanings for one verse, I rule which shown meaning the verse's own layers support (its words, the lexicon line quoted whole, its cross-references), and I quote them; a meaning shown by cutting a lexicon line fails. A collision is UNDERDETERMINED only when the two shown meanings differ, the verse's own layers support each of them alike, and the pressed link agrees with one and, under the other, either cannot agree or loses the footing it showed at that verse. I then quote the words of the pressed verse that support each meaning, and I name the lower layer that is missing for a decision. Where the meaning I rule leaves the link unbroken but takes away a verse it stood on, that verse no longer counts for its [L4]. A block that loses its [L1] verse loses its [L2] and its [L3] with it, for there is no Layer 2 without Layer 1, no Layer 3 without Layers 1 and 2. I then count every lower layer the link still has in the record, not only those at this verse; several [L3] verses are one lower layer. A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference; a link left with fewer is UNFOOTED_L4, whether it affirms or denies. The collision itself then reads STANDS: the verse does not break the link, it only no longer carries it. While the layers support the two meanings alike, the verse still counts and the collision stays open. A LINK BROKEN (Defender or Challenger) must meet each step of the answer laid at that point. A break that leaves a laid step unmet is not finished: I weigh that step, and then I grade the collision. Explicit [L1]-[L3] Scripture overrides an unproven [L4] inference: I never grade UNDERDETERMINED when one side's link relies on an unstated fact or lineage contradicted by an explicit [L1]-[L3] rule laid in the record. In my LINK TALLY, each contested point P1..Pn strictly records my own collision grade for that point (DEFENDER LINK BROKEN tallies CHALLENGER, CHALLENGER LINK BROKEN tallies DEFENDER, and UNDERDETERMINED or STANDS tallies SPLIT, with no second award on open collisions). ANSWER CHECK counts are recorded for visibility only and do not mechanically decide a point. That a side answered is not a ground; an answer is weighed for whether it shows the fit, not counted because it was given. My rulings show two lower layers, as Commitment 2 requires. My count of premises follows from these rulings and does not replace them.",
+  "How the case is judged. To win, the challenger must break the defender's chain, the linked argument the defender builds for the topic, and keep its own chain unbroken, with no link of it left open. Defeating one isolated verse or term does not break the chain. A link fails in one of two ways: the other side shows that it cannot agree with the meaning of a verse pressed against it, as the debaters show that meaning with its layers, and its own side shows no fit (Commitment 3); or its own side concedes it or leaves it without footing. Each narrowing after the second counts as one failed link. A chain breaks when its keystone is broken or conceded, or when two of its links fail, the defender's and the challenger's alike. When the defender's chain survives (KEYSTONE: STANDS, DEFENSE STANDING not COLLAPSED [no more than one failed link], and no EXCLUSIVITY UNMET), the defender's unbroken chain stands under this chain-breaking burden, and it wins when no link of it is left open; and LINK TALLY across P1..Pn records the collision-grade tally on the locked record. A chain that is not broken is not by that alone proven. The pressed link is left open when the press on it is proven and I grade the collision UNDERDETERMINED. A side that is not COLLAPSED and has a link left open is UNPROVEN. An UNPROVEN side cannot win, the defender and the challenger alike. Where neither side can win, the result is UNDERDETERMINED. I grade each collision by its verses and their layers, never to give a win or to take one away.",
+  "At the verdict I set the two whole positions side by side, read each with all its witnesses together, and name the one that holds; my grades and LINK TALLY FINAL line agree with it. A side that is UNPROVEN is not named as the one that holds. Where neither side is proven, I say so.",
+];
+/** What no page of a judge or an enforcer may still say. */
+const OLD = [
+  'a link that agrees with all of them stands.', "both links agree with every pressed verse's meaning", 'is UNDERDETERMINED at most', 'makes the collision UNDERDETERMINED at most',
+  'A chain breaks in one of two ways', '0 DEFENDER LINK BROKEN collisions', 'WHICH HOLDS line is my deciding vote', "naming that seat's deciding vote",
+  'when both readings remain open on the quoted text', 'mere non-statement', 'Ruling 185 symmetric matrix',
+];
+const link = (side: string, id: string, num: number) => ({ id, side, num, claim: 'x', is_keystone: num === 1 });
+const CHECKLIST: any = {
+  defender_links: [1, 2, 3].map(n => link('DEFENDER', `D${n}`, n)),
+  challenger_links: [1, 2, 3].map(n => link('CHALLENGER', `C${n}`, n)),
+  pressed_verses: [{ id: 'V1', side: 'DEFENDER', verse: 'Matthew 1:18', means: 'He was not yet her husband.', target_link: 'D2' }, { id: 'V2', side: 'CHALLENGER', verse: 'Acts 2:30', means: 'The seed is of the loins.', target_link: 'C2' }],
+  collisions: [
+    { id: 'P1', target_side: 'DEFENDER', def_link: 'D2', chal_link: 'C2', premise: 2, verse: 'Matthew 1:18', verses: ['Matthew 1:18'] },
+    { id: 'P2', target_side: 'CHALLENGER', def_link: 'D2', chal_link: 'C2', premise: 2, verse: 'Acts 2:30', verses: ['Acts 2:30'] },
+  ],
+};
+const ROUNDS = {
+  CR1: 'D1: a\nD2: b\nD3: c', DR1: 'C1: a\nC2: b\nC3: c', CR2: 'c', DR2: 'd',
+  CR3: '## LINK 2\n\n[L1] Matthew 1:18 "before they came together"\n[L4] The espousal stood.', DR3: '## LINK 2\n\n[L1] Acts 2:30 "of the fruit of his loins"\n[L4] The oath is of the throne.', CR4: 'g', DR4: 'h',
+};
+const text = (m: Array<{ content: string }>) => m.map(x => x.content).join('\n');
+const pages: Record<string, () => string> = {
+  posture: () => buildPanelPosturePrompt(),
+  judge: () => text(buildVerdictLedgerJudgeMessages({ topic: 'T', rounds: ROUNDS } as any, CHECKLIST)),
+  enforcer: () => text(buildCentralEnforcerMessages(ROUNDS, CHECKLIST)),
+  oversight: () => text(buildFinalOversightMessages(ROUNDS, [], ['sol'])),
+};
+const count = (t: string, w: string) => t.split(w).length - 1;
+
+test('NS-1: the agreement holds the three commitments word for word, once each; off it is the text of today', () => {
+  assert.equal(off(() => buildPanelPosturePrompt()), PANEL_POSTURE_PROMPT);
+  assert.equal(NEW.filter(words => on(() => buildPanelPosturePrompt()).includes(words)).length, 3);
+  const [today, page] = [off, on].map(at => at(() => buildPanelPosturePrompt(true, true, true, true)));
+  for (const words of NEW) assert.equal(count(page, words), 1, words.slice(0, 40));
+  for (const words of OLD) assert.equal(count(page, words), 0, words);
+  // Every other commitment stands as it was signed.
+  const parts = (t: string) => t.slice(t.indexOf('### Commitment 1. ')).split(/(?=### Commitment \d+\. )/);
+  const [was, is] = [parts(today), parts(page)];
+  assert.equal(was.length, is.length);
+  assert.deepEqual(was.flatMap((c, i) => (c === is[i] ? [] : [c.match(/Commitment (\d+)/)![1]])), ['7', '8', '17']);
+});
+
+test('NS-2: no page of a judge, of the Central Enforcer or of Final Oversight says the old rule; each says the new one at its place', () => {
+  for (const [name, page] of Object.entries(pages)) {
+    const now = on(page);
+    for (const words of OLD) assert.equal(count(now, words), 0, `${name}: ${words}`);
+    if (name !== 'posture') {
+      assert.equal(count(now, 'COLLISIONS are graded by Commitment 7. The pressed link "STANDS" when it agrees'), count(off(page), 'actually contradict or exclude the link -- never merely'), name);
+      assert.ok(count(now, 'a block that loses its [L1] verse loses its [L2] and its [L3] with it. Count every lower layer') >= 1, name);
+      assert.ok(!/[^.!?"'] A verse that the meaning you ruled/.test(now), `${name}: the sentence before ends with a stop`);
+    }
+  }
+  assert.equal(count(on(pages.oversight), 'that rests on silence alone, or whose layers do not show'), 1);
+});
+
+test('NS-3: the page of Reconsideration and its alarm', () => {
+  const page = () => buildReconsiderationUserPrompt([], true);
+  assert.equal(count(on(page), 'never to give a win or to take one away.'), 1);
+  assert.equal(count(off(page), 'The alarm is no ground for a grade'), 0);
+});
+
+test('NS-4: the new words never run beside the older break rule or Weigh First, and never pass over a place', () => {
+  for (const other of NAMES.slice(1)) assert.throws(() => withEnv({ [NAMES[0]]: 'true', [other]: 'true' }, () => judgesNewSignedWordsEnabled()), new RegExp(other));
+  assert.equal(off(() => judgesNewSignedWordsEnabled()), false);
+  assert.ok(JUDGE_ENFORCER_JAGR.length > 0 && POSTURE_PART2.length > 0);
+});
+
+const LAYERS = { l1: 'Acts 2:30 "of the fruit of his loins"', l2: 'osphys, G3751, the loin', l3: 'Romans 1:3 "of the seed of David"', links: { l1: 'It names the loins.', l2: 'It is of the body.', l3: 'It says the same.' }, l4: 'The rows lead there.' };
+type Mark = 'STANDS' | 'CONCEDED' | 'OPEN';
+/** The sheet of one judge: a mark for each link of each side; an open link has a press that is proven and a collision left open. */
+function sheet(def: Mark[], chal: Mark[]) {
+  const cl = JSON.parse(JSON.stringify(CHECKLIST));
+  cl.pressed_verses = [];
+  cl.collisions = [];
+  const ledger: any = { links: [], answer_checks: [], collisions: [] };
+  for (const [side, marks, p] of [['DEFENDER', def, 'D'], ['CHALLENGER', chal, 'C']] as const)
+    marks.forEach((m, i) => {
+      const id = `${p}${i + 1}`;
+      ledger.links.push({ id, side, is_keystone: i === 0, status: m === 'CONCEDED' ? 'CONCEDED' : 'STANDS', reason: 'r', layers: LAYERS });
+      if (m !== 'OPEN') return;
+      const n = cl.collisions.length + 1;
+      cl.collisions.push({ id: `P${n}`, target_side: side, def_link: p === 'D' ? id : null, chal_link: p === 'C' ? id : null, premise: 1, verse: 'Acts 2:30', verses: ['Acts 2:30'] });
+      ledger.collisions.push({ id: `P${n}`, target_side: side, def_link: p === 'D' ? id : '', chal_link: p === 'C' ? id : '', verse: 'Acts 2:30', grade: 'UNDERDETERMINED', reason: 'r', layers: LAYERS });
+    });
+  return { ledger, cl };
+}
+const S: Mark = 'STANDS', X: Mark = 'CONCEDED', O: Mark = 'OPEN';
+const derive = (def: Mark[], chal: Mark[]) => {
+  const { ledger, cl } = sheet(def, chal);
+  const d: any = deriveSeatOutcome(ledger, { checklist: cl } as any);
+  return [d.defense_standing, d.challenge_standing, d.result_word];
+};
+
+test('NS-5: the result of a sheet: an UNPROVEN side cannot win, on either side; the marks are the same on and off', () => {
+  const table: Array<[Mark[], Mark[], string[], string]> = [
+    // defender, challenger, standings and result with the new words, result of today
+    [[S, S, S], [S, S, S], ['SELF-SUPPORTED', 'SELF-SUPPORTED', 'DEFENDER WINS'], 'DEFENDER WINS'],
+    [[S, O, S], [S, S, S], ['UNPROVEN', 'SELF-SUPPORTED', 'UNDERDETERMINED'], 'DEFENDER WINS'],
+    [[S, S, S], [S, O, S], ['SELF-SUPPORTED', 'UNPROVEN', 'DEFENDER WINS'], 'DEFENDER WINS'],
+    [[S, X, S], [S, S, S], ['PROP-DEPENDENT', 'SELF-SUPPORTED', 'DEFENDER WINS'], 'DEFENDER WINS'],
+    [[S, X, O], [S, S, S], ['UNPROVEN', 'SELF-SUPPORTED', 'UNDERDETERMINED'], 'DEFENDER WINS'],
+    [[X, S, S], [S, S, S], ['COLLAPSED', 'SELF-SUPPORTED', 'CHALLENGER WINS'], 'CHALLENGER WINS'],
+    [[X, S, S], [S, O, S], ['COLLAPSED', 'UNPROVEN', 'UNDERDETERMINED'], 'CHALLENGER WINS'],
+    [[S, X, X], [S, X, O], ['COLLAPSED', 'UNPROVEN', 'UNDERDETERMINED'], 'CHALLENGER WINS'],
+    [[S, X, X], [S, X, S], ['COLLAPSED', 'PROP-DEPENDENT', 'CHALLENGER WINS'], 'CHALLENGER WINS'],
+    [[S, X, X], [X, S, O], ['COLLAPSED', 'COLLAPSED', 'UNDERDETERMINED'], 'UNDERDETERMINED'],
+  ];
+  for (const [def, chal, want, today] of table) {
+    assert.deepEqual(on(() => derive(def, chal)), want, `${def} | ${chal}`);
+    assert.equal(off(() => derive(def, chal))[2], today, `today: ${def} | ${chal}`);
+  }
+});
+
+test('NS-6: an UNPROVEN side with a failed link is no side without one', () => {
+  assert.equal(on(() => noFailedLink('UNPROVEN', 1)), false);
+  assert.equal(on(() => noFailedLink('UNPROVEN', 0)), true);
+  assert.equal(off(() => noFailedLink('UNPROVEN', 1)), true);
+  assert.equal(on(() => noFailedLink('SELF-SUPPORTED')), true);
+});
+
+test('NS-7: an open grade has its parts only with two quotes of the pressed verse and the layer that is missing', () => {
+  const verse = 'When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.';
+  const c = (reason: string): any => ({ id: 'P1', grade: 'UNDERDETERMINED', reason, layers: null });
+  const whole = '"before they came together" carries the one and "was espoused to Joseph" the other; no [L3] row decides.';
+  assert.equal(openGradeHasItsParts(c(whole), verse), true);
+  assert.equal(openGradeHasItsParts(c(whole.replace('no [L3] row decides', 'both stand')), verse), false);
+  assert.equal(openGradeHasItsParts(c(whole.replace('was espoused to Joseph', 'words of another place')), verse), false);
+  assert.equal(openGradeHasItsParts(c('Both readings remain open.'), verse), false);
+});
+
+for (const [side, id, p, d] of [['DEFENDER', 'P1', 'V1', 'D2'], ['CHALLENGER', 'P2', 'V2', 'C2']] as const)
+  test(`NS-8 ${side}: an open grade without its parts goes back once with the words of W4 and the record; no grade is named as wanted`, () => {
+    const ledger = (reason: string): any => ({
+      links: [...CHECKLIST.defender_links, ...CHECKLIST.challenger_links].map((l: any) => ({ id: l.id, side: l.side, status: 'STANDS', reason: 'r', layers: LAYERS })),
+      answer_checks: CHECKLIST.pressed_verses.map((v: any) => ({ id: v.id, side: v.side, verse: v.verse, grade: 'MISSES', reason: 'r', layers: LAYERS })),
+      collisions: CHECKLIST.collisions.map((x: any) => ({ ...x, grade: x.id === id ? 'UNDERDETERMINED' : 'STANDS', reason: x.id === id ? reason : 'r', layers: LAYERS })),
+    });
+    const kjv = { 'MATTHEW 1:18': 'before they came together, she was found with child', 'ACTS 2:30': 'of the fruit of his loins, according to the flesh, he would raise up Christ' };
+    const back = (reason: string) => validateJudgeLedger(ledger(reason), ROUNDS, undefined, CHECKLIST, { kjvTextByRef: kjv } as any).defects.filter(x => x.code === ('OPEN_WITHOUT_ITS_PARTS' as string));
+    assert.equal(off(() => back('Both stand.')).length, 0);
+    const [defect, ...more] = on(() => back('Both stand.'));
+    assert.equal(more.length, 0);
+    const page = on(() => buildVerdictLedgerRetryUserPrompt([defect], true, { onlyItemsAtFault: true }));
+    assert.ok(page.includes(`COLLISION ${id}: you left it UNDERDETERMINED. Rule first which shown meaning the verse's own layers support: its words, the lexicon line quoted whole, its cross-references. If they support one, grade the link by that meaning. If they support both alike, quote the words of the pressed verse that support each and name the missing layer.`));
+    assert.ok(page.includes(CHECKLIST.pressed_verses.find((v: any) => v.id === p).means), 'the meaning of the pressing side is printed');
+    assert.ok(page.includes(side === 'DEFENDER' ? 'The espousal stood.' : 'The oath is of the throne.'), 'the pressed link is printed');
+    assert.ok(!/exclude/i.test(defect.send_line!));
+    assert.match(defect.reason, new RegExp(`\\(LINK ${d}\\)$`));
+  });
