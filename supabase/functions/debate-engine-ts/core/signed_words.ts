@@ -22,9 +22,16 @@ export const TWO_QUESTIONS =
   "Whether a link cannot agree is settled by two questions, in this order, under the meaning I rule for the verse. First: does the verse speak of the one the link speaks about, and of the act or the state that the link affirms or denies of that one? A link or a verse that says no, every or only, or that gives a rule or a kind, speaks about each one that its words take in or shut out. A link that names one doer of an act is met by a verse that names another doer only where one alone can have done that act, or where the link or the verse shuts the other out. If the verse does not speak of that, it cannot break the link: the collision reads STANDS. Second, if it does: can the link and that meaning both be true? What the verse's own words and their laid grammar state, or another laid row states, a limit or an event among them, counts as it stands. A limit, a qualifier or a further event that no laid row states counts only where a side laid it in the debate as an inference that stands on at least two of the lower layers, shown, with the link from each to the inference, and those layers support it. I supply none myself (Commitment 2). If both can be true, the link agrees. If they cannot, or can only by something that does not count, it cannot agree. Wherever the collision reads STANDS, I ask also whether the link has lost a verse it stood on. In every case I quote the link's words, and the verse's words that carry the meaning. A weak answer by itself is no ground for a break. Where the verse's layers support two meanings alike, I ask both questions under each.";
 const LEXICON_CUT = 'a meaning shown by cutting a lexicon line fails.';
 
-/** Commitments 7, 8 and 17. */
+/** Commitment 13, Draft 3 (the operator's card of 06:46 CST 12-26, file md5 c452548cd323a736fa2a90f89a39ec6f): a broken link is proved by the two questions, UNFOOTED_L4 by the count. */
+export const COMMITMENT_13: Swap = [
+  'Every adverse grade (DEFENDER LINK BROKEN, CHALLENGER LINK BROKEN, FORCED, MISSES, FAILS, UNEXHIBITED, or an adverse RESULT or KEYSTONE) must prove textual exclusion across all four layers ([L1] + [L2] + [L3] + [L4]) from the debate\'s quoted rows; bare assertions from convention ("cannot be reassigned", "cannot mean", or bare silence) without proved textual exclusion across those four layers are not grounds, for either side alike.',
+  'Every adverse grade (DEFENDER LINK BROKEN, CHALLENGER LINK BROKEN, FORCED, MISSES, FAILS, UNEXHIBITED, or an adverse RESULT or KEYSTONE) must be proved across all four layers ([L1] + [L2] + [L3] + [L4]) from the debate\'s quoted rows. For a broken link that proof is the answer to the two questions of Commitment 7: the link and the verse cannot both be true, or can only by something that does not count there. UNFOOTED_L4 is proved by the count of the lower layers that the link still has under Commitment 7 (or by circular footing), not by showing that the link is false. Bare assertions from convention ("cannot be reassigned", "cannot mean", or bare silence) without that proof are not grounds, for either side alike.',
+];
+
+/** Commitments 7, 8, 13 and 17. */
 const SIGNED: readonly Swap[] = [
   [LEXICON_CUT, `${LEXICON_CUT} ${TWO_QUESTIONS}`],
+  COMMITMENT_13,
   [
     'a link that agrees with all of them stands.',
     "a link that agrees with the meaning of every verse pressed there STANDS, also where the other side's link agrees with it: such a press has shown no fault in the link. I then name the meaning I ruled for each of those verses and quote the link's own words that agree with it.",
@@ -59,7 +66,8 @@ const SIGNED: readonly Swap[] = [
   ],
 ];
 
-/** The live rule on the pages of the judges and the enforcers: ground (a), and the collisions. */
+/** The live rule on the pages of the judges and the enforcers: its heading, ground (a), and the collisions. */
+const HEADING: Swap = ['UNFOOTED_L4 & TEXTUAL-EXCLUSION BOUNDARY', 'UNFOOTED_L4 & COLLISION BOUNDARY'];
 const TAKEN_AWAY =
   ' A verse that the meaning you ruled at a pressed verse takes away does not count for it, and a block that loses its [L1] verse loses its [L2] and its [L3] with it. Count every lower layer the link still has in the record, not only those at this verse; several [L3] verses are one lower layer. Quote the words that take the verse away, and name the verse and its layer, in `reason`; your own `layers` for that grade show the ruling that takes it away, not the rows the link lost';
 const COLLISIONS: Swap = [
@@ -105,7 +113,7 @@ export function signedWords(text: string, agreement: string): string {
 export const liveRuleWords = (rule: string): string => {
   const groundB = '; or (b) CIRCULAR FOOTING:';
   const stop = /[.!?]["']?$/.test(rule.split(groundB)[0]) ? '' : '.';
-  return when(rule, [groundB, `${stop}${TAKEN_AWAY}${groundB}`], COLLISIONS);
+  return when(rule, HEADING, [groundB, `${stop}${TAKEN_AWAY}${groundB}`], COLLISIONS);
 };
 export const silenceLeavesNothingOpen = (line: string, tick: '"' | '`'): string =>
   when(line, [

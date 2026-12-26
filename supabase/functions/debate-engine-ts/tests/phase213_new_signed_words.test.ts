@@ -59,7 +59,7 @@ const pages: Record<string, () => string> = {
 };
 const count = (t: string, w: string) => t.split(w).length - 1;
 
-test('NS-1: the agreement holds the three commitments word for word, once each; off it is the text of today', () => {
+test('NS-1: the agreement holds the changed commitments word for word, once each; off it is the text of today', () => {
   assert.equal(off(() => buildPanelPosturePrompt()), PANEL_POSTURE_PROMPT);
   assert.equal(NEW.filter(words => on(() => buildPanelPosturePrompt()).includes(words)).length, 3);
   const [today, page] = [off, on].map(at => at(() => buildPanelPosturePrompt(true, true, true, true)));
@@ -69,7 +69,7 @@ test('NS-1: the agreement holds the three commitments word for word, once each; 
   const parts = (t: string) => t.slice(t.indexOf('### Commitment 1. ')).split(/(?=### Commitment \d+\. )/);
   const [was, is] = [parts(today), parts(page)];
   assert.equal(was.length, is.length);
-  assert.deepEqual(was.flatMap((c, i) => (c === is[i] ? [] : [c.match(/Commitment (\d+)/)![1]])), ['7', '8', '17']);
+  assert.deepEqual(was.flatMap((c, i) => (c === is[i] ? [] : [c.match(/Commitment (\d+)/)![1]])), ['7', '8', '13', '17']);
 });
 
 test('NS-2: no page of a judge, of the Central Enforcer or of Final Oversight says the old rule; each says the new one at its place', () => {

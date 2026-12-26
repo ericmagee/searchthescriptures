@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { LINK_WORDS_RULE, linkWordsFault, linkWordsOf, soundLinkWords } from '../core/link_words.ts';
 import { partsMissingLines } from '../core/open_grade_parts.ts';
-import { TWO_QUESTIONS } from '../core/signed_words.ts';
+import { COMMITMENT_13, TWO_QUESTIONS } from '../core/signed_words.ts';
 import { applyReconsiderationAndOversight, deriveSeatOutcome, renderLedgerMarkdown, stampUnresolvedWeighFirstLacks, validateJudgeLedger } from '../core/verdict_ledger.ts';
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import { runWaveBjReconPhaseForOutcomes, runWaveBjStep2RetryInFreshStep, stageEnforcers, stagePanelOversightAnswers } from '../orchestrator/stages_panel.ts';
@@ -368,3 +368,17 @@ for (const [side, id, pressed, good, wrong] of SIDES) {
     assert.deepEqual([r.sent.length, r.sent[0].includes('"link_words":"'), r.c.grade], [1, false, 'STANDS']);
   });
 }
+
+test('C13-1: Commitment 13 stands once in its new words where the judges sign and on the page of the enforcer, and no page of today says "textual exclusion"', async () => {
+  assert.deepEqual(COMMITMENT_13.map(t => createHash('md5').update(t).digest('hex')), ['32faa9bfe50dd409a7e871c744eab7f6', '0fe53f09b02cc2e62f4284eead8d3699'], 'the two texts of the file with the yes, letter for letter');
+  const [was, now] = COMMITMENT_13;
+  const pages = { ...PAGES, sign: () => buildPanelPosturePrompt(true, true, true, true) };
+  const signed = await on(pages.sign);
+  assert.deepEqual([count(signed, now), count(signed, was)], [1, 0]);
+  assert.deepEqual([count(await off(pages.sign), now), count(await off(pages.sign), was)], [0, 1]);
+  for (const [name, page] of Object.entries(pages)) {
+    assert.doesNotMatch(await on(page), /textual[ -]exclusion|prove textual/i, name);
+    assert.equal(count(await off(page), 'UNFOOTED_L4 & TEXTUAL-EXCLUSION BOUNDARY'), count(await on(page), 'UNFOOTED_L4 & COLLISION BOUNDARY'), name);
+  }
+  assert.ok(count(await on(PAGES.judge), 'UNFOOTED_L4 & COLLISION BOUNDARY') === 1 && count(await on(PAGES.enforcer), 'UNFOOTED_L4 & COLLISION BOUNDARY') === 1);
+});
