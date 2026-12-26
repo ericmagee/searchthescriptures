@@ -15,6 +15,8 @@ export const grantsBesideReadingsEnabled = (): boolean => isOn('GRANTS_BESIDE_RE
 
 /** The Central Enforcer reads beside the parts of the judges' sheets; its result waits for its own step. */
 export const centralEnforcerReadsEarlyEnabled = (): boolean => isOn('CENTRAL_ENFORCER_READS_EARLY_ENABLED');
+/** The last dashboard reading begins right after the last close, beside the steps that come before the panel. */
+export const lastReadingAfterCloseEnabled = (): boolean => isOn('LAST_READING_AFTER_CLOSE_ENABLED');
 /** A note that a judge's statement was not audited in full stays in the record and leaves the pages the models read. */
 export const auditNotesOffPagesEnabled = (): boolean => isOn('AUDIT_NOTES_OFF_PAGES_ENABLED');
 /** The notes a page shows: all but those that name the judge of an audit. */

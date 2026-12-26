@@ -1330,6 +1330,7 @@ export async function evaluateDashboardSignOffWithOptionalRetry(
 export async function stageBadTestimonyDashboard(
   cp: DebateCheckpoint,
   transports?: OrchestratorTransports,
+  stepDeadlineMs?: number,
 ): Promise<DebateCheckpoint> {
   const cfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   if (!cfg.enabled) {
@@ -1392,7 +1393,7 @@ export async function stageBadTestimonyDashboard(
         return fact ? `${side ? `${side}: ` : ''}${fact}` : '';
       })
       .filter(Boolean);
-    return stagePhase2ReadingsStep1(cp, transports, 4, notStatedLines);
+    return stagePhase2ReadingsStep1(cp, transports, 4, notStatedLines, stepDeadlineMs);
   }
 
   if (!cfg.partBEnabled) {
@@ -1751,10 +1752,11 @@ export async function stageBadTestimonyDashboard(
 export async function stageBadTestimonyDashboardStep2(
   cp: DebateCheckpoint,
   transports?: OrchestratorTransports,
+  stepDeadlineMs?: number,
 ): Promise<DebateCheckpoint> {
   const prev = cp.bad_testimony_dashboard;
   if (prev?.enabled && prev.phase2_pending_step?.after_round === 4 && transports?.llm) {
-    return stagePhase2ReadingsStep2(cp, transports, 4);
+    return stagePhase2ReadingsStep2(cp, transports, 4, stepDeadlineMs);
   }
   if (!prev || !prev.enabled || prev.status !== 'STEP1_COMPLETE' || !prev.admin_step1_validation) {
     return {
@@ -2276,8 +2278,8 @@ export async function stagePhase2ReadingsStep1(
   transports: OrchestratorTransports,
   afterRound: 2 | 3 | 4,
   factsMarkedNotStatedOverride?: string[],
+  stepDeadlineMs: number = Date.now() + PHASE2_STEP_BUDGET_MS,
 ): Promise<DebateCheckpoint> {
-  const stepDeadlineMs = Date.now() + PHASE2_STEP_BUDGET_MS;
   const { step1: step1Stage, step2: step2Stage, done: doneStage } = phase2NextStages(afterRound);
   const cfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   if (!cfg.enabled || !cfg.readingsEnabled || !transports?.llm) {
@@ -3228,8 +3230,8 @@ export async function stagePhase2ReadingsStep2(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
   afterRound: 2 | 3 | 4,
+  stepDeadlineMs: number = Date.now() + PHASE2_STEP_BUDGET_MS,
 ): Promise<DebateCheckpoint> {
-  const stepDeadlineMs = Date.now() + PHASE2_STEP_BUDGET_MS;
   const { step2: step2Stage, done: doneStage } = phase2NextStages(afterRound);
   const prevDash = cp.bad_testimony_dashboard;
   const pending = prevDash?.phase2_pending_step;
