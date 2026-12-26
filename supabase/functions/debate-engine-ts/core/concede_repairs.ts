@@ -42,16 +42,16 @@ export function agreeBesideAnotherGrade(
 export const agreeWithNoLine = (id: string, nums: number[]): string =>
   `LINK ${id}: THE ACKNOWLEDGMENT answers NO on line${nums.length > 1 ? 's' : ''} ${nums.join(', ')}, and your answer to the concede is AGREE. Give your answer once more: OVERRIDE with the ground and its layers, or AGREE with the reason the entry is right, each with its layers.`;
 
-/** The form of a ground, for the comparison of two of them: the same line, fact, ground and rows, in the same words. */
+/** The form of a ground, for the comparison of two of them: the same line, fact, ground and rows, with the same link from each, in the same words. */
 export interface GroundLike {
   fact?: string | string[];
   ground?: string;
-  shown?: Array<{ row: string; words: string }>;
+  shown?: Array<{ row: string; words: string; link?: string }>;
 }
 const flat = (s: unknown): string => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 export function sameGround(a: GroundLike, b: GroundLike): boolean {
   const key = (g: GroundLike): string =>
-    JSON.stringify([[g.fact ?? []].flat().map(flat).filter(Boolean).sort(), flat(g.ground), [...new Set((g.shown || []).map(s => `${flat(s.row)}|${flat(s.words)}`))].sort()]);
+    JSON.stringify([[g.fact ?? []].flat().map(flat).filter(Boolean).sort(), flat(g.ground), [...new Set((g.shown || []).map(s => `${flat(s.row)}|${flat(s.words)}|${flat(s.link)}`))].sort()]);
   return Boolean(flat(a.ground)) && key(a) === key(b);
 }
 

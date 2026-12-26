@@ -222,6 +222,7 @@ test('CR-11: the same ground is the same fact, ground and rows, in any order and
   assert.equal(sameGround(a, { ...a, fact: ['he knew her.'], shown: [...a.shown].reverse() }), true);
   assert.equal(sameGround(a, { ...a, shown: a.shown.slice(1) }), false);
   assert.equal(sameGround(a, { ...a, ground: 'ROW' }), false);
+  assert.equal(sameGround({ ...a, shown: [{ ...a.shown[0], link: 'one way' }] }, { ...a, shown: [{ ...a.shown[0], link: 'another way' }] }), false, 'the same rows with another link are another ground');
   assert.equal(sameGround({ shown: [] }, { shown: [] }), false);
 });
 
