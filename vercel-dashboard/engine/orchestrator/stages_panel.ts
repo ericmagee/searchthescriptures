@@ -3713,9 +3713,10 @@ export async function runWaveBjLayersSendBackForOutcomes(
 
       // WALL-17653 #2(e) + WALL-17751 #1 + WALL-17755 #5: when consequence switch is ON and both
       // send-back attempts fail, mark as NOT COMPLETE with its reason and NO result word (HELD/BROKEN),
-      // treated as a failed judge rather than left-out layers. Only for what makes a ruling not entered: a quote that was
-      // not found or an [L4] that is too long leaves the judge and its sheet (Wall 19282, 4).
-      const blocks = missingItems.some(m => m.codes.some(c => BLOCKING_JUDGE_LAYER_DEFECT_CODES.has(c)));
+      // treated as a failed judge rather than left-out layers. Only for layers that are missing: a quote that was not found
+      // or an [L4] that is too long leaves the judge and its sheet (Wall 19282, 4), and a ruling that lacks only its
+      // statement is not entered, as where the judge answers without it (Wall 19312, 2).
+      const blocks = missingItems.some(m => m.codes.some(c => c !== 'MISSING_STATEMENT' && BLOCKING_JUDGE_LAYER_DEFECT_CODES.has(c)));
       if (conseqOn && callError && blocks) {
         const heldReason = `NOT COMPLETE: layers send-back failed twice (${callError.slice(0, 180)})`;
         addedLogs.push({
