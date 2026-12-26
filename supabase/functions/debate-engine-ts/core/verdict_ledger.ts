@@ -11,6 +11,7 @@ import type { ReconShown } from './recon_shown.ts';
 import { keystoneStatementEnabled, parseKeystoneEntries, type KeystoneEntry } from './keystone_statement.ts';
 import { breakRuleSignedWordsEnabled, NO_OTHER_LINK_NAMED, openCollisionsWithoutOtherLink } from './break_rule.ts';
 import { decisionsGroundedOnSilence, silenceNotAGroundEnabled } from './silence_ground.ts';
+import { linkIdNow } from './concede_repairs.ts';
 import { circularGroundQuoted, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from './circular_ground.ts';
 import { JUDGE_L4_MAX_CHARS } from './cure.ts';
 import { givenTwice, givenTwiceLine, parseGivenOnce } from './given_once.ts';
@@ -1400,8 +1401,9 @@ export function parseJudgeLedgerJson(
     .filter(x => x && typeof x === 'object')
     .map((rawItem, idx) => {
       const it = rawItem as Record<string, unknown>;
-      const side = listedAs(allListed, it.id)?.side ?? normSide(it.side);
-      const id = String(it.id || `${side === 'DEFENDER' ? 'D' : 'C'}${idx + 1}`).trim().toUpperCase();
+      const given = linkIdNow(it, String(it.id || '').trim());
+      const side = listedAs(allListed, given)?.side ?? normSide(it.side);
+      const id = (given || `${side === 'DEFENDER' ? 'D' : 'C'}${idx + 1}`).toUpperCase();
       const isKs =
         side === 'DEFENDER'
           ? defKeystoneIds.size > 0
@@ -1720,7 +1722,7 @@ export function parseConcedeAnswersArray(
   for (const rawItem of rawArr) {
     if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) continue;
     const it = rawItem as Record<string, unknown>;
-    const id = String(it.id || it.link_id || '').trim().replace(/^LINK\s+/i, '').trim().toUpperCase();
+    const id = linkIdNow(it, String(it.id || it.link_id || '').trim().replace(/^LINK\s+/i, '').trim().toUpperCase());
     const ansRaw = String(it.answer || '').trim().toUpperCase();
     if (ansRaw !== 'AGREE' && ansRaw !== 'OVERRIDE') {
       if (parseDefects) {

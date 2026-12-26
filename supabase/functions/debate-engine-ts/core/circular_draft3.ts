@@ -223,6 +223,8 @@ export function linksNamedIn(words: string, side: string): string[] {
 
 /** The name of a link at the head of a line, "## LINK D3:", "**3. LINK 4:**", "D3 -", "CLAIM D3"; a name further on in it names no block. */
 const HEAD_NAME = /^\s*(?:#+\s*)?(?:[*_`]+\s*)?(?:\d+\s*[.)]\s*)?(?:[*_`]+\s*)?(?:(?:(?:LINK|CLAIM|PREMISE)\s+)?([DC]\d+|CK)|(?:LINK|CLAIM|PREMISE)\s+(\d+))\b/i;
+/** A line of a chain: the link, with a bullet or a number before it, and a mark after it. */
+const ENTRY_MARK = /^\s*(?:[-\u2022]\s*)?(?:\d+\s*[.)]\s*)?(?:(?:LINK|CLAIM|PREMISE)\s+)?(?:[DC]?\d+|CK)\s*(?:\([^()]*\)\s*)?(?:[.:)]|[-\u2010-\u2015])/i;
 /** Beside it the heading of an answer: "### ANSWER: Luke 1:35 -- D4 --". */
 const ANSWER_NAME = /^\s*#+\s*ANSWER\s*:.*?\s(?:-{1,2}|[\u2013\u2014])\s*([DC]\d+|CK)\b/i;
 /** Or a title that closes with the one link it serves: "## THE ACCOUNT (footing of D3)", "## THE UNTOLD ACT (link D4)". */
@@ -259,11 +261,21 @@ export function namedLinkGround(
   const quoted = [...declared.keys()].filter(id => lineOf(id).split(' ').length >= 3 && g.includes(lineOf(id)));
   if (quoted.length > 0) {
     const beside = quoted.filter(id => linksNamedIn(g.split(lineOf(id)).join(' | '), side).includes(id));
+    const unnumbered = (l: string): string => bare(l).replace(/^\d+ (?=(?:link )?(?:[dc]\d+|ck)\b)/, '');
     // A line is no reason for itself: the link of this block, or the line of the chain that is charged. Another link that
     // states the side's answer is a reason, and the step drawn from it is circular.
-    const charged = bare(quote).replace(/^\d+ (?=(?:link )?(?:[dc]\d+|ck)\b)/, '').replace(/^(?:l[1-4] )?(?:(?:link )?(?:[dc]?\d+|ck)\b ?){1,2}(?:keystone\b ?)?/, '');
-    const itself = (id: string): boolean => id === own || (charged !== '' && block.split('\n').some(l => headLink(l, side) === id && bare(l).includes(charged)));
-    if (beside.length > 0 && beside.every(itself)) return { valid: false, reject_code: 'CLASS1_GROUND_EQUALS_QUOTE' };
+    const charged = unnumbered(quote).replace(/^(?:l[1-4] )?(?:(?:link )?(?:[dc]?\d+|ck)\b ?){1,2}(?:keystone\b ?)?/, '');
+    // A declared line is the line of the chain itself, or, in a block that bears no link, one that opens with the link and
+    // a mark after it. A step in prose that opens with another link is none (AG, Wall 19551).
+    const isLineOf = (l: string, id: string): boolean =>
+      unnumbered(l) === unnumbered(declared.get(id) || '') || (own === null && ENTRY_MARK.test(l.replace(/[*_`#]+/g, '')) && headLink(l.replace(/^\s*[-*\u2022]\s+/, ''), side) === id);
+    const chargedLine = (id: string): boolean => charged !== '' && block.split('\n').some(l => isLineOf(l, id) && bare(l).includes(charged));
+    const itself = (id: string): boolean => id === own || chargedLine(id);
+    const refused = { valid: false, reject_code: 'CLASS1_GROUND_EQUALS_QUOTE' };
+    if (beside.length > 0 && beside.every(chargedLine)) return refused;
+    // A clause of the block under its heading, copied, is what the block gives as its reason; the older check judges it.
+    if (own && bare(withoutHeadName(block)).includes(g)) return null;
+    if (beside.length > 0 && beside.every(itself)) return refused;
     // Words of the charged block itself are its own reason, whatever a declared line says too.
     if (inBlock.includes(g)) return null;
     if (beside.length === 0) return { valid: false, reject_code: 'CLASS1_GROUND_LINK_NOT_NAMED' };

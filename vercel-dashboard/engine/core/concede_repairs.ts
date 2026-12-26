@@ -19,7 +19,11 @@ export const overrideRuleNow = (text: string): string => (concedeRepairsEnabled(
 /** The live rule of the page, two sentences of PHASE2_B3_CONCEDE_ANSWERS_RULE. */
 export const GRADE_FOLLOWS_ANSWER = 'On AGREE the link is graded CONCEDED. On OVERRIDE you grade the link by the rules above.';
 
-const up = (s: unknown): string => String(s ?? '').trim().replace(/^LINK\s+/i, '').trim().toUpperCase();
+/** The link that a reply names: "D2", "LINK D2" or, as our own line prints it, "LINK D2:"; under `id` or `link_id` (Walls 19545 B, 19551). */
+const up = (s: unknown): string => String(s ?? '').trim().replace(/^LINK\s+/i, '').replace(/[\s:]+$/, '').toUpperCase();
+export const linkIdOf = (x: { id?: unknown; link_id?: unknown } | null | undefined): string => up(x?.id || x?.link_id);
+/** The same for the readers that stand in the live engine too: with the switch off they read as today. */
+export const linkIdNow = (x: { id?: unknown; link_id?: unknown }, today: string): string => (concedeRepairsEnabled() ? linkIdOf(x) || today : today);
 
 /** The answer and the grade do not go together: AGREE beside another grade than CONCEDED, or OVERRIDE beside CONCEDED (W4, Wall 19520 A 4). */
 export const answerBesideGradeLine = (id: string, answer: 'AGREE' | 'OVERRIDE', grade: string): string =>

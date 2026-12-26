@@ -468,3 +468,30 @@ test("CD-21 a step that concludes the side's answer from the link that states it
       }
     }
   }));
+
+test('CD-22 only the declared line is no reason for itself: a step in prose that opens with another link, and a clause of the block, are judged as reasons (AG, Wall 19551)', () =>
+  under(ON, () => {
+    for (const side of SIDES) {
+      const { x, yes, third, r } = SEAT[side];
+      const base = round(side, `With ${x}4`);
+      const declared = declaredLinesOf([base], side);
+      const n = `[${r}] ${x}4: ${yes}`;
+      const code = (block: string, quote: string, ground = n) => { const got = namedLinkGround(ground, side, block, declared, quote); return got === null ? null : got.valid ? 'VALID' : got.reject_code; };
+      const say = yes.replace(/\.$/, '');
+      for (const step of [`${x}4 establishes that ${say}, therefore ${third}.`, `LINK 4 proves ${say}, so ${third}.`, `1. LINK ${x}4 shows ${say}, therefore ${third}.`]) {
+        for (const quote of [step, step.replace(/^1\. /, ''), say]) assert.equal(code(`## LINK ${x}3\n${ROWS(1)}\n[L4] ${step}\n${step}`, quote), 'VALID', `${side}: ${step} | ${quote}`);
+      }
+      // A chain with a bullet before each line, or in a block that opens with its first line.
+      for (const mark of ['- ', '\u2022 ', '* ', '2. ', '- **', '']) {
+        const line = `${mark}${x}4: ${yes}`;
+        for (const top of ['## DECLARED CHAIN\n', '']) {
+          const block = `${top}${mark}${x}3: ${third}.\n${line}`;
+          for (const quote of [line, `${x}4: ${yes}`, yes]) assert.equal(code(block, quote, `[${r}] LINK ${x}4: ${yes}`), 'CLASS1_GROUND_EQUALS_QUOTE', `${side}: ${block} | ${quote}`);
+        }
+      }
+      // The reason clause of the block, copied, is left to the older check; the line of the block's own link is still none.
+      const because = `[L4] Because LINK ${x}3 says ${third}, it follows that the whole household was bound to keep him.`;
+      assert.equal(code(`## LINK ${x}3\n${ROWS(1)}\n${because}`, because, `[${r}] LINK ${x}3 says ${third}`), null, side);
+      assert.equal(code(`## LINK ${x}3\n${ROWS(1)}\n[L4] I infer that ${third}.`, `[L4] I infer that ${third}.`, `[${r}] ${x}3: ${third}`), 'CLASS1_GROUND_EQUALS_QUOTE', side);
+    }
+  }));

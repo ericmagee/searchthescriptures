@@ -1,5 +1,5 @@
 import { answerCheckConditionEnabled, checkConditionLines, checkStatementIs, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from '../core/answer_check_condition.ts';
-import { answerBesideAnotherGrade, answerBesideGradeLine, approvedKey, concedeRepairsEnabled } from '../core/concede_repairs.ts';
+import { answerBesideAnotherGrade, answerBesideGradeLine, approvedKey, concedeRepairsEnabled, linkIdOf } from '../core/concede_repairs.ts';
 import { decisionStatementsEnabled, namesBothSides, RESULT_STATEMENT_FORM, resultStatementOf, statementOf, statementText, withStatementOf } from '../core/decision_statements.ts';
 import { mendedLine, readWholeSheet, unreadableSheetReason } from '../core/sheet_mend.ts';
 import {
@@ -4866,7 +4866,7 @@ async function showApprovedGrounds(cp: DebateCheckpoint, transports: Orchestrato
   const stepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
   const checklist = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
   const stage = 'PANEL_APPROVED_GROUND';
-  const idUp = (s: unknown): string => String(s || '').trim().replace(/^LINK\s+/i, '').trim().toUpperCase();
+  const idUp = (s: unknown): string => linkIdOf({ id: s });
   const each = <T extends JudgeSeatOutcome>(list: T[] | undefined): Promise<T[]> => Promise.all(
     (list || []).map(async (j): Promise<T> => {
       const grounds = groundsToShow(j, approved, dash);
@@ -4915,10 +4915,10 @@ async function showApprovedGrounds(cp: DebateCheckpoint, transports: Orchestrato
         ca.answer !== 'OVERRIDE' || ((ca.counts || []).length > 0 && ca.counts!.every(it => hasValidDecisionLayers(it.layers, true) && l4Fits(it.layers)));
       const wholeIn = (o: Record<string, unknown> | null): JudgeConcedeAnswer[] => answersIn(o).filter(ca => concedeAnswerIsWhole(ca) && l4Fits(ca.layers) && itemsWhole(ca));
       const gradeIn = (o: Record<string, unknown> | null, id: string): Record<string, unknown> | undefined =>
-        (Array.isArray(o?.links) ? (o!.links as Array<Record<string, unknown> | null>) : []).find(l => idUp(l?.id) === id) || undefined;
+        (Array.isArray(o?.links) ? (o!.links as Array<Record<string, unknown> | null>) : []).find(l => linkIdOf(l) === id) || undefined;
       const readGrade = (l: Record<string, unknown> | undefined): string | undefined => {
         if (!l) return undefined;
-        const read = parseJudgeLedgerJson(JSON.stringify({ links: [l], answer_checks: [], collisions: [] }), checklist, { noDefaultGradeOnInvalid: true })?.links.find(x => idUp(x.id) === idUp(l.id))?.status;
+        const read = parseJudgeLedgerJson(JSON.stringify({ links: [l], answer_checks: [], collisions: [] }), checklist, { noDefaultGradeOnInvalid: true })?.links.find(x => idUp(x.id) === linkIdOf(l))?.status;
         return read === 'UNREADABLE' ? undefined : read;
       };
       const saysWhy = (l: Record<string, unknown>): boolean => !decisionStatementsEnabled() || Boolean(statementOf(l) || statementText(l.reason));
@@ -4958,11 +4958,11 @@ async function showApprovedGrounds(cp: DebateCheckpoint, transports: Orchestrato
           // Each part of the second reply that is whole takes its place; what it lacks stays as the first reply gave it.
           const newer = wholeIn(obj2).filter(ca => lacking.includes(idUp(ca.id)));
           const has = (id: string): boolean => newer.some(ca => idUp(ca.id) === id);
-          const regraded = lacking.flatMap(id => [gradeIn(obj2, id)]).filter((l): l is Record<string, unknown> => l !== undefined && gradeLacks(l, idUp(l.id)).length === 0);
+          const regraded = lacking.flatMap(id => [gradeIn(obj2, id)]).filter((l): l is Record<string, unknown> => l !== undefined && gradeLacks(l, linkIdOf(l)).length === 0);
           obj = {
             ...(obj || {}),
             concede_answers: [...answersIn(obj).filter(ca => !has(idUp(ca.id))), ...newer],
-            links: [...links.flatMap(id => (regraded.some(l => idUp(l.id) === id) ? [] : gradeIn(obj, id) || [])), ...regraded],
+            links: [...links.flatMap(id => (regraded.some(l => linkIdOf(l) === id) ? [] : gradeIn(obj, id) || [])), ...regraded],
             result_statement: resultStatementOf(obj2) || resultStatementOf(obj),
           };
           thread = [...asked, { role: 'assistant', content: again }];
@@ -4985,7 +4985,7 @@ async function showApprovedGrounds(cp: DebateCheckpoint, transports: Orchestrato
       // With an OVERRIDE that lifts the concede the judge grades the link; without a whole grade the first answer stands.
       const entered = withFacts(dash?.phase2_entered_conceded || [], dash);
       const lifted = [...byId.keys()].filter(id => !concedesThatStand(entered, checked.answers).has(id));
-      const asGiven = Array.isArray(obj?.links) ? (obj!.links as Array<Record<string, unknown> | null>).filter(l => lifted.includes(idUp(l?.id))).map(l => ({ ...l, id: idUp(l!.id) })) : [];
+      const asGiven = Array.isArray(obj?.links) ? (obj!.links as Array<Record<string, unknown> | null>).filter(l => lifted.includes(linkIdOf(l))).map(l => ({ ...l, id: linkIdOf(l) })) : [];
       const graded = asGiven.length > 0
         ? parseJudgeLedgerJson(JSON.stringify({ links: asGiven, answer_checks: [], collisions: [] }), checklist, { noDefaultGradeOnInvalid: true })
         : null;
@@ -6275,7 +6275,7 @@ export function takeGradeWithLayers(items: unknown[], reply: Record<string, unkn
   // The return names the link as "LINK D2", and so may the reply; its answer beside the grade is read so too.
   const given = (Array.isArray(reply?.items) ? (reply!.items as unknown[]) : []).map(g => {
     const x = g as Record<string, unknown> | null;
-    return x && typeof x === 'object' ? { ...x, id: String(x.id || x.link_id || '').trim().replace(/^LINK\s+/i, '') } : g;
+    return x && typeof x === 'object' ? { ...x, id: linkIdOf(x) } : g;
   });
   const graded = takeEnforcerGrades(items, { items: given }, asked);
   return graded.map((x, i) => {

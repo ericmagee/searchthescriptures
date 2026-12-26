@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AGREE_AFTER_A_REFUSAL, answerBesideAnotherGrade, sameGround } from '../core/concede_repairs.ts';
 import { validateConcedeAnswersVsAcknowledgment } from '../core/bad_testimony_dashboard.ts';
+import { parseConcedeAnswersArray, parseJudgeLedgerJson } from '../core/verdict_ledger.ts';
 import { approvedGroundsOf, approvedGroundWaits, checkOverrides } from '../orchestrator/override_check.ts';
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import { runWaveBjReconPhaseForOutcomes, stagePanelOverrideCheck, takeGradeWithLayers } from '../orchestrator/stages_panel.ts';
@@ -207,6 +208,24 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
     named.concede_answers[0].id = `LINK ${id}`;
     const r = await go(make().cp, named);
     assert.deepEqual([r.asked.length, r.ca.answer, r.link.status], [1, 'OVERRIDE', 'STANDS']);
+  });
+
+  test(`CR-21 ${side}: every reader of the return takes "LINK ${id}:" and \`link_id\` for the link ${id} (AG, Wall 19551; our own line prints it so)`, async () => {
+    const answers = (name: object) => parseConcedeAnswersArray([{ ...name, answer: 'OVERRIDE', layers: OWN, statement: SAID }])?.[0]?.id;
+    const graded = (name: object) => parseJudgeLedgerJson(JSON.stringify({ links: [{ ...name, side, status: 'STANDS', layers: OWN, statement: SAID }], answer_checks: [], collisions: [] }), make().cp.canonical_checklist, { noDefaultGradeOnInvalid: true })?.links[0]?.id;
+    const names = [`LINK ${id}`, `LINK ${id}:`, `link ${id.toLowerCase()} :`, `${id}:`, id].flatMap(n => [{ id: n }, { link_id: n }]);
+    on();
+    for (const name of names) {
+      assert.deepEqual([answers(name), graded(name)], [id, id], JSON.stringify(name));
+      assert.equal((takeGradeWithLayers([{ id, kind: 'link', grade: 'STANDS', layers: LAYERS, reason: 'old' }], { items: [{ ...name, grade: 'CONCEDED', layers: OWN, statement: SAID }] }, [id]) as any[])[0].grade, 'CONCEDED', JSON.stringify(name));
+      const reply = lift({}, { id: undefined, ...name });
+      reply.concede_answers[0] = { ...reply.concede_answers[0], id: undefined, ...name };
+      const r = await go(make().cp, reply);
+      assert.deepEqual([r.asked.length, r.ca.answer, r.link.status], [1, 'OVERRIDE', 'STANDS'], JSON.stringify(name));
+    }
+    on(false);
+    assert.equal(graded({ id: `LINK ${id}` }), `LINK ${id}`, 'with the switch off the sheet is read as today');
+    on();
   });
 
   test(`CR-16 ${side}: an AGREE kept after the return is charged by no later check; the first sheet still goes back (BUG-CR-1)`, () => {
