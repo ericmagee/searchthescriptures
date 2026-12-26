@@ -1753,6 +1753,24 @@ export function parsePlyAnswerBlocks(ownText: unknown): PlyAnswerBlock[] {
 }
 
 /**
+ * The answers of a round, each with `together`: its own lines and those of every other answer whose head shares a verse
+ * with it. The rows laid at one verse under several heads are read as one answer (Walls 19456, 19458 C, 19579 B 2).
+ */
+export function answersByVerse(ownText: unknown): Array<PlyAnswerBlock & { together: string[] }> {
+  const refRe = new RegExp(KJV_REF_SRC, 'g');
+  const blocks = parsePlyAnswerBlocks(ownText).map(b => ({
+    b,
+    verses: new Set([...expandRangeKeys(b.ref), ...[...b.head.split(/["\u201c]|\bMEANS\b/i)[0].matchAll(refRe)].flatMap(m => expandRangeKeys(m[1]))]),
+  }));
+  let groups: Array<{ verses: Set<string>; of: typeof blocks }> = [];
+  for (const x of blocks) {
+    const same = groups.filter(g => [...x.verses].some(v => g.verses.has(v)));
+    groups = [...groups.filter(g => !same.includes(g)), { verses: new Set([...same.flatMap(g => [...g.verses]), ...x.verses]), of: [...same.flatMap(g => g.of), x] }];
+  }
+  return blocks.map(x => ({ ...x.b, together: groups.find(g => g.of.includes(x))!.of.flatMap(o => o.b.lines) }));
+}
+
+/**
  * Pure TypeScript port of Rev 46 `PLY.checkReq` (`LIB[3909]`):
  * checks that required companion verses appear in non-`[L4]` lines or explicitly quoted
  * ref+quote pairs inside the matching `ANSWER:` block (unquoted `[L4]`-only mentions do NOT satisfy).
@@ -1761,7 +1779,7 @@ export function checkPlyRequiredVerses(
   ownText: unknown,
   rules: PlyRequiredVerseRule[],
 ): PlyRequiredVerseFinding[] {
-  const blocks = parsePlyAnswerBlocks(ownText);
+  const blocks = answersByVerse(ownText);
   const refRe = new RegExp(KJV_REF_SRC, 'g');
   const rqRe = new RegExp(KJV_REF_SRC + '[^"\\u201c\\n]{0,40}["\\u201c][^"\\u201d\\n]{4,}["\\u201d]', 'g');
   const qrRe = new RegExp('["\\u201c][^"\\u201d\\n]{4,}["\\u201d][^\\n]{0,20}' + KJV_REF_SRC, 'g');
@@ -1782,13 +1800,13 @@ export function checkPlyRequiredVerses(
 
   for (const b of blocks) {
     const bKeys = new Set<string>();
-    const nonL4 = b.lines.filter(l => !/^[\s>*_-]*\[L4\]/i.test(l));
+    const nonL4 = b.together.filter(l => !/^[\s>*_-]*\[L4\]/i.test(l));
     for (const l of nonL4) {
       for (const m of l.matchAll(refRe)) {
         for (const k of expandRangeKeys(m[1])) bKeys.add(k);
       }
     }
-    for (const l of b.lines) {
+    for (const l of b.together) {
       for (const m of l.matchAll(rqRe)) {
         for (const k of expandRangeKeys(m[1])) bKeys.add(k);
       }
@@ -2508,7 +2526,7 @@ export function checkSight1826Luke134(
   const sightSet = new Set((servedSights || []).map(x => Number(x)).filter(Number.isFinite));
   if (!sightSet.has(1826)) return [];
 
-  const blocks = parsePlyAnswerBlocks(ownText);
+  const blocks = answersByVerse(ownText);
   const refRe = new RegExp(KJV_REF_SRC, 'g');
   const rqRe = new RegExp(KJV_REF_SRC + '[^"\\u201c\\n.!?]{0,40}["\\u201c][^"\\u201d\\n]{4,}["\\u201d]', 'g');
   const qrRe = new RegExp('["\\u201c][^"\\u201d\\n]{4,}["\\u201d][^\\n.!?]{0,20}' + KJV_REF_SRC, 'g');
@@ -2520,13 +2538,13 @@ export function checkSight1826Luke134(
     if (!targetsLuke34Or35) continue;
 
     const bKeys = new Set<string>(headExpanded);
-    const nonL4 = b.lines.filter(l => !/^[\s>*_-]*\[L4\]/i.test(l));
+    const nonL4 = b.together.filter(l => !/^[\s>*_-]*\[L4\]/i.test(l));
     for (const l of nonL4) {
       for (const m of l.matchAll(refRe)) {
         for (const k of expandRangeKeys(m[1])) bKeys.add(k);
       }
     }
-    for (const l of b.lines) {
+    for (const l of b.together) {
       for (const m of l.matchAll(rqRe)) {
         for (const k of expandRangeKeys(m[1])) bKeys.add(k);
       }
@@ -2535,7 +2553,7 @@ export function checkSight1826Luke134(
       }
     }
 
-    const blockText = b.lines.join('\n');
+    const blockText = b.together.join('\n');
     const paired = bKeys.has('Luke 1:34') && bKeys.has('Luke 1:35');
     const hasL4WithL1L3 =
       /\[L4\]/i.test(blockText) && /\[L1\]/i.test(blockText) && /\[L3\]/i.test(blockText);
@@ -2656,12 +2674,14 @@ export function checkSight32LukeSpan(
     ref: string;
     head: string;
     lines: string[];
+    /** The lines of every answer at the same verse. */
+    together?: string[];
     seedKeys: string[];
     checkD4Spirit: boolean;
   }
 
   const targets: SpanTargetBlock[] = [];
-  const answerBlocks = parsePlyAnswerBlocks(raw);
+  const answerBlocks = answersByVerse(raw);
   for (const b of answerBlocks) {
     const headExpanded = expandRangeKeys(b.ref);
     const isMatt118 = headExpanded.includes('Matthew 1:18');
@@ -2671,6 +2691,7 @@ export function checkSight32LukeSpan(
       ref: b.ref,
       head: b.head,
       lines: b.lines,
+      together: b.together,
       seedKeys: headExpanded,
       checkD4Spirit: isMatt118,
     });
@@ -2733,10 +2754,10 @@ export function checkSight32LukeSpan(
   // round already laid the complete 5-verse Sight 32 Luke span (e.g. Run 16 `CR3 LINK 5` lays
   // `Luke 1:31, 1:34, 1:39, 1:42, 1:43` while `LINK 1` merely mentions `Matthew 1:25` in summary).
   const evaluated = targets.map(t => {
-    const bKeys = collectBlockKeys(t.lines, t.seedKeys);
+    const bKeys = collectBlockKeys(t.together || t.lines, t.seedKeys);
     const blockText = t.lines.join('\n');
     const missingRefs = SIGHT_32_SPAN_REQUIRED_REFS.filter(k => !bKeys.has(k));
-    const hasF1CovenantOrigin = SIGHT_32_COVENANT_ORIGIN_RE.test(blockText);
+    const hasF1CovenantOrigin = SIGHT_32_COVENANT_ORIGIN_RE.test((t.together || t.lines).join('\n'));
     const hasSpiritWitnessRow = bKeys.has('John 3:6') || bKeys.has('Luke 1:15');
     const d4SpiritMissing = t.checkD4Spirit && (!hasF1CovenantOrigin || !hasSpiritWitnessRow);
     const fenceImperfectWarn = hasSight32FenceImperfectViolation(blockText);
@@ -2751,7 +2772,7 @@ export function checkSight32LukeSpan(
     if (blockHasAll5LukeRefs(lb.lines, [])) fullSpanBlockRefs.add(`LINK ${lb.linkNum}`);
   }
   for (const ab of answerBlocks) {
-    if (blockHasAll5LukeRefs(ab.lines, expandRangeKeys(ab.ref))) fullSpanBlockRefs.add(ab.ref);
+    if (blockHasAll5LukeRefs(ab.together, expandRangeKeys(ab.ref))) fullSpanBlockRefs.add(ab.ref);
   }
 
   const out: Sight32SpanFinding[] = [];
