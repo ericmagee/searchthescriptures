@@ -31,6 +31,7 @@ export const RESTS_ON_FORMS =
 export const TWO_QUESTIONS_FORM =
   '"two_questions":[{"meaning":"...","speaks_of_it":"YES|NO","added":"...","rests_on":{...},"both_true":"YES|NO|NOT ASKED"}]';
 export const STILL_RESTS_ON_FORM = '"still_rests_on":{"l1":"...","l2":"...","l3":"..."}';
+export const KEPT_OPEN_BECAUSE_FORM = '"kept_open_because":"..."';
 
 /** An answer graded MEETS beside its press left open (Walls 19878 D, 19883 B): three ways out, and code changes no grade. */
 export const MEETS_BESIDE_OPEN_RULE =
@@ -52,11 +53,12 @@ export const stillRestsOnRuleLines = (start = '', owed = ''): string[] => (on() 
 /** The fields in a form that serves every kind of item. */
 export const twoQuestionsField = (): string => (on() ? `${TWO_QUESTIONS_FORM},` : '');
 export const stillRestsOnField = (): string => (on() ? `,${STILL_RESTS_ON_FORM}` : '');
-/** In a sheet's form: after `link_words` of each collision, and after the layers of a link that stands. */
+/** In a sheet's form: after `link_words` of each collision, `kept_open_because` on the UNDERDETERMINED example, and after the layers of a link that stands. */
 export const withTwoQuestionsInForms = (form: string): string =>
   on()
     ? form
         .replace(/"link_words":"[^"]*",/g, at => `${at}${TWO_QUESTIONS_FORM},`)
+        .replace(/"grade":"UNDERDETERMINED"/g, at => `${at},${KEPT_OPEN_BECAUSE_FORM}`)
         .replace(/("side":"DEFENDER"(?:,"layers":\{"l1":[^[\]]*?"l4":"[^"]*"\})?)(,(?:"statement":"[^"]*",)?"status":"STANDS")/, (_, a: string, b: string) => `${a},${STILL_RESTS_ON_FORM}${b}`)
         .replace(/("kind":"link",(?:"grade":"[^"]*",)?"layers":\{"l1":[^[\]]*?"l4":"[^"]*"\})/, at => `${at},${STILL_RESTS_ON_FORM}`)
     : form;

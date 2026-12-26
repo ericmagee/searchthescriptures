@@ -76,13 +76,18 @@ const PAGES: Record<string, () => string> = {
 };
 
 test('TQ-1: with it off no page names the fields; with it on the rule, the forms and the fields stand once on each page that asks for them, and no page leaves a press open for silence', async () => {
-  for (const [name, page] of Object.entries(PAGES)) assert.ok(!/two_questions|still_rests_on/.test(await off(page)), name);
+  for (const [name, page] of Object.entries(PAGES)) assert.ok(!/two_questions|still_rests_on|kept_open_because/.test(await off(page)), name);
   for (const name of ['judge', 'call2', 'enforcer', 'recon']) {
     const page = await on(PAGES[name]);
     for (const rule of [TWO_QUESTIONS_RULE, RESTS_ON_FORMS]) assert.equal(count(page, rule), 1, name);
     if (name !== 'recon') assert.equal(count(page, STILL_RESTS_ON_RULE), 1, name);
     for (const [form] of page.matchAll(/\{"id":"P\d+"[^\n]*?"grade":"/g)) assert.equal(count(form, '"two_questions":['), 1, `${name}: ${form}`);
     assert.ok(!/"still_rests_on":\{[^}]*\},"still_rests_on"/.test(page) && count(page, '"still_rests_on":{') >= (name === 'recon' ? 0 : 1), name);
+  }
+  for (const name of ['judge', 'call2']) {
+    const page = await on(PAGES[name]);
+    assert.equal(count(page, '"grade":"UNDERDETERMINED","kept_open_because":"..."'), 1, `${name}: UNDERDETERMINED JSON example carries optional kept_open_because`);
+    assert.equal(count(page, '"kept_open_because":"..."'), 1, `${name}: kept_open_because appears only on the UNDERDETERMINED sample collision`);
   }
   assert.ok((await on(PAGES.judge)).includes('(emit only ID/link/verse/status or grade, `link_words` and `two_questions` on a collision, and `still_rests_on` on a kept link that has a collision)'), 'the rule on what a short entry holds leaves none of them out');
   for (const [name, page] of Object.entries(PAGES)) assert.ok(!/when both readings remain open|mere non-statement/.test(await on(page)), name);
