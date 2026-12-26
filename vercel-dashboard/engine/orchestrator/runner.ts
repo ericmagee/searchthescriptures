@@ -1,3 +1,5 @@
+import { lastReadingRunsBeside, stageAfterCloses } from './after_closes.ts';
+import type { StageRun } from './after_closes.ts';
 import {
   stageBadTestimonyDashboard,
   stageBadTestimonyDashboardStep2,
@@ -188,6 +190,20 @@ async function runStageCompat(
   return await (fn as FlexibleStageFn)(cp, transports);
 }
 
+/** The steps between the last close and the last dashboard reading, and that reading. */
+const checksAfterCloses = (t: OrchestratorTransports): Partial<Record<StageId, StageRun>> => ({
+  SYNTHESIS: cp => stageSynthesis(cp, t),
+  GROUNDING: cp => runStageCompat(stageGrounding, cp, t),
+  PRE_PANEL_ASSUME_AND_SYN: cp => stagePrePanelAssumeAndSyn(cp, t),
+  PRE_PANEL_CLOSE_DEF: cp => stagePrePanelCloseDef(cp, t),
+  PRE_PANEL_CLOSE_CHAL: cp => stagePrePanelCloseChal(cp, t),
+  EARLY_SAVE: cp => stageEarlySave(cp, t),
+});
+const lastReading = (t: OrchestratorTransports): Partial<Record<StageId, StageRun>> => ({
+  BAD_TESTIMONY_DASHBOARD: (cp, deadline) => stageBadTestimonyDashboard(cp, t, deadline),
+  BAD_TESTIMONY_DASHBOARD_STEP2: (cp, deadline) => stageBadTestimonyDashboardStep2(cp, t, deadline),
+});
+
 /**
  * Creates a fresh JSON-serializable `DebateCheckpoint` at `INIT_SEATS`.
  */
@@ -337,6 +353,8 @@ export async function stepDebate(
       next = await stageSingleRound(cp, transports, roundKey);
     } else if (retryKey) {
       next = await stageSingleRoundRetry(cp, transports, retryKey);
+    } else if (lastReadingRunsBeside(cp, checksAfterCloses(transports))) {
+      next = await stageAfterCloses(cp, checksAfterCloses(transports), lastReading(transports));
     } else {
       switch (current) {
         case 'INIT_SEATS':
