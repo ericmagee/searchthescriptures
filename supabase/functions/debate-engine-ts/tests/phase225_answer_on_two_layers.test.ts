@@ -1,0 +1,59 @@
+/** A right answer is not refused for one shortened gloss (Walls 19663 A 4, 19674 D). Both sides alike. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { applyP5ResponseUpdates } from '../core/bad_testimony_dashboard.ts';
+
+const LINE = 'So the servant had no man of that house before the feast was set.';
+const R1 = `The step.\n\n[L1] Genesis 24:54: "And they did eat and drink, he and the men that were with him, and tarried all night;"\n[L2] ebed (H5650, "servant, bondman")\n[L3] Genesis 24:33: "And there was set meat before him to eat: but he said, I will not eat."\n[L4] ${LINE}`;
+const SUM = 'Set my answer aside, and these rows still give the order: he will not eat, and then they eat.';
+const GOOD = `**Entry on my first line:** "${LINE}"\n\nANSWERED. The line stood on these layers in my first round.\n[L1] Genesis 24:54: "And they did eat and drink, he and the men that were with him, and tarried all night;"\n[L2] ebed (H5650): "a servant ... of the house"\n[L3] Genesis 24:33: "And there was set meat before him to eat: but he said, I will not eat."\n${SUM}`;
+
+for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const) {
+  const other = p === 'CR' ? 'DR' : 'CR';
+  const run = (copied: string, o: { cls?: string; reply?: string; first?: string; layersRound?: string; rounds?: Record<string, string>; on?: string } = {}) => {
+    const was = process.env.ANSWER_ON_TWO_LAYERS_ENABLED;
+    process.env.ANSWER_ON_TWO_LAYERS_ENABLED = o.on ?? 'true';
+    try {
+      const entry: any = {
+        num: 4, side, round: `${p}1`, entered_after_round: 2, line_pos_in_round: 5, link_id: null, quote: LINE, class: o.cls ?? 'CLASS 1', card: {},
+        status: 'OPEN', count: 1, laid_in_rounds: [`${p}1`], laid_quotes: [LINE],
+      };
+      const item: any = { num: 4, laid_again: 'NO', laid_quote: null, response: 'ANSWERED', layers_round: o.layersRound ?? `${p}1`, response_quote: copied, carries: 'both rows lead there', why: 'x' };
+      const rounds = { [`${p}1`]: o.first ?? R1, [`${p}3`]: o.reply ?? GOOD, ...o.rounds };
+      return applyP5ResponseUpdates([entry], [item], [item], 3, rounds)[0].status;
+    } finally {
+      if (was === undefined) delete process.env.ANSWER_ON_TWO_LAYERS_ENABLED;
+      else process.env.ANSWER_ON_TWO_LAYERS_ENABLED = was;
+    }
+  };
+
+  test(`P225-1 ${side}: the block copied whole, with one shortened gloss, is taken; so is a sentence copied from that reply`, () => {
+    assert.equal(run(GOOD), 'ANSWERED');
+    assert.equal(run(SUM), 'ANSWERED');
+    assert.equal(run('The rows carry it, as the side says.'), 'ANSWERED', 'the reader copies in its own words');
+    assert.equal(run(GOOD, { cls: 'CLASS 2' }), 'ANSWERED');
+    assert.equal(run(GOOD, { on: 'false' }), 'OPEN', 'as it was before');
+    assert.equal(run(SUM, { on: 'false' }), 'OPEN', 'as it was before');
+  });
+
+  test(`P225-2 ${side}: an answer whose layers did not stand there is still refused`, () => {
+    const one = GOOD.replace(/\n\[L3\][^\n]*/, '');
+    assert.equal(run(one, { reply: one }), 'OPEN', 'one layer');
+    const twice = one.replace(/(\n\[L1\][^\n]*)/, '$1$1');
+    assert.equal(run(twice, { reply: twice }), 'OPEN', 'one layer named twice');
+    const made = GOOD.replace('And there was set meat before him to eat: but he said', 'And the damsel said unto him that night');
+    assert.equal(run(made, { reply: made }), 'OPEN', 'words that did not stand in that round');
+    assert.equal(run(GOOD, { first: `[L4] ${LINE}` }), 'OPEN', 'layers laid only in the later round');
+    assert.equal(run(GOOD, { first: `[L4] ${LINE}`, rounds: { [`${other}1`]: R1 }, layersRound: `${other}1` }), 'OPEN', "the other side's round");
+    const again = GOOD.replace(/\[L3\][^\n]*/, '[L3] Genesis 24:54: "And they did eat and drink, he and the men that were with him, and tarried all night;"').replace(/\n\[L2\][^\n]*/, '');
+    assert.equal(run(SUM, { reply: again }), 'OPEN', 'one row under two marks');
+    const mixed = GOOD.replace('but he said, I will not eat."', 'but he said, I will not eat." and "she was his wife"');
+    assert.equal(run(mixed, { reply: mixed }), 'OPEN', 'a quotation beside it that did not stand there');
+    assert.equal(run('No reply.', { reply: 'Of another matter.' }), 'OPEN', 'no reply to the entry');
+    for (const blank of ['', 'null', 'none', 'n/a', '-']) assert.equal(run(blank), 'OPEN', blank);
+  });
+
+  test(`P225-3 ${side}: an outside sense and a silent change keep their own rule`, () => {
+    for (const cls of ['CLASS 3', 'CLASS 4']) assert.equal(run(GOOD, { cls }), 'OPEN', cls);
+  });
+}

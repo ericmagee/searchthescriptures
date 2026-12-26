@@ -74,6 +74,25 @@ const quotedOn = (line: string): string[] => {
 const NOTHING = /^\W*(?:none|null|n\/?a|nil|not laid|omitted)?\W*$/i;
 const textOf = (v: unknown): string => (Array.isArray(v) ? v.filter(x => typeof x === 'string').join(' ... ') : typeof v === 'string' ? v : '').trim();
 
+/**
+ * Whether the side's own reply to the entry shows two different lower layers that stood in the earlier round (Walls
+ * 19674 D, 19689 B). A layer counts where each quotation on its line, split at "...", stands there word for word, one of
+ * at least 12 letters among them. Which words the reader copied does not decide it, only that it copied some.
+ */
+export function twoLayersStoodBefore(copied: string, quotes: string[], replyRound: string, earlierRound: string): boolean {
+  if (!answerOnTwoLayersEnabled() || NOTHING.test(copied)) return false;
+  const stood = new Map<string, string>();
+  for (const { kind, row } of layersIn(replyToEntry(quotes, replyRound.replace(/\r\n/g, '\n')) || '')) {
+    const said = [...row.matchAll(/["\u201c]([^"\u201d]+)(?:["\u201d]|$)/g)].map(m => m[1]);
+    if (!said.some(w => plain(w, true).replace(/ /g, '').length >= 12) || !said.every(w => standsIn(w, [earlierRound]))) continue;
+    const words = said.map(w => plain(w, true)).join(' ');
+    if (![...stood.values()].includes(words)) stood.set(kind, words);
+  }
+  return stood.size >= 2;
+}
+const answerOnTwoLayersEnabled = (): boolean =>
+  /^(?:1|true|yes|on)$/i.test(String((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.ANSWER_ON_TWO_LAYERS_ENABLED ?? '').trim());
+
 /** The form of one refusal. Callers ask only for a response that comes to NONE. */
 export function refusalForm(fails: unknown, e: RefusedEntry): RefusalForm {
   if (e.class !== 'CLASS 1' && e.class !== 'CLASS 2') return 'NOT NEEDED';

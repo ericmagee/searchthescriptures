@@ -1,5 +1,5 @@
 import { answerRefused, refusedLineOf, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
-import { notCarried, refusalForm, refusedAnswerNamesLayerEnabled, withRefusedAnswerRule, type RefusalForm, type RefusalSentBack } from './refused_answer.ts';
+import { notCarried, refusalForm, refusedAnswerNamesLayerEnabled, twoLayersStoodBefore, withRefusedAnswerRule, type RefusalForm, type RefusalSentBack } from './refused_answer.ts';
 import type { AnswerRefused } from './entry_reply.ts';
 import { decisionStatementsEnabled, READER_STATEMENT_RULE, STATEMENT_FORM, withStatementOf } from './decision_statements.ts';
 import { parseDeclaredLinks } from './round_audit.ts';
@@ -9115,6 +9115,8 @@ export function applyP5ResponseUpdates(
     if (!roundText.trim()) return null;
     const normR = normalizeOverlapText(roundText);
     if (normQ.length >= 12 && normR.includes(normQ)) return rk;
+    const byOwnReply = (): string | null =>
+      /^CLASS [12]$/.test(entry.class) && twoLayersStoodBefore(q, [entry.quote, ...entry.laid_quotes], String(rounds[respRoundKey] || ''), roundText) ? rk : null;
     // WALL-17702 E (#5950 #3 & #5978 Defect 2): do NOT accept a bare verse reference or
     // fabricated prose response_quote solely because a verse reference appears in rounds[rk].
     // Match double-quoted spans separately from whole-token single-quoted spans (never pairing
@@ -9133,7 +9135,7 @@ export function applyP5ResponseUpdates(
         .filter(s => s.length >= 8);
       if (quotedSpans.length > 0) {
         if (quotedSpans.every(sp => normR.includes(sp))) return rk;
-        return null;
+        return byOwnReply();
       }
       const residue = normalizeOverlapText(
         q.replace(verseRefRe, ' ').replace(/\[(?:CR|DR)[1-4]\]/gi, ' ').replace(/\[L[1-4]\]/gi, ' '),
@@ -9142,7 +9144,7 @@ export function applyP5ResponseUpdates(
         return rk;
       }
     }
-    return null;
+    return byOwnReply();
   };
 
   return existingLedger.map(orig => {
