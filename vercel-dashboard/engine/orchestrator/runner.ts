@@ -4,6 +4,7 @@ import {
   stagePhase2ReadingsStep1,
   stagePhase2ReadingsStep2,
 } from './stages_dashboard.ts';
+import { withRowsOf, withStepCalls } from './failed_tries.ts';
 import { withFourLayers } from './four_layers_request.ts';
 import {
   DEFAULT_REV45_FLAGS,
@@ -313,7 +314,8 @@ export async function stepDebate(
   cp: DebateCheckpoint,
   plainTransports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
-  const transports = withFourLayers(plainTransports);
+  const { transports: told, calls } = withStepCalls(plainTransports);
+  const transports = withFourLayers(told);
   if (cp.done || cp.cancelled || cp.stage_cursor === 'DONE' || cp.stage_cursor === 'FAILED') {
     return cp;
   }
@@ -328,6 +330,9 @@ export async function stepDebate(
   const current = cp.stage_cursor;
   const stageStartMs = Date.now();
   const stageStartedAt = new Date(stageStartMs).toISOString();
+  // Snapshot call_costs before the stage runs so in-place cp.call_costs mutations inside a stage
+  // never alias `before` with `after` in withRowsOf (DEF-FCCR-1).
+  const beforeCp: DebateCheckpoint = { ...cp, call_costs: [...(cp.call_costs || [])] };
   let next: DebateCheckpoint;
 
   try {
@@ -519,7 +524,9 @@ export async function stepDebate(
           throw new Error(`Unsupported stage_cursor: ${String(current)}`);
       }
     }
+    next = withRowsOf(beforeCp, next, calls);
   } catch (err) {
+    cp = withRowsOf(beforeCp, cp, calls, true);
     if (await isRunCancelled(cp, transports)) {
       return {
         ...cp,
@@ -649,6 +656,7 @@ export async function stepDebate(
   if (next.cancelled || (await isRunCancelled(cp, transports))) {
     return {
       ...cp,
+      call_costs: next.call_costs,
       done: true,
       cancelled: true,
       error: next.error || cp.error || 'cancelled by operator',

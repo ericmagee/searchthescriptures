@@ -9075,7 +9075,7 @@ export function mergeEnforcerSeatsUsed(
   for (const s of existing || []) add(s);
   for (const s of extraSeats || []) add(s);
   for (const c of costs || []) {
-    if (c && c.seat && ENFORCER_COST_STAGE_RE.test(String(c.stage || ''))) {
+    if (c && c.seat && !c.failed_try && ENFORCER_COST_STAGE_RE.test(String(c.stage || ''))) {
       add(String(c.seat));
     }
   }
@@ -9095,7 +9095,7 @@ export function collectEnforcerSeatsUsed(cp: DebateCheckpoint): Set<string> {
     if (s) used.add(s);
   }
   for (const c of cp.call_costs || []) {
-    if (c && c.seat && ENFORCER_COST_STAGE_RE.test(String(c.stage || ''))) {
+    if (c && c.seat && !c.failed_try && ENFORCER_COST_STAGE_RE.test(String(c.stage || ''))) {
       used.add(String(c.seat));
     }
   }

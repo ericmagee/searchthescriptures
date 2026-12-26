@@ -19,6 +19,7 @@ import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 import { commit12GroundADraft5Enabled } from '../prompts/panel_prompts.ts';
 import { auditHeldRecordCap, parseDeclaredLinks } from '../core/round_audit.ts';
 import { parseLedgerDetailLine } from '../core/verdict_ledger.ts';
+import { CHARGE_NOT_KNOWN } from '../handlers/call_costs.ts';
 import { buildDebateRowTokensPayload, DRIVE_STUDY_FOLDER_ID } from './transports.ts';
 import type { CallCostEntry, DebateCheckpoint, EnforcerLogEntry, JudgeSeatOutcome, OrchestratorTransports } from './types.ts';
 
@@ -463,6 +464,7 @@ function buildCostSectionMarkdown(
   let priceListTotal = 0;
   let unpricedCalls = 0;
   const withoutRow = new Map<string, number>();
+  const failedModels = new Set<string>();
   for (const c of cp.call_costs || []) {
     const key = c.m || c.model || 'unknown';
     const g = byModel.get(key) || {
@@ -489,6 +491,7 @@ function buildCostSectionMarkdown(
     } else {
       g.unpriced++;
       unpricedCalls++;
+      if (c.priced === false) failedModels.add(key);
       if (c.priced !== false && opts?.modelPrices?.length) withoutRow.set(key, (withoutRow.get(key) || 0) + 1);
     }
     byModel.set(key, g);
@@ -513,7 +516,7 @@ function buildCostSectionMarkdown(
     [...byModel.entries()]
       .map(
         ([m, g]) =>
-          `| ${m} | ${g.calls} | ${g.i} | ${g.cr} | ${g.w} | ${g.o} | ${g.unpriced === g.calls ? 'no price' : '$' + g.usd.toFixed(6) + (g.unpriced ? ` (${g.unpriced} unpriced)` : '')} | ${[...g.sources].join(', ') || 'unpriced'} |`,
+          `| ${m} | ${g.calls} | ${g.i} | ${g.cr} | ${g.w} | ${g.o} | ${g.unpriced === g.calls ? (withoutRow.has(m) || !failedModels.has(m) ? 'no price' : CHARGE_NOT_KNOWN) : '$' + g.usd.toFixed(6) + (g.unpriced ? ` (${g.unpriced} unpriced)` : '')} | ${[...g.sources].join(', ') || 'unpriced'} |`,
       )
       .join('\n')
   );
@@ -1393,7 +1396,7 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
     `[AUDIT: LINK-ROUND FORMAT CHECK (LRF) -- ${lrfMissing.length ? `missing LINK headings in [${lrfMissing.join(', ')}]` : 'all present link rounds carry LINK headings'}]`,
   );
   // (b3) 7 additional Build Save Body audit lines: SYNTHESIS USAGE, ORACLE LAYERS, CLOSE PRESS LIST, CR1 CHECK, PRESSED-WITH CAP, PANEL SEAT LEFT UNFILLED, REMOVED SEAT
-  const synthCalls = (cp.call_costs || []).filter(c => c.stage === 'SYNTHESIS');
+  const synthCalls = (cp.call_costs || []).filter(c => c.stage === 'SYNTHESIS' && !c.failed_try);
   if (synthCalls.length) {
     const sc = synthCalls[synthCalls.length - 1];
     auditLines.push(

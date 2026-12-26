@@ -1,5 +1,6 @@
 import { PROVIDER_TIMEOUT_MS } from '../core/contracts.ts';
 import {
+  CHARGE_NOT_KNOWN,
   normalizeCallUsage,
   runCallCostsCollect,
   type RawProviderCallEntry,
@@ -22,6 +23,7 @@ import type {
   DriveTransport,
   DriveUploadRequest,
   EnforcerLogEntry,
+  FailedTry,
   JudgeSeatOutcome,
   LlmCallRequest,
   LlmCallResponse,
@@ -757,7 +759,14 @@ export function buildDebateRowTokensPayload(
       ...(e.reasoning_tokens != null ? { reasoning_tokens: Number(e.reasoning_tokens) } : {}),
       ...(e.grok_conv_id ? { grok_conv_id: String(e.grok_conv_id) } : {}),
       ...(e.finish_reason ? { finish_reason: String(e.finish_reason) } : {}),
-      ...(e.error ? { error: String(e.error) } : {}),
+      ...(e.error
+        ? {
+            error:
+              e.priced === false && !String(e.error).startsWith(CHARGE_NOT_KNOWN)
+                ? `${CHARGE_NOT_KNOWN}: ${e.error}`
+                : String(e.error),
+          }
+        : {}),
     };
     const key = `${n}|${numK}|${e.m || e.model || 'unknown'}`;
     const q = p4MetaQueueByKey.get(key) ?? [];
@@ -921,6 +930,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
     idleTimeoutMs: number,
     stepDeadlineMs?: number,
     attemptTimeoutCappedByDeadline = false,
+    onUsage?: (seen: Record<string, unknown>) => void,
   ): Promise<Record<string, unknown>> {
     const body = res.body;
     if (!body || typeof body.getReader !== 'function') {
@@ -1069,6 +1079,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         Object.keys(parsed.usage as Record<string, unknown>).length > 0
       ) {
         finalUsage = parsed.usage as Record<string, unknown>;
+        onUsage?.({ ...(streamId ? { id: streamId } : {}), ...(streamModel ? { model: streamModel } : {}), ...(streamCreated !== null ? { created: streamCreated } : {}), usage: finalUsage });
       }
       const choices = Array.isArray(parsed.choices) ? (parsed.choices as Array<Record<string, unknown>>) : [];
       const ch0 = choices[0];
@@ -1203,7 +1214,15 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
       `[debate-engine-ts] provider_stream_done label=${label} ttft_ms=${ttftMs ?? -1} chunks=${chunkCount} reasoning_chunks=${reasoningChunkCount} content_chars=${content.length} finish=${finishReason ?? 'null'} elapsed_ms=${nowFn() - attemptStart}`,
     );
     if (streamError) {
-      return streamError;
+      return finalUsage && !streamError.usage
+        ? {
+            ...(streamId ? { id: streamId } : {}),
+            ...(streamModel ? { model: streamModel } : {}),
+            ...(streamCreated !== null ? { created: streamCreated } : {}),
+            ...streamError,
+            usage: finalUsage,
+          }
+        : streamError;
     }
     // Wave K v3 (`WALL-14956 F2`): if the SSE stream ended cleanly WITHOUT `data: [DONE]`
     // AND WITHOUT a non-null `finish_reason`, treat it as a retryable premature EOF instead of
@@ -1253,6 +1272,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
     callTimeoutMs?: number,
     stepDeadlineMs?: number,
     callIdleTimeoutMs?: number,
+    onFailedTry?: (t: FailedTry) => void,
   ): Promise<Record<string, unknown>> {
     const callStart = nowFn();
     const baseTimeoutMs =
@@ -1296,6 +1316,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         effectiveStepDeadlineMs,
       });
       const attemptStart = nowFn();
+      let seenJson: Record<string, unknown> | undefined;
       const controller = new AbortController();
       let timedOut = false;
       const timer = setTimeout(() => {
@@ -1383,6 +1404,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
               );
             }
             lastErr = err;
+            onFailedTry?.({ error: err.message, elapsed_ms: attemptElapsed, json: err.rawJson, retried: true });
             const delayMs = budget.delayMs;
             console.warn(
               `[debate-engine-ts] provider_retry label=${label} attempt=${attempt}/${effectiveMaxTries} elapsed_ms=${attemptElapsed} wait_ms=${delayMs}${budget.capped ? ' deadline_capped=true' : ''} err=${err.message}`,
@@ -1410,6 +1432,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
               effectiveIdleMs,
               effectiveStepDeadlineMs,
               attemptTimeoutCappedByDeadline,
+              seen => { seenJson = seen; },
             )
           : ((await res.json()) as Record<string, unknown>);
         const wrappedErr = extractWrappedProviderError(json);
@@ -1439,6 +1462,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
               );
             }
             lastErr = err;
+            onFailedTry?.({ error: err.message, elapsed_ms: attemptElapsed, json: err.rawJson, retried: true });
             const delayMs = budget.delayMs;
             console.warn(
               `[debate-engine-ts] provider_retry label=${label} attempt=${attempt}/${effectiveMaxTries} elapsed_ms=${attemptElapsed} wait_ms=${delayMs}${budget.capped ? ' deadline_capped=true' : ''} err=${err.message}`,
@@ -1471,6 +1495,8 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
           rawErrJson || nonRetryable
             ? new ProviderResponseError(errDetail, rawErrJson, nonRetryable)
             : new Error(errDetail);
+        const failedTry: FailedTry = { error: errDetail, elapsed_ms: attemptElapsed, json: rawErrJson ?? seenJson };
+        onFailedTry?.(failedTry);
         // Only short-circuit retry when postWithRetry explicitly marked the error nonRetryable (WALL-14810 N1 / WALL-14903 F1).
         if (err instanceof ProviderResponseError && err.nonRetryable) throw lastErr;
         if (timedOut && attemptTimeoutCappedByDeadline) {
@@ -1541,6 +1567,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         console.warn(
           `[debate-engine-ts] provider_retry label=${label} attempt=${attempt}/${effectiveMaxTries} elapsed_ms=${attemptElapsed} wait_ms=${delayMs}${budget.capped ? ' deadline_capped=true' : ''} err=${errDetail}`,
         );
+        failedTry.retried = true;
         if (delayMs > 0) await sleepFn(delayMs);
       } finally {
         clearHeadersTimer();
@@ -1615,6 +1642,8 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
               `${req.fam}/${req.model}`,
               req.timeout_ms,
               req.stepDeadlineMs,
+              undefined,
+              req.onFailedTry,
             );
           } catch (err) {
             if (hop === 1) throw err;
@@ -1723,6 +1752,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         req.timeout_ms,
         req.stepDeadlineMs,
         req.idle_timeout_ms,
+        req.onFailedTry,
       );
       const parsed = parseLiveProviderResponse(req.fam, req, json);
       if (parsed.call_cost) {
