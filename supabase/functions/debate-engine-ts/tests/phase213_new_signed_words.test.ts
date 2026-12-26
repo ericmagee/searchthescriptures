@@ -89,6 +89,17 @@ test('NS-2: no page of a judge, of the Central Enforcer or of Final Oversight sa
   assert.equal(count(on(pages.oversight), 'that rests on silence alone, or whose layers do not show'), 1);
 });
 
+test('NS-2b: an enforcer, who signs its own agreement, is shown the commitment that its rule names, as the judges signed it', () => {
+  const signed = on(() => buildPanelPosturePrompt(true, true, true, true));
+  const commitment = signed.slice(signed.indexOf('### Commitment 7. '), signed.indexOf('### Commitment 8. ')).trim();
+  for (const page of [pages.enforcer, pages.oversight]) {
+    const now = on(page);
+    assert.equal(count(now, `COMMITMENT 7 OF THE JUDGES' AGREEMENT, as the judges signed it:\n${commitment}\n`), 1);
+    assert.ok(now.indexOf('COLLISIONS are graded by Commitment 7') < now.indexOf(commitment));
+    assert.equal(count(off(page), 'Commitment 7'), 0);
+  }
+});
+
 test('NS-3: the page of Reconsideration and its alarm', () => {
   const page = () => buildReconsiderationUserPrompt([], true);
   assert.equal(count(on(page), 'never to give a win or to take one away.'), 1);
