@@ -8,7 +8,7 @@ import {
   validateJudgeLedger,
   type VerdictLedger,
 } from '../engine/core/verdict_ledger.ts';
-import { createLiveTransportsFromEnv } from '../engine/orchestrator/transports.ts';
+import { createLiveLlmTransport, DEFAULT_PROVIDER_URLS } from '../engine/orchestrator/transports.ts';
 import { resolveCallCostUsd } from '../engine/orchestrator/stages_persist.ts';
 import { buildInitSystemPrompts, buildRoundUserPrompt } from '../engine/prompts/intake_prompts.ts';
 import { createNodeLongTimeoutFetch } from './vercel_adapter.ts';
@@ -74,6 +74,7 @@ export interface KimiPreviewStepState {
     not_cut_by_length: boolean;
     parser_passed: boolean;
     charge_matches_price_rows: boolean;
+    provider_cost_reported: boolean;
     returns_used: number;
     pass: boolean;
   } | null;
@@ -177,6 +178,34 @@ function resolveGatewayAuthSource(
   return 'none';
 }
 
+function resolveGatewayEndpoint(
+  env: Record<string, string | undefined>,
+  reqOidc: string,
+): { url: string; apiKey: string } {
+  const apiKey =
+    (env.AI_GATEWAY_API_KEY || '').trim() ||
+    reqOidc.trim() ||
+    (env.VERCEL_OIDC_TOKEN || '').trim();
+  if (!apiKey) {
+    throw new Error('No Vercel AI Gateway credential available (AI_GATEWAY_API_KEY / x-vercel-oidc-token / VERCEL_OIDC_TOKEN)');
+  }
+  const url =
+    (env.AI_GATEWAY_API_URL || '').trim() ||
+    (env.VERCEL_AI_GATEWAY_URL || '').trim() ||
+    DEFAULT_PROVIDER_URLS.vercel_gateway;
+  return { url, apiKey };
+}
+
+function doesChargeMatchPriceRows(rec: KimiPreviewCallRecord): boolean {
+  const localOk = Math.abs(rec.call_cost_usd - rec.expected_price_row_usd) <= 1e-6;
+  if (!localOk) return false;
+  if (rec.provider_cost_usd != null) {
+    const tol = Math.max(0.005, rec.expected_price_row_usd * 0.15);
+    return Math.abs(rec.provider_cost_usd - rec.expected_price_row_usd) <= tol;
+  }
+  return true;
+}
+
 function emitRawChunksToRuntimeLog(
   logLine: (line: string) => void,
   run: string,
@@ -275,6 +304,60 @@ function parseRoundC1Output(rawText: string): {
   };
 }
 
+function isCall2LedgerUserMessage(content: string): boolean {
+  return content.includes('"answer_checks"') && content.includes('"links"');
+}
+
+function isCall1OnlyMessages(messages: Array<{ role: string; content: string }>): boolean {
+  const joined = messages.map(m => m.content).join('\n');
+  return joined.includes('dashboard_acknowledgment') && !joined.includes('"answer_checks"');
+}
+
+export function resolveJudgePromptMessages(cp: Record<string, unknown>): {
+  messages: Array<{ role: string; content: string }>;
+  source: string;
+} {
+  const panelPrompts = Array.isArray(cp.panel_prompts)
+    ? (cp.panel_prompts as Array<{ seat?: string; messages?: Array<{ role?: string; content?: string }> }>)
+    : [];
+  const basePrompt = panelPrompts.find(p => Array.isArray(p?.messages) && p.messages.length >= 2);
+  const baseMsgs = basePrompt?.messages
+    ? basePrompt.messages.map(m => ({ role: String(m.role || ''), content: String(m.content || '') }))
+    : null;
+
+  if (baseMsgs && !isCall1OnlyMessages(baseMsgs)) {
+    return { messages: baseMsgs, source: `panel_prompts:${basePrompt?.seat || '0'}` };
+  }
+
+  const panelJudgments = Array.isArray(cp.panel_judgments)
+    ? (cp.panel_judgments as Array<{
+        seat?: string;
+        conversation_messages?: Array<{ role?: string; content?: string }>;
+      }>)
+    : [];
+
+  let splitFallback: { messages: Array<{ role: string; content: string }>; source: string } | null = null;
+  for (const j of panelJudgments) {
+    const conv = Array.isArray(j?.conversation_messages) ? j.conversation_messages : [];
+    const idx = conv.findIndex(
+      m => String(m?.role || '') === 'user' && isCall2LedgerUserMessage(String(m?.content || '')),
+    );
+    if (idx < 0) continue;
+    const prefix = conv.slice(0, idx + 1).map(m => ({
+      role: String(m.role || ''),
+      content: String(m.content || ''),
+    }));
+    const isSplit = /YOUR SHEET IS ASKED FOR IN/i.test(prefix[idx].content);
+    const candidate = { messages: prefix, source: `panel_judgments:${j.seat || '0'}:call2[0..${idx}]` };
+    if (!isSplit) return candidate;
+    if (!splitFallback) splitFallback = candidate;
+  }
+
+  if (splitFallback) return splitFallback;
+  if (baseMsgs) return { messages: baseMsgs, source: `panel_prompts_fallback:${basePrompt?.seat || '0'}` };
+  throw new Error('Stored checkpoint has no panel_prompts or panel_judgments messages for judge check');
+}
+
 function buildJudgeRepairUserMessage(defects: Array<{ item_id?: string; code?: string; reason?: string }>): string {
   const list = defects
     .slice(0, 25)
@@ -305,12 +388,14 @@ async function executePaidStep(
       opts.checkpointOverride ??
       (await fetchStoredCheckpointReadOnly(state.run_token, env, fetchImpl));
 
-    const transports = createLiveTransportsFromEnv({
-      env,
-      vercelOidcToken: reqOidc || undefined,
-      fetchImpl,
+    const gatewayEndpoint = resolveGatewayEndpoint(env, reqOidc);
+    const llm = createLiveLlmTransport({
+      endpoints: { vercel_gateway: gatewayEndpoint },
+      timeoutMs: KIMI_PREVIEW_TIME_LIMIT_SEC * 1000,
       idleTimeoutMs: KIMI_PREVIEW_TIME_LIMIT_SEC * 1000,
+      headersTimeoutMs: KIMI_PREVIEW_TIME_LIMIT_SEC * 1000,
       maxTries: 1,
+      fetchImpl,
     });
 
     const runSingleCall = async (
@@ -319,14 +404,15 @@ async function executePaidStep(
       messages: Array<{ role: string; content: string }>,
     ): Promise<KimiPreviewCallRecord> => {
       const t0 = Date.now();
-      const res = await transports.llm.call({
+      const res = await llm.call({
         fam: 'vercel_gateway',
         model: KIMI_PREVIEW_MODEL,
         stage,
         seat: KIMI_PREVIEW_SEAT,
         messages,
         max_tokens: KIMI_PREVIEW_MAX_TOKENS,
-        timeoutMs: KIMI_PREVIEW_TIME_LIMIT_SEC * 1000,
+        timeout_ms: KIMI_PREVIEW_TIME_LIMIT_SEC * 1000,
+        idle_timeout_ms: KIMI_PREVIEW_TIME_LIMIT_SEC * 1000,
       });
       const elapsedSec = Number(((Date.now() - t0) / 1000).toFixed(2));
       const promptTokens = Number(res.prompt_tokens || 0);
@@ -353,7 +439,8 @@ async function executePaidStep(
         KIMI_PRICE_ROWS,
       );
       const callCostUsd = Number(resolved.usd.toFixed(6));
-      state.total_spent_usd = Number((state.total_spent_usd + callCostUsd).toFixed(6));
+      const billedForCap = Number(Math.max(callCostUsd, providerCost ?? 0).toFixed(6));
+      state.total_spent_usd = Number((state.total_spent_usd + billedForCap).toFixed(6));
       state.stopped_by_cap = state.total_spent_usd >= state.cap_usd;
 
       const rec: KimiPreviewCallRecord = {
@@ -411,7 +498,8 @@ async function executePaidStep(
 
       const within720s = callRec.elapsed_sec <= KIMI_PREVIEW_TIME_LIMIT_SEC;
       const notCutByLength = callRec.normalized_finish_reason.toLowerCase() !== 'length';
-      const chargeMatches = Math.abs(callRec.call_cost_usd - callRec.expected_price_row_usd) <= 1e-6;
+      const chargeMatches = doesChargeMatchPriceRows(callRec);
+      const providerCostReported = callRec.provider_cost_usd != null;
       const pass = within720s && notCutByLength && parserPassed && chargeMatches;
 
       stepState.status = 'done';
@@ -422,6 +510,7 @@ async function executePaidStep(
         not_cut_by_length: notCutByLength,
         parser_passed: parserPassed,
         charge_matches_price_rows: chargeMatches,
+        provider_cost_reported: providerCostReported,
         returns_used: 0,
         pass,
       };
@@ -439,16 +528,10 @@ async function executePaidStep(
     }
 
     // step === 'judge'
-    const panelPrompts = Array.isArray(cp.panel_prompts)
-      ? (cp.panel_prompts as Array<{ seat?: string; messages?: Array<{ role: string; content: string }> }>)
-      : [];
-    const basePrompt = panelPrompts.find(p => Array.isArray(p?.messages) && p.messages.length >= 2);
-    if (!basePrompt || !basePrompt.messages) {
-      throw new Error(`Stored checkpoint "${state.run_token}" has no panel_prompts messages for judge check`);
-    }
+    const resolvedJudgePrompt = resolveJudgePromptMessages(cp);
     const rounds = (cp.rounds || {}) as Record<string, string>;
     const checklist = extractCanonicalChecklist(rounds);
-    const judgeMessages = basePrompt.messages.map(m => ({ role: String(m.role), content: String(m.content) }));
+    const judgeMessages = resolvedJudgePrompt.messages;
 
     const firstCall = await runSingleCall(1, 'PANEL_JUDGING', judgeMessages);
 
@@ -518,19 +601,19 @@ async function executePaidStep(
     const within720s = stepState.calls.every(c => c.elapsed_sec <= KIMI_PREVIEW_TIME_LIMIT_SEC);
     const notCutByLength = lastCall.normalized_finish_reason.toLowerCase() !== 'length';
     const parserPassed = finalEval.parsed_ok && finalEval.valid;
-    const chargeMatches = stepState.calls.every(
-      c => Math.abs(c.call_cost_usd - c.expected_price_row_usd) <= 1e-6,
-    );
+    const chargeMatches = stepState.calls.every(doesChargeMatchPriceRows);
+    const providerCostReported = stepState.calls.every(c => c.provider_cost_usd != null);
     const pass = within720s && notCutByLength && parserPassed && chargeMatches;
 
     stepState.status = 'done';
     stepState.finished_at = new Date().toISOString();
-    stepState.parse_result = finalEval;
+    stepState.parse_result = { ...finalEval, prompt_source: resolvedJudgePrompt.source };
     stepState.pass_mark = {
       within_720s: within720s,
       not_cut_by_length: notCutByLength,
       parser_passed: parserPassed,
       charge_matches_price_rows: chargeMatches,
+      provider_cost_reported: providerCostReported,
       returns_used: returnsUsed,
       pass,
     };

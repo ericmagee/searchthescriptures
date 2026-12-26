@@ -8,6 +8,7 @@ import {
   clearKimiPreviewMemoryStoreForTest,
   handleKimiPreviewCheckRequest,
   KIMI_PREVIEW_HARD_CAP_USD,
+  resolveJudgePromptMessages,
 } from '../../../../vercel-dashboard/lib/kimi_preview_check.ts';
 
 const REASONING_EFFORT_KEY = ['reasoning', 'effort'].join('_');
@@ -48,10 +49,19 @@ function makeSse(
   promptTokens = 100_000,
   cachedTokens = 20_000,
   completionTokens = 5_000,
+  providerCostUsd?: number,
 ): Response {
+  const usage: Record<string, unknown> = {
+    prompt_tokens: promptTokens,
+    completion_tokens: completionTokens,
+    prompt_tokens_details: { cached_tokens: cachedTokens },
+  };
+  if (providerCostUsd !== undefined) {
+    usage.cost = providerCostUsd;
+  }
   const body = [
     `data: ${JSON.stringify({ id: 'k1', model: 'moonshotai/kimi-k3.2-flash', choices: [{ index: 0, delta: { content }, finish_reason: null }] })}\n\n`,
-    `data: ${JSON.stringify({ id: 'k1', model: 'moonshotai/kimi-k3.2-flash', choices: [{ index: 0, delta: {}, finish_reason: finishReason }], usage: { prompt_tokens: promptTokens, completion_tokens: completionTokens, prompt_tokens_details: { cached_tokens: cachedTokens } } })}\n\n`,
+    `data: ${JSON.stringify({ id: 'k1', model: 'moonshotai/kimi-k3.2-flash', choices: [{ index: 0, delta: {}, finish_reason: finishReason }], usage })}\n\n`,
     'data: [DONE]\n\n',
   ].join('');
   return new Response(body, {
@@ -316,4 +326,185 @@ test('KPC-4: step=judge preserves raw BEFORE parse, allows at most 1 repair retu
   assert.equal(capData.stopped_by_cap, true);
   assert.equal(capData.cap_usd, KIMI_PREVIEW_HARD_CAP_USD);
   assert.equal(capCalls, 0);
+});
+
+test('KPC-5 (DEF-KPC-1 & DEF-KPC-2 regressions): enforces maxTries=1 on HTTP 500, works without SUPABASE env on checkpointOverride, and rejects provider_cost_usd mismatch while booking billed cost against $0.35 cap', async () => {
+  clearKimiPreviewMemoryStoreForTest();
+  const stateDir = makeTmpDir();
+
+  // DEF-KPC-1: transient HTTP 500 must fail immediately after 1 attempt (maxTries=1, never 3x!)
+  // AND checkpointOverride must NOT require SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY.
+  let http500Calls = 0;
+  const r500 = await handleKimiPreviewCheckRequest(
+    new Request('https://preview.local/api/preview/kimi-check?step=round&run=retry1&sync=1', {
+      method: 'GET',
+      headers: { 'x-vercel-oidc-token': 'oidc-retry-test' },
+    }),
+    {
+      env: { VERCEL_ENV: 'preview' },
+      fetchImpl: (async () => {
+        http500Calls++;
+        return new Response(JSON.stringify({ error: { message: 'upstream transient 500' } }), {
+          status: 500,
+          headers: { 'content-type': 'application/json' },
+        });
+      }) as typeof fetch,
+      checkpointOverride: MOCK_CP,
+      stateDir,
+      logLine: () => {},
+    },
+  );
+  assert.equal(r500.status, 200);
+  const d500 = (await r500.json()) as Record<string, unknown>;
+  assert.equal(http500Calls, 1, 'maxTries=1 must prevent 3x retry billing on transient 500');
+  assert.equal((d500.step_state as Record<string, unknown>).status, 'error');
+
+  // DEF-KPC-2: Gateway usage.cost = $0.99 vs $0.036 expected price row MUST fail charge_matches_price_rows
+  // and pass, report provider_cost_reported=true, book $0.99 into total_spent_usd, and halt any repair return!
+  let judgeCalls = 0;
+  const rOverbill = await handleKimiPreviewCheckRequest(
+    new Request('https://preview.local/api/preview/kimi-check?step=judge&run=overbill1&sync=1', {
+      method: 'GET',
+      headers: { 'x-vercel-oidc-token': 'oidc-overbill-test' },
+    }),
+    {
+      env: { VERCEL_ENV: 'preview' },
+      fetchImpl: (async () => {
+        judgeCalls++;
+        // Malformed JSON + $0.99 provider_cost_usd: repair return MUST be blocked by $0.35 cap!
+        return makeSse('NOT VALID JSON', 'stop', 100_000, 20_000, 5_000, 0.99);
+      }) as typeof fetch,
+      checkpointOverride: MOCK_CP,
+      stateDir,
+      logLine: () => {},
+    },
+  );
+  assert.equal(rOverbill.status, 200);
+  const dOver = (await rOverbill.json()) as Record<string, unknown>;
+  assert.equal(judgeCalls, 1, 'over-cap provider_cost_usd ($0.99 >= $0.35) must block judge repair return');
+  assert.equal(dOver.total_spent_usd, 0.99);
+  assert.equal(dOver.stopped_by_cap, true);
+  const stOver = dOver.step_state as Record<string, unknown>;
+  const pmOver = stOver.pass_mark as Record<string, unknown>;
+  assert.equal(pmOver.charge_matches_price_rows, false);
+  assert.equal(pmOver.provider_cost_reported, true);
+  assert.equal(pmOver.returns_used, 0);
+  assert.equal(pmOver.pass, false);
+
+  // DEF-KPC-2 positive case: Gateway usage.cost within tolerance ($0.031 vs $0.03012) passes cleanly
+  const goodRoundReply = [
+    '## LINK 1: Mary knew no man when the angel spoke.',
+    '[L1] Luke 1:34 "How shall this be, seeing I know not a man?"',
+    '[L3] Luke 1:35 "The Holy Ghost shall come upon thee"',
+    '[L4] Inference: The announcement names the Spirit as source before human union.',
+    'A'.repeat(250),
+  ].join('\n');
+  const rMatch = await handleKimiPreviewCheckRequest(
+    new Request('https://preview.local/api/preview/kimi-check?step=round&run=goodbill1&sync=1', {
+      method: 'GET',
+      headers: { 'x-vercel-oidc-token': 'oidc-match-test' },
+    }),
+    {
+      env: { VERCEL_ENV: 'preview' },
+      fetchImpl: (async () => makeSse(goodRoundReply, 'stop', 100_000, 20_000, 5_000, 0.031)) as typeof fetch,
+      checkpointOverride: MOCK_CP,
+      stateDir,
+      logLine: () => {},
+    },
+  );
+  assert.equal(rMatch.status, 200);
+  const dMatch = (await rMatch.json()) as Record<string, unknown>;
+  assert.equal(dMatch.total_spent_usd, 0.031);
+  const pmMatch = (dMatch.step_state as Record<string, unknown>).pass_mark as Record<string, unknown>;
+  assert.equal(pmMatch.charge_matches_price_rows, true);
+  assert.equal(pmMatch.provider_cost_reported, true);
+  assert.equal(pmMatch.pass, true);
+});
+
+test('KPC-6 (DEF-KPC-3 regression): when panel_prompts is Call 1 (dashboard_acknowledgment), step=judge selects full-sheet Call 2 Verdict Ledger prefix from panel_judgments', async () => {
+  clearKimiPreviewMemoryStoreForTest();
+  const stateDir = makeTmpDir();
+  const call1PlusCall2Cp = {
+    ...MOCK_CP,
+    panel_prompts: [
+      {
+        seat: 'spark',
+        messages: [
+          { role: 'system', content: 'Call 1 prompt asking for {"dashboard_acknowledgment": []} only.' },
+          { role: 'user', content: 'Posture prompt.' },
+          { role: 'assistant', content: 'Accepted.' },
+          { role: 'user', content: 'Full transcript for Call 1.' },
+        ],
+      },
+    ],
+    panel_judgments: [
+      {
+        seat: 'sol',
+        conversation_messages: [
+          { role: 'system', content: 'Call 1 system prompt with dashboard_acknowledgment.' },
+          { role: 'user', content: 'Call 1 transcript.' },
+          { role: 'assistant', content: '{"dashboard_acknowledgment": []}' },
+          {
+            role: 'user',
+            content: 'YOUR SHEET IS ASKED FOR IN 5 PARTS. Return JSON with "links" and "answer_checks".',
+          },
+          { role: 'assistant', content: '{"links": []}' },
+        ],
+      },
+      {
+        seat: 'spark',
+        conversation_messages: [
+          { role: 'system', content: 'Call 1 system prompt with dashboard_acknowledgment.' },
+          { role: 'user', content: 'Call 1 transcript.' },
+          { role: 'assistant', content: '{"dashboard_acknowledgment": []}' },
+          {
+            role: 'user',
+            content: 'YOUR SIGNED STATEMENT. Return ONE full JSON with "links", "answer_checks", and "collisions".',
+          },
+          { role: 'assistant', content: '{"links": [], "answer_checks": [], "collisions": []}' },
+        ],
+      },
+    ],
+  };
+
+  const resolved = resolveJudgePromptMessages(call1PlusCall2Cp);
+  assert.equal(resolved.source, 'panel_judgments:spark:call2[0..3]');
+  assert.equal(resolved.messages.length, 4);
+  assert.ok(resolved.messages[3].content.includes('"answer_checks"'));
+  assert.ok(!resolved.messages[3].content.includes('YOUR SHEET IS ASKED FOR IN'));
+
+  let sentMessages: Array<{ role: string; content: string }> = [];
+  const validLedgerJson = JSON.stringify({
+    links: [
+      { id: 'D1', side: 'DEFENDER', status: 'STANDS', is_keystone: true, reason: 'Stands on Luke 2:48.' },
+      { id: 'C1', side: 'CHALLENGER', status: 'STANDS', is_keystone: true, reason: 'Stands on Luke 1:34.' },
+    ],
+    answer_checks: [],
+    collisions: [],
+  });
+
+  const res = await handleKimiPreviewCheckRequest(
+    new Request('https://preview.local/api/preview/kimi-check?step=judge&run=call2sel&sync=1', {
+      method: 'GET',
+      headers: { 'x-vercel-oidc-token': 'oidc-call2-test' },
+    }),
+    {
+      env: { VERCEL_ENV: 'preview' },
+      fetchImpl: (async (_input: string | URL | Request, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body || '{}')) as { messages?: Array<{ role: string; content: string }> };
+        sentMessages = body.messages || [];
+        return makeSse(validLedgerJson, 'stop', 120_000, 100_000, 2_000, 0.009);
+      }) as typeof fetch,
+      checkpointOverride: call1PlusCall2Cp,
+      stateDir,
+      logLine: () => {},
+    },
+  );
+  assert.equal(res.status, 200);
+  const data = (await res.json()) as Record<string, unknown>;
+  const stepState = data.step_state as Record<string, unknown>;
+  assert.equal((stepState.parse_result as Record<string, unknown>).prompt_source, 'panel_judgments:spark:call2[0..3]');
+  assert.equal(sentMessages.length, 4);
+  assert.ok(sentMessages[3].content.includes('"answer_checks"'));
+  assert.equal((stepState.pass_mark as Record<string, unknown>).pass, true);
 });
