@@ -257,6 +257,7 @@ import {
   parseConcedeAnswersArray,
   parseJudgeLayersSendBackReply,
   parseJudgeLedgerJson,
+  oversightAnswersOfReturn,
   parseJudgeOversightAnswersJson,
   parseJudgeViolationAnswersJson,
   parseLayersRecord,
@@ -8289,7 +8290,7 @@ export async function stagePanelOversightAnswers(
             });
             addedCosts.push(toCallCostEntry('PANEL_OVERSIGHT_ANSWERS_FORM_RETRY', j.seat, j.api_model, retryRes));
             threadAfter = [...retryMsgs, { role: 'assistant', content: retryRes.text }];
-            const retryParsed = parseJudgeOversightAnswersJson(retryRes.text) || [];
+            const retryParsed = oversightAnswersOfReturn(retryRes.text, parsedAnswers);
             resultGiven = resultStatementOf(parseWaveBjJsonObject(retryRes.text)) ?? resultGiven;
             if (retryParsed.length > 0) {
               const mergedById = new Map(parsedAnswers.map(a => [a.item_id.toUpperCase(), a]));

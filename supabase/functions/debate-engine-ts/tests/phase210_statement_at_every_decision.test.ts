@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildLayersSendBackPrompt, listDecisionsWithoutLayers, mergeLayersSendBackReply } from '../core/readers_layers_rule.ts';
-import { applyReconsiderationAndOversight, deriveSeatOutcome } from '../core/verdict_ledger.ts';
+import { applyReconsiderationAndOversight, deriveSeatOutcome, oversightAnswersOfReturn } from '../core/verdict_ledger.ts';
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import { runWaveBjReconPhaseForOutcomes, stageEnforcers, stagePanelOversightAnswers } from '../orchestrator/stages_panel.ts';
 
@@ -190,5 +190,21 @@ for (const [side, id, p] of [['DEFENDER', 'D1', 'CR'], ['CHALLENGER', 'C1', 'DR'
       assert.deepEqual([r.sent.length, r.grade, r.blamed], [2, was, 0]);
       assert.match(r.sent[1], /KEPT answer must state words/);
     }
+    // A return with nothing but what was asked for: the rest stands as first given. Another grade needs layers of its own (Wall 19311 D).
+    const bare = { layers: undefined };
+    for (const back of [{ ...bare, words: SAID }, { ...bare, answer: 'CORRECTED', words: SAID }, { ...bare, answer: 'CORRECTED', grade: 'STANDS', words: SAID }]) {
+      const r = await run('link', id, 'UNFOOTED_L4', [{ answer: 'CORRECTED', grade: 'STANDS', words: '' }, back]);
+      assert.deepEqual([r.sent.length, r.grade, r.said, r.blamed], [2, 'STANDS', SAID, 0], r.raw);
+    }
+    let r = await run('link', id, 'UNFOOTED_L4', [{ answer: 'KEPT', words: '' }, { ...bare, words: SAID }]);
+    assert.deepEqual([r.sent.length, r.grade, r.blamed], [2, 'UNFOOTED_L4', 0]);
+    r = await run('link', id, 'UNFOOTED_L4', [{ answer: 'CORRECTED', grade: 'STANDS', words: SAID, ...bare }, { layers: LAYERS }]);
+    assert.deepEqual([r.sent.length, r.grade, r.said], [2, 'STANDS', SAID], 'layers alone, where the sentence was given first');
+    const twice = [{ item_id: 'D1', answer: 'KEPT', words: SAID, layers: { l2: 'b', l3: 'c', given_twice: ['l1'] } }] as any;
+    assert.deepEqual(oversightAnswersOfReturn(JSON.stringify({ oversight_answers: [{ item_id: 'd1', layers: { l1: 'a' } }] }), twice)[0].layers, { l1: 'a', l2: 'b', l3: 'c', given_twice: undefined });
+    r = await run('link', id, 'STANDS', [{ answer: 'CORRECTED', grade: 'UNFOOTED_L4', words: '' }, { ...bare, answer: 'CORRECTED', grade: 'BROKEN', words: SAID }]);
+    assert.equal(r.grade, 'STANDS', 'another grade without layers changes nothing');
+    r = await run('link', id, 'UNFOOTED_L4', [{ answer: 'KEPT', words: '' }, { ...bare, answer: 'CORRECTED', grade: 'STANDS', words: SAID }]);
+    assert.equal(r.grade, 'UNFOOTED_L4', 'another answer without layers changes nothing');
   });
 }

@@ -1690,7 +1690,7 @@ test('Slice (b) Test 11: B-4 STANDS multi-ref adjacency + layers.l3 KJV, B-7a me
 // ============================================================================
 // TEST 12: B-5a/B-5b/B-5c (P6 keying, strict judge_words, dedup vs code, 1-judge-per-step checkpointing)
 // ============================================================================
-test('Slice (b) Test 12: B-5a/b/c P6 (side,point) keying, judge_words guard, code dedup, 1-judge-per-step checkpoint', async () => {
+test('Slice (b) Test 12: B-5a/b/c P6 (side,point) keying, judge_words guard, code dedup, 1-judge-per-step checkpoint', async (t) => {
   const commitText = getPhase2CommitmentsText(true, true, true);
   const judgeText = 'Defender STRONGEST quote stays intact in CR1. Challenger STRONGEST quote stays intact in DR1.';
   const validSentence = PHASE2_S6_COMMITMENT4_ADD;
@@ -1837,6 +1837,10 @@ test('Slice (b) Test 12: B-5a/b/c P6 (side,point) keying, judge_words guard, cod
       },
     } as any,
   };
+  // One judge in a step is the way without AUDITS_SIDE_BY_SIDE_ENABLED; with it, phase200 holds.
+  const sideBySide = process.env.AUDITS_SIDE_BY_SIDE_ENABLED;
+  process.env.AUDITS_SIDE_BY_SIDE_ENABLED = 'false';
+  t.after(() => { if (sideBySide === undefined) delete process.env.AUDITS_SIDE_BY_SIDE_ENABLED; else process.env.AUDITS_SIDE_BY_SIDE_ENABLED = sideBySide; });
   const step1 = await stagePanelP6Audit(cpP6, trP6);
   assert.equal(llmCalls, 2); // ONLY 1 judge (sol: GLM + Luna) audited in step 1!
   assert.equal(step1.stage_cursor, 'PANEL_P6_AUDIT');

@@ -1861,6 +1861,37 @@ export function parseJudgeOversightAnswersJson(
   return out;
 }
 
+/** What a return for missing layers gives takes its place; the rest stands as first given. */
+const mergeEntryLayers = (existing: FourLayers | undefined, incoming: FourLayers): FourLayers => ({
+  ...(existing || {}),
+  ...(existing?.given_twice || incoming.given_twice ? { given_twice: incoming.given_twice } : {}),
+  ...(incoming.l1 !== undefined ? { l1: incoming.l1 } : {}),
+  ...(incoming.l2 !== undefined ? { l2: incoming.l2 } : {}),
+  ...(incoming.l3 !== undefined ? { l3: incoming.l3 } : {}),
+  ...(incoming.links !== undefined ? { links: incoming.links } : {}),
+  ...(incoming.l4 !== undefined ? { l4: incoming.l4 } : {}),
+  ...(incoming.statement !== undefined ? { statement: incoming.statement } : {}),
+});
+
+/**
+ * The answers given on a return for what was missing. What a return leaves out stands as the judge gave it first, where
+ * the answer and the grade are the same; another answer or grade is taken only as it comes (Wall 19311 D).
+ */
+export function oversightAnswersOfReturn(raw: string | null | undefined, first: JudgeOversightAnswer[]): JudgeOversightAnswer[] {
+  const list = parseLooseJsonObject(raw)?.oversight_answers;
+  if (!Array.isArray(list)) return [];
+  const firstOf = (id: unknown) => first.find(a => a.item_id === String(id ?? '').trim().toUpperCase());
+  const items = list.map(x =>
+    x && typeof x === 'object' && !Array.isArray(x) && !String(x.answer ?? '').trim() ? { ...x, answer: firstOf(x.item_id)?.answer } : x,
+  );
+  return (parseJudgeOversightAnswersJson(JSON.stringify({ oversight_answers: items })) || []).map(a => {
+    const was = firstOf(a.item_id);
+    if (!was || a.answer !== was.answer || (a.grade && was.grade && a.grade !== was.grade)) return a;
+    const given = Object.fromEntries(Object.entries(a).filter(([, v]) => v !== null && v !== ''));
+    return { ...was, ...given, layers: a.layers ? mergeEntryLayers(was.layers ?? undefined, a.layers) : was.layers };
+  });
+}
+
 /**
  * Draft 11 Slice (b) V2 parser: `{"violation_answers":[...], ...optional A4 correction lists}`.
  */
@@ -8547,17 +8578,6 @@ export function applyJudgeLayersSendBackReply(params: {
   const returned = params.error ? new Map<string, FourLayers>() : parseJudgeLayersSendBackReply(params.rawReply);
   const consequenceEnabled =
     params.consequenceEnabled !== undefined ? params.consequenceEnabled : judgesLeftOutLayersConsequenceEnabled();
-
-  const mergeEntryLayers = (existing: FourLayers | undefined, incoming: FourLayers): FourLayers => ({
-    ...(existing || {}),
-    ...(existing?.given_twice || incoming.given_twice ? { given_twice: incoming.given_twice } : {}),
-    ...(incoming.l1 !== undefined ? { l1: incoming.l1 } : {}),
-    ...(incoming.l2 !== undefined ? { l2: incoming.l2 } : {}),
-    ...(incoming.l3 !== undefined ? { l3: incoming.l3 } : {}),
-    ...(incoming.links !== undefined ? { links: incoming.links } : {}),
-    ...(incoming.l4 !== undefined ? { l4: incoming.l4 } : {}),
-    ...(incoming.statement !== undefined ? { statement: incoming.statement } : {}),
-  });
 
   for (const l of working.links || []) {
     const idUp = l.id.trim().toUpperCase();
