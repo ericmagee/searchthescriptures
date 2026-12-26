@@ -368,7 +368,7 @@ async function readBeside(d: D, early: string, o: { took?: number; fail?: boolea
   let now = real();
   Date.now = () => now;
   const start = now;
-  const REPLY = JSON.stringify({ items: [{ id: d.id, kind: 'link', grade: 'STANDS', layers: LAYERS }], concede_answers: [{ id: d.id, answer: 'OVERRIDE', counts: [item(d, 3), item(d, 4)], lines: ['x', 'x'], layers: LAYERS }] });
+  const REPLY = JSON.stringify({ items: [{ id: d.id, kind: 'link', grade: 'STANDS', layers: LAYERS , reason: 'The rows laid carry the link.' }], concede_answers: [{ id: d.id, answer: 'OVERRIDE', counts: [item(d, 3), item(d, 4)], lines: ['x', 'x'], layers: LAYERS }] });
   let failed = false;
   const t = transports(r => {
     if (!/^WAVE_BJ_CENTRAL_ENFORCER$/.test(r.stage)) return finding('SHOWN');
@@ -452,7 +452,7 @@ on('TA-21: where the page or the seat has changed since, the reading held is not
 });
 
 on('TA-22: a poor early reading (cut short, unreadable, without items) is thrown away and made in its own step', async () => {
-  const items = JSON.stringify({ items: [{ id: 'D1', kind: 'link', grade: 'STANDS', layers: LAYERS }], concede_answers: [] });
+  const items = JSON.stringify({ items: [{ id: 'D1', kind: 'link', grade: 'STANDS', layers: LAYERS , reason: 'The rows laid carry the link.' }], concede_answers: [] });
   for (const firstIs of [{ text: items, finish_reason: 'length' }, { text: 'I cannot read it.', finish_reason: 'stop' }, { text: '{"items":[],"concede_answers":[]}', finish_reason: 'stop' }]) {
     for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
       const d = byCount(side);
