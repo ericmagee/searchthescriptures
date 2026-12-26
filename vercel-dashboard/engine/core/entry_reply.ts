@@ -49,15 +49,18 @@ export interface AnswerRefused {
   admin: { reason: string; layers?: unknown };
   backup: { reason: string; layers?: unknown };
 }
-interface Reading { why?: string; response?: string; response_quote?: string | null; laid_quote?: string | null; layers?: unknown }
+interface Reading { why?: string; response?: string; response_quote?: string | null; layers?: unknown }
 
-/** The record of a reply that neither reader took. The code finds the words; where it finds none, those a reader gave. */
+/** A sentence with its closing point, also behind a closing mark. */
+const ended = (s: string): string => (/[.!?]["'\u2019\u201d)\]]*$/.test(s) ? s : `${s}.`);
+
+/** The record of a reply that neither reader took. The code finds the words; where it finds none, those a reader gave as the reply; a line laid again is no reply (Wall 19231 A 1). */
 export function answerRefused(round: string, quotes: string[], text: string, admin: Reading, backup: Reading, had?: AnswerRefused): AnswerRefused {
-  const given = [admin.response_quote, backup.response_quote, admin.laid_quote, backup.laid_quote].map(s => String(s ?? '').trim()).find(Boolean);
+  const given = [admin.response_quote, backup.response_quote].map(s => String(s ?? '').trim()).find(Boolean);
   const words = replyToEntry(quotes, text.replace(/\r\n/g, '\n')) || given || null;
   if (!words && had?.words) return had;
   const of = (r: Reading): AnswerRefused['admin'] => ({
-    reason: [String(r.why ?? '').trim() || 'NO REASON GIVEN', ...(r.response === 'ANSWERED' ? ['The layers it names were not found in an earlier round.'] : [])].join(' '),
+    reason: [ended(String(r.why ?? '').trim() || 'NO REASON GIVEN'), ...(r.response === 'ANSWERED' ? ['The layers it names were not found in an earlier round.'] : [])].join(' '),
     ...(r.layers ? { layers: r.layers } : {}),
   });
   return { round, words, admin: of(admin), backup: of(backup) };

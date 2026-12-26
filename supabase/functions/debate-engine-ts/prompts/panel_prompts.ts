@@ -16,7 +16,7 @@ import {
   STATEMENT_FORM,
   withStatementFields,
 } from '../core/decision_statements.ts';
-import { ANSWER_CHECK_CONDITION, answerCheckConditionEnabled, CHECK_FIELD_ORDER, checkConditionLines, checkStatementIs, needsNoLayers, withCheckCondition } from '../core/answer_check_condition.ts';
+import { ANSWER_CHECK_CONDITION, answerCheckConditionEnabled, CHECK_FIELD_ORDER, CHECK_SHOWN_TOO, checkConditionLines, checkStatementIs, needsNoLayers, withCheckCondition } from '../core/answer_check_condition.ts';
 import {
   LAST_WORDS_REPLY_FORM,
   LAST_WORDS_RULE,
@@ -2512,7 +2512,7 @@ export function buildReconsiderationUserPrompt(
     '- KEYSTONE CONCEDE RULE (both sides): a side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it. On a keystone the Central Enforcer grades `CONCEDED` on that ground, `HOLD` stands only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.',
     ...(conseqOn ? [`- ${VERBATIM_LINKS_RULE_LINE}`] : []),
     '- Any layerless, malformed, contradictory, or mismatched-grade reply is automatically refused and your prior grade stands unchanged.',
-    ...(diffs.some(d => d.kind === 'answer_check') || markIds.length > 0 ? checkConditionLines(checkStatementIs('reason')).map(l => `- ${l}`) : []),
+    ...(diffs.some(d => d.kind === 'answer_check') || markIds.length > 0 ? checkConditionLines(checkStatementIs('reason'), ...(prints.some(p => p.kind === 'answer_check') ? [CHECK_SHOWN_TOO] : [])).map(l => `- ${l}`) : []),
     alarmNote,
     'DISAGREEING ITEMS:',
     ...(diffs.some(d => d.kind === 'link' && formatLastWordsLine(lastWords, d.item_id)) ? [LAST_WORDS_SENTENCE] : []),

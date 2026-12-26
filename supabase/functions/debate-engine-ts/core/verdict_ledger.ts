@@ -5928,6 +5928,16 @@ export function applyJudgeOversightAnswers(
     validCorrections.push({ idKey, finding, ans, normGrade });
   }
 
+  // A MEETS that is kept takes the sentence of the answer, and the mark is set anew (Wall 19231 A 3). No grade changes.
+  const keptMeets = keptIds.map(id => id.toUpperCase()).filter(k => needsNoLayers(findingById.get(k)?.kind, findingById.get(k)?.current_grade));
+  if (keptMeets.length > 0) {
+    ledger = cloneLedger(ledger);
+    for (const a of ledger.answer_checks) {
+      if (keptMeets.includes(a.id.toUpperCase())) a.layers = withStatementOf(undefined, { statement: answerById.get(a.id.toUpperCase())!.words });
+    }
+    markQuotesNotFound(ledger.answer_checks, validationCtx?.rounds);
+  }
+
   const applyBatchToClone = (batch: CandidateCorrection[]): VerdictLedger => {
     const cand = cloneLedger(ledger);
     for (const item of batch) {
@@ -8781,7 +8791,7 @@ export function applyJudgesLeftOutLayersConsequence(params: {
     if (otherNotEnteredIds.length > 0) sideParts.push(`OTHER: ${otherNotEnteredIds.join(', ')}`);
     notCountedLine = `NOT COUNTED: ${blocking.length} RULINGS WITHOUT LAYERS: ${sideParts.join(' | ')}`;
     const onlyStatement = blocking.filter(noStatementOnly).map(m => m.id);
-    if (onlyStatement.length > 0) notCountedLine += ` (the layers are given and the statement is not: ${onlyStatement.join(', ')})`;
+    if (onlyStatement.length > 0) notCountedLine += ` (only the statement is missing: ${onlyStatement.join(', ')})`;
   }
 
   // The answers of the sheet as it now stands: an OVERRIDE that was just marked not entered lifts nothing.

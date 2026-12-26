@@ -18,6 +18,8 @@ export const ANSWER_CHECK_CONDITION =
 /** Words of the builder: the order of the fields, and the field that is the statement in a form that has no `statement`. */
 export const CHECK_FIELD_ORDER = 'In a check `statement` stands first, then `layers` where the condition asks them, then `grade`.';
 export const checkStatementIs = (field: string): string => `On a check, \`${field}\` is the \`statement\`.`;
+/** Words of W4 (Wall 19231 A 5), on the Reconsideration page where it asks `shown`. */
+export const CHECK_SHOWN_TOO = '`shown` is given for every item, a MEETS too.';
 export const QUOTE_NOT_FOUND = 'QUOTE NOT FOUND';
 /** Words of the builder, for Final Oversight. */
 export const QUOTE_NOT_FOUND_LINE =

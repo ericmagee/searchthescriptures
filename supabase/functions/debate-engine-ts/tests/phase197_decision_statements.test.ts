@@ -1,7 +1,7 @@
 /** A statement at every decision, and the condition for answer checks (Walls 19207 to 19209, 19215, 19217, 19220). */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ANSWER_CHECK_CONDITION, QUOTE_NOT_FOUND_LINE, quoteStandsInRounds, withCheckCondition } from '../core/answer_check_condition.ts';
+import { ANSWER_CHECK_CONDITION, CHECK_SHOWN_TOO, QUOTE_NOT_FOUND_LINE, quoteStandsInRounds, withCheckCondition } from '../core/answer_check_condition.ts';
 import { JUDGE_STATEMENT_RULE, READER_STATEMENT_RULE } from '../core/decision_statements.ts';
 import { getEffectiveOrder7SortSystemPrompt, resolveBadTestimonyDashboardConfig, resolveBadTestimonyPrompts } from '../core/bad_testimony_dashboard.ts';
 import { applyReadersLayersRule, buildLayersSendBackPrompt, listDecisionsWithoutLayers, mergeLayersSendBackReply } from '../core/readers_layers_rule.ts';
@@ -67,6 +67,7 @@ for (const [side, id] of SIDES) {
     assert.deepEqual(missing(back(MEETS)), []);
     const end = (x: any) => applyJudgesLeftOutLayersConsequence({ ledger: x, rounds: ROUNDS }).ledger.answer_checks[0];
     assert.equal(end(back()).not_entered_no_layers, true);
+    assert.match(applyJudgesLeftOutLayersConsequence({ ledger: back(), rounds: ROUNDS }).notCountedLine!, /\(only the statement is missing: V1\)/);
     const kept = end(back(FALSE_QUOTE));
     assert.deepEqual([kept.grade, kept.quote_not_found, kept.not_entered_no_layers], ['MEETS', true, undefined]);
     assert.match(renderLedgerMarkdown('sol', { ...l, answer_checks: [kept] } as any, deriveSeatOutcome(l)), /V1 .*MEETS.*QUOTE NOT FOUND/);
@@ -114,6 +115,7 @@ for (const [side, id] of SIDES) {
     assert.deepEqual([r.sent.length, r.check.grade, r.check.layers?.statement, r.check.layers?.l1], [1, 'MEETS', MEETS, undefined]);
     assert.ok(r.sent[0].includes(ANSWER_CHECK_CONDITION));
     assert.equal(r.sent[0].includes('`shown`') || r.sent[0].includes('"shown"'), page === 'true');
+    assert.equal(r.sent[0].split(CHECK_SHOWN_TOO).length, page === 'true' ? 2 : 1);
     // A sentence left blank, or a quote that stands nowhere, is asked for once more.
     r = await run('MISSES', 'MEETS', [reply({ new_grade: 'MEETS' }), reply({ new_grade: 'MEETS', reason: MEETS })]);
     assert.deepEqual([r.sent.length, r.check.grade], [2, 'MEETS']);
@@ -170,7 +172,11 @@ for (const [side, id] of SIDES) {
       return { sent, check: out.panel_judgments[0].verdict_ledger!.answer_checks[0] };
     };
     const kept = await run([{ answer: 'KEPT', words: MEETS }]);
-    assert.deepEqual([kept.sent.length, kept.check.grade], [1, 'MEETS']);
+    // The kept sentence quotes the answer: it stands in the sheet, and the mark is gone. A false quote keeps the mark (Wall 19231 A 3).
+    assert.deepEqual([kept.sent.length, kept.check.grade, kept.check.layers?.statement, kept.check.quote_not_found], [1, 'MEETS', MEETS, undefined]);
+    const again = `Still: ${FALSE_QUOTE}`;
+    const still = await run([{ answer: 'KEPT', words: again }]);
+    assert.deepEqual([still.check.grade, still.check.layers?.statement, still.check.quote_not_found], ['MEETS', again, true]);
     assert.ok(kept.sent[0].includes(ANSWER_CHECK_CONDITION));
     const changed = await run([{ answer: 'CORRECTED', grade: 'MISSES', words: SAID, quoted_answer: ANSWER, missed_half: 'Whose seed he is.', layers: LAYERS }]);
     assert.deepEqual([changed.sent.length, changed.check.grade, changed.check.layers?.l4, changed.check.quote_not_found], [1, 'MISSES', LAYERS.l4, undefined]);

@@ -63,6 +63,12 @@ for (const [side, p] of SIDES) {
     assert.match(answerRefusedLine(other.answer_refused!), /REPLIED IN \[.R4\]: "I hold it still, for the row says so\."/);
     const nothing = read('[L4] Of another matter.', a, b);
     assert.equal(answerRefusedLine(nothing.answer_refused!), 'NO REPLY FOUND TO THIS LINE.');
+    // The line laid again with no reply to the entry: the words laid again are no reply (Wall 19231 A 1).
+    const again = read(`## Links\n\n[L4] ${LINE}`, none(LINE), none(LINE));
+    assert.deepEqual([again.count, again.answer_refused!.words, answerRefusedLine(again.answer_refused!)], [2, null, 'NO REPLY FOUND TO THIS LINE.']);
+    // Each reason ends with one point.
+    const ends = answerRefusedLine(read(REPLY, none(null, { why: 'No row states the act' }), none(null, { why: 'The row says "in time past."' })).answer_refused!);
+    assert.ok(ends.endsWith('ADMIN: No row states the act. NOT TAKEN BY THE BACKUP: The row says "in time past."'), ends);
     // The line laid again beside a reply is counted, and the reply is kept.
     const both = read(`${REPLY}\n\n## Next\n\n[L4] ${LINE} It stands.`, none(`${LINE} It stands.`));
     assert.deepEqual([both.count, both.answer_refused!.words], [2, REPLY]);
