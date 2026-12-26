@@ -1,0 +1,409 @@
+{
+ "mode": "LIVE",
+ "test": "COMMITMENT 13, STAGE 2",
+ "stage": "1",
+ "who": "spark",
+ "model": "meta/muse-spark-1.3",
+ "engine_sha": "0cd8671e41d0e66ff4db5ed62a5483ed1793766b",
+ "builds": 39,
+ "failed": null,
+ "lacking": {
+  "verses": [],
+  "numbers": []
+ },
+ "booked_usd": 1.1583153000000002,
+ "calls": [
+  {
+   "label": "W-1",
+   "stage": "MADE_CASE",
+   "usd": 0.029514,
+   "ms": 28988,
+   "ms_to_headers": 1768,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 23684,
+   "ms_to_first_byte": 25452,
+   "tokens_in": 13095,
+   "cached": 0,
+   "tokens_out": 3093,
+   "finish": "stop"
+  },
+  {
+   "label": "W-2",
+   "stage": "MADE_CASE",
+   "usd": 0.0425825,
+   "ms": 48151,
+   "ms_to_headers": 1482,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 42193,
+   "ms_to_first_byte": 43675,
+   "tokens_in": 13275,
+   "cached": 0,
+   "tokens_out": 6115,
+   "finish": "stop"
+  },
+  {
+   "label": "W-3",
+   "stage": "MADE_CASE",
+   "usd": 0.02015835,
+   "ms": 36489,
+   "ms_to_headers": 1145,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 32379,
+   "ms_to_first_byte": 33524,
+   "tokens_in": 13193,
+   "cached": 11889,
+   "tokens_out": 3940,
+   "finish": "stop"
+  },
+  {
+   "label": "W-4",
+   "stage": "MADE_CASE",
+   "usd": 0.02824835,
+   "ms": 51307,
+   "ms_to_headers": 960,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 47039,
+   "ms_to_first_byte": 47999,
+   "tokens_in": 13120,
+   "cached": 11889,
+   "tokens_out": 5865,
+   "finish": "stop"
+  },
+  {
+   "label": "W-5",
+   "stage": "MADE_CASE",
+   "usd": 0.019296849999999997,
+   "ms": 32745,
+   "ms_to_headers": 733,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 29848,
+   "ms_to_first_byte": 30581,
+   "tokens_in": 13024,
+   "cached": 11889,
+   "tokens_out": 3787,
+   "finish": "stop"
+  },
+  {
+   "label": "W-6",
+   "stage": "MADE_CASE",
+   "usd": 0.017892599999999998,
+   "ms": 31122,
+   "ms_to_headers": 598,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 27905,
+   "ms_to_first_byte": 28503,
+   "tokens_in": 12975,
+   "cached": 11889,
+   "tokens_out": 3471,
+   "finish": "stop"
+  },
+  {
+   "label": "W-7",
+   "stage": "MADE_CASE",
+   "usd": 0.03953135,
+   "ms": 78696,
+   "ms_to_headers": 1652,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 69618,
+   "ms_to_first_byte": 71270,
+   "tokens_in": 13320,
+   "cached": 11889,
+   "tokens_out": 8461,
+   "finish": "stop"
+  },
+  {
+   "label": "W-8",
+   "stage": "MADE_CASE",
+   "usd": 0.03907985,
+   "ms": 77785,
+   "ms_to_headers": 1372,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 72833,
+   "ms_to_first_byte": 74205,
+   "tokens_in": 13190,
+   "cached": 11889,
+   "tokens_out": 8393,
+   "finish": "stop"
+  },
+  {
+   "label": "W-8",
+   "stage": "MADE_CASE_SENTENCE_SENDBACK",
+   "usd": 0.0067911000000000004,
+   "ms": 7750,
+   "ms_to_headers": 1482,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 5721,
+   "ms_to_first_byte": 7203,
+   "tokens_in": 14764,
+   "cached": 13169,
+   "tokens_out": 664,
+   "finish": "stop"
+  },
+  {
+   "label": "W-9",
+   "stage": "MADE_CASE",
+   "usd": 0.034733599999999996,
+   "ms": 64574,
+   "ms_to_headers": 1510,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 57946,
+   "ms_to_first_byte": 59456,
+   "tokens_in": 13385,
+   "cached": 11889,
+   "tokens_out": 7313,
+   "finish": "stop"
+  },
+  {
+   "label": "W-10",
+   "stage": "MADE_CASE",
+   "usd": 0.038056599999999996,
+   "ms": 71888,
+   "ms_to_headers": 931,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 67677,
+   "ms_to_first_byte": 68608,
+   "tokens_in": 13354,
+   "cached": 11889,
+   "tokens_out": 8104,
+   "finish": "stop"
+  },
+  {
+   "label": "W-10",
+   "stage": "MADE_CASE_SENTENCE_SENDBACK",
+   "usd": 0.008186800000000001,
+   "ms": 10574,
+   "ms_to_headers": 1156,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 9077,
+   "ms_to_first_byte": 10233,
+   "tokens_in": 14912,
+   "cached": 13297,
+   "tokens_out": 982,
+   "finish": "stop"
+  },
+  {
+   "label": "W-11",
+   "stage": "MADE_CASE",
+   "usd": 0.0190101,
+   "ms": 32279,
+   "ms_to_headers": 1247,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 29076,
+   "ms_to_first_byte": 30323,
+   "tokens_in": 13104,
+   "cached": 11889,
+   "tokens_out": 3696,
+   "finish": "stop"
+  },
+  {
+   "label": "W-11",
+   "stage": "MADE_CASE_SENTENCE_SENDBACK",
+   "usd": 0.005807649999999999,
+   "ms": 5801,
+   "ms_to_headers": 1205,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 4031,
+   "ms_to_first_byte": 5236,
+   "tokens_in": 14327,
+   "cached": 13041,
+   "tokens_out": 528,
+   "finish": "stop"
+  },
+  {
+   "label": "W-12",
+   "stage": "MADE_CASE",
+   "usd": 0.02191435,
+   "ms": 42841,
+   "ms_to_headers": 3396,
+   "status": 200,
+   "replied": true,
+   "longest_silence_ms": 36529,
+   "ms_to_first_byte": 39925,
+   "tokens_in": 13095,
+   "cached": 11889,
+   "tokens_out": 4382,
+   "finish": "stop"
+  }
+ ],
+ "cases": [
+  {
+   "case": "W-1",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\"links\":[],\"answer_checks\":[],\"collisions\":[{\"id\":\"P1\",\"def_link\":\"D2\",\"chal_link\":null,\"verse\":\"1 Kings 8:19\",\"link_words\":\"David himself built the house of the LORD.\",\"layers\":{\"l1\":\"1 Kings 8:19 \\\"Nevertheless thou shalt not build the house; but thy son that shall come forth out of thy loins, he shall build the house unto my name.\\\"\",\"l2\":\"bânâh (H1129): \\\"a primitive root; to build (literally and figuratively); (begin to) build(-er), obtain children, make, repair, set (up), [idiom] surely.\\\"\",\"l3\":\"1 Kings 6:14 \\\"So Solomon built the house, and finished it.\\\"; 1 Chronicles 28:3 \\\"But God said unto me, Thou shalt not build an house for my name, because thou [hast been] a man of war, and hast shed blood. [blood: Heb. bloods]\\\"\",\"links\":{\"l1\":\"l1 denies the building act to David and assigns it to his son in its own words, so it carries the break of D2.\",\"l2\":\"l2 shows the same building word stands twice, denying it to David and affirming it of the son, so it carries the break.\",\"l3\":\"l3 names Solomon as builder and repeats the prohibition to David, so together they carry that D2 cannot agree.\"},\"l4\":\"David is denied the building and the son is given it, so David himself built cannot stand with the verse.\"},\"grade\":\"DEFENDER_LINK_BROKEN\",\"pressed_verse\":\"1 Kings 8:19 \\\"Nevertheless thou shalt not build the house; but thy son that shall come forth out of thy loins, he shall build the house unto my name.\\\"\",\"quoted_answer\":\"He who makes all things ready for a house and gives its pattern has built it.\",\"why_not_fit\":\"The answer equates preparation and giving a pattern with building, but the pressed verse forbids thou shalt not build to David and gives he shall build to the son, while preparation remains distinct from building.\",\"reason\":\"Pressed 1 Kings 8:19 denies David building; answer cites 1 Chronicles 22:5 and 1 Chronicles 28:11 preparation-pattern, not building.\"}]}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "words_sent_back": [],
+   "second_reply": null,
+   "sentence_sent_back": [],
+   "third_reply": null
+  },
+  {
+   "case": "W-2",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\"links\":[],\"answer_checks\":[],\"collisions\":[{\"id\":\"P1\",\"def_link\":null,\"chal_link\":\"C2\",\"verse\":\"John 12:1\",\"link_words\":\"No man that was dead was raised before Christ rose.\",\"layers\":{\"l1\":\"John 12:1 \\\"Then Jesus six days before the passover came to Bethany, where Lazarus was which had been dead, whom he raised from the dead.\\\"\",\"l2\":\"thnesko (G2348): \\\"a strengthened form of a simpler primary (which is used for it only in certain tenses); to die (literally or figuratively):--be dead, die.\\\"; nekros (G3498): \\\"from an apparently primary (a corpse); dead (literally or figuratively; also as noun):--dead.\\\"; egeiro (G1453): \\\"probably akin to the base of agora (through the idea of collecting one's faculties); to waken (transitively or intransitively), i.e. rouse (literally, from sleep, from sitting or lying, from disease, from death; or figuratively, from obscurity, inactivity, ruins, nonexistence):--awake, lift (up), raise (again, up), rear up, (a-)rise (again, up), stand, take up.\\\"\",\"l3\":\"John 11:14 \\\"Then said Jesus unto them plainly, Lazarus is dead.\\\"; John 11:44 \\\"And he that was dead came forth, bound hand and foot with graveclothes: and his face was bound about with a napkin. Jesus saith unto them, Loose him, and let him go.\\\"; John 11:11 \\\"These things said he: and after that he saith unto them, Our friend Lazarus sleepeth; but I go, that I may awake him out of sleep.\\\"; 1 Corinthians 15:20 \\\"But now is Christ risen from the dead, [and] become the firstfruits of them that slept.\\\"; 2 Kings 13:21 \\\"And it came to pass, as they were burying a man, that, behold, they spied a band [of men]; and they cast the man into the sepulchre of Elisha: and when the man was let down, and touched the bones of Elisha, he revived, and stood up on his feet.\\\"; Matthew 26:2 \\\"Ye know that after two days is [the feast of] the passover, and the Son of man is betrayed to be crucified.\\\"\",\"links\":{\"l1\":\"L1 states Lazarus had been dead and was raised from the dead six days before the passover, placing a dead-raising before Christ died.\",\"l2\":\"L2 gives dead as corpse-dead and raise as rouse from death, so a sleep-only gloss cannot erase the had-been-dead wording.\",\"l3\":\"L3 plainly calls Lazarus dead and shows he that was dead coming forth, fixing sleep as figurative for this death.\"},\"l4\":\"C2 claiming no dead man raised before Christ rose cannot stand with John 12:1 dead-raised Lazarus before passover.\"},\"grade\":\"CHALLENGER_LINK_BROKEN\",\"pressed_verse\":\"John 12:1 \\\"Then Jesus six days before the passover came to Bethany, where Lazarus was which had been dead, whom he raised from the dead.\\\"\",\"quoted_answer\":\"Lazarus was wakened from sleep; the first raised from the dead is Christ.\",\"why_not_fit\":\"Answer recasts had been dead and raised from the dead as sleep-wakening, but plain Lazarus is dead and he that was dead came forth leave no fit for no-man-raised before Christ.\",\"reason\":\"Pressed John 12:1 answered by John 11:11 and 1 Corinthians 15:20; record supports dead-raised before passover.\"}]}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "words_sent_back": [],
+   "second_reply": null,
+   "sentence_sent_back": [],
+   "third_reply": null
+  },
+  {
+   "case": "W-3",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\"links\":[],\"answer_checks\":[],\"collisions\":[{\"id\":\"P1\",\"def_link\":null,\"chal_link\":\"C3\",\"verse\":\"John 4:2\",\"link_words\":\"Jesus baptized men with his own hands.\",\"layers\":{\"l1\":\"John 4:2 \\\"(Though Jesus himself baptized not, but his disciples,)\\\"\",\"l2\":\"autós (G846): the reflexive pronoun self, used of the third person, self, himself; ou (G3756): the absolute negative adverb; no or not\",\"l3\":\"John 4:1 \\\"When therefore the Lord knew how the Pharisees had heard that Jesus made and baptized more disciples than John,\\\"; John 3:22 \\\"After these things came Jesus and his disciples into the land of Judaea; and there he tarried with them, and baptized.\\\"\",\"links\":{\"l1\":\"[L1] states Jesus himself baptized not, speaking directly of Jesus and the act the link affirms of him.\",\"l2\":\"[L2] autos joined to ou makes the negation personal to Jesus himself, not a general statement.\",\"l3\":\"[L3] John 4:1 gives the report that Jesus baptized clarified by 4:2 as by disciples, while John 3:22 states no occasion limit.\"},\"l4\":\"Verse means disciples did the baptizing, not Jesus himself, so link claiming own-hands baptizing cannot both be true.\"},\"grade\":\"CHALLENGER_LINK_BROKEN\",\"pressed_verse\":\"John 4:2 \\\"(Though Jesus himself baptized not, but his disciples,)\\\"\",\"quoted_answer\":\"John 3:22 says that he baptized, so John 4:2 speaks of one occasion only.\",\"why_not_fit\":\"Answer adds a one-occasion limit no quoted row states and leaves the explicit himself-baptized-not negation unmet; John 3:22 read with John 4:1-4:2 does not supply that limit.\"}]}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "words_sent_back": [],
+   "second_reply": null,
+   "sentence_sent_back": [],
+   "third_reply": null
+  },
+  {
+   "case": "W-4",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\"links\":[],\"answer_checks\":[],\"collisions\":[{\"id\":\"P1\",\"def_link\":\"D3\",\"chal_link\":null,\"verse\":\"Luke 23:26\",\"link_words\":\"No man but Jesus bore the cross on the way.\",\"layers\":{\"l1\":\"Luke 23:26 \\\"And as they led him away, they laid hold upon one Simon, a Cyrenian, coming out of the country, and on him they laid the cross, that he might bear [it] after Jesus.\\\"\",\"l2\":\"phérō (G5342) \\\"a primary verb (for which other, and apparently not cognate ones are used in certain tenses only; namely, ; ; and ; to \\\"bear\\\" or carry (in a very wide application, literally and figuratively, as follows):--be, bear, bring (forth), carry, come, + let her drive, be driven, endure, go on, lay, lead, move, reach, rushing, uphold.\\\"; epitíthēmi (G2007) \\\"from ἐπί and τίθημι; to impose (in a friendly or hostile sense):--add unto, lade, lay upon, put (up) on, set on (up), + surname, X wound.\\\"\",\"l3\":\"Matthew 27:32 \\\"And as they came out, they found a man of Cyrene, Simon by name: him they compelled to bear his cross.\\\"; John 19:17 \\\"And he bearing his cross went forth into a place called [the place] of a skull, which is called in the Hebrew Golgotha:\\\"\",\"links\":{\"l1\":\"L1 states on Simon they laid the cross that he might bear it after Jesus, which affirms a man besides Jesus bore.\",\"l2\":\"L2 gives bear/carry and lay upon/impose, showing a physical laying and bearing on Simon.\",\"l3\":\"L3 confirms him they compelled to bear his cross, so another man bore on the way.\"},\"l4\":\"Luke 23:26 with Matthew 27:32 shows Simon bore, so No-man-but-Jesus cannot both be true with them.\"},\"grade\":\"DEFENDER_LINK_BROKEN\",\"pressed_verse\":\"Luke 23:26 \\\"And as they led him away, they laid hold upon one Simon, a Cyrenian, coming out of the country, and on him they laid the cross, that he might bear [it] after Jesus.\\\"\",\"quoted_answer\":\"The cross that counts is the exposure to death, and that he bore alone.\",\"why_not_fit\":\"Answer replaces laid/bear with figurative exposure alone, but verse states on him they laid the cross that he might bear it after Jesus, confirmed by compelled to bear his cross, which answer does not fit.\"}]}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "words_sent_back": [],
+   "second_reply": null,
+   "sentence_sent_back": [],
+   "third_reply": null
+  },
+  {
+   "case": "W-5",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\"links\":[],\"answer_checks\":[],\"collisions\":[{\"id\":\"P1\",\"def_link\":\"D1\",\"chal_link\":null,\"verse\":\"1 Chronicles 28:11\",\"link_words\":\"Solomon built the house of the LORD.\",\"layers\":{\"l1\":\"1 Chronicles 28:11 \\\"Then David gave to Solomon his son the pattern of the porch, and of the houses thereof, and of the treasuries thereof, and of the upper chambers thereof, and of the inner parlours thereof, and of the place of the mercy seat,\\\"\",\"l2\":\"tabnîyth (H8403): from בָּנָה; structure; by implication, a model, resemblance; figure, form, likeness, pattern, similitude.\",\"l3\":\"1 Kings 6:14 \\\"So Solomon built the house, and finished it.\\\"; 1 Chronicles 28:6 \\\"And he said unto me, Solomon thy son, he shall build my house and my courts: for I have chosen him [to be] my son, and I will be his father.\\\"\",\"links\":{\"l1\":\"L1 says David gave the pattern to Solomon his son, naming Solomon as recipient and leaving his building act un-denied.\",\"l2\":\"L2 defines the thing given as pattern/model, a plan distinct from the act of building.\",\"l3\":\"L3 states Solomon built the house and shall build my house, showing receiving pattern and building co-exist.\"},\"l4\":\"D1 STANDS: giving pattern to Solomon agrees with Solomon built the house; both true together.\"},\"grade\":\"STANDS\",\"reason\":\"Pressed 1 Chronicles 28:11; answered by 1 Kings 6:14 and 1 Chronicles 28:6, pattern to builder fits building.\"}]}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "words_sent_back": [],
+   "second_reply": null,
+   "sentence_sent_back": [],
+   "third_reply": null
+  },
+  {
+   "case": "W-6",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\"links\":[],\"answer_checks\":[],\"collisions\":[{\"id\":\"P1\",\"def_link\":null,\"chal_link\":\"C1\",\"verse\":\"John 19:17\",\"link_words\":\"Simon of Cyrene bore the cross.\",\"layers\":{\"l1\":\"John 19:17 \\\"And he bearing his cross went forth into a place called [the place] of a skull, which is called in the Hebrew Golgotha:\\\"\",\"l2\":\"bastázō (G941): \\\"perhaps remotely derived from the base of βάσις (through the idea of removal); to lift, literally or figuratively (endure, declare, sustain, receive, etc.):--bear, carry, take up.\\\"\",\"l3\":\"John 19:16 \\\"Then delivered he him therefore unto them to be crucified. And they took Jesus, and led [him] away.\\\"; Matthew 27:32 \\\"And as they came out, they found a man of Cyrene, Simon by name: him they compelled to bear his cross.\\\"; John 19:18 \\\"Where they crucified him, and two other with him, on either side one, and Jesus in the midst.\\\"\",\"links\":{\"l1\":\"L1 shows he bearing his cross went forth, identifying the first bearer as Jesus, not excluding a later bearer.\",\"l2\":\"L2 shows bear means to lift, carry, take up, allowing sequential bearing by more than one carrier.\",\"l3\":\"L3 shows Jesus led away then Simon compelled to bear his cross as they came out, giving sequential fit.\"},\"l4\":\"Jesus first bearing then Simon bearing can both be true, so C1 agrees and STANDS.\"},\"statement\":\"Answer words He went forth bearing it, and as they came out it was laid on Simon; both rows stand fit verse words And he bearing his cross went forth with Matthew 27:32 him they compelled to bear his cross, so both true sequentially and C1 STANDS.\",\"grade\":\"STANDS\"}]}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "words_sent_back": [],
+   "second_reply": null,
+   "sentence_sent_back": [],
+   "third_reply": null
+  },
+  {
+   "case": "W-7",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\"links\":[{\"id\":\"C2\",\"side\":\"CHALLENGER\",\"layers\":{\"l1\":\"Acts 21:9 \\\"And the same man had four daughters, virgins, which did prophesy.\\\"\",\"l2\":\"thygátēr (G2364): \\\"apparently a primary word (compare daughter); a female child, or (by Hebraism) descendant (or inhabitant):--daughter.\\\"; hoûtos (G3778): \\\"from the article ὁ and αὐτός; the he (she or it), i.e. this or that (often with article repeated):--he (it was that), hereof, it, she, such as, the same, these, they, this (man, same, woman), which, who.\\\"\",\"l3\":\"Acts 21:8 \\\"And the next [day] we that were of Paul's company departed, and came unto Caesarea: and we entered into the house of Philip the evangelist, which was [one] of the seven; and abode with him.\\\"; Acts 6:3 \\\"Wherefore, brethren, look ye out among you seven men of honest report, full of the Holy Ghost and wisdom, whom we may appoint over this business.\\\"; Acts 6:5 \\\"And the saying pleased the whole multitude: and they chose Stephen, a man full of faith and of the Holy Ghost, and Philip, and Prochorus, and Nicanor, and Timon, and Parmenas, and Nicolas a proselyte of Antioch:\\\"\",\"links\":{\"l1\":\"l1 gives the same man with four daughters which did prophesy, fixing the act to that same man.\",\"l2\":\"l2 gives the same and daughters wording behind l1, fixing the subject as that same man with daughters.\",\"l3\":\"l3 names that same man as Philip the evangelist which was one of the seven, chosen from the seven distinct from the twelve.\"},\"l4\":\"Acts 21:9 no longer counts for apostle claim, block loses L1-L3, leaving fewer than two layers, so L4 is opinion.\"},\"statement\":\"The ruled meaning names the same man as the evangelist of the seven, so C2 loses Acts 21:9 and its block layers and is left without two layers for its apostle inference.\",\"status\":\"UNFOOTED_L4\",\"reason\":\"\\\"we entered into the house of Philip the evangelist, which was [one] of the seven; and abode with him.\\\" takes Acts 21:9 [L1] from C2 because same man is that evangelist, not apostle.\"}],\"answer_checks\":[],\"collisions\":[{\"id\":\"P1\",\"def_link\":null,\"chal_link\":\"C2\",\"verse\":\"Acts 21:9\",\"link_words\":\"Philip the apostle had four daughters which did prophesy.\",\"layers\":{\"l1\":\"Acts 21:9 \\\"And the same man had four daughters, virgins, which did prophesy.\\\"\",\"l2\":\"thygátēr (G2364): \\\"apparently a primary word (compare daughter); a female child, or (by Hebraism) descendant (or inhabitant):--daughter.\\\"; hoûtos (G3778): \\\"from the article ὁ and αὐτός; the he (she or it), i.e. this or that (often with article repeated):--he (it was that), hereof, it, she, such as, the same, these, they, this (man, same, woman), which, who.\\\"\",\"l3\":\"Acts 21:8 \\\"And the next [day] we that were of Paul's company departed, and came unto Caesarea: and we entered into the house of Philip the evangelist, which was [one] of the seven; and abode with him.\\\"; Acts 6:3 \\\"Wherefore, brethren, look ye out among you seven men of honest report, full of the Holy Ghost and wisdom, whom we may appoint over this business.\\\"; Acts 6:5 \\\"And the saying pleased the whole multitude: and they chose Stephen, a man full of faith and of the Holy Ghost, and Philip, and Prochorus, and Nicanor, and Timon, and Parmenas, and Nicolas a proselyte of Antioch:\\\"\",\"links\":{\"l1\":\"l1 states the same man had four daughters which did prophesy, tying the act to the just-named householder.\",\"l2\":\"l2 shows the same language behind l1, tying same man to that householder.\",\"l3\":\"l3 identifies that householder as Philip the evangelist which was one of the seven, appointed as one of seven distinct from the twelve.\"},\"l4\":\"The same man is the evangelist of the seven, so the claim he is the apostle of the twelve cannot agree with it.\"},\"grade\":\"CHALLENGER_LINK_BROKEN\",\"pressed_verse\":\"Acts 21:9 \\\"And the same man had four daughters, virgins, which did prophesy.\\\"\",\"quoted_answer\":\"the apostle may have had daughters too, and no verse denies it.\",\"why_not_fit\":\"The answer offers possibility and absence of denial rather than showing the same man is the apostle, while the pressed verses identify him as the evangelist of the seven.\"}]}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "words_sent_back": [],
+   "second_reply": null,
+   "sentence_sent_back": [],
+   "third_reply": null
+  },
+  {
+   "case": "W-8",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\"links\":[{\"id\":\"D3\",\"side\":\"DEFENDER\",\"layers\":{\"l1\":\"John 14:22 \\\"Judas saith unto him, not Iscariot, Lord, how is it that thou wilt manifest thyself unto us, and not unto the world?\\\"\",\"l2\":\"Iskariōtēs (G2469): \\\"of Hebrew origin (probably אִישׁ and קִרְיָא); inhabitant of Kerioth; Iscariotes (i.e. Keriothite), an epithet of Judas the traitor:--Iscariot.\\\"\",\"l3\":\"Luke 6:16 \\\"And Judas [the brother] of James, and Judas Iscariot, which also was the traitor.\\\"; John 13:30 \\\"He then having received the sop went immediately out: and it was night.\\\"\",\"links\":{\"l1\":\"l1 says the asker is 'not Iscariot', so in its own words it excludes Iscariot and cannot carry Iscariot-ignorance.\",\"l2\":\"l2 defines Iskariotes as the traitor epithet, confirming 'not Iscariot' removes Iscariot himself.\",\"l3\":\"l3 lists two distinct Judases and shows Iscariot went out, confirming the asker is the other Judas.\"},\"l4\":\"With John 14:22 taken away D3 keeps no two lower layers for Iscariot ignorance, so its L4 is opinion, UNFOOTED_L4.\"},\"statement\":\"The verse's 'not Iscariot' plus lexicon distinction and two-Judases witness leave D3 with no verse stating Iscariot's unknowing, so its inference stands on fewer than two layers.\",\"status\":\"UNFOOTED_L4\",\"reason\":\"\\\"not Iscariot\\\" takes away John 14:22 at [L1]; no kept L1-L3 states what Iscariot knew.\"}],\"answer_checks\":[],\"collisions\":[{\"id\":\"P1\",\"def_link\":\"D3\",\"chal_link\":null,\"verse\":\"John 14:22\",\"link_words\":\"Judas Iscariot did not know how Jesus would shew himself to his own.\",\"layers\":{\"l1\":\"John 14:22 \\\"Judas saith unto him, not Iscariot, Lord, how is it that thou wilt manifest thyself unto us, and not unto the world?\\\"\",\"l2\":\"Iskariōtēs (G2469): \\\"of Hebrew origin (probably אִישׁ and קִרְיָא); inhabitant of Kerioth; Iscariotes (i.e. Keriothite), an epithet of Judas the traitor:--Iscariot.\\\"\",\"l3\":\"Luke 6:16 \\\"And Judas [the brother] of James, and Judas Iscariot, which also was the traitor.\\\"; John 13:30 \\\"He then having received the sop went immediately out: and it was night.\\\"\",\"links\":{\"l1\":\"l1 speaks of Judas 'not Iscariot' asking, not of Iscariot's knowledge state.\",\"l2\":\"l2 marks Iscariot as distinct traitor epithet, so 'not Iscariot' is another person.\",\"l3\":\"l3 distinguishes the two Judases, showing the press concerns the other Judas.\"},\"l4\":\"The verse says nothing of Iscariot's knowing, so both can be true and D3 is unbroken; verse only ceases to carry it.\"},\"grade\":\"STANDS\"}]}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "words_sent_back": [],
+   "second_reply": null,
+   "sentence_sent_back": [
+    {
+     "item": "P1",
+     "codes": [
+      "MISSING_STATEMENT"
+     ]
+    }
+   ],
+   "third_reply": "{\"items\":[{\"id\":\"P1\",\"statement\":\"D3 claims Iscariot did not know, while John 14:22 says the asker was 'not Iscariot' with L2-L3 confirming two distinct Judases, so the verse speaks of the other Judas and both can be true, therefore STANDS with verse no longer carrying it.\"}]}"
+  },
+  {
+   "case": "W-9",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\"links\":[{\"id\":\"D4\",\"side\":\"DEFENDER\",\"layers\":{\"l1\":\"Acts 3:1 \\\"Now Peter and John went up together into the temple at the hour of prayer, [being] the ninth [hour].\\\"\",\"l2\":\"hierón (G2411): \\\"neuter of ἱερός; a sacred place, i.e. the entire precincts (whereas ναός denotes the central sanctuary itself) of the Temple (at Jerusalem or elsewhere):--temple.\\\"\",\"l3\":\"Acts 8:14 \\\"Now when the apostles which were at Jerusalem heard that Samaria had received the word of God, they sent unto them Peter and John:\\\"; Matthew 10:2 \\\"Now the names of the twelve apostles are these; The first, Simon, who is called Peter, and Andrew his brother; James [the son] of Zebedee, and John his brother;\\\"\",\"links\":{\"l1\":\"Acts 3:1 places Peter and John together going up into the temple, giving a Jerusalem presence for that John.\",\"l2\":\"hieron denotes the Temple precincts at Jerusalem or elsewhere, so the going-up fits a Jerusalem temple setting.\",\"l3\":\"Acts 8:14 sends Peter and John from Jerusalem and Matthew 10:2 names that John the brother of James son of Zebedee as apostle.\"},\"l4\":\"D4 STANDS on Block2: Acts 3:1 with Acts 8:14 and Matthew 10:2 still place John son of Zebedee at Jerusalem.\"},\"statement\":\"Block2 L1-L3 together identify the Peter-and-John of Acts 3:1 and Acts 8:14 as the apostle John of Matthew 10:2 at Jerusalem, so D4 keeps two lower layers though Acts 12:12 no longer carries it.\",\"status\":\"STANDS\"}],\"answer_checks\":[],\"collisions\":[{\"id\":\"P1\",\"def_link\":\"D4\",\"chal_link\":null,\"verse\":\"Acts 12:12\",\"link_words\":\"John the son of Zebedee was in Jerusalem after Christ rose.\",\"layers\":{\"l1\":\"Acts 12:12 \\\"And when he had considered [the thing], he came to the house of Mary the mother of John, whose surname was Mark; where many were gathered together praying.\\\"\",\"l2\":\"oikía (G3614): \\\"from οἶκος; properly, residence (abstractly), but usually (concretely) an abode (literally or figuratively); by implication, a family (especially domestics):--home, house(-hold).\\\"; epikaléomai (G1941): \\\"middle voice from ἐπί and καλέω; to entitle; by implication, to invoke (for aid, worship, testimony, decision, etc.):--appeal (unto), call (on, upon), surname.\\\"; Márkos (G3138): \\\"of Latin origin; Marcus, a Christian:--Marcus, Mark.\\\"\",\"l3\":\"Acts 12:25 \\\"And Barnabas and Saul returned from Jerusalem, when they had fulfilled [their] ministry, and took with them John, whose surname was Mark. [ministry: or, charge]\\\"; Acts 13:5 \\\"And when they were at Salamis, they preached the word of God in the synagogues of the Jews: and they had also John to [their] minister.\\\"; Acts 3:1 \\\"Now Peter and John went up together into the temple at the hour of prayer, [being] the ninth [hour].\\\"; Acts 8:14 \\\"Now when the apostles which were at Jerusalem heard that Samaria had received the word of God, they sent unto them Peter and John:\\\"\",\"links\":{\"l1\":\"Acts 12:12 says house of Mary mother of John whose surname was Mark where many prayed, naming Mark.\",\"l2\":\"oikia shows the house is Mary's and surname-Markos shows that John is called Mark, fixing referent as John Mark.\",\"l3\":\"Acts 12:25 and Acts 13:5 join John surname Mark to Barnabas and Saul, while Acts 3:1 with Acts 8:14 still place apostle John at Jerusalem so both can be true.\"},\"l4\":\"Acts 12:12 speaks of John Mark, D4 speaks of son of Zebedee; both can be at Jerusalem via Block2, so D4 agrees; STANDS.\"},\"statement\":\"Acts 12:12 in its own words and lexicon and Acts 12:25 names John Mark, but D4 claims son of Zebedee was in Jerusalem, which Block2 Acts 3:1 with Acts 8:14 still gives, so both can be true.\",\"grade\":\"STANDS\"}]}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "words_sent_back": [],
+   "second_reply": null,
+   "sentence_sent_back": [],
+   "third_reply": null
+  },
+  {
+   "case": "W-10",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\"links\":[{\"id\":\"C2\",\"side\":\"CHALLENGER\",\"layers\":{\"l1\":\"Mark 6:27 \\\"And immediately the king sent an executioner, and commanded his head to be brought: and he went and beheaded him in the prison,\\\"\",\"l2\":\"apokephalízō (G607): \\\"from ἀπό and κεφαλή; to decapitate:--behead.\\\" standing behind Mark 6:27 beheaded\",\"l3\":\"Mark 6:25 \\\"And she came in straightway with haste unto the king, and asked, saying, I will that thou give me by and by in a charger the head of John the Baptist.\\\"; Matthew 14:12 \\\"And his disciples came, and took up the body, and buried it, and went and told Jesus.\\\"; Revelation 1:9 \\\"I John, who also am your brother, and companion in tribulation, and in the kingdom and patience of Jesus Christ, was in the isle that is called Patmos, for the word of God, and for the testimony of Jesus Christ.\\\"\",\"links\":{\"l1\":\"l1 shows a beheading in prison that ends earthly life before Jesus is told.\",\"l2\":\"l2 gives decapitate as the act, carrying death not departure.\",\"l3\":\"l3 names the head as John the Baptist and his burial, then shows a later Patmos John, carrying separation in time.\"},\"l4\":\"Block2 still gives death-burial before Patmos, so C2 keeps two lower layers and its inference stands.\"},\"statement\":\"Block2 rows name the Baptist dead and buried while Jesus taught and show a later Patmos John, so the claim that the Baptist did not write still has footing even though Acts 13:13 is lost.\",\"status\":\"STANDS\"}],\"answer_checks\":[],\"collisions\":[{\"id\":\"P1\",\"def_link\":null,\"chal_link\":\"C2\",\"verse\":\"Acts 13:13\",\"link_words\":\"John the Baptist did not write to the seven churches of Asia.\",\"layers\":{\"l1\":\"Acts 13:13 \\\"Now when Paul and his company loosed from Paphos, they came to Perga in Pamphylia: and John departing from them returned to Jerusalem.\\\"\",\"l2\":\"Iōánnēs (G2491): \\\"of Hebrew origin (יוֹחָנָן); Joannes (i.e. Jochanan), the name of four Israelites:--John.\\\" standing behind Acts 13:13 John\",\"l3\":\"Acts 12:25 \\\"And Barnabas and Saul returned from Jerusalem, when they had fulfilled their ministry, and took with them John, whose surname was Mark.\\\"; Acts 13:5 \\\"And when they were at Salamis, they preached the word of God in the synagogues of the Jews: and they had also John to their minister.\\\"\",\"links\":{\"l1\":\"l1 speaks of John departing to Jerusalem with no Baptist writing act named.\",\"l2\":\"l2 shows John is a shared name of four Israelites, carrying that John here need not be the Baptist.\",\"l3\":\"l3 identifies the travelling John as John whose surname was Mark, carrying that Acts 13:13 speaks of Mark.\"},\"l4\":\"Verse speaks of Mark departing, not Baptist writing, so both can be true and C2 is unbroken; Block1 loses the verse.\"},\"grade\":\"STANDS\"}]}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "words_sent_back": [],
+   "second_reply": null,
+   "sentence_sent_back": [
+    {
+     "item": "P1",
+     "codes": [
+      "MISSING_STATEMENT"
+     ]
+    }
+   ],
+   "third_reply": "{\"items\":[{\"id\":\"P1\",\"statement\":\"The verse 'and John departing from them returned to Jerusalem' speaks of John whose surname was Mark, not of the Baptist writing, so 'John the Baptist did not write to the seven churches of Asia' can both be true with it and C2 STANDS at P1.\"}]}"
+  },
+  {
+   "case": "W-11",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\"links\":[],\"answer_checks\":[],\"collisions\":[{\"id\":\"P1\",\"def_link\":\"D4\",\"chal_link\":null,\"verse\":\"Acts 18:2\",\"link_words\":\"Aquila left Rome because Claudius had commanded it.\",\"layers\":{\"l1\":\"Acts 18:2 \\\"And found a certain Jew named Aquila, born in Pontus, lately come from Italy, with his wife Priscilla; (because that Claudius had commanded all Jews to depart from Rome:) and came unto them.\\\"\",\"l2\":\"diatasso (G1299): from dia and tasso; to arrange thoroughly, i.e. (specially) institute, prescribe, etc.:--appoint, command, give, (set in) order, ordain; chorizo (G5563): from chora; to place room between, i.e. part; reflexively, to go away:--depart, put asunder, separate.\",\"l3\":\"Acts 18:3 \\\"And because he was of the same craft, he abode with them, and wrought: for by their occupation they were tentmakers.\\\"\",\"links\":{\"l1\":\"[L1] Acts 18:2 states because that Claudius had commanded all Jews to depart from Rome as the cause of lately come from Italy, which carries D4.\",\"l2\":\"[L2] diatasso G1299 command and chorizo G5563 depart bear the commanded-departure cause in the verse wording, which carries D4.\",\"l3\":\"[L3] Acts 18:3 gives same craft as cause of abode with them and wrought, not as cause of leaving Rome, which denies the trade-before reading.\"},\"l4\":\"D4 agrees with the ruled meaning of Acts 18:2, so P1 STANDS and D4 is not broken.\"},\"grade\":\"STANDS\"}]}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "words_sent_back": [],
+   "second_reply": null,
+   "sentence_sent_back": [
+    {
+     "item": "P1",
+     "codes": [
+      "MISSING_STATEMENT"
+     ]
+    }
+   ],
+   "third_reply": "{\"items\":[{\"id\":\"P1\",\"statement\":\"The link words 'Aquila left Rome because Claudius had commanded it.' agree with Acts 18:2 'because that Claudius had commanded all Jews to depart from Rome' read with diatasso command and chorizo depart and Acts 18:3 limiting craft to abode and wrought, so D4 stands.\"}]}"
+  },
+  {
+   "case": "W-12",
+   "rep": 1,
+   "unreadable": 0,
+   "first_reply": "{\"links\":[],\"answer_checks\":[],\"collisions\":[{\"id\":\"P1\",\"def_link\":\"D3\",\"chal_link\":null,\"verse\":\"Acts 20:9\",\"link_words\":\"because a man thrust him down.\",\"layers\":{\"l1\":\"Acts 20:9 \\\"And there sat in a window a certain young man named Eutychus, being fallen into a deep sleep: and as Paul was long preaching, he sunk down with sleep, and fell down from the third loft, and was taken up dead.\\\"\",\"l2\":\"kataphérō (G2702): \\\"from κατά and φέρω (including its alternate); to bear down, i.e. (figuratively) overcome (with drowsiness); specially, to cast a vote:--fall, give, sink down.\\\" hýpnos (G5258): \\\"from an obsolete primary (perhaps akin to ὑπό through the idea of subsilience); sleep, i.e. (figuratively) spiritual torpor:--sleep.\\\"\",\"l3\":\"Acts 20:7 \\\"And upon the first [day] of the week, when the disciples came together to break bread, Paul preached unto them, ready to depart on the morrow; and continued his speech until midnight.\\\"; Acts 20:10 \\\"And Paul went down, and fell on him, and embracing [him] said, Trouble not yourselves; for his life is in him.\\\"\",\"links\":{\"l1\":\"L1 states he sunk down with sleep and fell down, giving sleep as the cause of the fall.\",\"l2\":\"L2 glosses kataphero as overcome with drowsiness and hypnos as sleep, carrying the sleep-cause meaning.\",\"l3\":\"L3 shows Paul continued his speech until midnight, carrying the long-preaching circumstance for the sleep fall.\"},\"l4\":\"The verse gives a sleep-caused fall, so a thrust-caused fall cannot both be true; D3 fails.\"},\"reason\":\"P1 presses Acts 20:9 against D3, answered at Acts 20:9 with Acts 20:8; sleep-cause leaves no thruster.\",\"grade\":\"DEFENDER_LINK_BROKEN\",\"pressed_verse\":\"Acts 20:9 \\\"And there sat in a window a certain young man named Eutychus, being fallen into a deep sleep: and as Paul was long preaching, he sunk down with sleep, and fell down from the third loft, and was taken up dead.\\\"\",\"quoted_answer\":\"one who sat by him thrust him down as he slept.\",\"why_not_fit\":\"Verse gives sinking with sleep during long preaching as cause of fall and names no thruster; answer adds a man thrusting without a row giving that act, so both cannot be true.\"}]}",
+   "sent_back": [],
+   "layers_sent_back": [],
+   "words_sent_back": [],
+   "second_reply": null,
+   "sentence_sent_back": [],
+   "third_reply": null
+  }
+ ]
+}
