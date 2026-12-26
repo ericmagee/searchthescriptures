@@ -7,6 +7,7 @@ import * as D from '../core/bad_testimony_dashboard.ts';
 import { REV42_CHALLENGER_PROMPT_RULES } from '../core/prompt_rules.ts';
 import { extractVerseRefsFromTexts } from '../orchestrator/stages_rounds.ts';
 import { PART_11_FILE, PART_11 } from './part11_fixture.ts';
+import { before12 } from './part12_fixture.ts';
 
 const of = (item: string): Array<[string, string]> => PART_11.filter(p => p.item === item).map(p => [p.now, p.new]);
 const times = (t: string, part: string): number => t.split(part).length - 1;
@@ -28,7 +29,7 @@ test('P241-2: each new text stands on its pages as often as named here, and its 
   // [item, on the Oracle as Defender, on the Oracle as Challenger], the system page of each.
   const WANT: Array<[string, number, number]> = [['A1', 1, 1], ['A2', 2, 2], ['A3', 1, 1], ['A4', 1, 1], ['A9', 1, 1], ['A10', 1, 1], ['A12', 1, 1], ['A13', 1, 1], ['A14', 1, 0]];
   for (const [item, d, c] of WANT) for (const [was, now] of of(item)) {
-    assert.deepEqual([times(def.D, now), times(chal.C, now)], [d, c], `${item} ${now.slice(0, 50)}`);
+    assert.deepEqual([times(before12(def.D), now), times(chal.C, now)], [d, c], `${item} ${now.slice(0, 50)}`);
     // The old words of A10 begin the new ones.
     if (item !== 'A10') for (const page of everyPage) assert.equal(page.includes(was), false, `${item} ${was.slice(0, 50)}`);
   }

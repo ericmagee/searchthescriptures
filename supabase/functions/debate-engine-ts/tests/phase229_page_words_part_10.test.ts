@@ -8,6 +8,7 @@ import { answerBlocks } from '../core/recon_shown.ts';
 import { sideAnsweredPressedVerse } from '../core/verdict_ledger.ts';
 import { extractStrongsFromTexts, extractVerseRefsFromTexts, verseListRefsOf } from '../orchestrator/stages_rounds.ts';
 import { before11 } from './part11_fixture.ts';
+import { before12 } from './part12_fixture.ts';
 import { before10, PART_10, PART_10_FILE, PART_10_LINES, PART_10_REPAIRS } from './part10_fixture.ts';
 
 const times = (t: string, part: string): number => t.split(part).length - 1;
@@ -19,7 +20,7 @@ const blocks = P.ORACLE_DEF_PART_10_ANSWERS.split('\n').map(l => ({ line: l, l1:
 
 test('P229-1: every quoted line of the approved file stands on the page letter for letter, and nothing is added', () => {
   assert.equal(createHash('md5').update(PART_10_FILE).digest('hex'), 'b69ebb9b5d1914c5c8e5e255bc8e096f');
-  assert.deepEqual(PART_10.join('\n').split('\n'), PART_10_LINES);
+  assert.deepEqual(before12(PART_10.join('\n')).split('\n'), PART_10_LINES);
   assert.ok(PART_10_FILE.includes(`"${P.ORACLE_DEF_G4905_BLOCK_STANDS_ALONE}"`));
   assert.ok(PART_10_FILE.includes('the head of the block names both: "ANSWER: Luke 1:34 and Luke 1:35".'));
 });
