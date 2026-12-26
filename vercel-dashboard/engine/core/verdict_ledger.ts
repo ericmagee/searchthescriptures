@@ -828,6 +828,24 @@ export function stripOtherSideQuotesForAnswerMatch(text: string, side: LedgerSid
     .join('\n');
 }
 
+/**
+ * WALL-19972 A: applies the exact same opponent-quote strip to a judge's `quoted_answer` before comparing
+ * against the stripped side text, returning empty when opponent quotes were removed and no words of the
+ * graded side's own remain (ignoring bare round/layer tags).
+ */
+function stripJudgeQuoteForAnswerMatch(quote: string, side: LedgerSide): string {
+  const raw = String(quote ?? '');
+  const stripped = stripOtherSideQuotesForAnswerMatch(raw, side);
+  if (stripped !== raw) {
+    const withoutTags = stripped
+      .replace(/^\s*[[(]?\s*(?:CR|DR)[1-4]\s*[\])]?\s*[:\-]?/i, '')
+      .replace(/\[\s*L[1-4]\s*\]/gi, '')
+      .trim();
+    if (!normQuoteCompare(withoutTags)) return '';
+  }
+  return stripped;
+}
+
 /** What a side wrote in its four rounds outside its declared chain and position, made ready for the comparison of a quote. */
 function nonConclusionRounds(rounds: Record<string, string | null | undefined>, side: LedgerSide): string {
   const own = side === 'DEFENDER' ? 'CR' : 'DR';
@@ -3930,10 +3948,17 @@ export function validateJudgeLedger(
     // The answer that is graded is the graded side's own: the other side's words neither meet nor miss for it (Wall 18922 B).
     // A round tag before the quote is no part of it; one within it can be the side's own.
     const given = String(ac.quoted_answer || '');
-    const quoted = [given.replace(/^\s*[[(]?\s*(?:CR|DR)[1-4]\s*[\])]?\s*[:\-]?/i, ''), stripRoundTagForQuoteMatch(given)].map(normQuoteCompare);
-    if (quoted[1] && !/^(?:none|no answer|n a)$/.test(quoted[1])) {
+    const rawCheck = normQuoteCompare(stripRoundTagForQuoteMatch(given));
+    if (rawCheck && !/^(?:none|no answer|n a)$/.test(rawCheck)) {
+      const ownGiven = stripJudgeQuoteForAnswerMatch(given, ac.side);
+      const quoted = [
+        ownGiven.replace(/^\s*[[(]?\s*(?:CR|DR)[1-4]\s*[\])]?\s*[:\-]?/i, ''),
+        stripRoundTagForQuoteMatch(ownGiven),
+      ]
+        .map(normQuoteCompare)
+        .filter(Boolean);
       const own = nonConclusionRounds(rounds, ac.side);
-      if (own && !quoted.some(q => own.includes(q))) {
+      if (quoted.length === 0 || (own && !quoted.some(q => own.includes(q)))) {
         defects.push({
           item_id: ac.id,
           code: 'ANSWER_QUOTE_NOT_IN_BLOCK',
@@ -4077,10 +4102,12 @@ export function validateJudgeLedger(
 
     // (b) Quoted answer must appear inside the side's laid answer block (markdown/quote normalized, rejecting fabricated/conclusion quotes)
     if (quotedAnswer && !isTrueUnanswered && !claimsUnanswered) {
-      const qNorm = normQuoteCompare(quotedAnswer);
-      if (qNorm) {
+      const rawNorm = normQuoteCompare(quotedAnswer);
+      if (rawNorm) {
+        const ownQuote = stripJudgeQuoteForAnswerMatch(quotedAnswer, brokenSide);
+        const qNorm = normQuoteCompare(ownQuote);
         if (answerBlocks.length > 0) {
-          const inBlock = answerBlocks.some(b => normQuoteCompare(b).includes(qNorm));
+          const inBlock = Boolean(qNorm) && answerBlocks.some(b => normQuoteCompare(b).includes(qNorm));
           if (!inBlock) {
             defects.push({
               item_id: c.id,
@@ -4090,7 +4117,7 @@ export function validateJudgeLedger(
           }
         } else {
           const nonConclusionText = nonConclusionRounds(rounds, brokenSide);
-          if (nonConclusionText && !nonConclusionText.includes(qNorm)) {
+          if (!qNorm || (nonConclusionText && !nonConclusionText.includes(qNorm))) {
             defects.push({
               item_id: c.id,
               code: 'ANSWER_QUOTE_NOT_IN_BLOCK',
@@ -6588,16 +6615,40 @@ export function verifyTempStatementQuotedAnswer(
     return { isNone: true, quoteRound: null, cleanedQuote: '', verified: null, note: null };
   }
 
-  const tagMatch =
+  const rawTagMatch =
     raw.match(/\[\s*(CR[1-4]|DR[1-4])\s*\]/i) ||
     raw.match(/\(\s*(CR[1-4]|DR[1-4])\s*\)/i) ||
     raw.match(/^\s*(CR[1-4]|DR[1-4])\s*[:\-]/i);
+  const rawStripped = stripRoundTagForQuoteMatch(raw);
+  const rawNorm = normQuoteCompare(rawStripped);
+  if (!rawNorm) {
+    return {
+      isNone: true,
+      quoteRound: rawTagMatch ? rawTagMatch[1].toUpperCase() : null,
+      cleanedQuote: '',
+      verified: null,
+      note: null,
+    };
+  }
+
+  const rawOwn = side ? stripJudgeQuoteForAnswerMatch(raw, side) : raw;
+  const tagMatch =
+    rawOwn.match(/\[\s*(CR[1-4]|DR[1-4])\s*\]/i) ||
+    rawOwn.match(/\(\s*(CR[1-4]|DR[1-4])\s*\)/i) ||
+    rawOwn.match(/^\s*(CR[1-4]|DR[1-4])\s*[:\-]/i);
   const quoteRound = tagMatch ? tagMatch[1].toUpperCase() : null;
 
-  const stripped = stripRoundTagForQuoteMatch(raw);
+  const stripped = stripRoundTagForQuoteMatch(rawOwn);
   const qNorm = normQuoteCompare(stripped);
   if (!qNorm) {
-    return { isNone: true, quoteRound, cleanedQuote: '', verified: null, note: null };
+    const refRound = rawTagMatch ? rawTagMatch[1].toUpperCase() : null;
+    return {
+      isNone: false,
+      quoteRound: refRound,
+      cleanedQuote: rawStripped,
+      verified: false,
+      note: `Quoted answer contains no words of ${side ? `${side}'s` : "the side's"} own.`,
+    };
   }
 
   if (quoteRound) {

@@ -308,3 +308,105 @@ test('AQOS-5: DEF-AQOS-1 strips ASCII double-dash (--), 1-word attribution label
   assert.ok(strippedChal.includes('My own answer cites Matthew 1:19.'), 'Challenger words after mixed quote kept');
   assert.ok(strippedChal.includes('She was with child before the marriage union.'), 'Challenger own PRESSED WITH MEANS line kept');
 });
+
+test('AQOS-6: WALL-19972 A whole line with embedded other-side quote passes at all 5 sites for BOTH sides, while other-side words alone with tag fail at all 5 sites', () => {
+  const defWholeLine =
+    '[L4] [DR1] "Mary\'s question concerns the means: conceiving while she knows no man." Her words "I know not a man" give her state at that hour, and the conceiving is still ahead.';
+  const defOppOnlyWithTag =
+    '[DR1] "Mary\'s question concerns the means: conceiving while she knows no man."';
+
+  const chalWholeLine =
+    '[L4] [CR1] "Joseph knew Mary his wife within the espousal." Matthew 1:25 says he knew her not till she had brought forth her firstborn son.';
+  const chalOppOnlyWithTag =
+    '[CR1] "Joseph knew Mary his wife within the espousal."';
+
+  const rounds = {
+    CR1: '## LINK 1: Joseph is the named father.\n[L1] Luke 1:34 "How shall this be, seeing I know not a man?"',
+    CR2: [
+      'ANSWER: Luke 1:34 -- D1 --',
+      defWholeLine,
+    ].join('\n'),
+    CR3: [
+      'REBUTTAL NOTE (no ANSWER block for Matthew 1:25):',
+      defWholeLine,
+    ].join('\n'),
+    DR1: '## LINK 1: No man begot him.\n[L1] Matthew 1:25 "knew her not"',
+    DR2: [
+      'ANSWER: Matthew 1:25 -- C1 --',
+      chalWholeLine,
+    ].join('\n'),
+    DR3: [
+      'REBUTTAL NOTE (no ANSWER block for Luke 1:34):',
+      chalWholeLine,
+    ].join('\n'),
+  };
+
+  // DEFENDER:
+  // Sites 1 & 2 (answer_check + collision answerBlocks branch): whole line PASSES; opp-only+tag FAILS
+  const defPassBlock = validateJudgeLedger(makeBreakLedger('DEFENDER', 'Luke 1:34', defWholeLine), rounds);
+  assert.deepEqual(
+    defPassBlock.defects.filter(d => d.code === 'ANSWER_QUOTE_NOT_IN_BLOCK'),
+    [],
+    'DEFENDER whole line must pass answer_check (site 1) and collision answerBlocks (site 2)',
+  );
+  const defFailBlock = validateJudgeLedger(makeBreakLedger('DEFENDER', 'Luke 1:34', defOppOnlyWithTag), rounds);
+  assert.equal(
+    defFailBlock.defects.filter(d => d.code === 'ANSWER_QUOTE_NOT_IN_BLOCK').length,
+    2,
+    'DEFENDER opp-only+tag must fail answer_check (site 1) and collision answerBlocks (site 2)',
+  );
+
+  // Site 3 (collision nonConclusionRounds fallback branch -- verse with no ANSWER block):
+  const defPassFallback = validateJudgeLedger(makeBreakLedger('DEFENDER', 'Matthew 1:25', defWholeLine), rounds);
+  assert.deepEqual(
+    defPassFallback.defects.filter(d => d.code === 'ANSWER_QUOTE_NOT_IN_BLOCK'),
+    [],
+    'DEFENDER whole line must pass collision nonConclusionRounds fallback (site 3)',
+  );
+  const defFailFallback = validateJudgeLedger(makeBreakLedger('DEFENDER', 'Matthew 1:25', defOppOnlyWithTag), rounds);
+  assert.equal(
+    defFailFallback.defects.filter(d => d.code === 'ANSWER_QUOTE_NOT_IN_BLOCK').length,
+    2,
+    'DEFENDER opp-only+tag must fail collision nonConclusionRounds fallback (site 3)',
+  );
+
+  // Sites 4 & 5 (verifyTempStatementQuotedAnswer quoteRound branch + candidateKeys branch):
+  assert.equal(verifyTempStatementQuotedAnswer(`[CR2] ${defWholeLine}`, rounds, 'DEFENDER').verified, true, 'DEFENDER site 4 whole line with [CR2] passes');
+  assert.equal(verifyTempStatementQuotedAnswer(defWholeLine, rounds, 'DEFENDER').verified, true, 'DEFENDER site 5 whole line without round tag passes');
+  assert.equal(verifyTempStatementQuotedAnswer(`[CR2] ${defOppOnlyWithTag}`, rounds, 'DEFENDER').verified, false, 'DEFENDER site 4 opp-only+tag with [CR2] fails');
+  assert.equal(verifyTempStatementQuotedAnswer(defOppOnlyWithTag, rounds, 'DEFENDER').verified, false, 'DEFENDER site 5 opp-only+tag fails');
+  assert.equal(verifyTempStatementQuotedAnswer(`[L4] ${defOppOnlyWithTag}`, rounds, 'DEFENDER').verified, false, 'DEFENDER bare [L4]+opp-only+tag fails');
+
+  // CHALLENGER (symmetric):
+  const chalPassBlock = validateJudgeLedger(makeBreakLedger('CHALLENGER', 'Matthew 1:25', chalWholeLine), rounds);
+  assert.deepEqual(
+    chalPassBlock.defects.filter(d => d.code === 'ANSWER_QUOTE_NOT_IN_BLOCK'),
+    [],
+    'CHALLENGER whole line must pass answer_check (site 1) and collision answerBlocks (site 2)',
+  );
+  const chalFailBlock = validateJudgeLedger(makeBreakLedger('CHALLENGER', 'Matthew 1:25', chalOppOnlyWithTag), rounds);
+  assert.equal(
+    chalFailBlock.defects.filter(d => d.code === 'ANSWER_QUOTE_NOT_IN_BLOCK').length,
+    2,
+    'CHALLENGER opp-only+tag must fail answer_check (site 1) and collision answerBlocks (site 2)',
+  );
+
+  const chalPassFallback = validateJudgeLedger(makeBreakLedger('CHALLENGER', 'Luke 1:34', chalWholeLine), rounds);
+  assert.deepEqual(
+    chalPassFallback.defects.filter(d => d.code === 'ANSWER_QUOTE_NOT_IN_BLOCK'),
+    [],
+    'CHALLENGER whole line must pass collision nonConclusionRounds fallback (site 3)',
+  );
+  const chalFailFallback = validateJudgeLedger(makeBreakLedger('CHALLENGER', 'Luke 1:34', chalOppOnlyWithTag), rounds);
+  assert.equal(
+    chalFailFallback.defects.filter(d => d.code === 'ANSWER_QUOTE_NOT_IN_BLOCK').length,
+    2,
+    'CHALLENGER opp-only+tag must fail collision nonConclusionRounds fallback (site 3)',
+  );
+
+  assert.equal(verifyTempStatementQuotedAnswer(`[DR2] ${chalWholeLine}`, rounds, 'CHALLENGER').verified, true, 'CHALLENGER site 4 whole line with [DR2] passes');
+  assert.equal(verifyTempStatementQuotedAnswer(chalWholeLine, rounds, 'CHALLENGER').verified, true, 'CHALLENGER site 5 whole line without round tag passes');
+  assert.equal(verifyTempStatementQuotedAnswer(`[DR2] ${chalOppOnlyWithTag}`, rounds, 'CHALLENGER').verified, false, 'CHALLENGER site 4 opp-only+tag with [DR2] fails');
+  assert.equal(verifyTempStatementQuotedAnswer(chalOppOnlyWithTag, rounds, 'CHALLENGER').verified, false, 'CHALLENGER site 5 opp-only+tag fails');
+  assert.equal(verifyTempStatementQuotedAnswer(`[L4] ${chalOppOnlyWithTag}`, rounds, 'CHALLENGER').verified, false, 'CHALLENGER bare [L4]+opp-only+tag fails');
+});
