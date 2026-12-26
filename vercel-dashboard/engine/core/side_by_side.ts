@@ -13,28 +13,53 @@ export const LAST_PART_START_MS = 500_000;
 /** The grants of Rounds 2 and 3 run beside the first step of the dashboard readings of the same round. */
 export const grantsBesideReadingsEnabled = (): boolean => isOn('GRANTS_BESIDE_READINGS_ENABLED');
 
+/** A note that a judge's statement was not audited in full stays in the record and leaves the pages the models read. */
+export const auditNotesOffPagesEnabled = (): boolean => isOn('AUDIT_NOTES_OFF_PAGES_ENABLED');
+/** The notes a page shows: all but those that name the judge of an audit. */
+export const notesForPage = (notes: readonly string[] | null | undefined): string[] =>
+  (notes || []).filter(n => !(auditNotesOffPagesEnabled() && /^\s*P6 AUDIT\b/.test(String(n || ''))));
+
 /** What `after` holds beyond `before`, where `after` began as a copy of `before`. */
 export const added = <T>(before: readonly T[] | null | undefined, after: readonly T[] | null | undefined): T[] =>
   (after || []).slice((before || []).length);
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
-/**
- * Two pieces of work began at `base`. Gives the record as if `second` had begun where `first` ended: what only one of
- * them changed is taken from it; a list both added to holds the additions of the first, then those of the second; a
- * record both wrote in is joined the same way, field by field. A list of names holds each name once.
- */
-export function joined<T extends object>(base: T, first: T, second: T, once: readonly string[] = ['enforcer_seats_used']): T {
-  const out = { ...first } as Record<string, unknown>;
-  const b = base as Record<string, unknown>;
-  for (const [k, v] of Object.entries(second)) {
-    if (v === b[k]) continue;
-    const f = out[k];
-    if (f === b[k] || f == null) out[k] = v;
-    else if (Array.isArray(f) && Array.isArray(v)) {
-      out[k] = once.includes(k) ? [...f, ...v.filter(x => !f.includes(x))] : [...f, ...added(b[k] as unknown[] | undefined, v)];
-    } else if (isPlainObject(f) && isPlainObject(v)) out[k] = joined((b[k] || {}) as object, f, v, once);
-    else out[k] = v;
+/** What a piece of work changed: a field set or taken out, lines put after a list, or the same inside a record. */
+export type Change = { set: unknown } | { drop: true } | { add: unknown[] } | { in: Record<string, Change> };
+export type Changes = Record<string, Change>;
+
+/** What `after` changed in `base`; `after` began as a copy of it. */
+export function changesOf(base: object | null | undefined, after: object, leaveOut: readonly string[] = []): Changes {
+  const b = (base || {}) as Record<string, unknown>;
+  const a = after as Record<string, unknown>;
+  const out: Changes = {};
+  for (const k of new Set([...Object.keys(b), ...Object.keys(a)])) {
+    const [was, is] = [b[k], a[k]];
+    if (is === was || leaveOut.includes(k)) continue;
+    if (is === undefined) out[k] = { drop: true };
+    else if (Array.isArray(is) && (was == null || Array.isArray(was)) && ((was as unknown[]) || []).every((x, i) => x === is[i])) out[k] = { add: added(was as unknown[], is) };
+    else if (isPlainObject(is) && (was == null || isPlainObject(was))) out[k] = { in: changesOf(was as object, is) };
+    else out[k] = { set: is };
+  }
+  return out;
+}
+
+/** The record with these changes made in it, as if the work had begun here. A list of names holds each name once. */
+export function withChanges<T extends object>(record: T, changes: Changes, once: readonly string[] = ['enforcer_seats_used']): T {
+  const out = { ...record } as Record<string, unknown>;
+  for (const [k, c] of Object.entries(changes)) {
+    const have = out[k];
+    if ('drop' in c) delete out[k];
+    else if ('add' in c) {
+      const list = Array.isArray(have) ? have : [];
+      out[k] = [...list, ...(once.includes(k) ? c.add.filter(x => !list.includes(x)) : c.add)];
+    } else if ('in' in c) out[k] = withChanges(isPlainObject(have) ? have : {}, c.in, once);
+    else out[k] = c.set;
   }
   return out as T;
 }
+
+/** Two pieces of work began at `base`: the record as if `second` had begun where `first` ended. */
+export const joined = <T extends object>(base: T, first: T, second: T, once?: readonly string[]): T =>
+  withChanges(first, changesOf(base, second), once);

@@ -1,6 +1,7 @@
 /** Two pieces of work side by side, joined as if one followed the other (list Wall 19248, guards 19262, 19263). No model is called. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { buildKeystoneVsGrantsEntries, renderBadTestimonyDashboardTranscriptSection, formatDashboardPartABlock } from '../core/bad_testimony_dashboard.ts';
 import { joined } from '../core/side_by_side.ts';
 import { stageGrantsBesideReadings } from '../orchestrator/stages_dashboard.ts';
 
@@ -34,5 +35,33 @@ test('P201-2: a reading that throws keeps nothing, and the readings of the round
     assert.deepEqual(on.enforcer_state, off.enforcer_state);
   } finally {
     was === undefined ? delete process.env.GRANTS_BESIDE_READINGS_ENABLED : (process.env.GRANTS_BESIDE_READINGS_ENABLED = was);
+  }
+});
+
+test('P201-3: a note that names the judge of an audit leaves the page; the note of a failed reading stays; the record keeps both', async () => {
+  const was = process.env.AUDIT_NOTES_OFF_PAGES_ENABLED;
+  const NAMED = ['P6 AUDIT (sol, GLM): NOT COMPLETE.', 'P6 AUDIT (spark, Luna): NOT COMPLETE (error: no reply).'];
+  const FAILED = 'The reading after Round 3 is NOT COMPLETE.';
+  const state = (notes: string[]): any => ({
+    enabled: true, status: 'COMPLETE', phase2_reading_notes: notes, phase2_ledger: [], final_entries: [], warnings: [], missed_class1_candidates: [], backup_audit_flags: [], admin_sendback_decisions: [], admin_sendback_missed_class1_decisions: [], sign_offs: [],
+    keystone_grants_entries: buildKeystoneVsGrantsEntries({ CR1: '1. A line.', DR1: '1. Another line.' }),
+    config: { enabled: true, partAEnabled: true, readingsEnabled: true, noticeEnabled: true, twoCallJudgesEnabled: true },
+  });
+  const page = (notes: string[], role?: any) => formatDashboardPartABlock(state(notes), role);
+  try {
+    process.env.AUDIT_NOTES_OFF_PAGES_ENABLED = 'false';
+    const bare = page([]);
+    const failedOnly = page([FAILED]);
+    assert.ok(bare && failedOnly.endsWith(FAILED) && page([...NAMED, FAILED]).includes(NAMED[0]), 'as today');
+    process.env.AUDIT_NOTES_OFF_PAGES_ENABLED = 'true';
+    for (const role of [undefined, 'judge', 'central_enforcer', 'final_oversight']) {
+      assert.equal(page([NAMED[0], FAILED, NAMED[1]], role), page([FAILED], role));
+      assert.equal(page(NAMED, role), page([], role), 'no empty line is left');
+    }
+    assert.equal(page([FAILED]), failedOnly);
+    const record = renderBadTestimonyDashboardTranscriptSection(state([...NAMED, FAILED]));
+    for (const n of [...NAMED, FAILED]) assert.ok(record.includes(n), n);
+  } finally {
+    was === undefined ? delete process.env.AUDIT_NOTES_OFF_PAGES_ENABLED : (process.env.AUDIT_NOTES_OFF_PAGES_ENABLED = was);
   }
 });

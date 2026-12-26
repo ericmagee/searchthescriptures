@@ -26,6 +26,7 @@ import { concededByBoth, enteredConcedeStands, latestWithdrawalOf, withdrawalLin
 import type { CircularChecks } from './circular_checks.ts';
 import { declaredLinksBlock, linkOf, linkOfTwo, linkSaid, withLinkField } from './reader_link.ts';
 import { bindsNoGrade } from './circular_ground.ts';
+import { notesForPage } from './side_by_side.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
 import { buildGrantsLists, extractNormalizedVerseRefs } from './panel_artifacts.ts';
 import {
@@ -5429,9 +5430,10 @@ export function formatDashboardPartABlock(
     }
   }
   // Draft 11 D5: reading-failure notices printed on the judges' page when Phase II is active.
-  if (phase2Extras.active && Array.isArray(state.phase2_reading_notes) && state.phase2_reading_notes.length > 0) {
+  const pageNotes = notesForPage(state.phase2_reading_notes);
+  if (phase2Extras.active && pageNotes.length > 0) {
     lines.push('');
-    for (const note of state.phase2_reading_notes) {
+    for (const note of pageNotes) {
       const cleanNote = String(note || '').trim();
       if (cleanNote) lines.push(cleanNote);
     }
