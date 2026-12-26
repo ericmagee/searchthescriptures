@@ -83,6 +83,15 @@ const saidInRound = (words: string | null | undefined, round: string): string =>
   return !none && parts.length > 0 && parts.every(w => ` ${plain(round)} `.includes(` ${w} `)) ? said : '';
 };
 
+const LAID = /\[L[1-3]\]/;
+/** A mention that takes nothing back and quotes nothing but the entry's own words. */
+function isBareMention(words: string, quotes: string[]): boolean {
+  if (LAID.test(words) || /withdr[ae]w|retract|no\s+longer\s+rely|narrow/i.test(words)) return false;
+  const entry = quotes.map(q => plain(q).split(' ').filter(Boolean).join('[^a-z0-9]+')).filter(Boolean);
+  const rest = entry.reduce((t, q) => t.replace(new RegExp(`["\u201c]?${q}[.,;:]?["\u201d]?`, 'gi'), ' '), words);
+  return [...rest.matchAll(/["\u201c]([^"\u201d\n]{3,})/g)].every(m => quotes.some(q => ` ${plain(q)} `.includes(` ${plain(m[1])} `)));
+}
+
 /** The record of a reply that the readers did not both take. The code finds the words; where it finds none, those a reader gave as the reply; a line laid again is no reply (Wall 19231 A 1). */
 export function answerRefused(round: string, quotes: string[], text: string, admin: Reading, backup: Reading, had?: AnswerRefused): AnswerRefused {
   const given = [admin.response_quote, backup.response_quote].map(s => saidInRound(s, text)).find(Boolean);
@@ -94,9 +103,8 @@ export function answerRefused(round: string, quotes: string[], text: string, adm
     ...(r.no_layer_named ? { no_layer_named: true as const } : {}),
   });
   const now = { round, words, admin: of(admin), backup: of(backup) };
-  // A later mention that quotes no layer does not take the place of the reply that did (Wall 19684).
-  const LAID = /\[L[1-3]\]/;
-  if (words && !(had?.words && had.admin.no_layer_named && had.backup.no_layer_named && LAID.test(had.words) && !LAID.test(words))) return now;
+  // A bare mention of the entry does not take the place of the reply that quoted layers (Walls 19684, 19700 A 1).
+  if (words && !(had?.words && had.admin.no_layer_named && had.backup.no_layer_named && LAID.test(had.words) && isBareMention(words, quotes))) return now;
   if (!had?.words) return now;
   // No words found in this round: those of the round before stay, with what a reader takes them for now.
   // So they do where the refusal of that reply named no layer, and is read again now.

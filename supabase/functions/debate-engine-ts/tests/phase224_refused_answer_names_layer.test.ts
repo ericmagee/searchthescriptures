@@ -107,6 +107,13 @@ for (const [side, p] of [['DEFENDER', 'CR'], ['CHALLENGER', 'DR']] as const) {
     assert.equal(four().answer_refused!.round, `${p}3`, 'the reply with its layers stays the one shown');
     assert.match(refusedLineOf(four())!, /they did eat and drink/);
     assert.deepEqual([four(good).status, four(good).count], ['OPEN', 1]);
+    // A reply that takes the line back, or quotes a row without its mark, is a reply of its own (Wall 19700 A 1).
+    for (const later of [`Entry 6: "${LINE}" I withdraw it.`, `Entry 6: "${LINE}" Genesis 24:54 has "And they did eat and drink".`, `Entry 6: "${LINE}"\n[L1] Genesis 24:54: "And they did eat and drink"`]) {
+      const four2 = applyP5ResponseUpdates([e], [says({ laid_again: 'NO' })], [says({ laid_again: 'NO' })], 4, { ...rounds(), [`${p}4`]: later })[0];
+      assert.deepEqual([four2.answer_refused!.round, four2.answer_refused!.words], [`${p}4`, later], later);
+    }
+    const bare = applyP5ResponseUpdates([e], [says({ laid_again: 'NO' })], [says({ laid_again: 'NO' })], 4, { ...rounds(), [`${p}4`]: `Entry 6: **"${LINE}"** I hold it still.` })[0];
+    assert.equal(bare.answer_refused!.round, `${p}3`, 'a bare mention');
   });
 
   test(`P224-6 ${side}: disputed after Round 3; a refusal with its form after Round 4 brings the count back`, () => {
