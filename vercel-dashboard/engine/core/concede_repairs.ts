@@ -25,8 +25,12 @@ const up = (s: unknown): string => String(s ?? '').trim().replace(/^LINK\s+/i, '
 export const answerBesideGradeLine = (id: string, answer: 'AGREE' | 'OVERRIDE', grade: string): string =>
   `LINK ${id}: your answer to the concede is ${answer}, and your grade of the link is ${grade}. ${GRADE_FOLLOWS_ANSWER} Give both once more, the answer and the grade, each with its layers.`;
 
-/** An AGREE beside a grade that is not CONCEDED: the pair goes back once (19376 B 3). The words around the rule are the builder's. */
-export function agreeBesideAnotherGrade(
+/**
+ * An answer that does not go with the grade beside it goes back once: AGREE beside a grade that is not CONCEDED (19376
+ * B 3), or OVERRIDE beside CONCEDED (W1, Wall 19530 A 2). Given so again it is entered so: a side can have conceded the
+ * link in its own words too, apart from the lines that the judge lifts. The words around the rule are the builder's.
+ */
+export function answerBesideAnotherGrade(
   answers: Array<{ id: string; answer: string }> | null | undefined,
   gradeOf: (id: string) => unknown,
   entered: Array<{ id: string }>,
@@ -36,9 +40,9 @@ export function agreeBesideAnotherGrade(
   return (answers || []).flatMap(a => {
     const id = up(a.id);
     const grade = up(gradeOf(id));
-    if (a.answer !== 'AGREE' || !on.has(id) || !grade || grade === 'UNREADABLE' || grade === 'CONCEDED') return [];
-    const reason = `LINK ${id}: the answer to the concede is AGREE and the grade is ${grade}.`;
-    return [{ link_id: id, reason, send_line: answerBesideGradeLine(id, 'AGREE', grade) }];
+    const answer = a.answer;
+    if ((answer !== 'AGREE' && answer !== 'OVERRIDE') || !on.has(id) || !grade || grade === 'UNREADABLE' || (grade === 'CONCEDED') === (answer === 'AGREE')) return [];
+    return [{ link_id: id, reason: `LINK ${id}: the answer to the concede is ${answer} and the grade is ${grade}.`, send_line: answerBesideGradeLine(id, answer, grade) }];
   });
 }
 

@@ -10476,7 +10476,7 @@ export interface ConcedeAnswerDefect {
     | 'OVERRIDE_GROUND_NOT_SHOWN'
     | 'AGREE_CONFLICTS_WITH_ACK_NO_COUNT_LE2'
     | 'AGREE_WITH_ACK_NO'
-    | 'AGREE_BESIDE_ANOTHER_GRADE';
+    | 'ANSWER_BESIDE_ANOTHER_GRADE';
   reason: string;
   /** The whole line that goes to the seat, where it is not made from the code. */
   send_line?: string;

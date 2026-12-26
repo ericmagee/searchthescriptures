@@ -1,5 +1,5 @@
 import { answerCheckConditionEnabled, checkConditionLines, checkStatementIs, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from '../core/answer_check_condition.ts';
-import { agreeBesideAnotherGrade, answerBesideGradeLine, approvedKey, concedeRepairsEnabled } from '../core/concede_repairs.ts';
+import { answerBesideAnotherGrade, answerBesideGradeLine, approvedKey, concedeRepairsEnabled } from '../core/concede_repairs.ts';
 import { decisionStatementsEnabled, namesBothSides, RESULT_STATEMENT_FORM, resultStatementOf, statementOf, statementText, withStatementOf } from '../core/decision_statements.ts';
 import { mendedLine, readWholeSheet, unreadableSheetReason } from '../core/sheet_mend.ts';
 import {
@@ -2088,8 +2088,8 @@ export async function parseAndValidateWaveBjPass1(
       'judge',
       true,
     );
-    const parted = agreeBesideAnotherGrade(ledger.concede_answers, id => ledger.links.find(l => l.id.trim().toUpperCase() === id)?.status, cp.bad_testimony_dashboard?.phase2_entered_conceded || [])
-      .map((d): ConcedeAnswerDefect => ({ ...d, code: 'AGREE_BESIDE_ANOTHER_GRADE' }));
+    const parted = answerBesideAnotherGrade(ledger.concede_answers, id => ledger.links.find(l => l.id.trim().toUpperCase() === id)?.status, cp.bad_testimony_dashboard?.phase2_entered_conceded || [])
+      .map((d): ConcedeAnswerDefect => ({ ...d, code: 'ANSWER_BESIDE_ANOTHER_GRADE' }));
     const overrides = await checkOverrides({
       cp,
       dash: cp.bad_testimony_dashboard,
@@ -5705,8 +5705,8 @@ async function runWaveBjCentralEnforcer(
           const ceFirst = await ceOverrides(centralConcede);
           centralConcede = ceFirst.answers;
           if (ceFirst.defects.length > 0) ceChk = { valid: false, defects: [...ceChk.defects, ...ceFirst.defects] };
-          const ceParted = agreeBesideAnotherGrade(centralConcede, id => enforcerLinkGrade(obj?.items, id), enteredConceded)
-            .map((d): ConcedeAnswerDefect => ({ ...d, code: 'AGREE_BESIDE_ANOTHER_GRADE' }));
+          const ceParted = answerBesideAnotherGrade(centralConcede, id => enforcerLinkGrade(obj?.items, id), enteredConceded)
+            .map((d): ConcedeAnswerDefect => ({ ...d, code: 'ANSWER_BESIDE_ANOTHER_GRADE' }));
           if (ceParted.length > 0) ceChk = { valid: false, defects: [...ceChk.defects, ...ceParted] };
           const ceBack = overridesSentBack(ceFirst.defects);
           let ceNoAnswer = 'no time was left in the step';

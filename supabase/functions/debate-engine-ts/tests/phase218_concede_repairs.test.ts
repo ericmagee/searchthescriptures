@@ -1,7 +1,7 @@
 /** The answer to a concede: an approved ground is shown once to each judge who holds it, and an answer that parts from its own sheet goes back once (Wall 19376 B, 19363 A). */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AGREE_AFTER_A_REFUSAL, agreeBesideAnotherGrade, sameGround } from '../core/concede_repairs.ts';
+import { AGREE_AFTER_A_REFUSAL, answerBesideAnotherGrade, sameGround } from '../core/concede_repairs.ts';
 import { validateConcedeAnswersVsAcknowledgment } from '../core/bad_testimony_dashboard.ts';
 import { approvedGroundsOf, approvedGroundWaits, checkOverrides } from '../orchestrator/override_check.ts';
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
@@ -278,14 +278,16 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
     on();
   });
 
-  test(`CR-8 ${side}: AGREE with a grade other than CONCEDED goes back once`, () => {
+  test(`CR-8 ${side}: AGREE with a grade other than CONCEDED, or OVERRIDE with CONCEDED, goes back once`, () => {
     on();
-    const of = (answer: string, grade: unknown) => agreeBesideAnotherGrade([{ id: `LINK ${id}`, answer }], () => grade, [{ id }]).map(d => d.link_id);
+    const of = (answer: string, grade: unknown) => answerBesideAnotherGrade([{ id: `LINK ${id}`, answer }], () => grade, [{ id }]).map(d => d.link_id);
     assert.deepEqual(of('AGREE', 'STANDS'), [id]);
     assert.deepEqual(of('AGREE', 'NARROWED_SPARED'), [id]);
     for (const g of ['CONCEDED', 'UNREADABLE', '', null, undefined]) assert.deepEqual(of('AGREE', g), []);
-    assert.deepEqual(of('OVERRIDE', 'STANDS'), []);
-    assert.deepEqual(agreeBesideAnotherGrade([{ id, answer: 'AGREE' }], () => 'STANDS', []), [], 'a link that is not entered conceded');
+    assert.deepEqual(of('OVERRIDE', 'CONCEDED'), [id]);
+    for (const g of ['STANDS', 'UNFOOTED_L4', 'UNREADABLE', '', null, undefined]) assert.deepEqual(of('OVERRIDE', g), []);
+    assert.match(answerBesideAnotherGrade([{ id, answer: 'OVERRIDE' }], () => 'CONCEDED', [{ id }])[0].send_line, /is OVERRIDE, and your grade of the link is CONCEDED\. On AGREE the link is graded CONCEDED\./);
+    assert.deepEqual(answerBesideAnotherGrade([{ id, answer: 'AGREE' }], () => 'STANDS', []), [], 'a link that is not entered conceded');
     on(false);
     assert.deepEqual(of('AGREE', 'STANDS'), []);
     on();
