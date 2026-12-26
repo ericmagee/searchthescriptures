@@ -587,6 +587,11 @@ export function getEffectiveResponseP5Prompt(
 export const PHASE2_B2_KEYSTONE_CONCEDE_RULE = "The allowance does not cover words against a side's own keystone. A side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it.";
 
 export const PHASE2_C1_DEBATERS_ADD = "Responding to your own entered line, in any of the ways named, is required of you, and DD-2 does not forbid it.";
+/** Part 11, B3: the words on a page that does not hold DD-2. */
+export const PHASE2_C1_DEBATERS_ADD_WITHOUT_DD2 = "Responding to your own entered line, in any of the ways named, is required of you.";
+/** The system page of a round, by what the round's own page holds. */
+export const entryLineForPage = (sysPrompt: string, roundPage: string): string =>
+  roundPage.includes('DD-2. NO IN-ROUND CONCESSION.') ? sysPrompt : sysPrompt.replace(PHASE2_C1_DEBATERS_ADD, PHASE2_C1_DEBATERS_ADD_WITHOUT_DD2);
 
 export const PHASE2_C2_OPEN_ENTRIES_TEMPLATE = "YOUR OPEN ENTRIES. Each line below is your own words, whole, from the round shown. It is entered as bad testimony. Respond to each one in this round, in open words. If the line already stood on two lower layers (for a circular line, layers that carry it with your own answer to the topic set aside), quote them from your round: the entry is cleared and counts nothing. If it did not, withdraw it, or narrow it so that the fault no longer stands in it, or show now the lower layers it lacked, by the same test: the entry stays at one. A line laid again with none of these counts one more. A change with no word that says so clears nothing. A withdrawal or a narrowing made here is still counted under the narrowing rule.\n[DR1] \"<the line>\" | <circular, unstated fact, outside sense or silent change> | LINK <n> | counts <n>\n[L1] ... [L2] ... [L3] ... [L4] <why it is entered>\nCOUNT: <n> of 2 allowed. <where the count is 2: The next one concedes the link it stands on.> <where it is 3 or more: LINK <n> is conceded unless entries are cleared until the count is 2. A withdrawal, a narrowing or a layer added now clears none.>\n\nIn Round 4 only, one sentence more: The lower layers are verses already laid, and responding to an entry is not a new answer.\n\nA side with none reads: YOUR OPEN ENTRIES: NONE. No corpus row and nothing about the other side is shown.";
 

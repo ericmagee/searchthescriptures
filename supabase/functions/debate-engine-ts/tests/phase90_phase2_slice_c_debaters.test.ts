@@ -11,6 +11,7 @@ import {
   PHASE2_B1_BAD_TESTIMONY_RULE,
   PHASE2_B2_KEYSTONE_CONCEDE_RULE,
   PHASE2_C1_DEBATERS_ADD,
+  PHASE2_C1_DEBATERS_ADD_WITHOUT_DD2,
   PHASE2_C2_OPEN_ENTRIES_TEMPLATE,
   PHASE2_C3_ORACLE_ONLY,
   type BadTestimonyClaimCard,
@@ -732,7 +733,8 @@ test('Slice (c) Test 7: End-to-end stageSingleRound (D1/C1/D3/C3/D4/C4) & stageS
   const c1User = byStage.get('ROUND_C1')!.messages[byStage.get('ROUND_C1')!.messages.length - 1].content;
   assert.ok(c1Sys.includes(PHASE2_B1_BAD_TESTIMONY_RULE));
   assert.ok(c1Sys.includes(PHASE2_B2_KEYSTONE_CONCEDE_RULE));
-  assert.ok(c1Sys.includes(PHASE2_C1_DEBATERS_ADD));
+  // The plain page of the round holds no DD-2, so the line names none (A7 of Part 11, Wall 19827 A).
+  assert.ok(c1Sys.includes(PHASE2_C1_DEBATERS_ADD_WITHOUT_DD2) && !c1Sys.includes(PHASE2_C1_DEBATERS_ADD));
   assert.equal(c1Sys.includes(PHASE2_C3_ORACLE_ONLY), false);
   assert.equal(c1User.includes('YOUR OPEN ENTRIES'), false);
 

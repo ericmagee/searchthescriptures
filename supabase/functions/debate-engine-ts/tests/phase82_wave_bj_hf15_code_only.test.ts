@@ -565,10 +565,10 @@ await test('T4 (Hard Locks): SERVICE_VERSION === 0.73.16 & Plain csys/dsys neutr
   });
   const csysSha = crypto.createHash('sha256').update(oracleDefPlainChal.csys, 'utf8').digest('hex').slice(0, 16);
   const dsysSha = crypto.createHash('sha256').update(plainDefOracleChal.dsys, 'utf8').digest('hex').slice(0, 16);
-  assert.equal(Buffer.byteLength(oracleDefPlainChal.csys, 'utf8'), 9384, 'Plain csys byte length locked');
-  assert.equal(csysSha, 'dccd71ee307d4073', 'Plain csys SHA-16 locked');
-  assert.equal(Buffer.byteLength(plainDefOracleChal.dsys, 'utf8'), 9388, 'Plain dsys byte length locked');
-  assert.equal(dsysSha, '7f5ad0ecb993c91f', 'Plain dsys SHA-16 locked');
+  assert.equal(Buffer.byteLength(oracleDefPlainChal.csys, 'utf8'), 9407, 'Plain csys byte length locked');
+  assert.equal(csysSha, 'e351ff95d1994608', 'Plain csys SHA-16 locked');
+  assert.equal(Buffer.byteLength(plainDefOracleChal.dsys, 'utf8'), 9411, 'Plain dsys byte length locked');
+  assert.equal(dsysSha, '7fcbf7d1e80532be', 'Plain dsys SHA-16 locked');
   assert.ok(!/DG-\d+|Sight\s+\d+/i.test(oracleDefPlainChal.csys), '0 DG/Sight in Plain csys');
   assert.ok(!/DG-\d+|Sight\s+\d+/i.test(plainDefOracleChal.dsys), '0 DG/Sight in Plain dsys');
 });

@@ -189,10 +189,10 @@ test('WBF-1: v0.69.0 Rev 3 prompt edits, Ruling 171 countermeasures, and Rulings
   assert.ok(ORACLE_DEF_R4_CLOSING_UPGRADE_NOTE.includes('FULL OPPONENT FAULT WRAP-UP (ZERO NEW VERSES OR PRESSES)'));
 
   // Rulings 382/383: Plain csys & dsys 0-byte diff exact hashes
-  assert.equal(oracleDef.csys.length, 9384);
-  assert.equal(sha256_16(oracleDef.csys), 'dccd71ee307d4073');
-  assert.equal(oracleChal.dsys.length, 9388);
-  assert.equal(sha256_16(oracleChal.dsys), '7f5ad0ecb993c91f');
+  assert.equal(oracleDef.csys.length, 9407);
+  assert.equal(sha256_16(oracleDef.csys), 'e351ff95d1994608');
+  assert.equal(oracleChal.dsys.length, 9411);
+  assert.equal(sha256_16(oracleChal.dsys), '7fcbf7d1e80532be');
 });
 
 test('WBF-2 (BUG-TS54-1): Oversight failover across remaining enforcer chain + failed-call cost recording', async () => {

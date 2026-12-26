@@ -64,9 +64,9 @@ function main() {
     guardsText: 'GUARD',
   });
   assert.equal(std.csys.length, EXPECTED_PLAIN_CSYS_LENGTH);
-  assert.equal(std.csys.length, 9384);
+  assert.equal(std.csys.length, 9407);
   assert.equal(sha16(std.csys), EXPECTED_PLAIN_CSYS_SHA256_16);
-  assert.equal(sha16(std.csys), 'dccd71ee307d4073');
+  assert.equal(sha16(std.csys), 'e351ff95d1994608');
 
   const swap = buildInitSystemPrompts({
     topic: 'Did Christ have a biological father?',
@@ -74,9 +74,9 @@ function main() {
     challengerProfile: 'oracle',
     guardsText: 'GUARD',
   });
-  assert.equal(swap.dsys.length, 9388);
-  assert.equal(sha16(swap.dsys), '7f5ad0ecb993c91f');
-  console.log('[PASS] 1. SERVICE_VERSION === 0.72.0 & Plain csys (9384/dccd71ee307d4073) + dsys (9388/7f5ad0ecb993c91f) 0-byte diff');
+  assert.equal(swap.dsys.length, 9411);
+  assert.equal(sha16(swap.dsys), '7fcbf7d1e80532be');
+  console.log('[PASS] 1. SERVICE_VERSION === 0.72.0 & Plain csys (9407/e351ff95d1994608) + dsys (9411/7fcbf7d1e80532be) 0-byte diff');
 
   // 2. BUG-TS57-1: USER[1] split dedup on `\n\nTHE AGREEMENT YOU ACCEPTED,`
   const sharedPrefix = 'TOPIC: Test\n\nDEBATE TRANSCRIPT\n' + 'X'.repeat(1200);

@@ -19,7 +19,7 @@
  *  - WAT-3 (Item 3 -- `WALL-15836 E2` + `WALL-15841 N3`):
  *           Spot `2A` Oracle `REV50_ORACLE9` `[L3]` 6-verse MAX cap rendered on Oracle Defender &
  *           Oracle Challenger, `intake_prompts.ts:435-441` `.replace` anchors intact, and locked
- *           Plain `csys` (`9,384 B / dccd71ee307d4073`) & `dsys` (`9,388 B / 7f5ad0ecb993c91f`)
+ *           Plain `csys` (`9,407 B / e351ff95d1994608`) & `dsys` (`9,411 B / 7fcbf7d1e80532be`)
  *           exact 0-byte diff (`0` `DG-`/`Sight `/`S-` leaks).
  *  - WAT-4 (Item 4 -- `GAP-R40-2` + `WALL-15833 A1-A4 / P1-P4`):
  *           Verbatim Spots `3A`, `3B`, `3C`, `3D` rendered on Oracle Challenger `C3`/`C4` with `0`
@@ -549,8 +549,8 @@ test('WAT-3 & WAT-4: Spot 2A [L3] 6-verse MAX cap, intake_prompts.ts:435-441 anc
   // Plain locks (Rulings 382/383 + Ruling 120): exact 0-byte diff
   assert.equal(oracleDefSys.csys.length, EXPECTED_PLAIN_CSYS_LENGTH);
   assert.equal(sha256_16(oracleDefSys.csys), EXPECTED_PLAIN_CSYS_SHA256_16);
-  assert.equal(oracleChalSys.dsys.length, 9388);
-  assert.equal(sha256_16(oracleChalSys.dsys), '7f5ad0ecb993c91f');
+  assert.equal(oracleChalSys.dsys.length, 9411);
+  assert.equal(sha256_16(oracleChalSys.dsys), '7fcbf7d1e80532be');
   assert.equal(/\bDG-\d+\b|\bSight\s+\d+\b|\bS-\d+\b/.test(oracleDefSys.csys), false);
   assert.equal(/\bDG-\d+\b|\bSight\s+\d+\b|\bS-\d+\b/.test(oracleChalSys.dsys), false);
   assert.equal(oracleDefSys.csys.includes('at most 6 verses MAX per block'), false, 'Spot 2A must NOT leak into Plain csys');

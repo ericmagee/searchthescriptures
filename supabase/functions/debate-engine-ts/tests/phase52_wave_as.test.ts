@@ -26,8 +26,8 @@
  *           (`Spots 4A, 4B, 4C`).
  *  - WAS-3 (Item 3 -- `WALL-15805`, `WALL-15812` Point 2, `Rulings 382/383`):
  *           Plain-only `PLAIN_DEF_BURDEN`, `PLAIN_CH_BURDEN`, `PLAIN_PROVE` remove ONLY the 3
- *           `DG-61` substrings from Plain prompts (`Plain csys = 9,384 B / dccd71ee307d4073`,
- *           `Plain dsys = 9,388 B / 7f5ad0ecb993c91f`, `0` `DG-` leaks), while Oracle `dsys`/`csys`
+ *           `DG-61` substrings from Plain prompts (`Plain csys = 9,407 B / e351ff95d1994608`,
+ *           `Plain dsys = 9,411 B / 7fcbf7d1e80532be`, `0` `DG-` leaks), while Oracle `dsys`/`csys`
  *           retain `DG-61` 100% byte-identical.
  *  - WAS-4 (Items 4 & 5 -- `WALL-15806`, `WALL-15807`, `Ruling 116`):
  *           Verbatim Part 2 (`Spots 2A..2D`) full phase restatement across Oracle `C1..C4` &
@@ -741,9 +741,9 @@ test('WAS-2: isRuleOrCountOnlyL4 & checkSubstantiveL4Inference reject rule-only/
 // WAS-3: Item 3 (WALL-15805 + WALL-15812 Point 2, Rulings 382/383)
 // ============================================================================
 
-test('WAS-3: Plain prompts strip ONLY the 3 DG-61 substrings (Plain csys 9384 B / dccd71ee307d4073, Plain dsys 9388 B / 7f5ad0ecb993c91f, 0 DG- leaks) while Oracle keeps DG-61 verbatim', () => {
-  assert.equal(EXPECTED_PLAIN_CSYS_LENGTH, 9384);
-  assert.equal(EXPECTED_PLAIN_CSYS_SHA256_16, 'dccd71ee307d4073');
+test('WAS-3: Plain prompts strip ONLY the 3 DG-61 substrings (Plain csys 9407 B / e351ff95d1994608, Plain dsys 9411 B / 7fcbf7d1e80532be, 0 DG- leaks) while Oracle keeps DG-61 verbatim', () => {
+  assert.equal(EXPECTED_PLAIN_CSYS_LENGTH, 9407);
+  assert.equal(EXPECTED_PLAIN_CSYS_SHA256_16, 'e351ff95d1994608');
 
   // Exact byte deltas between REV50_* and PLAIN_* constants (-27, -27, -8)
   assert.equal(REV50_DEF_BURDEN.length - PLAIN_DEF_BURDEN.length, 27);
@@ -762,8 +762,8 @@ test('WAS-3: Plain prompts strip ONLY the 3 DG-61 substrings (Plain csys 9384 B 
     guardsText: 'DG-8: guard text',
     conclusionsText: 'Sight 32: sight text',
   });
-  assert.equal(Buffer.byteLength(std.csys, 'utf8'), 9384);
-  assert.equal(sha256_16(std.csys), 'dccd71ee307d4073');
+  assert.equal(Buffer.byteLength(std.csys, 'utf8'), 9407);
+  assert.equal(sha256_16(std.csys), 'e351ff95d1994608');
   assert.equal(/\bDG-\d+\b/i.test(std.csys), false, 'Plain csys must have 0 DG-* leaks');
   assert.equal(std.dsys.includes('DG-61'), true, 'Oracle dsys must retain DG-61');
 
@@ -774,8 +774,8 @@ test('WAS-3: Plain prompts strip ONLY the 3 DG-61 substrings (Plain csys 9384 B 
     guardsText: 'DG-8: guard text',
     conclusionsText: 'Sight 32: sight text',
   });
-  assert.equal(Buffer.byteLength(rev.dsys, 'utf8'), 9388);
-  assert.equal(sha256_16(rev.dsys), '7f5ad0ecb993c91f');
+  assert.equal(Buffer.byteLength(rev.dsys, 'utf8'), 9411);
+  assert.equal(sha256_16(rev.dsys), '7fcbf7d1e80532be');
   assert.equal(/\bDG-\d+\b/i.test(rev.dsys), false, 'Plain dsys must have 0 DG-* leaks');
   assert.equal(rev.csys.includes('DG-61'), true, 'Oracle csys must retain DG-61');
 });

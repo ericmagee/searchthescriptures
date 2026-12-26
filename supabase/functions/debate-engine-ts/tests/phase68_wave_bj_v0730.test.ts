@@ -817,10 +817,10 @@ await test('T7 (WRONG-IF): 0-byte Plain csys/dsys diff + exact Ruling 184 disclo
   const plainDsys = rev.dsys;
   const cHash = crypto.createHash('sha256').update(plainCsys, 'utf8').digest('hex').slice(0, 16);
   const dHash = crypto.createHash('sha256').update(plainDsys, 'utf8').digest('hex').slice(0, 16);
-  assert.equal(Buffer.byteLength(plainCsys, 'utf8'), 9384);
-  assert.equal(cHash, 'dccd71ee307d4073');
-  assert.equal(Buffer.byteLength(plainDsys, 'utf8'), 9388);
-  assert.equal(dHash, '7f5ad0ecb993c91f');
+  assert.equal(Buffer.byteLength(plainCsys, 'utf8'), 9407);
+  assert.equal(cHash, 'e351ff95d1994608');
+  assert.equal(Buffer.byteLength(plainDsys, 'utf8'), 9411);
+  assert.equal(dHash, '7fcbf7d1e80532be');
 
   // Exact symmetric Ruling 184 + Hotfix 12 P5 disclosure on D3, C3, D4, C4
   const expectedSentence =

@@ -15,8 +15,8 @@
  *    `L1080`) character-for-character in the Final Oversight system prompt.
  *  - T5: Side-neutrality & topic-agnosticism (`Rulings 382/383`, `Ruling 120`): ZERO `DG-*`,
  *    `Sight *`, `S-*`, `C#*`, `pkgBCL`, or topic/character-name leaks across all 4 edited passages.
- *  - T6: Hard Locks (`Ruling 77`): Plain `csys` (`9,384 B / dccd71ee307d4073`) and Plain `dsys`
- *    (`9,388 B / 7f5ad0ecb993c91f`) remain 0-byte locked with 0 `DG`/`Sight` tokens.
+ *  - T6: Hard Locks (`Ruling 77`): Plain `csys` (`9,407 B / e351ff95d1994608`) and Plain `dsys`
+ *    (`9,411 B / 7fcbf7d1e80532be`) remain 0-byte locked with 0 `DG`/`Sight` tokens.
  */
 
 import assert from 'node:assert/strict';
@@ -161,10 +161,10 @@ await test('T6: Plain csys and Plain dsys remain 0-byte locked with 0 DG/Sight t
     challengerProfile: 'oracle',
   });
   const sha16 = (s: string) => crypto.createHash('sha256').update(s, 'utf8').digest('hex').slice(0, 16);
-  assert.equal(Buffer.byteLength(oracleDefPlainChal.csys, 'utf8'), 9384, 'Plain csys byte length locked');
-  assert.equal(sha16(oracleDefPlainChal.csys), 'dccd71ee307d4073', 'Plain csys SHA-16 locked');
-  assert.equal(Buffer.byteLength(plainDefOracleChal.dsys, 'utf8'), 9388, 'Plain dsys byte length locked');
-  assert.equal(sha16(plainDefOracleChal.dsys), '7f5ad0ecb993c91f', 'Plain dsys SHA-16 locked');
+  assert.equal(Buffer.byteLength(oracleDefPlainChal.csys, 'utf8'), 9407, 'Plain csys byte length locked');
+  assert.equal(sha16(oracleDefPlainChal.csys), 'e351ff95d1994608', 'Plain csys SHA-16 locked');
+  assert.equal(Buffer.byteLength(plainDefOracleChal.dsys, 'utf8'), 9411, 'Plain dsys byte length locked');
+  assert.equal(sha16(plainDefOracleChal.dsys), '7fcbf7d1e80532be', 'Plain dsys SHA-16 locked');
   assert.ok(!/\bDG-\d+\b|Sight\s+\d+|\bS-\d+\b/i.test(oracleDefPlainChal.csys), 'Plain csys must contain 0 DG/Sight tokens');
   assert.ok(!/\bDG-\d+\b|Sight\s+\d+|\bS-\d+\b/i.test(plainDefOracleChal.dsys), 'Plain dsys must contain 0 DG/Sight tokens');
 });

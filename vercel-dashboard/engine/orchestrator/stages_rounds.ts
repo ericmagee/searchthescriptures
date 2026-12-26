@@ -19,6 +19,7 @@ import {
 import {
   applyPhase2DebaterRoundUserPrompt,
   applyPhase2DebaterSystemPrompt,
+  entryLineForPage,
   dedupServedLexiconSheet,
   formatDebaterOpenEntriesBlock,
   isBadTestimonyDashboardEnabled,
@@ -2724,7 +2725,6 @@ export async function stageSingleRound(
     };
   }
   const initPrompts = getInitPromptsForCheckpoint(cp);
-  const sysPrompt = spec.side === 'defender' ? initPrompts.dsys : initPrompts.csys;
 
   // P0-2: Dynamic SHEET + L2C retrieval
   // C1 reads Defender CR1 cited verses (even for plain Challenger); D1 Oracle reads arsenal; D2..C4 read all prior rounds.
@@ -2900,6 +2900,8 @@ export async function stageSingleRound(
   const userPrompt = openEntriesBlock
     ? applyPhase2DebaterRoundUserPrompt(rawUserPrompt, roundKey, openEntriesBlock)
     : rawUserPrompt;
+
+  const sysPrompt = entryLineForPage(spec.side === 'defender' ? initPrompts.dsys : initPrompts.csys, rawUserPrompt);
 
   // Provider-aware __ZH multi-turn history per side (non-system turns; trims overly long legacy histories cleanly)
   const hist = cp.conversation_history || { defender: [], challenger: [] };

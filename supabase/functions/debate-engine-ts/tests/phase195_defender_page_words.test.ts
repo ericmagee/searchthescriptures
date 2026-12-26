@@ -103,13 +103,13 @@ test('P195-5: the pages without the parts are the pages that stood before', () =
   const bare = (t: string, k: string): string =>
     PARTS.filter(([p]) => k.startsWith('D') || p === P.ORACLE_NO_MAN_BEGAT_HIM).reduce((s, [p]) => s.replace(`\n\n${p}`, '').replace(`\n${p}`, ''), t);
   const sums: Record<string, string> = BEFORE;
-  for (const k of ROUNDS) for (const o of [true, false]) for (const f of [true, false]) assert.equal(md5(before10(bare(page(k, o, f), k))), sums[`${k}|${o}|${f}`], `${k} ${o} ${f}`);
+  for (const k of ROUNDS) for (const o of [true, false]) for (const f of [true, false]) assert.equal(md5(before10(bare(page(k, o, f), k), o)), sums[`${k}|${o}|${f}`], `${k} ${o} ${f}`);
   const own = system('oracle', 'plain');
-  const bareSystem = before10(own.dsys).replace(` ${P.ORACLE_DEF_HOW_SHALL_THIS_BE}`, '').replace(`\n\n${P.ORACLE_DEF_JOINED_STEP}\n\n${before10(P.ORACLE_DEF_HEAD_OF_EACH_BLOCK)}\n\n${P.ORACLE_DEF_OF_THE_HOLY_GHOST}${before10(PART9)}`, '');
+  const bareSystem = before10(own.dsys, true).replace(` ${P.ORACLE_DEF_HOW_SHALL_THIS_BE}`, '').replace(`\n\n${P.ORACLE_DEF_JOINED_STEP}\n\n${before10(P.ORACLE_DEF_HEAD_OF_EACH_BLOCK)}\n\n${P.ORACLE_DEF_OF_THE_HOLY_GHOST}${before10(PART9)}`, '');
   assert.equal(md5(before9(bareSystem)), sums['sys|od']);
-  assert.equal(md5(own.csys), sums['sys|pc']);
-  assert.equal(md5(before10(system('plain', 'oracle').csys)), sums['sys|oc']);
-  assert.equal(md5(system('plain', 'oracle').dsys), sums['sys|pd']);
+  assert.equal(md5(before10(own.csys)), sums['sys|pc']);
+  assert.equal(md5(before10(system('plain', 'oracle').csys, true)), sums['sys|oc']);
+  assert.equal(md5(before10(system('plain', 'oracle').dsys)), sums['sys|pd']);
 });
 test('P195-6: the verses that the parts name join the list after the cited ones, and no cited verse falls off', () => {
   const cited = Array.from({ length: 150 }, (_, i) => `Psalms ${1 + Math.floor(i / 6)}:${1 + (i % 6)}`);

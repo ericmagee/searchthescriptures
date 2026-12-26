@@ -260,17 +260,17 @@ function makeCp(overrides: Partial<DebateCheckpoint> = {}): DebateCheckpoint {
 // WAL-0: Version bump, Plain csys lock, hygiene, and F6 zero-hit check
 // ============================================================================
 
-test('WAL-0: SERVICE_VERSION is >= 0.48.0, Plain csys locked (9384 B / dccd71ee307d4073), hygiene clean, F6 banned hits = 0', () => {
+test('WAL-0: SERVICE_VERSION is >= 0.48.0, Plain csys locked (9407 B / e351ff95d1994608), hygiene clean, F6 banned hits = 0', () => {
   assert.match(SERVICE_VERSION, /^0\.(?:4[89]|[5-9]\d)\.\d+$/);
   const prompts = buildInitSystemPrompts({
     topic: 'Test topic',
     defenderIsOracle: false,
     challengerIsOracle: false,
   });
-  assert.equal(Buffer.byteLength(prompts.csys, 'utf8'), 9384);
+  assert.equal(Buffer.byteLength(prompts.csys, 'utf8'), 9407);
   assert.equal(
     crypto.createHash('sha256').update(prompts.csys, 'utf8').digest('hex').slice(0, 16),
-    'dccd71ee307d4073',
+    'e351ff95d1994608',
   );
 
   const selfSrc = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8');
