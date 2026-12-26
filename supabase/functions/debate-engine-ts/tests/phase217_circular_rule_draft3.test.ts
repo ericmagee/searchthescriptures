@@ -140,6 +140,25 @@ test('CD-4 one of the two alone, or a link that the block does not name, is refu
     }
   }));
 
+test('CD-13 "LINK 4" names the link of the side that writes it; a name alone is no ground, whichever side it is of', () =>
+  under(ON, () => {
+    for (const side of SIDES) {
+      const { x, yes, r } = SEAT[side];
+      const [y, them] = side === 'DEFENDER' ? ['C', 'Challenger'] : ['D', 'Defender'];
+      for (const said of ['With LINK 4', 'With Link 4', 'With Links 1 to 4', 'With Links 1, 2 and 4', 'With links 3-4']) {
+        const text = round(side, said);
+        for (const g of [`LINK 4: ${yes}`, `${x}4: ${yes}`, `[${r}] LINK ${x}4: "${yes}"`]) assert.equal(entered(side, text, g), 'KEPT', `${said} | ${g}`);
+        assert.equal(entered(side, text, yes), 'CLASS1_GROUND_LINK_NOT_NAMED');
+      }
+      for (const said of ['With LINK 4', `With ${x}4`]) for (const g of ['LINK 4', 'Links 1 to 4', `${y}4`, `${y}4 and ${y}5`, `the ${them}'s LINK 4`, `LINK ${y}4`]) assert.equal(entered(side, round(side, said), g), 'CLASS1_GROUND_LINK_NAME_ALONE', `${said} | ${g}`);
+      for (const said of [`With the ${them}'s LINK 4`, 'With your Link 4', 'With the other side\'s LINK 4', `With LINK 4 of the ${them}`, 'With LINK 2, 4 Esdras 1', 'With LINK 3']) assert.equal(entered(side, round(side, said), `LINK 4: ${yes}`), 'CLASS1_GROUND_LINK_NOT_IN_BLOCK', said);
+      // The head of a block that presses the other side's link is no name of a link of its own.
+      const pressed = namedLinkGround(`LINK 4: ${yes}`, side, `3. LINK 4: "their words"\n[L4] I infer otherwise.`, new Map([[`${x}4`, `${x}4: ${yes}`]]));
+      assert.equal(pressed?.reject_code, 'CLASS1_GROUND_LINK_NOT_IN_BLOCK');
+      assert.deepEqual(linksNamedIn('LINK 4, 1 Kings 2:4; LINK 2 and 1 Samuel 1:1; Links 5 to 7', side), [`${x}4`, `${x}2`, `${x}5`, `${x}6`, `${x}7`]);
+    }
+  }));
+
 test('CD-5 a reason in words is taken as before, with the switch and without it', () => {
   for (const vars of [ON, OFF]) {
     under(vars, () => {

@@ -172,6 +172,30 @@ const flat = (s: string): string =>
   s.toLowerCase().replace(/["'\u2018\u2019\u201c\u201d`*_~()[\]{}.,;:!?]/g, ' ').replace(/\s+/g, ' ').trim();
 const LINK_NAME = /\b(?:link )?([dc]\d+|ck)\b/g;
 
+const OTHER_SIDE = (side: string): string => `(?:${side === 'DEFENDER' ? 'challenger' : 'defender'}|opponent|other side|your)`;
+/** A number that opens the name of a book is no link: "LINK 4, 1 Kings 2". */
+const NOT_A_BOOK = '(?! (?:samuel|kings|chronicles|corinthians|thessalonians|timothy|peter|john|esdras|maccabees)\\b)';
+const NUMBERED = new RegExp(`\\blink(s?) (\\d+)((?: (?:(?:to|through|and|or|-) )?\\d+\\b${NOT_A_BOOK})*)`, 'g');
+
+/** "LINK 4", "Links 1 to 4", "Links 1, 2 and 4": the links of the side that writes, unless the words give them to the other side (W4, Wall 19514 B). */
+function numberedLinks(t: string, side: string): number[] {
+  const other = OTHER_SIDE(side);
+  return [...t.matchAll(NUMBERED)].flatMap(m => {
+    const before = t.slice(0, m.index);
+    const after = t.slice(m.index! + m[0].length);
+    if (new RegExp(`\\b${other}(?: s)?(?: own)? $`).test(before) || new RegExp(`^ of (?:the |its |his )?${other}\\b`).test(after)) return [];
+    const out = [Number(m[2])];
+    for (const n of m[3].matchAll(/(?: (to|through|and|or|-))? (\d+)/g)) {
+      // One link, "LINK 4", takes no bare number after it into its name.
+      if (!m[1] && !/^(?:to|through|-)$/.test(n[1] || '')) break;
+      const from = out[out.length - 1];
+      if (/^(?:to|through|-)$/.test(n[1] || '')) for (let k = from + 1; k < Number(n[2]) && k - from < 20; k++) out.push(k);
+      out.push(Number(n[2]));
+    }
+    return out;
+  });
+}
+
 /** Every link that words name, with each one between the two ends of "C1 to C3". */
 export function linksNamedIn(words: string, side: string): string[] {
   const letter = side === 'DEFENDER' ? 'd' : 'c';
@@ -180,6 +204,7 @@ export function linksNamedIn(words: string, side: string): string[] {
   for (const m of t.matchAll(new RegExp(`\\b${letter}(\\d+) (?:to|through|-) (?:${letter})?(\\d+)\\b`, 'g'))) {
     for (let n = Number(m[1]); n <= Number(m[2]) && n - Number(m[1]) < 20; n++) ids.push(`${letter}${n}`);
   }
+  ids.push(...numberedLinks(t, side).map(n => `${letter}${n}`));
   return [...new Set(ids)].map(x => x.toUpperCase());
 }
 
@@ -202,13 +227,18 @@ export function namedLinkGround(
   if (quoted.length > 0) {
     // Words of the charged block itself are its own reason, whatever a declared line says too.
     if (inBlock.includes(g)) return null;
-    const named = linksNamedIn(block.replace(/^[^\n]*/, first => first.replace(/^\s*(?:#+\s*)?(?:\**)(?:LINK\s+)?(?:[DC]\d+|CK)\b/i, '')), side);
+    const named = linksNamedIn(block.replace(/^[^\n]*/, first => first.replace(/^\s*(?:#+\s*)?(?:\d+[.)]\s*)?(?:\**)(?:(?:LINK\s+)?(?:[DC]\d+|CK)|LINK\s+\d+)\b/i, '')), side);
     const beside = quoted.filter(id => linksNamedIn(g.split(lineOf(id)).join(' | '), side).includes(id));
     if (beside.length === 0) return { valid: false, reject_code: 'CLASS1_GROUND_LINK_NOT_NAMED' };
     return beside.some(id => named.includes(id)) ? { valid: true } : { valid: false, reject_code: 'CLASS1_GROUND_LINK_NOT_IN_BLOCK' };
   }
-  const left = g.replace(LINK_NAME, ' ').replace(/\b(?:with|from|by|and|to|through|read|see|as|in|on|the|link|links|above|also|or|together|keystone)\b|-/g, ' ').trim();
-  return left === '' && linksNamedIn(g, side).length > 0 ? { valid: false, reject_code: 'CLASS1_GROUND_LINK_NAME_ALONE' } : null;
+  // A name alone shows no reason, of whichever side the link is.
+  const left = g
+    .replace(LINK_NAME, ' ')
+    .replace(NUMBERED, ' ')
+    .replace(/\b(?:with|from|by|and|to|through|read|see|as|in|on|of|the|link|links|above|also|or|together|keystone|defender|challenger|opponent|other side|your|my|our|own|s)\b|-/g, ' ')
+    .trim();
+  return left === '' && /\b(?:link )?(?:[dc]\d+|ck)\b|\blinks? \d+\b/.test(g) ? { valid: false, reject_code: 'CLASS1_GROUND_LINK_NAME_ALONE' } : null;
 }
 
 /** The declared line of each link of a side, by the latest of these rounds that declares it. */
