@@ -838,10 +838,18 @@ function stripJudgeQuoteForAnswerMatch(quote: string, side: LedgerSide): string 
   const stripped = stripOtherSideQuotesForAnswerMatch(raw, side);
   if (stripped !== raw) {
     const withoutTags = stripped
-      .replace(/^\s*[[(]?\s*(?:CR|DR)[1-4]\s*[\])]?\s*[:\-]?/i, '')
-      .replace(/\[\s*L[1-4]\s*\]/gi, '')
+      .replace(/^\s*(?:[*_`>\-\u2022]+\s*)*(?:\d+[.)]\s*)*/gi, ' ')
+      .replace(/\[\s*L[1-4]\s*\]/gi, ' ')
+      .replace(/[[(]\s*(?:CR|DR)[1-4]\s*[\])]/gi, ' ')
+      .replace(/\b(?:CR|DR)[1-4]\b/gi, ' ')
+      .replace(/\b(?:LINK\s+[CD]?\d+|G\d+|[CDPV]\d+)\b/gi, ' ')
+      .replace(
+        /\b(?:ANSWERS?\s+GIVEN|MY\s+OPPONENT\s+(?:GRANTS\s+OF\s+IT|STILL\s+DENIES)|YOU\s+ANSWER|GRANTS?|WITHDRAWALS?)\b/gi,
+        ' ',
+      )
       .trim();
-    if (!normQuoteCompare(withoutTags)) return '';
+    const words = normQuoteCompare(withoutTags).split(/\s+/).filter(Boolean);
+    if (words.length < 3) return '';
   }
   return stripped;
 }

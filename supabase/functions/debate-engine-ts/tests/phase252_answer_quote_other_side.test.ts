@@ -409,4 +409,105 @@ test('AQOS-6: WALL-19972 A whole line with embedded other-side quote passes at a
   assert.equal(verifyTempStatementQuotedAnswer(`[DR2] ${chalOppOnlyWithTag}`, rounds, 'CHALLENGER').verified, false, 'CHALLENGER site 4 opp-only+tag with [DR2] fails');
   assert.equal(verifyTempStatementQuotedAnswer(chalOppOnlyWithTag, rounds, 'CHALLENGER').verified, false, 'CHALLENGER site 5 opp-only+tag fails');
   assert.equal(verifyTempStatementQuotedAnswer(`[L4] ${chalOppOnlyWithTag}`, rounds, 'CHALLENGER').verified, false, 'CHALLENGER bare [L4]+opp-only+tag fails');
+
+  // DEF-AQOS-4: bare list/grant prefixes (**G1**, **G2**, 1.) and bare "vs" between opponent quotes must fail at all 5 sites
+  const prefixCases: Array<{ side: 'DEFENDER' | 'CHALLENGER'; verse: string; fallbackVerse: string; roundTag: string; badQuote: string }> = [
+    {
+      side: 'DEFENDER',
+      verse: 'Luke 1:34',
+      fallbackVerse: 'Matthew 1:25',
+      roundTag: 'CR2',
+      badQuote: `1. ${defOppOnlyWithTag}`,
+    },
+    {
+      side: 'DEFENDER',
+      verse: 'Luke 1:34',
+      fallbackVerse: 'Matthew 1:25',
+      roundTag: 'CR2',
+      badQuote: `${defOppOnlyWithTag} vs [DR2] "No man begot him."`,
+    },
+    {
+      side: 'DEFENDER',
+      verse: 'Luke 1:34',
+      fallbackVerse: 'Matthew 1:25',
+      roundTag: 'CR2',
+      badQuote: `- ${defOppOnlyWithTag} (D1)`,
+    },
+    {
+      side: 'DEFENDER',
+      verse: 'Luke 1:34',
+      fallbackVerse: 'Matthew 1:25',
+      roundTag: 'CR2',
+      badQuote: `ANSWERS GIVEN: ${defOppOnlyWithTag} | [DR2] "No man begot him."`,
+    },
+    {
+      side: 'DEFENDER',
+      verse: 'Luke 1:34',
+      fallbackVerse: 'Matthew 1:25',
+      roundTag: 'CR2',
+      badQuote: `MY OPPONENT GRANTS OF IT: ${defOppOnlyWithTag}`,
+    },
+    {
+      side: 'CHALLENGER',
+      verse: 'Matthew 1:25',
+      fallbackVerse: 'Luke 1:34',
+      roundTag: 'DR2',
+      badQuote: `**G1** ${chalOppOnlyWithTag}`,
+    },
+    {
+      side: 'CHALLENGER',
+      verse: 'Matthew 1:25',
+      fallbackVerse: 'Luke 1:34',
+      roundTag: 'DR2',
+      badQuote: `**G2** ${chalOppOnlyWithTag}`,
+    },
+    {
+      side: 'CHALLENGER',
+      verse: 'Matthew 1:25',
+      fallbackVerse: 'Luke 1:34',
+      roundTag: 'DR2',
+      badQuote: `- ${chalOppOnlyWithTag} (C1)`,
+    },
+  ];
+  const roundsWithPrefixes = {
+    ...rounds,
+    CR2: [
+      rounds.CR2,
+      `1. ${defOppOnlyWithTag}`,
+      `${defOppOnlyWithTag} vs [DR2] "No man begot him."`,
+      `- ${defOppOnlyWithTag} (D1)`,
+      `ANSWERS GIVEN: ${defOppOnlyWithTag} | [DR2] "No man begot him."`,
+      `MY OPPONENT GRANTS OF IT: ${defOppOnlyWithTag}`,
+    ].join('\n'),
+    DR2: [
+      rounds.DR2,
+      `**G1** ${chalOppOnlyWithTag}`,
+      `**G2** ${chalOppOnlyWithTag}`,
+      `- ${chalOppOnlyWithTag} (C1)`,
+    ].join('\n'),
+  };
+  for (const tc of prefixCases) {
+    const vBlock = validateJudgeLedger(makeBreakLedger(tc.side, tc.verse, tc.badQuote), roundsWithPrefixes);
+    assert.equal(
+      vBlock.defects.filter(d => d.code === 'ANSWER_QUOTE_NOT_IN_BLOCK').length,
+      2,
+      `DEF-AQOS-4 (${tc.side}) "${tc.badQuote}" must fail sites 1 & 2`,
+    );
+    const vFallback = validateJudgeLedger(makeBreakLedger(tc.side, tc.fallbackVerse, tc.badQuote), roundsWithPrefixes);
+    assert.equal(
+      vFallback.defects.filter(d => d.code === 'ANSWER_QUOTE_NOT_IN_BLOCK').length,
+      2,
+      `DEF-AQOS-4 (${tc.side}) "${tc.badQuote}" must fail site 3`,
+    );
+    assert.equal(
+      verifyTempStatementQuotedAnswer(`[${tc.roundTag}] ${tc.badQuote}`, roundsWithPrefixes, tc.side).verified,
+      false,
+      `DEF-AQOS-4 (${tc.side}) "${tc.badQuote}" must fail site 4`,
+    );
+    assert.equal(
+      verifyTempStatementQuotedAnswer(tc.badQuote, roundsWithPrefixes, tc.side).verified,
+      false,
+      `DEF-AQOS-4 (${tc.side}) "${tc.badQuote}" must fail site 5`,
+    );
+  }
 });
