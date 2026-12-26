@@ -49,3 +49,23 @@ test('WL-2: a whole sheet reads as before; the link of the other side is never f
   const c = parseJudgeLedgerJson(JSON.stringify({ ...s, collisions: [{ ...s.collisions[0], chal_link: null }] }), both)!.collisions[0];
   assert.deepEqual([c.def_link, c.chal_link], ['D2', null]);
 });
+
+for (const listed of [CHECKLIST, null])
+  for (const [side, d, v, p, wrong] of [['DEFENDER', 'D', 'V1', 'P1', 'CHALLENGER'], ['CHALLENGER', 'C', 'V2', 'P2', 'DEFENDER']] as const)
+    test(`WL-3 ${side}, ${listed ? 'with' : 'without'} the checklist: a blank, a dash or the other side in a return changes nothing of what the item is about (Wall 19418 B 3, B 4)`, () => {
+      const whole = mergeLedgerPreservingEarlierValidGrades(sheet(), parseJudgeLedgerJson(JSON.stringify(sheet()), listed)!)!;
+      for (const none of ['', '  ', 'null', 'NULL', '-', wrong]) {
+        const link = none === wrong ? null : none;
+        const back = parseJudgeLedgerJson(JSON.stringify({
+          links: [{ id: `${d}1`, side: none, status: 'STANDS', reason: 'r', layers: LAYERS }, { id: `${d}3`, side: none, is_keystone: none, status: 'STANDS', reason: 'r', layers: LAYERS }],
+          answer_checks: [{ id: v, side: none, verse: link, grade: 'MEETS', layers: LAYERS }],
+          collisions: [{ id: p, target_side: none, def_link: link, chal_link: link, verse: link, grade: 'STANDS', reason: 'r', layers: LAYERS }],
+        }), listed)!;
+        const now = mergeLedgerPreservingEarlierValidGrades(sheet(), back)!;
+        const bare = (x: any) => JSON.parse(JSON.stringify([x.links.map((l: any) => [l.id, l.side, l.is_keystone]), x.answer_checks.map((a: any) => [a.id, a.side, a.verse]), x.collisions.map((c: any) => [c.id, c.target_side, c.def_link, c.chal_link, c.verse])]));
+        assert.deepEqual(bare(now), bare(whole), JSON.stringify(none));
+        assert.deepEqual(deriveSeatOutcome(now), deriveSeatOutcome(whole), JSON.stringify(none));
+        // A first sheet, with no earlier one, is held by the checklist.
+        if (listed) assert.deepEqual([back.links[0].side, back.links[1].is_keystone, back.answer_checks[0].side, back.collisions[0].target_side, back.collisions[0].def_link ?? back.collisions[0].chal_link], [side, true, side, side, `${d}2`]);
+      }
+    });

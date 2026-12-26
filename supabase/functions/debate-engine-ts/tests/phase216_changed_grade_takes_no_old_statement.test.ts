@@ -55,6 +55,18 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const)
           assert.deepEqual([other.new_grade, other.reason, other.statement, other.layers.l1], [own, undefined, undefined, LAYERS.l1]);
           const kept = await ask({ shown: LOWER, layers: { ...LAYERS, l4: undefined } });
           assert.deepEqual([kept.action, kept.reason, kept.layers.l1, kept.layers.l4], ['ACCEPT', FIRST, LAYERS.l1, 'The first step.']);
+          // Another word than ACCEPT is a HOLD, as the reader of a reply takes it (Wall 19418 B 2).
+          for (const action of ['KEEP', 'REJECT', 'HOLD ', ' hold']) {
+            const other = await ask({ action, shown: LOWER });
+            assert.deepEqual([other.action, other.reason, other.layers?.l4], ['HOLD', undefined, undefined], action);
+          }
+          // A blank is an absence: the first reply stands where the return gives nothing else (Wall 19418 B 1).
+          for (const none of ['', '  ', 'null', '-', null]) {
+            const same = await ask({ new_grade: none, action: none, reason: none, shown: LOWER, layers: { ...LAYERS, l4: undefined } });
+            assert.deepEqual([same.action, same.new_grade, same.reason, same.layers.l4], ['ACCEPT', its, FIRST, 'The first step.'], String(none));
+          }
+          const loud = await ask({ action: ' accept ', shown: LOWER, layers: { ...LAYERS, l4: undefined } });
+          assert.deepEqual([loud.action, loud.reason], ['ACCEPT', FIRST]);
           const said = await ask({ new_grade: own, shown: LOWER, layers: LAYERS, reason: 'It stands on the row.' });
           assert.equal(said.reason, 'It stands on the row.');
         });
