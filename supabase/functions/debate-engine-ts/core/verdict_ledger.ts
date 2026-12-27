@@ -1658,7 +1658,7 @@ function resolveChallengerUnlabeledPremiseTarget(
   const quotedNorms = quotedRuns.map(normClaimForMatch);
   const quoteToks = significantUnlabeledTokens(quotedRuns.join(' '));
   const hdrToks = significantUnlabeledTokens(hdr);
-  const premRefs = new Set<string>([...extractVerseRefs(hdr), ...extractVerseRefs(pressedRef)]);
+  const premRefs = new Set<string>(extractVerseRefs(hdr));
 
   let bestId: string | null = null;
   let bestScore = 0;

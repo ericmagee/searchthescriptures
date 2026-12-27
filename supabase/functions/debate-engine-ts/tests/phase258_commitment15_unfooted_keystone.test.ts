@@ -892,3 +892,52 @@ test('C15-9 (WALL-20120 #1 & #2a): Non-keystone Step 3 fallback (own number if n
     'When CR3 DOES have a premise list (non-null Map) and premise 2 has no target, ownLinkId still returns null',
   );
 });
+
+test('C15-10 (WALL-20133): unlabeled premise pressed with two verses (one in another link footing) resolves to ONE single target', () => {
+  // Unlabeled Challenger premise 6 pressed with TWO Defender pressing verses:
+  //   1) Luke 1:45 (not in any link claim)
+  //   2) Hebrews 7:14 (stands in the footing of keystone C6, alongside another shared verse/word)
+  // Step 2 MUST NOT include Defender's pressedRef in premRefs, so BOTH presses of premise 6
+  // resolve to the EXACT SAME SINGLE target (C5 via non-keystone fallback), never splitting across C5 and C6!
+  const rounds: Record<string, string> = {
+    CR1: '### DECLARED CHAIN\n1. D1: Seed of David.',
+    DR1: [
+      '### DECLARED CHAIN',
+      '1. C1: Alpha claim on Matthew 1:1.',
+      '2. C2: Beta claim on Matthew 1:16.',
+      '3. C3: Gamma claim on Luke 1:35.',
+      '4. C4: Delta claim on Acts 2:30.',
+      '5. C5: Epsilon claim on Romans 1:3.',
+      '6. C6: Keystone claim resting on Hebrews 7:14 and Jeremiah 22:30.',
+    ].join('\n'),
+    CR3: [
+      "CHALLENGER'S UNSUPPORTED-L4 PREMISES:",
+      '6. Unlabeled premise citing Jeremiah 22:30.',
+      'PRESSED WITH: Luke 1:45 "And blessed is she that believed" [L2] pisteuo -- MEANS: faith; Hebrews 7:14 "For it is evident that our Lord sprang out of Juda" [L2] anatello -- MEANS: Judah',
+    ].join('\n'),
+  };
+  const cl = extractCanonicalChecklist(rounds);
+  const p6Verses = cl.pressed_verses.filter(v => v.side === 'CHALLENGER');
+  assert.equal(p6Verses.length, 2, `Expected both pressing verses on unlabeled premise 6, got ${JSON.stringify(p6Verses)}`);
+  assert.deepEqual(
+    [...new Set(p6Verses.map(v => v.target_link))],
+    ['C5'],
+    `Both pressing verses of unlabeled premise 6 MUST share ONE single target_link (C5), got ${JSON.stringify(p6Verses.map(v => ({ verse: v.verse, target_link: v.target_link })))}`,
+  );
+  const p6Cols = cl.collisions.filter(c => c.target_side === 'CHALLENGER' && c.premise === 6);
+  assert.equal(
+    p6Cols.length,
+    1,
+    `Unlabeled premise 6 pressed with two verses MUST resolve to ONE single collision/target, got ${JSON.stringify(p6Cols.map(c => ({ id: c.id, verse: c.verse, chal_link: c.chal_link })))}`,
+  );
+  assert.equal(p6Cols[0].chal_link, 'C5', 'Expected non-keystone fallback C5 on BOTH presses (never splitting onto keystone C6)');
+  assert.deepEqual(
+    p6Cols[0].verses,
+    ['Luke 1:45', 'Hebrews 7:14'],
+    `Single collision must keep both pressing verses, got ${JSON.stringify(p6Cols[0].verses)}`,
+  );
+  assert.ok(
+    cl.collisions.every(c => c.chal_link !== 'C6'),
+    'Keystone C6 must NOT be hit by Defender pressedRef leaking into premRefs',
+  );
+});
