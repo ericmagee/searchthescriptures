@@ -88,6 +88,7 @@ import {
   type Phase2ViolationStatement,
 } from '../core/bad_testimony_dashboard.ts';
 import {
+  formatChallengerLabelMapBlock,
   judgesLeftOutLayersConsequenceEnabled,
   type CanonicalChecklist,
   type EnforcerReferenceItem,
@@ -1434,10 +1435,12 @@ export function buildVerdictLedgerJudgeMessages(
   const transcriptText = buildDebateTranscriptText(input.rounds, input.qrQaText, {
     closeEnforcer: input.closeEnforcer,
   });
+  const labelMapBlock = formatChallengerLabelMapBlock(input.rounds, checklist);
+  const labelMapSection = labelMapBlock ? `${labelMapBlock}\n\n` : '';
   const userText =
     `${jfl}DEBATE TOPIC: ${input.topic}\n\n` +
     `SHARED CANONICAL CHECKLIST (grade EVERY item ID):\n${JSON.stringify(checklist, null, 2)}\n\n` +
-    `DEBATE TRANSCRIPT:\n${transcriptText}${agrEcho}`;
+    `${labelMapSection}DEBATE TRANSCRIPT:\n${transcriptText}${agrEcho}`;
   msgs.push({ role: 'user', content: userText });
   return msgs;
 }
@@ -2035,10 +2038,12 @@ export function buildPhase2JudgeCall1Messages(
     closeEnforcer: input.closeEnforcer,
   });
   const pageSection = positionsPageBlock.trim() ? `\n\n${positionsPageBlock.trim()}` : '';
+  const labelMapBlock = formatChallengerLabelMapBlock(input.rounds, checklist);
+  const labelMapSection = labelMapBlock ? `${labelMapBlock}\n\n` : '';
   const userText =
     `${jfl}DEBATE TOPIC: ${input.topic}\n\n` +
     `SHARED CANONICAL CHECKLIST:\n${JSON.stringify(checklist, null, 2)}\n\n` +
-    `DEBATE TRANSCRIPT:\n${transcriptText}${agrEcho}${pageSection}\n\n${JUDGES_NOTICE}\n\n${insp}`;
+    `${labelMapSection}DEBATE TRANSCRIPT:\n${transcriptText}${agrEcho}${pageSection}\n\n${JUDGES_NOTICE}\n\n${insp}`;
   msgs.push({ role: 'user', content: userText });
   return msgs;
 }
@@ -2476,9 +2481,11 @@ export function buildCentralEnforcerMessages(
     warningsOut,
   );
 
+  const labelMapBlock = formatChallengerLabelMapBlock(rounds, checklist);
   const userText = [
     'SHARED CANONICAL CHECKLIST:',
     JSON.stringify(checklist, null, 2),
+    ...(labelMapBlock ? ['', labelMapBlock] : []),
     '',
     'DEBATE TRANSCRIPT:',
     formatRoundsForWaveBj(rounds),
@@ -2861,6 +2868,8 @@ export function buildFinalOversightMessages(
       phase2Opts!.readingViolationsToReview.map(v => formatViolationStatementV1(v)).join('\n\n'),
     );
   }
+  const labelMapBlock = formatChallengerLabelMapBlock(rounds);
+  if (labelMapBlock) userLines.push('', labelMapBlock);
   userLines.push('', 'DEBATE TRANSCRIPT:', formatRoundsForWaveBj(rounds));
 
   return [

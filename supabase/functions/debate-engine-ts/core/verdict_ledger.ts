@@ -3868,6 +3868,115 @@ function forEachOwnRoundLine(
   }
 }
 
+const OWN_NUMERIC_LINK_HEAD_RE =
+  /^LINK\s+(\d+)((?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))*)\s*(?::|--|\u2014|\u2013|$)/i;
+
+/** Exact approved header for the Challenger block-to-link label map (`WALL-20138 #2`). */
+export const CHALLENGER_LABEL_MAP_INTRO =
+  "THE CHALLENGER'S BLOCKS AND THEIR CHAIN LINKS. The number in a LINK n heading of [DR3] or [DR4] is not always the number of a [DR1] chain link. Each line below names only which [DR1] chain link that heading maps to; it is a label map, not a grade on the block or the link.";
+
+export interface ChallengerLabelMapRow {
+  round: 'DR3' | 'DR4';
+  linkNum: number;
+  usedPremise: number | null;
+  targetId: string | null;
+  usedFallback: boolean;
+  line: string;
+}
+
+/**
+ * Resolves every numeric `LINK n` heading in `[DR3]` and `[DR4]` when a Challenger `[DR1]` chain is
+ * declared, using the exact single resolver the engine counts with (`forEachOwnRoundLine`,
+ * `OWN_NUMERIC_LINK_HEAD_RE`, `hasDeclaredChallengerChain`, `challengerPremiseMapForRounds`,
+ * `ownLinkId`, and `checklist.fallback_target_notes`), per `WALL-20138 #2` and `WALL-20143` 1-4:
+ * - Ruling 1: `ownLinkId` itself is unchanged; an id outside the declared `[DR1]` chain prints `no chain link`.
+ * - Ruling 2 (Option A): `[premise m]` prints only when the premise number `m` used by the resolver
+ *   differs from `n`; combines with the fallback suffix or `no chain link` when both apply.
+ * - Ruling 3: `CK` prints where `ownLinkId` returns `CK` and `CK` is in the declared chain.
+ * - Ruling 4: identical rendered rows in one round print once; `[DR3]` and `[DR4]` are never joined.
+ */
+export function resolveChallengerLabelMapRows(
+  rounds: Record<string, string | null | undefined>,
+  checklist?: CanonicalChecklist | null,
+): ChallengerLabelMapRow[] {
+  if (!hasDeclaredChallengerChain(rounds)) return [];
+  const cl = checklist || extractCanonicalChecklist(rounds);
+  const premMap = challengerPremiseMapForRounds(rounds, cl);
+  const chalIdSet = new Set(
+    (cl.challenger_links || [])
+      .map(l => String(l.id || '').trim().toUpperCase())
+      .filter(Boolean),
+  );
+  const fallbackPrems = new Set<number>();
+  if (premMap !== null) {
+    for (const note of cl.fallback_target_notes || []) {
+      const nm = String(note || '').match(/\bCR3\s+premise\s+(\d+)\b/i);
+      if (nm) fallbackPrems.add(Number(nm[1]));
+    }
+  }
+
+  const rows: ChallengerLabelMapRow[] = [];
+  const seenLines = new Set<string>();
+  forEachOwnRoundLine(rounds, 'CHALLENGER', (line, _clean, rk) => {
+    if (rk !== 'DR3' && rk !== 'DR4') return;
+    const lm = line.match(OWN_NUMERIC_LINK_HEAD_RE);
+    if (!lm) return;
+    const linkNum = Number(lm[1]);
+    const annotRaw = lm[2];
+    const resolvedRaw = ownLinkId('CHALLENGER', linkNum, annotRaw, {
+      chalDeclaredInDr1: true,
+      premiseToLink: premMap,
+      roundKey: rk,
+    });
+    const targetId = resolvedRaw && chalIdSet.has(resolvedRaw) ? resolvedRaw : null;
+
+    let usedPremise: number | null = null;
+    if (premMap !== null) {
+      const pm = (annotRaw || '').trim().match(/\bpremise\s+(\d+)\b/i);
+      const parsedPrem = pm ? Number(pm[1]) : NaN;
+      usedPremise =
+        Number.isInteger(parsedPrem) && parsedPrem >= 1 && parsedPrem <= 12
+          ? parsedPrem
+          : linkNum;
+    }
+
+    const showPremiseBracket = usedPremise !== null && usedPremise !== linkNum;
+    const usedFallback = Boolean(targetId && usedPremise !== null && fallbackPrems.has(usedPremise));
+    const head = `[${rk}] LINK ${linkNum}${showPremiseBracket ? ` [premise ${usedPremise}]` : ''}`;
+    const rendered = !targetId
+      ? `${head}: no chain link`
+      : usedFallback
+        ? `${head}: ${targetId} (by the engine's fallback; [CR3] premise ${usedPremise} named no link)`
+        : `${head}: ${targetId}`;
+
+    if (seenLines.has(rendered)) return;
+    seenLines.add(rendered);
+    rows.push({
+      round: rk,
+      linkNum,
+      usedPremise,
+      targetId,
+      usedFallback,
+      line: rendered,
+    });
+  });
+  return rows;
+}
+
+/**
+ * Formats the Challenger block-to-link label map (`WALL-20138 #2` + `WALL-20143`).
+ * Returns `''` (0-byte diff) unless a Challenger chain is declared AND at least one numeric
+ * `LINK n` heading stands in `[DR3]` or `[DR4]`.
+ */
+export function formatChallengerLabelMapBlock(
+  rounds: Record<string, string | null | undefined>,
+  checklist?: CanonicalChecklist | null,
+): string {
+  const rows = resolveChallengerLabelMapRows(rounds, checklist);
+  if (rows.length === 0) return '';
+  return [CHALLENGER_LABEL_MAP_INTRO, ...rows.map(r => r.line)].join('\n');
+}
+
 /**
  * The last round in which a side has a heading or line for each of its links, read by the finder of
  * `extractDeclaredNarrowedLinkIds` (same rounds, same numbers, same lines left out).
@@ -3878,7 +3987,7 @@ export function findLastRoundOfOwnLinks(
 ): Map<string, number> {
   const out = new Map<string, number>();
   const p = side === 'DEFENDER' ? 'D' : 'C';
-  const linkHeadRe = /^LINK\s+(\d+)((?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))*)\s*(?::|--|\u2014|\u2013|$)/i;
+  const linkHeadRe = OWN_NUMERIC_LINK_HEAD_RE;
   const ownIdsRe = new RegExp(
     `^(?:(?:LINK|Link|link)\\s+)?${p}(?:\\d+|K)\\b(?:\\s*(?:,|and|&|to|through|-|\\u2013)\\s*(?:and\\s+)?(?:(?:LINK|Link|link)\\s+)?${p}(?:\\d+|K)\\b)*`,
   );
