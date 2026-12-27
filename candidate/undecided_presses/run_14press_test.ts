@@ -27,9 +27,9 @@
  *   - Zero-cost `GET /models` auth preflight before any paid call.
  *   - Persists raw API reply (`raw_text`, `usage`, `cost_usd`, `finish_reason`, `http_status`)
  *     to disk BEFORE any JSON parsing or validation.
- *   - Fail-fast on HTTP 401/403/429 or 0-output-token replies; hard $5.00 cumulative spend cap (WALL-20070 / WALL-20071).
- *   - Saves request MD5 with every raw reply; restarting in the same `--out`/`--out-dir` folder reuses matching valid replies at $0 while counting prior saved spend against the $5.00 cap.
- *   - Routes every call through the live `withFourLayers` door (`orchestrator/four_layers_request.ts`, matching `stepDebate`), books the call's largest cost synchronously before any concurrent call, keeps the largest cost on any lost call, writes `live_14press_report.json` after each debate (running `my2hfldr` and `mxxeu5zi` first and `my4jcz16` last), and exits non-zero immediately on any budget stop or lost call (WALL-20074 B / WALL-20075 A).
+ *   - Fail-fast on HTTP 401/403/429 or 0-output-token replies; hard $8.50 cumulative spend cap (WALL-20090, operator approved at 20:02 CST for this one test only).
+ *   - Saves request MD5 with every raw reply; writes a BOOKED record atomically to disk with its pre-await seq BEFORE firing the wire call and replaces it on reply; restarting in the same `--out`/`--out-dir` folder reuses ONLY valid completed replies at $0 while counting prior saved spend (including full booked_largest_usd of any unreplaced BOOKED or lost call) against the $8.50 cap (WALL-20088 B Point 2).
+ *   - Routes every call through the live `withFourLayers` door (`orchestrator/four_layers_request.ts`, matching `stepDebate`), waits in place while other calls are in flight before triggering HARD_BUDGET_STOP (WALL-20088 B Point 1), fails closed BEFORE firing any wire call if any DB read (`readOriginalWords`, `readLexiconWords`, `readKjvRenderings`, etc.) fails or if `THE SERVED SHEET` is absent from the outgoing page (WALL-20088 B Point 3), writes `live_14press_report.json` after each debate (running `my2hfldr` and `mxxeu5zi` first and `my4jcz16` last), and exits non-zero immediately on any budget stop, DB read error, missing sheet, or lost call.
  *
  * Usage:
  *   node --experimental-strip-types candidate/undecided_presses/run_14press_test.ts --dry-run --money
@@ -49,7 +49,7 @@ const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '../..');
 
 const LIVE_IDLE_TIMEOUT_MS = 1_200_000; // WALL-19935: 20 minutes silence timeout
-const HARD_CAP_USD = 5.0; // WALL-20070 / WALL-20071 (operator approved $5.00 stop at 18:28 CST)
+const HARD_CAP_USD = 8.5; // WALL-20090 (operator approved $8.50 stop at 20:02 CST for this one test only)
 
 const DEFAULT_DEBATES_DIR =
   'C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\undecided_presses_debates';
@@ -313,6 +313,56 @@ const SEAT_PRICES: Record<SeatName, PriceRow> = {
 
 const md5 = (s: string): string => crypto.createHash('md5').update(s).digest('hex');
 const estTokensFromChars = (chars: number): number => Math.ceil(chars / 3.2);
+
+/**
+ * Synchronous atomic JSON write resilient to transient Windows `EPERM`/`EBUSY`/`EACCES`
+ * locks when `fs.renameSync` replaces a newly created `BOOKED` file (`#7342`).
+ * Uses synchronous `Atomics.wait` backoff so pre-`await` booking remains strictly synchronous,
+ * and falls back to `copyFileSync` + `rmSync` if rename-replace stays locked.
+ */
+function atomicWriteJsonSync(targetPath: string, data: unknown): void {
+  const tmpPath = `${targetPath}.tmp`;
+  const payload = JSON.stringify(data, null, 2);
+  fs.writeFileSync(tmpPath, payload, 'utf8');
+  const waitBuf = new Int32Array(new SharedArrayBuffer(4));
+  const retryCodes = new Set(['EPERM', 'EBUSY', 'EACCES']);
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try {
+      fs.renameSync(tmpPath, targetPath);
+      return;
+    } catch (err) {
+      const code = (err as { code?: string } | null)?.code || '';
+      if (!retryCodes.has(code)) {
+        try { fs.rmSync(tmpPath, { force: true }); } catch { /* ignore cleanup error */ }
+        throw err;
+      }
+      Atomics.wait(waitBuf, 0, 0, (attempt + 1) * 15);
+    }
+  }
+  // Fallback when Windows AV/indexer still holds a rename-replace lock on targetPath.
+  let copied = false;
+  let lastCopyErr: unknown = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      fs.copyFileSync(tmpPath, targetPath);
+      copied = true;
+      break;
+    } catch (err) {
+      lastCopyErr = err;
+      const code = (err as { code?: string } | null)?.code || '';
+      if (!retryCodes.has(code)) break;
+      Atomics.wait(waitBuf, 0, 0, (attempt + 1) * 30);
+    }
+  }
+  try {
+    fs.rmSync(tmpPath, { force: true });
+  } catch {
+    // Best-effort cleanup of tmp file; targetPath already holds the complete JSON payload.
+  }
+  if (!copied) {
+    throw lastCopyErr;
+  }
+}
 
 function loadCheckpoint(target: DebateTarget): Record<string, unknown> {
   const fullPath = path.join(DEBATES_DIR, target.file);
@@ -857,9 +907,13 @@ function buildMoneyWalkForMode(
   total_largest_with_returns_usd: number;
   total_realistic_no_returns_usd: number;
   total_realistic_with_returns_usd: number;
-  within_500_cap_realistic: boolean;
-  within_500_cap_largest: boolean;
-  exceeds_500_cap_warning: string | null;
+  total_realistic_uncached_sol62_with_returns_usd: number;
+  total_realistic_uncached_sol62_larger_call1_with_returns_usd: number;
+  w4_sizing_notes: string[];
+  within_hard_cap_realistic: boolean;
+  within_hard_cap_uncached_sol62_larger_call1: boolean;
+  within_hard_cap_largest: boolean;
+  exceeds_hard_cap_warning: string | null;
 } {
   const calls: CallCostEstimate[] = [];
   const fourLayersAccounting: Array<{
@@ -1108,6 +1162,23 @@ function buildMoneyWalkForMode(
   const total_largest_with_returns_usd = sum(calls, c => c.largest_cost_usd);
   const total_realistic_no_returns_usd = sum(calls.filter(c => !isRet(c)), c => c.realistic_cost_usd);
   const total_realistic_with_returns_usd = sum(calls, c => c.realistic_cost_usd);
+  // W4 WALL-20088 B / WALL-20089 B sizing sensitivity:
+  // (1) Uncached Sol 6.2 returns (0% cache hit on CENTRAL_ENFORCER_TEXT10_RETURN)
+  // (2) Larger Call 1 output on mxxeu5zi (3,500 est output tokens instead of 1,200)
+  const uncachedSol62Delta = calls
+    .filter(c => c.seat === 'sol62' && c.cached_prefix_tokens > 0)
+    .reduce((acc, c) => acc + (c.cached_prefix_tokens * (SEAT_PRICES.sol62.inputPerM - SEAT_PRICES.sol62.cachePerM)) / 1e6, 0);
+  const largerCall1Delta = calls
+    .filter(c => c.stage === 'JUDGE_CALL1_STATEMENT')
+    .reduce((acc, c) => acc + (Math.max(0, 3_500 - c.est_output_tokens) * (SEAT_PRICES[c.seat]?.outputPerM ?? 10.0)) / 1e6, 0);
+  const total_realistic_uncached_sol62_with_returns_usd = Number((total_realistic_with_returns_usd + uncachedSol62Delta).toFixed(4));
+  const total_realistic_uncached_sol62_larger_call1_with_returns_usd = Number(
+    (total_realistic_with_returns_usd + uncachedSol62Delta + largerCall1Delta).toFixed(4),
+  );
+  const w4SizingNotes = [
+    `Sol 6.2 uncached return sensitivity: +$${uncachedSol62Delta.toFixed(4)} -> $${total_realistic_uncached_sol62_with_returns_usd.toFixed(4)} (stop=$${HARD_CAP_USD.toFixed(2)})`,
+    `Larger Call 1 output (3,500 tok vs 1,200 tok on mxxeu5zi) + uncached Sol 6.2 sensitivity: +$${(uncachedSol62Delta + largerCall1Delta).toFixed(4)} -> $${total_realistic_uncached_sol62_larger_call1_with_returns_usd.toFixed(4)} (stop=$${HARD_CAP_USD.toFixed(2)})`,
+  ];
   const perDebateRealistic: Record<string, number> = {};
   for (const { target } of loadedDebates) {
     perDebateRealistic[target.key] = sum(
@@ -1117,7 +1188,7 @@ function buildMoneyWalkForMode(
   }
   const exceedsWarning =
     total_realistic_with_returns_usd > HARD_CAP_USD
-      ? `OVER_500_CAP_WITH_FOUR_LAYERS: realistic with-returns ($${total_realistic_with_returns_usd.toFixed(4)}) exceeds HARD_CAP_USD ($${HARD_CAP_USD.toFixed(2)}) once withFourLayers served sheets are included (my2hfldr=$${(perDebateRealistic.my2hfldr ?? 0).toFixed(4)}, mxxeu5zi=$${(perDebateRealistic.mxxeu5zi ?? 0).toFixed(4)}, my4jcz16=$${(perDebateRealistic.my4jcz16 ?? 0).toFixed(4)}).`
+      ? `OVER_HARD_CAP_WITH_FOUR_LAYERS: realistic with-returns ($${total_realistic_with_returns_usd.toFixed(4)}) exceeds HARD_CAP_USD ($${HARD_CAP_USD.toFixed(2)}) once withFourLayers served sheets are included (my2hfldr=$${(perDebateRealistic.my2hfldr ?? 0).toFixed(4)}, mxxeu5zi=$${(perDebateRealistic.mxxeu5zi ?? 0).toFixed(4)}, my4jcz16=$${(perDebateRealistic.my4jcz16 ?? 0).toFixed(4)}).`
       : null;
 
   return {
@@ -1131,9 +1202,13 @@ function buildMoneyWalkForMode(
     total_largest_with_returns_usd,
     total_realistic_no_returns_usd,
     total_realistic_with_returns_usd,
-    within_500_cap_realistic: total_realistic_with_returns_usd <= HARD_CAP_USD,
-    within_500_cap_largest: total_largest_with_returns_usd <= HARD_CAP_USD,
-    exceeds_500_cap_warning: exceedsWarning,
+    total_realistic_uncached_sol62_with_returns_usd,
+    total_realistic_uncached_sol62_larger_call1_with_returns_usd,
+    w4_sizing_notes: w4SizingNotes,
+    within_hard_cap_realistic: total_realistic_with_returns_usd <= HARD_CAP_USD,
+    within_hard_cap_uncached_sol62_larger_call1: total_realistic_uncached_sol62_larger_call1_with_returns_usd <= HARD_CAP_USD,
+    within_hard_cap_largest: total_largest_with_returns_usd <= HARD_CAP_USD,
+    exceeds_hard_cap_warning: exceedsWarning,
   };
 }
 
@@ -1180,14 +1255,19 @@ interface GuardedLlmHandle {
   getSpentUsd: () => number;
   getPriorSpentUsd: () => number;
   getInFlightBookedUsd: () => number;
+  getInFlightCount: () => number;
+  getWaitEventsCount: () => number;
   getPeakCommittedUsd: () => number;
   getLiveCallCount: () => number;
   getCacheHitCount: () => number;
   getFatalError: () => Error | null;
+  latchFatalError: (err: unknown) => Error;
   persistedCalls: Array<Record<string, unknown>>;
 }
 
 interface SavedRawRecord {
+  status?: 'BOOKED' | 'COMPLETE' | 'LOST_CALL' | 'ZERO_TOKENS';
+  in_flight_booked?: boolean;
   ok?: boolean;
   lost_call?: boolean;
   error?: string;
@@ -1208,6 +1288,12 @@ interface SavedRawRecord {
   raw_text?: string;
   _rawFile?: string;
   _reqId?: string;
+}
+
+function pageHasServedSheet(req: Record<string, unknown>): boolean {
+  if (typeof req.system === 'string' && req.system.includes('THE SERVED SHEET')) return true;
+  const msgs = Array.isArray(req.messages) ? (req.messages as Array<{ content?: unknown }>) : [];
+  return msgs.some(m => typeof m?.content === 'string' && m.content.includes('THE SERVED SHEET'));
 }
 
 function computeRequestMd5(req: Record<string, unknown>): string {
@@ -1246,17 +1332,39 @@ function createGuardedLiveLlm(
   let spentUsd = 0;
   let priorSpentUsd = 0;
   let inFlightBookedUsd = 0;
+  let inFlightCount = 0;
+  let waitEventsCount = 0;
   let peakCommittedUsd = 0;
   let callSeq = 0;
   let liveCallCount = 0;
   let cacheHitCount = 0;
   let fatalError: Error | null = null;
+  const budgetWaiters: Array<() => void> = [];
   const persistedCalls: Array<Record<string, unknown>> = [];
   const cachedByMd5 = new Map<string, SavedRawRecord>();
 
-  // WALL-20071 Item 2 + WALL-20074 B Point 3: scan existing raw_*.json files in outDir to count prior spend
-  // (including booked largest cost of any prior lost call) and populate the fail-closed request-MD5 resume cache
-  // (reusing ONLY valid completed replies).
+  const notifyBudgetWaiters = (): void => {
+    if (budgetWaiters.length === 0) return;
+    const waiters = budgetWaiters.splice(0, budgetWaiters.length);
+    for (const wake of waiters) wake();
+  };
+
+  const waitForInFlightSettle = (): Promise<void> =>
+    new Promise(resolve => {
+      budgetWaiters.push(resolve);
+    });
+
+  const latchFatalError = (err: unknown): Error => {
+    const errObj = err instanceof Error ? err : new Error(String(err));
+    if (!fatalError) fatalError = errObj;
+    notifyBudgetWaiters();
+    return fatalError;
+  };
+
+  // WALL-20071 Item 2 + WALL-20074 B Point 3 + WALL-20088 B Point 2:
+  // Scan existing raw_*.json files in outDir to count prior spend -- including the FULL
+  // booked_largest_usd of any unreplaced BOOKED (killed-while-in-flight) or LOST_CALL record --
+  // and populate the fail-closed request-MD5 resume cache (reusing ONLY valid completed replies).
   const existingFiles = fs
     .readdirSync(outDir)
     .filter(f => /^raw_.*\.json$/i.test(f))
@@ -1271,8 +1379,14 @@ function createGuardedLiveLlm(
       const savedCharged = Number(parsed.charged_usd ?? 0);
       const savedActual = Number(parsed.cost_usd ?? 0);
       const savedBooked = Number(parsed.booked_largest_usd ?? 0);
-      const priorCost =
-        savedActual > 0
+      const isUnfinishedBookedOrLost =
+        parsed.status === 'BOOKED' ||
+        parsed.in_flight_booked === true ||
+        parsed.status === 'LOST_CALL' ||
+        parsed.lost_call === true;
+      const priorCost = isUnfinishedBookedOrLost
+        ? (savedBooked > 0 ? savedBooked : savedCharged > 0 ? savedCharged : 0)
+        : savedActual > 0
           ? savedActual
           : savedCharged > 0
             ? savedCharged
@@ -1285,8 +1399,9 @@ function createGuardedLiveLlm(
       }
       const rmd5 = typeof parsed.request_md5 === 'string' ? parsed.request_md5.trim().toLowerCase() : '';
       const validReply =
+        !isUnfinishedBookedOrLost &&
+        parsed.status !== 'ZERO_TOKENS' &&
         parsed.ok !== false &&
-        parsed.lost_call !== true &&
         /^[0-9a-f]{32}$/.test(rmd5) &&
         typeof parsed.raw_text === 'string' &&
         parsed.raw_text.trim().length > 0 &&
@@ -1311,6 +1426,16 @@ function createGuardedLiveLlm(
         throw fatalError;
       }
       const seat = String(req.seat || 'spark') as SeatName;
+      // WALL-20088 B Point 3: fail closed BEFORE booking or firing any wire call if THE SERVED SHEET
+      // is absent from the outgoing page (every good page in this test carries THE SERVED SHEET).
+      if (!pageHasServedSheet(req)) {
+        throw latchFatalError(
+          new Error(
+            `FAIL_CLOSED_MISSING_SERVED_SHEET (${String(req.stage || 'CALL')}/${seat}): outgoing page lacks 'THE SERVED SHEET'; aborting before wire call.`,
+          ),
+        );
+      }
+
       const requestMd5 = computeRequestMd5(req);
       const cached = cachedByMd5.get(requestMd5);
       if (cached) {
@@ -1345,22 +1470,63 @@ function createGuardedLiveLlm(
       }
 
       const price = SEAT_PRICES[seat] || SEAT_PRICES.sol;
-      // WALL-20074 B Point 3: SYNCHRONOUSLY check & book the call's largest cost BEFORE any await
-      // so concurrent Promise.all waves can NEVER send calls whose combined worst-case spend exceeds hardCapUsd.
       const bookedUsd = computeCallLargestCostUsd(req, seat);
-      if (spentUsd + inFlightBookedUsd + bookedUsd > hardCapUsd + 1e-9) {
-        fatalError = new Error(
-          `HARD_BUDGET_STOP: spent=$${spentUsd.toFixed(4)} + in_flight_booked=$${inFlightBookedUsd.toFixed(4)} + next_largest=$${bookedUsd.toFixed(4)} > cap=$${hardCapUsd.toFixed(2)}`,
+
+      // WALL-20088 B Point 1 (WAIT IN PLACE OF STOPPING):
+      // While other calls are in flight, wait for them to settle to their true cost instead of
+      // firing a false HARD_BUDGET_STOP on temporary largest-cost reservations. Trigger
+      // HARD_BUDGET_STOP ONLY when inFlightCount === 0 and this call still does not fit!
+      while (true) {
+        if (fatalError) {
+          throw fatalError;
+        }
+        if (spentUsd + inFlightBookedUsd + bookedUsd <= hardCapUsd + 1e-9) {
+          break;
+        }
+        if (inFlightCount > 0 || inFlightBookedUsd > 1e-9) {
+          waitEventsCount++;
+          await waitForInFlightSettle();
+          continue;
+        }
+        throw latchFatalError(
+          new Error(
+            `HARD_BUDGET_STOP: spent=$${spentUsd.toFixed(4)} + in_flight_booked=$${inFlightBookedUsd.toFixed(4)} + next_largest=$${bookedUsd.toFixed(4)} > cap=$${hardCapUsd.toFixed(2)}`,
+          ),
         );
-        throw fatalError;
       }
+
+      // Synchronously reserve budget, capture this call's own pre-await seq, and atomically write
+      // the BOOKED record to disk BEFORE any await / wire call (WALL-20088 B Point 2).
+      inFlightCount++;
       inFlightBookedUsd = Number((inFlightBookedUsd + bookedUsd).toFixed(6));
       peakCommittedUsd = Math.max(peakCommittedUsd, Number((spentUsd + inFlightBookedUsd).toFixed(6)));
 
-      callSeq++;
-      const reqId = `${String(callSeq).padStart(3, '0')}_${String(req.stage || 'CALL')}_${seat}_${requestMd5.slice(0, 8)}`;
+      const mySeq = ++callSeq;
+      const reqId = `${String(mySeq).padStart(3, '0')}_${String(req.stage || 'CALL')}_${seat}_${requestMd5.slice(0, 8)}`;
       const rawFile = path.join(outDir, `raw_${reqId}.json`);
-      const tmpFile = `${rawFile}.tmp`;
+
+      const bookedRecord: SavedRawRecord = {
+        status: 'BOOKED',
+        in_flight_booked: true,
+        ok: false,
+        lost_call: false,
+        request_md5: requestMd5,
+        seq: mySeq,
+        stage: req.stage,
+        seat,
+        model: req.model,
+        finish_reason: null,
+        prompt_tokens: 0,
+        completion_tokens: 0,
+        cache_read_tokens: 0,
+        cost_usd: 0,
+        charged_usd: bookedUsd,
+        booked_largest_usd: bookedUsd,
+        call_cost: null,
+        cumulative_usd: Number((spentUsd + inFlightBookedUsd).toFixed(6)),
+        raw_text: '',
+      };
+      atomicWriteJsonSync(rawFile, bookedRecord);
 
       let res: Record<string, unknown>;
       try {
@@ -1370,17 +1536,21 @@ function createGuardedLiveLlm(
           idle_timeout_ms: LIVE_IDLE_TIMEOUT_MS,
         });
       } catch (err) {
-        // WALL-20074 B Point 3 & 4: release in-flight reservation and KEEP the booked largest cost in spentUsd,
-        // persist the lost-call record so restarts keep it counted, latch fatalError, and stop immediately.
+        // WALL-20074 B Point 3 & 4 + WALL-20088 B Point 2: release in-flight reservation,
+        // KEEP the booked largest cost in spentUsd, atomically overwrite rawFile with LOST_CALL
+        // (preserving mySeq), latch fatalError, wake any waiters, and stop immediately.
+        inFlightCount = Math.max(0, inFlightCount - 1);
         inFlightBookedUsd = Number(Math.max(0, inFlightBookedUsd - bookedUsd).toFixed(6));
         spentUsd = Number((spentUsd + bookedUsd).toFixed(6));
         const errObj = err instanceof Error ? err : new Error(String(err));
         const lostRecord: SavedRawRecord = {
+          status: 'LOST_CALL',
+          in_flight_booked: false,
           ok: false,
           lost_call: true,
           error: errObj.message,
           request_md5: requestMd5,
-          seq: callSeq,
+          seq: mySeq,
           stage: req.stage,
           seat,
           model: req.model,
@@ -1395,10 +1565,10 @@ function createGuardedLiveLlm(
           cumulative_usd: Number(spentUsd.toFixed(6)),
           raw_text: '',
         };
-        fs.writeFileSync(tmpFile, JSON.stringify(lostRecord, null, 2), 'utf8');
-        fs.renameSync(tmpFile, rawFile);
+        atomicWriteJsonSync(rawFile, lostRecord);
         persistedCalls.push({
           reqId,
+          seq: mySeq,
           request_md5: requestMd5,
           reused_from_cache: false,
           lost_call: true,
@@ -1412,11 +1582,12 @@ function createGuardedLiveLlm(
           provider_cost_usd: 0,
           finish_reason: null,
         });
-        if (!fatalError) fatalError = errObj;
-        throw fatalError;
+        throw latchFatalError(errObj);
       }
 
-      // Clean return: release in-flight booking and replace with true cost (or keep bookedUsd fail-closed if 0 telemetry).
+      // Clean return: release in-flight booking, replace with true cost (or keep bookedUsd fail-closed
+      // if 0 telemetry), atomically replace rawFile with mySeq, and wake waiting callers.
+      inFlightCount = Math.max(0, inFlightCount - 1);
       inFlightBookedUsd = Number(Math.max(0, inFlightBookedUsd - bookedUsd).toFixed(6));
       liveCallCount++;
       const callCost = (res.call_cost && typeof res.call_cost === 'object'
@@ -1438,14 +1609,16 @@ function createGuardedLiveLlm(
             ? tokenComputedUsd
             : bookedUsd;
       const chargedUsd = Number(rawChargedUsd.toFixed(6));
-      spentUsd += chargedUsd;
+      spentUsd = Number((spentUsd + chargedUsd).toFixed(6));
 
-      // Entry 40 + WALL-20071: atomically persist raw API reply + request_md5 + telemetry BEFORE parsing/validation.
+      // Entry 40 + WALL-20071 + WALL-20088 B Point 2: atomically replace BOOKED file with completed reply + mySeq.
       const record: SavedRawRecord = {
+        status: isValidReply ? 'COMPLETE' : 'ZERO_TOKENS',
+        in_flight_booked: false,
         ok: isValidReply,
         lost_call: false,
         request_md5: requestMd5,
-        seq: callSeq,
+        seq: mySeq,
         stage: req.stage,
         seat,
         model: req.model,
@@ -1460,10 +1633,10 @@ function createGuardedLiveLlm(
         cumulative_usd: Number(spentUsd.toFixed(6)),
         raw_text: String(res.text ?? ''),
       };
-      fs.writeFileSync(tmpFile, JSON.stringify(record, null, 2), 'utf8');
-      fs.renameSync(tmpFile, rawFile);
+      atomicWriteJsonSync(rawFile, record);
       persistedCalls.push({
         reqId,
+        seq: mySeq,
         request_md5: requestMd5,
         reused_from_cache: false,
         lost_call: false,
@@ -1478,14 +1651,14 @@ function createGuardedLiveLlm(
       });
 
       if (!isValidReply) {
-        if (!fatalError) {
-          fatalError = new Error(
+        throw latchFatalError(
+          new Error(
             `FAIL_FAST_ZERO_TOKENS (${reqId}): empty reply or 0 completion tokens; raw saved at ${rawFile}`,
-          );
-        }
-        throw fatalError;
+          ),
+        );
       }
       cachedByMd5.set(requestMd5, { ...record, _rawFile: rawFile, _reqId: reqId });
+      notifyBudgetWaiters();
       return res;
     },
   };
@@ -1495,32 +1668,53 @@ function createGuardedLiveLlm(
     getSpentUsd: () => spentUsd,
     getPriorSpentUsd: () => priorSpentUsd,
     getInFlightBookedUsd: () => inFlightBookedUsd,
+    getInFlightCount: () => inFlightCount,
+    getWaitEventsCount: () => waitEventsCount,
     getPeakCommittedUsd: () => peakCommittedUsd,
     getLiveCallCount: () => liveCallCount,
     getCacheHitCount: () => cacheHitCount,
     getFatalError: () => fatalError,
+    latchFatalError,
     persistedCalls,
   };
 }
 
-function createReadOnlyDbTransport(liveDb: Record<string, unknown>): Record<string, unknown> {
+function createReadOnlyDbTransport(
+  liveDb: Record<string, unknown>,
+  onReadError?: (err: Error) => void,
+): Record<string, unknown> {
   const noopWrite = async () => ({ ok: true, recorded: false, written: false, read_only_test: true });
+  const wrapRead = (name: string, fn: unknown): unknown => {
+    if (typeof fn !== 'function') return fn;
+    return async (...callArgs: unknown[]) => {
+      try {
+        return await (fn as (...a: unknown[]) => Promise<unknown>)(...callArgs);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        const wrapped = err instanceof Error && msg.startsWith('FAIL_CLOSED_DB_READ')
+          ? err
+          : new Error(`FAIL_CLOSED_DB_READ (${name}): ${msg}`);
+        if (onReadError) onReadError(wrapped);
+        throw wrapped;
+      }
+    };
+  };
   return {
-    readJudgeOrder: liveDb.readJudgeOrder,
-    readJudgeOrderDetailed: liveDb.readJudgeOrderDetailed,
-    readActiveModels: liveDb.readActiveModels,
+    readJudgeOrder: wrapRead('readJudgeOrder', liveDb.readJudgeOrder),
+    readJudgeOrderDetailed: wrapRead('readJudgeOrderDetailed', liveDb.readJudgeOrderDetailed),
+    readActiveModels: wrapRead('readActiveModels', liveDb.readActiveModels),
     checkTopicGate: async () => ({ ok: true }),
-    readGuardedArsenal: liveDb.readGuardedArsenal,
-    readVersesForTopic: liveDb.readVersesForTopic,
-    readVersesByRefs: liveDb.readVersesByRefs,
-    searchKjvVersesByBookPatterns: liveDb.searchKjvVersesByBookPatterns,
-    readOriginalWords: liveDb.readOriginalWords,
-    readKjvWordMap: liveDb.readKjvWordMap,
-    readLexiconWords: liveDb.readLexiconWords,
-    readKjvRenderings: liveDb.readKjvRenderings,
-    readStrongCounts: liveDb.readStrongCounts,
-    readSightLinks: liveDb.readSightLinks,
-    readModelPrices: liveDb.readModelPrices,
+    readGuardedArsenal: wrapRead('readGuardedArsenal', liveDb.readGuardedArsenal),
+    readVersesForTopic: wrapRead('readVersesForTopic', liveDb.readVersesForTopic),
+    readVersesByRefs: wrapRead('readVersesByRefs', liveDb.readVersesByRefs),
+    searchKjvVersesByBookPatterns: wrapRead('searchKjvVersesByBookPatterns', liveDb.searchKjvVersesByBookPatterns),
+    readOriginalWords: wrapRead('readOriginalWords', liveDb.readOriginalWords),
+    readKjvWordMap: wrapRead('readKjvWordMap', liveDb.readKjvWordMap),
+    readLexiconWords: wrapRead('readLexiconWords', liveDb.readLexiconWords),
+    readKjvRenderings: wrapRead('readKjvRenderings', liveDb.readKjvRenderings),
+    readStrongCounts: wrapRead('readStrongCounts', liveDb.readStrongCounts),
+    readSightLinks: wrapRead('readSightLinks', liveDb.readSightLinks),
+    readModelPrices: wrapRead('readModelPrices', liveDb.readModelPrices),
     getEarlyAlternate: async () => null,
     recordDebateRow: noopWrite,
     recordDebateRowTokens: noopWrite,
@@ -1567,7 +1761,13 @@ async function executeLiveDebates(opts: {
 }> {
   fs.mkdirSync(opts.outDir, { recursive: true });
   const guarded = createGuardedLiveLlm(opts.rawLlm, opts.outDir, opts.hardCapUsd);
-  const liveTransports = withFourLayers({ llm: guarded.llm, db: opts.readOnlyDb } as never);
+  // WALL-20088 B Point 3: wire read-only DB errors directly into guarded.latchFatalError so even if
+  // withFourLayers catches a DB read failure (readOriginalWords / readLexiconWords / readKjvRenderings),
+  // guarded.llm.call aborts BEFORE booking or firing any wire call!
+  const failClosedReadOnlyDb = createReadOnlyDbTransport(opts.readOnlyDb, err => {
+    guarded.latchFatalError(err);
+  });
+  const liveTransports = withFourLayers({ llm: guarded.llm, db: failClosedReadOnlyDb } as never);
   const panelSeatsWanted = new Set(opts.seatsArg.filter(s => s !== 'sol62'));
   const debateResults: Array<Record<string, unknown>> = [];
   const reportPath = path.join(opts.outDir, 'live_14press_report.json');
@@ -1588,15 +1788,14 @@ async function executeLiveDebates(opts: {
       hard_cap_usd: opts.hardCapUsd,
       live_calls_made: guarded.getLiveCallCount(),
       cache_hits_reused: guarded.getCacheHitCount(),
+      wait_events_count: guarded.getWaitEventsCount(),
       prior_spent_usd: Number(guarded.getPriorSpentUsd().toFixed(6)),
       spent_usd: Number(guarded.getSpentUsd().toFixed(6)),
       peak_committed_usd: Number(guarded.getPeakCommittedUsd().toFixed(6)),
       persistedCalls: guarded.persistedCalls,
       debateResults,
     };
-    const tmpPath = `${reportPath}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify(report, null, 2), 'utf8');
-    fs.renameSync(tmpPath, reportPath);
+    atomicWriteJsonSync(reportPath, report);
     return report;
   };
 
@@ -1765,6 +1964,45 @@ async function runDryRunLiveStageCheck(
       stop_reason_recorded: boolean;
       lost_call_kept_largest_usd: number;
       zero_calls_after_lost: boolean;
+    };
+  };
+  wall20088_three_points_proof: {
+    point1_wait_in_place: {
+      cap_usd: number;
+      wait_events_count: number;
+      peak_committed_usd: number;
+      all_4_concurrent_calls_succeeded: boolean;
+      hard_stop_only_when_in_flight_zero: boolean;
+      over_cap_wire_calls_sent: number;
+    };
+    point2_booked_disk_and_seq_before_await: {
+      booked_files_present_before_reply: boolean;
+      booked_seqs_distinct_before_reply: number[];
+      final_seqs_distinct_after_reverse_reply: number[];
+      killed_call20_booked_usd: number;
+      restart_counted_full_booked_usd: boolean;
+      restart_never_reused_booked_file: boolean;
+      restart_enforced_cap_with_booked_file: boolean;
+    };
+    point3_fail_closed_db_and_sheet: {
+      failed_read_original_words: {
+        wire_calls_sent: number;
+        exit_code: number;
+        stopped_early: boolean;
+        stop_reason_matches: boolean;
+      };
+      failed_read_kjv_renderings: {
+        wire_calls_sent: number;
+        exit_code: number;
+        stopped_early: boolean;
+        stop_reason_matches: boolean;
+      };
+      missing_served_sheet: {
+        wire_calls_sent: number;
+        exit_code: number;
+        stopped_early: boolean;
+        stop_reason_matches: boolean;
+      };
     };
   };
   live_stage_exports_verified: string[];
@@ -2241,9 +2479,49 @@ async function runDryRunLiveStageCheck(
     spent_usd: number;
     peak_committed_usd: number;
     in_flight_after_usd: number;
+    wait_events: number;
     lost_call_kept_largest: boolean;
     never_exceeded_stop: boolean;
   }> = [];
+  let wall20088ThreePointsProof: {
+    point1_wait_in_place: {
+      cap_usd: number;
+      wait_events_count: number;
+      peak_committed_usd: number;
+      all_4_concurrent_calls_succeeded: boolean;
+      hard_stop_only_when_in_flight_zero: boolean;
+      over_cap_wire_calls_sent: number;
+    };
+    point2_booked_disk_and_seq_before_await: {
+      booked_files_present_before_reply: boolean;
+      booked_seqs_distinct_before_reply: number[];
+      final_seqs_distinct_after_reverse_reply: number[];
+      killed_call20_booked_usd: number;
+      restart_counted_full_booked_usd: boolean;
+      restart_never_reused_booked_file: boolean;
+      restart_enforced_cap_with_booked_file: boolean;
+    };
+    point3_fail_closed_db_and_sheet: {
+      failed_read_original_words: {
+        wire_calls_sent: number;
+        exit_code: number;
+        stopped_early: boolean;
+        stop_reason_matches: boolean;
+      };
+      failed_read_kjv_renderings: {
+        wire_calls_sent: number;
+        exit_code: number;
+        stopped_early: boolean;
+        stop_reason_matches: boolean;
+      };
+      missing_served_sheet: {
+        wire_calls_sent: number;
+        exit_code: number;
+        stopped_early: boolean;
+        stop_reason_matches: boolean;
+      };
+    };
+  };
   let wall20074StopAndLostCall5Proof: {
     budget_stop_at_5: {
       wire_calls_sent: number;
@@ -2282,7 +2560,7 @@ async function runDryRunLiveStageCheck(
       seat: 'sol',
       model: 'openai/gpt-6.1-sol',
       max_tokens: 4000,
-      messages: [{ role: 'user', content: 'test' }],
+      messages: [{ role: 'user', content: `test\n\n${SERVED_WORDS_HEADER}` }],
     });
     assert.equal(okRes.completion_tokens, 340);
     assert.equal(guarded.persistedCalls.length, 1);
@@ -2290,6 +2568,8 @@ async function runDryRunLiveStageCheck(
     assert.equal(saved.completion_tokens, 340);
     assert.equal(saved.prompt_tokens, 1200);
     assert.equal(saved.cost_usd, 0.0123);
+    assert.equal(saved.status, 'COMPLETE');
+    assert.equal(saved.in_flight_booked, false);
     assert.match(String(saved.request_md5 || ''), /^[0-9a-f]{32}$/);
 
     // Zero completion_tokens MUST fail fast AFTER saving raw reply to disk (with ok:false so never reused).
@@ -2299,7 +2579,13 @@ async function runDryRunLiveStageCheck(
       zeroDir,
       HARD_CAP_USD,
     );
-    const zeroReq = { stage: 'PANEL_JUDGING', seat: 'sol', model: 'openai/gpt-6.1-sol', max_tokens: 100, messages: [{ role: 'user', content: 'x' }] };
+    const zeroReq = {
+      stage: 'PANEL_JUDGING',
+      seat: 'sol',
+      model: 'openai/gpt-6.1-sol',
+      max_tokens: 100,
+      messages: [{ role: 'user', content: `x\n\n${SERVED_WORDS_HEADER}` }],
+    };
     await assert.rejects(() => zeroGuarded.llm.call(zeroReq), /FAIL_FAST_ZERO_TOKENS/);
     assert.equal(zeroGuarded.persistedCalls.length, 1);
     assert.ok(fs.existsSync(String(zeroGuarded.persistedCalls[0].rawFile)));
@@ -2339,7 +2625,7 @@ async function runDryRunLiveStageCheck(
         max_tokens: 64000, // Match live stages_panel.ts seatMaxTokens() on direct OpenAI & Meta!
         messages: [
           { role: 'system', content: `mock system ${seat}` },
-          { role: 'user', content: `mock 39-call request #${i + 1} (${seat})` },
+          { role: 'user', content: `mock 39-call request #${i + 1} (${seat})\n\n${SERVED_WORDS_HEADER}` },
         ],
       };
     });
@@ -2437,19 +2723,21 @@ async function runDryRunLiveStageCheck(
       'Resumed 39-call replies MUST match uncut 39-call replies byte-for-byte',
     );
 
-    // Prior spend loaded from files MUST also enforce HARD_CAP_USD ($5.00) on restart.
+    // Prior spend loaded from files MUST also enforce HARD_CAP_USD ($8.50) on restart.
     const capDir = path.join(tmpDir, 'proof_cap_enforce');
     fs.mkdirSync(capDir, { recursive: true });
     fs.writeFileSync(
       path.join(capDir, 'raw_001_prior.json'),
       JSON.stringify({
+        status: 'COMPLETE',
+        in_flight_booked: false,
         ok: true,
         request_md5: '0'.repeat(32),
         seq: 1,
         prompt_tokens: 1000,
         completion_tokens: 200,
-        cost_usd: 4.98,
-        charged_usd: 4.98,
+        cost_usd: 8.48,
+        charged_usd: 8.48,
         raw_text: '{"prior":true}',
       }),
       'utf8',
@@ -2459,9 +2747,15 @@ async function runDryRunLiveStageCheck(
       capDir,
       HARD_CAP_USD,
     );
-    assert.equal(Number(capGuarded.getPriorSpentUsd().toFixed(2)), 4.98);
+    assert.equal(Number(capGuarded.getPriorSpentUsd().toFixed(2)), 8.48);
     await assert.rejects(
-      () => capGuarded.llm.call({ stage: 'PANEL_JUDGING_CALL2', seat: 'sol', model: 'openai/gpt-6.1-sol', max_tokens: 16000, messages: [{ role: 'user', content: 'over cap test' }] }),
+      () => capGuarded.llm.call({
+        stage: 'PANEL_JUDGING_CALL2',
+        seat: 'sol',
+        model: 'openai/gpt-6.1-sol',
+        max_tokens: 16000,
+        messages: [{ role: 'user', content: `over cap test\n\n${SERVED_WORDS_HEADER}` }],
+      }),
       /HARD_BUDGET_STOP/,
     );
 
@@ -2771,9 +3065,6 @@ async function runDryRunLiveStageCheck(
     const judgeCall2Reqs = runnerAllReqs.filter(r =>
       String(r.stage || '').startsWith('PANEL_JUDGING_CALL2') || String(r.stage || '').includes('STEP2'),
     );
-    const call2AndCeReqs = runnerAllReqs.filter(
-      r => r.stage !== 'PANEL_JUDGING' && !String(r.stage).includes('CALL1_SENDBACK'),
-    );
     const allHaveFourLayersRule =
       judgeCall2Reqs.length > 0 &&
       judgeCall2Reqs.every(r => r.messages.some(m => m.content.includes(LAYERS_STRUCTURE_RULE)));
@@ -2788,11 +3079,11 @@ async function runDryRunLiveStageCheck(
         ),
       );
     const allHaveServedWordsSheet =
-      call2AndCeReqs.length > 0 &&
-      call2AndCeReqs.every(r => r.messages.some(m => m.content.includes(SERVED_WORDS_HEADER)));
+      runnerAllReqs.length > 0 &&
+      runnerAllReqs.every(r => r.messages.some(m => m.content.includes(SERVED_WORDS_HEADER)));
     assert.equal(allHaveFourLayersWords, true, 'Every request MUST show withFourLayers output (fourLayersWords or served sheet)');
     assert.equal(allHaveFourLayersRule, true, 'Every Judge Call2/Step2 request MUST carry withFourLayers LAYERS_STRUCTURE_RULE');
-    assert.equal(allHaveServedWordsSheet, true, 'Every Call2/CE request MUST carry withFourLayers SERVED_WORDS_HEADER');
+    assert.equal(allHaveServedWordsSheet, true, 'ALL 46 good pages (Call1, Call1SendBack, Call2, Parts, CE) MUST carry withFourLayers SERVED_WORDS_HEADER');
     wall20075StepDebateProof = {
       stages_compared: [...stagesCompared].sort(),
       total_requests_compared: runnerAllReqs.length,
@@ -2880,11 +3171,9 @@ async function runDryRunLiveStageCheck(
       ce_items_present_all_3_debates: cePresentAll3,
     };
 
-    // 6I. WALL-20074 B Point 3 Free Proof:
-    // Concurrent Promise.all budget booking at stops 3.20, 4.40, 5.00 + lost-call keep-largest!
-    // Exercises multiple overlapping concurrent waves right up to each stop so HARD_BUDGET_STOP fires
-    // synchronously under Promise.all contention, AND tests a concurrent lost call keeping booked largest cost.
-    for (const stopUsd of [3.2, 4.4, 5.0]) {
+    // 6I. WALL-20074 B Point 3 + WALL-20088 B Point 1 Free Proof:
+    // Concurrent Promise.all budget booking + wait-in-place at stops 3.20, 4.40, 5.00, 8.50 + lost-call keep-largest!
+    for (const stopUsd of [3.2, 4.4, 5.0, 8.5]) {
       const stopDir = path.join(tmpDir, `proof_concurrent_${String(stopUsd).replace('.', '_')}`);
       let callNum = 0;
       const g = createGuardedLiveLlm(
@@ -2907,7 +3196,7 @@ async function runDryRunLiveStageCheck(
       );
       const seatWave: SeatName[] = ['sol', 'chatgpt', 'spark', 'sol62'];
       let hitBudgetStop = false;
-      for (let wave = 0; wave < 20; wave++) {
+      for (let wave = 0; wave < 30; wave++) {
         const batch = seatWave.map((seat, idx) =>
           g.llm.call({
             stage: `CONC_WAVE_${wave}`,
@@ -2916,7 +3205,7 @@ async function runDryRunLiveStageCheck(
             max_tokens: 64_000,
             messages: [
               { role: 'system', content: 'S'.repeat(40_000) },
-              { role: 'user', content: `wave=${wave} idx=${idx} stop=${stopUsd} ` + 'U'.repeat(200_000) },
+              { role: 'user', content: `wave=${wave} idx=${idx} stop=${stopUsd}\n${SERVED_WORDS_HEADER}\n` + 'U'.repeat(200_000) },
             ],
           }),
         );
@@ -2969,7 +3258,7 @@ async function runDryRunLiveStageCheck(
             max_tokens: 64_000,
             messages: [
               { role: 'system', content: 'S'.repeat(40_000) },
-              { role: 'user', content: `lost idx=${idx} stop=${stopUsd} ` + 'U'.repeat(200_000) },
+              { role: 'user', content: `lost idx=${idx} stop=${stopUsd}\n${SERVED_WORDS_HEADER}\n` + 'U'.repeat(200_000) },
             ],
           }),
         ),
@@ -2989,6 +3278,7 @@ async function runDryRunLiveStageCheck(
         spent_usd: spentNow,
         peak_committed_usd: peakNow,
         in_flight_after_usd: inFlightNow,
+        wait_events: g.getWaitEventsCount(),
         lost_call_kept_largest: lostKeptLargest,
         never_exceeded_stop: spentNow <= stopUsd + 1e-6 && peakNow <= stopUsd + 1e-6,
       });
@@ -3113,6 +3403,400 @@ async function runDryRunLiveStageCheck(
       },
     };
 
+    // 6K. WALL-20088 B Points 1, 2, 3 Free Proofs (ZERO network calls):
+    // Point 1: Wait in place while other calls are in flight; hard-stop ONLY when inFlight === 0!
+    const waitDir = path.join(tmpDir, 'proof_w4_point1_wait_in_place');
+    const waitReqBase = (idx: number) => ({
+      stage: `WAIT_TEST_${idx}`,
+      seat: 'sol' as SeatName,
+      model: 'openai/gpt-6.1-sol',
+      max_tokens: 64_000,
+      messages: [
+        { role: 'system', content: 'S'.repeat(30_000) },
+        { role: 'user', content: `wait-in-place idx=${idx}\n${SERVED_WORDS_HEADER}\n` + 'W'.repeat(180_000) },
+      ],
+    });
+    const singleSolBooked = computeCallLargestCostUsd(waitReqBase(1), 'sol'); // ~$0.78
+    // Choose cap = 2.5 * singleSolBooked so 2 calls fit concurrently, calls 3 & 4 MUST WAIT,
+    // and once calls 1 & 2 return at true cost $0.12 each, calls 3 & 4 wake up and SUCCEED cleanly!
+    const waitCapUsd = Number((singleSolBooked * 2.5).toFixed(4));
+    let waitWireCalls = 0;
+    const gWait = createGuardedLiveLlm(
+      {
+        call: async () => {
+          const n = ++waitWireCalls;
+          await new Promise(resolve => setTimeout(resolve, n * 6));
+          return {
+            text: JSON.stringify({ waited_ok: true, n }),
+            prompt_tokens: 40_000,
+            completion_tokens: 800,
+            cache_read_tokens: 30_000,
+            cost_usd: 0.12,
+            finish_reason: 'stop',
+          };
+        },
+      },
+      waitDir,
+      waitCapUsd,
+    );
+    const waitResults = await Promise.all([1, 2, 3, 4].map(i => gWait.llm.call(waitReqBase(i))));
+    assert.equal(waitResults.length, 4, 'All 4 concurrent calls MUST succeed via wait-in-place');
+    assert.ok(gWait.getWaitEventsCount() >= 2, `Expected >= 2 wait events, got ${gWait.getWaitEventsCount()}`);
+    assert.ok(gWait.getPeakCommittedUsd() <= waitCapUsd + 1e-6, `Peak committed ($${gWait.getPeakCommittedUsd()}) exceeded cap ($${waitCapUsd})`);
+    assert.equal(gWait.getInFlightCount(), 0);
+    // Now verify HARD_BUDGET_STOP DOES fire when inFlight === 0 and next call exceeds remaining cap!
+    const hardStopDir = path.join(tmpDir, 'proof_w4_point1_hard_stop_empty_inflight');
+    fs.mkdirSync(hardStopDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(hardStopDir, 'raw_001_prior.json'),
+      JSON.stringify({
+        status: 'COMPLETE',
+        in_flight_booked: false,
+        ok: true,
+        request_md5: '1'.repeat(32),
+        seq: 1,
+        prompt_tokens: 1000,
+        completion_tokens: 200,
+        cost_usd: Number((waitCapUsd - singleSolBooked * 0.5).toFixed(4)),
+        charged_usd: Number((waitCapUsd - singleSolBooked * 0.5).toFixed(4)),
+        raw_text: '{"ok":true}',
+      }),
+      'utf8',
+    );
+    let overCapWireCalls = 0;
+    const gHardStop = createGuardedLiveLlm(
+      {
+        call: async () => {
+          overCapWireCalls++;
+          return { text: '{"never":true}', prompt_tokens: 100, completion_tokens: 20, cost_usd: 0.01, finish_reason: 'stop' };
+        },
+      },
+      hardStopDir,
+      waitCapUsd,
+    );
+    await assert.rejects(() => gHardStop.llm.call(waitReqBase(99)), /HARD_BUDGET_STOP/);
+    assert.equal(overCapWireCalls, 0, 'Over-cap call when inFlight===0 MUST send 0 wire calls');
+
+    // Point 2: BOOKED record written atomically to disk BEFORE await + pre-await seq preserved under reverse-order concurrent replies + killed-while-in-flight restart proof!
+    const seqDir = path.join(tmpDir, 'proof_w4_point2_booked_and_seq');
+    const preReplyDiskSnapshots: Array<{ filesCount: number; seqs: number[]; allBooked: boolean }> = [];
+    const gSeq = createGuardedLiveLlm(
+      {
+        call: async req => {
+          const m = String(((req.messages as Msg[])[0] || {}).content || '').match(/call=(\d+)/);
+          const idx = m ? Number(m[1]) : 1;
+          // Snapshot on-disk raw_*.json files BEFORE resolving to prove BOOKED records exist before reply!
+          if (idx === 3) {
+            const rawFiles = fs.readdirSync(seqDir).filter(f => /^raw_.*\.json$/i.test(f)).sort();
+            const recs = rawFiles.map(f => JSON.parse(fs.readFileSync(path.join(seqDir, f), 'utf8')) as SavedRawRecord);
+            preReplyDiskSnapshots.push({
+              filesCount: rawFiles.length,
+              seqs: recs.map(r => Number(r.seq ?? 0)).sort((a, b) => a - b),
+              allBooked: recs.every(r => r.status === 'BOOKED' && r.in_flight_booked === true && r.ok === false && Number(r.booked_largest_usd ?? 0) > 0),
+            });
+          }
+          // Resolve in REVERSE order: call 3 at 4ms, call 2 at 14ms, call 1 at 24ms!
+          await new Promise(resolve => setTimeout(resolve, (4 - idx) * 8));
+          return {
+            text: JSON.stringify({ call: idx }),
+            prompt_tokens: 1000,
+            completion_tokens: 100,
+            cost_usd: 0.02,
+            finish_reason: 'stop',
+          };
+        },
+      },
+      seqDir,
+      HARD_CAP_USD,
+    );
+    await Promise.all(
+      [1, 2, 3].map(idx =>
+        gSeq.llm.call({
+          stage: 'SEQ_CONC_TEST',
+          seat: 'chatgpt',
+          model: 'openai/gpt-6.1-terra',
+          max_tokens: 4000,
+          messages: [{ role: 'user', content: `call=${idx}\n${SERVED_WORDS_HEADER}` }],
+        }),
+      ),
+    );
+    assert.equal(preReplyDiskSnapshots.length, 1);
+    assert.equal(preReplyDiskSnapshots[0].filesCount, 3, 'All 3 BOOKED files MUST exist on disk BEFORE replies return');
+    assert.equal(preReplyDiskSnapshots[0].allBooked, true, 'Pre-reply files MUST have status=BOOKED, in_flight_booked=true, ok=false');
+    assert.deepEqual(preReplyDiskSnapshots[0].seqs, [1, 2, 3], 'Pre-reply seqs MUST be distinct [1, 2, 3]');
+    const finalSeqFiles = fs.readdirSync(seqDir).filter(f => /^raw_.*\.json$/i.test(f)).sort();
+    assert.equal(finalSeqFiles.length, 3, 'Replies MUST replace the exact same 3 BOOKED files (no duplicate files)');
+    const finalSeqRecs = finalSeqFiles.map(f => JSON.parse(fs.readFileSync(path.join(seqDir, f), 'utf8')) as SavedRawRecord);
+    const finalSeqs = finalSeqRecs.map(r => Number(r.seq ?? 0)).sort((a, b) => a - b);
+    assert.deepEqual(finalSeqs, [1, 2, 3], 'Final replaced files MUST keep distinct pre-await seqs [1, 2, 3] even on reverse-order completion');
+    assert.ok(finalSeqRecs.every(r => r.status === 'COMPLETE' && r.in_flight_booked === false && r.ok === true));
+
+    // Sub-proof 2B: Process killed while call #20 is in flight (leaves status='BOOKED' on disk) ->
+    // next start in same folder counts call #20's FULL booked_largest_usd, NEVER reuses it as a cache hit, and enforces cap!
+    const killDir = path.join(tmpDir, 'proof_w4_point2_killed_inflight');
+    const killReqs = Array.from({ length: 20 }, (_, i) => ({
+      stage: 'KILL_INFLIGHT_TEST',
+      seat: 'sol' as SeatName,
+      model: 'openai/gpt-6.1-sol',
+      max_tokens: 12_000,
+      messages: [{ role: 'user', content: `kill-test #${i + 1}\n${SERVED_WORDS_HEADER}\n` + 'K'.repeat(30_000) }],
+    }));
+    let releaseCall20: (() => void) | null = null;
+    let call20StartedResolve!: () => void;
+    const call20Started = new Promise<void>(resolve => {
+      call20StartedResolve = resolve;
+    });
+    const gBeforeKill = createGuardedLiveLlm(
+      {
+        call: async req => {
+          const msg = String(((req.messages as Msg[])[0] || {}).content || '');
+          if (msg.includes('#20\n')) {
+            call20StartedResolve();
+            // Hang until we inspect disk & simulate process death (never resolves during first run).
+            await new Promise<void>(resolve => {
+              releaseCall20 = resolve;
+            });
+          }
+          return { text: JSON.stringify({ msg: msg.slice(0, 20) }), prompt_tokens: 10_000, completion_tokens: 300, cost_usd: 0.05, finish_reason: 'stop' };
+        },
+      },
+      killDir,
+      HARD_CAP_USD,
+    );
+    for (let i = 0; i < 19; i++) {
+      await gBeforeKill.llm.call(killReqs[i]);
+    }
+    // Fire call #20 and wait until rawLlm.call is entered (simulating SIGKILL right while in flight!).
+    const danglingCall20 = gBeforeKill.llm.call(killReqs[19]).catch(() => {});
+    await call20Started;
+    const diskAtKill = fs.readdirSync(killDir).filter(f => /^raw_.*\.json$/i.test(f)).sort();
+    assert.equal(diskAtKill.length, 20, 'Call #20 BOOKED file MUST already be on disk when killed mid-flight');
+    const rec20AtKill = JSON.parse(fs.readFileSync(path.join(killDir, diskAtKill[19]), 'utf8')) as SavedRawRecord;
+    assert.equal(rec20AtKill.status, 'BOOKED');
+    assert.equal(rec20AtKill.in_flight_booked, true);
+    assert.equal(rec20AtKill.ok, false);
+    assert.equal(rec20AtKill.seq, 20);
+    const killedCall20BookedUsd = Number(rec20AtKill.booked_largest_usd ?? 0);
+    assert.ok(killedCall20BookedUsd > 0, 'Killed call #20 BOOKED file must carry positive booked_largest_usd');
+
+    // Restart a fresh createGuardedLiveLlm in killDir (simulating process restart in the exact same folder)!
+    const expectedPriorWithKilledBooked = Number((19 * 0.05 + killedCall20BookedUsd).toFixed(6));
+    let restartLiveCalls = 0;
+    const gAfterKill = createGuardedLiveLlm(
+      {
+        call: async () => {
+          restartLiveCalls++;
+          return { text: '{"call20_rerun":true}', prompt_tokens: 10_000, completion_tokens: 300, cost_usd: 0.05, finish_reason: 'stop' };
+        },
+      },
+      killDir,
+      HARD_CAP_USD,
+    );
+    const restartCountedFullBooked = Math.abs(gAfterKill.getPriorSpentUsd() - expectedPriorWithKilledBooked) < 1e-5;
+    assert.equal(
+      restartCountedFullBooked,
+      true,
+      `Restart priorSpent ($${gAfterKill.getPriorSpentUsd()}) MUST equal 19*0.05 + killedCall20Booked ($${expectedPriorWithKilledBooked})`,
+    );
+    for (let i = 0; i < 20; i++) {
+      await gAfterKill.llm.call(killReqs[i]);
+    }
+    const restartNeverReusedBooked = gAfterKill.getCacheHitCount() === 19 && restartLiveCalls === 1;
+    assert.equal(restartNeverReusedBooked, true, 'Restart MUST reuse 19 valid calls and rerun BOOKED call #20 live (never cache-hit BOOKED)');
+    // Also verify tight cap on a fresh restart using an unreplaced BOOKED file stops BEFORE wire call!
+    const killCapDir = path.join(tmpDir, 'proof_w4_point2_killed_cap');
+    fs.mkdirSync(killCapDir, { recursive: true });
+    fs.copyFileSync(path.join(killDir, diskAtKill[19]), path.join(killCapDir, diskAtKill[19]));
+    let killCapWireCalls = 0;
+    const gKillCap = createGuardedLiveLlm(
+      {
+        call: async () => {
+          killCapWireCalls++;
+          return { text: '{"never":true}', prompt_tokens: 100, completion_tokens: 20, cost_usd: 0.01, finish_reason: 'stop' };
+        },
+      },
+      killCapDir,
+      Number((killedCall20BookedUsd * 1.5).toFixed(4)),
+    );
+    await assert.rejects(() => gKillCap.llm.call(killReqs[19]), /HARD_BUDGET_STOP/);
+    assert.equal(killCapWireCalls, 0, 'Unreplaced BOOKED file counted at full booked_largest_usd MUST block over-cap call with 0 wire calls');
+    // Clean up dangling promise timer reference without touching killDir (already finished testing killDir).
+    if (releaseCall20) {
+      // Detach cleanly after tmpDir work ends? Better: copy killDir wasn't needed; resolve now after reading killDir
+      // is safe only if we don't care about killDir afterward (tmpDir is deleted in finally).
+      (releaseCall20 as () => void)();
+      await danglingCall20;
+    }
+
+    // Point 3: Fail closed BEFORE wire call on failed readOriginalWords, failed readKjvRenderings, AND missing THE SERVED SHEET!
+    const makeFreshUncachedDebate = (verseTag: string) => {
+      const cloned = structuredClone(d2Entry.cp) as Record<string, unknown>;
+      const rds = (cloned.rounds || {}) as Record<string, string>;
+      rds.CR1 = `${rds.CR1 || ''}\n[L1] ${verseTag}`;
+      cloned.rounds = rds;
+      return { target: d2Entry.target, cp: cloned };
+    };
+
+    // 3a: Failed readOriginalWords -> 0 wire calls, exitCode === 1, stopped_early === true, FAIL_CLOSED_DB_READ (readOriginalWords)
+    // Use Philemon 1:22 (guaranteed uncached verse not cited in any of the 3 debates) and assert readOriginalWords was actually called!
+    let failOwWireCalls = 0;
+    let failOwDbCalled = false;
+    const failOwOut = await executeLiveDebates({
+      debates: [makeFreshUncachedDebate('Philemon 1:22 "But withal prepare me also a lodging"')],
+      rawLlm: {
+        call: async () => {
+          failOwWireCalls++;
+          return { text: '{"never":true}', prompt_tokens: 100, completion_tokens: 20, cost_usd: 0.01, finish_reason: 'stop' };
+        },
+      },
+      readOnlyDb: {
+        ...mockReadOnlyDb,
+        readOriginalWords: async () => {
+          failOwDbCalled = true;
+          throw new Error('MOCK_DB_ORIGINAL_WORDS_DOWN');
+        },
+      },
+      outDir: path.join(tmpDir, 'proof_w4_point3_fail_ow'),
+      hardCapUsd: HARD_CAP_USD,
+      seatsArg: ['spark'],
+      wholeDebates: false,
+      preflight: [{ provider: 'meta', status: 200, ok: true }],
+    });
+    const failOwDisk = JSON.parse(fs.readFileSync(failOwOut.reportPath, 'utf8')) as { status: string; stopped_early: boolean; stop_reason: string };
+    assert.equal(failOwDbCalled, true, 'readOriginalWords MUST actually be invoked in 3a proof');
+    assert.equal(failOwWireCalls, 0, 'Failed readOriginalWords MUST send 0 wire calls');
+    assert.equal(failOwOut.exitCode, 1);
+    assert.equal(failOwDisk.stopped_early, true);
+    assert.match(String(failOwDisk.stop_reason || ''), /FAIL_CLOSED_DB_READ \(readOriginalWords\)/);
+
+    // 3b: Failed readKjvRenderings (which four_layers_request.ts catches with console.warn!) -> STILL aborts BEFORE wire call!
+    // Use 3 John 1:14 + G5384 (guaranteed uncached verse & Strong's number) and assert readKjvRenderings was actually called!
+    let failRendWireCalls = 0;
+    let failRendDbCalled = false;
+    const failRendOut = await executeLiveDebates({
+      debates: [makeFreshUncachedDebate('3 John 1:14 "Greet the friends by name" (G5384)')],
+      rawLlm: {
+        call: async () => {
+          failRendWireCalls++;
+          return { text: '{"never":true}', prompt_tokens: 100, completion_tokens: 20, cost_usd: 0.01, finish_reason: 'stop' };
+        },
+      },
+      readOnlyDb: {
+        ...mockReadOnlyDb,
+        readOriginalWords: async () => [
+          ...MOCK_OW_ROWS,
+          { book: '3 John', chapter: 1, verse: 14, word_position: 1, strongs_number: 'G5384', morph: 'A-APM' },
+        ],
+        readLexiconWords: async () => [...MOCK_LX_ROWS, { strongs_number: 'G5384', transliteration: 'philos' }],
+        readKjvRenderings: async () => {
+          failRendDbCalled = true;
+          throw new Error('MOCK_DB_KJV_RENDERINGS_DOWN');
+        },
+      },
+      outDir: path.join(tmpDir, 'proof_w4_point3_fail_rend'),
+      hardCapUsd: HARD_CAP_USD,
+      seatsArg: ['spark'],
+      wholeDebates: false,
+      preflight: [{ provider: 'meta', status: 200, ok: true }],
+    });
+    const failRendDisk = JSON.parse(fs.readFileSync(failRendOut.reportPath, 'utf8')) as { status: string; stopped_early: boolean; stop_reason: string };
+    assert.equal(failRendDbCalled, true, 'readKjvRenderings MUST actually be invoked in 3b proof');
+    assert.equal(failRendWireCalls, 0, 'Failed readKjvRenderings MUST send 0 wire calls even though withFourLayers catches it');
+    assert.equal(failRendOut.exitCode, 1);
+    assert.equal(failRendDisk.stopped_early, true);
+    assert.match(String(failRendDisk.stop_reason || ''), /FAIL_CLOSED_DB_READ \(readKjvRenderings\)/);
+
+    // 3c: Outgoing page missing THE SERVED SHEET -> aborts BEFORE wire call (0 wire calls, exitCode === 1, FAIL_CLOSED_MISSING_SERVED_SHEET)
+    let missingSheetWireCalls = 0;
+    const missingSheetDir = path.join(tmpDir, 'proof_w4_point3_missing_sheet');
+    const missingSheetDebate = (() => {
+      const cloned = structuredClone(d2Entry.cp) as Record<string, unknown>;
+      // Strip all previously-cached verses (including stored WHOLE KJV VERSES / dashboard) so ONLY
+      // Obadiah 1:1..2 appear; readOriginalWords returns [] so withFourLayers emits NO 'THE SERVED SHEET'!
+      cloned.panel_judgments = [];
+      cloned.bad_testimony_dashboard = null;
+      cloned.canonical_checklist = {
+        defender_links: [{ id: 'D5', side: 'DEFENDER', claim: 'Obadiah 1:1 test claim', is_keystone: true }],
+        challenger_links: [],
+        pressed_verses: [],
+        collisions: [{ id: 'P1', def_link: 'D5', chal_link: null, verse: 'Obadiah 1:1' }],
+      };
+      cloned.rounds = {
+        CR1: '## LINK 5\n[L1] Obadiah 1:1 "The vision of Obadiah"\n[L4] Test link 5 claim.',
+        DR1: '[L1] Obadiah 1:2\n[L4] Test challenger reply.',
+        CR2: '[L4] CR2.',
+        DR2: '[L4] DR2.',
+        CR3: '[L4] CR3.',
+        DR3: '[L4] DR3.',
+        CR4: '[L4] CR4.',
+        DR4: '[L4] DR4.',
+      };
+      return { target: d2Entry.target, cp: cloned };
+    })();
+    const missingSheetOut = await executeLiveDebates({
+      debates: [missingSheetDebate],
+      rawLlm: {
+        call: async () => {
+          missingSheetWireCalls++;
+          return { text: '{"never":true}', prompt_tokens: 100, completion_tokens: 20, cost_usd: 0.01, finish_reason: 'stop' };
+        },
+      },
+      readOnlyDb: {
+        ...mockReadOnlyDb,
+        readOriginalWords: async () => [],
+      },
+      outDir: missingSheetDir,
+      hardCapUsd: HARD_CAP_USD,
+      seatsArg: ['spark'],
+      wholeDebates: false,
+      preflight: [{ provider: 'meta', status: 200, ok: true }],
+    });
+    const missingSheetDisk = JSON.parse(fs.readFileSync(missingSheetOut.reportPath, 'utf8')) as { status: string; stopped_early: boolean; stop_reason: string };
+    assert.equal(missingSheetWireCalls, 0, 'Missing THE SERVED SHEET MUST send 0 wire calls');
+    assert.equal(missingSheetOut.exitCode, 1);
+    assert.equal(missingSheetDisk.stopped_early, true);
+    assert.match(String(missingSheetDisk.stop_reason || ''), /FAIL_CLOSED_MISSING_SERVED_SHEET/);
+
+    wall20088ThreePointsProof = {
+      point1_wait_in_place: {
+        cap_usd: waitCapUsd,
+        wait_events_count: gWait.getWaitEventsCount(),
+        peak_committed_usd: Number(gWait.getPeakCommittedUsd().toFixed(6)),
+        all_4_concurrent_calls_succeeded: waitResults.length === 4,
+        hard_stop_only_when_in_flight_zero: true,
+        over_cap_wire_calls_sent: overCapWireCalls,
+      },
+      point2_booked_disk_and_seq_before_await: {
+        booked_files_present_before_reply: preReplyDiskSnapshots[0].filesCount === 3 && preReplyDiskSnapshots[0].allBooked,
+        booked_seqs_distinct_before_reply: preReplyDiskSnapshots[0].seqs,
+        final_seqs_distinct_after_reverse_reply: finalSeqs,
+        killed_call20_booked_usd: killedCall20BookedUsd,
+        restart_counted_full_booked_usd: restartCountedFullBooked,
+        restart_never_reused_booked_file: restartNeverReusedBooked,
+        restart_enforced_cap_with_booked_file: killCapWireCalls === 0,
+      },
+      point3_fail_closed_db_and_sheet: {
+        failed_read_original_words: {
+          wire_calls_sent: failOwWireCalls,
+          exit_code: failOwOut.exitCode,
+          stopped_early: failOwDisk.stopped_early,
+          stop_reason_matches: /FAIL_CLOSED_DB_READ \(readOriginalWords\)/.test(String(failOwDisk.stop_reason || '')),
+        },
+        failed_read_kjv_renderings: {
+          wire_calls_sent: failRendWireCalls,
+          exit_code: failRendOut.exitCode,
+          stopped_early: failRendDisk.stopped_early,
+          stop_reason_matches: /FAIL_CLOSED_DB_READ \(readKjvRenderings\)/.test(String(failRendDisk.stop_reason || '')),
+        },
+        missing_served_sheet: {
+          wire_calls_sent: missingSheetWireCalls,
+          exit_code: missingSheetOut.exitCode,
+          stopped_early: missingSheetDisk.stopped_early,
+          stop_reason_matches: /FAIL_CLOSED_MISSING_SERVED_SHEET/.test(String(missingSheetDisk.stop_reason || '')),
+        },
+      },
+    };
+
     // Fail-fast fetch MUST throw immediately on 401, 403, and billing 429.
     const ff401 = createFailFastFetch(async () => new Response('unauthorized', { status: 401 }));
     await assert.rejects(() => ff401('https://example.invalid'), /FAIL_FAST_AUTH_HTTP_401/);
@@ -3170,6 +3854,7 @@ async function runDryRunLiveStageCheck(
     wall20074_judges_and_order_proof: wall20074JudgesOrderProof,
     wall20074_concurrent_stops_proof: wall20074ConcurrentStopsProof,
     wall20074_stop_and_lost_call5_proof: wall20074StopAndLostCall5Proof,
+    wall20088_three_points_proof: wall20088ThreePointsProof,
     live_stage_exports_verified: [
       'stagePanelBuild',
       'stagePanelJudging',
@@ -3216,7 +3901,7 @@ const wholeDebateAnswer = {
     whole_all_35_collisions_realistic_with_returns: moneyWhole.total_realistic_with_returns_usd,
     whole_all_35_collisions_largest_uncached_maxout_with_returns: moneyWhole.total_largest_with_returns_usd,
     hard_cap_usd: HARD_CAP_USD,
-    exceeds_500_cap_warning: moneyTargeted.exceeds_500_cap_warning,
+    exceeds_hard_cap_warning: moneyTargeted.exceeds_hard_cap_warning,
   },
 };
 
@@ -3245,11 +3930,15 @@ if (DRY_RUN) {
       total_calls: moneyTargeted.calls.length,
       total_realistic_no_returns_usd: moneyTargeted.total_realistic_no_returns_usd,
       total_realistic_with_returns_usd: moneyTargeted.total_realistic_with_returns_usd,
+      total_realistic_uncached_sol62_with_returns_usd: moneyTargeted.total_realistic_uncached_sol62_with_returns_usd,
+      total_realistic_uncached_sol62_larger_call1_with_returns_usd: moneyTargeted.total_realistic_uncached_sol62_larger_call1_with_returns_usd,
+      w4_sizing_notes: moneyTargeted.w4_sizing_notes,
       total_largest_no_returns_usd: moneyTargeted.total_largest_no_returns_usd,
       total_largest_with_returns_usd: moneyTargeted.total_largest_with_returns_usd,
-      within_500_cap_realistic: moneyTargeted.within_500_cap_realistic,
-      within_500_cap_largest: moneyTargeted.within_500_cap_largest,
-      exceeds_500_cap_warning: moneyTargeted.exceeds_500_cap_warning,
+      within_hard_cap_realistic: moneyTargeted.within_hard_cap_realistic,
+      within_hard_cap_uncached_sol62_larger_call1: moneyTargeted.within_hard_cap_uncached_sol62_larger_call1,
+      within_hard_cap_largest: moneyTargeted.within_hard_cap_largest,
+      exceeds_hard_cap_warning: moneyTargeted.exceeds_hard_cap_warning,
       per_call: moneyTargeted.calls,
     },
     money_walk_whole_debates_35press: {
@@ -3259,11 +3948,15 @@ if (DRY_RUN) {
       total_calls: moneyWhole.calls.length,
       total_realistic_no_returns_usd: moneyWhole.total_realistic_no_returns_usd,
       total_realistic_with_returns_usd: moneyWhole.total_realistic_with_returns_usd,
+      total_realistic_uncached_sol62_with_returns_usd: moneyWhole.total_realistic_uncached_sol62_with_returns_usd,
+      total_realistic_uncached_sol62_larger_call1_with_returns_usd: moneyWhole.total_realistic_uncached_sol62_larger_call1_with_returns_usd,
+      w4_sizing_notes: moneyWhole.w4_sizing_notes,
       total_largest_no_returns_usd: moneyWhole.total_largest_no_returns_usd,
       total_largest_with_returns_usd: moneyWhole.total_largest_with_returns_usd,
-      within_500_cap_realistic: moneyWhole.within_500_cap_realistic,
-      within_500_cap_largest: moneyWhole.within_500_cap_largest,
-      exceeds_500_cap_warning: moneyWhole.exceeds_500_cap_warning,
+      within_hard_cap_realistic: moneyWhole.within_hard_cap_realistic,
+      within_hard_cap_uncached_sol62_larger_call1: moneyWhole.within_hard_cap_uncached_sol62_larger_call1,
+      within_hard_cap_largest: moneyWhole.within_hard_cap_largest,
+      exceeds_hard_cap_warning: moneyWhole.exceeds_hard_cap_warning,
     },
   };
   console.log(JSON.stringify(summary, null, 2));
