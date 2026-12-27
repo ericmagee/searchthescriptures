@@ -17,13 +17,14 @@ const t0 = Date.now(); const engine = await loadEngine(commit, S.switches);
 let cp: any = readMaterial(S.start.material);
 // The start: the material gives what came before the step; every decision from that step on is new.
 cp = { ...cp, run_token: `SIM-${name}`, stage_cursor: S.start.step, done: false, error: null, cancelled: false, debate_id: null, panel_judgments: [], panel_prompts: [], call_costs: [], enforcer_log: [], central_enforcer_ref: null, score_result: null, wave_bj_phase: null, exit_interview: null, panel_substitution: null, pending_panel_sub: null, phase2_call1_pass: null, stage_times: {}, completed_stages: [], conversation_history: cp.conversation_history || { defender: [], challenger: [] }, panel_meta: { prompts_sent: [], panel_effective: [], panel_expected: [], pass_count: 0, alt_needed: false, panel_failed: null, derived_outcome: null } };
-if (cp.bad_testimony_dashboard) for (const k of Object.keys(cp.bad_testimony_dashboard)) if (/^phase2_(judge_|p6_|oversight_)|^sign_offs$/.test(k)) delete cp.bad_testimony_dashboard[k];
+if (cp.bad_testimony_dashboard) for (const k of Object.keys(cp.bad_testimony_dashboard)) if (/^phase2_(judge_|p6_|oversight_|sealed_)|^sign_offs$/.test(k)) delete cp.bad_testimony_dashboard[k];
+if (Array.isArray(cp.bad_testimony_dashboard?.phase2_reading_notes)) cp.bad_testimony_dashboard.phase2_reading_notes = cp.bad_testimony_dashboard.phase2_reading_notes.filter((n: string) => !/^P6 /.test(n));
 const merge = (a: any, b: any): any => { for (const [k, v] of Object.entries(b || {})) a[k] = v && typeof v === 'object' && !Array.isArray(v) && a[k] && typeof a[k] === 'object' ? merge(a[k], v) : v; return a; };
 merge(cp, S.start.state);
 
 const missing = new Set<string>(); const data = makeData(cp, missing); const values = structuredClone(S.values || {});
 const responders = makeResponders(engine, data, values);
-const out = join(SIM_ROOT, 'runs', `${name}__${engine.sha.slice(0, 9)}`); mkdirSync(join(out, 'pages'), { recursive: true });
+const out = join(SIM_ROOT, 'runs', `${name}__${engine.sha.slice(0, 9)}${process.argv.includes('--exact') ? '_exact' : ''}`); mkdirSync(join(out, 'pages'), { recursive: true });
 const seen: Record<string, number> = {}; const calls: any[] = [];
 const llm = { call: async (req: any) => {
   const id = `${req.stage}/${req.seat}`; const nth = seen[id] = (seen[id] || 0) + 1; const n = calls.length + 1;
@@ -51,11 +52,13 @@ const store = new Map<string, string>(); const sizes: number[] = [];
 const checkpoints = { save: async (k: string, c: any) => { const s = JSON.stringify(c); sizes.push(Buffer.byteLength(s)); store.set(k, s); }, load: async (k: string) => store.has(k) ? JSON.parse(store.get(k)!) : null, isCancelled: async () => false, readStatus: async () => null };
 const drive = { files: [] as any[], createTextFile: async (r: any) => { drive.files.push(r); return { fileId: 'sim', name: r.name }; } };
 
+// The live engine loads its record from jsonb at every step, and jsonb orders keys by length, then by letters. Pages print that order.
+const asStored = (v: any): any => Array.isArray(v) ? v.map(asStored) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).filter(k => v[k] !== undefined).sort((a, b) => Buffer.byteLength(a) - Buffer.byteLength(b) || (a < b ? -1 : a > b ? 1 : 0)).map(k => [k, asStored(v[k])])) : v;
 const steps: any[] = [];
 for (let i = 0; i < (S.max_steps || 90) && !cp.done; i++) {
   if (S.stop && cp.stage_cursor === S.stop) break;
   const from = cp.stage_cursor, t = Date.now(), c0 = calls.length; if (cp.score_result) cp.__score = cp.score_result;
-  cp = await engine.runner.stepDebate(cp, { db: data.db, llm, drive, checkpoints });
+  cp = await engine.runner.stepDebate(asStored(cp), { db: data.db, llm, drive, checkpoints });
   steps.push({ step: from, next: cp.stage_cursor, ms: Date.now() - t, calls: calls.length - c0 });
 }
 const seats = (cp.panel_judgments || []).map((j: any) => { const l = j.verdict_ledger || {}; const by = (xs: any[], f: string) => Object.fromEntries((xs || []).map(x => [x.id, x[f]])); return { seat: j.seat, result: j.derived_outcome?.seat_outcome ?? j.derived_outcome?.outcome ?? j.engine_result_word ?? j.verdict_tag, defense: j.defense_standing, challenge: j.challenge_standing, links: by(l.links, 'status'), answers: by(l.answer_checks, 'grade'), collisions: by(l.collisions, 'grade') }; });
