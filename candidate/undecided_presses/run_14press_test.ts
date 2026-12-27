@@ -29,11 +29,13 @@
  *     to disk BEFORE any JSON parsing or validation.
  *   - Fail-fast on HTTP 401/403/429 or 0-output-token replies; hard $8.50 cumulative spend cap (WALL-20090, operator approved at 20:02 CST for this one test only).
  *   - Saves request MD5 with every raw reply; writes a BOOKED record atomically to disk with its pre-await seq BEFORE firing the wire call and replaces it on reply; restarting in the same `--out`/`--out-dir` folder reuses ONLY valid completed replies at $0 while counting prior saved spend (including full booked_largest_usd of any unreplaced BOOKED or lost call) against the $8.50 cap (WALL-20088 B Point 2).
- *   - Routes every call through the live `withFourLayers` door (`orchestrator/four_layers_request.ts`, matching `stepDebate`), waits in place while other calls are in flight before triggering HARD_BUDGET_STOP (WALL-20088 B Point 1), fails closed BEFORE firing any wire call if any DB read (`readOriginalWords`, `readLexiconWords`, `readKjvRenderings`, etc.) fails or if `THE SERVED SHEET` is absent from the outgoing page (WALL-20088 B Point 3), writes `live_14press_report.json` after each debate (running `my2hfldr` and `mxxeu5zi` first and `my4jcz16` last), and exits non-zero immediately on any budget stop, DB read error, missing sheet, or lost call.
+ *   - Routes every call through the live `withFourLayers` door (`orchestrator/four_layers_request.ts`, matching `stepDebate`), waits in place while other calls are in flight before triggering HARD_BUDGET_STOP (WALL-20088 B Point 1), fails closed BEFORE firing any wire call if any DB read (`readOriginalWords`, `readLexiconWords`, `readKjvRenderings`, etc.) fails, if `THE SERVED SHEET` is absent, or if any verse named on the page is missing DB words from `original_words` / `kjv_renderings` (WALL-20088 B Point 3 + WALL-20128 #3(b)), writes each full outgoing page whole beside its reply (`page_<reqId>.json`, WALL-20128 #3(c)), counts saved-reply reuse BEFORE call 1 and stops at $0.00 if 0 reuse where saved replies exist (WALL-20128 #3(d)), keeps all mocked checks in their own `--self-check` process NEVER sharing a process with `--live` or `--dump-live-pages` (WALL-20128 #3(a)), and provides a free `--dump-live-pages` mode on the exact live start path with real Supabase DB rows and the LLM wire closed that proves byte-for-byte parity against `stepDebate` in a fresh process (WALL-20128 #3(e)).
  *
  * Usage:
  *   node --experimental-strip-types candidate/undecided_presses/run_14press_test.ts --dry-run --money
  *   node --experimental-strip-types candidate/undecided_presses/run_14press_test.ts --dry-run --off
+ *   node --experimental-strip-types candidate/undecided_presses/run_14press_test.ts --self-check
+ *   node --experimental-strip-types candidate/undecided_presses/run_14press_test.ts --dump-live-pages --out-dir <dir>
  *   node --experimental-strip-types candidate/undecided_presses/run_14press_test.ts --dry-run --debates-dir <dir>
  */
 import assert from 'node:assert/strict';
@@ -62,7 +64,13 @@ const getArg = (name: string): string | null => {
 };
 
 const LIVE = hasFlag('--live');
-const DRY_RUN = !LIVE;
+const DUMP_LIVE_PAGES = hasFlag('--dump-live-pages') || hasFlag('--dry-run-real');
+const SELF_CHECK = hasFlag('--self-check');
+const STEP_DEBATE_DUMP_WORKER = hasFlag('--step-debate-dump-worker');
+const MOCK_DB_DUMP_FIXTURE = hasFlag('--mock-db-dump-fixture');
+const SELF_CHECK_OUT = getArg('--self-check-out');
+const WORKER_OUT = getArg('--worker-out');
+const DRY_RUN = !LIVE && !DUMP_LIVE_PAGES && !SELF_CHECK && !STEP_DEBATE_DUMP_WORKER;
 const OFF = hasFlag('--off');
 const MONEY = hasFlag('--money') || DRY_RUN;
 const WHOLE_DEBATES = hasFlag('--whole-debates');
@@ -78,6 +86,10 @@ const SEATS_ARG = (getArg('--seats') || 'spark,sol,chatgpt,sol62')
 type SeatName = 'spark' | 'sol' | 'chatgpt' | 'sol62';
 type Msg = { role: string; content: string };
 
+if (LIVE && (DUMP_LIVE_PAGES || SELF_CHECK || STEP_DEBATE_DUMP_WORKER || MOCK_DB_DUMP_FIXTURE)) {
+  throw new Error('Refused --live combined with --dump-live-pages / --self-check / --step-debate-dump-worker / --mock-db-dump-fixture.');
+}
+
 if (LIVE) {
   if (!OPERATOR_APPROVED) {
     throw new Error('Refused --live without explicit --i-have-operator-approval.');
@@ -91,10 +103,10 @@ if (LIVE) {
   }
 }
 
-if (DRY_RUN) {
-  // Hard-block all network traffic in dry-run / money-walk mode.
+if (DRY_RUN || SELF_CHECK || MOCK_DB_DUMP_FIXTURE) {
+  // Hard-block all network traffic in dry-run, self-check, and offline mock-DB dump verification.
   (globalThis as unknown as { fetch: unknown }).fetch = async () => {
-    throw new Error('NETWORK_BLOCKED_IN_DRY_RUN: zero network calls allowed without --live.');
+    throw new Error('NETWORK_BLOCKED_IN_DRY_RUN: zero network calls allowed without --live or real-DB --dump-live-pages.');
   };
 }
 
@@ -169,8 +181,22 @@ const { withFourLayers } = await import(
 const { stepDebate } = await import(
   pathToFileURL(path.join(REPO_ROOT, 'supabase/functions/debate-engine-ts/orchestrator/runner.ts')).href
 );
-const { LAYERS_STRUCTURE_RULE, SERVED_WORDS_HEADER } = await import(
+const {
+  LAYERS_STRUCTURE_RULE,
+  numbersNamed,
+  renderingsLine,
+  SERVED_RENDERINGS_HEADER,
+  SERVED_WORDS_HEADER,
+  strongNo,
+  verseIsKnown,
+} = await import(
   pathToFileURL(path.join(REPO_ROOT, 'supabase/functions/debate-engine-ts/core/original_words.ts')).href
+);
+const { expandExitInterviewRefs } = await import(
+  pathToFileURL(path.join(REPO_ROOT, 'supabase/functions/debate-engine-ts/core/exit_interview.ts')).href
+);
+const { formatMorphPlain } = await import(
+  pathToFileURL(path.join(REPO_ROOT, 'supabase/functions/debate-engine-ts/core/morph_decoder.ts')).href
 );
 const { extractAllCanonicalKjvRefs } = await import(
   pathToFileURL(path.join(REPO_ROOT, 'supabase/functions/debate-engine-ts/core/panel_pipeline.ts')).href
@@ -728,8 +754,38 @@ function seedCall1PendingCall2Outcomes(
   return seeded.length === panelPrompts.length ? seeded : null;
 }
 
+function prepareDebateCheckpointForLive(
+  rawCp: Record<string, unknown>,
+  target: DebateTarget,
+  panelSeatsWanted: Set<SeatName>,
+  wholeDebates: boolean,
+): Record<string, unknown> {
+  const cp = structuredClone(rawCp) as Record<string, unknown>;
+  cp.flags = { ...((cp.flags as Record<string, unknown>) || {}), regrade_dry: true };
+  cp.canonical_checklist = scopeChecklistForTarget(
+    cp.canonical_checklist as Record<string, unknown>,
+    target,
+    wholeDebates,
+  );
+  scopeBadTestimonyDashboardForTarget(cp, target, wholeDebates);
+  if (cp.seats && typeof cp.seats === 'object') {
+    const seatsObj = cp.seats as Record<string, unknown>;
+    if (Array.isArray(seatsObj.judges)) {
+      seatsObj.judges = (seatsObj.judges as Array<{ seat?: string }>).filter(s =>
+        panelSeatsWanted.has(String(s.seat || '') as SeatName),
+      );
+    }
+  }
+  cp.panel_judgments = [];
+  cp.central_enforcer_ref = null;
+  cp.done = false;
+  cp.cancelled = false;
+  cp.error = null;
+  return cp;
+}
+
 /**
- * Unified live panel runner shared by `--live` and offline mocked-transport verification:
+ * Unified live panel runner shared by `--live`, `--dump-live-pages`, and offline mocked-transport verification:
  * refreshes stale posture exchanges, runs `stagePanelBuild`, seeds stored Call 1 on Debates #1-#2
  * (or runs `stagePanelJudging` on Debate #3), loops cleanly across `PANEL_CALL1_SENDBACK`,
  * `PANEL_JUDGING_CALL2` (5-part for Terra/Sol), and `PANEL_UNFINISHED_SHEET`, then runs Step 2 retry.
@@ -739,6 +795,7 @@ async function runLivePanelPipeline(
   origCp: Record<string, unknown>,
   plainTransports: unknown,
   panelSeatsWanted: Set<SeatName>,
+  opts?: { stopAfterFirstStageForDump?: boolean; stopLoopWhen?: () => boolean },
 ): Promise<{ cp: Record<string, unknown>; seededCall1: boolean; stagesVisited: string[] }> {
   // WALL-20074 B Point 1: route EVERY judge call through the live withFourLayers door (matching stepDebate).
   const transports = withFourLayers(plainTransports as never);
@@ -754,12 +811,21 @@ async function runLivePanelPipeline(
       seededCall1 = true;
       cp.panel_judgments = seeded;
       cp.stage_cursor = 'PANEL_JUDGING_CALL2';
+      if (opts?.stopAfterFirstStageForDump) {
+        stagesVisited.push('PANEL_JUDGING_CALL2');
+        cp = (await stagePanelJudgingCall2(cp as never, transports as never)) as unknown as Record<string, unknown>;
+        return { cp, seededCall1, stagesVisited };
+      }
     } else {
       stagesVisited.push('PANEL_JUDGING');
       cp = (await stagePanelJudging(cp as never, transports as never)) as unknown as Record<string, unknown>;
+      if (opts?.stopAfterFirstStageForDump) {
+        return { cp, seededCall1, stagesVisited };
+      }
     }
     let guard = 0;
     while (guard++ < 40) {
+      if (opts?.stopLoopWhen && opts.stopLoopWhen()) break;
       if (cp.stage_cursor === 'PANEL_CALL1_SENDBACK') {
         stagesVisited.push('PANEL_CALL1_SENDBACK');
         cp = (await stagePanelCall1SendBack(cp as never, transports as never)) as unknown as Record<string, unknown>;
@@ -1491,6 +1557,406 @@ interface ProviderKeyMissingRefusal {
   reason: string;
 }
 
+// WALL-20128 #3(a): Process-level guard ensuring mocked checks NEVER share a process with --live or --dump-live-pages.
+const WALL20127_TEN_VERSES = [
+  'Matthew 1:20',
+  'Matthew 1:18',
+  'Romans 1:3',
+  'Luke 1:35',
+  'Acts 2:30',
+  '2 Samuel 7:12',
+  'Hebrews 7:14',
+  'Isaiah 7:14',
+  'Psalms 132:11',
+  'Matthew 1:16',
+] as const;
+
+let mockedChecksExecutedInThisProcess = false;
+
+function assertCleanProcessForRealDb(modeLabel: string): void {
+  if (mockedChecksExecutedInThisProcess) {
+    throw new Error(
+      `FAIL_CLOSED_MOCKED_CHECKS_IN_LIVE_PROCESS (${modeLabel}): mocked checks ran in this process; mocked checks must run only in a separate --self-check process.`,
+    );
+  }
+  const poisoned = WALL20127_TEN_VERSES.filter(v => verseIsKnown(v));
+  if (poisoned.length > 0) {
+    throw new Error(
+      `FAIL_CLOSED_POISONED_ORIGINAL_WORDS_CACHE (${modeLabel}): core/original_words.ts already cached verses before real DB read: ${poisoned.join(', ')}`,
+    );
+  }
+}
+
+const READ_ONLY_SUPABASE_RPCS = new Set(['kjv_renderings', 'odv1_strong_counts', 'debate_sight_links']);
+
+function createReadOnlySupabaseOnlyFetch(supabaseUrl: string, baseFetch: typeof fetch): typeof fetch {
+  const normBase = supabaseUrl.replace(/\/+$/, '');
+  const allowedPrefix = `${normBase}/rest/v1/`;
+  return (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const method = String(init?.method || (typeof input !== 'string' && !(input instanceof URL) ? input.method : 'GET') || 'GET').toUpperCase();
+    if (!rawUrl.startsWith(allowedPrefix)) {
+      throw new Error(`LLM_WIRE_CLOSED_IN_DUMP_LIVE_PAGES: blocked outbound ${method} ${rawUrl}`);
+    }
+    if (method === 'GET' || method === 'HEAD') {
+      return await baseFetch(input, init);
+    }
+    if (method === 'POST') {
+      const restPath = rawUrl.slice(allowedPrefix.length).split('?')[0];
+      const rpcMatch = restPath.match(/^rpc\/([a-z0-9_]+)$/i);
+      if (rpcMatch && READ_ONLY_SUPABASE_RPCS.has(rpcMatch[1].toLowerCase())) {
+        return await baseFetch(input, init);
+      }
+    }
+    throw new Error(`LLM_WIRE_CLOSED_IN_DUMP_LIVE_PAGES: blocked non-read-only Supabase ${method} ${rawUrl}`);
+  }) as typeof fetch;
+}
+
+// Mirror of core/original_words.ts:196-205 so the DB parity guard computes non-function words
+// independently of core/original_words.ts's process-wide cache Maps.
+function isFunctionWordLocal(morph: unknown): boolean {
+  const m = String(morph || '').trim();
+  if (/^H/.test(m)) {
+    const parts = m.split(' ')[0].slice(1).split('/').filter(x => x && !/^S/.test(x));
+    const main = parts[parts.length - 1] || '';
+    return !main || (!/^Tn/.test(main) && /^[TCRPc]/.test(main));
+  }
+  if (/^PRT-N\b/i.test(m)) return false;
+  return /^(?:T|CONJ|COND|PREP|PRT|INJ|P|R|C|D|K|I|X|Q|F|S)$/.test(m.split(/[\s-]/)[0]);
+}
+
+type LocalDbVerseWord = { sn: string; form: string; small: boolean };
+
+interface ServedSheetAuditResult {
+  checked: boolean;
+  verses_named: number;
+  verses_with_db_rows: number;
+  db_required_words_total: number;
+  sheet_words_matched_total: number;
+  renderings_checked: number;
+  mismatches: string[];
+}
+
+const FOUR_LAYERS_READERS_SHEET_RE = /=====* SERVED LEXICON SHEET|^SERVED LEXICON SHEET:|SERVED LEXICON SHEET \(deduplicated/m;
+const SERVED_SHEET_SPLIT_MARKER = '\n\nTHE SERVED SHEET: THE HEBREW AND GREEK OF THE VERSES NAMED ABOVE.';
+
+function splitMessageBaseAndServedSheet(content: string): { baseText: string; sheetTail: string } {
+  const idx = content.lastIndexOf(SERVED_SHEET_SPLIT_MARKER);
+  if (idx < 0) return { baseText: content, sheetTail: '' };
+  return { baseText: content.slice(0, idx), sheetTail: content.slice(idx + 2) };
+}
+
+function parseServedSheetSection(sheetTail: string): {
+  verseWordsByKey: Map<string, string[]>;
+  verseRawLineByKey: Map<string, string>;
+  renderingStrongs: Set<string>;
+} {
+  const verseWordsByKey = new Map<string, string[]>();
+  const verseRawLineByKey = new Map<string, string>();
+  const renderingStrongs = new Set<string>();
+  if (!sheetTail) return { verseWordsByKey, verseRawLineByKey, renderingStrongs };
+  const lines = sheetTail.split(/\r?\n/);
+  let mode: 'verses' | 'renderings' | 'other' = 'verses';
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (line.startsWith('THE SERVED SHEET:')) {
+      mode = 'verses';
+      continue;
+    }
+    if (line.startsWith('First each verse:') || line.startsWith('Each verse:')) {
+      mode = 'verses';
+      continue;
+    }
+    if (line.startsWith('Then each word: every rendering')) {
+      mode = 'renderings';
+      continue;
+    }
+    if (line.startsWith('For verses of the Apocrypha')) {
+      mode = 'other';
+      continue;
+    }
+    if (mode === 'verses') {
+      const m = line.match(/^([1-3]?\s*[A-Za-z][A-Za-z ]+ \d+:\d+): (.+)$/);
+      if (m) {
+        const vKey = m[1].trim().toLowerCase();
+        const entries = m[2].split('; ').map(e => e.trim()).filter(Boolean);
+        const sns = entries
+          .map(e => {
+            const sm = e.match(/^([GH]\d+)\b/i);
+            return sm ? strongNo(sm[1]) : '';
+          })
+          .filter(Boolean);
+        verseWordsByKey.set(vKey, sns);
+        verseRawLineByKey.set(vKey, line);
+      }
+    } else if (mode === 'renderings') {
+      const rm = line.match(/^([GH]\d+)\b[^:]*: (.+)$/i);
+      if (rm) {
+        renderingStrongs.add(strongNo(rm[1]));
+      }
+    }
+  }
+  return { verseWordsByKey, verseRawLineByKey, renderingStrongs };
+}
+
+async function verifyServedSheetAgainstDb(
+  req: Record<string, unknown>,
+  verifyDb: Record<string, unknown> | undefined,
+  guardDbVerseCache: Map<string, LocalDbVerseWord[]>,
+  guardDbRendCache: Map<string, string>,
+): Promise<ServedSheetAuditResult> {
+  if (!verifyDb || typeof verifyDb.readOriginalWords !== 'function') {
+    return {
+      checked: false,
+      verses_named: 0,
+      verses_with_db_rows: 0,
+      db_required_words_total: 0,
+      sheet_words_matched_total: 0,
+      renderings_checked: 0,
+      mismatches: [],
+    };
+  }
+  const msgs = Array.isArray(req.messages) ? (req.messages as Array<{ role?: unknown; content?: unknown }>) : [];
+  const textMsgs = msgs.map(m => ({ role: String(m?.role || ''), content: typeof m?.content === 'string' ? m.content : '' }));
+  const isReaders = textMsgs.some(m => FOUR_LAYERS_READERS_SHEET_RE.test(m.content));
+
+  const given = new Set<string>();
+  const msgSlices: Array<{
+    baseText: string;
+    sheetTail: string;
+    refs: Array<{ book: string; chapter: number; verse: number; key: string; label: string }>;
+    parsed: ReturnType<typeof parseServedSheetSection>;
+  }> = [];
+
+  for (const m of textMsgs) {
+    const { baseText, sheetTail } = splitMessageBaseAndServedSheet(m.content);
+    const holds =
+      m.role === 'user'
+        ? FOUR_LAYERS_HOLDS_RECORD_RE.test(baseText) && !FOUR_LAYERS_POSTURE_RE.test(baseText)
+        : m.role === 'system' && FOUR_LAYERS_ROUNDS_IN_SYSTEM_RE.test(baseText);
+    if (!holds) continue;
+    const refs: Array<{ book: string; chapter: number; verse: number; key: string; label: string }> = [];
+    for (const r of extractAllCanonicalKjvRefs(expandExitInterviewRefs(baseText))) {
+      if (given.has(r.key)) continue;
+      given.add(r.key);
+      refs.push({
+        book: r.book,
+        chapter: r.chapter,
+        verse: r.verse,
+        key: r.key,
+        label: `${r.book} ${r.chapter}:${r.verse}`,
+      });
+    }
+    msgSlices.push({ baseText, sheetTail, refs, parsed: parseServedSheetSection(sheetTail) });
+  }
+
+  const allRefs = msgSlices.flatMap(s => s.refs);
+  const missingRefs = allRefs.filter(r => !guardDbVerseCache.has(r.key.toLowerCase()));
+  if (missingRefs.length > 0) {
+    const readOw = verifyDb.readOriginalWords as (
+      refs: Array<{ book: string; chapter: number; verse: number }>,
+    ) => Promise<Array<Record<string, unknown>>>;
+    const owRows = await readOw(missingRefs.map(({ book, chapter, verse }) => ({ book, chapter, verse })));
+    for (const r of missingRefs) {
+      guardDbVerseCache.set(r.key.toLowerCase(), []);
+    }
+    for (const row of [...(owRows || [])].sort((a, b) => Number(a.word_position) - Number(b.word_position))) {
+      const sn = strongNo(row.strongs_number);
+      const vk = `${String(row.book || '')} ${Number(row.chapter)}:${Number(row.verse)}`.toLowerCase();
+      const list = guardDbVerseCache.get(vk);
+      if (!list || !/^[GH]\d+$/.test(sn)) continue;
+      const word: LocalDbVerseWord = {
+        sn,
+        form: formatMorphPlain(row.morph).replace(/\s*\([^()]*\)$/, ''),
+        small: isFunctionWordLocal(row.morph),
+      };
+      if (!list.some(w => w.sn === word.sn && w.form === word.form)) {
+        list.push(word);
+      }
+    }
+  }
+
+  const mismatches: string[] = [];
+  let versesWithDbRows = 0;
+  let dbRequiredWordsTotal = 0;
+  let sheetWordsMatchedTotal = 0;
+  const requiredStrongsAcrossPage = new Set<string>();
+  const renderingsFoundAcrossPage = new Set<string>();
+
+  for (const slice of msgSlices) {
+    for (const sn of slice.parsed.renderingStrongs) renderingsFoundAcrossPage.add(sn);
+    const namedNums = new Set(numbersNamed(slice.baseText));
+    for (const ref of slice.refs) {
+      const dbWords = guardDbVerseCache.get(ref.key.toLowerCase()) || [];
+      const expected = dbWords.filter(w => !w.small || namedNums.has(w.sn));
+      if (expected.length === 0) continue;
+      versesWithDbRows++;
+      dbRequiredWordsTotal += expected.length;
+      for (const w of expected) requiredStrongsAcrossPage.add(w.sn);
+
+      const sheetSns = slice.parsed.verseWordsByKey.get(ref.label.toLowerCase()) || [];
+      if (sheetSns.length === 0) {
+        mismatches.push(`${ref.label}: DB has ${expected.length} words, sheet has 0`);
+        continue;
+      }
+      const expCounts = new Map<string, number>();
+      for (const w of expected) expCounts.set(w.sn, (expCounts.get(w.sn) || 0) + 1);
+      const gotCounts = new Map<string, number>();
+      for (const sn of sheetSns) gotCounts.set(sn, (gotCounts.get(sn) || 0) + 1);
+
+      let missingForVerse = 0;
+      const missingSamples: string[] = [];
+      for (const [sn, want] of expCounts.entries()) {
+        const have = gotCounts.get(sn) || 0;
+        if (have < want) {
+          missingForVerse += want - have;
+          if (missingSamples.length < 4) missingSamples.push(`${sn}(want ${want},got ${have})`);
+        }
+      }
+      if (missingForVerse > 0 || sheetSns.length < expected.length) {
+        mismatches.push(
+          `${ref.label}: DB requires ${expected.length} words, sheet has ${sheetSns.length} (missing ${missingForVerse}: ${missingSamples.join(', ')})`,
+        );
+      } else {
+        sheetWordsMatchedTotal += expected.length;
+      }
+    }
+  }
+
+  let renderingsChecked = 0;
+  if (!isReaders && typeof verifyDb.readKjvRenderings === 'function' && requiredStrongsAcrossPage.size > 0) {
+    const missingRendSns = [...requiredStrongsAcrossPage].filter(sn => !guardDbRendCache.has(sn));
+    if (missingRendSns.length > 0) {
+      const readRend = verifyDb.readKjvRenderings as (
+        strongs: string[],
+      ) => Promise<Array<Record<string, unknown>>>;
+      const rRows = await readRend(missingRendSns);
+      for (const sn of missingRendSns) guardDbRendCache.set(sn, '');
+      for (const r of rRows || []) {
+        const sn = strongNo(r.strongs_number);
+        if (sn) guardDbRendCache.set(sn, renderingsLine((r.renderings || {}) as Record<string, unknown>));
+      }
+    }
+    for (const sn of requiredStrongsAcrossPage) {
+      const expectedRend = guardDbRendCache.get(sn) || '';
+      if (!expectedRend) continue;
+      renderingsChecked++;
+      if (!renderingsFoundAcrossPage.has(sn)) {
+        mismatches.push(`rendering missing for ${sn} (DB has non-empty KJV renderings)`);
+      }
+    }
+  }
+
+  return {
+    checked: true,
+    verses_named: allRefs.length,
+    verses_with_db_rows: versesWithDbRows,
+    db_required_words_total: dbRequiredWordsTotal,
+    sheet_words_matched_total: sheetWordsMatchedTotal,
+    renderings_checked: renderingsChecked,
+    mismatches,
+  };
+}
+
+function auditWall20127TenVersesOnPages(
+  pages: Array<{ debate: string; stage: string; seat: string; messages: Msg[] }>,
+  dbVerseCache: Map<string, LocalDbVerseWord[]>,
+): {
+  per_verse: Array<{ verse: string; sheet_words: number; db_non_small_words: number; chars: number; found_on: string | null }>;
+  total_sheet_words: number;
+  total_db_non_small_words: number;
+  ten_verses_sheet_chars: number;
+} {
+  const bestLineByVerse = new Map<string, { words: number; line: string; foundOn: string }>();
+  for (const p of pages) {
+    for (const m of p.messages) {
+      const { sheetTail } = splitMessageBaseAndServedSheet(m.content);
+      if (!sheetTail) continue;
+      const parsed = parseServedSheetSection(sheetTail);
+      for (const v of WALL20127_TEN_VERSES) {
+        const vk = v.toLowerCase();
+        const sns = parsed.verseWordsByKey.get(vk);
+        const rawLine = parsed.verseRawLineByKey.get(vk);
+        if (!sns || !rawLine) continue;
+        const prev = bestLineByVerse.get(vk);
+        if (!prev || sns.length > prev.words) {
+          bestLineByVerse.set(vk, { words: sns.length, line: rawLine, foundOn: `${p.debate}/${p.stage}/${p.seat}` });
+        }
+      }
+    }
+  }
+  const perVerse = WALL20127_TEN_VERSES.map(v => {
+    const vk = v.toLowerCase();
+    const hit = bestLineByVerse.get(vk);
+    const dbNonSmall = (dbVerseCache.get(vk) || []).filter(w => !w.small).length;
+    return {
+      verse: v,
+      sheet_words: hit ? hit.words : 0,
+      db_non_small_words: dbNonSmall,
+      chars: hit ? hit.line.length : 0,
+      found_on: hit ? hit.foundOn : null,
+    };
+  });
+  const totalSheetWords = perVerse.reduce((n, r) => n + r.sheet_words, 0);
+  const totalDbNonSmall = perVerse.reduce((n, r) => n + r.db_non_small_words, 0);
+  const linesText = perVerse
+    .map(r => bestLineByVerse.get(r.verse.toLowerCase())?.line || '')
+    .filter(Boolean)
+    .join('\n');
+  const tenVersesSheetChars = linesText ? `${SERVED_WORDS_HEADER}\n${linesText}`.length : 0;
+  return {
+    per_verse: perVerse,
+    total_sheet_words: totalSheetWords,
+    total_db_non_small_words: totalDbNonSmall,
+    ten_verses_sheet_chars: tenVersesSheetChars,
+  };
+}
+
+function formatPageReadableText(page: {
+  debate?: string;
+  stage: unknown;
+  seat: string;
+  model: unknown;
+  max_tokens: unknown;
+  request_md5: string;
+  system: unknown;
+  messages: Array<{ role: string; content: string }>;
+  served_sheet_audit?: ServedSheetAuditResult | null;
+}): string {
+  const header = [
+    `=== FULL OUTGOING PAGE (${page.debate || 'live'} / ${String(page.stage || '')} / ${page.seat}) ===`,
+    `model: ${String(page.model || '')}`,
+    `max_tokens: ${String(page.max_tokens ?? '')}`,
+    `request_md5: ${page.request_md5}`,
+    page.served_sheet_audit
+      ? `served_sheet_audit: verses_named=${page.served_sheet_audit.verses_named}, verses_with_db_rows=${page.served_sheet_audit.verses_with_db_rows}, db_required_words=${page.served_sheet_audit.db_required_words_total}, matched=${page.served_sheet_audit.sheet_words_matched_total}, renderings_checked=${page.served_sheet_audit.renderings_checked}, mismatches=${page.served_sheet_audit.mismatches.length}`
+      : 'served_sheet_audit: not_required',
+    '',
+  ];
+  if (typeof page.system === 'string' && page.system.length > 0) {
+    header.push('--- TOP-LEVEL SYSTEM ---', page.system, '');
+  }
+  page.messages.forEach((m, i) => {
+    header.push(`--- MESSAGE [${i}] role=${m.role} (chars=${m.content.length}) ---`, m.content, '');
+  });
+  return header.join('\n');
+}
+
+class WireClosedFirstPageCaptured extends Error {
+  constructor(stage: string, seat: string) {
+    super(`WIRE_CLOSED_FIRST_PAGE_CAPTURED (${stage}/${seat})`);
+    this.name = 'WireClosedFirstPageCaptured';
+  }
+}
+
+class ProbeCacheMissError extends Error {
+  constructor(stage: string, seat: string, md5Hex: string) {
+    super(`PROBE_CACHE_MISS (${stage}/${seat}:${md5Hex.slice(0, 8)})`);
+    this.name = 'ProbeCacheMissError';
+  }
+}
+
 interface GuardedLlmHandle {
   llm: { call: (req: Record<string, unknown>) => Promise<Record<string, unknown>> };
   getSpentUsd: () => number;
@@ -1501,6 +1967,9 @@ interface GuardedLlmHandle {
   getPeakCommittedUsd: () => number;
   getLiveCallCount: () => number;
   getCacheHitCount: () => number;
+  getInitialSavedValidCount: () => number;
+  getCachedByMd5: () => Map<string, SavedRawRecord>;
+  getGuardDbVerseCache: () => Map<string, LocalDbVerseWord[]>;
   getFatalError: () => Error | null;
   latchFatalError: (err: unknown) => Error;
   persistedCalls: Array<Record<string, unknown>>;
@@ -1514,6 +1983,7 @@ interface SavedRawRecord {
   lost_call?: boolean;
   error?: string;
   request_md5?: string;
+  page_file?: string;
   seq?: number;
   stage?: unknown;
   seat?: string;
@@ -1634,11 +2104,22 @@ function computeCallLargestCostUsd(req: Record<string, unknown>, seat: string): 
   return Number(((estInTokens * price.inputPerM + maxOut * price.outputPerM) / 1e6).toFixed(6));
 }
 
+interface GuardedLlmOptions {
+  verifyDb?: Record<string, unknown>;
+  wireClosedDumpMode?: boolean;
+  onWireClosedCapture?: (
+    req: Record<string, unknown>,
+    requestMd5: string,
+    sheetAudit: ServedSheetAuditResult | null,
+  ) => void;
+}
+
 function createGuardedLiveLlm(
   rawLlm: { call: (req: Record<string, unknown>) => Promise<Record<string, unknown>> },
   outDir: string,
   hardCapUsd: number,
   configuredProviders?: Set<string>,
+  opts?: GuardedLlmOptions,
 ): GuardedLlmHandle {
   fs.mkdirSync(outDir, { recursive: true });
   let spentUsd = 0;
@@ -1655,6 +2136,10 @@ function createGuardedLiveLlm(
   const persistedCalls: Array<Record<string, unknown>> = [];
   const providerKeyMissingRefusals: ProviderKeyMissingRefusal[] = [];
   const cachedByMd5 = new Map<string, SavedRawRecord>();
+  const guardDbVerseCache = new Map<string, LocalDbVerseWord[]>();
+  const guardDbRendCache = new Map<string, string>();
+  const wireClosedDumpMode = Boolean(opts?.wireClosedDumpMode);
+  const verifyDb = opts?.verifyDb;
 
   const notifyBudgetWaiters = (): void => {
     if (budgetWaiters.length === 0) return;
@@ -1678,10 +2163,12 @@ function createGuardedLiveLlm(
   // Scan existing raw_*.json files in outDir to count prior spend -- including the FULL
   // booked_largest_usd of any unreplaced BOOKED (killed-while-in-flight) or LOST_CALL record --
   // and populate the fail-closed request-MD5 resume cache (reusing ONLY valid completed replies).
-  const existingFiles = fs
-    .readdirSync(outDir)
-    .filter(f => /^raw_.*\.json$/i.test(f))
-    .sort();
+  const existingFiles = wireClosedDumpMode
+    ? []
+    : fs
+        .readdirSync(outDir)
+        .filter(f => /^raw_.*\.json$/i.test(f))
+        .sort();
   for (const fname of existingFiles) {
     const fullPath = path.join(outDir, fname);
     try {
@@ -1731,6 +2218,7 @@ function createGuardedLiveLlm(
       // Fail closed: ignore unreadable/corrupt JSON files so they are never replayed as cache hits.
     }
   }
+  const initialSavedValidCount = cachedByMd5.size;
   peakCommittedUsd = spentUsd;
 
   const llm = {
@@ -1757,19 +2245,40 @@ function createGuardedLiveLlm(
         throw new Error(refusal.reason);
       }
 
-      // WALL-20088 B Point 3 + WALL-20108 #2(a): fail closed BEFORE booking or firing any wire call
-      // if THE SERVED SHEET is absent on a page where orchestrator/four_layers_request.ts attaches it,
-      // while allowing pages four_layers_request.ts intentionally leaves untouched (e.g. *_OVERRIDE_CHECK_*, ACCEPT_*).
+      // WALL-20088 B Point 3 + WALL-20108 #2(a) + WALL-20128 #3(b):
+      // Fail closed BEFORE booking or firing any wire call if THE SERVED SHEET is absent on a page
+      // where orchestrator/four_layers_request.ts attaches it, OR if any verse named on the page
+      // that has rows in Supabase original_words / kjv_renderings is missing words from the sheet!
       const sheetReq = pageRequiresServedSheet(req);
-      if (sheetReq.required && !pageHasServedSheet(req)) {
-        throw latchFatalError(
-          new Error(
-            `FAIL_CLOSED_MISSING_SERVED_SHEET (${String(req.stage || 'CALL')}/${seat}): outgoing page requires 'THE SERVED SHEET' (${sheetReq.reason}) but lacks it; aborting before wire call.`,
-          ),
-        );
+      let sheetAudit: ServedSheetAuditResult | null = null;
+      if (sheetReq.required) {
+        if (!pageHasServedSheet(req)) {
+          throw latchFatalError(
+            new Error(
+              `FAIL_CLOSED_MISSING_SERVED_SHEET (${String(req.stage || 'CALL')}/${seat}): outgoing page requires 'THE SERVED SHEET' (${sheetReq.reason}) but lacks it; aborting before wire call.`,
+            ),
+          );
+        }
+        if (verifyDb) {
+          sheetAudit = await verifyServedSheetAgainstDb(req, verifyDb, guardDbVerseCache, guardDbRendCache);
+          if (sheetAudit.mismatches.length > 0) {
+            throw latchFatalError(
+              new Error(
+                `FAIL_CLOSED_SERVED_SHEET_DB_MISMATCH (${String(req.stage || 'CALL')}/${seat}): ${sheetAudit.mismatches.length} mismatch(es) vs DB (db_words=${sheetAudit.db_required_words_total}, matched=${sheetAudit.sheet_words_matched_total}): ${sheetAudit.mismatches.slice(0, 6).join(' | ')}`,
+              ),
+            );
+          }
+        }
       }
 
       const requestMd5 = computeRequestMd5(req);
+      if (wireClosedDumpMode) {
+        if (opts?.onWireClosedCapture) {
+          opts.onWireClosedCapture(req, requestMd5, sheetAudit);
+        }
+        throw new WireClosedFirstPageCaptured(String(req.stage || 'CALL'), seat);
+      }
+
       const cached = cachedByMd5.get(requestMd5);
       if (cached) {
         cacheHitCount++;
@@ -1779,11 +2288,18 @@ function createGuardedLiveLlm(
         const savedActual = Number(cached.cost_usd ?? 0);
         const savedCharged = Number(cached.charged_usd ?? 0);
         const priorCostUsd = savedActual > 0 ? savedActual : (savedCharged > 0 ? savedCharged : 0);
+        const cachedPageFile =
+          typeof cached.page_file === 'string' && cached.page_file
+            ? cached.page_file
+            : cached._reqId
+              ? path.join(outDir, `page_${cached._reqId}.json`)
+              : undefined;
         persistedCalls.push({
           reqId: cached._reqId || `cached_${requestMd5.slice(0, 8)}`,
           request_md5: requestMd5,
           reused_from_cache: true,
           rawFile: cached._rawFile,
+          ...(cachedPageFile && fs.existsSync(cachedPageFile) ? { pageFile: cachedPageFile } : {}),
           prompt_tokens: promptTokens,
           completion_tokens: completionTokens,
           cache_read_tokens: cacheReadTokens,
@@ -1828,8 +2344,9 @@ function createGuardedLiveLlm(
         );
       }
 
-      // Synchronously reserve budget, capture this call's own pre-await seq, and atomically write
-      // the BOOKED record to disk BEFORE any await / wire call (WALL-20088 B Point 2).
+      // Synchronously reserve budget, capture this call's own pre-await seq, atomically save the
+      // FULL outgoing page whole beside its reply (WALL-20128 #3(c)), and atomically write the
+      // BOOKED record to disk BEFORE any await / wire call (WALL-20088 B Point 2).
       inFlightCount++;
       inFlightBookedUsd = Number((inFlightBookedUsd + bookedUsd).toFixed(6));
       peakCommittedUsd = Math.max(peakCommittedUsd, Number((spentUsd + inFlightBookedUsd).toFixed(6)));
@@ -1837,6 +2354,29 @@ function createGuardedLiveLlm(
       const mySeq = ++callSeq;
       const reqId = `${String(mySeq).padStart(3, '0')}_${String(req.stage || 'CALL')}_${seat}_${requestMd5.slice(0, 8)}`;
       const rawFile = path.join(outDir, `raw_${reqId}.json`);
+      const pageFile = path.join(outDir, `page_${reqId}.json`);
+
+      const outgoingPagePayload = {
+        seq: mySeq,
+        reqId,
+        request_md5: requestMd5,
+        stage: req.stage ?? null,
+        seat,
+        fam: req.fam ?? null,
+        model: req.model ?? null,
+        max_tokens: req.max_tokens ?? null,
+        temperature: req.temperature ?? null,
+        response_format: req.response_format ?? null,
+        cache_key: req.cache_key ?? null,
+        system: req.system ?? null,
+        messages: ((req.messages || []) as Array<{ role?: unknown; content?: unknown }>).map(m => ({
+          role: String(m.role ?? ''),
+          content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? ''),
+        })),
+        served_sheet_audit: sheetAudit,
+        raw_file: rawFile,
+      };
+      atomicWriteJsonSync(pageFile, outgoingPagePayload);
 
       const bookedRecord: SavedRawRecord = {
         status: 'BOOKED',
@@ -1844,6 +2384,7 @@ function createGuardedLiveLlm(
         ok: false,
         lost_call: false,
         request_md5: requestMd5,
+        page_file: pageFile,
         seq: mySeq,
         stage: req.stage,
         seat,
@@ -1883,6 +2424,7 @@ function createGuardedLiveLlm(
           lost_call: true,
           error: errObj.message,
           request_md5: requestMd5,
+          page_file: pageFile,
           seq: mySeq,
           stage: req.stage,
           seat,
@@ -1907,6 +2449,7 @@ function createGuardedLiveLlm(
           lost_call: true,
           error: errObj.message,
           rawFile,
+          pageFile,
           prompt_tokens: 0,
           completion_tokens: 0,
           cache_read_tokens: 0,
@@ -1951,6 +2494,7 @@ function createGuardedLiveLlm(
         ok: isValidReply,
         lost_call: false,
         request_md5: requestMd5,
+        page_file: pageFile,
         seq: mySeq,
         stage: req.stage,
         seat,
@@ -1974,6 +2518,7 @@ function createGuardedLiveLlm(
         reused_from_cache: false,
         lost_call: false,
         rawFile,
+        pageFile,
         prompt_tokens: promptTokens,
         completion_tokens: completionTokens,
         cache_read_tokens: cacheReadTokens,
@@ -2006,6 +2551,9 @@ function createGuardedLiveLlm(
     getPeakCommittedUsd: () => peakCommittedUsd,
     getLiveCallCount: () => liveCallCount,
     getCacheHitCount: () => cacheHitCount,
+    getInitialSavedValidCount: () => initialSavedValidCount,
+    getCachedByMd5: () => cachedByMd5,
+    getGuardDbVerseCache: () => guardDbVerseCache,
     getFatalError: () => fatalError,
     latchFatalError,
     persistedCalls,
@@ -2067,12 +2615,17 @@ function createReadOnlyDbTransport(
 }
 
 /**
- * Shared live debate executor (WALL-20074 B Points 1-5):
+ * Shared live debate executor (WALL-20074 B Points 1-5 + WALL-20128 #3(a)-(e)):
+ * - Enforces clean-process invariant when `requireCleanProcess` is set (zero mocked checks in live process).
  * - Runs debates in DEBATES order (`my2hfldr` -> `mxxeu5zi` -> `my4jcz16`, dearest last).
- * - Routes every call through `withFourLayers({ llm: guarded.llm, db: readOnlyDb })`.
+ * - Routes every call through `withFourLayers({ llm: guarded.llm, db: failClosedReadOnlyDb })`.
+ * - Verifies every served-sheet page against live DB rows (`original_words` / `kjv_renderings`) BEFORE booking/calling.
+ * - On any restart with saved replies (`initialSavedValidCount > 0`), counts reuse FIRST via a zero-wire pre-pass
+ *   and stops immediately at $0.00 before call 1 if `reusePrecheckMatched === 0`.
+ * - Saves every full outgoing page whole beside its reply (`page_<reqId>.json`).
  * - Atomically writes `live_14press_report.json` after EACH completed debate.
- * - On any budget stop or lost call, sends ZERO further calls, writes `live_14press_report.json`
- *   with `status: 'STOPPED_EARLY'`, `stopped_early: true`, `stop_reason`, and returns `exitCode: 1`.
+ * - On any budget stop, DB read error, sheet mismatch, zero-reuse stop, or lost call, sends ZERO further calls,
+ *   writes `live_14press_report.json` with `status: 'STOPPED_EARLY'`, `stopped_early: true`, `stop_reason`, and returns `exitCode: 1`.
  */
 async function executeLiveDebates(opts: {
   debates: Array<{ target: DebateTarget; cp: Record<string, unknown> }>;
@@ -2084,6 +2637,14 @@ async function executeLiveDebates(opts: {
   wholeDebates: boolean;
   preflight: Array<{ provider: string; status: number; ok: boolean }>;
   configuredProviders?: Set<string>;
+  requireCleanProcess?: boolean;
+  dumpFirstPagesOnly?: boolean;
+  onWireClosedCapture?: (
+    debateKey: DebateTarget['key'],
+    req: Record<string, unknown>,
+    requestMd5: string,
+    sheetAudit: ServedSheetAuditResult | null,
+  ) => void;
   onAfterDebateWrite?: (debateKey: string, reportPath: string, completedCount: number) => void;
 }): Promise<{
   ok: boolean;
@@ -2094,19 +2655,32 @@ async function executeLiveDebates(opts: {
   report: Record<string, unknown>;
   guarded: GuardedLlmHandle;
 }> {
+  if (opts.requireCleanProcess) {
+    assertCleanProcessForRealDb(opts.dumpFirstPagesOnly ? '--dump-live-pages' : '--live');
+  }
   fs.mkdirSync(opts.outDir, { recursive: true });
   const configuredProviders = opts.configuredProviders ?? new Set(['openai', 'meta']);
-  const guarded = createGuardedLiveLlm(opts.rawLlm, opts.outDir, opts.hardCapUsd, configuredProviders);
+  let activeDebateKey: DebateTarget['key'] = opts.debates[0]?.target.key || 'my2hfldr';
+  let guarded!: GuardedLlmHandle;
   // WALL-20088 B Point 3: wire read-only DB errors directly into guarded.latchFatalError so even if
   // withFourLayers catches a DB read failure (readOriginalWords / readLexiconWords / readKjvRenderings),
   // guarded.llm.call aborts BEFORE booking or firing any wire call!
   const failClosedReadOnlyDb = createReadOnlyDbTransport(opts.readOnlyDb, err => {
-    guarded.latchFatalError(err);
+    if (guarded) guarded.latchFatalError(err);
+  });
+  guarded = createGuardedLiveLlm(opts.rawLlm, opts.outDir, opts.hardCapUsd, configuredProviders, {
+    verifyDb: failClosedReadOnlyDb,
+    wireClosedDumpMode: Boolean(opts.dumpFirstPagesOnly),
+    onWireClosedCapture: opts.onWireClosedCapture
+      ? (req, requestMd5, sheetAudit) => opts.onWireClosedCapture!(activeDebateKey, req, requestMd5, sheetAudit)
+      : undefined,
   });
   const liveTransports = withFourLayers({ llm: guarded.llm, db: failClosedReadOnlyDb } as never);
   const panelSeatsWanted = new Set(opts.seatsArg.filter(s => s !== 'sol62'));
   const debateResults: Array<Record<string, unknown>> = [];
   const reportPath = path.join(opts.outDir, 'live_14press_report.json');
+  const initialSavedValidCount = guarded.getInitialSavedValidCount();
+  let reusePrecheckMatched: number | null = null;
 
   const writeReportAtomic = (
     status: 'IN_PROGRESS' | 'COMPLETE' | 'STOPPED_EARLY',
@@ -2122,6 +2696,8 @@ async function executeLiveDebates(opts: {
       total_debates: opts.debates.length,
       preflight: opts.preflight,
       hard_cap_usd: opts.hardCapUsd,
+      saved_valid_replies_on_start: initialSavedValidCount,
+      reuse_precheck_matched: reusePrecheckMatched,
       live_calls_made: guarded.getLiveCallCount(),
       cache_hits_reused: guarded.getCacheHitCount(),
       wait_events_count: guarded.getWaitEventsCount(),
@@ -2132,41 +2708,145 @@ async function executeLiveDebates(opts: {
       persistedCalls: guarded.persistedCalls,
       debateResults,
     };
-    atomicWriteJsonSync(reportPath, report);
+    if (!opts.dumpFirstPagesOnly) {
+      atomicWriteJsonSync(reportPath, report);
+    }
     return report;
   };
 
   try {
-    for (const { target, cp: rawCp } of opts.debates) {
-      if (guarded.getFatalError()) throw guarded.getFatalError()!;
-      let cp = structuredClone(rawCp) as Record<string, unknown>;
-      cp.flags = { ...((cp.flags as Record<string, unknown>) || {}), regrade_dry: true };
-      cp.canonical_checklist = scopeChecklistForTarget(
-        cp.canonical_checklist as Record<string, unknown>,
-        target,
-        opts.wholeDebates,
-      );
-      scopeBadTestimonyDashboardForTarget(cp, target, opts.wholeDebates);
-      if (cp.seats && typeof cp.seats === 'object') {
-        const seatsObj = cp.seats as Record<string, unknown>;
-        if (Array.isArray(seatsObj.judges)) {
-          seatsObj.judges = (seatsObj.judges as Array<{ seat?: string }>).filter(s =>
-            panelSeatsWanted.has(String(s.seat || '') as SeatName),
-          );
-        }
-      }
-      cp.panel_judgments = [];
-      cp.central_enforcer_ref = null;
-      cp.done = false;
-      cp.cancelled = false;
-      cp.error = null;
+    // WALL-20128 #3(d): On any start with existing saved replies on disk, count reuse FIRST via a
+    // zero-wire pre-pass before call 1. If 0 saved replies match, STOP immediately at $0.00!
+    if (!opts.dumpFirstPagesOnly && initialSavedValidCount > 0) {
+      const cachedMap = guarded.getCachedByMd5();
+      const probeGuardDbVerseCache = guarded.getGuardDbVerseCache();
+      const probeGuardDbRendCache = new Map<string, string>();
+      const probeMatchedMd5s = new Set<string>();
+      const probeMissedSamples: Array<{ stage: string; seat: string; md5: string }> = [];
+      let probeReusedCalls = 0;
 
-      const panelRun = await runLivePanelPipeline(cp, rawCp, liveTransports, panelSeatsWanted);
+      let probeSawMissInDebate = false;
+      const probeLlm = {
+        call: async (req: Record<string, unknown>) => {
+          if (guarded.getFatalError()) throw guarded.getFatalError()!;
+          const seat = String(req.seat || 'spark');
+          const fam = String(req.fam || '').trim().toLowerCase();
+          if (configuredProviders && fam && !configuredProviders.has(fam)) {
+            throw new Error(
+              `PROVIDER_KEY_NOT_SET (${fam}/${seat}/${String(req.model || '')}): key not set in runner; refused during reuse pre-pass`,
+            );
+          }
+          const sheetReq = pageRequiresServedSheet(req);
+          if (sheetReq.required) {
+            if (!pageHasServedSheet(req)) {
+              throw guarded.latchFatalError(
+                new Error(
+                  `FAIL_CLOSED_MISSING_SERVED_SHEET (${String(req.stage || 'CALL')}/${seat}): outgoing page requires 'THE SERVED SHEET' (${sheetReq.reason}) but lacks it; aborting before wire call.`,
+                ),
+              );
+            }
+            const audit = await verifyServedSheetAgainstDb(
+              req,
+              failClosedReadOnlyDb,
+              probeGuardDbVerseCache,
+              probeGuardDbRendCache,
+            );
+            if (audit.mismatches.length > 0) {
+              throw guarded.latchFatalError(
+                new Error(
+                  `FAIL_CLOSED_SERVED_SHEET_DB_MISMATCH (${String(req.stage || 'CALL')}/${seat}): ${audit.mismatches.length} mismatch(es) vs DB (db_words=${audit.db_required_words_total}, matched=${audit.sheet_words_matched_total}): ${audit.mismatches.slice(0, 6).join(' | ')}`,
+                ),
+              );
+            }
+          }
+          const requestMd5 = computeRequestMd5(req);
+          const hit = cachedMap.get(requestMd5);
+          if (hit) {
+            probeMatchedMd5s.add(requestMd5);
+            probeReusedCalls++;
+            return {
+              text: hit.raw_text ?? '',
+              prompt_tokens: Number(hit.prompt_tokens ?? 0),
+              completion_tokens: Number(hit.completion_tokens ?? 0),
+              cache_read_tokens: Number(hit.cache_read_tokens ?? 0),
+              cost_usd: Number(hit.cost_usd ?? 0),
+              finish_reason: hit.finish_reason ?? null,
+              ...(hit.call_cost ? { call_cost: hit.call_cost } : {}),
+            };
+          }
+          probeSawMissInDebate = true;
+          if (probeMissedSamples.length < 8) {
+            probeMissedSamples.push({ stage: String(req.stage || 'CALL'), seat, md5: requestMd5 });
+          }
+          throw new ProbeCacheMissError(String(req.stage || 'CALL'), seat, requestMd5);
+        },
+      };
+      const probeTransports = withFourLayers({ llm: probeLlm, db: failClosedReadOnlyDb } as never);
+      for (const { target, cp: rawCp } of opts.debates) {
+        if (guarded.getFatalError()) throw guarded.getFatalError()!;
+        probeSawMissInDebate = false;
+        let pCp = prepareDebateCheckpointForLive(rawCp, target, panelSeatsWanted, opts.wholeDebates);
+        try {
+          const pRun = await runLivePanelPipeline(pCp, rawCp, probeTransports, panelSeatsWanted, {
+            stopLoopWhen: () => probeSawMissInDebate,
+          });
+          pCp = pRun.cp;
+        } catch (probeErr) {
+          if (guarded.getFatalError()) throw guarded.getFatalError()!;
+          // Ignore cache-miss stops during zero-wire reuse pre-pass.
+          void probeErr;
+        }
+        if (guarded.getFatalError()) throw guarded.getFatalError()!;
+        if (opts.seatsArg.includes('sol62')) {
+          try {
+            await runLiveCentralEnforcer(pCp, probeTransports);
+          } catch (probeCeErr) {
+            if (guarded.getFatalError()) throw guarded.getFatalError()!;
+            void probeCeErr;
+          }
+        }
+        if (guarded.getFatalError()) throw guarded.getFatalError()!;
+      }
+      reusePrecheckMatched = probeReusedCalls;
+      if (probeReusedCalls === 0) {
+        const missText = probeMissedSamples
+          .slice(0, 4)
+          .map(m => `${m.stage}/${m.seat}:${m.md5.slice(0, 8)}`)
+          .join(', ');
+        throw guarded.latchFatalError(
+          new Error(
+            `FAIL_CLOSED_ZERO_REUSE_WITH_SAVED_REPLIES: found ${initialSavedValidCount} valid saved replies in ${opts.outDir} but 0 matched outgoing requests on reuse pre-check (first misses: ${missText || 'none'}); stopping before call 1 at $0.00 new spend.`,
+          ),
+        );
+      }
+    }
+
+    for (const { target, cp: rawCp } of opts.debates) {
+      activeDebateKey = target.key;
+      if (guarded.getFatalError()) throw guarded.getFatalError()!;
+      let cp = prepareDebateCheckpointForLive(rawCp, target, panelSeatsWanted, opts.wholeDebates);
+
+      const panelRun = await runLivePanelPipeline(cp, rawCp, liveTransports, panelSeatsWanted, {
+        stopAfterFirstStageForDump: Boolean(opts.dumpFirstPagesOnly),
+      });
       if (guarded.getFatalError()) throw guarded.getFatalError()!;
       cp = panelRun.cp;
       if (opts.seatsArg.includes('sol62')) {
+        if (opts.dumpFirstPagesOnly) {
+          // Ensure CE runs cleanly with the __ce_only__ shell when panel stopped after first-page capture.
+          cp.panel_judgments = [];
+        }
         cp = await runLiveCentralEnforcer(cp, liveTransports);
         if (guarded.getFatalError()) throw guarded.getFatalError()!;
+      }
+      if (opts.dumpFirstPagesOnly) {
+        debateResults.push({
+          debate: target.key,
+          run_token: target.runToken,
+          stages_visited: panelRun.stagesVisited,
+          dump_first_pages_only: true,
+        });
+        continue;
       }
       const judgesOut = ((cp.panel_judgments || []) as Array<Record<string, unknown>>).map(j => ({
         seat: j.seat,
@@ -2385,9 +3065,48 @@ async function runDryRunLiveStageCheck(
     prior_spent_loaded_usd: number;
     subsequent_live_calls_fired: number;
   };
+  wall20128_five_safeguards_proof: {
+    a_separate_process_enforced: {
+      in_mocked_process_rejected: boolean;
+      child_dump_clean_process_verified: boolean;
+      child_dump_mocked_checks_ran: boolean;
+    };
+    b_sheet_db_word_parity_guard: {
+      poisoned_cache_vs_richer_db_wire_calls_sent: number;
+      exit_code: number;
+      stopped_early: boolean;
+      stop_reason_matches_db_mismatch: boolean;
+      spent_usd: number;
+    };
+    c_full_pages_saved_whole_beside_replies: {
+      raw_files_checked: number;
+      matching_page_files_found: number;
+      all_pages_hold_served_sheet_and_matching_md5: boolean;
+    };
+    d_zero_reuse_stops_before_call_1: {
+      saved_valid_replies_on_start: number;
+      reuse_precheck_matched: number;
+      wire_calls_sent: number;
+      new_spend_usd: number;
+      exit_code: number;
+      stopped_early: boolean;
+      stop_reason_matches_zero_reuse: boolean;
+    };
+    e_free_dump_live_pages_vs_fresh_step_debate: {
+      pages_dumped: number;
+      step_debate_fresh_process_diffs: number;
+      json_files_written: number;
+      txt_files_written: number;
+      raw_reply_files_in_out_dir: number;
+      ten_verses_total_sheet_words: number;
+      ten_verses_total_db_words: number;
+    };
+  };
   live_stage_exports_verified: string[];
   _sparkCall2PromptSample?: string;
 }> {
+  // WALL-20128 #3(a): mark this process as having executed mocked checks so --live / --dump-live-pages can NEVER share it.
+  mockedChecksExecutedInThisProcess = true;
   const dashCfg = resolveBadTestimonyDashboardConfig();
   assert.equal(dashCfg.enabled, true, 'BAD_TESTIMONY_DASHBOARD_ENABLED must be ON');
   assert.equal(isPhase2TwoCallActive(dashCfg), true, 'Phase 2 two-call mode MUST be active');
@@ -2486,18 +3205,24 @@ async function runDryRunLiveStageCheck(
     { book: 'Hebrews', chapter: 7, verse: 14, word_position: 1, strongs_number: 'G393', morph: 'V-RAI-3S' },
     { book: 'Leviticus', chapter: 19, verse: 19, word_position: 1, strongs_number: 'H3610', morph: 'Ncmpa' },
     { book: 'Luke', chapter: 1, verse: 35, word_position: 1, strongs_number: 'G1080', morph: 'V-PPP-NSN' },
+    { book: 'Acts', chapter: 2, verse: 30, word_position: 1, strongs_number: 'G4561', morph: 'N-GSF' },
+    { book: 'Matthew', chapter: 1, verse: 19, word_position: 1, strongs_number: 'G1342', morph: 'A-NSM' },
   ];
   const MOCK_LX_ROWS = [
     { strongs_number: 'G1080', transliteration: 'gennao' },
     { strongs_number: 'G4690', transliteration: 'sperma' },
     { strongs_number: 'G393', transliteration: 'anatello' },
     { strongs_number: 'H3610', transliteration: 'kilayim' },
+    { strongs_number: 'G4561', transliteration: 'sarx' },
+    { strongs_number: 'G1342', transliteration: 'dikaios' },
   ];
   const MOCK_REND_ROWS = [
     { strongs_number: 'G1080', renderings: { begat: 49, born: 39, conceived: 2 } },
     { strongs_number: 'G4690', renderings: { seed: 43, issue: 1 } },
     { strongs_number: 'G393', renderings: { arise: 4, sprang: 1, rise: 3 } },
     { strongs_number: 'H3610', renderings: { diverse: 2, mingled: 1 } },
+    { strongs_number: 'G4561', renderings: { flesh: 147 } },
+    { strongs_number: 'G1342', renderings: { righteous: 41, just: 33 } },
   ];
 
   const mockReadOnlyDb = createReadOnlyDbTransport({
@@ -2961,6 +3686,43 @@ async function runDryRunLiveStageCheck(
     new_spend_on_reused_8_usd: number;
     prior_spent_loaded_usd: number;
     subsequent_live_calls_fired: number;
+  };
+  let wall20128FiveSafeguardsProof!: {
+    a_separate_process_enforced: {
+      in_mocked_process_rejected: boolean;
+      child_dump_clean_process_verified: boolean;
+      child_dump_mocked_checks_ran: boolean;
+    };
+    b_sheet_db_word_parity_guard: {
+      poisoned_cache_vs_richer_db_wire_calls_sent: number;
+      exit_code: number;
+      stopped_early: boolean;
+      stop_reason_matches_db_mismatch: boolean;
+      spent_usd: number;
+    };
+    c_full_pages_saved_whole_beside_replies: {
+      raw_files_checked: number;
+      matching_page_files_found: number;
+      all_pages_hold_served_sheet_and_matching_md5: boolean;
+    };
+    d_zero_reuse_stops_before_call_1: {
+      saved_valid_replies_on_start: number;
+      reuse_precheck_matched: number;
+      wire_calls_sent: number;
+      new_spend_usd: number;
+      exit_code: number;
+      stopped_early: boolean;
+      stop_reason_matches_zero_reuse: boolean;
+    };
+    e_free_dump_live_pages_vs_fresh_step_debate: {
+      pages_dumped: number;
+      step_debate_fresh_process_diffs: number;
+      json_files_written: number;
+      txt_files_written: number;
+      raw_reply_files_in_out_dir: number;
+      ten_verses_total_sheet_words: number;
+      ten_verses_total_db_words: number;
+    };
   };
   try {
     const guarded = createGuardedLiveLlm(
@@ -4844,6 +5606,234 @@ async function runDryRunLiveStageCheck(
     const ff429 = createFailFastFetch(async () => new Response('{"error":{"code":"insufficient_quota"}}', { status: 429 }));
     await assert.rejects(() => ff429('https://example.invalid'), /FAIL_FAST_QUOTA_HTTP_429/);
 
+    // 6N. WALL-20128 #3(a)-(e) Free Offline Proofs (ZERO network calls):
+    // (a) Calling assertCleanProcessForRealDb inside this mocked-check process MUST reject fail-closed.
+    let inMockedProcessRejected = false;
+    try {
+      assertCleanProcessForRealDb('--live');
+    } catch (cleanErr) {
+      inMockedProcessRejected = /FAIL_CLOSED_MOCKED_CHECKS_IN_LIVE_PROCESS/.test(
+        cleanErr instanceof Error ? cleanErr.message : String(cleanErr),
+      );
+    }
+    assert.equal(inMockedProcessRejected, true, 'assertCleanProcessForRealDb MUST reject once mocked checks have run');
+
+    // (b) Poisoned core/original_words.ts cache (1 word for Matthew 1:20, 0 for Matthew 1:18) vs richer DB
+    //     returning multiple real words -> guard MUST fire FAIL_CLOSED_SERVED_SHEET_DB_MISMATCH at 0 wire calls & $0.00!
+    let poisonedDbWireCalls = 0;
+    const richerDbForPoisonProof = {
+      ...mockReadOnlyDb,
+      readOriginalWords: async () => [
+        ...MOCK_OW_ROWS,
+        { book: 'Matthew', chapter: 1, verse: 20, word_position: 2, strongs_number: 'G32', morph: 'N-NSM' },
+        { book: 'Matthew', chapter: 1, verse: 20, word_position: 3, strongs_number: 'G2962', morph: 'N-GSM' },
+        { book: 'Matthew', chapter: 1, verse: 20, word_position: 4, strongs_number: 'G5316', morph: 'V-2API-3S' },
+        { book: 'Matthew', chapter: 1, verse: 18, word_position: 1, strongs_number: 'G1078', morph: 'N-NSF' },
+        { book: 'Matthew', chapter: 1, verse: 18, word_position: 2, strongs_number: 'G3423', morph: 'V-APP-GSF' },
+      ],
+    };
+    const poisonGuardOut = await executeLiveDebates({
+      debates: [d2Entry],
+      rawLlm: {
+        call: async () => {
+          poisonedDbWireCalls++;
+          return { text: '{"never":true}', prompt_tokens: 100, completion_tokens: 20, cost_usd: 0.01, finish_reason: 'stop' };
+        },
+      },
+      readOnlyDb: richerDbForPoisonProof,
+      outDir: path.join(tmpDir, 'proof_w20128_b_poisoned_sheet_vs_db'),
+      hardCapUsd: HARD_CAP_USD,
+      seatsArg: ['spark'],
+      wholeDebates: false,
+      preflight: [{ provider: 'openai', status: 200, ok: true }, { provider: 'meta', status: 200, ok: true }],
+      configuredProviders: new Set(['openai', 'meta']),
+    });
+    assert.equal(poisonedDbWireCalls, 0, 'Poisoned sheet vs richer DB MUST fire 0 wire calls');
+    assert.equal(poisonGuardOut.exitCode, 1);
+    assert.equal(poisonGuardOut.stoppedEarly, true);
+    assert.match(String(poisonGuardOut.stopReason || ''), /FAIL_CLOSED_SERVED_SHEET_DB_MISMATCH/);
+    assert.equal(poisonGuardOut.guarded.getSpentUsd(), 0, 'Poisoned sheet stop MUST cost $0.00');
+
+    // (c) Verify EVERY raw_*.json from full3Out has a companion full outgoing page_*.json whole beside it!
+    const full3RawFiles = fs.readdirSync(full3Dir).filter(f => /^raw_.*\.json$/i.test(f)).sort();
+    assert.ok(full3RawFiles.length > 0, 'Expected raw_*.json files in full3Dir');
+    let matchingPageFilesFound = 0;
+    let allPagesValid = true;
+    for (const rf of full3RawFiles) {
+      const rawObj = JSON.parse(fs.readFileSync(path.join(full3Dir, rf), 'utf8')) as SavedRawRecord;
+      const pfName = rf.replace(/^raw_/i, 'page_');
+      const pfPath = path.join(full3Dir, pfName);
+      if (!fs.existsSync(pfPath) || rawObj.page_file !== pfPath) {
+        allPagesValid = false;
+        continue;
+      }
+      matchingPageFilesFound++;
+      const pageObj = JSON.parse(fs.readFileSync(pfPath, 'utf8')) as {
+        request_md5?: string;
+        stage?: string;
+        messages?: Msg[];
+      };
+      const hasSheet = (pageObj.messages || []).some(m => m.content.includes('THE SERVED SHEET'));
+      const sheetNeed = pageRequiresServedSheet(pageObj as unknown as Record<string, unknown>);
+      if (
+        pageObj.request_md5 !== rawObj.request_md5 ||
+        !Array.isArray(pageObj.messages) ||
+        pageObj.messages.length === 0 ||
+        (sheetNeed.required && !hasSheet)
+      ) {
+        allPagesValid = false;
+      }
+    }
+    assert.equal(matchingPageFilesFound, full3RawFiles.length, 'Every raw_*.json MUST have a matching page_*.json whole beside it');
+    assert.equal(allPagesValid, true, 'Every saved page_*.json MUST carry full messages, THE SERVED SHEET, and matching request_md5');
+
+    // (d) Restart folder with 8 valid saved replies whose MD5s match 0 outgoing calls -> MUST stop BEFORE call 1 at $0.00 new spend!
+    const zeroReuseDir = path.join(tmpDir, 'proof_w20128_d_zero_reuse_stop');
+    fs.mkdirSync(zeroReuseDir, { recursive: true });
+    for (let i = 0; i < 8; i++) {
+      const fakeMd5 = crypto.createHash('md5').update(`stale-poisoned-page-${i}`).digest('hex');
+      fs.writeFileSync(
+        path.join(zeroReuseDir, `raw_${String(i + 1).padStart(3, '0')}_PANEL_JUDGING_CALL2_sol_${fakeMd5.slice(0, 8)}.json`),
+        JSON.stringify({
+          status: 'COMPLETE',
+          in_flight_booked: false,
+          ok: true,
+          lost_call: false,
+          request_md5: fakeMd5,
+          seq: i + 1,
+          stage: 'PANEL_JUDGING_CALL2',
+          seat: 'sol',
+          model: 'openai/gpt-6.1-sol',
+          finish_reason: 'stop',
+          prompt_tokens: 1000,
+          completion_tokens: 200,
+          cache_read_tokens: 0,
+          cost_usd: 0.1075,
+          charged_usd: 0.1075,
+          booked_largest_usd: 0.2,
+          raw_text: '{"stale":true}',
+        }),
+        'utf8',
+      );
+    }
+    let zeroReuseWireCalls = 0;
+    const zeroReuseOut = await executeLiveDebates({
+      debates: [d2Entry],
+      rawLlm: {
+        call: async () => {
+          zeroReuseWireCalls++;
+          return { text: '{"never":true}', prompt_tokens: 100, completion_tokens: 20, cost_usd: 0.01, finish_reason: 'stop' };
+        },
+      },
+      readOnlyDb: mockReadOnlyDb,
+      outDir: zeroReuseDir,
+      hardCapUsd: HARD_CAP_USD,
+      seatsArg: ['spark', 'sol', 'chatgpt', 'sol62'],
+      wholeDebates: false,
+      preflight: [{ provider: 'openai', status: 200, ok: true }, { provider: 'meta', status: 200, ok: true }],
+      configuredProviders: new Set(['openai', 'meta']),
+    });
+    const zeroReuseDisk = JSON.parse(fs.readFileSync(zeroReuseOut.reportPath, 'utf8')) as {
+      saved_valid_replies_on_start?: number;
+      reuse_precheck_matched?: number;
+      live_calls_made?: number;
+      spent_usd?: number;
+      prior_spent_usd?: number;
+    };
+    const zeroReuseNewSpend = Number(((zeroReuseDisk.spent_usd || 0) - (zeroReuseDisk.prior_spent_usd || 0)).toFixed(6));
+    assert.equal(zeroReuseWireCalls, 0, '0 reused where 8 saved MUST fire 0 wire calls');
+    assert.equal(zeroReuseNewSpend, 0, '0 reused stop MUST incur $0.00 new spend');
+    assert.equal(zeroReuseOut.exitCode, 1);
+    assert.equal(zeroReuseOut.stoppedEarly, true);
+    assert.match(String(zeroReuseOut.stopReason || ''), /FAIL_CLOSED_ZERO_REUSE_WITH_SAVED_REPLIES/);
+    assert.equal(zeroReuseDisk.saved_valid_replies_on_start, 8);
+    assert.equal(zeroReuseDisk.reuse_precheck_matched, 0);
+
+    // (a)+(e) Free multi-process proof: spawn a CLEAN child process running `--dump-live-pages --mock-db-dump-fixture`
+    // (which itself spawns a SECOND clean child process running `--step-debate-dump-worker --mock-db-dump-fixture`!)
+    // Verify clean process (0 mocked checks), all 12 first pages dumped (.json + .txt), 0 raw_*.json files, and 0 diffs vs stepDebate!
+    const dumpProofDir = path.join(tmpDir, 'proof_w20128_e_dump_live_pages');
+    const dumpChildArgs = [
+      '--experimental-strip-types',
+      __filename,
+      '--dump-live-pages',
+      '--mock-db-dump-fixture',
+      '--debates-dir',
+      DEBATES_DIR,
+      '--out-dir',
+      dumpProofDir,
+      ...(OFF ? ['--off'] : []),
+    ];
+    execFileSync(process.execPath, dumpChildArgs, {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      env: process.env,
+    });
+    const dumpReportPath = path.join(dumpProofDir, 'dump_live_pages_report.json');
+    assert.ok(fs.existsSync(dumpReportPath), 'dump_live_pages_report.json MUST exist after --dump-live-pages');
+    const dumpReport = JSON.parse(fs.readFileSync(dumpReportPath, 'utf8')) as {
+      clean_process_verified: boolean;
+      mocked_checks_executed_in_process: boolean;
+      pages_dumped: number;
+      step_debate_fresh_process_parity: { total_compared: number; diffs: number; all_byte_equal: boolean };
+      wall20127_ten_verses_audit: { total_sheet_words: number; total_db_non_small_words: number };
+    };
+    const dumpFiles = fs.readdirSync(dumpProofDir);
+    const dumpJsonFiles = dumpFiles.filter(f => /^first_page_.*\.json$/i.test(f));
+    const dumpTxtFiles = dumpFiles.filter(f => /^first_page_.*\.txt$/i.test(f));
+    const dumpRawFiles = dumpFiles.filter(f => /^raw_.*\.json$/i.test(f));
+    assert.equal(dumpReport.clean_process_verified, true);
+    assert.equal(dumpReport.mocked_checks_executed_in_process, false);
+    assert.equal(dumpReport.pages_dumped, 12, `Expected 12 first pages (3 debates x 4 seats), got ${dumpReport.pages_dumped}`);
+    assert.equal(dumpReport.step_debate_fresh_process_parity.diffs, 0);
+    assert.equal(dumpReport.step_debate_fresh_process_parity.all_byte_equal, true);
+    assert.equal(dumpJsonFiles.length, 12);
+    assert.equal(dumpTxtFiles.length, 12);
+    assert.equal(dumpRawFiles.length, 0, '--dump-live-pages MUST NOT leave raw_*.json files in outDir');
+    assert.ok(
+      dumpReport.wall20127_ten_verses_audit.total_sheet_words > 0 &&
+        dumpReport.wall20127_ten_verses_audit.total_sheet_words === dumpReport.wall20127_ten_verses_audit.total_db_non_small_words,
+      'Offline dump fixture MUST match all DB non-small words across the 10 verses',
+    );
+
+    wall20128FiveSafeguardsProof = {
+      a_separate_process_enforced: {
+        in_mocked_process_rejected: inMockedProcessRejected,
+        child_dump_clean_process_verified: dumpReport.clean_process_verified,
+        child_dump_mocked_checks_ran: dumpReport.mocked_checks_executed_in_process,
+      },
+      b_sheet_db_word_parity_guard: {
+        poisoned_cache_vs_richer_db_wire_calls_sent: poisonedDbWireCalls,
+        exit_code: poisonGuardOut.exitCode,
+        stopped_early: poisonGuardOut.stoppedEarly,
+        stop_reason_matches_db_mismatch: /FAIL_CLOSED_SERVED_SHEET_DB_MISMATCH/.test(String(poisonGuardOut.stopReason || '')),
+        spent_usd: poisonGuardOut.guarded.getSpentUsd(),
+      },
+      c_full_pages_saved_whole_beside_replies: {
+        raw_files_checked: full3RawFiles.length,
+        matching_page_files_found: matchingPageFilesFound,
+        all_pages_hold_served_sheet_and_matching_md5: allPagesValid,
+      },
+      d_zero_reuse_stops_before_call_1: {
+        saved_valid_replies_on_start: Number(zeroReuseDisk.saved_valid_replies_on_start || 0),
+        reuse_precheck_matched: Number(zeroReuseDisk.reuse_precheck_matched ?? -1),
+        wire_calls_sent: zeroReuseWireCalls,
+        new_spend_usd: zeroReuseNewSpend,
+        exit_code: zeroReuseOut.exitCode,
+        stopped_early: zeroReuseOut.stoppedEarly,
+        stop_reason_matches_zero_reuse: /FAIL_CLOSED_ZERO_REUSE_WITH_SAVED_REPLIES/.test(String(zeroReuseOut.stopReason || '')),
+      },
+      e_free_dump_live_pages_vs_fresh_step_debate: {
+        pages_dumped: dumpReport.pages_dumped,
+        step_debate_fresh_process_diffs: dumpReport.step_debate_fresh_process_parity.diffs,
+        json_files_written: dumpJsonFiles.length,
+        txt_files_written: dumpTxtFiles.length,
+        raw_reply_files_in_out_dir: dumpRawFiles.length,
+        ten_verses_total_sheet_words: dumpReport.wall20127_ten_verses_audit.total_sheet_words,
+        ten_verses_total_db_words: dumpReport.wall20127_ten_verses_audit.total_db_non_small_words,
+      },
+    };
+
     // Read-only DB transport forwards readVersesByRefs and no-ops writes.
     let readCalled = false;
     let writeCalled = false;
@@ -4899,6 +5889,7 @@ async function runDryRunLiveStageCheck(
     wall20108_stage_sheet_table: wall20108StageSheetTable,
     wall20108_override_d5_and_c1_proof: wall20108OverrideProof,
     wall20108_request_key_reuse_proof: wall20108RequestKeyReuseProof,
+    wall20128_five_safeguards_proof: wall20128FiveSafeguardsProof,
     live_stage_exports_verified: [
       'stagePanelBuild',
       'stagePanelJudging',
@@ -4918,7 +5909,407 @@ async function runDryRunLiveStageCheck(
 }
 
 // ---------------------------------------------------------------------------
-// 7. Main
+// 7. WALL-20128 #3(e) Free Real-DB Live-Path Page Dump & Fresh stepDebate Worker
+// ---------------------------------------------------------------------------
+interface CapturedFirstPage {
+  debate: DebateTarget['key'];
+  stage: string;
+  seat: string;
+  fam: unknown;
+  model: unknown;
+  max_tokens: unknown;
+  temperature: unknown;
+  response_format: unknown;
+  cache_key: unknown;
+  system: unknown;
+  messages: Msg[];
+  request_md5: string;
+  served_sheet_audit: ServedSheetAuditResult | null;
+}
+
+function makeOfflineDumpMockDb(): Record<string, unknown> {
+  // Strictly for offline --self-check verification of --dump-live-pages + --step-debate-dump-worker
+  // with globalThis.fetch hard-blocked (NEVER used in real --dump-live-pages or --live).
+  const owRows = [
+    { book: 'Matthew', chapter: 1, verse: 20, word_position: 1, strongs_number: 'G1080', morph: 'V-APP-NSN' },
+    { book: 'Matthew', chapter: 1, verse: 20, word_position: 2, strongs_number: 'G32', morph: 'N-NSM' },
+    { book: 'Matthew', chapter: 1, verse: 18, word_position: 1, strongs_number: 'G1078', morph: 'N-NSF' },
+    { book: 'Romans', chapter: 1, verse: 3, word_position: 1, strongs_number: 'G4690', morph: 'N-GSN' },
+    { book: 'Luke', chapter: 1, verse: 35, word_position: 1, strongs_number: 'G1080', morph: 'V-PPP-NSN' },
+    { book: 'Acts', chapter: 2, verse: 30, word_position: 1, strongs_number: 'G4561', morph: 'N-GSF' },
+    { book: '2 Samuel', chapter: 7, verse: 12, word_position: 1, strongs_number: 'H2233', morph: 'Ncmsc' },
+    { book: 'Hebrews', chapter: 7, verse: 14, word_position: 1, strongs_number: 'G393', morph: 'V-RAI-3S' },
+    { book: 'Isaiah', chapter: 7, verse: 14, word_position: 1, strongs_number: 'H5959', morph: 'Ncfsa' },
+    { book: 'Psalms', chapter: 132, verse: 11, word_position: 1, strongs_number: 'H6529', morph: 'Ncmsc' },
+    { book: 'Matthew', chapter: 1, verse: 16, word_position: 1, strongs_number: 'G1080', morph: 'V-AAI-3S' },
+    { book: 'Leviticus', chapter: 19, verse: 19, word_position: 1, strongs_number: 'H3610', morph: 'Ncmpa' },
+  ];
+  const lxRows = [
+    { strongs_number: 'G1080', transliteration: 'gennao' },
+    { strongs_number: 'G32', transliteration: 'aggelos' },
+    { strongs_number: 'G1078', transliteration: 'genesis' },
+    { strongs_number: 'G4690', transliteration: 'sperma' },
+    { strongs_number: 'G4561', transliteration: 'sarx' },
+    { strongs_number: 'H2233', transliteration: 'zera' },
+    { strongs_number: 'G393', transliteration: 'anatello' },
+    { strongs_number: 'H5959', transliteration: 'almah' },
+    { strongs_number: 'H6529', transliteration: 'peri' },
+    { strongs_number: 'H3610', transliteration: 'kilayim' },
+  ];
+  const rendRows = [
+    { strongs_number: 'G1080', renderings: { begat: 49, born: 39, conceived: 2 } },
+    { strongs_number: 'G32', renderings: { angel: 179 } },
+    { strongs_number: 'G1078', renderings: { birth: 1, generation: 1 } },
+    { strongs_number: 'G4690', renderings: { seed: 43, issue: 1 } },
+    { strongs_number: 'G4561', renderings: { flesh: 147 } },
+    { strongs_number: 'H2233', renderings: { seed: 221 } },
+    { strongs_number: 'G393', renderings: { arise: 4, sprang: 1, rise: 3 } },
+    { strongs_number: 'H5959', renderings: { virgin: 4, maid: 2 } },
+    { strongs_number: 'H6529', renderings: { fruit: 113 } },
+    { strongs_number: 'H3610', renderings: { diverse: 2, mingled: 1 } },
+  ];
+  return createReadOnlyDbTransport({
+    readVersesByRefs: async () => [],
+    readOriginalWords: async () => owRows,
+    readLexiconWords: async () => lxRows,
+    readKjvRenderings: async () => rendRows,
+    readStrongCounts: async () => [],
+    readKjvWordMap: async () => [],
+    readSightLinks: async () => [],
+  });
+}
+
+function buildDumpReadOnlyDb(): { readOnlyDb: Record<string, unknown>; dbSource: 'live_supabase_read_only' | 'offline_mock_fixture' } {
+  if (MOCK_DB_DUMP_FIXTURE) {
+    return { readOnlyDb: makeOfflineDumpMockDb(), dbSource: 'offline_mock_fixture' };
+  }
+  const sbUrl = (process.env.SUPABASE_URL || '').trim();
+  const sbKey = (process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!sbUrl || !sbKey) {
+    throw new Error(
+      'DUMP_MISSING_SUPABASE_READ_KEYS: set SUPABASE_URL and SUPABASE_ANON_KEY (or SUPABASE_SERVICE_ROLE_KEY) for read-only real-DB --dump-live-pages.',
+    );
+  }
+  const longFetch = createNodeLongTimeoutFetch();
+  const sbOnlyFetch = createReadOnlySupabaseOnlyFetch(sbUrl, longFetch);
+  // Hard-close the LLM wire at globalThis.fetch so zero non-Supabase outbound traffic is physically possible!
+  (globalThis as unknown as { fetch: unknown }).fetch = sbOnlyFetch;
+  const liveReadDb = createLiveDbTransport({
+    supabaseUrl: sbUrl,
+    anonKey: sbKey,
+    serviceRoleKey: sbKey,
+    fetchImpl: sbOnlyFetch,
+  });
+  return {
+    readOnlyDb: createReadOnlyDbTransport(liveReadDb as unknown as Record<string, unknown>),
+    dbSource: 'live_supabase_read_only',
+  };
+}
+
+function captureFirstPageRecord(
+  debate: DebateTarget['key'],
+  req: Record<string, unknown>,
+  requestMd5: string,
+  sheetAudit: ServedSheetAuditResult | null,
+): CapturedFirstPage {
+  return {
+    debate,
+    stage: String(req.stage || 'CALL'),
+    seat: String(req.seat || 'spark'),
+    fam: req.fam ?? null,
+    model: req.model ?? null,
+    max_tokens: req.max_tokens ?? null,
+    temperature: req.temperature ?? null,
+    response_format: req.response_format ?? null,
+    cache_key: req.cache_key ?? null,
+    system: req.system ?? null,
+    messages: ((req.messages || []) as Array<{ role?: unknown; content?: unknown }>).map(m => ({
+      role: String(m.role ?? ''),
+      content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? ''),
+    })),
+    request_md5: requestMd5,
+    served_sheet_audit: sheetAudit,
+  };
+}
+
+async function runStepDebateDumpWorker(
+  loadedDebates: Array<{ target: DebateTarget; cp: Record<string, unknown> }>,
+): Promise<void> {
+  assertCleanProcessForRealDb('--step-debate-dump-worker');
+  const { readOnlyDb, dbSource } = buildDumpReadOnlyDb();
+  const panelSeatsWanted = new Set(SEATS_ARG.filter(s => s !== 'sol62'));
+  const wantedSeatsAll = new Set<string>(SEATS_ARG);
+  const capturedByKey = new Map<string, CapturedFirstPage>();
+  const guardDbVerseCache = new Map<string, LocalDbVerseWord[]>();
+  const guardDbRendCache = new Map<string, string>();
+  let activeDebateKey: DebateTarget['key'] = loadedDebates[0]?.target.key || 'my2hfldr';
+
+  const captureLlm = {
+    call: async (req: Record<string, unknown>) => {
+      const seat = String(req.seat || 'spark');
+      const stage = String(req.stage || 'CALL');
+      const capKey = `${activeDebateKey}|${seat}`;
+      if (!wantedSeatsAll.has(seat) || capturedByKey.has(capKey)) {
+        throw new WireClosedFirstPageCaptured(stage, seat);
+      }
+      const sheetReq = pageRequiresServedSheet(req);
+      let sheetAudit: ServedSheetAuditResult | null = null;
+      if (sheetReq.required) {
+        if (!pageHasServedSheet(req)) {
+          throw new Error(`FAIL_CLOSED_MISSING_SERVED_SHEET (${stage}/${seat}) in stepDebate worker`);
+        }
+        sheetAudit = await verifyServedSheetAgainstDb(req, readOnlyDb, guardDbVerseCache, guardDbRendCache);
+        if (sheetAudit.mismatches.length > 0) {
+          throw new Error(
+            `FAIL_CLOSED_SERVED_SHEET_DB_MISMATCH (${stage}/${seat}) in stepDebate worker: ${sheetAudit.mismatches.slice(0, 4).join(' | ')}`,
+          );
+        }
+      }
+      const reqMd5 = computeRequestMd5(req);
+      capturedByKey.set(capKey, captureFirstPageRecord(activeDebateKey, req, reqMd5, sheetAudit));
+      throw new WireClosedFirstPageCaptured(stage, seat);
+    },
+  };
+  const plainTransports = { llm: captureLlm, db: readOnlyDb };
+
+  for (const { target, cp: rawCp } of loadedDebates) {
+    activeDebateKey = target.key;
+    let sCp = prepareDebateCheckpointForLive(rawCp, target, panelSeatsWanted, WHOLE_DEBATES);
+    refreshPostureExchanges(sCp);
+    sCp.stage_cursor = 'PANEL_BUILD';
+    sCp = (await stepDebate(sCp as never, plainTransports as never)) as unknown as Record<string, unknown>;
+    if (panelSeatsWanted.size > 0) {
+      const seeded = seedCall1PendingCall2Outcomes(sCp, rawCp);
+      if (seeded) {
+        sCp.panel_judgments = seeded;
+        sCp.stage_cursor = 'PANEL_JUDGING_CALL2';
+      } else {
+        sCp.stage_cursor = 'PANEL_JUDGING';
+      }
+      try {
+        sCp = (await stepDebate(sCp as never, plainTransports as never)) as unknown as Record<string, unknown>;
+      } catch (e) {
+        if (!(e instanceof WireClosedFirstPageCaptured)) throw e;
+      }
+    }
+    if (SEATS_ARG.includes('sol62')) {
+      sCp.panel_judgments = [
+        {
+          seat: '__ce_only__',
+          fam: 'openai',
+          api_model: 'openai/gpt-6.1-sol',
+          role: 'panel',
+          raw_text: '',
+          verdict_tag: 'PENDING_CALL2',
+          framework_verdict: 'PENDING_CALL2',
+          defense_standing: 'PENDING_CALL2',
+          challenge_standing: 'PENDING_CALL2',
+          conceded_links: 0,
+          challenger_conceded_links: 0,
+          finish_reason: null,
+          drv_items: [],
+          drv_uncured: 0,
+          cure_skipped_trial_only: true,
+          cure_llm_called: false,
+          fum_called: false,
+          removed: false,
+          verdict_ledger: null,
+          derived_outcome: null,
+        },
+      ];
+      sCp.stage_cursor = 'ENFORCERS';
+      try {
+        await stepDebate(sCp as never, plainTransports as never);
+      } catch (e) {
+        if (!(e instanceof WireClosedFirstPageCaptured)) throw e;
+      }
+    }
+  }
+
+  const outPayload = {
+    clean_process_verified: true,
+    mocked_checks_executed_in_process: mockedChecksExecutedInThisProcess,
+    db_source: dbSource,
+    pages: [...capturedByKey.values()],
+  };
+  if (WORKER_OUT) {
+    atomicWriteJsonSync(WORKER_OUT, outPayload);
+  } else {
+    console.log(JSON.stringify(outPayload, null, 2));
+  }
+}
+
+async function runDumpLivePages(
+  loadedDebates: Array<{ target: DebateTarget; cp: Record<string, unknown> }>,
+): Promise<void> {
+  // WALL-20128 #3(a) & #3(e): clean process (ZERO mocked checks), real Supabase DB read-only, LLM wire closed!
+  assertCleanProcessForRealDb('--dump-live-pages');
+  const { readOnlyDb, dbSource } = buildDumpReadOnlyDb();
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  const wantedSeatsAll = new Set<string>(SEATS_ARG);
+  const capturedByKey = new Map<string, CapturedFirstPage>();
+  const dumpScratchDir = fs.mkdtempSync(path.join(os.tmpdir(), 'undecided-dump-scratch-'));
+  const workerOutFile = path.join(dumpScratchDir, 'step_debate_worker_out.json');
+
+  try {
+    const wireClosedRawLlm = {
+      call: async () => {
+        throw new Error('LLM_WIRE_CLOSED_IN_DUMP_LIVE_PAGES: rawLlm.call must never be invoked during --dump-live-pages');
+      },
+    };
+    const dumpExecOut = await executeLiveDebates({
+      debates: loadedDebates,
+      rawLlm: wireClosedRawLlm,
+      readOnlyDb,
+      outDir: dumpScratchDir,
+      hardCapUsd: HARD_CAP_USD,
+      seatsArg: SEATS_ARG,
+      wholeDebates: WHOLE_DEBATES,
+      preflight: [],
+      configuredProviders: new Set(['openai', 'meta']),
+      requireCleanProcess: true,
+      dumpFirstPagesOnly: true,
+      onWireClosedCapture: (debateKey, req, requestMd5, sheetAudit) => {
+        const seat = String(req.seat || 'spark');
+        const capKey = `${debateKey}|${seat}`;
+        if (!wantedSeatsAll.has(seat) || capturedByKey.has(capKey)) return;
+        capturedByKey.set(capKey, captureFirstPageRecord(debateKey, req, requestMd5, sheetAudit));
+      },
+    });
+    if (!dumpExecOut.ok) {
+      throw new Error(`DUMP_LIVE_PAGES_FAILED: ${dumpExecOut.stopReason || 'unknown error'}`);
+    }
+
+    const livePages = [...capturedByKey.values()];
+    const expectedCount = loadedDebates.length * SEATS_ARG.length;
+    assert.equal(
+      livePages.length,
+      expectedCount,
+      `Expected ${expectedCount} first pages (${loadedDebates.length} debates x ${SEATS_ARG.length} seats), captured ${livePages.length}`,
+    );
+
+    // Spawn a completely FRESH child Node process calling stepDebate with clean core/original_words.ts Maps!
+    const workerArgs = [
+      '--experimental-strip-types',
+      __filename,
+      '--step-debate-dump-worker',
+      '--debates-dir',
+      DEBATES_DIR,
+      '--seats',
+      SEATS_ARG.join(','),
+      '--worker-out',
+      workerOutFile,
+      ...(WHOLE_DEBATES ? ['--whole-debates'] : []),
+      ...(OFF ? ['--off'] : []),
+      ...(MOCK_DB_DUMP_FIXTURE ? ['--mock-db-dump-fixture'] : []),
+    ];
+    execFileSync(process.execPath, workerArgs, {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      env: process.env,
+    });
+    const workerData = JSON.parse(fs.readFileSync(workerOutFile, 'utf8')) as {
+      clean_process_verified: boolean;
+      mocked_checks_executed_in_process: boolean;
+      db_source: string;
+      pages: CapturedFirstPage[];
+    };
+    assert.equal(workerData.clean_process_verified, true);
+    assert.equal(workerData.mocked_checks_executed_in_process, false);
+    const workerByKey = new Map<string, CapturedFirstPage>();
+    for (const wp of workerData.pages) {
+      workerByKey.set(`${wp.debate}|${wp.seat}`, wp);
+    }
+
+    const parityRows: Array<{
+      debate: string;
+      stage: string;
+      seat: string;
+      request_md5: string;
+      step_debate_md5: string | null;
+      byte_equal: boolean;
+      json_file: string;
+      txt_file: string;
+      total_chars: number;
+      served_sheet_chars: number;
+      served_sheet_audit: ServedSheetAuditResult | null;
+    }> = [];
+    let diffs = 0;
+
+    for (const lp of livePages) {
+      const key = `${lp.debate}|${lp.seat}`;
+      const wp = workerByKey.get(key);
+      const canon = (p: CapturedFirstPage) =>
+        JSON.stringify({
+          debate: p.debate,
+          stage: p.stage,
+          seat: p.seat,
+          fam: p.fam,
+          model: p.model,
+          max_tokens: p.max_tokens,
+          temperature: p.temperature,
+          response_format: p.response_format,
+          cache_key: p.cache_key,
+          system: p.system,
+          messages: p.messages,
+        });
+      const byteEqual = Boolean(wp && canon(lp) === canon(wp) && lp.request_md5 === wp.request_md5);
+      if (!byteEqual) diffs++;
+
+      const baseName = `first_page_${lp.debate}_${lp.stage}_${lp.seat}_${lp.request_md5.slice(0, 8)}`;
+      const jsonFile = path.join(OUT_DIR, `${baseName}.json`);
+      const txtFile = path.join(OUT_DIR, `${baseName}.txt`);
+      atomicWriteJsonSync(jsonFile, lp);
+      fs.writeFileSync(txtFile, formatPageReadableText(lp), 'utf8');
+
+      const totalChars = lp.messages.reduce((n, m) => n + m.content.length, 0);
+      const sheetChars = lp.messages.reduce((n, m) => n + splitMessageBaseAndServedSheet(m.content).sheetTail.length, 0);
+      parityRows.push({
+        debate: lp.debate,
+        stage: lp.stage,
+        seat: lp.seat,
+        request_md5: lp.request_md5,
+        step_debate_md5: wp ? wp.request_md5 : null,
+        byte_equal: byteEqual,
+        json_file: jsonFile,
+        txt_file: txtFile,
+        total_chars: totalChars,
+        served_sheet_chars: sheetChars,
+        served_sheet_audit: lp.served_sheet_audit,
+      });
+    }
+
+    assert.equal(diffs, 0, `Byte-for-byte parity failed vs fresh stepDebate process (${diffs} differing page(s))`);
+
+    const tenVerseAudit = auditWall20127TenVersesOnPages(livePages, dumpExecOut.guarded.getGuardDbVerseCache());
+    const report = {
+      mode: dbSource === 'live_supabase_read_only' ? 'DUMP_LIVE_PAGES_REAL_DB' : 'DUMP_LIVE_PAGES_OFFLINE_FIXTURE',
+      db_source: dbSource,
+      llm_wire_closed: true,
+      paid_llm_calls_made: 0,
+      clean_process_verified: true,
+      mocked_checks_executed_in_process: mockedChecksExecutedInThisProcess,
+      out_dir: OUT_DIR,
+      pages_dumped: livePages.length,
+      step_debate_fresh_process_parity: {
+        worker_clean_process_verified: workerData.clean_process_verified,
+        total_compared: parityRows.length,
+        diffs,
+        all_byte_equal: diffs === 0,
+      },
+      wall20127_ten_verses_audit: tenVerseAudit,
+      pages: parityRows,
+    };
+    const reportOutPath = path.join(OUT_DIR, 'dump_live_pages_report.json');
+    atomicWriteJsonSync(reportOutPath, report);
+    console.log(JSON.stringify(report, null, 2));
+  } finally {
+    fs.rmSync(dumpScratchDir, { recursive: true, force: true });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 8. Main Dispatch (WALL-20128 #3(a): mocked checks NEVER share a process with --live or --dump-live-pages)
 // ---------------------------------------------------------------------------
 const loaded = DEBATES.map(target => ({ target, cp: loadCheckpoint(target) }));
 const totalPresses = loaded.reduce((n, d) => {
@@ -4927,35 +6318,83 @@ const totalPresses = loaded.reduce((n, d) => {
 }, 0);
 assert.equal(totalPresses, 14, `Expected exactly 14 presses across 3 debates, got ${totalPresses}`);
 
-const stageCheckRaw = await runDryRunLiveStageCheck(loaded);
-const { _sparkCall2PromptSample, ...stageCheck } = stageCheckRaw;
-const firstReqDiff = compareFirstRequestWithStoredLive(findLoadedDebate(loaded, 'my4jcz16').cp, _sparkCall2PromptSample);
-const moneyTargeted = buildMoneyWalkForMode(loaded, false);
-const moneyWhole = buildMoneyWalkForMode(loaded, true);
+if (STEP_DEBATE_DUMP_WORKER) {
+  await runStepDebateDumpWorker(loaded);
+  process.exit(0);
+}
 
-const wholeDebateAnswer = {
-  question: 'Do Debate #2 (my2hfldr P1 on D5) and Debate #3 (mxxeu5zi P4 on D3) require their whole debate?',
-  transcript_answer:
-    'YES for full 8-round transcripts (CR1..DR4): Commitments 1, 3, 7, 8, and 16(2) require weighing the pressed verse together with all rounds of both sides across later rounds and without withdrawn footing (my2hfldr=202,227 chars; mxxeu5zi=216,669 chars).',
-  checklist_answer:
-    'NO for grading all 11-12 unrelated collisions: scoping Debates #2 and #3 checklists to the target link + target press + attached pressed verses keeps all 8 rounds intact while cutting output tokens sharply.',
-  cost_comparison_usd: {
-    targeted_14press_realistic_with_returns: moneyTargeted.total_realistic_with_returns_usd,
-    targeted_14press_largest_uncached_maxout_with_returns: moneyTargeted.total_largest_with_returns_usd,
-    whole_all_35_collisions_realistic_with_returns: moneyWhole.total_realistic_with_returns_usd,
-    whole_all_35_collisions_largest_uncached_maxout_with_returns: moneyWhole.total_largest_with_returns_usd,
-    hard_cap_usd: HARD_CAP_USD,
-    exceeds_hard_cap_warning: moneyTargeted.exceeds_hard_cap_warning,
-  },
-};
+if (DUMP_LIVE_PAGES) {
+  await runDumpLivePages(loaded);
+  process.exit(0);
+}
+
+if (SELF_CHECK) {
+  const stageCheckRaw = await runDryRunLiveStageCheck(loaded);
+  if (SELF_CHECK_OUT) {
+    atomicWriteJsonSync(SELF_CHECK_OUT, stageCheckRaw);
+  } else {
+    const { _sparkCall2PromptSample: _ignored, ...stageCheckPublic } = stageCheckRaw;
+    console.log(JSON.stringify(stageCheckPublic, null, 2));
+  }
+  process.exit(0);
+}
 
 if (DRY_RUN) {
+  // WALL-20128 #3(a): even in --dry-run, mocked checks run in a separate --self-check child process of their own!
+  const selfCheckScratchDir = fs.mkdtempSync(path.join(os.tmpdir(), 'undecided-selfcheck-'));
+  const selfCheckOutPath = path.join(selfCheckScratchDir, 'self_check_out.json');
+  let stageCheckRaw: Awaited<ReturnType<typeof runDryRunLiveStageCheck>>;
+  try {
+    const selfCheckArgs = [
+      '--experimental-strip-types',
+      __filename,
+      '--self-check',
+      '--debates-dir',
+      DEBATES_DIR,
+      '--self-check-out',
+      selfCheckOutPath,
+      ...(OFF ? ['--off'] : []),
+    ];
+    execFileSync(process.execPath, selfCheckArgs, {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      env: process.env,
+    });
+    stageCheckRaw = JSON.parse(fs.readFileSync(selfCheckOutPath, 'utf8')) as Awaited<
+      ReturnType<typeof runDryRunLiveStageCheck>
+    >;
+  } finally {
+    fs.rmSync(selfCheckScratchDir, { recursive: true, force: true });
+  }
+  assert.equal(mockedChecksExecutedInThisProcess, false, 'Parent --dry-run process must keep mocked checks isolated in child --self-check process');
+  const { _sparkCall2PromptSample, ...stageCheck } = stageCheckRaw;
+  const firstReqDiff = compareFirstRequestWithStoredLive(findLoadedDebate(loaded, 'my4jcz16').cp, _sparkCall2PromptSample);
+  const moneyTargeted = buildMoneyWalkForMode(loaded, false);
+  const moneyWhole = buildMoneyWalkForMode(loaded, true);
+
+  const wholeDebateAnswer = {
+    question: 'Do Debate #2 (my2hfldr P1 on D5) and Debate #3 (mxxeu5zi P4 on D3) require their whole debate?',
+    transcript_answer:
+      'YES for full 8-round transcripts (CR1..DR4): Commitments 1, 3, 7, 8, and 16(2) require weighing the pressed verse together with all rounds of both sides across later rounds and without withdrawn footing (my2hfldr=202,227 chars; mxxeu5zi=216,669 chars).',
+    checklist_answer:
+      'NO for grading all 11-12 unrelated collisions: scoping Debates #2 and #3 checklists to the target link + target press + attached pressed verses keeps all 8 rounds intact while cutting output tokens sharply.',
+    cost_comparison_usd: {
+      targeted_14press_realistic_with_returns: moneyTargeted.total_realistic_with_returns_usd,
+      targeted_14press_largest_uncached_maxout_with_returns: moneyTargeted.total_largest_with_returns_usd,
+      whole_all_35_collisions_realistic_with_returns: moneyWhole.total_realistic_with_returns_usd,
+      whole_all_35_collisions_largest_uncached_maxout_with_returns: moneyWhole.total_largest_with_returns_usd,
+      hard_cap_usd: HARD_CAP_USD,
+      exceeds_hard_cap_warning: moneyTargeted.exceeds_hard_cap_warning,
+    },
+  };
+
   const summary = {
     mode: OFF ? 'DRY_RUN_SWITCH_OFF' : 'DRY_RUN_SWITCH_ON',
     switch_on: !OFF,
     working_builds_count: WORKING_BUILDS.length,
     live_idle_timeout_ms: LIVE_IDLE_TIMEOUT_MS,
     hard_cap_usd: HARD_CAP_USD,
+    mocked_checks_ran_in_separate_process: true,
     debate_order: loaded.map(d => d.target.key),
     debates_loaded: loaded.map(d => ({
       key: d.target.key,
@@ -5012,8 +6451,10 @@ if (DRY_RUN) {
 }
 
 // ---------------------------------------------------------------------------
-// 8. --live Execution Path (NEVER run without explicit operator approval + SHA)
+// 9. --live Execution Path (NEVER run without explicit operator approval + SHA)
 // ---------------------------------------------------------------------------
+// WALL-20128 #3(a): ZERO mocked checks run in --live; verify core/original_words.ts caches are 100% clean!
+assertCleanProcessForRealDb('--live');
 fs.mkdirSync(OUT_DIR, { recursive: true });
 const openaiKey = (process.env.OPENAI_API_KEY || '').trim();
 const metaKey = (process.env.META_API_KEY || '').trim();
@@ -5067,6 +6508,7 @@ const liveOut = await executeLiveDebates({
   wholeDebates: WHOLE_DEBATES,
   preflight,
   configuredProviders: new Set(Object.keys(liveEndpoints)),
+  requireCleanProcess: true,
 });
 
 if (!liveOut.ok) {
