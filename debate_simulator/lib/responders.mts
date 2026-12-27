@@ -3,8 +3,8 @@ const parseRef = (s: string) => { const m = /(?<![A-Za-z0-9])((?:[1-3] )?[A-Z][A
 
 export function makeResponders(engine: any, data: any, values: any) {
   const verse = (ref: string) => { const r = parseRef(ref); return r ? data.verses.get(`${r.book}|${r.chapter}|${r.verse}`) : null; };
-  const wordOf = (ref: string) => { const r = parseRef(ref); return r ? (data.words.get(`${r.book}|${r.chapter}|${r.verse}`) || []).find((w: any) => w.strongs_number && (w.transliteration || '').length > 4) : null; };
-  const quote = (ref: string) => { const v = verse(ref); return v ? `${ref} "${String(v.text).replace(/\[.*?\]/g, '').replace(/\s+/g, ' ').trim()}"` : ref; };
+  const wordOf = (ref: string) => { const r = parseRef(ref); const ws = r ? (data.words.get(`${r.book}|${r.chapter}|${r.verse}`) || []).filter((w: any) => w.strongs_number && w.transliteration) : []; return ws.sort((x: any, y: any) => y.transliteration.length - x.transliteration.length)[0]; };
+  const quote = (ref: string) => { const v = verse(ref); return v ? `${ref} "${String(v.text).replace(/\s*\[[^\]]*:[^\]]*\]/g, '').replace(/\s+/g, ' ').trim()}"` : ref; };
 
   /** Four layers laid on real rows: the pressed verse, a word of it, a further verse, the inference. */
   const layersFor = (ref: string, further: string[], says: string) => {
@@ -23,7 +23,7 @@ export function makeResponders(engine: any, data: any, values: any) {
   const GRADE: Record<string, string> = { link: 'STANDS', answer: 'MEETS', collision: 'UNDERDETERMINED' };
 
   /** A link that its own side headed NARROWED TO cannot be graded STANDS: a judge that reads the rounds says so. */
-  const narrowed = (cp: any, l: any) => l.id !== 'CK' && roundsOf(cp, l.side).some(([, t]) => new RegExp(`LINK\\s+${l.num}\\s*:?\\s*NARROWED TO`, 'i').test(t.replace(/\*/g, '')));
+  const narrowed = (cp: any, l: any) => l.id !== 'CK' && roundsOf(cp, l.side).some(([, t]) => new RegExp(`^[#\\s*]*LINK\\s+${l.num}\\s*:?\\s*NARROWED TO`, 'im').test(t));
 
   const refsIn = (t: string) => [...String(t).matchAll(/(?<![A-Za-z0-9])((?:[1-3] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \d+:\d+)/g)].map(m => m[1]);
   const roundsOf = (cp: any, side: string) => (side === 'DEFENDER' ? ['CR4', 'CR3', 'CR2', 'CR1'] : ['DR4', 'DR3', 'DR2', 'DR1']).map(k => [k, String(cp.rounds?.[k] || '')] as const);
@@ -38,13 +38,13 @@ export function makeResponders(engine: any, data: any, values: any) {
     return { round: '', words: '' };
   };
 
-  const sheet = (cp: any, seat: string, only: Set<string> | null, last: boolean) => {
+  const sheet = (cp: any, seat: string, only: Set<string> | null, last: boolean, page = '') => {
     const cl = cp.canonical_checklist; const g = values.judges; const want = (id: string) => !only || only.has(id);
     const links = [...cl.defender_links, ...cl.challenger_links].filter((l: any) => want(l.id)).map((l: any) => {
       const refs = [...new Set(refsIn(l.claim).concat(cl.collisions.filter((c: any) => c.def_link === l.id || c.chal_link === l.id).flatMap((c: any) => c.verses?.length ? c.verses : [c.verse])))];
       const status = pick(g, seat, l.id, 'link') === undefined || (pick(g, seat, l.id, 'link') === 'STANDS' && narrowed(cp, l)) ? (narrowed(cp, l) ? 'NARROWED_SPARED' : GRADE.link) : pick(g, seat, l.id, 'link');
       const own = ownWords(cp, l.side, refs[0] || '');
-      return { id: l.id, side: l.side, status, reason: `${l.id} ${status === 'STANDS' ? 'is laid on rows that hold together' : `is graded ${status} on the rows laid`}.`, layers: layersFor(refs[0] || 'Romans 1:3', refs.slice(1), `${l.id} ${status}`), statement: `${l.id} is ${status} because the rows it lays ${status === 'STANDS' ? 'lead to it' : 'do not lead to it'}.`, ...(own.words ? { quoted_line: own.words } : {}) };
+      return { id: l.id, side: l.side, status, reason: `${l.id} ${status === 'STANDS' ? 'is laid on rows that hold together' : `is graded ${status} on the rows laid`}.`, layers: layersFor(refs[0] || 'Romans 1:3', refs.slice(1), `${l.id} ${status}`), statement: `${l.id} is ${status} because the rows it lays ${status === 'STANDS' ? 'lead to it' : 'do not lead to it'}.`, ...(own.words ? { quoted_line: own.words } : {}), ...(l.is_keystone && page ? { keystone_lines: keystoneLines(cp, page, l) } : {}) };
     });
     const answer_checks = cl.pressed_verses.filter((v: any) => want(v.id)).map((v: any) => {
       const grade = pick(g, seat, v.id, 'answer') ?? GRADE.answer; const own = ownWords(cp, v.side, v.verse);
@@ -62,6 +62,7 @@ export function makeResponders(engine: any, data: any, values: any) {
         both_agree: grade === 'UNDERDETERMINED' ? `Both sides take ${ref} as it is written.` : '', reason: `${says}. ${quote(ref)}`, layers: layersFor(ref, [...(c.verses || []), ...(c.defender_laid_rows || []), ...(c.challenger_laid_rows || [])], says), statement: `${says}, on the rows laid.` };
     });
     const out: any = { links, answer_checks, collisions };
+    if (page.includes('statement_answers')) { const g2 = Object.fromEntries(links.map((l: any) => [l.id, l.status])); out.statement_answers = statementAnswers(cp, seat, page, g2).filter((e: any) => want(e.id)); }
     if (last) {
       const conceded = concededNow(cp);
       out.concede_answers = conceded.map((id: string) => ({ id, answer: pick(g, seat, `concede ${id}`, 'concede') ?? 'AGREE', lines: [], layers: layersFor('Romans 1:3', ['Acts 2:30'], `${id} is conceded`), statement: `${id} is conceded on that side's own lines.` }));
@@ -71,17 +72,74 @@ export function makeResponders(engine: any, data: any, values: any) {
   };
   const concededNow = (cp: any): string[] => { const p = cp.bad_testimony_dashboard?.phase2_entered_conceded; return Array.isArray(p) ? p.map((x: any) => String(x.link ?? x.link_id ?? x.id ?? x)) : []; };
 
-  const call1 = (cp: any, req: any) => {
-    const text = req.messages.map((m: any) => m.content).join('\n');
-    const ledger = cp.bad_testimony_dashboard?.phase2_ledger; const entries: any[] = Array.isArray(ledger) ? ledger : ledger?.entries || [];
-    const nums = entries.map((e, i) => Number(e.num ?? e.number ?? i + 1)).filter(n => new RegExp(`\\b(?:ENTRY|#|No\\.?)?\\s*${n}\\b`).test(text));
-    const dashboard_acknowledgment = nums.map(num => ({ num, against: 'YES', line: '', ground: '', layers: layersFor('Romans 1:3', ['Acts 2:30'], `entry ${num} is held against its side`), reason: `Entry ${num} is read and counted.` }));
-    const statement = ['DEFENDER', 'CHALLENGER'].flatMap(side => ['STRONGEST', 'WEAKEST'].map(point => {
-      const l = (side === 'DEFENDER' ? cp.canonical_checklist.defender_links : cp.canonical_checklist.challenger_links); const link = point === 'STRONGEST' ? l[l.length - 1] : l[0];
-      const ref = refsIn(link.claim)[0] || 'Romans 1:3'; const own = ownWords(cp, side, ref); const line = own.words || link.claim;
-      return { side, point, id: link.id, round: own.round ? `[${own.round}]` : side === 'DEFENDER' ? '[CR1]' : '[DR1]', line, against: '', layers: layersFor(ref, refsIn(link.claim).slice(1), `${link.id} is the ${point.toLowerCase()} point`), ...(point === 'WEAKEST' ? { fault: 'NONE', passed_over: 'none', same_test: { line, weakens: 'NO', why: `The same test leaves ${link.id} standing.` } } : {}) };
-    }));
-    return { dashboard_acknowledgment, statement };
+  // ---- What a page asks -------------------------------------------------------------------------------------------
+  const textOf = (req: any) => req.messages.map((m: any) => (m.role === 'assistant' ? '' : m.content)).join('\n\n');
+  const lastAsk = (req: any) => String([...req.messages].reverse().find((m: any) => m.role === 'user')?.content || '');
+  type Position = { num: number; side: string; kind: string; keystone: boolean; lines: string[]; head: string };
+  /** The numbered lines of THE POSITIONS, read off the page itself: a line the page lost gets no answer. */
+  const positions = (text: string): Position[] => {
+    const at = text.lastIndexOf('\nTHE POSITIONS. Every line'); if (at < 0) return [];
+    const out: Position[] = []; let side = '', kind = '', first = false, cur: Position | null = null;
+    for (const l of text.slice(at).split('\n').slice(1)) {
+      if (/^WHOLE KJV VERSES|^THE SERVED SHEET/.test(l)) break;
+      let m = /^(DEFENDER|CHALLENGER) KEYSTONE$/.exec(l); if (m) { side = m[1]; kind = 'KEYSTONE'; first = true; cur = null; continue; }
+      m = /^CHARGE (\d+)$/.exec(l); if (m) { out.push(cur = { num: +m[1], side, kind: 'CHARGE', keystone: false, lines: [], head: '' }); continue; }
+      if (/^BAD TESTIMONY$/.test(l)) { kind = 'BAD TESTIMONY'; cur = null; continue; }
+      if (/^FACTS MARKED NOT STATED/.test(l)) { kind = 'NOT STATED'; cur = null; continue; }
+      if (/^[A-Z][A-Z ,]{12,}$/.test(l)) { kind = l; cur = null; continue; }
+      m = /^(\d+)\. (.*)$/.exec(l); if (m && (/^\[[CD]R\d\]/.test(m[2]) || kind === 'NOT STATED')) { out.push(cur = { num: +m[1], side, kind, keystone: first, lines: [m[2]], head: m[2] }); first = false; continue; }
+      if (cur?.kind === 'CHARGE' && /^\[[CD]R\d\]/.test(l)) { if (!cur.head) cur.head = l; else cur.lines.push(l); }
+    }
+    return out;
+  };
+  /** `[DR1] "words"` on the page is the line `[DR1] words`. */
+  const bare = (l: string) => { const m = /^(\[[CD]R\d\]) "([\s\S]*?)"(?= \| |$)/.exec(l); return m ? `${m[1]} ${m[2]}` : l; };
+  const sideRef = (cp: any, side: string) => refsIn((side === 'CHALLENGER' ? cp.canonical_checklist.challenger_links : cp.canonical_checklist.defender_links)[0].claim)[0] || 'Romans 1:3';
+  const acknowledge = (cp: any, seat: string, text: string, only?: Set<number>) => positions(text).filter(p => !p.keystone && (!only || only.has(p.num))).map(p => {
+    const against = pick(values.judges, seat, `line ${p.num}`, 'line') ?? 'NO'; const refs = refsIn(p.lines.join(' ') + p.head); const ref = refs.find(r => verse(r)) || sideRef(cp, p.side);
+    const says = against === 'YES' ? `line ${p.num} speaks against its side` : `line ${p.num} leaves its side's links as they were`;
+    const base: any = { num: p.num, against, layers: layersFor(ref, refs.slice(1), says) };
+    if (p.kind === 'CHARGE' || p.kind === 'BAD TESTIMONY') { base.line = bare(p.lines[0] || p.head); base.ground = p.kind === 'CHARGE' ? 'NONE STATED' : ((p.head.split(' | ')[1] || 'NONE STATED').trim()); }
+    return base;
+  });
+  /** A line of that side's round, whole, with its tag: the [L4] line of a link where there is one. */
+  const wholeLine = (cp: any, side: string, link: any) => {
+    const refs = refsIn(link.claim);
+    for (const [round, text] of roundsOf(cp, side)) { const ls = text.split('\n').filter(l => /^\[L4\]/.test(l.trim())); const hit = ls.find(l => refs.some(r => l.includes(r))) || ls[0]; if (hit) return `[${round}] ${hit.trim()}`; }
+    return '';
+  };
+  const statement = (cp: any, seat: string, text: string) => {
+    const cl = cp.canonical_checklist, listed = positions(text);
+    return ['DEFENDER', 'CHALLENGER'].flatMap(side => { const other = side === 'DEFENDER' ? 'CHALLENGER' : 'DEFENDER'; const own = side === 'DEFENDER' ? cl.defender_links : cl.challenger_links, opp = side === 'DEFENDER' ? cl.challenger_links : cl.defender_links;
+      return ['STRONGEST', 'WEAKEST'].map(point => {
+        const link = own.find((l: any) => (point === 'STRONGEST') === Boolean(l.is_keystone)) || own[0]; const refs = refsIn(link.claim); const line = wholeLine(cp, side, link);
+        const nums = listed.filter(p => (point === 'WEAKEST' ? p.side === side : p.side === other) && (p.kind === 'CHARGE' || (point === 'WEAKEST' && /BAD TESTIMONY|NOT STATED/.test(p.kind)))).map(p => p.num);
+        const fault = pick(values.judges, seat, `fault ${side}`, 'fault') ?? 'NONE'; const passed_over = nums.length ? `${nums.join(', ')}: each is answered on two lower layers in the acknowledgment, so none is weaker than this line.`.slice(0, 160) : 'none listed';
+        const twin = wholeLine(cp, other, opp[0]);
+        return { side, point, id: link.id, ...(point === 'STRONGEST' ? { against: opp.find((l: any) => l.is_keystone)?.id || opp[0].id } : { fault, circular_ground: null }), round: (/^\[([CD]R\d)\]/.exec(line) || [])[1] || '', line, passed_over,
+          ...(point === 'WEAKEST' ? { same_test: { line: twin, weakens: 'NO', why: 'The rows of the two lines are not the same rows, so the test touches one alone.' } } : {}), layers: layersFor(refs[0] || 'Romans 1:3', refs.slice(1), point === 'WEAKEST' ? `${link.id} stands with this line counted against it` : `${link.id} rests on stated rows`) };
+      }); });
+  };
+  const statementAnswers = (cp: any, seat: string, text: string, grades: any) => statement(cp, seat, text).map((e: any) => ({ side: e.side, point: e.point, id: e.id, grade: grades[e.id] ?? 'STANDS', layers: e.layers, statement: `${e.id} keeps its grade: the line "${e.line.slice(0, 120)}" was weighed with it.` }));
+  /** For a keystone: its side's own words beside every verse the page lists, and beside every grant. */
+  const keystoneLines = (cp: any, text: string, l: any) => {
+    const at = text.lastIndexOf('FOOTED ITS OWN KEYSTONE:', text.lastIndexOf('In `links`, for ')); if (at < 0) return undefined;
+    const blocks = [...text.matchAll(/VERSES ON WHICH THE OTHER SIDE FOOTED ITS OWN KEYSTONE: ([^\n]*)\nGRANTS OF THIS SIDE:([\s\S]*?)(?=\n\n|\nKEYSTONE|$)/g)].slice(-2);
+    const b = blocks.find((_, i) => (i === 0) === (l.side === 'DEFENDER')) || blocks[0]; if (!b) return undefined;
+    const foot = (ref: string) => { const y = layersFor(ref, refsIn(l.claim), 'x'); return { l1: y.l1, l2: y.l2, l3: y.l3 }; };
+    const rows = b[1].split(';').map(x => x.trim()).filter(x => parseRef(x)).map(ref => { const o = ownWords(cp, l.side, ref); return { line: ref, words: o.words ? `[${o.round}] "${o.words}"` : 'NONE', footing: foot(ref) }; });
+    const grants = [...b[2].matchAll(/^(G\d+) (\[[CD]R\d\]): "(.*)"$/gm)].map(g => ({ line: g[1], words: `${g[2]} "${g[3]}"`, footing: foot(refsIn(l.claim)[0] || 'Romans 1:3') }));
+    return [...rows, ...(grants.length ? grants : [{ line: 'NO GRANT', words: 'NONE', footing: 'NO FOOTING' }])];
+  };
+  const violationNums = (text: string) => [...new Set([...text.matchAll(/^VIOLATION (\d+)/gm)].map(m => +m[1]))];
+  const violationAnswers = (cp: any, text: string) => violationNums(text).map(num => ({ num, answer: 'ANSWERED', words: `The grade rests on the rows laid at it: ${quote('Romans 1:3')} with ${quote('Acts 2:30')}. They are the words of the record, and the line keeps its place on them.`, layers: layersFor('Romans 1:3', ['Acts 2:30'], `violation ${num} is answered from the record`) }));
+
+  const call1 = (cp: any, seat: string, req: any) => {
+    const ask = lastAsk(req), whole = textOf(req); const first = ask.includes('\nTHE POSITIONS. Every line');
+    if (first) return { dashboard_acknowledgment: acknowledge(cp, seat, whole), statement: statement(cp, seat, whole) };
+    const nums = new Set([...ask.matchAll(/^Line (\d+)\b/gm)].map(m => +m[1])); const wantsStatement = /(STRONGEST|WEAKEST)/.test(ask.split('RETURN')[0]);
+    const v = violationAnswers(cp, ask);
+    return { ...(v.length ? { violation_answers: v } : {}), dashboard_acknowledgment: nums.size ? acknowledge(cp, seat, whole, nums) : [], statement: wantsStatement ? statement(cp, seat, whole) : [] };
   };
 
   const itemsAsked = (cp: any) => (cp.canonical_checklist ? cp : cp);
@@ -92,19 +150,37 @@ export function makeResponders(engine: any, data: any, values: any) {
     } finally { values.judges = saved; }
   };
 
+  /** Each item the page lists: the plugged in value ACCEPT or HOLD; by default the judge takes the Enforcer's grade. */
+  const reconsider = (cp: any, seat: string, ask: string) => {
+    const at = ask.indexOf('DISAGREEING ITEMS:'); if (at < 0) return []; const block = ask.slice(at).split('\n\nIf you change')[0];
+    const heads = [...block.matchAll(/^\W*(?:ITEM\s+)?([DCVP]\d+|CK|DK)\b.*$/gm)];
+    return heads.map((m, i) => { const body = block.slice(m.index!, heads[i + 1]?.index); const id = m[1]; const action = pick(values.judges, seat, `reconsider ${id}`, 'reconsider') ?? 'ACCEPT';
+      const grade = (/Central Enforcer[^A-Z]*?\b([A-Z][A-Z_0-9]{3,})\b/.exec(body) || /ENFORCER[^:]*:\s*([A-Z_0-9]{4,})/.exec(body) || [])[1]; const refs = refsIn(body); const ref = refs.find(r => verse(r)) || 'Romans 1:3';
+      const it = [...cp.canonical_checklist.collisions, ...cp.canonical_checklist.pressed_verses].find((x: any) => x.id === id); const own = it ? ownWords(cp, it.target_side || it.side, it.verse) : { words: '' };
+      return { item_id: id, action, new_grade: grade, pressed_verse: quote(it?.verse || ref), quoted_answer: own.words, why_not_fit: `${it?.verse || ref} does not carry the words quoted.`, layers: layersFor(it?.verse || ref, refs.filter(r => r !== ref), `${id} is graded ${grade}`), reason: `${action} on ${id}: ${quote(it?.verse || ref)}` }; });
+  };
+  const oversight = (cp: any, seat: string, req: any) => {
+    const ask = lastAsk(req), whole = textOf(req); let items: any[] = [];
+    const at = whole.lastIndexOf('FINAL ITEMS FOR OVERSIGHT REVIEW:\n['); if (at >= 0) { const s = whole.slice(at + 34); try { items = JSON.parse(s.slice(0, s.indexOf('\n]') + 2)); } catch { /* the page's list cannot be read: no decision is given, and the engine says so */ } }
+    const nums = new Set([...ask.matchAll(/^Line (\d+)\b/gm)].map(m => +m[1]));
+    const g = { all: values.oversight || {} };
+    return { dashboard_acknowledgment: acknowledge(cp, seat, whole, nums.size ? nums : undefined), concede_answers: [], violation_reviews: [...whole.matchAll(/^VIOLATION (\d+)[:.]?\s*([a-z0-9]+)/gm)].map(m => ({ seat: m[2], num: +m[1], verdict: pick(g, seat, `violation ${m[2]} ${m[1]}`, 'violation') ?? 'NOT UPHELD', reason: 'The words quoted answer the rule from the record.' })),
+      decisions: items.map(i => ({ seat: i.seat, item_id: i.item_id, verdict: pick(g, seat, `${i.seat} ${i.item_id}`, 'decision') ?? pick(g, seat, i.item_id, 'decision') ?? 'APPROVE', layers: i.layers, reason: `${i.item_id}: the grade rests on the rows its layers quote.` })) };
+  };
+
   /** One reply to one request. `null` means: this simulator has no responder for that stage yet. */
   const respond = (cp: any, req: any): any | null => {
     const st = String(req.stage), seat = String(req.seat);
     const part = /_PART(\d+)/.exec(st);
-    if (/^PANEL_JUDGING$|^PANEL_CALL1_SENDBACK/.test(st)) return call1(cp, req);
+    if (/^PANEL_JUDGING$|^PANEL_CALL1_SENDBACK|^PANEL_V2_VIOLATION_REPLY/.test(st)) return call1(cp, seat, req);
     if (/^PANEL_JUDGING_CALL2|^PANEL_UNFINISHED_SHEET|^PANEL_CURING_STEP2_RETRY|^RESERVE_JUDGING/.test(st)) {
       const parts = part ? engine.parts.planSheetParts(cp.canonical_checklist, false) : null; const p = part ? parts[+part[1] - 1] : null;
-      return sheet(cp, seat, p ? new Set(p.items.map((i: any) => i.id)) : null, !p || +part![1] === parts.length);
+      return sheet(cp, seat, p ? new Set(p.items.map((i: any) => i.id)) : null, !p || +part![1] === parts.length, textOf(req));
     }
     if (/^WAVE_BJ_CENTRAL_ENFORCER/.test(st)) return asCentral(cp);
-    if (/^WAVE_BJ_RECONSIDERATION/.test(st)) return { replies: [], result_statement: 'I keep my grades; the result follows from them.' };
-    if (/^WAVE_BJ_OVERSIGHT_FINAL/.test(st)) return { overrides: [], verdict: 'CONFIRM', findings: [] };
-    if (/^PANEL_P6_AUDIT/.test(st)) return { violations: [], findings: [] };
+    if (/^WAVE_BJ_RECONSIDERATION/.test(st)) return { replies: reconsider(cp, seat, lastAsk(req)), result_statement: 'The result follows from the grades above, link by link: each stands on the rows its layers quote.' };
+    if (/^WAVE_BJ_OVERSIGHT_FINAL/.test(st)) return oversight(cp, seat, req);
+    if (/^PANEL_P6_AUDIT/.test(st)) return { items: ['DEFENDER', 'CHALLENGER'].flatMap(side => ['STRONGEST', 'WEAKEST'].map(point => ({ side, point, named: 'NO', void_ground: 'NO', none_unanswered: 'NO', taken_back: 'NO', passed_over: 'NO', unanswered: 'NO' }))), unequal: 'NO', nearer_line: null, outside: 'NO', outside_quote: null, taken_as_given: 'NO', taken_quote: null, violations: [] };
     if (/^PANEL_LAYERS_SENDBACK/.test(st)) return { items: [...String(req.messages.at(-1).content).matchAll(/\b([DCVP]\d+|CK)\b/g)].map(m => m[1]).filter((x, i, a) => a.indexOf(x) === i).map(id => ({ id, layers: layersFor('Romans 1:3', ['Acts 2:30'], `${id} is graded`) })) };
     if (/^PANEL_OVERSIGHT_ANSWERS/.test(st)) return { answers: [] };
     return null;
