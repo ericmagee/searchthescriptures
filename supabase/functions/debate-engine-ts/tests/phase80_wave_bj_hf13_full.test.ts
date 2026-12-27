@@ -964,13 +964,15 @@ await test('T9 (WALL-16406 N1 + ADD 2 + #4838): extractDeclaredNarrowedLinkIds k
   >;
 
   // (a) Real stored fixture ODV1-mxt6j1a2-to85867j:
-  //     Has DR1 declared chain -> WALL-19974 C / 19997 C symmetric numbering keys on LINK n (C2, C3, C4, C6).
+  //     WALL-20120 #2c: under live C3_USER_TEMPLATE + WALL-20101 B, DR3 `LINK 2: NARROWED TO` answers CR3
+  //     premise 2 (LINK 6 -> C6), `LINK 6: NARROWED TO` answers premise 6 (LINK 3 -> C3), `LINK 4 [premise 4]` -> C4,
+  //     and `LINK 3 [premise 5/6]` -> C3, so the narrowed declared links are C3, C4, C6 (premise 1 on C2 had no DR3 block).
   //     When DR1 declares no chain, legacy [premise m] fallback keys on premise (C2, C4, C5, C6).
   const chalNarrowedReal = [...extractDeclaredNarrowedLinkIds(fixtures['ODV1-mxt6j1a2-to85867j'].rounds, 'CHALLENGER')].sort();
   assert.deepEqual(
     chalNarrowedReal,
-    ['C2', 'C3', 'C4', 'C6'],
-    `ODV1-mxt6j1a2 CHAL narrowed (DR1 chain declared) must be C2/C3/C4/C6; got: ${JSON.stringify(chalNarrowedReal)}`,
+    ['C3', 'C4', 'C6'],
+    `ODV1-mxt6j1a2 CHAL narrowed (DR1 chain declared, live C3_USER_TEMPLATE premise mapping) must be C3/C4/C6; got: ${JSON.stringify(chalNarrowedReal)}`,
   );
   const chalNarrowedLegacy = [
     ...extractDeclaredNarrowedLinkIds(

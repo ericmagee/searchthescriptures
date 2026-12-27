@@ -412,7 +412,17 @@ test('P88-4 (DEFECT-SLICE-A-3/A-4/A-5 PROBES B/C/D/E + ENTERED CONCEDED): ENTRY_
   const rounds: Record<string, string> = {
     CR1: '## LINK D1\nEarly Defender claim one in Round 1.',
     CR2: '## LINK D2\nSecond Defender claim in Round 2 citing Matthew 1:20 and Luke 1:35.\n## LINK D3\nOnly Luna saw this unentered line.\n## LINK D4\nGLM cured while Luna held open.',
-    CR3: '## LINK D1\nEarly Defender claim one laid again in Round 3.\n## LINK D2\nI withdraw the second Defender claim.',
+    // WALL-20120 #2b: give synthetic CR3 a Challenger premise list so DR3 `## LINK 1` maps via premise 1 -> C1.
+    CR3: [
+      '## LINK D1',
+      'Early Defender claim one laid again in Round 3.',
+      '## LINK D2',
+      'I withdraw the second Defender claim.',
+      '',
+      "## CHALLENGER'S UNSUPPORTED-L4 PREMISES",
+      '1. LINK C1: Challenger premise about unstated marriage custom.',
+      'PRESSED WITH: Matthew 1:18 "before they came together" [L2] synerchomai -- MEANS: timing of espousal',
+    ].join('\n'),
     CR4: '## LINK D5\nLate Round 4 claim never shown earlier.',
     DR1: '## DECLARED CHAIN\n1. C1: Seed proceeds out of loins.\n2. CK: Joseph is the biological father.',
     DR2: 'Challenger premise stated in Round 2 about unstated marriage custom.',

@@ -1567,11 +1567,49 @@ function significantUnlabeledTokens(s: string): Set<string> {
 }
 
 /**
- * WALL-20101 Point C: resolves a Challenger CR3 premise that carries NO explicit link label
- * (`!e.link_raw`) so zero presses are lost when the declared chain is shorter or reordered:
+ * WALL-20120 Point 1: when `[DR3]` has `LINK <n> [premise <m>]` (or `(premise <m>)`) headings and
+ * at least one heading in that round has `n !== m` (e.g. `LINK 6 [premise 4]` in stored debate `ts70`),
+ * `LINK n` is the Challenger's own explicit chain-link number for unlabeled CR3 premise `m`.
+ * When every dual-number heading in `[DR3]` has `n === m`, returns an empty map ("says nothing").
+ */
+function extractDr3DualNumberPremiseMap(dr3: string): Map<number, number> {
+  const out = new Map<number, number>();
+  const raw = String(dr3 || '');
+  if (!raw.trim()) return out;
+  const pairs: Array<[number, number]> = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const m = line.match(
+      /^\s*(?:#{1,6}\s*)?[*_`]*LINK\s+(\d+)((?:\s*(?:\[[^\]]*\]|\([^)]*\)))*)[*_`]*\s*(?::|--|\u2014|\u2013|$)/i,
+    );
+    if (!m) continue;
+    const linkNum = Number(m[1]);
+    const annot = (m[2] ?? '').trim();
+    const pm = annot.match(/\bpremise\s+(\d+)\b/i);
+    if (!pm) continue;
+    const premiseNum = Number(pm[1]);
+    if (
+      Number.isInteger(linkNum) && linkNum >= 1 && linkNum <= 12 &&
+      Number.isInteger(premiseNum) && premiseNum >= 1 && premiseNum <= 12
+    ) {
+      pairs.push([premiseNum, linkNum]);
+    }
+  }
+  if (!pairs.some(([prem, link]) => prem !== link)) return out;
+  for (const [prem, link] of pairs) {
+    if (!out.has(prem)) out.set(prem, link);
+  }
+  return out;
+}
+
+/**
+ * WALL-20101 Point C + WALL-20120 Point 1: resolves a Challenger CR3 premise that carries NO explicit
+ * link label (`!e.link_raw`) so zero presses are lost and the fallback NEVER guesses the keystone:
+ * 0. If `[DR3]` carries dual-number `LINK n [premise m]` headings with at least one `n !== m`,
+ *    use `LINK n` (`C<n>`) as the Challenger's own word for the chain link BEFORE any word matching.
  * 1. Read the link the premise names in words (outside quotation marks, e.g. `which props C4`).
  * 2. Match the premise's quoted line (and header) against the declared chain (and DR1 blocks).
- * 3. Fall back to a deterministic named link (keystone / last link) with an audit note.
+ * 3. Fall back to `C<premise>` if it exists and is NOT the keystone, else the last link that is NOT
+ *    the keystone, with an audit note.
  */
 function resolveChallengerUnlabeledPremiseTarget(
   premise: number,
@@ -1582,8 +1620,16 @@ function resolveChallengerUnlabeledPremiseTarget(
   chalKeystoneId: string,
   dr1: string,
   chalDeclaredInDr1: boolean,
+  dr3DualNumberMap?: ReadonlyMap<number, number> | null,
 ): { targetId: string | null; auditNote?: string } {
   if (chalLinks.length === 0) return { targetId: null };
+
+  // Step 0 (WALL-20120 #1): DR3 `LINK n [premise m]` differing-numbers rule BEFORE any word matching.
+  if (chalDeclaredInDr1 && dr3DualNumberMap && dr3DualNumberMap.has(premise)) {
+    const cand = `C${dr3DualNumberMap.get(premise)}`;
+    if (chalIdSet.has(cand)) return { targetId: cand };
+  }
+
   const hdr = String(premiseHeader || '').trim();
 
   // Step 1: read the link the premise names in words (outside quoted Challenger text).
@@ -1657,11 +1703,29 @@ function resolveChallengerUnlabeledPremiseTarget(
     return { targetId: bestId };
   }
 
-  // Step 3: named fallback with its audit note -- zero presses lost.
-  const fallbackId = (chalKeystoneId && chalIdSet.has(chalKeystoneId)
-    ? chalKeystoneId
-    : chalLinks[chalLinks.length - 1]?.id || ''
-  ).toUpperCase();
+  // Step 3 (WALL-20120 #1): named fallback with its audit note -- zero presses lost, NEVER the keystone.
+  // Pick the link with the premise's own number (`C<premise>`) if it exists and is NOT the keystone;
+  // otherwise pick the last declared link that is NOT the keystone (falling back to a sole link only
+  // when every declared link is the keystone).
+  const keystoneUp = String(chalKeystoneId || '').trim().toUpperCase();
+  const isKeystoneLink = (cl: CanonicalLink): boolean =>
+    Boolean(cl.is_keystone) || (Boolean(keystoneUp) && cl.id.toUpperCase() === keystoneUp);
+  const ownCand = `C${premise}`;
+  const ownLink = chalLinks.find(l => l.id.toUpperCase() === ownCand);
+  let fallbackId = '';
+  if (ownLink && !isKeystoneLink(ownLink)) {
+    fallbackId = ownLink.id.toUpperCase();
+  } else {
+    for (let i = chalLinks.length - 1; i >= 0; i--) {
+      if (!isKeystoneLink(chalLinks[i])) {
+        fallbackId = chalLinks[i].id.toUpperCase();
+        break;
+      }
+    }
+    if (!fallbackId) {
+      fallbackId = (chalLinks[chalLinks.length - 1]?.id || '').toUpperCase();
+    }
+  }
   if (!fallbackId) return { targetId: null };
   return {
     targetId: fallbackId,
@@ -1837,6 +1901,7 @@ export function extractCanonicalChecklist(
   const chalIdSet = new Set(chalLinks.map(l => l.id.toUpperCase()));
   const chalKeystoneLink = chalLinks.find(l => l.is_keystone);
   const chalKeystoneId = chalKeystoneLink?.id.toUpperCase() || '';
+  const dr3DualNumberMap = chalDeclaredInDr1 ? extractDr3DualNumberPremiseMap(dr3) : null;
 
   // Reuse battle-tested buildPressedWitnessLedger (Rulings 392/393: proven, <=8/premise, slices strictly inside UNSUPPORTED-L4 PREMISES)
   const pwl = buildPressedWitnessLedger(rounds);
@@ -1893,7 +1958,8 @@ export function extractCanonicalChecklist(
         const cand = `C${e.link}`;
         if (chalIdSet.has(cand)) targetId = cand;
       } else if (!linkRawUp) {
-        // WALL-20101 Point C: unlabeled premise -> link named in words -> quoted line vs chain -> named fallback + audit note.
+        // WALL-20101 Point C + WALL-20120 Point 1: unlabeled premise -> DR3 dual-number heading (if differing) ->
+        // link named in words -> quoted line vs chain -> non-keystone fallback + audit note.
         const resolved = resolveChallengerUnlabeledPremiseTarget(
           e.premise,
           e.premise_header || '',
@@ -1903,6 +1969,7 @@ export function extractCanonicalChecklist(
           chalKeystoneId,
           dr1,
           true,
+          dr3DualNumberMap,
         );
         targetId = resolved.targetId;
         if (resolved.auditNote && !fallbackSeen.has(resolved.auditNote)) {
@@ -1942,22 +2009,6 @@ export function extractCanonicalChecklist(
         }
       } else if (chalIdSet.has(premCand)) {
         targetId = premCand;
-      } else if (!linkRawUp) {
-        const resolved = resolveChallengerUnlabeledPremiseTarget(
-          e.premise,
-          e.premise_header || '',
-          e.ref,
-          chalLinks,
-          chalIdSet,
-          chalKeystoneId,
-          dr1,
-          false,
-        );
-        targetId = resolved.targetId;
-        if (resolved.auditNote && !fallbackSeen.has(resolved.auditNote)) {
-          fallbackSeen.add(resolved.auditNote);
-          fallbackNotes.push(resolved.auditNote);
-        }
       }
       if (!targetId) {
         const note = `[AUDIT: CHECKLIST_UNNAMED_TARGET -- CR3 premise ${e.premise} has no matching DR3 link ${premCand}]`;
@@ -3646,13 +3697,39 @@ export function buildChallengerPremiseToLinkMap(
 }
 
 /**
+ * WALL-20120 Point 2a: true when `[CR3]` holds a `CHALLENGER'S UNSUPPORTED-L4 PREMISES` list
+ * (or a prebuilt checklist carries Challenger collisions). When false, `challengerPremiseMapForRounds`
+ * returns `null` so `ownLinkId` uses the heading's own number (`LINK n` -> `C<n>`).
+ */
+export function hasChallengerCr3PremiseList(
+  rounds: Record<string, string | null | undefined>,
+  checklist?: CanonicalChecklist | null,
+): boolean {
+  if (/CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i.test(String(rounds.CR3 || ''))) {
+    return true;
+  }
+  return Boolean(checklist?.collisions?.some(c => c.target_side === 'CHALLENGER'));
+}
+
+export function challengerPremiseMapForRounds(
+  rounds: Record<string, string | null | undefined>,
+  checklist?: CanonicalChecklist | null,
+): Map<number, string> | null {
+  return hasChallengerCr3PremiseList(rounds, checklist)
+    ? buildChallengerPremiseToLinkMap(rounds, checklist)
+    : null;
+}
+
+/**
  * Resolves a `LINK <n>` heading (with optional `[premise m]` / `(premise m)` annotation) to its
- * canonical link ID (`D<k>`, `C<k>`, or `CK`) per `WALL-20101 B`:
+ * canonical link ID (`D<k>`, `C<k>`, or `CK`) per `WALL-20101 B` & `WALL-20120 #2a`:
  * - For Defender: `D<linkNum>`.
  * - For Challenger: `[premise m]` goes FIRST (`premNum = m ?? linkNum`).
  *   - When `[DR1]` declared a chain (`chalDeclaredInDr1 === true`): in Rounds 3 and 4 (`DR3`/`DR4`,
  *     or omitted roundKey), carries `premNum` through `premiseToLink` (the collision map); a premise
- *     with no target gives `null` (no link). In `DR1`/`DR2`, `LINK n` presses Defender and gives `null`.
+ *     with no target gives `null` (no link). When `premiseToLink` is `null`/`undefined` (no `[CR3]`
+ *     premise list), uses the heading's own number `C<linkNum>`. In `DR1`/`DR2`, `LINK n` presses
+ *     Defender and gives `null`.
  *   - When `[DR1]` declared NO chain (legacy Case B): returns `C<premNum>`.
  */
 export function ownLinkId(
@@ -3679,7 +3756,10 @@ export function ownLinkId(
   if (opts?.chalDeclaredInDr1) {
     const rk = String(opts.roundKey || '').trim().toUpperCase();
     if (rk === 'DR1' || rk === 'DR2') return null;
-    const mapped = opts.premiseToLink?.get(keyNum);
+    if (opts.premiseToLink == null) {
+      return Number.isInteger(linkNum) && linkNum >= 1 && linkNum <= 12 ? `C${linkNum}` : null;
+    }
+    const mapped = opts.premiseToLink.get(keyNum);
     return mapped ? mapped.toUpperCase() : null;
   }
   return `C${keyNum}`;
@@ -3705,7 +3785,7 @@ export function extractDeclaredNarrowedLinkIds(
     'i',
   );
   const chalDeclared = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
-  const chalPremMap = chalDeclared ? buildChallengerPremiseToLinkMap(rounds) : null;
+  const chalPremMap = chalDeclared ? challengerPremiseMapForRounds(rounds) : null;
   forEachOwnRoundLine(rounds, side, (headingStripped, clean, rk) => {
     const m = headingStripped.match(narrowedHeadRe);
     if (!m) return;
@@ -3805,7 +3885,7 @@ export function findLastRoundOfOwnLinks(
   // "D1: [DR2] ..." and "D1: "..."" list the other side's words under this side's link.
   const otherSpeechRe = /^\s*(?:of\s+)?(?:[:.]|--|\u2014|\u2013)?\s*\[\s*(?:CR|DR)[1-4]\s*\]/i;
   const chalDeclaredLast = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
-  const chalPremMapLast = chalDeclaredLast ? buildChallengerPremiseToLinkMap(rounds) : null;
+  const chalPremMapLast = chalDeclaredLast ? challengerPremiseMapForRounds(rounds) : null;
   forEachOwnRoundLine(rounds, side, (line, _clean, rk) => {
     const n = Number(rk[2]);
     const lm = line.match(linkHeadRe);

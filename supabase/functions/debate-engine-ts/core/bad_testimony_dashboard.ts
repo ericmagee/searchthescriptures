@@ -83,7 +83,7 @@ import {
   type JudgeExitInterviewRecord,
 } from './exit_interview.ts';
 import {
-  buildChallengerPremiseToLinkMap,
+  challengerPremiseMapForRounds,
   extractCanonicalChecklist,
   extractComparableChargeLines,
   formatOverrideOutcome,
@@ -4559,7 +4559,7 @@ export function validateCardsDeterministic(
     if (cls === 'CLASS 1' && validateOpts?.enforceClass1DisputedGround === true) {
       const blk = extractEnclosingBlock(targetRound, effectiveQuote) || targetRound;
       const chalDeclBlk = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
-      const chalPremMapBlk = chalDeclBlk ? buildChallengerPremiseToLinkMap(rounds) : null;
+      const chalPremMapBlk = chalDeclBlk ? challengerPremiseMapForRounds(rounds) : null;
       const namedLinkIds = extractNamedLinkIdsFromBlock(side as BadTestimonySide, blk, rk, chalDeclBlk, chalPremMapBlk);
       const namedLinkBlocks = extractNamedLinkBlocksUpToRound(
         side as BadTestimonySide,
@@ -7611,7 +7611,7 @@ export function extractNamedLinkBlocksUpToRound(
   const out: string[] = [];
 
   const chalDeclaredInDr1ForBlocks = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
-  const chalPremMapForBlocks = chalDeclaredInDr1ForBlocks ? buildChallengerPremiseToLinkMap(rounds) : null;
+  const chalPremMapForBlocks = chalDeclaredInDr1ForBlocks ? challengerPremiseMapForRounds(rounds) : null;
   for (const rk of sideOrder) {
     const raw = String(rounds[rk] || '');
     if (!raw.trim()) continue;
@@ -7744,7 +7744,7 @@ export function resolveLinkIdForQuotedLine(
 
   const chalDeclaredInDr1 = hasDeclaredChallengerChain(rounds);
   const chalPremMap =
-    side === 'CHALLENGER' && chalDeclaredInDr1 ? buildChallengerPremiseToLinkMap(rounds, effectiveChecklist) : null;
+    side === 'CHALLENGER' && chalDeclaredInDr1 ? challengerPremiseMapForRounds(rounds, effectiveChecklist) : null;
   // Item 4 (`WALL-16899`) + `A5`: when Challenger has NO declared [DR1] chain (Case B) and DR3 does not
   // exist yet, allow temporary DR1 C1..Ck IDs until DR3 re-binds them. When [DR1] declares a chain (Case A),
   // [DR1] C1..Ck ARE the canonical IDs from Round 1 onward.
@@ -7903,7 +7903,7 @@ function resolveChallengerLinkFromDr3(
   const blockByLink = new Map<string, string[]>();
   let activeId: string | null = null;
   const chalDeclDr3 = hasDeclaredChallengerChain(rounds);
-  const chalPremMapDr3 = chalDeclDr3 ? buildChallengerPremiseToLinkMap(rounds, effectiveChecklist) : null;
+  const chalPremMapDr3 = chalDeclDr3 ? challengerPremiseMapForRounds(rounds, effectiveChecklist) : null;
   for (const ln of lines) {
     const p = parseLinkHeaderLine(ln, 'CHALLENGER', 'DR3', false, validIds, keystoneId, chalDeclDr3, chalPremMapDr3);
     if (p.matched && p.linkId) {
@@ -13634,7 +13634,7 @@ export function buildClass2LinkQuestionUserPrompt(params: {
     const blockText = String(held.enclosing_block || '').trim() ||
       extractEnclosingBlock(String(params.rounds[e.round] || ''), e.quote);
     const chalDeclL2 = e.side === 'CHALLENGER' && hasDeclaredChallengerChain(params.rounds);
-    const chalPremMapL2 = chalDeclL2 ? buildChallengerPremiseToLinkMap(params.rounds, params.checklist) : null;
+    const chalPremMapL2 = chalDeclL2 ? challengerPremiseMapForRounds(params.rounds, params.checklist) : null;
     const namedIds = extractNamedLinkIdsFromBlock(e.side, blockText, e.round, chalDeclL2, chalPremMapL2);
     const namedBlocks = extractNamedLinkBlocksUpToRound(e.side, e.round, namedIds, params.rounds);
     const blockAndNamedLinksText = [blockText, ...namedBlocks].filter(Boolean).join('\n\n');

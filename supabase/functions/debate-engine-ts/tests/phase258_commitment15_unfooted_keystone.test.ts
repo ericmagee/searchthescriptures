@@ -675,10 +675,12 @@ test('C15-6 (WALL-20101 Point C): Unlabeled CR3 premises resolve via (1) unquote
   assert.equal(chalCols.length, 3, 'ALL 3 unlabeled CR3 premises MUST produce collisions (zero presses lost)');
   assert.equal(chalCols.find(c => c.premise === 1)?.chal_link, 'C2', 'Step 1: unquoted link C2 resolved');
   assert.equal(chalCols.find(c => c.premise === 2)?.chal_link, 'C1', 'Step 2: quoted line matched DR1 C1');
-  assert.equal(chalCols.find(c => c.premise === 3)?.chal_link, 'C3', 'Step 3: unmatched premise fell back to keystone C3');
+  // WALL-20120 #1: Step 3 fallback MUST NEVER be the keystone (C3* is keystone of C1..C3*),
+  // so unmatched premise 3 falls back to the last non-keystone link C2 with its audit note.
+  assert.equal(chalCols.find(c => c.premise === 3)?.chal_link, 'C2', 'Step 3: unmatched premise fell back to last non-keystone C2 (never keystone C3)');
   assert.ok(
-    (cl.fallback_target_notes || []).some(n => n.includes('CHECKLIST_FALLBACK_TARGET') && /premise 3/i.test(n) && n.includes('C3')),
-    `Expected CHECKLIST_FALLBACK_TARGET audit note for Premise 3 -> C3, got ${JSON.stringify(cl.fallback_target_notes)}`,
+    (cl.fallback_target_notes || []).some(n => n.includes('CHECKLIST_FALLBACK_TARGET') && /premise 3/i.test(n) && n.includes('C2')),
+    `Expected CHECKLIST_FALLBACK_TARGET audit note for Premise 3 -> C2, got ${JSON.stringify(cl.fallback_target_notes)}`,
   );
   assert.equal((cl.skipped_unlinked || []).length, 0, 'skipped_unlinked MUST be empty');
 
@@ -780,4 +782,113 @@ test('C15-8 (WALL-20101 Point D2): hasKeystoneOwnUnfootedEntry matches joined-ID
   assert.equal(hasKeystoneOwnUnfootedEntry(['Not D3 and D5: UNFOOTED_L4'], 'D5'), false);
   assert.equal(hasKeystoneOwnUnfootedEntry(['I reject D3 and D5: UNFOOTED_L4'], 'D5'), false);
   assert.equal(hasKeystoneOwnUnfootedEntry(['D3: STANDS and D5: UNFOOTED_L4 does not hold'], 'D5'), false);
+});
+
+// ============================================================================
+// C15-9: WALL-20120 Point 1 & 2a -- Non-Keystone Fallback, DR3 Dual-Number Rule, No-List CR3
+// ============================================================================
+test('C15-9 (WALL-20120 #1 & #2a): Non-keystone Step 3 fallback (own number if non-keystone, else last non-keystone), DR3 LINK n [premise m] differing-numbers pre-check, and no-list CR3 heading fallback', () => {
+  // 1) Non-keystone fallback on 5-link chain C1..C5* (keystone=C5):
+  //    - premise 3 (non-keystone) -> C3 + audit note
+  //    - premise 5 (keystone!) -> C4 (last non-keystone!) + audit note
+  //    - premise 6 (does not exist) -> C4 (last non-keystone!) + audit note
+  const fbRounds: Record<string, string> = {
+    CR1: '### DECLARED CHAIN\n1. D1: Seed of David.',
+    DR1: [
+      '### DECLARED CHAIN',
+      '1. C1: Alpha point.',
+      '2. C2: Beta point.',
+      '3. C3: Gamma point.',
+      '4. C4: Delta point.',
+      '5. C5: Final keystone point.',
+    ].join('\n'),
+    CR3: [
+      "CHALLENGER'S UNSUPPORTED-L4 PREMISES:",
+      '1. "Unmatched remark one."',
+      'PRESSED WITH: Genesis 1:1 "In the beginning" [L2] bereshith -- MEANS: start',
+      '2. "Unmatched remark two."',
+      'PRESSED WITH: Genesis 1:2 "And the earth" [L2] erets -- MEANS: earth',
+      '3. "Unmatched remark three."',
+      'PRESSED WITH: Genesis 1:3 "Let there be light" [L2] or -- MEANS: light',
+      '4. "Unmatched remark four."',
+      'PRESSED WITH: Genesis 1:4 "God saw the light" [L2] tov -- MEANS: good',
+      '5. "Unmatched remark five."',
+      'PRESSED WITH: Genesis 1:5 "God called the light Day" [L2] yom -- MEANS: day',
+      '6. "Unmatched remark six."',
+      'PRESSED WITH: Genesis 1:6 "Let there be a firmament" [L2] raqia -- MEANS: expanse',
+    ].join('\n'),
+    DR3: '### LINK 1: SUPPORTED\n[L4] Step.',
+  };
+  const clFb = extractCanonicalChecklist(fbRounds);
+  const fbCols = clFb.collisions.filter(c => c.target_side === 'CHALLENGER');
+  assert.equal(fbCols.find(c => c.premise === 1)?.chal_link, 'C1');
+  assert.equal(fbCols.find(c => c.premise === 2)?.chal_link, 'C2');
+  assert.equal(fbCols.find(c => c.premise === 3)?.chal_link, 'C3');
+  assert.equal(fbCols.find(c => c.premise === 4)?.chal_link, 'C4');
+  assert.equal(fbCols.find(c => c.premise === 5)?.chal_link, 'C4', 'Keystone C5* must never be fallback target');
+  assert.equal(fbCols.find(c => c.premise === 6)?.chal_link, 'C4', 'Out-of-range premise 6 falls back to last non-keystone C4');
+  assert.equal((clFb.fallback_target_notes || []).length, 6, 'All 6 fallback hits keep their audit note');
+  assert.ok(!(clFb.fallback_target_notes || []).some(n => /\bC5\]/.test(n)), 'Zero fallback notes may target keystone C5');
+
+  // 2) DR3 dual-number heading rule (`LINK 6 [premise 4]` with differing numbers -> C6 BEFORE word matching):
+  const dualDiffRounds: Record<string, string> = {
+    CR1: '### DECLARED CHAIN\n1. D1: Seed of David.',
+    DR1: [
+      '### DECLARED CHAIN',
+      '1. C1: Alpha.',
+      '2. C2: Beta.',
+      '3. C3: Unrelated wording about conceptions in Scripture.',
+      '4. C4: Delta.',
+      '5. C5: Epsilon.',
+      '6. C6: Final keystone claim.',
+    ].join('\n'),
+    CR3: [
+      "CHALLENGER'S UNSUPPORTED-L4 PREMISES:",
+      '1. Unlabeled premise one.',
+      'PRESSED WITH: Genesis 1:1 "In the beginning" [L2] bereshith -- MEANS: start',
+      '4. Unlabeled premise four echoing "Unrelated wording about conceptions in Scripture."',
+      'PRESSED WITH: Genesis 4:1 "Adam knew Eve his wife" [L2] yada -- MEANS: conception',
+    ].join('\n'),
+    DR3: [
+      '## LINK 1 [premise 1]: SUPPORTED',
+      '[L4] Answer one.',
+      '## LINK 6 [premise 4]: SUPPORTED',
+      '[L4] Answer four on declared C6.',
+    ].join('\n'),
+  };
+  const clDualDiff = extractCanonicalChecklist(dualDiffRounds);
+  assert.equal(
+    clDualDiff.collisions.find(c => c.target_side === 'CHALLENGER' && c.premise === 4)?.chal_link,
+    'C6',
+    'DR3 LINK 6 [premise 4] with differing numbers must bind unlabeled premise 4 to C6 BEFORE word matching (not C3)',
+  );
+
+  // 3) Negative control: when EVERY DR3 dual-number heading has n === m, it says nothing -> word matching still wins!
+  const dualSameRounds: Record<string, string> = {
+    ...dualDiffRounds,
+    DR3: [
+      '## LINK 1 [premise 1]: SUPPORTED',
+      '[L4] Answer one.',
+      '## LINK 4 [premise 4]: SUPPORTED',
+      '[L4] Answer four where n === m.',
+    ].join('\n'),
+  };
+  const clDualSame = extractCanonicalChecklist(dualSameRounds);
+  assert.equal(
+    clDualSame.collisions.find(c => c.target_side === 'CHALLENGER' && c.premise === 4)?.chal_link,
+    'C3',
+    'When every DR3 dual-number heading has n === m, dual-number rule says nothing and Step 2 word matching resolves to C3',
+  );
+
+  // 4) No-list [CR3] fallback: ownLinkId uses heading number C<n> when CR3 holds no Challenger premise list
+  assert.equal(
+    ownLinkId('CHALLENGER', 4, '[premise 2]', { chalDeclaredInDr1: true, premiseToLink: null, roundKey: 'DR3' }),
+    'C4',
+    'When CR3 has no Challenger premise list (premiseToLink=null), ownLinkId uses heading number C4',
+  );
+  assert.equal(
+    ownLinkId('CHALLENGER', 4, '[premise 2]', { chalDeclaredInDr1: true, premiseToLink: new Map(), roundKey: 'DR3' }),
+    null,
+    'When CR3 DOES have a premise list (non-null Map) and premise 2 has no target, ownLinkId still returns null',
+  );
 });

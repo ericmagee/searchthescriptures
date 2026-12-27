@@ -1,7 +1,7 @@
 /** The blocks in which a side lays its layers, and what stands in them. Code reads; it judges nothing. */
 import { normalizeForVerbatimMatch } from './factual_appeal.ts';
 import { extractNormalizedVerseRefs } from './panel_artifacts.ts';
-import { buildChallengerPremiseToLinkMap, hasDeclaredChallengerChain, ownLinkId } from './verdict_ledger.ts';
+import { challengerPremiseMapForRounds, hasDeclaredChallengerChain, ownLinkId } from './verdict_ledger.ts';
 import type { CanonicalLink, LedgerSide } from './verdict_ledger.ts';
 
 export type Rounds = Record<string, string | null | undefined>;
@@ -49,7 +49,7 @@ export function ownLinksNamed(
 /** The blocks of a side: a heading or an ANSWER line opens one, and a paragraph that names a link belongs to it too. */
 export function blocksOfSide(rounds: Rounds, side: LedgerSide): Block[] {
   const chalDeclared = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
-  const chalPremMap = chalDeclared ? buildChallengerPremiseToLinkMap(rounds) : null;
+  const chalPremMap = chalDeclared ? challengerPremiseMapForRounds(rounds) : null;
   const out: Block[] = [];
   for (const round of roundsOf(side)) {
     const open: Array<{ level: number; links: string[]; skip: boolean }> = [];

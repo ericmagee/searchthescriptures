@@ -110,13 +110,21 @@ async function main() {
     assert.ok(/four registers|Luke 2:48/i.test(byIdB.C5));
     assert.ok(/Wherefore|Hebrews 2:14/i.test(byIdB.C6));
 
-    // All 6 Challenger collisions paired 1-to-1 with CR3 premises 1..6 -> C1..C6
+    // All 6 Challenger collisions paired to the declared DR1 links under live C3_USER_TEMPLATE + WALL-20120 #1:
+    // Run 70 CR3 premises 1..6 carry no LINK label and DR3 writes differing dual-number headings
+    // (`LINK 1 [premise 1]`, `LINK 3 [premise 2]`, `LINK 3 [premise 3]`, `LINK 6 [premise 4]`,
+    // `LINK 4 [premise 5]`, `LINK 5 [premise 6]`), so LINK n is the Challenger's own declared chain link.
+    const expectedTs70Targets: Record<number, string> = { 1: 'C1', 2: 'C3', 3: 'C3', 4: 'C6', 5: 'C4', 6: 'C5' };
     const chalCols = cl.collisions.filter(c => c.target_side === 'CHALLENGER');
     assert.equal(chalCols.length, 6, `Expected 6 Challenger collisions; got ${chalCols.length}`);
     for (let k = 1; k <= 6; k++) {
       const col = chalCols.find(c => c.premise === k);
       assert.ok(col, `Missing Challenger collision for CR3 premise ${k}`);
-      assert.equal(col.chal_link, `C${k}`, `CR3 premise ${k} must target C${k}, got ${col.chal_link}`);
+      assert.equal(
+        col.chal_link,
+        expectedTs70Targets[k],
+        `CR3 premise ${k} must target ${expectedTs70Targets[k]}, got ${col.chal_link}`,
+      );
     }
     // Verify zero UNLINKED_C pressed verses remain
     const unlinkedC = cl.pressed_verses.filter(v => v.target_link === 'UNLINKED_C');

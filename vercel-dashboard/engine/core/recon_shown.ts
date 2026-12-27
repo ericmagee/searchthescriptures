@@ -5,7 +5,7 @@
  */
 import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
 import { extractMeansHeaderQuote } from './panel_artifacts.ts';
-import { buildChallengerPremiseToLinkMap, findDr1KeystoneL4Block, hasDeclaredChallengerChain, ownLinkId, type CanonicalChecklist, type LedgerSide } from './verdict_ledger.ts';
+import { challengerPremiseMapForRounds, findDr1KeystoneL4Block, hasDeclaredChallengerChain, ownLinkId, type CanonicalChecklist, type LedgerSide } from './verdict_ledger.ts';
 import { TAKES_BACK_VERB } from './entry_reply.ts';
 import { belongsTo, isRuleLine, wordsWithdrawn } from './withdrawn_answer.ts';
 
@@ -114,7 +114,7 @@ export function linkBlocks(rounds: Rounds, checklist: CanonicalChecklist, id: st
   const idUp = upper(id);
   const claim = [...checklist.defender_links, ...checklist.challenger_links].find(l => upper(l.id) === idUp)?.claim || '';
   const chalDeclared = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
-  const chalPremMap = chalDeclared ? buildChallengerPremiseToLinkMap(rounds, checklist) : null;
+  const chalPremMap = chalDeclared ? challengerPremiseMapForRounds(rounds, checklist) : null;
   if (idUp === 'CK') {
     const out: Array<{ side: LedgerSide; round: string; text: string }> = [];
     const dr1 = String(rounds.DR1 || '');

@@ -657,9 +657,15 @@ await test('T5 (Layer B Replay 5 & 6): Step 2 validator run FIRST on verbatim-pa
   const sparkLedger = parseStoredV072VerdictToLedger(REPLAY_FIXTURE.ts58.judgments.spark.verdict_raw, 'spark');
   const glmLedger = parseStoredV072VerdictToLedger(REPLAY_FIXTURE.ts58.judgments.glm54.verdict_raw, 'glm54');
 
-  // 1. sol 1539 PASSES Step 2 cleanly (0 breaks -> DEFENDER WINS)
+  // 1. sol 1539 under live C3_USER_TEMPLATE + WALL-20101 B/C (WALL-20120 #2c):
+  //    TS58 DR3 `LINK 4: NARROWED TO` and `LINK 6: NARROWED TO` answer CR3 premises 4 & 6 targeting C5,
+  //    so `extractDeclaredNarrowedLinkIds` now marks C5 narrowed and Step 2 rightly flags old v0.72 sol 1539
+  //    (which graded C5 STANDS) with ONLY the single defect C5:UNREPORTED_NARROWING.
   const solVal = validateJudgeLedger(solLedger, realTs58Rounds);
-  assert.equal(solVal.valid, true, `sol 1539 passes Step 2 cleanly (defects=${JSON.stringify(solVal.defects)})`);
+  assert.equal(solVal.valid, false, `sol 1539 flags C5 UNREPORTED_NARROWING under live C3_USER_TEMPLATE numbering`);
+  assert.equal(solVal.defects.length, 1, `sol 1539 has only C5 UNREPORTED_NARROWING (defects=${JSON.stringify(solVal.defects)})`);
+  assert.equal(solVal.defects[0].item_id, 'C5');
+  assert.equal(solVal.defects[0].code, 'UNREPORTED_NARROWING');
   assert.equal(deriveSeatOutcome(solLedger).result_word, 'DEFENDER WINS');
 
   // 2. spark 1540 FAILS Step 2 on verbatim stored Jeremiah 22:30 & Luke 1:35 (FALSE_UNANSWERED + MISSING_FOUR_PARTS -> disqualified to Reserve!)
@@ -673,21 +679,22 @@ await test('T5 (Layer B Replay 5 & 6): Step 2 validator run FIRST on verbatim-pa
   const glmVal = validateJudgeLedger(glmLedger, realTs58Rounds);
   const glmDefectCodes = [...new Set(glmVal.defects.map(d => `${d.item_id}:${d.code}`))];
   console.log(
-    `    [Layer B TYPED v0.72->v0.73.1 verbatim TS58 Step 2] sol=${solVal.valid ? 'PASS(DEFENDER WINS)' : 'DISQ'} | ` +
+    `    [Layer B TYPED v0.72->v0.73.1 verbatim TS58 Step 2] sol=${solVal.valid ? 'PASS(DEFENDER WINS)' : 'DISQ(' + solVal.defects.map(d => `${d.item_id}:${d.code}`).join(',') + ')'} | ` +
       `spark=${sparkVal.valid ? 'PASS' : 'DISQ(' + sparkVal.defects.map(d => `${d.item_id}:${d.code}`).join(',') + ')'} | ` +
       `glm54=${glmVal.valid ? 'PASS(UNDERDETERMINED)' : 'DISQ(' + glmDefectCodes.join(',') + ')'}`,
   );
   // Verbatim glm54 fails Step 2 on real Run 58 rounds (e.g. D6/D4 quote/contradiction -> disqualified to Reserve, NOT coerced to DEFENDER WINS!)
   assert.equal(glmVal.valid, false, 'verbatim glm54 1541 fails Step 2 on real Run 58 rounds (disqualified to Reserve)');
 
-  // Live-path aggregation of Layer B passing seats (spark + glm54 disqualified -> Reserve needed, NO VERDICT until Reserve seats)
+  // Live-path aggregation of Layer B passing seats (sol, spark & glm54 disqualified -> Reserve needed, NO VERDICT until Reserve seats)
   const layerBPanel = aggregatePanelOutcomes([
     { seat: 'sol', derived: deriveSeatOutcome(solLedger), removed: !solVal.valid },
     { seat: 'spark', derived: deriveSeatOutcome(sparkLedger), removed: !sparkVal.valid },
     { seat: 'glm54', derived: deriveSeatOutcome(glmLedger), removed: !glmVal.valid },
   ]);
-  assert.equal(layerBPanel.seated_count, 1, 'Only sol 1539 passes Step 2 on raw TS58; spark & glm54 disqualified to Reserve');
-  assert.equal(layerBPanel.outcome, 'NO VERDICT', '1 seated judge triggers Reserve/Alternate substitution instead of silent coercion');
+  // WALL-20120 #2c: sol 1539 now also fails Step 2 on C5 UNREPORTED_NARROWING, leaving 0 seated judges and NO VERDICT.
+  assert.equal(layerBPanel.seated_count, 0, 'All 3 raw v0.72 TS58 seats fail Step 2 under live C3_USER_TEMPLATE numbering');
+  assert.equal(layerBPanel.outcome, 'NO VERDICT', '0 seated judges triggers Reserve/Alternate substitution instead of silent coercion');
 
   // Dedicated Replay 6 probe: glm54 D6 Matthew 1:25 footing contradiction + KJV mismatch + fabricated quote against real Run 58 rounds
   const glmContraLedger: VerdictLedger = {

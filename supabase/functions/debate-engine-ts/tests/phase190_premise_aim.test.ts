@@ -34,8 +34,10 @@ test('AIM-1 (A5 Case A + Case B): declared [DR1] chain aims by explicit LINK n; 
 test('AIM-2 (A5): two premises on one declared [DR1] chain link both aim at that declared link', () => {
   assert.deepEqual(aim(['1. LINK 3:', '2. LINK 3:', '3. LINK 1:'], plain), ['1>C3', '2>C3', '3>C1']);
 });
-test('AIM-3 (A5): a list without LINK falls back to premise number; LINK C n aims at declared C n', () => {
-  assert.deepEqual(aim(['1.', '2.', '3.'], plain), ['1>C1', '2>C2', '3>C3']);
+test('AIM-3 (A5): a list without LINK falls back to premise number (never keystone); LINK C n aims at declared C n', () => {
+  // WALL-20120 #1: fallback may never land on the keystone (C3* is the keystone of DR1's 3-link chain),
+  // so unlabeled premise 3 falls back to the last non-keystone link C2, while explicit LINK C3 still targets C3.
+  assert.deepEqual(aim(['1.', '2.', '3.'], plain), ['1>C1', '2>C2', '3>C2']);
   assert.deepEqual(aim(['1. LINK C3:', '2. LINK C1:', '3. LINK C2:'], plain), ['1>C3', '2>C1', '3>C2']);
 });
 test('AIM-4 (A5): declared [DR1] chain aims by explicit LINK n regardless of DR3 [premise m] tags', () => {

@@ -31,7 +31,17 @@ const CHAIN = '## DECLARED CHAIN\n1. The act is told of men.\n2. The covenant is
 const ROUNDS: Record<string, string> = {
   CR1: `## 1. The line comes by the mother\n[L4] ${HEADED}\n## 2. The promise stands\n[L4] The promise is told twice.\n\n## DECLARED CHAIN\n1. The line comes by the mother.\n2. The promise stands.`,
   DR1: `The other rows speak against it.\n[L4] ${STEP}\n\n${CHAIN}`,
-  CR3: `## LINK 1: SUPPORTED\n[L4] ${HEADED}\n## LINK 2: SUPPORTED\n[L4] The promise is told twice.`,
+  // WALL-20120 #2b: give synthetic CR3 a Challenger premise list so DR3 LINK 1 -> C1 and LINK 2 -> C2 under live C3_USER_TEMPLATE.
+  CR3: [
+    `## LINK 1: SUPPORTED\n[L4] ${HEADED}`,
+    '## LINK 2: SUPPORTED\n[L4] The promise is told twice.',
+    '',
+    "## CHALLENGER'S UNSUPPORTED-L4 PREMISES",
+    '1. LINK C1: The act is told of men.',
+    'PRESSED WITH: Genesis 4:1 "And Adam knew Eve his wife" [L2] yada -- MEANS: knowing is stated',
+    '2. LINK C2: The covenant is the origin of the child.',
+    'PRESSED WITH: Genesis 4:17 "And Cain knew his wife" [L2] yada -- MEANS: knowing is stated',
+  ].join('\n'),
   // The step is said again under link 1 before the link that declares it.
   DR3: `## LINK 1: SUPPORTED\n[L1] Genesis 4:1 "And Adam knew Eve his wife"\n[L4] ${STEP}\n## LINK 2: SUPPORTED\n[L1] Genesis 4:17 "And Cain knew his wife"\n[L4] ${STEP}`,
 };
