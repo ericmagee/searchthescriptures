@@ -134,7 +134,9 @@ const {
   pathToFileURL(path.join(REPO_ROOT, 'supabase/functions/debate-engine-ts/orchestrator/transports.ts')).href
 );
 const {
+  classRuleOf,
   isPhase2TwoCallActive,
+  READER_POSTURE_ACCEPT_LINE,
   resolveBadTestimonyDashboardConfig,
 } = await import(
   pathToFileURL(path.join(REPO_ROOT, 'supabase/functions/debate-engine-ts/core/bad_testimony_dashboard.ts')).href
@@ -239,7 +241,7 @@ function findLoadedDebate(
 
 interface PriceRow {
   model: string;
-  fam: 'meta' | 'openai';
+  fam: 'meta' | 'openai' | 'zai';
   inputPerM: number;
   cachePerM: number;
   outputPerM: number;
@@ -310,6 +312,102 @@ const SEAT_PRICES: Record<SeatName, PriceRow> = {
     estOutReturn: 3_000,
   },
 };
+
+// WALL-20108 #2(d): True verified model pricing for override-check seats so terra-A, ember11,
+// btd_backup, and btd_admin NEVER fall back to SEAT_PRICES.sol ($2.00/$0.10/$10.00).
+type OverrideSeatName = 'terra-A' | 'terra-B' | 'ember11' | 'btd_backup' | 'btd_admin';
+type AnySeatName = SeatName | OverrideSeatName;
+
+const OVERRIDE_SEAT_PRICES: Record<OverrideSeatName, PriceRow> = {
+  'terra-A': {
+    model: 'openai/gpt-6.1-terra',
+    fam: 'openai',
+    inputPerM: 1.0,
+    cachePerM: 0.05,
+    outputPerM: 5.0,
+    maxOutWhole: 4_096,
+    maxOutPart: 4_096,
+    maxOutReturn: 2_048,
+    estOutWhole: 650,
+    estOutPart: 650,
+    estOutSinglePress: 650,
+    estOutReturn: 250,
+  },
+  'terra-B': {
+    model: 'openai/gpt-6.1-terra',
+    fam: 'openai',
+    inputPerM: 1.0,
+    cachePerM: 0.05,
+    outputPerM: 5.0,
+    maxOutWhole: 4_096,
+    maxOutPart: 4_096,
+    maxOutReturn: 2_048,
+    estOutWhole: 650,
+    estOutPart: 650,
+    estOutSinglePress: 650,
+    estOutReturn: 250,
+  },
+  ember11: {
+    model: 'meta/muse-ember-1.1',
+    fam: 'meta',
+    inputPerM: 0.07,
+    cachePerM: 0.002,
+    outputPerM: 0.35,
+    maxOutWhole: 32_768,
+    maxOutPart: 8_192,
+    maxOutReturn: 8_192,
+    estOutWhole: 650,
+    estOutPart: 650,
+    estOutSinglePress: 650,
+    estOutReturn: 250,
+  },
+  btd_backup: {
+    model: 'openai/gpt-6-luna',
+    fam: 'openai',
+    inputPerM: 0.1,
+    cachePerM: 0.005,
+    outputPerM: 0.5,
+    maxOutWhole: 32_768,
+    maxOutPart: 8_192,
+    maxOutReturn: 8_192,
+    estOutWhole: 650,
+    estOutPart: 650,
+    estOutSinglePress: 650,
+    estOutReturn: 250,
+  },
+  btd_admin: {
+    model: 'zai/glm-5.3-flashx-legal',
+    fam: 'zai',
+    inputPerM: 0.37,
+    cachePerM: 0.075,
+    outputPerM: 1.25,
+    maxOutWhole: 65_536,
+    maxOutPart: 16_384,
+    maxOutReturn: 16_384,
+    estOutWhole: 900,
+    estOutPart: 900,
+    estOutSinglePress: 900,
+    estOutReturn: 300,
+  },
+};
+
+function resolvePriceRow(seat: string, model?: unknown): PriceRow {
+  const s = String(seat || '').trim();
+  if (s in SEAT_PRICES) return SEAT_PRICES[s as SeatName];
+  if (s in OVERRIDE_SEAT_PRICES) return OVERRIDE_SEAT_PRICES[s as OverrideSeatName];
+  if (s.toLowerCase() === 'luna') return OVERRIDE_SEAT_PRICES.btd_backup;
+  const bare = String(model || '').trim().toLowerCase().split('/').pop() || '';
+  if (bare.includes('gpt-6.1-terra') || bare.includes('gpt-6-1-terra')) return OVERRIDE_SEAT_PRICES['terra-A'];
+  if (bare.includes('gpt-6.2-sol') || bare.includes('gpt-6-2-sol')) return SEAT_PRICES.sol62;
+  if (bare.includes('gpt-6.1-sol') || bare.includes('gpt-6-1-sol')) return SEAT_PRICES.sol;
+  if (bare.includes('muse-spark')) return SEAT_PRICES.spark;
+  if (bare.includes('muse-ember-1.1') || bare.includes('muse-ember-1-1')) return OVERRIDE_SEAT_PRICES.ember11;
+  if (bare.includes('gpt-6-luna')) return OVERRIDE_SEAT_PRICES.btd_backup;
+  if (bare.includes('glm-5.3-flashx-legal')) return OVERRIDE_SEAT_PRICES.btd_admin;
+  return SEAT_PRICES.sol;
+}
+
+const PAID_RUN_ALREADY_SPENT_USD = 0.86; // WALL-20107 / WALL-20108 #2(d): 8 saved replies on 6e7e7bc76 prior to pause
 
 const md5 = (s: string): string => crypto.createHash('md5').update(s).digest('hex');
 const estTokensFromChars = (chars: number): number => Math.ceil(chars / 3.2);
@@ -876,7 +974,7 @@ function compareFirstRequestWithStoredLive(
 interface CallCostEstimate {
   debate: string;
   presses: number;
-  seat: SeatName;
+  seat: AnySeatName;
   model: string;
   stage: string;
   est_input_tokens: number;
@@ -902,6 +1000,23 @@ function buildMoneyWalkForMode(
     source: string;
   }>;
   calls: CallCostEstimate[];
+  override_check_calls_summary: {
+    total_override_check_calls: number;
+    override_check_realistic_usd: number;
+    override_check_largest_usd: number;
+    debates_with_entered_concedes: string[];
+    pricing_rates_used: Record<string, { model: string; inputPerM: number; cachePerM: number; outputPerM: number }>;
+  };
+  paid_run_budget_comparison: {
+    hard_cap_usd: number;
+    already_spent_usd: number;
+    remaining_cap_after_already_spent_usd: number;
+    new_expected_realistic_with_returns_and_overrides_usd: number;
+    new_expected_uncached_sol62_larger_call1_with_overrides_usd: number;
+    headroom_below_hard_cap_realistic_usd: number;
+    headroom_below_hard_cap_uncached_sol62_larger_call1_usd: number;
+    expected_additional_spend_after_reusing_086_usd: number;
+  };
   per_debate_realistic_with_returns_usd: Record<string, number>;
   total_largest_no_returns_usd: number;
   total_largest_with_returns_usd: number;
@@ -1152,12 +1267,75 @@ function buildMoneyWalkForMode(
         });
       }
     }
+
+    // WALL-20108 #2(d): Account for override-check calls (POSTURE + ASK for both approvers) on any
+    // debate that actually has scoped entered concedes (my2hfldr D5: KEYSTONE_SELF_CONCEDE;
+    // mxxeu5zi & my4jcz16 have 0 entered concedes). Priced at exact true model rates (terra-A at
+    // gpt-6.1-terra $1.00/$0.05/$5.00, sol62 at $2.00/$0.10/$10.00, ember11 at $0.07/$0.002/$0.35).
+    const scopedEntered = (
+      (scopedCp.bad_testimony_dashboard as { phase2_entered_conceded?: Array<{ id?: string; source?: string }> } | undefined)
+        ?.phase2_entered_conceded || []
+    );
+    if (scopedEntered.length > 0) {
+      const addOverridePair = (
+        parentStage: string,
+        approverSeat: AnySeatName,
+        postureMaxOut: number,
+        askMaxOut: number,
+      ) => {
+        const pr = resolvePriceRow(approverSeat);
+        const postureIn = 2_400;
+        const postureEstOut = 260;
+        calls.push({
+          debate: target.key,
+          presses: pressCount,
+          seat: approverSeat,
+          model: pr.model,
+          stage: `${parentStage}_OVERRIDE_CHECK_POSTURE`,
+          est_input_tokens: postureIn,
+          cached_prefix_tokens: 0,
+          max_output_tokens: postureMaxOut,
+          est_output_tokens: postureEstOut,
+          largest_cost_usd: (postureIn * pr.inputPerM + postureMaxOut * pr.outputPerM) / 1e6,
+          realistic_cost_usd: (postureIn * pr.inputPerM + postureEstOut * pr.outputPerM) / 1e6,
+        });
+        const askIn = 5_800;
+        const askCached = 1_800;
+        const askEstOut = 700;
+        calls.push({
+          debate: target.key,
+          presses: pressCount,
+          seat: approverSeat,
+          model: pr.model,
+          stage: `${parentStage}_OVERRIDE_CHECK_ASK`,
+          est_input_tokens: askIn,
+          cached_prefix_tokens: askCached,
+          max_output_tokens: askMaxOut,
+          est_output_tokens: askEstOut,
+          largest_cost_usd: (askIn * pr.inputPerM + askMaxOut * pr.outputPerM) / 1e6,
+          realistic_cost_usd: ((askIn - askCached) * pr.inputPerM + askCached * pr.cachePerM + askEstOut * pr.outputPerM) / 1e6,
+        });
+      };
+      // Budget for judge Call 2 + Step 2 retry override checks (terra-A + sol62) and CE override check (terra-A + ember11).
+      addOverridePair('PANEL_JUDGING_CALL2', 'terra-A', 2_048, 4_096);
+      addOverridePair('PANEL_JUDGING_CALL2', 'sol62', 8_192, 32_768);
+      addOverridePair('PANEL_CURING_STEP2_RETRY', 'terra-A', 2_048, 4_096);
+      addOverridePair('PANEL_CURING_STEP2_RETRY', 'sol62', 8_192, 32_768);
+      if (SEATS_ARG.includes('sol62')) {
+        addOverridePair('WAVE_BJ_CENTRAL_ENFORCER', 'terra-A', 2_048, 4_096);
+        addOverridePair('WAVE_BJ_CENTRAL_ENFORCER', 'ember11', 8_192, 32_768);
+      }
+    }
   }
 
-  const isRet = (c: CallCostEstimate) => c.stage.includes('RETURN');
+  const isRet = (c: CallCostEstimate) => c.stage.includes('RETURN') || c.stage.includes('_OVERRIDE_CHECK_');
+  const isOverrideCheck = (c: CallCostEstimate) => c.stage.includes('_OVERRIDE_CHECK_');
   const sum = (arr: CallCostEstimate[], f: (c: CallCostEstimate) => number) =>
     Number(arr.reduce((a, b) => a + f(b), 0).toFixed(4));
 
+  const overrideCalls = calls.filter(isOverrideCheck);
+  const overrideCheckRealisticUsd = sum(overrideCalls, c => c.realistic_cost_usd);
+  const overrideCheckLargestUsd = sum(overrideCalls, c => c.largest_cost_usd);
   const total_largest_no_returns_usd = sum(calls.filter(c => !isRet(c)), c => c.largest_cost_usd);
   const total_largest_with_returns_usd = sum(calls, c => c.largest_cost_usd);
   const total_realistic_no_returns_usd = sum(calls.filter(c => !isRet(c)), c => c.realistic_cost_usd);
@@ -1166,18 +1344,33 @@ function buildMoneyWalkForMode(
   // (1) Uncached Sol 6.2 returns (0% cache hit on CENTRAL_ENFORCER_TEXT10_RETURN)
   // (2) Larger Call 1 output on mxxeu5zi (3,500 est output tokens instead of 1,200)
   const uncachedSol62Delta = calls
-    .filter(c => c.seat === 'sol62' && c.cached_prefix_tokens > 0)
+    .filter(c => c.seat === 'sol62' && !isOverrideCheck(c) && c.cached_prefix_tokens > 0)
     .reduce((acc, c) => acc + (c.cached_prefix_tokens * (SEAT_PRICES.sol62.inputPerM - SEAT_PRICES.sol62.cachePerM)) / 1e6, 0);
   const largerCall1Delta = calls
     .filter(c => c.stage === 'JUDGE_CALL1_STATEMENT')
-    .reduce((acc, c) => acc + (Math.max(0, 3_500 - c.est_output_tokens) * (SEAT_PRICES[c.seat]?.outputPerM ?? 10.0)) / 1e6, 0);
+    .reduce((acc, c) => acc + (Math.max(0, 3_500 - c.est_output_tokens) * resolvePriceRow(c.seat, c.model).outputPerM) / 1e6, 0);
   const total_realistic_uncached_sol62_with_returns_usd = Number((total_realistic_with_returns_usd + uncachedSol62Delta).toFixed(4));
   const total_realistic_uncached_sol62_larger_call1_with_returns_usd = Number(
     (total_realistic_with_returns_usd + uncachedSol62Delta + largerCall1Delta).toFixed(4),
   );
+  const paidRunBudgetComparison = {
+    hard_cap_usd: HARD_CAP_USD,
+    already_spent_usd: PAID_RUN_ALREADY_SPENT_USD,
+    remaining_cap_after_already_spent_usd: Number((HARD_CAP_USD - PAID_RUN_ALREADY_SPENT_USD).toFixed(4)),
+    new_expected_realistic_with_returns_and_overrides_usd: total_realistic_with_returns_usd,
+    new_expected_uncached_sol62_larger_call1_with_overrides_usd: total_realistic_uncached_sol62_larger_call1_with_returns_usd,
+    headroom_below_hard_cap_realistic_usd: Number((HARD_CAP_USD - total_realistic_with_returns_usd).toFixed(4)),
+    headroom_below_hard_cap_uncached_sol62_larger_call1_usd: Number(
+      (HARD_CAP_USD - total_realistic_uncached_sol62_larger_call1_with_returns_usd).toFixed(4),
+    ),
+    expected_additional_spend_after_reusing_086_usd: Number(
+      Math.max(0, total_realistic_with_returns_usd - PAID_RUN_ALREADY_SPENT_USD).toFixed(4),
+    ),
+  };
   const w4SizingNotes = [
-    `Sol 6.2 uncached return sensitivity: +$${uncachedSol62Delta.toFixed(4)} -> $${total_realistic_uncached_sol62_with_returns_usd.toFixed(4)} (stop=$${HARD_CAP_USD.toFixed(2)})`,
-    `Larger Call 1 output (3,500 tok vs 1,200 tok on mxxeu5zi) + uncached Sol 6.2 sensitivity: +$${(uncachedSol62Delta + largerCall1Delta).toFixed(4)} -> $${total_realistic_uncached_sol62_larger_call1_with_returns_usd.toFixed(4)} (stop=$${HARD_CAP_USD.toFixed(2)})`,
+    `Override-check calls included (my2hfldr D5 KEYSTONE_SELF_CONCEDE: ${overrideCalls.length} calls across terra-A / sol62 / ember11): realistic +$${overrideCheckRealisticUsd.toFixed(4)}, largest +$${overrideCheckLargestUsd.toFixed(4)}`,
+    `Sol 6.2 uncached return sensitivity: +$${uncachedSol62Delta.toFixed(4)} -> $${total_realistic_uncached_sol62_with_returns_usd.toFixed(4)} (stop=$${HARD_CAP_USD.toFixed(2)}, already_spent=$${PAID_RUN_ALREADY_SPENT_USD.toFixed(2)}, remaining_cap=$${paidRunBudgetComparison.remaining_cap_after_already_spent_usd.toFixed(2)})`,
+    `Larger Call 1 output (3,500 tok vs 1,200 tok on mxxeu5zi) + uncached Sol 6.2 sensitivity: +$${(uncachedSol62Delta + largerCall1Delta).toFixed(4)} -> $${total_realistic_uncached_sol62_larger_call1_with_returns_usd.toFixed(4)} (stop=$${HARD_CAP_USD.toFixed(2)}, headroom=$${paidRunBudgetComparison.headroom_below_hard_cap_uncached_sol62_larger_call1_usd.toFixed(4)})`,
   ];
   const perDebateRealistic: Record<string, number> = {};
   for (const { target } of loadedDebates) {
@@ -1197,6 +1390,45 @@ function buildMoneyWalkForMode(
       : 'TARGETED_CHECKLISTS_WITH_FOUR_LAYERS_AND_FULL_8_ROUNDS (1 + 1 + 12 = 14 presses, full CR1..DR4 transcripts + served sheets)',
     four_layers_token_accounting: fourLayersAccounting,
     calls,
+    override_check_calls_summary: {
+      total_override_check_calls: overrideCalls.length,
+      override_check_realistic_usd: overrideCheckRealisticUsd,
+      override_check_largest_usd: overrideCheckLargestUsd,
+      debates_with_entered_concedes: [...new Set(overrideCalls.map(c => c.debate))],
+      pricing_rates_used: {
+        'terra-A': {
+          model: OVERRIDE_SEAT_PRICES['terra-A'].model,
+          inputPerM: OVERRIDE_SEAT_PRICES['terra-A'].inputPerM,
+          cachePerM: OVERRIDE_SEAT_PRICES['terra-A'].cachePerM,
+          outputPerM: OVERRIDE_SEAT_PRICES['terra-A'].outputPerM,
+        },
+        sol62: {
+          model: SEAT_PRICES.sol62.model,
+          inputPerM: SEAT_PRICES.sol62.inputPerM,
+          cachePerM: SEAT_PRICES.sol62.cachePerM,
+          outputPerM: SEAT_PRICES.sol62.outputPerM,
+        },
+        ember11: {
+          model: OVERRIDE_SEAT_PRICES.ember11.model,
+          inputPerM: OVERRIDE_SEAT_PRICES.ember11.inputPerM,
+          cachePerM: OVERRIDE_SEAT_PRICES.ember11.cachePerM,
+          outputPerM: OVERRIDE_SEAT_PRICES.ember11.outputPerM,
+        },
+        btd_backup: {
+          model: OVERRIDE_SEAT_PRICES.btd_backup.model,
+          inputPerM: OVERRIDE_SEAT_PRICES.btd_backup.inputPerM,
+          cachePerM: OVERRIDE_SEAT_PRICES.btd_backup.cachePerM,
+          outputPerM: OVERRIDE_SEAT_PRICES.btd_backup.outputPerM,
+        },
+        btd_admin: {
+          model: OVERRIDE_SEAT_PRICES.btd_admin.model,
+          inputPerM: OVERRIDE_SEAT_PRICES.btd_admin.inputPerM,
+          cachePerM: OVERRIDE_SEAT_PRICES.btd_admin.cachePerM,
+          outputPerM: OVERRIDE_SEAT_PRICES.btd_admin.outputPerM,
+        },
+      },
+    },
+    paid_run_budget_comparison: paidRunBudgetComparison,
     per_debate_realistic_with_returns_usd: perDebateRealistic,
     total_largest_no_returns_usd,
     total_largest_with_returns_usd,
@@ -1250,6 +1482,15 @@ function createFailFastFetch(baseFetch: typeof fetch): typeof fetch {
   }) as typeof fetch;
 }
 
+interface ProviderKeyMissingRefusal {
+  stage: string;
+  seat: string;
+  fam: string;
+  model: string;
+  booked_usd: number;
+  reason: string;
+}
+
 interface GuardedLlmHandle {
   llm: { call: (req: Record<string, unknown>) => Promise<Record<string, unknown>> };
   getSpentUsd: () => number;
@@ -1263,6 +1504,7 @@ interface GuardedLlmHandle {
   getFatalError: () => Error | null;
   latchFatalError: (err: unknown) => Error;
   persistedCalls: Array<Record<string, unknown>>;
+  providerKeyMissingRefusals: ProviderKeyMissingRefusal[];
 }
 
 interface SavedRawRecord {
@@ -1290,6 +1532,75 @@ interface SavedRawRecord {
   _reqId?: string;
 }
 
+// WALL-20108 #2(a) & #2(b): Exact mirror of orchestrator/four_layers_request.ts lines 25-51 & 104-107.
+// Stages excluded by NOT_TOUCHED or SIGNED_BY_JUDGES (including ALL *_OVERRIDE_CHECK_* and ACCEPT_* stages),
+// or calls that do not ask layers / do not hold the debate record, intentionally carry no 'THE SERVED SHEET'.
+// Every other stage in this test MUST carry 'THE SERVED SHEET' or fail closed BEFORE any wire call.
+const FOUR_LAYERS_NOT_TOUCHED_RE = /^(?:ROUND_|ACCEPT_|SYNTHESIS$|ORDER7_|.*_OVERRIDE_CHECK_)/;
+const FOUR_LAYERS_SIGNED_BY_JUDGES_RE = /^ACCEPT_(?:ENFORCER_)?POSTURE(?:_RETURN)?$/;
+const FOUR_LAYERS_ASKS_LAYERS_RE = /`l2`|"l2"|\[L2\] (?:<|the Hebrew|Hebrew\/Greek)/;
+const FOUR_LAYERS_HOLDS_RECORD_RE = /(?:CR|DR)[1-4]/;
+const FOUR_LAYERS_ROUNDS_IN_SYSTEM_RE = /^DEBATE ROUNDS \(cached full record/m;
+const FOUR_LAYERS_POSTURE_RE = /^(?:ENFORCER |READER )?POSTURE FOR ACCEPTANCE/;
+
+interface StageSheetReachabilityRow {
+  stage_pattern: string;
+  sample_stage: string;
+  caller_site: string;
+  seats: string;
+  with_four_layers_attaches_served_sheet: boolean;
+  reason: string;
+}
+
+const WALL20108_STAGE_SHEET_TABLE: StageSheetReachabilityRow[] = [
+  { stage_pattern: 'PANEL_JUDGING', sample_stage: 'PANEL_JUDGING', caller_site: 'stages_panel.ts:11132 -> 9787', seats: 'spark, sol, chatgpt', with_four_layers_attaches_served_sheet: true, reason: 'four_layers_request.ts:42-90 (asks layers + user holds CR1..DR4)' },
+  { stage_pattern: 'PANEL_JUDGING_EMPTY_RETRY', sample_stage: 'PANEL_JUDGING_EMPTY_RETRY', caller_site: 'stages_panel.ts:11132 -> 9847', seats: 'spark, sol, chatgpt', with_four_layers_attaches_served_sheet: true, reason: 'four_layers_request.ts:42-90 (asks layers + user holds CR1..DR4)' },
+  { stage_pattern: 'PANEL_CALL1_SENDBACK_A4[_PART<k>]', sample_stage: 'PANEL_CALL1_SENDBACK_A4', caller_site: 'stages_panel.ts:11663 / parts_call.ts:71', seats: 'spark, sol, chatgpt', with_four_layers_attaches_served_sheet: true, reason: 'four_layers_request.ts:42-90 (asks layers + user holds CR1..DR4)' },
+  { stage_pattern: 'PANEL_CALL1_SENDBACK_V2[_PART<k>]', sample_stage: 'PANEL_CALL1_SENDBACK_V2', caller_site: 'stages_panel.ts:11663 / parts_call.ts:71', seats: 'spark, sol, chatgpt', with_four_layers_attaches_served_sheet: true, reason: 'four_layers_request.ts:42-90 (asks layers + user holds CR1..DR4)' },
+  { stage_pattern: 'PANEL_JUDGING_CALL2', sample_stage: 'PANEL_JUDGING_CALL2', caller_site: 'stages_panel.ts:11990 -> 9787', seats: 'spark (whole)', with_four_layers_attaches_served_sheet: true, reason: 'four_layers_request.ts:42-90 (asks layers + user holds CR1..DR4)' },
+  { stage_pattern: 'PANEL_JUDGING_CALL2_EMPTY_RETRY / _UNREADABLE_RETRY[_EMPTY_RETRY]', sample_stage: 'PANEL_JUDGING_CALL2_UNREADABLE_RETRY', caller_site: 'stages_panel.ts:11990-12035 -> 9787, 9847', seats: 'spark (whole)', with_four_layers_attaches_served_sheet: true, reason: 'four_layers_request.ts:42-90 (asks layers + user holds CR1..DR4)' },
+  { stage_pattern: 'PANEL_JUDGING_CALL2_PART<k>[_SHORT|_RULINGS][_RETRY]', sample_stage: 'PANEL_JUDGING_CALL2_PART1', caller_site: 'stages_panel.ts:11966, 2436-2446 / sheet_parts.ts:54', seats: 'sol, chatgpt (parts)', with_four_layers_attaches_served_sheet: true, reason: 'four_layers_request.ts:42-90 (asks layers + user holds CR1..DR4)' },
+  { stage_pattern: 'PANEL_UNFINISHED_SHEET[_RETRY]', sample_stage: 'PANEL_UNFINISHED_SHEET', caller_site: 'stages_panel.ts:4683,4694', seats: 'spark, sol, chatgpt', with_four_layers_attaches_served_sheet: true, reason: 'four_layers_request.ts:42-90 (asks layers + user holds CR1..DR4)' },
+  { stage_pattern: 'PANEL_CURING_STEP2_RETRY[_AGAIN]', sample_stage: 'PANEL_CURING_STEP2_RETRY', caller_site: 'stages_panel.ts:2709 / override_check.ts:327', seats: 'spark, sol, chatgpt', with_four_layers_attaches_served_sheet: true, reason: 'four_layers_request.ts:42-90 (asks layers + user holds CR1..DR4)' },
+  { stage_pattern: 'WAVE_BJ_CENTRAL_ENFORCER', sample_stage: 'WAVE_BJ_CENTRAL_ENFORCER', caller_site: 'stages_panel.ts:5726', seats: 'sol62', with_four_layers_attaches_served_sheet: true, reason: 'four_layers_request.ts:42-90 (asks layers + system matches ROUNDS_IN_SYSTEM)' },
+  { stage_pattern: 'WAVE_BJ_CENTRAL_ENFORCER_DASHBOARD_SIGNOFF_RETRY', sample_stage: 'WAVE_BJ_CENTRAL_ENFORCER_DASHBOARD_SIGNOFF_RETRY', caller_site: 'stages_panel.ts:5739-5757 -> stages_dashboard.ts:1313', seats: 'sol62', with_four_layers_attaches_served_sheet: true, reason: 'four_layers_request.ts:42-90 (asks layers + system matches ROUNDS_IN_SYSTEM)' },
+  { stage_pattern: 'WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK[_AGAIN]', sample_stage: 'WAVE_BJ_CENTRAL_ENFORCER_CONCEDE_SENDBACK', caller_site: 'stages_panel.ts:5817 / override_check.ts:327', seats: 'sol62', with_four_layers_attaches_served_sheet: true, reason: 'four_layers_request.ts:42-90 (asks layers + system matches ROUNDS_IN_SYSTEM)' },
+  { stage_pattern: 'WAVE_BJ_CENTRAL_ENFORCER_LAST_WORDS_SENDBACK', sample_stage: 'WAVE_BJ_CENTRAL_ENFORCER_LAST_WORDS_SENDBACK', caller_site: 'stages_panel.ts:5925', seats: 'sol62', with_four_layers_attaches_served_sheet: true, reason: 'four_layers_request.ts:42-90 (asks layers + system matches ROUNDS_IN_SYSTEM)' },
+  { stage_pattern: 'WAVE_BJ_CENTRAL_ENFORCER_LAYERS_SENDBACK', sample_stage: 'WAVE_BJ_CENTRAL_ENFORCER_LAYERS_SENDBACK', caller_site: 'stages_panel.ts:5997', seats: 'sol62', with_four_layers_attaches_served_sheet: true, reason: 'four_layers_request.ts:42-90 (asks layers + system matches ROUNDS_IN_SYSTEM)' },
+  { stage_pattern: 'WAVE_BJ_CENTRAL_ENFORCER_UNDECIDED_RETURN', sample_stage: 'WAVE_BJ_CENTRAL_ENFORCER_UNDECIDED_RETURN', caller_site: 'stages_panel.ts:6259', seats: 'sol62', with_four_layers_attaches_served_sheet: true, reason: 'four_layers_request.ts:42-90 (asks layers + system matches ROUNDS_IN_SYSTEM)' },
+  { stage_pattern: 'PANEL_JUDGING_OVERRIDE_CHECK_{POSTURE,POSTURE_RETRY,ASK,ASK_AGAIN}', sample_stage: 'PANEL_JUDGING_OVERRIDE_CHECK_POSTURE', caller_site: 'stages_panel.ts:2114,11254 -> override_approval.ts:274 -> override_ground_checker.ts:714,752', seats: 'terra-A, sol62 (or btd_admin->btd_backup on COUNT)', with_four_layers_attaches_served_sheet: false, reason: 'four_layers_request.ts:25,107 NOT_TOUCHED matches .*_OVERRIDE_CHECK_' },
+  { stage_pattern: 'PANEL_JUDGING_CALL2[_UNREADABLE_RETRY]_OVERRIDE_CHECK_{POSTURE,POSTURE_RETRY,ASK,ASK_AGAIN}', sample_stage: 'PANEL_JUDGING_CALL2_OVERRIDE_CHECK_POSTURE', caller_site: 'stages_panel.ts:2114 -> override_approval.ts:274 -> override_ground_checker.ts:714,752', seats: 'terra-A, sol62 (or btd_admin->btd_backup on COUNT)', with_four_layers_attaches_served_sheet: false, reason: 'four_layers_request.ts:25,107 NOT_TOUCHED matches .*_OVERRIDE_CHECK_' },
+  { stage_pattern: 'PANEL_CURING_STEP2_RETRY_OVERRIDE_CHECK_{POSTURE,POSTURE_RETRY,ASK,ASK_AGAIN}', sample_stage: 'PANEL_CURING_STEP2_RETRY_OVERRIDE_CHECK_POSTURE', caller_site: 'stages_panel.ts:2830 -> override_approval.ts:274 -> override_ground_checker.ts:714,752', seats: 'terra-A, sol62 (or btd_admin->btd_backup on COUNT)', with_four_layers_attaches_served_sheet: false, reason: 'four_layers_request.ts:25,107 NOT_TOUCHED matches .*_OVERRIDE_CHECK_' },
+  { stage_pattern: 'WAVE_BJ_CENTRAL_ENFORCER_OVERRIDE_CHECK_{POSTURE,POSTURE_RETRY,ASK,ASK_AGAIN}', sample_stage: 'WAVE_BJ_CENTRAL_ENFORCER_OVERRIDE_CHECK_POSTURE', caller_site: 'stages_panel.ts:5777 -> override_approval.ts:274 -> override_ground_checker.ts:714,752', seats: 'terra-A, ember11 (or btd_admin->btd_backup on COUNT)', with_four_layers_attaches_served_sheet: false, reason: 'four_layers_request.ts:25,107 NOT_TOUCHED matches .*_OVERRIDE_CHECK_' },
+  { stage_pattern: 'WAVE_BJ_CENTRAL_ENFORCER_SENDBACK_OVERRIDE_CHECK_{POSTURE,POSTURE_RETRY,ASK,ASK_AGAIN}', sample_stage: 'WAVE_BJ_CENTRAL_ENFORCER_SENDBACK_OVERRIDE_CHECK_ASK', caller_site: 'stages_panel.ts:5777 -> override_approval.ts:274 -> override_ground_checker.ts:714,752', seats: 'terra-A, ember11 (or btd_admin->btd_backup on COUNT)', with_four_layers_attaches_served_sheet: false, reason: 'four_layers_request.ts:25,107 NOT_TOUCHED matches .*_OVERRIDE_CHECK_' },
+  { stage_pattern: 'ACCEPT_[ENFORCER_]POSTURE[_RETURN] / ACCEPT_READER_POSTURE[_RETURN]', sample_stage: 'ACCEPT_POSTURE', caller_site: 'stages_intake.ts (defensive; not reached in this test)', seats: 'judges / enforcers / readers', with_four_layers_attaches_served_sheet: false, reason: 'four_layers_request.ts:25,27,104-107 SIGNED_BY_JUDGES / NOT_TOUCHED (words only or untouched; no served sheet)' },
+];
+
+function pageRequiresServedSheet(req: Record<string, unknown>): { required: boolean; reason: string } {
+  const stage = String(req.stage || '').trim();
+  if (FOUR_LAYERS_SIGNED_BY_JUDGES_RE.test(stage)) {
+    return { required: false, reason: 'four_layers_request.ts:27,104 SIGNED_BY_JUDGES (words only, no served sheet)' };
+  }
+  if (FOUR_LAYERS_NOT_TOUCHED_RE.test(stage)) {
+    return { required: false, reason: 'four_layers_request.ts:25,107 NOT_TOUCHED (sent untouched, no served sheet)' };
+  }
+  const msgs = Array.isArray(req.messages) ? (req.messages as Array<{ role?: unknown; content?: unknown }>) : [];
+  const textMsgs = msgs.map(m => ({ role: String(m?.role || ''), content: typeof m?.content === 'string' ? m.content : '' }));
+  const asksLayers = textMsgs.some(m => m.role !== 'assistant' && FOUR_LAYERS_ASKS_LAYERS_RE.test(m.content));
+  if (!asksLayers) {
+    return { required: false, reason: 'four_layers_request.ts:28,45 ASKS_LAYERS is false (no message asks layers)' };
+  }
+  const holdsRecord = textMsgs.some(m =>
+    m.role === 'user'
+      ? FOUR_LAYERS_HOLDS_RECORD_RE.test(m.content) && !FOUR_LAYERS_POSTURE_RE.test(m.content)
+      : m.role === 'system' && FOUR_LAYERS_ROUNDS_IN_SYSTEM_RE.test(m.content),
+  );
+  if (!holdsRecord) {
+    return { required: false, reason: 'four_layers_request.ts:30-33,50 holds is false (no message lays the debate record)' };
+  }
+  return { required: true, reason: 'four_layers_request.ts:42-90 attaches THE SERVED SHEET' };
+}
+
 function pageHasServedSheet(req: Record<string, unknown>): boolean {
   if (typeof req.system === 'string' && req.system.includes('THE SERVED SHEET')) return true;
   const msgs = Array.isArray(req.messages) ? (req.messages as Array<{ content?: unknown }>) : [];
@@ -1313,8 +1624,8 @@ function computeRequestMd5(req: Record<string, unknown>): string {
   return crypto.createHash('md5').update(canonical, 'utf8').digest('hex');
 }
 
-function computeCallLargestCostUsd(req: Record<string, unknown>, seat: SeatName): number {
-  const price = SEAT_PRICES[seat] || SEAT_PRICES.sol;
+function computeCallLargestCostUsd(req: Record<string, unknown>, seat: string): number {
+  const price = resolvePriceRow(seat, req.model);
   const chars = ((req.messages || []) as Msg[]).reduce((n, m) => n + String(m.content || '').length, 0);
   // Conservative upper-bound input token count (chars / 3.0 + 1000) + full max_tokens output cap
   // so bookedUsd >= true cost even if the reply runs to its full max_tokens cap or is lost.
@@ -1327,6 +1638,7 @@ function createGuardedLiveLlm(
   rawLlm: { call: (req: Record<string, unknown>) => Promise<Record<string, unknown>> },
   outDir: string,
   hardCapUsd: number,
+  configuredProviders?: Set<string>,
 ): GuardedLlmHandle {
   fs.mkdirSync(outDir, { recursive: true });
   let spentUsd = 0;
@@ -1341,6 +1653,7 @@ function createGuardedLiveLlm(
   let fatalError: Error | null = null;
   const budgetWaiters: Array<() => void> = [];
   const persistedCalls: Array<Record<string, unknown>> = [];
+  const providerKeyMissingRefusals: ProviderKeyMissingRefusal[] = [];
   const cachedByMd5 = new Map<string, SavedRawRecord>();
 
   const notifyBudgetWaiters = (): void => {
@@ -1425,13 +1738,33 @@ function createGuardedLiveLlm(
       if (fatalError) {
         throw fatalError;
       }
-      const seat = String(req.seat || 'spark') as SeatName;
-      // WALL-20088 B Point 3: fail closed BEFORE booking or firing any wire call if THE SERVED SHEET
-      // is absent from the outgoing page (every good page in this test carries THE SERVED SHEET).
-      if (!pageHasServedSheet(req)) {
+      const seat = String(req.seat || 'spark');
+      // WALL-20111 #4 + WALL-20112 #1: If a call targets a provider whose API key is NOT configured
+      // in this runner (e.g. fam='zai' for btd_admin on COUNT overrides), refuse BEFORE booking any
+      // budget ($0.00 booked, 0 wire calls, NOT a LOST_CALL, NOT fatal) so the live engine's own
+      // failover automatically asks btd_backup (Luna 6 at OpenAI). Record every refusal in the report.
+      const fam = String(req.fam || '').trim().toLowerCase();
+      if (configuredProviders && fam && !configuredProviders.has(fam)) {
+        const refusal: ProviderKeyMissingRefusal = {
+          stage: String(req.stage || 'CALL'),
+          seat,
+          fam,
+          model: String(req.model || ''),
+          booked_usd: 0,
+          reason: `PROVIDER_KEY_NOT_SET (${fam}/${seat}/${String(req.model || '')}): key not set in runner; refused before booking so engine failover can run`,
+        };
+        providerKeyMissingRefusals.push(refusal);
+        throw new Error(refusal.reason);
+      }
+
+      // WALL-20088 B Point 3 + WALL-20108 #2(a): fail closed BEFORE booking or firing any wire call
+      // if THE SERVED SHEET is absent on a page where orchestrator/four_layers_request.ts attaches it,
+      // while allowing pages four_layers_request.ts intentionally leaves untouched (e.g. *_OVERRIDE_CHECK_*, ACCEPT_*).
+      const sheetReq = pageRequiresServedSheet(req);
+      if (sheetReq.required && !pageHasServedSheet(req)) {
         throw latchFatalError(
           new Error(
-            `FAIL_CLOSED_MISSING_SERVED_SHEET (${String(req.stage || 'CALL')}/${seat}): outgoing page lacks 'THE SERVED SHEET'; aborting before wire call.`,
+            `FAIL_CLOSED_MISSING_SERVED_SHEET (${String(req.stage || 'CALL')}/${seat}): outgoing page requires 'THE SERVED SHEET' (${sheetReq.reason}) but lacks it; aborting before wire call.`,
           ),
         );
       }
@@ -1469,7 +1802,7 @@ function createGuardedLiveLlm(
         };
       }
 
-      const price = SEAT_PRICES[seat] || SEAT_PRICES.sol;
+      const price = resolvePriceRow(seat, req.model);
       const bookedUsd = computeCallLargestCostUsd(req, seat);
 
       // WALL-20088 B Point 1 (WAIT IN PLACE OF STOPPING):
@@ -1676,6 +2009,7 @@ function createGuardedLiveLlm(
     getFatalError: () => fatalError,
     latchFatalError,
     persistedCalls,
+    providerKeyMissingRefusals,
   };
 }
 
@@ -1749,6 +2083,7 @@ async function executeLiveDebates(opts: {
   seatsArg: SeatName[];
   wholeDebates: boolean;
   preflight: Array<{ provider: string; status: number; ok: boolean }>;
+  configuredProviders?: Set<string>;
   onAfterDebateWrite?: (debateKey: string, reportPath: string, completedCount: number) => void;
 }): Promise<{
   ok: boolean;
@@ -1760,7 +2095,8 @@ async function executeLiveDebates(opts: {
   guarded: GuardedLlmHandle;
 }> {
   fs.mkdirSync(opts.outDir, { recursive: true });
-  const guarded = createGuardedLiveLlm(opts.rawLlm, opts.outDir, opts.hardCapUsd);
+  const configuredProviders = opts.configuredProviders ?? new Set(['openai', 'meta']);
+  const guarded = createGuardedLiveLlm(opts.rawLlm, opts.outDir, opts.hardCapUsd, configuredProviders);
   // WALL-20088 B Point 3: wire read-only DB errors directly into guarded.latchFatalError so even if
   // withFourLayers catches a DB read failure (readOriginalWords / readLexiconWords / readKjvRenderings),
   // guarded.llm.call aborts BEFORE booking or firing any wire call!
@@ -1792,6 +2128,7 @@ async function executeLiveDebates(opts: {
       prior_spent_usd: Number(guarded.getPriorSpentUsd().toFixed(6)),
       spent_usd: Number(guarded.getSpentUsd().toFixed(6)),
       peak_committed_usd: Number(guarded.getPeakCommittedUsd().toFixed(6)),
+      provider_key_missing_refusals: guarded.providerKeyMissingRefusals,
       persistedCalls: guarded.persistedCalls,
       debateResults,
     };
@@ -2004,6 +2341,49 @@ async function runDryRunLiveStageCheck(
         stop_reason_matches: boolean;
       };
     };
+  };
+  wall20108_stage_sheet_table: {
+    all_rows_verified: boolean;
+    total_patterns: number;
+    with_sheet_count: number;
+    without_sheet_count: number;
+    rows: StageSheetReachabilityRow[];
+  };
+  wall20108_override_d5_and_c1_proof: {
+    d5_keystone_override_walk: {
+      exit_code: number;
+      ok: boolean;
+      stages_called: string[];
+      step2_retry_override_posture_terra_a_passed: boolean;
+      step2_retry_override_ask_terra_a_passed: boolean;
+      terra_a_priced_at_terra_rate: boolean;
+      ember11_price_row_verified: boolean;
+    };
+    c1_count_override_no_zai_key_walk: {
+      exit_code: number;
+      ok: boolean;
+      zai_wire_calls_sent: number;
+      zai_pre_booking_refusals_count: number;
+      zai_booked_usd: number;
+      lost_calls_count: number;
+      btd_backup_luna_stages_called: string[];
+      btd_backup_priced_at_luna_rate: boolean;
+      refusals_recorded_in_report: boolean;
+    };
+    accept_posture_without_sheet_allowed: boolean;
+    bad_non_excluded_page_still_stops: {
+      wire_calls_sent: number;
+      stopped_with_missing_sheet_error: boolean;
+      cost_usd: number;
+    };
+  };
+  wall20108_request_key_reuse_proof: {
+    requests_checked: number;
+    md5_mismatches_vs_6e7e7bc76_baseline: number;
+    saved_8_replies_reused_as_cache_hits: number;
+    new_spend_on_reused_8_usd: number;
+    prior_spent_loaded_usd: number;
+    subsequent_live_calls_fired: number;
   };
   live_stage_exports_verified: string[];
   _sparkCall2PromptSample?: string;
@@ -2538,6 +2918,49 @@ async function runDryRunLiveStageCheck(
       lost_call_kept_largest_usd: number;
       zero_calls_after_lost: boolean;
     };
+  };
+  let wall20108StageSheetTable!: {
+    all_rows_verified: boolean;
+    total_patterns: number;
+    with_sheet_count: number;
+    without_sheet_count: number;
+    rows: StageSheetReachabilityRow[];
+  };
+  let wall20108OverrideProof!: {
+    d5_keystone_override_walk: {
+      exit_code: number;
+      ok: boolean;
+      stages_called: string[];
+      step2_retry_override_posture_terra_a_passed: boolean;
+      step2_retry_override_ask_terra_a_passed: boolean;
+      terra_a_priced_at_terra_rate: boolean;
+      ember11_price_row_verified: boolean;
+    };
+    c1_count_override_no_zai_key_walk: {
+      exit_code: number;
+      ok: boolean;
+      zai_wire_calls_sent: number;
+      zai_pre_booking_refusals_count: number;
+      zai_booked_usd: number;
+      lost_calls_count: number;
+      btd_backup_luna_stages_called: string[];
+      btd_backup_priced_at_luna_rate: boolean;
+      refusals_recorded_in_report: boolean;
+    };
+    accept_posture_without_sheet_allowed: boolean;
+    bad_non_excluded_page_still_stops: {
+      wire_calls_sent: number;
+      stopped_with_missing_sheet_error: boolean;
+      cost_usd: number;
+    };
+  };
+  let wall20108RequestKeyReuseProof!: {
+    requests_checked: number;
+    md5_mismatches_vs_6e7e7bc76_baseline: number;
+    saved_8_replies_reused_as_cache_hits: number;
+    new_spend_on_reused_8_usd: number;
+    prior_spent_loaded_usd: number;
+    subsequent_live_calls_fired: number;
   };
   try {
     const guarded = createGuardedLiveLlm(
@@ -3797,6 +4220,624 @@ async function runDryRunLiveStageCheck(
       },
     };
 
+    // 6L. WALL-20108 #2(a)-(c) + WALL-20111 #4-#6 Free Offline Proofs:
+    // (1) Programmatic verification of EVERY row in WALL20108_STAGE_SHEET_TABLE against pageRequiresServedSheet.
+    for (const row of WALL20108_STAGE_SHEET_TABLE) {
+      const sampleMsgs = row.sample_stage.startsWith('WAVE_BJ_CENTRAL_ENFORCER')
+        ? [
+            { role: 'system', content: 'DEBATE ROUNDS (cached full record\n"l2" Matthew 1:20' },
+            { role: 'user', content: 'Grade the checklist.' },
+          ]
+        : [
+            { role: 'system', content: 'You are a judge. Give "l2" with Strongs.' },
+            { role: 'user', content: '[CR1] Matthew 1:20 [DR1] Acts 2:30' },
+          ];
+      const check = pageRequiresServedSheet({ stage: row.sample_stage, messages: sampleMsgs });
+      assert.equal(
+        check.required,
+        row.with_four_layers_attaches_served_sheet,
+        `Stage table mismatch on ${row.sample_stage}: expected ${row.with_four_layers_attaches_served_sheet}, got ${check.required} (${check.reason})`,
+      );
+    }
+
+    // Shared KJV + Strong's mock DB supporting readVersesByRefs for D5 (Acts 2:30, Romans 1:3, Luke 1:42, Hebrews 7:14)
+    // and C1 (Matthew 1:16, 1:19, 1:20, 1:25, Genesis 4:1, Luke 2:5).
+    const OVERRIDE_MOCK_VERSES: Array<{ book: string; chapter: number; verse: number; text: string }> = [
+      { book: 'Acts', chapter: 2, verse: 30, text: 'Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;' },
+      { book: 'Acts', chapter: 2, verse: 29, text: 'Men and brethren, let me freely speak unto you of the patriarch David, that he is both dead and buried, and his sepulchre is with us unto this day.' },
+      { book: 'Acts', chapter: 2, verse: 31, text: 'He seeing this before spake of the resurrection of Christ, that his soul was not left in hell, neither his flesh did see corruption.' },
+      { book: 'Romans', chapter: 1, verse: 3, text: 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;' },
+      { book: 'Luke', chapter: 1, verse: 42, text: 'And she spake out with a loud voice, and said, Blessed art thou among women, and blessed is the fruit of thy womb.' },
+      { book: 'Hebrews', chapter: 7, verse: 14, text: 'For it is evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.' },
+      { book: 'Matthew', chapter: 1, verse: 16, text: 'And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.' },
+      { book: 'Matthew', chapter: 1, verse: 18, text: 'Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.' },
+      { book: 'Matthew', chapter: 1, verse: 19, text: 'Then Joseph her husband, being a just man, and not willing to make her a publick example, was minded to put her away privily.' },
+      { book: 'Matthew', chapter: 1, verse: 20, text: 'But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.' },
+      { book: 'Matthew', chapter: 1, verse: 25, text: 'And knew her not till she had brought forth her firstborn son: and he called his name JESUS.' },
+      { book: 'Genesis', chapter: 4, verse: 1, text: 'And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD.' },
+      { book: 'Luke', chapter: 2, verse: 5, text: 'To be taxed with Mary his espoused wife, being great with child.' },
+    ];
+    const overrideMockDb = {
+      ...mockReadOnlyDb,
+      readVersesByRefs: async (refs: Array<{ book: string; chapter: number; verse: number }>) => {
+        return (refs || [])
+          .map(r => OVERRIDE_MOCK_VERSES.find(v => v.book.toLowerCase() === String(r.book || '').toLowerCase() && v.chapter === Number(r.chapter) && v.verse === Number(r.verse)))
+          .filter(Boolean);
+      },
+      readOriginalWords: async () => [
+        ...MOCK_OW_ROWS,
+        { book: 'Acts', chapter: 2, verse: 30, word_position: 1, strongs_number: 'G4561', morph: 'N-GSF' },
+        { book: 'Matthew', chapter: 1, verse: 19, word_position: 1, strongs_number: 'G1342', morph: 'A-NSM' },
+      ],
+      readLexiconWords: async () => [
+        ...MOCK_LX_ROWS,
+        { strongs_number: 'G4561', transliteration: 'sarx', gloss: 'flesh' },
+        { strongs_number: 'G1342', transliteration: 'dikaios', gloss: 'just' },
+      ],
+      readKjvRenderings: async () => [
+        ...MOCK_REND_ROWS,
+        { strongs_number: 'G4561', renderings: { flesh: 147 } },
+        { strongs_number: 'G1342', renderings: { righteous: 41, just: 33 } },
+      ],
+    };
+    const mockReaderPostureReply = [
+      'R1: Accepted.',
+      'R2: Accepted.',
+      'R3: Accepted.',
+      'R4: Accepted.',
+      'R5: Accepted.',
+      'R6: Accepted.',
+      'R7: Accepted.',
+      'R8: Accepted.',
+      'R9: Accepted.',
+      READER_POSTURE_ACCEPT_LINE,
+    ].join('\n');
+
+    // (2) Free proof 1 (WALL-20108 #2(c) + WALL-20111 #6): Synthetic whole-form OVERRIDE of D5 on my2hfldr
+    // walked end-to-end through PANEL_JUDGING_CALL2 -> PANEL_JUDGING_CALL2_OVERRIDE_CHECK_{POSTURE,ASK} (NOT SHOWN)
+    // -> PANEL_CURING_STEP2_RETRY -> PANEL_CURING_STEP2_RETRY_OVERRIDE_CHECK_{POSTURE,ASK} (terra-A & sol62, SHOWN)
+    // -> WAVE_BJ_CENTRAL_ENFORCER -> exitCode === 0!
+    const d5EnteredLineText =
+      '- **Acts 2:30:** "of the fruit of his loins, according to the flesh". *sarx* (G4561, "flesh"). I agree this is more than a calling. It is sonship to David, which by my inference under Link 5 comes through Mary (Luke 1:42, "the fruit of thy womb").';
+    const d5OverrideLayers = {
+      l1: 'Acts 2:30 "of the fruit of his loins, according to the flesh"',
+      l2: 'G4561 sarx (flesh)',
+      l3: 'Romans 1:3 "made of the seed of David according to the flesh"',
+      links: { l1: 'Quotes Acts 2:30.', l2: 'Cites G4561 sarx.', l3: 'Quotes Romans 1:3.' },
+      l4: 'Evaluates Defender CR3 line 8 against Acts 2:30.',
+    };
+    const d5WalkStages: string[] = [];
+    const d5WalkOut = await executeLiveDebates({
+      debates: [d2Entry],
+      rawLlm: {
+        call: async req => {
+          const st = String(req.stage || '');
+          const seat = String(req.seat || '');
+          d5WalkStages.push(`${st}/${seat}`);
+          if (st.includes('_OVERRIDE_CHECK_POSTURE')) {
+            return { text: mockReaderPostureReply, prompt_tokens: 2000, completion_tokens: 120, cost_usd: 0, finish_reason: 'stop' };
+          }
+          if (st.includes('_OVERRIDE_CHECK_ASK')) {
+            // First round (PANEL_JUDGING_CALL2) returns NOT SHOWN to force PANEL_CURING_STEP2_RETRY;
+            // Step 2 retry round returns SHOWN so the exact WALL-20107 stage completes cleanly!
+            const verdict = st.startsWith('PANEL_CURING_STEP2_RETRY_') ? 'SHOWN' : 'NOT SHOWN';
+            return {
+              text: JSON.stringify({
+                names: 'NOT ASKED',
+                answer: verdict,
+                needs: 'NOTHING',
+                other: 'NOT ASKED',
+                part: 'NONE',
+                layers: {
+                  l1: 'Acts 2:30 "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;"',
+                  l2: 'G4561 sarx (flesh)',
+                  l3: 'Acts 2:29 "Men and brethren, let me freely speak unto you of the patriarch David, that he is both dead and buried, and his sepulchre is with us unto this day."',
+                  links: { l1: 'Quotes Acts 2:30 whole.', l2: 'Cites G4561 sarx.', l3: 'Quotes Acts 2:29 under READ WITH IT.' },
+                  l4: verdict === 'SHOWN' ? 'SHOWN on the quoted words of the line.' : 'NOT SHOWN on the first quote.',
+                },
+                statement: verdict === 'SHOWN'
+                  ? 'The ground is shown because the quoted words of the line satisfy the LINE test on Acts 2:30.'
+                  : 'The ground is not shown on the first quote because the line still affirms Acts 2:30.',
+              }),
+              prompt_tokens: 4500,
+              completion_tokens: 280,
+              cost_usd: 0,
+              finish_reason: 'stop',
+            };
+          }
+          if (st === 'WAVE_BJ_CENTRAL_ENFORCER') {
+            return {
+              text: JSON.stringify({
+                concede_answers: [
+                  {
+                    id: 'D5',
+                    answer: 'AGREE',
+                    lines: [`[CR3] ${d5EnteredLineText}`],
+                    layers: d5OverrideLayers,
+                    statement: 'D5 stands conceded on CR3 line 8.',
+                  },
+                ],
+                items: [
+                  { id: 'D5', kind: 'link', grade: 'CONCEDED', layers: d5OverrideLayers, statement: 'D5 conceded.', reason: 'Conceded.' },
+                  { id: 'P1', kind: 'collision', grade: 'STANDS', layers: d5OverrideLayers, statement: 'P1 stands.', reason: 'Fits.' },
+                ],
+              }),
+              prompt_tokens: 900,
+              completion_tokens: 220,
+              cost_usd: 0,
+              finish_reason: 'stop',
+            };
+          }
+          const isStep2 = st.startsWith('PANEL_CURING_STEP2_RETRY');
+          const base = JSON.parse(makeMockLedgerReply(d2Cl)) as Record<string, unknown>;
+          base.concede_answers = [
+            {
+              id: 'D5',
+              answer: 'OVERRIDE',
+              lines: [`[CR3] ${d5EnteredLineText}`],
+              counts: [
+                {
+                  num: 8,
+                  line: `[CR3] ${d5EnteredLineText}`,
+                  fact: "Mary comes of David's line",
+                  ground: 'LINE',
+                  shown: [
+                    {
+                      row: '[CR3]',
+                      words: isStep2
+                        ? 'which by my inference under Link 5 comes through Mary'
+                        : 'I agree this is more than a calling',
+                      link: isStep2
+                        ? 'Shows the line qualifies Acts 2:30 as an inference under Link 5 through Mary.'
+                        : 'Quotes CR3 line 8 on Acts 2:30.',
+                    },
+                  ],
+                  layers: d5OverrideLayers,
+                },
+              ],
+              layers: d5OverrideLayers,
+              statement: 'Overrides D5 on CR3 line 8 via LINE ground.',
+            },
+          ];
+          return { text: JSON.stringify(base), prompt_tokens: 1100, completion_tokens: 300, cost_usd: 0, finish_reason: 'stop' };
+        },
+      },
+      readOnlyDb: overrideMockDb,
+      outDir: path.join(tmpDir, 'proof_w20108_d5_override'),
+      hardCapUsd: HARD_CAP_USD,
+      seatsArg: ['spark', 'sol62'],
+      wholeDebates: false,
+      preflight: [{ provider: 'openai', status: 200, ok: true }, { provider: 'meta', status: 200, ok: true }],
+      configuredProviders: new Set(['openai', 'meta']),
+    });
+    assert.equal(d5WalkOut.ok, true, `D5 override walk failed: ${d5WalkOut.stopReason || ''}`);
+    assert.equal(d5WalkOut.exitCode, 0);
+    const step2OverridePostureTerraA = d5WalkStages.includes('PANEL_CURING_STEP2_RETRY_OVERRIDE_CHECK_POSTURE/terra-A');
+    const step2OverrideAskTerraA = d5WalkStages.includes('PANEL_CURING_STEP2_RETRY_OVERRIDE_CHECK_ASK/terra-A');
+    assert.equal(step2OverridePostureTerraA, true, `Expected exact WALL-20107 stage PANEL_CURING_STEP2_RETRY_OVERRIDE_CHECK_POSTURE/terra-A, got ${d5WalkStages.join(',')}`);
+    assert.equal(step2OverrideAskTerraA, true, `Expected PANEL_CURING_STEP2_RETRY_OVERRIDE_CHECK_ASK/terra-A, got ${d5WalkStages.join(',')}`);
+    const terraACall = d5WalkOut.guarded.persistedCalls.find(c => String(c.reqId || '').includes('PANEL_CURING_STEP2_RETRY_OVERRIDE_CHECK_ASK_terra-A'));
+    assert.ok(terraACall, 'Expected persisted terra-A override check ask call');
+    // At terra rate ($1.00/$5.00), 4500 in + 280 out = $0.0059 (at sol rate $2.00/$10.00 it would be $0.0118).
+    const expectedTerraCost = Number(((4500 * 1.0 + 280 * 5.0) / 1e6).toFixed(6));
+    assert.ok(
+      Math.abs(Number(terraACall.cost_usd || 0) - expectedTerraCost) < 1e-6,
+      `terra-A MUST be priced at gpt-6.1-terra ($${expectedTerraCost}), got $${terraACall.cost_usd}`,
+    );
+    const emberPrice = resolvePriceRow('ember11', 'meta/muse-ember-1.1');
+    assert.equal(emberPrice.inputPerM, 0.07);
+    assert.equal(emberPrice.cachePerM, 0.002);
+    assert.equal(emberPrice.outputPerM, 0.35);
+
+    // (3) Free proof 2 (WALL-20111 #4, #5, #6): Synthetic whole-form OVERRIDE of C1 (COUNT) on my2hfldr
+    // with NO Z.AI key set (`configuredProviders = {'openai', 'meta'}`):
+    // btd_admin (zai/glm-5.3-flashx-legal) is refused PRE-BOOKING ($0.00 booked, 0 wire calls, 0 lost calls,
+    // NOT fatal, named in report.provider_key_missing_refusals), and override_approval automatically fails
+    // over to btd_backup (openai/gpt-6-luna) priced at Luna 6 rate ($0.10/$0.005/$0.50), exiting 0!
+    const d2WholeCl = scopeChecklistForTarget(d2Entry.cp.canonical_checklist as Record<string, unknown>, d2Entry.target, true);
+    const class1RuleText = classRuleOf('CLASS 1');
+    const c1Line4Text =
+      "[DR1] The rows name Joseph and Mary husband and wife, and Scripture's way of conceiving is a husband knowing his wife, so they had relations as husband and wife during the espousal.\n" +
+      "[DR4] Set my answer aside, and these rows still give four things. His flesh is fruit of David's loins. The house of David is stated of Joseph. Joseph and Mary are husband and wife. Mary is with child in the espousal, and a wife conceives by her husband knowing her. Joseph's fatherhood is where these four arrive, so the chain does not start from it.";
+    const c1Line6Text =
+      "[DR3] So the act falls within the espousal.\n" +
+      "[DR4] With my answer set aside, the seed rows call for David's flesh, the house row names Joseph, and the order rows put the finding before the taking and the not knowing after it. The act that brings David's flesh to the child therefore belongs before the taking, in the espousal.";
+    const c1OverrideLayers = {
+      l1: 'Matthew 1:19 "Then Joseph her husband, being a just man, and not willing to make her a publick example, was minded to put her away privily."',
+      l2: 'G1342 dikaios (just)',
+      l3: 'Matthew 1:20 "that which is conceived in her is of the Holy Ghost"',
+      links: { l1: 'Quotes Matthew 1:19.', l2: 'Cites G1342 dikaios.', l3: 'Quotes Matthew 1:20.' },
+      l4: 'Tests CLASS 1 override on C1 counted lines.',
+    };
+    let c1ZaiWireCalls = 0;
+    const c1LunaStages: string[] = [];
+    const c1WalkOut = await executeLiveDebates({
+      debates: [d2Entry],
+      rawLlm: {
+        call: async req => {
+          const st = String(req.stage || '');
+          const seat = String(req.seat || '');
+          const fam = String(req.fam || '').toLowerCase();
+          if (fam === 'zai') c1ZaiWireCalls++;
+          if (seat === 'btd_backup') c1LunaStages.push(st);
+          if (st.includes('_OVERRIDE_CHECK_POSTURE')) {
+            return { text: mockReaderPostureReply, prompt_tokens: 1800, completion_tokens: 110, cost_usd: 0, finish_reason: 'stop' };
+          }
+          if (st.includes('_OVERRIDE_CHECK_ASK')) {
+            return {
+              text: JSON.stringify({
+                fault: 'CLASS 1 circularity entry on C1 counted line.',
+                answer: 'SHOWN',
+                needs: 'NOTHING',
+                layers: {
+                  l1: 'Matthew 1:19 "Then Joseph her husband, being a just man, and not willing to make her a publick example, was minded to put her away privily."',
+                  l2: 'G1342 dikaios (just)',
+                  l3: 'Matthew 1:20 "But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost."',
+                  links: { l1: 'Quotes Matthew 1:19 whole.', l2: 'Cites G1342 dikaios.', l3: 'Quotes Matthew 1:20 whole.' },
+                  l4: 'SHOWN: ground satisfies CLASS 1 test on the laid rows.',
+                },
+                statement: 'The ground is shown on the laid rows under CLASS 1.',
+              }),
+              prompt_tokens: 4000,
+              completion_tokens: 240,
+              cost_usd: 0,
+              finish_reason: 'stop',
+            };
+          }
+          const base = JSON.parse(makeMockLedgerReply(d2WholeCl)) as Record<string, unknown>;
+          if (Array.isArray(base.links)) {
+            base.links = (base.links as Array<Record<string, unknown>>).map(l =>
+              l.id === 'C2' || l.id === 'D5' ? { ...l, status: 'CONCEDED' } : l,
+            );
+          }
+          base.concede_answers = [
+            {
+              id: 'C1',
+              answer: 'OVERRIDE',
+              lines: [c1Line4Text, c1Line6Text],
+              counts: [
+                {
+                  num: 4,
+                  line: c1Line4Text,
+                  ground: class1RuleText,
+                  shown: [{ row: '[DR1]', words: 'The rows name Joseph and Mary husband and wife', link: 'Quotes DR1 verbatim.' }],
+                  layers: c1OverrideLayers,
+                },
+                {
+                  num: 6,
+                  line: c1Line6Text,
+                  ground: class1RuleText,
+                  shown: [{ row: '[DR3]', words: 'So the act falls within the espousal', link: 'Quotes DR3 verbatim.' }],
+                  layers: c1OverrideLayers,
+                },
+              ],
+              layers: c1OverrideLayers,
+              statement: 'Overrides C1 COUNT lines 4 and 6.',
+            },
+            {
+              id: 'C2',
+              answer: 'AGREE',
+              lines: ['[DR1] C2 counted line.'],
+              layers: c1OverrideLayers,
+              statement: 'Agrees with C2 concede.',
+            },
+            {
+              id: 'D5',
+              answer: 'AGREE',
+              lines: [`[CR3] ${d5EnteredLineText}`],
+              layers: d5OverrideLayers,
+              statement: 'Agrees with D5 concede.',
+            },
+          ];
+          return { text: JSON.stringify(base), prompt_tokens: 1200, completion_tokens: 320, cost_usd: 0, finish_reason: 'stop' };
+        },
+      },
+      readOnlyDb: overrideMockDb,
+      outDir: path.join(tmpDir, 'proof_w20111_c1_count_override_no_zai'),
+      hardCapUsd: HARD_CAP_USD,
+      seatsArg: ['spark'],
+      wholeDebates: true,
+      preflight: [{ provider: 'openai', status: 200, ok: true }, { provider: 'meta', status: 200, ok: true }],
+      configuredProviders: new Set(['openai', 'meta']),
+    });
+    assert.equal(c1WalkOut.ok, true, `C1 COUNT override walk failed: ${c1WalkOut.stopReason || ''}`);
+    assert.equal(c1WalkOut.exitCode, 0);
+    assert.equal(c1ZaiWireCalls, 0, 'Z.AI must receive 0 wire calls when ZAI key is not configured');
+    assert.ok(c1WalkOut.guarded.providerKeyMissingRefusals.length >= 2, 'Expected btd_admin Z.AI pre-booking refusals recorded');
+    assert.ok(
+      c1WalkOut.guarded.providerKeyMissingRefusals.every(r => r.fam === 'zai' && r.booked_usd === 0),
+      'Every Z.AI refusal MUST book $0.00',
+    );
+    const c1LostCount = c1WalkOut.guarded.persistedCalls.filter(c => c.lost_call === true).length;
+    assert.equal(c1LostCount, 0, 'Pre-booking missing-provider refusal MUST NOT create any LOST_CALL');
+    assert.ok(
+      c1LunaStages.some(s => s.includes('_OVERRIDE_CHECK_ASK')),
+      `Expected automatic failover to btd_backup (Luna 6) ASK stage, got ${c1LunaStages.join(',')}`,
+    );
+    const lunaAskCall = c1WalkOut.guarded.persistedCalls.find(c => String(c.reqId || '').includes('_OVERRIDE_CHECK_ASK_btd_backup'));
+    assert.ok(lunaAskCall, 'Expected persisted btd_backup (Luna 6) override check ask call');
+    // At Luna 6 rate ($0.10/$0.50), 4000 in + 240 out = $0.00052 (at Sol 6.1 rate $2.00/$10.00 it would be $0.0104).
+    const expectedLunaCost = Number(((4000 * 0.1 + 240 * 0.5) / 1e6).toFixed(6));
+    assert.ok(
+      Math.abs(Number(lunaAskCall.cost_usd || 0) - expectedLunaCost) < 1e-6,
+      `btd_backup MUST be priced at gpt-6-luna ($${expectedLunaCost}), got $${lunaAskCall.cost_usd}`,
+    );
+    const c1DiskReport = JSON.parse(fs.readFileSync(c1WalkOut.reportPath, 'utf8')) as {
+      provider_key_missing_refusals?: ProviderKeyMissingRefusal[];
+    };
+    assert.ok(
+      Array.isArray(c1DiskReport.provider_key_missing_refusals) && c1DiskReport.provider_key_missing_refusals.length >= 2,
+      'On-disk report MUST name every missing-provider-key refusal',
+    );
+
+    // (4) ACCEPT_POSTURE without THE SERVED SHEET allowed; non-excluded PANEL_JUDGING_CALL2_PART1 without sheet STILL stops at $0.00!
+    const acceptCheck = createGuardedLiveLlm(
+      { call: async () => ({ text: 'I ACCEPT THIS POSTURE', prompt_tokens: 500, completion_tokens: 40, cost_usd: 0.001, finish_reason: 'stop' }) },
+      path.join(tmpDir, 'proof_w20108_accept_posture'),
+      HARD_CAP_USD,
+      new Set(['openai', 'meta']),
+    );
+    const acceptRes = await acceptCheck.llm.call({
+      stage: 'ACCEPT_POSTURE',
+      seat: 'spark',
+      fam: 'meta',
+      model: 'meta/muse-spark-1.3',
+      max_tokens: 2048,
+      messages: [{ role: 'user', content: 'POSTURE FOR ACCEPTANCE\nPlease accept.' }],
+    });
+    assert.equal(acceptRes.text, 'I ACCEPT THIS POSTURE');
+
+    let badPageWireCalls = 0;
+    const badPageGuarded = createGuardedLiveLlm(
+      {
+        call: async () => {
+          badPageWireCalls++;
+          return { text: '{"never":true}', prompt_tokens: 100, completion_tokens: 20, cost_usd: 0.01, finish_reason: 'stop' };
+        },
+      },
+      path.join(tmpDir, 'proof_w20108_bad_non_excluded'),
+      HARD_CAP_USD,
+      new Set(['openai', 'meta']),
+    );
+    await assert.rejects(
+      () =>
+        badPageGuarded.llm.call({
+          stage: 'PANEL_JUDGING_CALL2_PART1',
+          seat: 'chatgpt',
+          fam: 'openai',
+          model: 'openai/gpt-6.1-terra',
+          max_tokens: 12000,
+          messages: [
+            { role: 'system', content: 'Judge sheet requiring "l2" with Strongs.' },
+            { role: 'user', content: '[CR1] Hebrews 7:14 [DR1] Acts 2:30 (NO served sheet attached!)' },
+          ],
+        }),
+      /FAIL_CLOSED_MISSING_SERVED_SHEET/,
+    );
+    assert.equal(badPageWireCalls, 0, 'Non-excluded PANEL_JUDGING_CALL2_PART1 missing THE SERVED SHEET MUST send 0 wire calls');
+    assert.equal(badPageGuarded.getSpentUsd(), 0, 'Non-excluded missing-sheet stop MUST cost $0.00');
+
+    // 6M. WALL-20108 #2(e) Free Proof:
+    // (1) Verify computeRequestMd5 is 100% byte-identical to 6e7e7bc76 baseline formula on all my2hfldr requests.
+    // (2) Simulate a folder pre-populated with 8 saved completed 6e7e7bc76 replies totaling $0.86, then resume
+    //     executeLiveDebates in Commit 4 -> ALL 8 saved replies reuse as cache hits at $0.00 new spend!
+    const baseline6e7e7bc76Md5 = (req: Record<string, unknown>): string => {
+      const canonical = JSON.stringify({
+        stage: req.stage ?? null,
+        seat: req.seat ?? null,
+        model: req.model ?? null,
+        max_tokens: req.max_tokens ?? null,
+        temperature: req.temperature ?? null,
+        response_format: req.response_format ?? null,
+        system: req.system ?? null,
+        messages: ((req.messages || []) as Array<{ role?: unknown; content?: unknown }>).map(m => ({
+          role: String(m.role ?? ''),
+          content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? ''),
+        })),
+      });
+      return crypto.createHash('md5').update(canonical, 'utf8').digest('hex');
+    };
+    const reuseSeedDir = path.join(tmpDir, 'proof_w20108_reuse_8_saved');
+    const capturedFirstRunReqs: Array<{ req: Record<string, unknown>; reply: Record<string, unknown> }> = [];
+    // Run my2hfldr with all 4 seats so we capture >= 8 real outgoing requests (5 judge Call 2 + 1 CE + override/retry).
+    // Give spark an OVERRIDE on Call 2 that triggers Step 2 retry (total 5 Call 2 + 2 override posture + 2 override ask + 1 Step 2 retry + ...).
+    // Even simpler and exact to Paid_Test_Runner: 2 sol parts + 2 terra parts + 1 spark whole + 3 Step 2 retries = 8 judge replies!
+    const d2AllReqsSeed = await executeLiveDebates({
+      debates: [d2Entry],
+      rawLlm: {
+        call: async req => {
+          const st = String(req.stage || '');
+          const pm = st.match(/_PART(\d+)/);
+          const pIdx = pm ? Number(pm[1]) - 1 : undefined;
+          let reply: Record<string, unknown>;
+          if (st.includes('_OVERRIDE_CHECK_POSTURE')) {
+            reply = { text: mockReaderPostureReply, prompt_tokens: 2000, completion_tokens: 120, cost_usd: 0.003, finish_reason: 'stop' };
+          } else if (st.includes('_OVERRIDE_CHECK_ASK')) {
+            reply = {
+              text: JSON.stringify({
+                names: 'NOT ASKED',
+                answer: 'SHOWN',
+                needs: 'NOTHING',
+                other: 'NOT ASKED',
+                part: 'NONE',
+                layers: {
+                  l1: 'Acts 2:30 "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;"',
+                  l2: 'G4561 sarx (flesh)',
+                  l3: 'Acts 2:29 "Men and brethren, let me freely speak unto you of the patriarch David, that he is both dead and buried, and his sepulchre is with us unto this day."',
+                  links: { l1: 'Quotes Acts 2:30 whole.', l2: 'Cites G4561 sarx.', l3: 'Quotes Acts 2:29 whole.' },
+                  l4: 'SHOWN on the quoted words.',
+                },
+                statement: 'The ground is shown on Acts 2:30.',
+              }),
+              prompt_tokens: 4500,
+              completion_tokens: 260,
+              cost_usd: 0.006,
+              finish_reason: 'stop',
+            };
+          } else if (st === 'WAVE_BJ_CENTRAL_ENFORCER') {
+            reply = {
+              text: JSON.stringify({
+                concede_answers: [{ id: 'D5', answer: 'AGREE', lines: [`[CR3] ${d5EnteredLineText}`], layers: d5OverrideLayers, statement: 'Agrees.' }],
+                items: [
+                  { id: 'D5', kind: 'link', grade: 'CONCEDED', layers: d5OverrideLayers, statement: 'D5 conceded.', reason: 'Conceded.' },
+                  { id: 'P1', kind: 'collision', grade: 'STANDS', layers: d5OverrideLayers, statement: 'P1 stands.', reason: 'Fits.' },
+                ],
+              }),
+              prompt_tokens: 900,
+              completion_tokens: 220,
+              cost_usd: 0.04,
+              finish_reason: 'stop',
+            };
+          } else {
+            const base = JSON.parse(makeMockLedgerReply(d2Cl, pIdx)) as Record<string, unknown>;
+            const isLastOrWhole = pIdx === undefined || pIdx === d2Parts.length - 1;
+            const isStep2 = st.startsWith('PANEL_CURING_STEP2_RETRY');
+            if (!isStep2 && isLastOrWhole) {
+              // Omit concede_answers on Call 2 so all 3 seats trigger PANEL_CURING_STEP2_RETRY (5 Call 2 + 3 Step 2 = 8 replies!).
+              delete base.concede_answers;
+            } else if (isStep2) {
+              base.concede_answers = [
+                {
+                  id: 'D5',
+                  answer: 'OVERRIDE',
+                  lines: [`[CR3] ${d5EnteredLineText}`],
+                  counts: [
+                    {
+                      num: 8,
+                      line: `[CR3] ${d5EnteredLineText}`,
+                      fact: "Mary comes of David's line",
+                      ground: 'LINE',
+                      shown: [{ row: '[CR3]', words: 'which by my inference under Link 5 comes through Mary', link: 'Quotes CR3 line 8.' }],
+                      layers: d5OverrideLayers,
+                    },
+                  ],
+                  layers: d5OverrideLayers,
+                  statement: 'Overrides D5 on CR3 line 8.',
+                },
+              ];
+            }
+            reply = { text: JSON.stringify(base), prompt_tokens: 1100, completion_tokens: 280, cost_usd: 0.1075, finish_reason: 'stop' };
+          }
+          capturedFirstRunReqs.push({ req: structuredClone(req), reply });
+          return reply;
+        },
+      },
+      readOnlyDb: overrideMockDb,
+      outDir: path.join(tmpDir, 'proof_w20108_reuse_capture'),
+      hardCapUsd: HARD_CAP_USD,
+      seatsArg: ['spark', 'sol', 'chatgpt', 'sol62'],
+      wholeDebates: false,
+      preflight: [{ provider: 'openai', status: 200, ok: true }, { provider: 'meta', status: 200, ok: true }],
+      configuredProviders: new Set(['openai', 'meta']),
+    });
+    assert.equal(d2AllReqsSeed.ok, true, `Reuse capture run failed: ${d2AllReqsSeed.stopReason || ''}`);
+    let md5Mismatches = 0;
+    for (const item of capturedFirstRunReqs) {
+      if (computeRequestMd5(item.req) !== baseline6e7e7bc76Md5(item.req)) md5Mismatches++;
+    }
+    assert.equal(md5Mismatches, 0, 'computeRequestMd5 MUST be 100% byte-identical to 6e7e7bc76 baseline');
+    // Seed reuseSeedDir with the exact 8 non-override judge replies (5 Call 2 + 3 Step 2) totaling $0.86 ($0.1075 * 8 = $0.8600)!
+    fs.mkdirSync(reuseSeedDir, { recursive: true });
+    const first8JudgeReqs = capturedFirstRunReqs
+      .filter(x => !String(x.req.stage || '').includes('_OVERRIDE_CHECK_') && String(x.req.stage || '') !== 'WAVE_BJ_CENTRAL_ENFORCER')
+      .slice(0, 8);
+    assert.equal(first8JudgeReqs.length, 8, `Expected 8 pre-override judge calls to seed, got ${first8JudgeReqs.length}`);
+    first8JudgeReqs.forEach((item, idx) => {
+      const key = baseline6e7e7bc76Md5(item.req);
+      fs.writeFileSync(
+        path.join(reuseSeedDir, `raw_${String(idx + 1).padStart(3, '0')}_${String(item.req.stage)}_${String(item.req.seat)}_${key.slice(0, 8)}.json`),
+        JSON.stringify({
+          status: 'COMPLETE',
+          in_flight_booked: false,
+          ok: true,
+          lost_call: false,
+          request_md5: key,
+          seq: idx + 1,
+          stage: item.req.stage,
+          seat: item.req.seat,
+          model: item.req.model,
+          finish_reason: 'stop',
+          prompt_tokens: item.reply.prompt_tokens,
+          completion_tokens: item.reply.completion_tokens,
+          cache_read_tokens: 0,
+          cost_usd: 0.1075,
+          charged_usd: 0.1075,
+          booked_largest_usd: 0.2,
+          raw_text: item.reply.text,
+        }),
+        'utf8',
+      );
+    });
+    const resume8Out = await executeLiveDebates({
+      debates: [d2Entry],
+      rawLlm: {
+        call: async req => {
+          const hit = capturedFirstRunReqs.find(x => baseline6e7e7bc76Md5(x.req) === baseline6e7e7bc76Md5(req));
+          assert.ok(hit, `Unexpected live call on resume: ${String(req.stage)}/${String(req.seat)}`);
+          return hit.reply;
+        },
+      },
+      readOnlyDb: overrideMockDb,
+      outDir: reuseSeedDir,
+      hardCapUsd: HARD_CAP_USD,
+      seatsArg: ['spark', 'sol', 'chatgpt', 'sol62'],
+      wholeDebates: false,
+      preflight: [{ provider: 'openai', status: 200, ok: true }, { provider: 'meta', status: 200, ok: true }],
+      configuredProviders: new Set(['openai', 'meta']),
+    });
+    assert.equal(resume8Out.ok, true, `Resume over 8 saved replies failed: ${resume8Out.stopReason || ''}`);
+    assert.equal(resume8Out.guarded.getCacheHitCount(), 8, `Expected ALL 8 saved 6e7e7bc76 replies reused as cache hits, got ${resume8Out.guarded.getCacheHitCount()}`);
+    assert.equal(Number(resume8Out.guarded.getPriorSpentUsd().toFixed(2)), 0.86, 'Expected $0.86 prior spend counted from 8 saved replies');
+    const newSpendOnReused8 = resume8Out.guarded.persistedCalls
+      .filter(c => c.reused_from_cache === true)
+      .reduce((n, c) => n + Number(c.cost_usd || 0), 0);
+    assert.equal(newSpendOnReused8, 0, 'Reused 8 replies MUST cost $0.00 new spend');
+    assert.ok(resume8Out.guarded.getLiveCallCount() >= 5, 'Expected override-check + CE calls to run live after reusing 8 saved replies');
+
+    wall20108StageSheetTable = {
+      all_rows_verified: true,
+      total_patterns: WALL20108_STAGE_SHEET_TABLE.length,
+      with_sheet_count: WALL20108_STAGE_SHEET_TABLE.filter(r => r.with_four_layers_attaches_served_sheet).length,
+      without_sheet_count: WALL20108_STAGE_SHEET_TABLE.filter(r => !r.with_four_layers_attaches_served_sheet).length,
+      rows: WALL20108_STAGE_SHEET_TABLE,
+    };
+    wall20108OverrideProof = {
+      d5_keystone_override_walk: {
+        exit_code: d5WalkOut.exitCode,
+        ok: d5WalkOut.ok,
+        stages_called: d5WalkStages,
+        step2_retry_override_posture_terra_a_passed: step2OverridePostureTerraA,
+        step2_retry_override_ask_terra_a_passed: step2OverrideAskTerraA,
+        terra_a_priced_at_terra_rate: true,
+        ember11_price_row_verified: true,
+      },
+      c1_count_override_no_zai_key_walk: {
+        exit_code: c1WalkOut.exitCode,
+        ok: c1WalkOut.ok,
+        zai_wire_calls_sent: c1ZaiWireCalls,
+        zai_pre_booking_refusals_count: c1WalkOut.guarded.providerKeyMissingRefusals.length,
+        zai_booked_usd: 0,
+        lost_calls_count: c1LostCount,
+        btd_backup_luna_stages_called: c1LunaStages,
+        btd_backup_priced_at_luna_rate: true,
+        refusals_recorded_in_report: true,
+      },
+      accept_posture_without_sheet_allowed: true,
+      bad_non_excluded_page_still_stops: {
+        wire_calls_sent: badPageWireCalls,
+        stopped_with_missing_sheet_error: true,
+        cost_usd: badPageGuarded.getSpentUsd(),
+      },
+    };
+    wall20108RequestKeyReuseProof = {
+      requests_checked: capturedFirstRunReqs.length,
+      md5_mismatches_vs_6e7e7bc76_baseline: md5Mismatches,
+      saved_8_replies_reused_as_cache_hits: resume8Out.guarded.getCacheHitCount(),
+      new_spend_on_reused_8_usd: newSpendOnReused8,
+      prior_spent_loaded_usd: Number(resume8Out.guarded.getPriorSpentUsd().toFixed(4)),
+      subsequent_live_calls_fired: resume8Out.guarded.getLiveCallCount(),
+    };
+
     // Fail-fast fetch MUST throw immediately on 401, 403, and billing 429.
     const ff401 = createFailFastFetch(async () => new Response('unauthorized', { status: 401 }));
     await assert.rejects(() => ff401('https://example.invalid'), /FAIL_FAST_AUTH_HTTP_401/);
@@ -3855,6 +4896,9 @@ async function runDryRunLiveStageCheck(
     wall20074_concurrent_stops_proof: wall20074ConcurrentStopsProof,
     wall20074_stop_and_lost_call5_proof: wall20074StopAndLostCall5Proof,
     wall20088_three_points_proof: wall20088ThreePointsProof,
+    wall20108_stage_sheet_table: wall20108StageSheetTable,
+    wall20108_override_d5_and_c1_proof: wall20108OverrideProof,
+    wall20108_request_key_reuse_proof: wall20108RequestKeyReuseProof,
     live_stage_exports_verified: [
       'stagePanelBuild',
       'stagePanelJudging',
@@ -3926,6 +4970,8 @@ if (DRY_RUN) {
     money_walk_targeted_14press: {
       mode_label: moneyTargeted.mode_label,
       four_layers_token_accounting: moneyTargeted.four_layers_token_accounting,
+      override_check_calls_summary: moneyTargeted.override_check_calls_summary,
+      paid_run_budget_comparison: moneyTargeted.paid_run_budget_comparison,
       per_debate_realistic_with_returns_usd: moneyTargeted.per_debate_realistic_with_returns_usd,
       total_calls: moneyTargeted.calls.length,
       total_realistic_no_returns_usd: moneyTargeted.total_realistic_no_returns_usd,
@@ -3944,6 +4990,8 @@ if (DRY_RUN) {
     money_walk_whole_debates_35press: {
       mode_label: moneyWhole.mode_label,
       four_layers_token_accounting: moneyWhole.four_layers_token_accounting,
+      override_check_calls_summary: moneyWhole.override_check_calls_summary,
+      paid_run_budget_comparison: moneyWhole.paid_run_budget_comparison,
       per_debate_realistic_with_returns_usd: moneyWhole.per_debate_realistic_with_returns_usd,
       total_calls: moneyWhole.calls.length,
       total_realistic_no_returns_usd: moneyWhole.total_realistic_no_returns_usd,
@@ -4018,6 +5066,7 @@ const liveOut = await executeLiveDebates({
   seatsArg: SEATS_ARG,
   wholeDebates: WHOLE_DEBATES,
   preflight,
+  configuredProviders: new Set(Object.keys(liveEndpoints)),
 });
 
 if (!liveOut.ok) {
