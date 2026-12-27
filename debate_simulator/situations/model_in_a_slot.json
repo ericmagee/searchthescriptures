@@ -1,0 +1,26 @@
+{
+ "name": "model_in_a_slot",
+ "about": "The smallest use of a model: the reserve judge signs its agreement by a real model (deepseek-flash), every other reply is made. About a cent.",
+ "engine": "425793367",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {},
+ "faults": [
+  {
+   "stage": "PANEL_.*|WAVE_BJ_RECON.*",
+   "seat": "spark",
+   "kind": "late"
+  }
+ ],
+ "models": [
+  {
+   "stage": "ACCEPT_POSTURE",
+   "fam": "deepseek",
+   "model": "deepseek-flash",
+   "max_tokens": 4000
+  }
+ ],
+ "budget_usd": 0.05
+}

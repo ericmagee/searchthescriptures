@@ -39,5 +39,5 @@ export function makeData(state: any, missing: Set<string>) {
     deriveDebateOutcome: w('derive_debate_outcome', () => ({ panel_verdict: String(state.__score?.panel_verdict ?? 'SQL HALF NOT PLAYED'), outcome: String(state.__score?.outcome ?? 'SQL HALF NOT PLAYED'), written: true })),
     recordReplayJudgments: w('record_replay_judgments', undefined), markGradingFailed: w('odv1_mark_grading_failed', undefined), recordDebateError: w('debate_errors', { ok: true }),
   };
-  return { db, writes, verses, words };
+  return { db, writes, verses, words, prices: d.prices };
 }

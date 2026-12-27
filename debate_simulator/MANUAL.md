@@ -100,6 +100,19 @@ A value for one item goes before the default for its kind, and a judge's own val
 "plug": [ { "stage": "WAVE_BJ_OVERSIGHT_FINAL", "seat": "ember11", "reply": { "decisions": [] } } ]
 ```
 
+### A model in a slot
+
+```json
+"models": [ { "stage": "PANEL_JUDGING_CALL2", "seat": "spark" } ],
+"budget_usd": 1
+```
+
+With no `fam` and `model`, the actual model of that role is asked, by the engine's own road. To ask another: `"fam": "deepseek", "model": "deepseek-flash"`. Name as many slots as you need; every other reply stays made. `max_tokens` limits the reply.
+
+The dearest each call can be is booked before it is sent. A call that would pass the budget is not sent. The budget is never above $1, which needs no leave. Each raw reply is saved in `paid.jsonl` before it is read. A model with no price in the dated list, or no key in your container, is not called.
+
+Use a model only where new wording or a new argument is what you are testing.
+
 ## 5. How to read a result
 
 `runs/<name>__<commit>/` holds:
@@ -135,7 +148,6 @@ New starting material: a record of a finished debate, without its judges' part, 
 
 - [ ] The debaters' rounds, the Dashboard admins, the approvers and the summary writer: a situation starts at `PANEL_BUILD` or later until then.
 - [ ] The final save into a test database of its own. Today the save calls are recorded with their size, not played.
-- [ ] A model plugged in at a slot.
 - [ ] Situations of the team's own past faults. **For the team:** each seat adds the faults it knows, one file each.
 - [ ] **For the team:** which settings of the live deployment are on. `material/live_settings.json` lists those that are proved and those not known.
 
