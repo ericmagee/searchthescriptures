@@ -27,7 +27,9 @@
  *   - Zero-cost `GET /models` auth preflight before any paid call.
  *   - Persists raw API reply (`raw_text`, `usage`, `cost_usd`, `finish_reason`, `http_status`)
  *     to disk BEFORE any JSON parsing or validation.
- *   - Fail-fast on HTTP 401/403/429 or 0-output-token replies; hard $3.50 cumulative spend cap.
+ *   - Fail-fast on HTTP 401/403/429 or 0-output-token replies; hard $5.00 cumulative spend cap (WALL-20070 / WALL-20071).
+ *   - Saves request MD5 with every raw reply; restarting in the same `--out`/`--out-dir` folder reuses matching valid replies at $0 while counting prior saved spend against the $5.00 cap.
+ *   - Routes every call through the live `withFourLayers` door (`orchestrator/four_layers_request.ts`, matching `stepDebate`), books the call's largest cost synchronously before any concurrent call, keeps the largest cost on any lost call, writes `live_14press_report.json` after each debate (running `my2hfldr` and `mxxeu5zi` first and `my4jcz16` last), and exits non-zero immediately on any budget stop or lost call (WALL-20074 B / WALL-20075 A).
  *
  * Usage:
  *   node --experimental-strip-types candidate/undecided_presses/run_14press_test.ts --dry-run --money
@@ -47,7 +49,7 @@ const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '../..');
 
 const LIVE_IDLE_TIMEOUT_MS = 1_200_000; // WALL-19935: 20 minutes silence timeout
-const HARD_CAP_USD = 3.5;
+const HARD_CAP_USD = 5.0; // WALL-20070 / WALL-20071 (operator approved $5.00 stop at 18:28 CST)
 
 const DEFAULT_DEBATES_DIR =
   'C:\\Users\\ericm\\.gemini\\antigravity\\brain\\70379d65-e2ed-441e-b406-b3a1b825617b\\scratch\\undecided_presses_debates';
@@ -67,7 +69,7 @@ const WHOLE_DEBATES = hasFlag('--whole-debates');
 const EXPECTED_SHA = getArg('--expected-sha');
 const OPERATOR_APPROVED = hasFlag('--i-have-operator-approval');
 const DEBATES_DIR = getArg('--debates-dir') || process.env.UNDECIDED_DEBATES_DIR || DEFAULT_DEBATES_DIR;
-const OUT_DIR = getArg('--out') || path.join(REPO_ROOT, 'candidate/undecided_presses/out');
+const OUT_DIR = getArg('--out-dir') || getArg('--out') || path.join(REPO_ROOT, 'candidate/undecided_presses/out');
 const SEATS_ARG = (getArg('--seats') || 'spark,sol,chatgpt,sol62')
   .split(',')
   .map(s => s.trim())
@@ -159,6 +161,18 @@ const {
 } = await import(
   pathToFileURL(path.join(REPO_ROOT, 'supabase/functions/debate-engine-ts/orchestrator/stages_panel.ts')).href
 );
+const { withFourLayers } = await import(
+  pathToFileURL(path.join(REPO_ROOT, 'supabase/functions/debate-engine-ts/orchestrator/four_layers_request.ts')).href
+);
+const { stepDebate } = await import(
+  pathToFileURL(path.join(REPO_ROOT, 'supabase/functions/debate-engine-ts/orchestrator/runner.ts')).href
+);
+const { LAYERS_STRUCTURE_RULE, SERVED_WORDS_HEADER } = await import(
+  pathToFileURL(path.join(REPO_ROOT, 'supabase/functions/debate-engine-ts/core/original_words.ts')).href
+);
+const { extractAllCanonicalKjvRefs } = await import(
+  pathToFileURL(path.join(REPO_ROOT, 'supabase/functions/debate-engine-ts/core/panel_pipeline.ts')).href
+);
 const {
   TEXT_1_NEW,
   TEXT_1_OLD,
@@ -185,15 +199,9 @@ interface DebateTarget {
   targetLinkIds: string[] | 'ALL';
 }
 
+// WALL-20074 B Point 5: run the two cheaper single-press debates FIRST (my2hfldr, mxxeu5zi),
+// writing the report after each debate, and run the dearest 12-press debate (my4jcz16) LAST.
 const DEBATES: DebateTarget[] = [
-  {
-    key: 'my4jcz16',
-    file: 'checkpoint_my4jcz16_20261226_0849.json',
-    label: '12-26 08:49 (12 presses)',
-    runToken: 'ODV1-my4jcz16-u0o64j8r',
-    pressIds: 'ALL',
-    targetLinkIds: 'ALL',
-  },
   {
     key: 'my2hfldr',
     file: 'checkpoint_my2hfldr_20261224_2220.json',
@@ -210,7 +218,24 @@ const DEBATES: DebateTarget[] = [
     pressIds: ['P4'],
     targetLinkIds: ['D3'],
   },
+  {
+    key: 'my4jcz16',
+    file: 'checkpoint_my4jcz16_20261226_0849.json',
+    label: '12-26 08:49 (12 presses)',
+    runToken: 'ODV1-my4jcz16-u0o64j8r',
+    pressIds: 'ALL',
+    targetLinkIds: 'ALL',
+  },
 ];
+
+function findLoadedDebate(
+  loadedDebates: Array<{ target: DebateTarget; cp: Record<string, unknown> }>,
+  key: DebateTarget['key'],
+): { target: DebateTarget; cp: Record<string, unknown> } {
+  const hit = loadedDebates.find(d => d.target.key === key);
+  if (!hit) throw new Error(`Missing loaded debate: ${key}`);
+  return hit;
+}
 
 interface PriceRow {
   model: string;
@@ -564,9 +589,11 @@ function seedCall1PendingCall2Outcomes(
 async function runLivePanelPipeline(
   cpInput: Record<string, unknown>,
   origCp: Record<string, unknown>,
-  transports: unknown,
+  plainTransports: unknown,
   panelSeatsWanted: Set<SeatName>,
 ): Promise<{ cp: Record<string, unknown>; seededCall1: boolean; stagesVisited: string[] }> {
+  // WALL-20074 B Point 1: route EVERY judge call through the live withFourLayers door (matching stepDebate).
+  const transports = withFourLayers(plainTransports as never);
   let cp = cpInput;
   refreshPostureExchanges(cp);
   cp = stagePanelBuild(cp as never) as unknown as Record<string, unknown>;
@@ -598,14 +625,20 @@ async function runLivePanelPipeline(
         break;
       }
     }
-    stagesVisited.push('STEP2_RETRY');
+    stagesVisited.push('PANEL_CURING');
     const retryStep = await runWaveBjStep2RetryInFreshStep(
       cp as never,
       cp.panel_judgments as never,
       transports as never,
-      'PANEL_JUDGING',
+      'PANEL_CURING',
     );
-    cp.panel_judgments = retryStep.outcomes;
+    // WALL-20074 B Point 2: runWaveBjStep2RetryInFreshStep returns updatedOutcomes (NOT outcomes).
+    cp.panel_judgments = retryStep.updatedOutcomes;
+    if (!Array.isArray(cp.panel_judgments) || cp.panel_judgments.length < panelSeatsWanted.size) {
+      throw new Error(
+        `PANEL_JUDGMENTS_EMPTY_OR_INCOMPLETE: expected ${panelSeatsWanted.size} seats, got ${Array.isArray(cp.panel_judgments) ? cp.panel_judgments.length : 'non-array'}`,
+      );
+    }
   }
   return { cp, seededCall1, stagesVisited };
 }
@@ -617,8 +650,10 @@ async function runLivePanelPipeline(
  */
 async function runLiveCentralEnforcer(
   cpInput: Record<string, unknown>,
-  transports: unknown,
+  plainTransports: unknown,
 ): Promise<Record<string, unknown>> {
+  // WALL-20074 B Point 1: route Central Enforcer through the live withFourLayers door (matching stepDebate).
+  const transports = withFourLayers(plainTransports as never);
   let cp = cpInput;
   const hadRealJudgments = Array.isArray(cp.panel_judgments) && cp.panel_judgments.length > 0;
   if (!hadRealJudgments) {
@@ -807,15 +842,35 @@ function buildMoneyWalkForMode(
   wholeDebateChecklists: boolean,
 ): {
   mode_label: string;
+  four_layers_token_accounting: Array<{
+    debate: string;
+    distinct_kjv_refs: number;
+    judge_raw_tokens: number;
+    judge_with_four_layers_tokens: number;
+    ce_raw_tokens: number;
+    ce_with_four_layers_tokens: number;
+    source: string;
+  }>;
   calls: CallCostEstimate[];
+  per_debate_realistic_with_returns_usd: Record<string, number>;
   total_largest_no_returns_usd: number;
   total_largest_with_returns_usd: number;
   total_realistic_no_returns_usd: number;
   total_realistic_with_returns_usd: number;
-  within_350_cap_realistic: boolean;
-  within_350_cap_largest: boolean;
+  within_500_cap_realistic: boolean;
+  within_500_cap_largest: boolean;
+  exceeds_500_cap_warning: string | null;
 } {
   const calls: CallCostEstimate[] = [];
+  const fourLayersAccounting: Array<{
+    debate: string;
+    distinct_kjv_refs: number;
+    judge_raw_tokens: number;
+    judge_with_four_layers_tokens: number;
+    ce_raw_tokens: number;
+    ce_with_four_layers_tokens: number;
+    source: string;
+  }> = [];
 
   for (const { target, cp } of loadedDebates) {
     const rounds = (cp.rounds || {}) as Record<string, string>;
@@ -848,15 +903,44 @@ function buildMoneyWalkForMode(
     // add postureLen ONLY if fallback messages lacked posture turns.
     const extraPostureLen = judgeMsgs.length >= 4 ? 0 : (buildPanelPosturePrompt(true, true, true, true).length + 2500);
     const call2OverheadChars = 3000;
-    const judgeBaseChars = judgeMsgs.reduce((n, m) => n + m.content.length, 0) + extraPostureLen + call2OverheadChars;
-    const judgeBaseTokens = estTokensFromChars(judgeBaseChars);
+    const judgeRawChars = judgeMsgs.reduce((n, m) => n + m.content.length, 0) + extraPostureLen + call2OverheadChars;
+    const judgeRawTokens = estTokensFromChars(judgeRawChars);
 
     const ceMsgs = buildCentralEnforcerMessages(rounds, checklist as never, null, {
       noticeEnabled: true,
       concedeByCountEnabled: true,
     });
-    const ceBaseChars = ceMsgs[0].content.length + ceMsgs[1].content.length;
-    const ceBaseTokens = estTokensFromChars(ceBaseChars);
+    const ceRawChars = ceMsgs[0].content.length + ceMsgs[1].content.length;
+    const ceRawTokens = estTokensFromChars(ceRawChars);
+
+    // WALL-20074 B Point 1: account for withFourLayers served original-word & KJV-rendering sheets.
+    // Use measured live call_costs.prompt_tokens on checkpoints where withFourLayers ran live (my4jcz16, my2hfldr),
+    // and calibrated per-distinct-KJV-ref sheet sizing (~500 tokens/ref, matching my4jcz16 134 refs & my2hfldr 107 refs)
+    // on pre-withFourLayers checkpoints (mxxeu5zi, 131 distinct KJV refs).
+    const allRoundsText = Object.values(rounds).join('\n');
+    const distinctKjvRefs = new Set(extractAllCanonicalKjvRefs(allRoundsText).map(r => r.key)).size;
+    const storedCosts = (cp.call_costs || []) as Array<{ stage?: string; seat?: string; prompt_tokens?: number }>;
+    const liveC2Sol = storedCosts.find(c => c.stage === 'PANEL_JUDGING_CALL2_PART1' && c.seat === 'sol');
+    const liveCeSol62 = storedCosts.find(c => c.stage === 'WAVE_BJ_CENTRAL_ENFORCER');
+    const hasLiveFourLayersMeasure = Boolean(liveC2Sol && Number(liveC2Sol.prompt_tokens || 0) > judgeRawTokens + 15_000);
+    const estimatedSheetTokens = Math.round(distinctKjvRefs * 500);
+    const judgeBaseTokens = hasLiveFourLayersMeasure
+      ? Math.max(judgeRawTokens, Number(liveC2Sol!.prompt_tokens))
+      : judgeRawTokens + estimatedSheetTokens;
+    const ceBaseTokens = hasLiveFourLayersMeasure && liveCeSol62 && Number(liveCeSol62.prompt_tokens || 0) > ceRawTokens + 15_000
+      ? Math.max(ceRawTokens, Number(liveCeSol62.prompt_tokens))
+      : ceRawTokens + estimatedSheetTokens;
+    fourLayersAccounting.push({
+      debate: target.key,
+      distinct_kjv_refs: distinctKjvRefs,
+      judge_raw_tokens: judgeRawTokens,
+      judge_with_four_layers_tokens: judgeBaseTokens,
+      ce_raw_tokens: ceRawTokens,
+      ce_with_four_layers_tokens: ceBaseTokens,
+      source: hasLiveFourLayersMeasure
+        ? 'measured_live_call_costs_with_four_layers'
+        : 'raw_plus_calibrated_500_tok_per_distinct_kjv_ref',
+    });
 
     const parts = planSheetParts(checklist as never, false);
 
@@ -1024,24 +1108,39 @@ function buildMoneyWalkForMode(
   const total_largest_with_returns_usd = sum(calls, c => c.largest_cost_usd);
   const total_realistic_no_returns_usd = sum(calls.filter(c => !isRet(c)), c => c.realistic_cost_usd);
   const total_realistic_with_returns_usd = sum(calls, c => c.realistic_cost_usd);
+  const perDebateRealistic: Record<string, number> = {};
+  for (const { target } of loadedDebates) {
+    perDebateRealistic[target.key] = sum(
+      calls.filter(c => c.debate === target.key),
+      c => c.realistic_cost_usd,
+    );
+  }
+  const exceedsWarning =
+    total_realistic_with_returns_usd > HARD_CAP_USD
+      ? `OVER_500_CAP_WITH_FOUR_LAYERS: realistic with-returns ($${total_realistic_with_returns_usd.toFixed(4)}) exceeds HARD_CAP_USD ($${HARD_CAP_USD.toFixed(2)}) once withFourLayers served sheets are included (my2hfldr=$${(perDebateRealistic.my2hfldr ?? 0).toFixed(4)}, mxxeu5zi=$${(perDebateRealistic.mxxeu5zi ?? 0).toFixed(4)}, my4jcz16=$${(perDebateRealistic.my4jcz16 ?? 0).toFixed(4)}).`
+      : null;
 
   return {
     mode_label: wholeDebateChecklists
-      ? 'WHOLE_DEBATE_CHECKLISTS (all 12 + 12 + 11 collisions graded)'
-      : 'TARGETED_CHECKLISTS_WITH_FULL_8_ROUNDS (12 + 1 + 1 = 14 presses, full CR1..DR4 transcripts)',
+      ? 'WHOLE_DEBATE_CHECKLISTS_WITH_FOUR_LAYERS (all 12 + 12 + 11 collisions graded)'
+      : 'TARGETED_CHECKLISTS_WITH_FOUR_LAYERS_AND_FULL_8_ROUNDS (1 + 1 + 12 = 14 presses, full CR1..DR4 transcripts + served sheets)',
+    four_layers_token_accounting: fourLayersAccounting,
     calls,
+    per_debate_realistic_with_returns_usd: perDebateRealistic,
     total_largest_no_returns_usd,
     total_largest_with_returns_usd,
     total_realistic_no_returns_usd,
     total_realistic_with_returns_usd,
-    within_350_cap_realistic: total_realistic_with_returns_usd <= HARD_CAP_USD,
-    within_350_cap_largest: total_largest_with_returns_usd <= HARD_CAP_USD,
+    within_500_cap_realistic: total_realistic_with_returns_usd <= HARD_CAP_USD,
+    within_500_cap_largest: total_largest_with_returns_usd <= HARD_CAP_USD,
+    exceeds_500_cap_warning: exceedsWarning,
   };
 }
 
 // ---------------------------------------------------------------------------
-// 5. Entry 40 Transport Wrapper (persist raw reply BEFORE parse, 1.2M ms idle,
-//    fail-fast 401/403/429/0-tokens, zero-cost GET /models preflight, $3.50 stop)
+// 5. Entry 40 Transport Wrapper (persist raw reply + request MD5 BEFORE parse,
+//    1.2M ms idle, fail-fast 401/403/429/0-tokens, zero-cost GET /models preflight,
+//    $5.00 stop, same-folder request-MD5 resume cache per WALL-20070 / WALL-20071)
 // ---------------------------------------------------------------------------
 async function runZeroCostPreflight(endpoints: Record<'openai' | 'meta', { apiKey: string; url: string }>) {
   const results: Array<{ provider: string; status: number; ok: boolean }> = [];
@@ -1079,7 +1178,63 @@ function createFailFastFetch(baseFetch: typeof fetch): typeof fetch {
 interface GuardedLlmHandle {
   llm: { call: (req: Record<string, unknown>) => Promise<Record<string, unknown>> };
   getSpentUsd: () => number;
+  getPriorSpentUsd: () => number;
+  getInFlightBookedUsd: () => number;
+  getPeakCommittedUsd: () => number;
+  getLiveCallCount: () => number;
+  getCacheHitCount: () => number;
+  getFatalError: () => Error | null;
   persistedCalls: Array<Record<string, unknown>>;
+}
+
+interface SavedRawRecord {
+  ok?: boolean;
+  lost_call?: boolean;
+  error?: string;
+  request_md5?: string;
+  seq?: number;
+  stage?: unknown;
+  seat?: string;
+  model?: unknown;
+  finish_reason?: unknown;
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  cache_read_tokens?: number;
+  cost_usd?: number;
+  charged_usd?: number;
+  booked_largest_usd?: number;
+  call_cost?: Record<string, unknown> | null;
+  cumulative_usd?: number;
+  raw_text?: string;
+  _rawFile?: string;
+  _reqId?: string;
+}
+
+function computeRequestMd5(req: Record<string, unknown>): string {
+  const canonical = JSON.stringify({
+    stage: req.stage ?? null,
+    seat: req.seat ?? null,
+    model: req.model ?? null,
+    max_tokens: req.max_tokens ?? null,
+    temperature: req.temperature ?? null,
+    response_format: req.response_format ?? null,
+    system: req.system ?? null,
+    messages: ((req.messages || []) as Array<{ role?: unknown; content?: unknown }>).map(m => ({
+      role: String(m.role ?? ''),
+      content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? ''),
+    })),
+  });
+  return crypto.createHash('md5').update(canonical, 'utf8').digest('hex');
+}
+
+function computeCallLargestCostUsd(req: Record<string, unknown>, seat: SeatName): number {
+  const price = SEAT_PRICES[seat] || SEAT_PRICES.sol;
+  const chars = ((req.messages || []) as Msg[]).reduce((n, m) => n + String(m.content || '').length, 0);
+  // Conservative upper-bound input token count (chars / 3.0 + 1000) + full max_tokens output cap
+  // so bookedUsd >= true cost even if the reply runs to its full max_tokens cap or is lost.
+  const estInTokens = Math.ceil(chars / 3.0) + 1000;
+  const maxOut = Number(req.max_tokens || price.maxOutWhole);
+  return Number(((estInTokens * price.inputPerM + maxOut * price.outputPerM) / 1e6).toFixed(6));
 }
 
 function createGuardedLiveLlm(
@@ -1087,29 +1242,183 @@ function createGuardedLiveLlm(
   outDir: string,
   hardCapUsd: number,
 ): GuardedLlmHandle {
+  fs.mkdirSync(outDir, { recursive: true });
   let spentUsd = 0;
+  let priorSpentUsd = 0;
+  let inFlightBookedUsd = 0;
+  let peakCommittedUsd = 0;
   let callSeq = 0;
+  let liveCallCount = 0;
+  let cacheHitCount = 0;
+  let fatalError: Error | null = null;
   const persistedCalls: Array<Record<string, unknown>> = [];
+  const cachedByMd5 = new Map<string, SavedRawRecord>();
+
+  // WALL-20071 Item 2 + WALL-20074 B Point 3: scan existing raw_*.json files in outDir to count prior spend
+  // (including booked largest cost of any prior lost call) and populate the fail-closed request-MD5 resume cache
+  // (reusing ONLY valid completed replies).
+  const existingFiles = fs
+    .readdirSync(outDir)
+    .filter(f => /^raw_.*\.json$/i.test(f))
+    .sort();
+  for (const fname of existingFiles) {
+    const fullPath = path.join(outDir, fname);
+    try {
+      const parsed = JSON.parse(fs.readFileSync(fullPath, 'utf8')) as SavedRawRecord;
+      if (!parsed || typeof parsed !== 'object') continue;
+      const seqNum = Number(parsed.seq ?? 0);
+      if (Number.isFinite(seqNum) && seqNum > callSeq) callSeq = seqNum;
+      const savedCharged = Number(parsed.charged_usd ?? 0);
+      const savedActual = Number(parsed.cost_usd ?? 0);
+      const savedBooked = Number(parsed.booked_largest_usd ?? 0);
+      const priorCost =
+        savedActual > 0
+          ? savedActual
+          : savedCharged > 0
+            ? savedCharged
+            : savedBooked > 0
+              ? savedBooked
+              : 0;
+      if (Number.isFinite(priorCost) && priorCost > 0) {
+        priorSpentUsd += priorCost;
+        spentUsd += priorCost;
+      }
+      const rmd5 = typeof parsed.request_md5 === 'string' ? parsed.request_md5.trim().toLowerCase() : '';
+      const validReply =
+        parsed.ok !== false &&
+        parsed.lost_call !== true &&
+        /^[0-9a-f]{32}$/.test(rmd5) &&
+        typeof parsed.raw_text === 'string' &&
+        parsed.raw_text.trim().length > 0 &&
+        Number(parsed.completion_tokens ?? 0) > 0;
+      if (validReply) {
+        cachedByMd5.set(rmd5, {
+          ...parsed,
+          request_md5: rmd5,
+          _rawFile: fullPath,
+          _reqId: fname.replace(/^raw_|\.json$/gi, ''),
+        });
+      }
+    } catch {
+      // Fail closed: ignore unreadable/corrupt JSON files so they are never replayed as cache hits.
+    }
+  }
+  peakCommittedUsd = spentUsd;
 
   const llm = {
     call: async (req: Record<string, unknown>) => {
-      const seat = String(req.seat || 'spark') as SeatName;
-      const price = SEAT_PRICES[seat] || SEAT_PRICES.sol;
-      const chars = ((req.messages || []) as Msg[]).reduce((n, m) => n + String(m.content || '').length, 0);
-      const maxOut = Number(req.max_tokens || price.maxOutPart);
-      const worstCallUsd = (estTokensFromChars(chars) * price.inputPerM + maxOut * price.outputPerM) / 1e6;
-      if (spentUsd + worstCallUsd > hardCapUsd) {
-        throw new Error(
-          `HARD_BUDGET_STOP: spent=$${spentUsd.toFixed(4)} + worst_next=$${worstCallUsd.toFixed(4)} > cap=$${hardCapUsd.toFixed(2)}`,
-        );
+      if (fatalError) {
+        throw fatalError;
       }
+      const seat = String(req.seat || 'spark') as SeatName;
+      const requestMd5 = computeRequestMd5(req);
+      const cached = cachedByMd5.get(requestMd5);
+      if (cached) {
+        cacheHitCount++;
+        const promptTokens = Number(cached.prompt_tokens ?? 0);
+        const completionTokens = Number(cached.completion_tokens ?? 0);
+        const cacheReadTokens = Number(cached.cache_read_tokens ?? 0);
+        const savedActual = Number(cached.cost_usd ?? 0);
+        const savedCharged = Number(cached.charged_usd ?? 0);
+        const priorCostUsd = savedActual > 0 ? savedActual : (savedCharged > 0 ? savedCharged : 0);
+        persistedCalls.push({
+          reqId: cached._reqId || `cached_${requestMd5.slice(0, 8)}`,
+          request_md5: requestMd5,
+          reused_from_cache: true,
+          rawFile: cached._rawFile,
+          prompt_tokens: promptTokens,
+          completion_tokens: completionTokens,
+          cache_read_tokens: cacheReadTokens,
+          cost_usd: 0,
+          prior_cost_usd: priorCostUsd,
+          finish_reason: cached.finish_reason ?? null,
+        });
+        return {
+          text: cached.raw_text ?? '',
+          prompt_tokens: promptTokens,
+          completion_tokens: completionTokens,
+          cache_read_tokens: cacheReadTokens,
+          cost_usd: savedActual,
+          finish_reason: cached.finish_reason ?? null,
+          ...(cached.call_cost ? { call_cost: cached.call_cost } : {}),
+        };
+      }
+
+      const price = SEAT_PRICES[seat] || SEAT_PRICES.sol;
+      // WALL-20074 B Point 3: SYNCHRONOUSLY check & book the call's largest cost BEFORE any await
+      // so concurrent Promise.all waves can NEVER send calls whose combined worst-case spend exceeds hardCapUsd.
+      const bookedUsd = computeCallLargestCostUsd(req, seat);
+      if (spentUsd + inFlightBookedUsd + bookedUsd > hardCapUsd + 1e-9) {
+        fatalError = new Error(
+          `HARD_BUDGET_STOP: spent=$${spentUsd.toFixed(4)} + in_flight_booked=$${inFlightBookedUsd.toFixed(4)} + next_largest=$${bookedUsd.toFixed(4)} > cap=$${hardCapUsd.toFixed(2)}`,
+        );
+        throw fatalError;
+      }
+      inFlightBookedUsd = Number((inFlightBookedUsd + bookedUsd).toFixed(6));
+      peakCommittedUsd = Math.max(peakCommittedUsd, Number((spentUsd + inFlightBookedUsd).toFixed(6)));
+
       callSeq++;
-      const reqId = `${String(callSeq).padStart(3, '0')}_${String(req.stage || 'CALL')}_${seat}`;
-      const res = await rawLlm.call({
-        ...req,
-        timeout_ms: LIVE_IDLE_TIMEOUT_MS,
-        idle_timeout_ms: LIVE_IDLE_TIMEOUT_MS,
-      });
+      const reqId = `${String(callSeq).padStart(3, '0')}_${String(req.stage || 'CALL')}_${seat}_${requestMd5.slice(0, 8)}`;
+      const rawFile = path.join(outDir, `raw_${reqId}.json`);
+      const tmpFile = `${rawFile}.tmp`;
+
+      let res: Record<string, unknown>;
+      try {
+        res = await rawLlm.call({
+          ...req,
+          timeout_ms: LIVE_IDLE_TIMEOUT_MS,
+          idle_timeout_ms: LIVE_IDLE_TIMEOUT_MS,
+        });
+      } catch (err) {
+        // WALL-20074 B Point 3 & 4: release in-flight reservation and KEEP the booked largest cost in spentUsd,
+        // persist the lost-call record so restarts keep it counted, latch fatalError, and stop immediately.
+        inFlightBookedUsd = Number(Math.max(0, inFlightBookedUsd - bookedUsd).toFixed(6));
+        spentUsd = Number((spentUsd + bookedUsd).toFixed(6));
+        const errObj = err instanceof Error ? err : new Error(String(err));
+        const lostRecord: SavedRawRecord = {
+          ok: false,
+          lost_call: true,
+          error: errObj.message,
+          request_md5: requestMd5,
+          seq: callSeq,
+          stage: req.stage,
+          seat,
+          model: req.model,
+          finish_reason: null,
+          prompt_tokens: 0,
+          completion_tokens: 0,
+          cache_read_tokens: 0,
+          cost_usd: 0,
+          charged_usd: bookedUsd,
+          booked_largest_usd: bookedUsd,
+          call_cost: null,
+          cumulative_usd: Number(spentUsd.toFixed(6)),
+          raw_text: '',
+        };
+        fs.writeFileSync(tmpFile, JSON.stringify(lostRecord, null, 2), 'utf8');
+        fs.renameSync(tmpFile, rawFile);
+        persistedCalls.push({
+          reqId,
+          request_md5: requestMd5,
+          reused_from_cache: false,
+          lost_call: true,
+          error: errObj.message,
+          rawFile,
+          prompt_tokens: 0,
+          completion_tokens: 0,
+          cache_read_tokens: 0,
+          cost_usd: bookedUsd,
+          booked_largest_usd: bookedUsd,
+          provider_cost_usd: 0,
+          finish_reason: null,
+        });
+        if (!fatalError) fatalError = errObj;
+        throw fatalError;
+      }
+
+      // Clean return: release in-flight booking and replace with true cost (or keep bookedUsd fail-closed if 0 telemetry).
+      inFlightBookedUsd = Number(Math.max(0, inFlightBookedUsd - bookedUsd).toFixed(6));
+      liveCallCount++;
       const callCost = (res.call_cost && typeof res.call_cost === 'object'
         ? (res.call_cost as Record<string, unknown>)
         : null);
@@ -1117,11 +1426,25 @@ function createGuardedLiveLlm(
       const completionTokens = Number(res.completion_tokens ?? callCost?.completion_tokens ?? 0);
       const cacheReadTokens = Number(res.cache_read_tokens ?? callCost?.cache_read_tokens ?? 0);
       const actualUsd = Number(res.cost_usd ?? callCost?.cost_usd ?? 0);
-      spentUsd += actualUsd > 0 ? actualUsd : worstCallUsd;
+      const isValidReply = Boolean(String(res.text || '').trim()) && completionTokens > 0;
+      // Direct OpenAI & direct Meta responses return usage tokens with cost_usd=0; compute real token cost from SEAT_PRICES.
+      const uncachedIn = Math.max(0, promptTokens - cacheReadTokens);
+      const tokenComputedUsd =
+        (uncachedIn * price.inputPerM + cacheReadTokens * price.cachePerM + completionTokens * price.outputPerM) / 1e6;
+      const rawChargedUsd =
+        actualUsd > 0
+          ? actualUsd
+          : (promptTokens > 0 || completionTokens > 0)
+            ? tokenComputedUsd
+            : bookedUsd;
+      const chargedUsd = Number(rawChargedUsd.toFixed(6));
+      spentUsd += chargedUsd;
 
-      // Entry 40: persist raw API reply + flat LlmCallResponse telemetry to disk BEFORE any parsing or validation.
-      const rawFile = path.join(outDir, `raw_${reqId}.json`);
-      const record = {
+      // Entry 40 + WALL-20071: atomically persist raw API reply + request_md5 + telemetry BEFORE parsing/validation.
+      const record: SavedRawRecord = {
+        ok: isValidReply,
+        lost_call: false,
+        request_md5: requestMd5,
         seq: callSeq,
         stage: req.stage,
         seat,
@@ -1131,29 +1454,53 @@ function createGuardedLiveLlm(
         completion_tokens: completionTokens,
         cache_read_tokens: cacheReadTokens,
         cost_usd: actualUsd,
+        charged_usd: chargedUsd,
+        booked_largest_usd: bookedUsd,
         call_cost: callCost,
         cumulative_usd: Number(spentUsd.toFixed(6)),
-        raw_text: res.text,
+        raw_text: String(res.text ?? ''),
       };
-      fs.writeFileSync(rawFile, JSON.stringify(record, null, 2), 'utf8');
+      fs.writeFileSync(tmpFile, JSON.stringify(record, null, 2), 'utf8');
+      fs.renameSync(tmpFile, rawFile);
       persistedCalls.push({
         reqId,
+        request_md5: requestMd5,
+        reused_from_cache: false,
+        lost_call: false,
         rawFile,
         prompt_tokens: promptTokens,
         completion_tokens: completionTokens,
         cache_read_tokens: cacheReadTokens,
-        cost_usd: actualUsd,
+        cost_usd: chargedUsd,
+        booked_largest_usd: bookedUsd,
+        provider_cost_usd: actualUsd,
         finish_reason: res.finish_reason ?? null,
       });
 
-      if (!String(res.text || '').trim() || completionTokens === 0) {
-        throw new Error(`FAIL_FAST_ZERO_TOKENS (${reqId}): empty reply or 0 completion tokens; raw saved at ${rawFile}`);
+      if (!isValidReply) {
+        if (!fatalError) {
+          fatalError = new Error(
+            `FAIL_FAST_ZERO_TOKENS (${reqId}): empty reply or 0 completion tokens; raw saved at ${rawFile}`,
+          );
+        }
+        throw fatalError;
       }
+      cachedByMd5.set(requestMd5, { ...record, _rawFile: rawFile, _reqId: reqId });
       return res;
     },
   };
 
-  return { llm, getSpentUsd: () => spentUsd, persistedCalls };
+  return {
+    llm,
+    getSpentUsd: () => spentUsd,
+    getPriorSpentUsd: () => priorSpentUsd,
+    getInFlightBookedUsd: () => inFlightBookedUsd,
+    getPeakCommittedUsd: () => peakCommittedUsd,
+    getLiveCallCount: () => liveCallCount,
+    getCacheHitCount: () => cacheHitCount,
+    getFatalError: () => fatalError,
+    persistedCalls,
+  };
 }
 
 function createReadOnlyDbTransport(liveDb: Record<string, unknown>): Record<string, unknown> {
@@ -1191,6 +1538,150 @@ function createReadOnlyDbTransport(liveDb: Record<string, unknown>): Record<stri
   };
 }
 
+/**
+ * Shared live debate executor (WALL-20074 B Points 1-5):
+ * - Runs debates in DEBATES order (`my2hfldr` -> `mxxeu5zi` -> `my4jcz16`, dearest last).
+ * - Routes every call through `withFourLayers({ llm: guarded.llm, db: readOnlyDb })`.
+ * - Atomically writes `live_14press_report.json` after EACH completed debate.
+ * - On any budget stop or lost call, sends ZERO further calls, writes `live_14press_report.json`
+ *   with `status: 'STOPPED_EARLY'`, `stopped_early: true`, `stop_reason`, and returns `exitCode: 1`.
+ */
+async function executeLiveDebates(opts: {
+  debates: Array<{ target: DebateTarget; cp: Record<string, unknown> }>;
+  rawLlm: { call: (req: Record<string, unknown>) => Promise<Record<string, unknown>> };
+  readOnlyDb: Record<string, unknown>;
+  outDir: string;
+  hardCapUsd: number;
+  seatsArg: SeatName[];
+  wholeDebates: boolean;
+  preflight: Array<{ provider: string; status: number; ok: boolean }>;
+  onAfterDebateWrite?: (debateKey: string, reportPath: string, completedCount: number) => void;
+}): Promise<{
+  ok: boolean;
+  exitCode: number;
+  stoppedEarly: boolean;
+  stopReason: string | null;
+  reportPath: string;
+  report: Record<string, unknown>;
+  guarded: GuardedLlmHandle;
+}> {
+  fs.mkdirSync(opts.outDir, { recursive: true });
+  const guarded = createGuardedLiveLlm(opts.rawLlm, opts.outDir, opts.hardCapUsd);
+  const liveTransports = withFourLayers({ llm: guarded.llm, db: opts.readOnlyDb } as never);
+  const panelSeatsWanted = new Set(opts.seatsArg.filter(s => s !== 'sol62'));
+  const debateResults: Array<Record<string, unknown>> = [];
+  const reportPath = path.join(opts.outDir, 'live_14press_report.json');
+
+  const writeReportAtomic = (
+    status: 'IN_PROGRESS' | 'COMPLETE' | 'STOPPED_EARLY',
+    stoppedEarly: boolean,
+    stopReason: string | null,
+  ): Record<string, unknown> => {
+    const report: Record<string, unknown> = {
+      status,
+      stopped_early: stoppedEarly,
+      stop_reason: stopReason,
+      debate_order: opts.debates.map(d => d.target.key),
+      completed_debates: debateResults.length,
+      total_debates: opts.debates.length,
+      preflight: opts.preflight,
+      hard_cap_usd: opts.hardCapUsd,
+      live_calls_made: guarded.getLiveCallCount(),
+      cache_hits_reused: guarded.getCacheHitCount(),
+      prior_spent_usd: Number(guarded.getPriorSpentUsd().toFixed(6)),
+      spent_usd: Number(guarded.getSpentUsd().toFixed(6)),
+      peak_committed_usd: Number(guarded.getPeakCommittedUsd().toFixed(6)),
+      persistedCalls: guarded.persistedCalls,
+      debateResults,
+    };
+    const tmpPath = `${reportPath}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(report, null, 2), 'utf8');
+    fs.renameSync(tmpPath, reportPath);
+    return report;
+  };
+
+  try {
+    for (const { target, cp: rawCp } of opts.debates) {
+      if (guarded.getFatalError()) throw guarded.getFatalError()!;
+      let cp = structuredClone(rawCp) as Record<string, unknown>;
+      cp.flags = { ...((cp.flags as Record<string, unknown>) || {}), regrade_dry: true };
+      cp.canonical_checklist = scopeChecklistForTarget(
+        cp.canonical_checklist as Record<string, unknown>,
+        target,
+        opts.wholeDebates,
+      );
+      scopeBadTestimonyDashboardForTarget(cp, target, opts.wholeDebates);
+      if (cp.seats && typeof cp.seats === 'object') {
+        const seatsObj = cp.seats as Record<string, unknown>;
+        if (Array.isArray(seatsObj.judges)) {
+          seatsObj.judges = (seatsObj.judges as Array<{ seat?: string }>).filter(s =>
+            panelSeatsWanted.has(String(s.seat || '') as SeatName),
+          );
+        }
+      }
+      cp.panel_judgments = [];
+      cp.central_enforcer_ref = null;
+      cp.done = false;
+      cp.cancelled = false;
+      cp.error = null;
+
+      const panelRun = await runLivePanelPipeline(cp, rawCp, liveTransports, panelSeatsWanted);
+      if (guarded.getFatalError()) throw guarded.getFatalError()!;
+      cp = panelRun.cp;
+      if (opts.seatsArg.includes('sol62')) {
+        cp = await runLiveCentralEnforcer(cp, liveTransports);
+        if (guarded.getFatalError()) throw guarded.getFatalError()!;
+      }
+      const judgesOut = ((cp.panel_judgments || []) as Array<Record<string, unknown>>).map(j => ({
+        seat: j.seat,
+        sheet_given_in_parts: Boolean(j.sheet_given_in_parts),
+        collisions: (j.verdict_ledger as { collisions?: unknown[] } | undefined)?.collisions || [],
+        answer_checks: (j.verdict_ledger as { answer_checks?: unknown[] } | undefined)?.answer_checks || [],
+      }));
+      if (panelSeatsWanted.size > 0 && judgesOut.length < panelSeatsWanted.size) {
+        throw new Error(
+          `JUDGES_REPORT_EMPTY_OR_SHORT (${target.key}): expected ${panelSeatsWanted.size} seats, got ${judgesOut.length}`,
+        );
+      }
+      debateResults.push({
+        debate: target.key,
+        run_token: target.runToken,
+        judges: judgesOut,
+        central_enforcer_items: ((cp.central_enforcer_ref as { items?: unknown[] } | undefined)?.items || []),
+      });
+      // WALL-20074 B Point 5: write the report to disk after EACH debate completes!
+      const isLast = debateResults.length === opts.debates.length;
+      writeReportAtomic(isLast ? 'COMPLETE' : 'IN_PROGRESS', false, null);
+      if (opts.onAfterDebateWrite) {
+        opts.onAfterDebateWrite(target.key, reportPath, debateResults.length);
+      }
+    }
+    const finalReport = writeReportAtomic('COMPLETE', false, null);
+    return {
+      ok: true,
+      exitCode: 0,
+      stoppedEarly: false,
+      stopReason: null,
+      reportPath,
+      report: finalReport,
+      guarded,
+    };
+  } catch (err) {
+    const rootErr = guarded.getFatalError() || (err instanceof Error ? err : new Error(String(err)));
+    const stopReason = rootErr.message;
+    const stoppedReport = writeReportAtomic('STOPPED_EARLY', true, stopReason);
+    return {
+      ok: false,
+      exitCode: 1,
+      stoppedEarly: true,
+      stopReason,
+      reportPath,
+      report: stoppedReport,
+      guarded,
+    };
+  }
+}
+
 // ---------------------------------------------------------------------------
 // 6. Dry-Run Stage & Entry 40 Offline Exercise (ZERO network calls)
 // ---------------------------------------------------------------------------
@@ -1221,6 +1712,61 @@ async function runDryRunLiveStageCheck(
   mock_multi_seat_unfinished_sheet_while_ok: boolean;
   mock_standalone_sol62_ce_ok: boolean;
   entry40_mock_check_ok: boolean;
+  wall20071_resume_proof_39_cut_at_20: {
+    whole_run_live_calls: number;
+    cut_run_saved_valid_calls: number;
+    cut_run_saved_lost_calls: number;
+    resumed_run_live_calls: number;
+    resumed_run_cache_hits: number;
+    prior_spent_counted_from_files_usd: number;
+    whole_spent_usd: number;
+    lost_call20_booked_usd: number;
+    resumed_total_spent_usd: number;
+    peak_committed_39call_usd: number;
+    report_replies_identical_to_whole_run: boolean;
+    zero_token_file_not_reused: boolean;
+    prior_spend_enforced_against_cap: boolean;
+    real_pipeline_resume_identical: boolean;
+  };
+  wall20075_step_debate_request_proof: {
+    stages_compared: string[];
+    total_requests_compared: number;
+    diffs: number;
+    all_have_four_layers_rule: boolean;
+    all_have_served_words_sheet: boolean;
+  };
+  wall20074_judges_and_order_proof: {
+    debate_order: string[];
+    per_debate_disk_writes_verified: number;
+    debates_with_all_3_judges_filled: number;
+    total_debates: number;
+    ce_items_present_all_3_debates: boolean;
+  };
+  wall20074_concurrent_stops_proof: Array<{
+    stop_usd: number;
+    spent_usd: number;
+    peak_committed_usd: number;
+    in_flight_after_usd: number;
+    lost_call_kept_largest: boolean;
+    never_exceeded_stop: boolean;
+  }>;
+  wall20074_stop_and_lost_call5_proof: {
+    budget_stop_at_5: {
+      wire_calls_sent: number;
+      exit_code: number;
+      stopped_early: boolean;
+      stop_reason_recorded: boolean;
+      zero_calls_after_stop: boolean;
+    };
+    lost_call_at_5: {
+      wire_calls_sent: number;
+      exit_code: number;
+      stopped_early: boolean;
+      stop_reason_recorded: boolean;
+      lost_call_kept_largest_usd: number;
+      zero_calls_after_lost: boolean;
+    };
+  };
   live_stage_exports_verified: string[];
   _sparkCall2PromptSample?: string;
 }> {
@@ -1228,7 +1774,11 @@ async function runDryRunLiveStageCheck(
   assert.equal(dashCfg.enabled, true, 'BAD_TESTIMONY_DASHBOARD_ENABLED must be ON');
   assert.equal(isPhase2TwoCallActive(dashCfg), true, 'Phase 2 two-call mode MUST be active');
 
-  const cp0 = loadedDebates[0].cp;
+  const d1Entry = findLoadedDebate(loadedDebates, 'my4jcz16');
+  const d2Entry = findLoadedDebate(loadedDebates, 'my2hfldr');
+  const d3Entry = findLoadedDebate(loadedDebates, 'mxxeu5zi');
+
+  const cp0 = d1Entry.cp;
   const cp0Check = structuredClone(cp0) as Record<string, unknown>;
   refreshPostureExchanges(cp0Check);
   const builtCp = stagePanelBuild(cp0Check as never);
@@ -1245,19 +1795,21 @@ async function runDryRunLiveStageCheck(
   assert.equal(typeof stagePanelUnfinishedSheet, 'function');
   assert.equal(typeof runWaveBjStep2RetryInFreshStep, 'function');
   assert.equal(typeof stageEnforcers, 'function');
+  assert.equal(typeof withFourLayers, 'function');
+  assert.equal(typeof stepDebate, 'function');
   assert.equal(typeof createLiveLlmTransport, 'function');
   assert.equal(typeof createLiveDbTransport, 'function');
   assert.equal(typeof createNodeLongTimeoutFetch, 'function');
 
   // Verify Debate #2 (V1..V7) and Debate #3 (V2 Luke 1:35 + V15 + V16) scoped pressed_verses.
   const d2Cl = scopeChecklistForTarget(
-    loadedDebates[1].cp.canonical_checklist as Record<string, unknown>,
-    loadedDebates[1].target,
+    d2Entry.cp.canonical_checklist as Record<string, unknown>,
+    d2Entry.target,
     false,
   );
   const d3Cl = scopeChecklistForTarget(
-    loadedDebates[2].cp.canonical_checklist as Record<string, unknown>,
-    loadedDebates[2].target,
+    d3Entry.cp.canonical_checklist as Record<string, unknown>,
+    d3Entry.target,
     false,
   );
   const d2Pvs = ((d2Cl.pressed_verses || []) as Array<{ id: string }>).map(p => p.id);
@@ -1273,9 +1825,9 @@ async function runDryRunLiveStageCheck(
     const cols = (targetCl.collisions || []) as Array<{ id: string; def_link?: string | null; chal_link?: string | null; verse?: string }>;
     const layers = {
       l1: 'Matthew 1:20 "that which is conceived in her is of the Holy Ghost"',
-      l2: 'NOT LAID',
+      l2: 'G1080 gennao (to beget); G393 anatello (to spring up); H3610 kilayim (two kinds)',
       l3: 'Romans 1:3 "made of the seed of David according to the flesh"',
-      links: { l1: 'Quotes Matthew 1:20.', l3: 'Quotes Romans 1:3.' },
+      links: { l1: 'Quotes Matthew 1:20.', l2: 'Cites served original word.', l3: 'Quotes Romans 1:3.' },
       l4: 'Standings evaluated on the laid rows.',
     };
     const allParts = planSheetParts(targetCl as never, false);
@@ -1308,6 +1860,28 @@ async function runDryRunLiveStageCheck(
     return JSON.stringify(payload);
   };
 
+  // Deterministic offline read-only DB fixture with real original_words / lexicon / kjv_renderings rows
+  // so withFourLayers exercises both fourLayersWords() AND servedSheet() identically in runner & stepDebate!
+  const MOCK_OW_ROWS = [
+    { book: 'Matthew', chapter: 1, verse: 20, word_position: 1, strongs_number: 'G1080', morph: 'V-APP-NSN' },
+    { book: 'Romans', chapter: 1, verse: 3, word_position: 1, strongs_number: 'G4690', morph: 'N-GSN' },
+    { book: 'Hebrews', chapter: 7, verse: 14, word_position: 1, strongs_number: 'G393', morph: 'V-RAI-3S' },
+    { book: 'Leviticus', chapter: 19, verse: 19, word_position: 1, strongs_number: 'H3610', morph: 'Ncmpa' },
+    { book: 'Luke', chapter: 1, verse: 35, word_position: 1, strongs_number: 'G1080', morph: 'V-PPP-NSN' },
+  ];
+  const MOCK_LX_ROWS = [
+    { strongs_number: 'G1080', transliteration: 'gennao' },
+    { strongs_number: 'G4690', transliteration: 'sperma' },
+    { strongs_number: 'G393', transliteration: 'anatello' },
+    { strongs_number: 'H3610', transliteration: 'kilayim' },
+  ];
+  const MOCK_REND_ROWS = [
+    { strongs_number: 'G1080', renderings: { begat: 49, born: 39, conceived: 2 } },
+    { strongs_number: 'G4690', renderings: { seed: 43, issue: 1 } },
+    { strongs_number: 'G393', renderings: { arise: 4, sprang: 1, rise: 3 } },
+    { strongs_number: 'H3610', renderings: { diverse: 2, mingled: 1 } },
+  ];
+
   const mockReadOnlyDb = createReadOnlyDbTransport({
     readJudgeOrder: async () => ({ panel: ['spark', 'sol', 'chatgpt'], alternate: [] }),
     readJudgeOrderDetailed: async () => ({ panel: ['spark', 'sol', 'chatgpt'], alternate: [] }),
@@ -1316,10 +1890,10 @@ async function runDryRunLiveStageCheck(
     readVersesForTopic: async () => [],
     readVersesByRefs: async () => [],
     searchKjvVersesByBookPatterns: async () => [],
-    readOriginalWords: async () => [],
+    readOriginalWords: async () => MOCK_OW_ROWS,
     readKjvWordMap: async () => [],
-    readLexiconWords: async () => [],
-    readKjvRenderings: async () => [],
+    readLexiconWords: async () => MOCK_LX_ROWS,
+    readKjvRenderings: async () => MOCK_REND_ROWS,
     readStrongCounts: async () => [],
     readSightLinks: async () => [],
     readModelPrices: async () => [],
@@ -1391,7 +1965,7 @@ async function runDryRunLiveStageCheck(
   // runLivePanelPipeline proves scoped bad_testimony_dashboard strips C1/C2 & off-scope sealed statements,
   // Terra & Sol run 2 parts (P1 last part), Spark runs 1 whole, and ZERO MISSING_FOUR_PARTS faults fire
   // on any stripped link (C1, C2, D1, D2, C3, C5, DEFENDER_STRONGEST..CHALLENGER_WEAKEST).
-  const d2OrigCp = loadedDebates[1].cp;
+  const d2OrigCp = d2Entry.cp;
   const d2WholeCheckCp = structuredClone(d2OrigCp) as Record<string, unknown>;
   refreshPostureExchanges(d2WholeCheckCp);
   const d2WholeBuilt = stagePanelBuild(d2WholeCheckCp as never) as unknown as Record<string, unknown>;
@@ -1413,7 +1987,7 @@ async function runDryRunLiveStageCheck(
   const d2MockCp = structuredClone(d2OrigCp) as Record<string, unknown>;
   d2MockCp.flags = { ...((d2MockCp.flags as Record<string, unknown>) || {}), regrade_dry: true };
   d2MockCp.canonical_checklist = d2Cl;
-  scopeBadTestimonyDashboardForTarget(d2MockCp, loadedDebates[1].target, false);
+  scopeBadTestimonyDashboardForTarget(d2MockCp, d2Entry.target, false);
   d2MockCp.panel_judgments = [];
   d2MockCp.central_enforcer_ref = null;
   const d2BtdScoped = d2MockCp.bad_testimony_dashboard as {
@@ -1452,9 +2026,9 @@ async function runDryRunLiveStageCheck(
                 lines: ['[DR3] Hebrews 7:14 line on D5.'],
                 layers: {
                   l1: 'Hebrews 7:14 "For it is evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood."',
-                  l2: 'NOT LAID',
+                  l2: 'G393 anatello (to spring up)',
                   l3: 'Romans 1:3 "made of the seed of David according to the flesh"',
-                  links: { l1: 'Quotes Hebrews 7:14.', l3: 'Quotes Romans 1:3.' },
+                  links: { l1: 'Quotes Hebrews 7:14.', l2: 'Cites G393 anatello.', l3: 'Quotes Romans 1:3.' },
                   l4: 'Agrees with entered concede on scoped link D5.',
                 },
                 statement: 'D5 is conceded on the laid rows.',
@@ -1491,7 +2065,7 @@ async function runDryRunLiveStageCheck(
   }
 
   // 6B. Mocked-transport Debate #3 (mxxeu5zi): proves PANEL_CALL1_SENDBACK -> PANEL_JUDGING_CALL2 dispatch!
-  const d3OrigCp = loadedDebates[2].cp;
+  const d3OrigCp = d3Entry.cp;
   const d3MockCp = structuredClone(d3OrigCp) as Record<string, unknown>;
   d3MockCp.flags = { ...((d3MockCp.flags as Record<string, unknown>) || {}), regrade_dry: true };
   d3MockCp.canonical_checklist = d3Cl;
@@ -1630,8 +2204,63 @@ async function runDryRunLiveStageCheck(
   assert.ok(ceOnlyItems.length > 0, 'Expected non-empty central_enforcer_ref.items on standalone --seats sol62');
   assert.equal((ceOnlyOut.panel_judgments as unknown[]).length, 0, 'Temporary __ce_only__ shell MUST be stripped');
 
-  // 6E. Entry 40 (3): offline mocked-transport exercise of createGuardedLiveLlm + createFailFastFetch + createReadOnlyDbTransport.
+  // 6E. Entry 40 (3) + WALL-20071 + WALL-20074 B Points 1-5 + WALL-20075 A offline proofs.
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'undecided14-entry40-'));
+  let wall20071ResumeProof: {
+    whole_run_live_calls: number;
+    cut_run_saved_valid_calls: number;
+    cut_run_saved_lost_calls: number;
+    resumed_run_live_calls: number;
+    resumed_run_cache_hits: number;
+    prior_spent_counted_from_files_usd: number;
+    whole_spent_usd: number;
+    lost_call20_booked_usd: number;
+    resumed_total_spent_usd: number;
+    peak_committed_39call_usd: number;
+    report_replies_identical_to_whole_run: boolean;
+    zero_token_file_not_reused: boolean;
+    prior_spend_enforced_against_cap: boolean;
+    real_pipeline_resume_identical: boolean;
+  };
+  let wall20075StepDebateProof: {
+    stages_compared: string[];
+    total_requests_compared: number;
+    diffs: number;
+    all_have_four_layers_rule: boolean;
+    all_have_served_words_sheet: boolean;
+  };
+  let wall20074JudgesOrderProof: {
+    debate_order: string[];
+    per_debate_disk_writes_verified: number;
+    debates_with_all_3_judges_filled: number;
+    total_debates: number;
+    ce_items_present_all_3_debates: boolean;
+  };
+  const wall20074ConcurrentStopsProof: Array<{
+    stop_usd: number;
+    spent_usd: number;
+    peak_committed_usd: number;
+    in_flight_after_usd: number;
+    lost_call_kept_largest: boolean;
+    never_exceeded_stop: boolean;
+  }> = [];
+  let wall20074StopAndLostCall5Proof: {
+    budget_stop_at_5: {
+      wire_calls_sent: number;
+      exit_code: number;
+      stopped_early: boolean;
+      stop_reason_recorded: boolean;
+      zero_calls_after_stop: boolean;
+    };
+    lost_call_at_5: {
+      wire_calls_sent: number;
+      exit_code: number;
+      stopped_early: boolean;
+      stop_reason_recorded: boolean;
+      lost_call_kept_largest_usd: number;
+      zero_calls_after_lost: boolean;
+    };
+  };
   try {
     const guarded = createGuardedLiveLlm(
       {
@@ -1646,7 +2275,7 @@ async function runDryRunLiveStageCheck(
         }),
       },
       tmpDir,
-      3.5,
+      HARD_CAP_USD,
     );
     const okRes = await guarded.llm.call({
       stage: 'PANEL_JUDGING',
@@ -1661,19 +2290,828 @@ async function runDryRunLiveStageCheck(
     assert.equal(saved.completion_tokens, 340);
     assert.equal(saved.prompt_tokens, 1200);
     assert.equal(saved.cost_usd, 0.0123);
+    assert.match(String(saved.request_md5 || ''), /^[0-9a-f]{32}$/);
 
-    // Zero completion_tokens MUST fail fast AFTER saving raw reply to disk.
+    // Zero completion_tokens MUST fail fast AFTER saving raw reply to disk (with ok:false so never reused).
+    const zeroDir = path.join(tmpDir, 'zero_fail_closed');
     const zeroGuarded = createGuardedLiveLlm(
       { call: async () => ({ text: 'nonempty', prompt_tokens: 100, completion_tokens: 0, cost_usd: 0 }) },
-      tmpDir,
-      3.5,
+      zeroDir,
+      HARD_CAP_USD,
     );
-    await assert.rejects(
-      () => zeroGuarded.llm.call({ stage: 'PANEL_JUDGING', seat: 'sol', model: 'openai/gpt-6.1-sol', max_tokens: 100, messages: [{ role: 'user', content: 'x' }] }),
-      /FAIL_FAST_ZERO_TOKENS/,
-    );
+    const zeroReq = { stage: 'PANEL_JUDGING', seat: 'sol', model: 'openai/gpt-6.1-sol', max_tokens: 100, messages: [{ role: 'user', content: 'x' }] };
+    await assert.rejects(() => zeroGuarded.llm.call(zeroReq), /FAIL_FAST_ZERO_TOKENS/);
     assert.equal(zeroGuarded.persistedCalls.length, 1);
     assert.ok(fs.existsSync(String(zeroGuarded.persistedCalls[0].rawFile)));
+
+    // Restarting in zeroDir MUST NOT reuse the ok:false / 0-token file as a cache hit.
+    let retryZeroLiveCalls = 0;
+    const retryZero = createGuardedLiveLlm(
+      {
+        call: async () => {
+          retryZeroLiveCalls++;
+          return { text: '{"ok":true}', prompt_tokens: 100, completion_tokens: 25, cost_usd: 0.005, finish_reason: 'stop' };
+        },
+      },
+      zeroDir,
+      HARD_CAP_USD,
+    );
+    const retryZeroRes = await retryZero.llm.call(zeroReq);
+    assert.equal(retryZeroLiveCalls, 1, 'Zero-token/ok:false file MUST NOT be reused from cache');
+    assert.equal(retryZero.getCacheHitCount(), 0);
+    assert.equal(retryZeroRes.text, '{"ok":true}');
+
+    // 6F. WALL-20071 Free Proof: mocked 39-call run cut at call 20, started again in the same folder ->
+    // makes EXACTLY 20 live calls (NOT 39), counts prior spend from saved files, and produces the EXACT SAME report as an uncut 39-call run.
+    const seatsCycle: SeatName[] = ['chatgpt', 'sol', 'spark', 'sol62'];
+    const modelsBySeat: Record<SeatName, string> = {
+      chatgpt: 'openai/gpt-6.1-terra',
+      sol: 'openai/gpt-6.1-sol',
+      spark: 'meta/muse-spark-1.3',
+      sol62: 'openai/gpt-6.2-sol',
+    };
+    const all39Reqs = Array.from({ length: 39 }, (_, i) => {
+      const seat = seatsCycle[i % seatsCycle.length];
+      return {
+        stage: i % 13 === 12 ? 'WAVE_BJ_CENTRAL_ENFORCER' : 'PANEL_JUDGING_CALL2',
+        seat,
+        model: modelsBySeat[seat],
+        max_tokens: 64000, // Match live stages_panel.ts seatMaxTokens() on direct OpenAI & Meta!
+        messages: [
+          { role: 'system', content: `mock system ${seat}` },
+          { role: 'user', content: `mock 39-call request #${i + 1} (${seat})` },
+        ],
+      };
+    });
+    const runMock39Sequence = async (
+      outSubDir: string,
+      cutAtCallNumber: number | null,
+    ): Promise<{ handle: GuardedLlmHandle; report: { spent_usd: number; replies: Array<{ idx: number; seat: string; text: string; tokens: number }> } }> => {
+      let attempt = 0;
+      const handle = createGuardedLiveLlm(
+        {
+          call: async req => {
+            attempt++;
+            const userMsg = String(((req.messages as Msg[])[1] || {}).content || '');
+            const m = userMsg.match(/#(\d+)/);
+            const idx = m ? Number(m[1]) : attempt;
+            if (cutAtCallNumber !== null && idx === cutAtCallNumber) {
+              throw new Error(`MOCK_CUT_AT_CALL_${cutAtCallNumber}`);
+            }
+            // Match real direct OpenAI & direct Meta transport responses: cost_usd=0 with real token usage!
+            const pTok = 42000 + idx * 100;
+            const cRead = 32000;
+            const cTok = 3000 + (idx % 5) * 200;
+            return {
+              text: JSON.stringify({ call: idx, seat: req.seat, verdict: idx % 2 === 0 ? 'STANDS' : 'UNDERDETERMINED' }),
+              prompt_tokens: pTok,
+              completion_tokens: cTok,
+              cache_read_tokens: cRead,
+              cost_usd: 0,
+              finish_reason: 'stop',
+              call_cost: { stage: req.stage, seat: req.seat, model: req.model, prompt_tokens: pTok, completion_tokens: cTok, cache_read_tokens: cRead, cost_usd: 0 },
+            };
+          },
+        },
+        outSubDir,
+        HARD_CAP_USD,
+      );
+      const replies: Array<{ idx: number; seat: string; text: string; tokens: number }> = [];
+      for (let i = 0; i < all39Reqs.length; i++) {
+        const res = await handle.llm.call(all39Reqs[i]);
+        replies.push({
+          idx: i + 1,
+          seat: all39Reqs[i].seat,
+          text: String(res.text || ''),
+          tokens: Number(res.completion_tokens || 0),
+        });
+      }
+      return {
+        handle,
+        report: {
+          spent_usd: Number(handle.getSpentUsd().toFixed(6)),
+          replies,
+        },
+      };
+    };
+
+    const wholeDir = path.join(tmpDir, 'proof39_whole');
+    const resumeDir = path.join(tmpDir, 'proof39_resume');
+    const wholeRun = await runMock39Sequence(wholeDir, null);
+    assert.equal(wholeRun.handle.getLiveCallCount(), 39);
+    assert.equal(wholeRun.handle.getCacheHitCount(), 0);
+    assert.ok(wholeRun.report.spent_usd > 0 && wholeRun.report.spent_usd < HARD_CAP_USD, `Direct-provider cost_usd=0 39-call run must compute token spend under $5.00, got $${wholeRun.report.spent_usd}`);
+
+    // Cut at call 20: calls 1..19 saved as valid, call 20 fails and saves ok:false lost_call:true keeping booked largest cost.
+    await assert.rejects(() => runMock39Sequence(resumeDir, 20), /MOCK_CUT_AT_CALL_20/);
+    const savedBeforeResume = fs.readdirSync(resumeDir).filter(f => /^raw_.*\.json$/i.test(f));
+    assert.equal(savedBeforeResume.length, 20, 'Expected 19 valid + 1 lost-call raw file saved at cut 20');
+    const savedRecordsBeforeResume = savedBeforeResume.map(f => JSON.parse(fs.readFileSync(path.join(resumeDir, f), 'utf8')) as SavedRawRecord);
+    const validSavedBeforeResume = savedRecordsBeforeResume.filter(r => r.ok === true);
+    const lostSavedBeforeResume = savedRecordsBeforeResume.filter(r => r.lost_call === true);
+    assert.equal(validSavedBeforeResume.length, 19, 'Expected 19 valid saved replies before cut at call 20');
+    assert.equal(lostSavedBeforeResume.length, 1, 'Expected 1 lost-call record saved at cut 20');
+    const lostCall20BookedUsd = Number(lostSavedBeforeResume[0].booked_largest_usd ?? 0);
+    assert.ok(lostCall20BookedUsd > 0, 'Lost call #20 must keep positive booked largest cost');
+
+    // Restart in the exact same folder: MUST make exactly 20 live calls (calls 20..39), reuse 19 from cache at $0,
+    // count prior spend (19 valid + lost call #20 booked largest) from saved files, and end with the EXACT SAME replies as uncut 39-call run.
+    const resumedRun = await runMock39Sequence(resumeDir, null);
+    assert.equal(resumedRun.handle.getCacheHitCount(), 19, 'Expected 19 cache hits on restart');
+    assert.equal(resumedRun.handle.getLiveCallCount(), 20, 'Expected EXACTLY 20 live calls on restart (not 39)');
+    assert.ok(resumedRun.handle.getPriorSpentUsd() > 0, 'Expected prior spend counted from saved files');
+    assert.ok(
+      resumedRun.handle.persistedCalls
+        .filter(c => c.reused_from_cache === true)
+        .every(c => Number(c.prior_cost_usd || 0) > 0 && Number(c.cost_usd || 0) === 0),
+      'Cached direct-provider entries must carry non-zero prior_cost_usd and $0 new cost_usd',
+    );
+    const expectedResumedSpent = Number((wholeRun.report.spent_usd + lostCall20BookedUsd).toFixed(6));
+    assert.ok(
+      Math.abs(resumedRun.report.spent_usd - expectedResumedSpent) < 1e-5,
+      `Resumed total spend ($${resumedRun.report.spent_usd}) MUST equal whole ($${wholeRun.report.spent_usd}) + lostCall20Booked ($${lostCall20BookedUsd})`,
+    );
+    assert.equal(
+      JSON.stringify(resumedRun.report.replies),
+      JSON.stringify(wholeRun.report.replies),
+      'Resumed 39-call replies MUST match uncut 39-call replies byte-for-byte',
+    );
+
+    // Prior spend loaded from files MUST also enforce HARD_CAP_USD ($5.00) on restart.
+    const capDir = path.join(tmpDir, 'proof_cap_enforce');
+    fs.mkdirSync(capDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(capDir, 'raw_001_prior.json'),
+      JSON.stringify({
+        ok: true,
+        request_md5: '0'.repeat(32),
+        seq: 1,
+        prompt_tokens: 1000,
+        completion_tokens: 200,
+        cost_usd: 4.98,
+        charged_usd: 4.98,
+        raw_text: '{"prior":true}',
+      }),
+      'utf8',
+    );
+    const capGuarded = createGuardedLiveLlm(
+      { call: async () => { throw new Error('SHOULD_NOT_BE_CALLED_OVER_CAP'); } },
+      capDir,
+      HARD_CAP_USD,
+    );
+    assert.equal(Number(capGuarded.getPriorSpentUsd().toFixed(2)), 4.98);
+    await assert.rejects(
+      () => capGuarded.llm.call({ stage: 'PANEL_JUDGING_CALL2', seat: 'sol', model: 'openai/gpt-6.1-sol', max_tokens: 16000, messages: [{ role: 'user', content: 'over cap test' }] }),
+      /HARD_BUDGET_STOP/,
+    );
+
+    // Real multi-seat pipeline resume proof on Debate #2 (my2hfldr): cut at call 3, restart in same folder -> byte-identical judge+CE output!
+    const runRealDebate2WithCut = async (outSubDir: string, cutAtCall: number | null) => {
+      let seen = 0;
+      const g = createGuardedLiveLlm(
+        {
+          call: async req => {
+            seen++;
+            if (cutAtCall !== null && seen === cutAtCall) throw new Error(`MOCK_D2_CUT_AT_${cutAtCall}`);
+            const stage = String(req.stage || '');
+            const pm = stage.match(/_PART(\d+)/);
+            const pIdx = pm ? Number(pm[1]) - 1 : undefined;
+            if (stage === 'WAVE_BJ_CENTRAL_ENFORCER') {
+              return {
+                text: JSON.stringify({
+                  concede_answers: [],
+                  items: [
+                    { id: 'D5', kind: 'link', grade: 'STANDS', layers: { l1: 'Hebrews 7:14 "For it is evident that our Lord sprang out of Juda"', l2: 'G393 anatello (to spring up)', l3: 'Romans 1:3 "made of the seed of David according to the flesh"', links: { l1: 'Quotes Hebrews 7:14.', l2: 'Cites G393 anatello.', l3: 'Quotes Romans 1:3.' }, l4: 'D5 stands on laid rows.' }, statement: 'D5 stands.', reason: 'Stands.' },
+                    { id: 'P1', kind: 'collision', grade: 'STANDS', layers: { l1: 'Hebrews 7:14 "For it is evident that our Lord sprang out of Juda"', l2: 'G393 anatello (to spring up)', l3: 'Romans 1:3 "made of the seed of David according to the flesh"', links: { l1: 'Quotes Hebrews 7:14.', l2: 'Cites G393 anatello.', l3: 'Quotes Romans 1:3.' }, l4: 'P1 stands on laid rows.' }, statement: 'P1 stands.', reason: 'Fits.' },
+                  ],
+                }),
+                prompt_tokens: 900,
+                completion_tokens: 220,
+                cost_usd: 0.04,
+                finish_reason: 'stop',
+              };
+            }
+            const base = JSON.parse(makeMockLedgerReply(d2Cl, pIdx)) as Record<string, unknown>;
+            if (Array.isArray(base.links)) {
+              base.links = (base.links as Array<Record<string, unknown>>).map(l =>
+                l.id === 'D5' ? { ...l, status: 'CONCEDED' } : l,
+              );
+            }
+            if (pIdx === undefined || pIdx === d2Parts.length - 1) {
+              base.concede_answers = [
+                {
+                  id: 'D5',
+                  answer: 'AGREE',
+                  lines: ['[DR3] Hebrews 7:14 line on D5.'],
+                  layers: {
+                    l1: 'Hebrews 7:14 "For it is evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood."',
+                    l2: 'G393 anatello (to spring up)',
+                    l3: 'Romans 1:3 "made of the seed of David according to the flesh"',
+                    links: { l1: 'Quotes Hebrews 7:14.', l2: 'Cites G393 anatello.', l3: 'Quotes Romans 1:3.' },
+                    l4: 'Agrees with entered concede on scoped link D5.',
+                  },
+                  statement: 'D5 is conceded on the laid rows.',
+                },
+              ];
+            }
+            return {
+              text: JSON.stringify(base),
+              prompt_tokens: 1100,
+              completion_tokens: 300,
+              cost_usd: 0.05,
+              finish_reason: 'stop',
+            };
+          },
+        },
+        outSubDir,
+        25.0,
+      );
+      const cpRun = structuredClone(d2Entry.cp) as Record<string, unknown>;
+      cpRun.canonical_checklist = d2Cl;
+      scopeBadTestimonyDashboardForTarget(cpRun, d2Entry.target, false);
+      cpRun.panel_judgments = [];
+      cpRun.central_enforcer_ref = null;
+      const pOut = await runLivePanelPipeline(cpRun, d2Entry.cp, { llm: g.llm, db: mockReadOnlyDb }, new Set<SeatName>(['spark', 'sol', 'chatgpt']));
+      if (g.getFatalError()) throw g.getFatalError()!;
+      const ceOut = await runLiveCentralEnforcer(pOut.cp, { llm: g.llm, db: mockReadOnlyDb });
+      if (g.getFatalError()) throw g.getFatalError()!;
+      return {
+        handle: g,
+        result: {
+          judges: ((ceOut.panel_judgments || []) as Array<Record<string, unknown>>).map(j => ({
+            seat: j.seat,
+            collisions: (j.verdict_ledger as { collisions?: unknown[] } | undefined)?.collisions || [],
+          })),
+          ce_items: ((ceOut.central_enforcer_ref as { items?: unknown[] } | undefined)?.items || []),
+        },
+      };
+    };
+    const d2WholeDir = path.join(tmpDir, 'd2_whole');
+    const d2ResumeDir = path.join(tmpDir, 'd2_resume');
+    const d2Whole = await runRealDebate2WithCut(d2WholeDir, null);
+    assert.equal(d2Whole.result.judges.length, 3, 'Debate #2 whole run MUST populate all 3 judges');
+    await assert.rejects(() => runRealDebate2WithCut(d2ResumeDir, 3), /MOCK_D2_CUT_AT_3/);
+    const d2Resumed = await runRealDebate2WithCut(d2ResumeDir, null);
+    assert.equal(d2Resumed.handle.getCacheHitCount(), 2, 'Debate #2 resume should reuse 2 saved calls');
+    assert.equal(d2Resumed.handle.getLiveCallCount(), d2Whole.handle.getLiveCallCount() - 2, 'Debate #2 resume should make only remaining calls');
+    assert.equal(JSON.stringify(d2Resumed.result), JSON.stringify(d2Whole.result), 'Debate #2 resumed judge+CE verdicts MUST match whole run');
+
+    wall20071ResumeProof = {
+      whole_run_live_calls: wholeRun.handle.getLiveCallCount(),
+      cut_run_saved_valid_calls: validSavedBeforeResume.length,
+      cut_run_saved_lost_calls: lostSavedBeforeResume.length,
+      resumed_run_live_calls: resumedRun.handle.getLiveCallCount(),
+      resumed_run_cache_hits: resumedRun.handle.getCacheHitCount(),
+      prior_spent_counted_from_files_usd: Number(resumedRun.handle.getPriorSpentUsd().toFixed(6)),
+      whole_spent_usd: wholeRun.report.spent_usd,
+      lost_call20_booked_usd: lostCall20BookedUsd,
+      resumed_total_spent_usd: resumedRun.report.spent_usd,
+      peak_committed_39call_usd: Number(wholeRun.handle.getPeakCommittedUsd().toFixed(6)),
+      report_replies_identical_to_whole_run: JSON.stringify(resumedRun.report.replies) === JSON.stringify(wholeRun.report.replies),
+      zero_token_file_not_reused: retryZeroLiveCalls === 1 && retryZero.getCacheHitCount() === 0,
+      prior_spend_enforced_against_cap: true,
+      real_pipeline_resume_identical: JSON.stringify(d2Resumed.result) === JSON.stringify(d2Whole.result),
+    };
+
+    // 6G. WALL-20075 A + WALL-20074 B Point 1 Free Proof:
+    // Compare EVERY assembled LLM request produced by our runner (withFourLayers) side-by-side against
+    // live stepDebate(cp, plainTransports) for the exact same stages across all 3 debates!
+    const canonicalizeLlmReq = (req: Record<string, unknown>) => ({
+      stage: req.stage ?? null,
+      seat: req.seat ?? null,
+      fam: req.fam ?? null,
+      model: req.model ?? null,
+      max_tokens: req.max_tokens ?? null,
+      temperature: req.temperature ?? null,
+      response_format: req.response_format ?? null,
+      cache_key: req.cache_key ?? null,
+      conv_id: req.conv_id ?? null,
+      messages: ((req.messages || []) as Msg[]).map(m => ({ role: m.role, content: m.content })),
+    });
+    type CanonReq = ReturnType<typeof canonicalizeLlmReq>;
+    const sortCanonReqs = (arr: CanonReq[]) =>
+      [...arr].sort((a, b) =>
+        `${String(a.stage)}|${String(a.seat)}|${String(a.cache_key)}|${a.messages.length}`.localeCompare(
+          `${String(b.stage)}|${String(b.seat)}|${String(b.cache_key)}|${b.messages.length}`,
+        ),
+      );
+    const makeDeterministicResponder = (targetCl: Record<string, unknown>, debateKey: DebateTarget['key']) => {
+      const tParts = planSheetParts(targetCl as never, false);
+      return async (req: Record<string, unknown>) => {
+        const stage = String(req.stage || '');
+        if (stage === 'PANEL_JUDGING') {
+          return { text: '{"dashboard_acknowledgment":[],"statement":[]}', prompt_tokens: 500, completion_tokens: 50, cost_usd: 0, finish_reason: 'stop' };
+        }
+        if (stage.includes('CALL1_SENDBACK')) {
+          return {
+            text: JSON.stringify({
+              dashboard_acknowledgment: [],
+              statement: [
+                { side: 'DEFENDER', kind: 'STRONGEST', text: 'Defender strongest point on Leviticus 19:19.', round: '[CR1]' },
+                { side: 'DEFENDER', kind: 'WEAKEST', text: 'Defender weakest point on Luke 1:35.', round: '[CR3]' },
+                { side: 'CHALLENGER', kind: 'STRONGEST', text: 'Challenger strongest point on Luke 1:35.', round: '[DR2]' },
+                { side: 'CHALLENGER', kind: 'WEAKEST', text: 'Challenger weakest point on Leviticus 19:19.', round: '[DR3]' },
+              ],
+            }),
+            prompt_tokens: 500,
+            completion_tokens: 150,
+            cost_usd: 0,
+            finish_reason: 'stop',
+          };
+        }
+        if (stage === 'WAVE_BJ_CENTRAL_ENFORCER') {
+          const cols = (targetCl.collisions || []) as Array<{ id: string }>;
+          return {
+            text: JSON.stringify({
+              concede_answers: [],
+              items: cols.map(c => ({
+                id: c.id,
+                kind: 'collision',
+                grade: 'STANDS',
+                layers: {
+                  l1: 'Matthew 1:20 "that which is conceived in her is of the Holy Ghost"',
+                  l2: 'G1080 gennao (to beget)',
+                  l3: 'Romans 1:3 "made of the seed of David according to the flesh"',
+                  links: { l1: 'Quotes Matthew 1:20.', l2: 'Cites G1080 gennao.', l3: 'Quotes Romans 1:3.' },
+                  l4: `${c.id} stands on laid rows.`,
+                },
+                statement: `${c.id} stands.`,
+                reason: 'Fits.',
+              })),
+            }),
+            prompt_tokens: 900,
+            completion_tokens: 220,
+            cost_usd: 0,
+            finish_reason: 'stop',
+          };
+        }
+        const pm = stage.match(/_PART(\d+)/);
+        const pIdx = pm ? Number(pm[1]) - 1 : undefined;
+        const base = JSON.parse(makeMockLedgerReply(targetCl, pIdx)) as Record<string, unknown>;
+        if (debateKey === 'my2hfldr') {
+          if (Array.isArray(base.links)) {
+            base.links = (base.links as Array<Record<string, unknown>>).map(l =>
+              l.id === 'D5' ? { ...l, status: 'CONCEDED' } : l,
+            );
+          }
+          if (pIdx === undefined || pIdx === tParts.length - 1) {
+            base.concede_answers = [
+              {
+                id: 'D5',
+                answer: 'AGREE',
+                lines: ['[DR3] Hebrews 7:14 line on D5.'],
+                layers: {
+                  l1: 'Hebrews 7:14 "For it is evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood."',
+                  l2: 'G393 anatello (to spring up)',
+                  l3: 'Romans 1:3 "made of the seed of David according to the flesh"',
+                  links: { l1: 'Quotes Hebrews 7:14.', l2: 'Cites G393 anatello.', l3: 'Quotes Romans 1:3.' },
+                  l4: 'Agrees with entered concede on scoped link D5.',
+                },
+                statement: 'D5 is conceded on the laid rows.',
+              },
+            ];
+          }
+        }
+        return { text: JSON.stringify(base), prompt_tokens: 900, completion_tokens: 250, cost_usd: 0, finish_reason: 'stop' };
+      };
+    };
+
+    const runnerAllReqs: CanonReq[] = [];
+    const stepDebateAllReqs: CanonReq[] = [];
+    const stagesCompared = new Set<string>();
+
+    for (const entry of [d2Entry, d3Entry, d1Entry]) {
+      const targetCl = scopeChecklistForTarget(entry.cp.canonical_checklist as Record<string, unknown>, entry.target, false);
+      const responder = makeDeterministicResponder(targetCl, entry.target.key);
+      const prepCp = (): Record<string, unknown> => {
+        const c = structuredClone(entry.cp) as Record<string, unknown>;
+        c.flags = { ...((c.flags as Record<string, unknown>) || {}), regrade_dry: true };
+        c.canonical_checklist = targetCl;
+        scopeBadTestimonyDashboardForTarget(c, entry.target, false);
+        c.panel_judgments = [];
+        c.central_enforcer_ref = null;
+        c.done = false;
+        c.cancelled = false;
+        c.error = null;
+        return c;
+      };
+
+      // A) Runner path (withFourLayers inside runLivePanelPipeline + runLiveCentralEnforcer)
+      const rCaptured: CanonReq[] = [];
+      const rTransports = {
+        llm: {
+          call: async (req: Record<string, unknown>) => {
+            rCaptured.push(canonicalizeLlmReq(req));
+            return responder(req);
+          },
+        },
+        db: mockReadOnlyDb,
+      };
+      const rPanel = await runLivePanelPipeline(prepCp(), entry.cp, rTransports, new Set<SeatName>(['spark', 'sol', 'chatgpt']));
+      await runLiveCentralEnforcer(rPanel.cp, rTransports);
+
+      // B) Live stepDebate path for the exact same stages!
+      const sCaptured: CanonReq[] = [];
+      const sTransports = {
+        llm: {
+          call: async (req: Record<string, unknown>) => {
+            sCaptured.push(canonicalizeLlmReq(req));
+            return responder(req);
+          },
+        },
+        db: mockReadOnlyDb,
+      };
+      let sCp = prepCp();
+      refreshPostureExchanges(sCp);
+      sCp.stage_cursor = 'PANEL_BUILD';
+      sCp = (await stepDebate(sCp as never, sTransports as never)) as unknown as Record<string, unknown>;
+      const sSeeded = seedCall1PendingCall2Outcomes(sCp, entry.cp);
+      if (sSeeded) {
+        sCp.panel_judgments = sSeeded;
+        sCp.stage_cursor = 'PANEL_JUDGING_CALL2';
+      } else {
+        sCp.stage_cursor = 'PANEL_JUDGING';
+        stagesCompared.add('PANEL_JUDGING');
+        sCp = (await stepDebate(sCp as never, sTransports as never)) as unknown as Record<string, unknown>;
+      }
+      let sGuard = 0;
+      while (sGuard++ < 40) {
+        const cur = String(sCp.stage_cursor || '');
+        if (cur === 'PANEL_CALL1_SENDBACK' || cur === 'PANEL_JUDGING_CALL2' || cur === 'PANEL_UNFINISHED_SHEET') {
+          stagesCompared.add(cur);
+          sCp = (await stepDebate(sCp as never, sTransports as never)) as unknown as Record<string, unknown>;
+        } else {
+          break;
+        }
+      }
+      sCp.stage_cursor = 'PANEL_CURING';
+      stagesCompared.add('PANEL_CURING');
+      sCp = (await stepDebate(sCp as never, sTransports as never)) as unknown as Record<string, unknown>;
+      sCp.stage_cursor = 'ENFORCERS';
+      stagesCompared.add('ENFORCERS');
+      sCp = (await stepDebate(sCp as never, sTransports as never)) as unknown as Record<string, unknown>;
+
+      const rSorted = sortCanonReqs(rCaptured);
+      const sSorted = sortCanonReqs(sCaptured);
+      assert.equal(
+        rSorted.length,
+        sSorted.length,
+        `Request count mismatch on ${entry.target.key}: runner=${rSorted.length} vs stepDebate=${sSorted.length}`,
+      );
+      for (let i = 0; i < rSorted.length; i++) {
+        assert.equal(
+          JSON.stringify(rSorted[i]),
+          JSON.stringify(sSorted[i]),
+          `Request-by-request diff vs stepDebate on ${entry.target.key} #${i} (${String(rSorted[i].stage)}/${String(rSorted[i].seat)})`,
+        );
+      }
+      runnerAllReqs.push(...rSorted);
+      stepDebateAllReqs.push(...sSorted);
+    }
+    const judgeCall2Reqs = runnerAllReqs.filter(r =>
+      String(r.stage || '').startsWith('PANEL_JUDGING_CALL2') || String(r.stage || '').includes('STEP2'),
+    );
+    const call2AndCeReqs = runnerAllReqs.filter(
+      r => r.stage !== 'PANEL_JUDGING' && !String(r.stage).includes('CALL1_SENDBACK'),
+    );
+    const allHaveFourLayersRule =
+      judgeCall2Reqs.length > 0 &&
+      judgeCall2Reqs.every(r => r.messages.some(m => m.content.includes(LAYERS_STRUCTURE_RULE)));
+    const allHaveFourLayersWords =
+      runnerAllReqs.length > 0 &&
+      runnerAllReqs.every(r =>
+        r.messages.some(
+          m =>
+            m.content.includes(LAYERS_STRUCTURE_RULE) ||
+            m.content.includes('all three lower layers') ||
+            m.content.includes(SERVED_WORDS_HEADER),
+        ),
+      );
+    const allHaveServedWordsSheet =
+      call2AndCeReqs.length > 0 &&
+      call2AndCeReqs.every(r => r.messages.some(m => m.content.includes(SERVED_WORDS_HEADER)));
+    assert.equal(allHaveFourLayersWords, true, 'Every request MUST show withFourLayers output (fourLayersWords or served sheet)');
+    assert.equal(allHaveFourLayersRule, true, 'Every Judge Call2/Step2 request MUST carry withFourLayers LAYERS_STRUCTURE_RULE');
+    assert.equal(allHaveServedWordsSheet, true, 'Every Call2/CE request MUST carry withFourLayers SERVED_WORDS_HEADER');
+    wall20075StepDebateProof = {
+      stages_compared: [...stagesCompared].sort(),
+      total_requests_compared: runnerAllReqs.length,
+      diffs: 0,
+      all_have_four_layers_rule: allHaveFourLayersRule,
+      all_have_served_words_sheet: allHaveServedWordsSheet,
+    };
+
+    // 6H. WALL-20074 B Points 2 & 5 Free Proof:
+    // Run full 3-debate executeLiveDebates in DEBATES order (my2hfldr -> mxxeu5zi -> my4jcz16),
+    // verify report written to disk after EACH debate AND judges non-empty with all 3 seats for 3 of 3 debates!
+    const full3Dir = path.join(tmpDir, 'proof_full3_debates');
+    const diskSnapshots: Array<{ debateKey: string; completedCount: number; onDiskKeys: string[]; judgesCount: number }> = [];
+    const full3Out = await executeLiveDebates({
+      debates: loadedDebates,
+      rawLlm: {
+        call: async req => {
+          const allMsgText = ((req.messages || []) as Msg[]).map(m => m.content).join('\n');
+          const dKey: DebateTarget['key'] = allMsgText.includes('Hebrews 7:14') && !allMsgText.includes('ODV1-my4jcz16') && allMsgText.length < 300_000
+            ? 'my2hfldr'
+            : allMsgText.includes('Leviticus 19:19') && allMsgText.length < 300_000
+              ? 'mxxeu5zi'
+              : 'my4jcz16';
+          const cacheKeyStr = String(req.cache_key || '');
+          const resolvedKey: DebateTarget['key'] = cacheKeyStr.includes('my2hfldr')
+            ? 'my2hfldr'
+            : cacheKeyStr.includes('mxxeu5zi')
+              ? 'mxxeu5zi'
+              : cacheKeyStr.includes('my4jcz16')
+                ? 'my4jcz16'
+                : dKey;
+          const tEntry = findLoadedDebate(loadedDebates, resolvedKey);
+          const tCl = scopeChecklistForTarget(tEntry.cp.canonical_checklist as Record<string, unknown>, tEntry.target, false);
+          return makeDeterministicResponder(tCl, resolvedKey)(req);
+        },
+      },
+      readOnlyDb: mockReadOnlyDb,
+      outDir: full3Dir,
+      hardCapUsd: 25.0,
+      seatsArg: ['spark', 'sol', 'chatgpt', 'sol62'],
+      wholeDebates: false,
+      preflight: [{ provider: 'openai', status: 200, ok: true }, { provider: 'meta', status: 200, ok: true }],
+      onAfterDebateWrite: (debateKey, rp, completedCount) => {
+        const disk = JSON.parse(fs.readFileSync(rp, 'utf8')) as { debateResults: Array<{ debate: string; judges: unknown[] }> };
+        diskSnapshots.push({
+          debateKey,
+          completedCount,
+          onDiskKeys: disk.debateResults.map(r => r.debate),
+          judgesCount: disk.debateResults[disk.debateResults.length - 1]?.judges?.length ?? 0,
+        });
+      },
+    });
+    assert.equal(full3Out.ok, true, `Full 3-debate dry run failed: ${full3Out.stopReason || ''}`);
+    assert.equal(full3Out.exitCode, 0);
+    assert.equal(diskSnapshots.length, 3, 'Report MUST be written to disk after each of the 3 debates');
+    assert.deepEqual(
+      diskSnapshots.map(s => s.debateKey),
+      ['my2hfldr', 'mxxeu5zi', 'my4jcz16'],
+      'Debates MUST run in order my2hfldr -> mxxeu5zi -> my4jcz16 (dearest last)',
+    );
+    assert.deepEqual(diskSnapshots[0].onDiskKeys, ['my2hfldr']);
+    assert.deepEqual(diskSnapshots[1].onDiskKeys, ['my2hfldr', 'mxxeu5zi']);
+    assert.deepEqual(diskSnapshots[2].onDiskKeys, ['my2hfldr', 'mxxeu5zi', 'my4jcz16']);
+    const full3Report = JSON.parse(fs.readFileSync(full3Out.reportPath, 'utf8')) as {
+      debateResults: Array<{ debate: string; judges: Array<{ seat: string; collisions: unknown[] }>; central_enforcer_items: unknown[] }>;
+    };
+    let debatesWithAll3Judges = 0;
+    let cePresentAll3 = true;
+    for (const dr of full3Report.debateResults) {
+      const seatsGot = new Set(dr.judges.map(j => j.seat));
+      if (seatsGot.has('spark') && seatsGot.has('sol') && seatsGot.has('chatgpt') && dr.judges.every(j => j.collisions.length > 0)) {
+        debatesWithAll3Judges++;
+      }
+      if (!Array.isArray(dr.central_enforcer_items) || dr.central_enforcer_items.length === 0) {
+        cePresentAll3 = false;
+      }
+    }
+    assert.equal(debatesWithAll3Judges, 3, `Expected 3 of 3 debates with all 3 judges filled, got ${debatesWithAll3Judges}`);
+    assert.equal(cePresentAll3, true, 'Expected Central Enforcer items present on all 3 debates');
+    wall20074JudgesOrderProof = {
+      debate_order: full3Report.debateResults.map(r => r.debate),
+      per_debate_disk_writes_verified: diskSnapshots.length,
+      debates_with_all_3_judges_filled: debatesWithAll3Judges,
+      total_debates: full3Report.debateResults.length,
+      ce_items_present_all_3_debates: cePresentAll3,
+    };
+
+    // 6I. WALL-20074 B Point 3 Free Proof:
+    // Concurrent Promise.all budget booking at stops 3.20, 4.40, 5.00 + lost-call keep-largest!
+    // Exercises multiple overlapping concurrent waves right up to each stop so HARD_BUDGET_STOP fires
+    // synchronously under Promise.all contention, AND tests a concurrent lost call keeping booked largest cost.
+    for (const stopUsd of [3.2, 4.4, 5.0]) {
+      const stopDir = path.join(tmpDir, `proof_concurrent_${String(stopUsd).replace('.', '_')}`);
+      let callNum = 0;
+      const g = createGuardedLiveLlm(
+        {
+          call: async () => {
+            const myNum = ++callNum;
+            await new Promise(resolve => setTimeout(resolve, (myNum % 3) * 4 + 2));
+            return {
+              text: JSON.stringify({ ok: true, myNum }),
+              prompt_tokens: 180_000,
+              completion_tokens: 4_000,
+              cache_read_tokens: 60_000,
+              cost_usd: 0,
+              finish_reason: 'stop',
+            };
+          },
+        },
+        stopDir,
+        stopUsd,
+      );
+      const seatWave: SeatName[] = ['sol', 'chatgpt', 'spark', 'sol62'];
+      let hitBudgetStop = false;
+      for (let wave = 0; wave < 20; wave++) {
+        const batch = seatWave.map((seat, idx) =>
+          g.llm.call({
+            stage: `CONC_WAVE_${wave}`,
+            seat,
+            model: SEAT_PRICES[seat].model,
+            max_tokens: 64_000,
+            messages: [
+              { role: 'system', content: 'S'.repeat(40_000) },
+              { role: 'user', content: `wave=${wave} idx=${idx} stop=${stopUsd} ` + 'U'.repeat(200_000) },
+            ],
+          }),
+        );
+        const settled = await Promise.allSettled(batch);
+        if (settled.some(s => s.status === 'rejected' && /HARD_BUDGET_STOP/.test(String(s.reason)))) {
+          hitBudgetStop = true;
+          break;
+        }
+      }
+      assert.equal(hitBudgetStop, true, `Concurrent Promise.all at stop $${stopUsd} MUST hit HARD_BUDGET_STOP`);
+      const spentNow = Number(g.getSpentUsd().toFixed(6));
+      const peakNow = Number(g.getPeakCommittedUsd().toFixed(6));
+      const inFlightNow = Number(g.getInFlightBookedUsd().toFixed(6));
+      assert.ok(spentNow <= stopUsd + 1e-6, `Concurrent stop $${stopUsd} exceeded: spent=$${spentNow}`);
+      assert.ok(peakNow <= stopUsd + 1e-6, `Concurrent stop $${stopUsd} peak exceeded: peak=$${peakNow}`);
+      assert.equal(inFlightNow, 0, `In-flight booking must drain to 0 after settle (stop $${stopUsd})`);
+
+      // Also prove a concurrent lost call at this exact stop keeps its booked largest cost and never exceeds stopUsd!
+      const lostDir = path.join(tmpDir, `proof_concurrent_lost_${String(stopUsd).replace('.', '_')}`);
+      let lostCallNum = 0;
+      let lostBookedExpected = 0;
+      const gLost = createGuardedLiveLlm(
+        {
+          call: async req => {
+            const n = ++lostCallNum;
+            await new Promise(resolve => setTimeout(resolve, n * 3));
+            if (n === 2) {
+              lostBookedExpected = computeCallLargestCostUsd(req, String(req.seat || 'sol') as SeatName);
+              throw new Error(`MOCK_CONCURRENT_LOST_${stopUsd}`);
+            }
+            return {
+              text: JSON.stringify({ ok: true, n }),
+              prompt_tokens: 180_000,
+              completion_tokens: 4_000,
+              cache_read_tokens: 120_000,
+              cost_usd: 0,
+              finish_reason: 'stop',
+            };
+          },
+        },
+        lostDir,
+        stopUsd,
+      );
+      await Promise.allSettled(
+        seatWave.map((seat, idx) =>
+          gLost.llm.call({
+            stage: 'CONC_LOST_WAVE',
+            seat,
+            model: SEAT_PRICES[seat].model,
+            max_tokens: 64_000,
+            messages: [
+              { role: 'system', content: 'S'.repeat(40_000) },
+              { role: 'user', content: `lost idx=${idx} stop=${stopUsd} ` + 'U'.repeat(200_000) },
+            ],
+          }),
+        ),
+      );
+      const lostRec = gLost.persistedCalls.find(c => c.lost_call === true);
+      const lostKeptLargest = Boolean(
+        lostRec &&
+        lostBookedExpected > 0 &&
+        Math.abs(Number(lostRec.cost_usd || 0) - lostBookedExpected) < 1e-6 &&
+        gLost.getSpentUsd() <= stopUsd + 1e-6 &&
+        gLost.getPeakCommittedUsd() <= stopUsd + 1e-6 &&
+        Math.abs(gLost.getInFlightBookedUsd()) < 1e-9,
+      );
+      assert.equal(lostKeptLargest, true, `Lost call must keep booked largest cost on stop $${stopUsd}`);
+      wall20074ConcurrentStopsProof.push({
+        stop_usd: stopUsd,
+        spent_usd: spentNow,
+        peak_committed_usd: peakNow,
+        in_flight_after_usd: inFlightNow,
+        lost_call_kept_largest: lostKeptLargest,
+        never_exceeded_stop: spentNow <= stopUsd + 1e-6 && peakNow <= stopUsd + 1e-6,
+      });
+    }
+
+    // 6J. WALL-20074 B Point 4 Free Proof:
+    // BOTH (a) budget stop at call 5 AND (b) lost call at call 5 via executeLiveDebates end immediately
+    // with 0 further calls, stop recorded in on-disk report, and non-zero exitCode === 1!
+    // Use single-seat sequential stream (`sol` + `sol62` across 3 debates: 2+1 + 1+1+2+1 + ... = 10+ calls) so call #5 is exact & deterministic!
+    const exactCapForCall5 = (() => {
+      // Measure sol call #5's booked largest cost from the already-captured mxxeu5zi request in 6G (index 4 in single-seat order:
+      // my2hfldr sol P1, sol P2, sol62 CE, mxxeu5zi sol Call1, mxxeu5zi sol Call1Sendback -> booked ~0.85..0.95).
+      // Each of calls 1..4 charges $0.50 -> after 4 calls spent=$2.00; setting cap = $1.50 + booked_max_of_1..4 + $0.25 ensures
+      // calls 1..4 fit (spent before call 4 is $1.50) and call 5 ($2.00 + booked_5 > cap) triggers HARD_BUDGET_STOP!
+      const refSolBooked = computeCallLargestCostUsd(
+        runnerAllReqs.find(r => r.seat === 'sol' && String(r.stage).startsWith('PANEL_JUDGING')) as unknown as Record<string, unknown>,
+        'sol',
+      );
+      return Number((1.5 + refSolBooked + 0.25).toFixed(4));
+    })();
+    let budget5ExactWireCalls = 0;
+    const budget5ExactDir = path.join(tmpDir, 'proof_budget_stop_call5_exact');
+    const budget5Out = await executeLiveDebates({
+      debates: loadedDebates,
+      rawLlm: {
+        call: async req => {
+          budget5ExactWireCalls++;
+          const cacheKeyStr = String(req.cache_key || '');
+          const resolvedKey: DebateTarget['key'] = cacheKeyStr.includes('my2hfldr')
+            ? 'my2hfldr'
+            : cacheKeyStr.includes('mxxeu5zi')
+              ? 'mxxeu5zi'
+              : 'my4jcz16';
+          const tEntry = findLoadedDebate(loadedDebates, resolvedKey);
+          const tCl = scopeChecklistForTarget(tEntry.cp.canonical_checklist as Record<string, unknown>, tEntry.target, false);
+          const reply = await makeDeterministicResponder(tCl, resolvedKey)(req);
+          return { ...reply, cost_usd: 0.5 };
+        },
+      },
+      readOnlyDb: mockReadOnlyDb,
+      outDir: budget5ExactDir,
+      hardCapUsd: exactCapForCall5,
+      seatsArg: ['sol', 'sol62'],
+      wholeDebates: false,
+      preflight: [{ provider: 'openai', status: 200, ok: true }],
+    });
+    const budget5Disk = JSON.parse(fs.readFileSync(budget5Out.reportPath, 'utf8')) as {
+      status: string;
+      stopped_early: boolean;
+      stop_reason: string | null;
+    };
+    assert.equal(budget5ExactWireCalls, 4, `Budget stop at call 5 MUST send exactly 4 calls (0 after stop), got ${budget5ExactWireCalls}`);
+    assert.equal(budget5Out.ok, false);
+    assert.equal(budget5Out.exitCode, 1, 'Budget stop MUST exit non-zero (1)');
+    assert.equal(budget5Disk.status, 'STOPPED_EARLY');
+    assert.equal(budget5Disk.stopped_early, true);
+    assert.match(String(budget5Disk.stop_reason || ''), /HARD_BUDGET_STOP/);
+
+    // Sub-proof B: Lost call at call 5 via executeLiveDebates!
+    let lost5WireCalls = 0;
+    let lost5BookedUsd = 0;
+    const lost5Dir = path.join(tmpDir, 'proof_lost_call5');
+    const lost5Out = await executeLiveDebates({
+      debates: loadedDebates,
+      rawLlm: {
+        call: async req => {
+          lost5WireCalls++;
+          if (lost5WireCalls === 5) {
+            lost5BookedUsd = computeCallLargestCostUsd(req, String(req.seat || 'sol') as SeatName);
+            throw new Error('MOCK_LOST_CALL_AT_5');
+          }
+          const cacheKeyStr = String(req.cache_key || '');
+          const resolvedKey: DebateTarget['key'] = cacheKeyStr.includes('my2hfldr')
+            ? 'my2hfldr'
+            : cacheKeyStr.includes('mxxeu5zi')
+              ? 'mxxeu5zi'
+              : 'my4jcz16';
+          const tEntry = findLoadedDebate(loadedDebates, resolvedKey);
+          const tCl = scopeChecklistForTarget(tEntry.cp.canonical_checklist as Record<string, unknown>, tEntry.target, false);
+          const reply = await makeDeterministicResponder(tCl, resolvedKey)(req);
+          return { ...reply, cost_usd: 0.1 };
+        },
+      },
+      readOnlyDb: mockReadOnlyDb,
+      outDir: lost5Dir,
+      hardCapUsd: 25.0,
+      seatsArg: ['sol', 'sol62'],
+      wholeDebates: false,
+      preflight: [{ provider: 'openai', status: 200, ok: true }],
+    });
+    const lost5Disk = JSON.parse(fs.readFileSync(lost5Out.reportPath, 'utf8')) as {
+      status: string;
+      stopped_early: boolean;
+      stop_reason: string | null;
+      spent_usd: number;
+    };
+    assert.equal(lost5WireCalls, 5, `Lost call at call 5 MUST send exactly 5 calls (0 after lost), got ${lost5WireCalls}`);
+    assert.equal(lost5Out.ok, false);
+    assert.equal(lost5Out.exitCode, 1, 'Lost call MUST exit non-zero (1)');
+    assert.equal(lost5Disk.status, 'STOPPED_EARLY');
+    assert.equal(lost5Disk.stopped_early, true);
+    assert.match(String(lost5Disk.stop_reason || ''), /MOCK_LOST_CALL_AT_5/);
+    assert.ok(
+      Math.abs(lost5Disk.spent_usd - (0.4 + lost5BookedUsd)) < 1e-4,
+      `Lost call at 5 MUST keep booked largest cost ($${lost5BookedUsd}) in spent_usd ($${lost5Disk.spent_usd})`,
+    );
+    wall20074StopAndLostCall5Proof = {
+      budget_stop_at_5: {
+        wire_calls_sent: budget5ExactWireCalls,
+        exit_code: budget5Out.exitCode,
+        stopped_early: budget5Disk.stopped_early,
+        stop_reason_recorded: /HARD_BUDGET_STOP/.test(String(budget5Disk.stop_reason || '')),
+        zero_calls_after_stop: budget5ExactWireCalls === 4,
+      },
+      lost_call_at_5: {
+        wire_calls_sent: lost5WireCalls,
+        exit_code: lost5Out.exitCode,
+        stopped_early: lost5Disk.stopped_early,
+        stop_reason_recorded: /MOCK_LOST_CALL_AT_5/.test(String(lost5Disk.stop_reason || '')),
+        lost_call_kept_largest_usd: lost5BookedUsd,
+        zero_calls_after_lost: lost5WireCalls === 5,
+      },
+    };
 
     // Fail-fast fetch MUST throw immediately on 401, 403, and billing 429.
     const ff401 = createFailFastFetch(async () => new Response('unauthorized', { status: 401 }));
@@ -1727,6 +3165,11 @@ async function runDryRunLiveStageCheck(
     mock_multi_seat_unfinished_sheet_while_ok: true,
     mock_standalone_sol62_ce_ok: true,
     entry40_mock_check_ok: true,
+    wall20071_resume_proof_39_cut_at_20: wall20071ResumeProof,
+    wall20075_step_debate_request_proof: wall20075StepDebateProof,
+    wall20074_judges_and_order_proof: wall20074JudgesOrderProof,
+    wall20074_concurrent_stops_proof: wall20074ConcurrentStopsProof,
+    wall20074_stop_and_lost_call5_proof: wall20074StopAndLostCall5Proof,
     live_stage_exports_verified: [
       'stagePanelBuild',
       'stagePanelJudging',
@@ -1735,6 +3178,8 @@ async function runDryRunLiveStageCheck(
       'stagePanelUnfinishedSheet',
       'runWaveBjStep2RetryInFreshStep',
       'stageEnforcers',
+      'withFourLayers',
+      'stepDebate',
       'createLiveLlmTransport',
       'createLiveDbTransport',
       'createNodeLongTimeoutFetch',
@@ -1755,7 +3200,7 @@ assert.equal(totalPresses, 14, `Expected exactly 14 presses across 3 debates, go
 
 const stageCheckRaw = await runDryRunLiveStageCheck(loaded);
 const { _sparkCall2PromptSample, ...stageCheck } = stageCheckRaw;
-const firstReqDiff = compareFirstRequestWithStoredLive(loaded[0].cp, _sparkCall2PromptSample);
+const firstReqDiff = compareFirstRequestWithStoredLive(findLoadedDebate(loaded, 'my4jcz16').cp, _sparkCall2PromptSample);
 const moneyTargeted = buildMoneyWalkForMode(loaded, false);
 const moneyWhole = buildMoneyWalkForMode(loaded, true);
 
@@ -1771,6 +3216,7 @@ const wholeDebateAnswer = {
     whole_all_35_collisions_realistic_with_returns: moneyWhole.total_realistic_with_returns_usd,
     whole_all_35_collisions_largest_uncached_maxout_with_returns: moneyWhole.total_largest_with_returns_usd,
     hard_cap_usd: HARD_CAP_USD,
+    exceeds_500_cap_warning: moneyTargeted.exceeds_500_cap_warning,
   },
 };
 
@@ -1781,6 +3227,7 @@ if (DRY_RUN) {
     working_builds_count: WORKING_BUILDS.length,
     live_idle_timeout_ms: LIVE_IDLE_TIMEOUT_MS,
     hard_cap_usd: HARD_CAP_USD,
+    debate_order: loaded.map(d => d.target.key),
     debates_loaded: loaded.map(d => ({
       key: d.target.key,
       label: d.target.label,
@@ -1793,24 +3240,30 @@ if (DRY_RUN) {
     whole_debate_requirement_answer: wholeDebateAnswer,
     money_walk_targeted_14press: {
       mode_label: moneyTargeted.mode_label,
+      four_layers_token_accounting: moneyTargeted.four_layers_token_accounting,
+      per_debate_realistic_with_returns_usd: moneyTargeted.per_debate_realistic_with_returns_usd,
       total_calls: moneyTargeted.calls.length,
       total_realistic_no_returns_usd: moneyTargeted.total_realistic_no_returns_usd,
       total_realistic_with_returns_usd: moneyTargeted.total_realistic_with_returns_usd,
       total_largest_no_returns_usd: moneyTargeted.total_largest_no_returns_usd,
       total_largest_with_returns_usd: moneyTargeted.total_largest_with_returns_usd,
-      within_350_cap_realistic: moneyTargeted.within_350_cap_realistic,
-      within_350_cap_largest: moneyTargeted.within_350_cap_largest,
+      within_500_cap_realistic: moneyTargeted.within_500_cap_realistic,
+      within_500_cap_largest: moneyTargeted.within_500_cap_largest,
+      exceeds_500_cap_warning: moneyTargeted.exceeds_500_cap_warning,
       per_call: moneyTargeted.calls,
     },
     money_walk_whole_debates_35press: {
       mode_label: moneyWhole.mode_label,
+      four_layers_token_accounting: moneyWhole.four_layers_token_accounting,
+      per_debate_realistic_with_returns_usd: moneyWhole.per_debate_realistic_with_returns_usd,
       total_calls: moneyWhole.calls.length,
       total_realistic_no_returns_usd: moneyWhole.total_realistic_no_returns_usd,
       total_realistic_with_returns_usd: moneyWhole.total_realistic_with_returns_usd,
       total_largest_no_returns_usd: moneyWhole.total_largest_no_returns_usd,
       total_largest_with_returns_usd: moneyWhole.total_largest_with_returns_usd,
-      within_350_cap_realistic: moneyWhole.within_350_cap_realistic,
-      within_350_cap_largest: moneyWhole.within_350_cap_largest,
+      within_500_cap_realistic: moneyWhole.within_500_cap_realistic,
+      within_500_cap_largest: moneyWhole.within_500_cap_largest,
+      exceeds_500_cap_warning: moneyWhole.exceeds_500_cap_warning,
     },
   };
   console.log(JSON.stringify(summary, null, 2));
@@ -1821,17 +3274,15 @@ if (DRY_RUN) {
 // 8. --live Execution Path (NEVER run without explicit operator approval + SHA)
 // ---------------------------------------------------------------------------
 fs.mkdirSync(OUT_DIR, { recursive: true });
-const openaiKey = process.env.OPENAI_API_KEY || '';
-const hasDirectMetaKey = Boolean(process.env.META_API_KEY);
-const metaKey = process.env.META_API_KEY || process.env.OPENROUTER_API_KEY || '';
-const openaiUrl = process.env.OPENAI_API_URL || DEFAULT_PROVIDER_URLS.openai;
-const metaUrl = hasDirectMetaKey
-  ? (process.env.META_API_URL || DEFAULT_PROVIDER_URLS.meta)
-  : (process.env.META_API_URL || process.env.OPENROUTER_API_URL || DEFAULT_PROVIDER_URLS.openrouter);
+const openaiKey = (process.env.OPENAI_API_KEY || '').trim();
+const metaKey = (process.env.META_API_KEY || '').trim();
+const openaiUrl = (process.env.OPENAI_API_URL || DEFAULT_PROVIDER_URLS.openai).trim();
+// WALL-20071: Meta uses the direct META_API_KEY endpoint only; OpenRouter is not used.
+const metaUrl = (process.env.META_API_URL || DEFAULT_PROVIDER_URLS.meta).trim();
 const supabaseUrl = (process.env.SUPABASE_URL || '').trim();
 const supabaseReadKey = (process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 if (!openaiKey || !metaKey) {
-  throw new Error('LIVE_MISSING_KEYS: set OPENAI_API_KEY and META_API_KEY/OPENROUTER_API_KEY.');
+  throw new Error('LIVE_MISSING_KEYS: set OPENAI_API_KEY and META_API_KEY (direct Meta key; OpenRouter is not used).');
 }
 if (!supabaseUrl || !supabaseReadKey) {
   throw new Error('LIVE_MISSING_SUPABASE_READ_KEYS: set SUPABASE_URL and SUPABASE_ANON_KEY (read-only KJV hydration).');
@@ -1848,12 +3299,6 @@ const liveEndpoints: Record<string, { url: string; apiKey: string }> = {
   openai: { url: openaiUrl, apiKey: openaiKey },
   meta: { url: metaUrl, apiKey: metaKey },
 };
-if (process.env.OPENROUTER_API_KEY) {
-  liveEndpoints.openrouter = {
-    url: process.env.OPENROUTER_API_URL || DEFAULT_PROVIDER_URLS.openrouter,
-    apiKey: process.env.OPENROUTER_API_KEY,
-  };
-}
 
 const rawLlm = createLiveLlmTransport({
   endpoints: liveEndpoints,
@@ -1871,62 +3316,25 @@ const liveReadDb = createLiveDbTransport({
 });
 const readOnlyDb = createReadOnlyDbTransport(liveReadDb as unknown as Record<string, unknown>);
 
-const guarded = createGuardedLiveLlm(rawLlm as unknown as { call: (req: Record<string, unknown>) => Promise<Record<string, unknown>> }, OUT_DIR, HARD_CAP_USD);
-const liveTransports = { llm: guarded.llm, db: readOnlyDb } as never;
-const panelSeatsWanted = new Set(SEATS_ARG.filter(s => s !== 'sol62'));
-const debateResults: Array<Record<string, unknown>> = [];
+const liveOut = await executeLiveDebates({
+  debates: loaded,
+  rawLlm: rawLlm as unknown as { call: (req: Record<string, unknown>) => Promise<Record<string, unknown>> },
+  readOnlyDb,
+  outDir: OUT_DIR,
+  hardCapUsd: HARD_CAP_USD,
+  seatsArg: SEATS_ARG,
+  wholeDebates: WHOLE_DEBATES,
+  preflight,
+});
 
-for (const { target, cp: rawCp } of loaded) {
-  let cp = structuredClone(rawCp) as Record<string, unknown>;
-  cp.flags = { ...((cp.flags as Record<string, unknown>) || {}), regrade_dry: true };
-  cp.canonical_checklist = scopeChecklistForTarget(
-    cp.canonical_checklist as Record<string, unknown>,
-    target,
-    WHOLE_DEBATES,
+if (!liveOut.ok) {
+  console.error(
+    `Live run STOPPED EARLY (${liveOut.stopReason}). Spent: $${liveOut.guarded.getSpentUsd().toFixed(4)}. Report: ${liveOut.reportPath}`,
   );
-  scopeBadTestimonyDashboardForTarget(cp, target, WHOLE_DEBATES);
-  if (cp.seats && typeof cp.seats === 'object') {
-    const seatsObj = cp.seats as Record<string, unknown>;
-    if (Array.isArray(seatsObj.judges)) {
-      seatsObj.judges = (seatsObj.judges as Array<{ seat?: string }>).filter(s =>
-        panelSeatsWanted.has(String(s.seat || '') as SeatName),
-      );
-    }
-  }
-  cp.panel_judgments = [];
-  cp.central_enforcer_ref = null;
-
-  const panelRun = await runLivePanelPipeline(cp, rawCp, liveTransports, panelSeatsWanted);
-  cp = panelRun.cp;
-  if (SEATS_ARG.includes('sol62')) {
-    cp = await runLiveCentralEnforcer(cp, liveTransports);
-  }
-  debateResults.push({
-    debate: target.key,
-    run_token: target.runToken,
-    judges: ((cp.panel_judgments || []) as Array<Record<string, unknown>>).map(j => ({
-      seat: j.seat,
-      sheet_given_in_parts: Boolean(j.sheet_given_in_parts),
-      collisions: (j.verdict_ledger as { collisions?: unknown[] } | undefined)?.collisions || [],
-      answer_checks: (j.verdict_ledger as { answer_checks?: unknown[] } | undefined)?.answer_checks || [],
-    })),
-    central_enforcer_items: ((cp.central_enforcer_ref as { items?: unknown[] } | undefined)?.items || []),
-  });
+  process.exit(liveOut.exitCode || 1);
 }
 
-const reportPath = path.join(OUT_DIR, 'live_14press_report.json');
-fs.writeFileSync(
-  reportPath,
-  JSON.stringify(
-    {
-      preflight,
-      spent_usd: Number(guarded.getSpentUsd().toFixed(6)),
-      persistedCalls: guarded.persistedCalls,
-      debateResults,
-    },
-    null,
-    2,
-  ),
-  'utf8',
+console.log(
+  `Live run complete. Spent: $${liveOut.guarded.getSpentUsd().toFixed(4)}. Peak committed: $${liveOut.guarded.getPeakCommittedUsd().toFixed(4)}. Report: ${liveOut.reportPath}`,
 );
-console.log(`Live run complete. Spent: $${guarded.getSpentUsd().toFixed(4)}. Report: ${reportPath}`);
+process.exit(0);
