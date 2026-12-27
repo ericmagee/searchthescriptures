@@ -24,6 +24,7 @@ import {
   enfStatus,
   extractCountedUnexhibitedPremiseNums,
   extractLineL4Spans,
+  hasKeystoneOwnUnfootedEntry,
   hasKsuCompanionInRound,
   isPureTallyLine,
   k7cc2024,
@@ -1061,7 +1062,9 @@ export function runDeterministicCureAudit(
           'i',
         ).test(cl);
       });
-      if (kState === 'STANDS' && hasDefBrokenOnKeystone) {
+      const hasUnfootedKeystone = hasKeystoneOwnUnfootedEntry(lines, `D${keyNum}`);
+      if (kState === 'STANDS' && (hasDefBrokenOnKeystone || hasUnfootedKeystone)) {
+        const ground = hasDefBrokenOnKeystone ? 'DEFENDER LINK BROKEN collision' : 'UNFOOTED_L4 / UNEXHIBITED grade';
         pushItem(
           'K-SC',
           {
@@ -1069,9 +1072,9 @@ export function runDeterministicCureAudit(
             link: `D${keyNum}`,
             premise: null,
             line: keystoneLine,
-            why: `KEYSTONE D${keyNum} is graded STANDS while COLLISION POINTS grades D${keyNum} DEFENDER LINK BROKEN (Commitment 15)`,
+            why: `KEYSTONE D${keyNum} is graded STANDS while the sheet grades D${keyNum} ${hasDefBrokenOnKeystone ? 'DEFENDER LINK BROKEN' : 'UNFOOTED_L4 / UNEXHIBITED'} (Commitment 15)`,
           },
-          `[AUDIT v50: DEBATE RULE VIOLATION (K-SC) -- KEYSTONE D${keyNum} graded STANDS despite DEFENDER LINK BROKEN collision on D${keyNum}]`,
+          `[AUDIT v50: DEBATE RULE VIOLATION (K-SC) -- KEYSTONE D${keyNum} graded STANDS despite ${ground} on D${keyNum}]`,
         );
       } else if (kState === 'BROKEN' || kState === 'WITHDRAWN') {
         const hasWithdrawnCollisionOnKeystone = lines.some(l => {
@@ -1096,7 +1099,7 @@ export function runDeterministicCureAudit(
           ? explicitKeystoneWithdrawRe.test(defCloseAndLink)
           : hasWithdrawnCollisionOnKeystone;
 
-        if (kState === 'BROKEN' && !hasDefBrokenOnKeystone) {
+        if (kState === 'BROKEN' && !hasDefBrokenOnKeystone && !hasUnfootedKeystone) {
           pushItem(
             'K-SC',
             {
@@ -1104,9 +1107,9 @@ export function runDeterministicCureAudit(
               link: `D${keyNum}`,
               premise: null,
               line: keystoneLine,
-              why: `KEYSTONE D${keyNum} is graded BROKEN with 0 textual DEFENDER LINK BROKEN collisions on D${keyNum} (Commitment 15: a counted premise lowers standing and does not flip KEYSTONE to BROKEN without a textual DEFENDER LINK BROKEN collision on D${keyNum})`,
+              why: `KEYSTONE D${keyNum} is graded BROKEN with 0 textual DEFENDER LINK BROKEN collisions on D${keyNum} and without D${keyNum} itself graded UNFOOTED_L4 / UNEXHIBITED (Commitment 15: KEYSTONE is graded BROKEN only on a textual LINK BROKEN collision on the keystone or when the keystone itself is left without footing [UNFOOTED_L4 / UNEXHIBITED])`,
             },
-            `[AUDIT v50: DEBATE RULE VIOLATION (K-SC) -- KEYSTONE D${keyNum} graded BROKEN with 0 DEFENDER LINK BROKEN collisions on D${keyNum}]`,
+            `[AUDIT v50: DEBATE RULE VIOLATION (K-SC) -- KEYSTONE D${keyNum} graded BROKEN with 0 DEFENDER LINK BROKEN collisions and no UNFOOTED_L4/UNEXHIBITED on D${keyNum}]`,
           );
         } else if (kState === 'WITHDRAWN' && !hasExplicitDefWithdrawal) {
           pushItem(
@@ -1116,7 +1119,7 @@ export function runDeterministicCureAudit(
               link: `D${keyNum}`,
               premise: null,
               line: keystoneLine,
-              why: `KEYSTONE D${keyNum} is graded WITHDRAWN without an explicit Defender withdrawal/concession of D${keyNum} itself in [CR3]/[CR4] (Commitment 15: a counted premise or narrowing lowers standing and does not flip KEYSTONE to WITHDRAWN without explicit withdrawal of D${keyNum})`,
+              why: `KEYSTONE D${keyNum} is graded WITHDRAWN without an explicit Defender withdrawal/concession of D${keyNum} itself in [CR3]/[CR4] (Commitment 15: KEYSTONE is graded WITHDRAWN only when the keystone itself is explicitly CONCEDED (stated) or WITHDRAWN)`,
             },
             `[AUDIT v50: DEBATE RULE VIOLATION (K-SC) -- KEYSTONE D${keyNum} graded WITHDRAWN without explicit Defender withdrawal of D${keyNum}]`,
           );

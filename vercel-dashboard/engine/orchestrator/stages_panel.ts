@@ -261,6 +261,7 @@ import {
   parseLedgerDetailLine,
   parseMeaningsField,
   parseRowsAnsweredField,
+  parseSameAsFields,
   parseStatementAnswersArray,
   parseStatementOnlyJson,
   parseTempLayerStatementReply,
@@ -6624,6 +6625,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             ...(typeof o.both_agree === 'string' && o.both_agree.trim() ? { both_agree: o.both_agree.trim() } : {}),
             ...(parsedRowsAns ? { rows_answered: parsedRowsAns } : {}),
             ...(typeof o.missed_half === 'string' && o.missed_half.trim() ? { missed_half: o.missed_half.trim() } : {}),
+            ...parseSameAsFields(o),
             ...(prints.length > 0 && Array.isArray(o.shown) ? { shown: parseReconShown(o.shown) } : {}),
             layers: parseLayersRecord(o.layers),
             reason: reasonGiven(o),
@@ -10213,7 +10215,7 @@ async function cureSingleSeat(
             : '';
         const fumPrompt =
           'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. Provide a direct CURED answer on every item.\n' +
-          'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...). Retraction form <RULE> (<link>): RETRACTED is permitted ONLY on retractable collision/sentence rules (K-B, K-F, K-SU, K-ML, K-RUD, K-GLS); for K-G1, K-G4, K-G7 (other than OOR COUNTED), and K-C, retraction MUST also name the round and its quoted words or verse. Retraction is NOT permitted on K-S3 (write COUNTED, TOUCHES NO LINK: <reason> with four layers, or quoted NOT HELD), K-SC (write replacement KEYSTONE: D<n> -- WITHDRAWN [only when D<n> itself is explicitly conceded/withdrawn] or -- BROKEN [only when a collision grades D<n> DEFENDER LINK BROKEN on [L1]-[L4]], or fix stale RULING card wording to match COLLISION POINTS), K-G7 (<SIDE> OOR COUNTED) (write CORRECTED COUNT: <SIDE> <n> or TOUCHES NO LINK: <reason>), K-L4LEN (L4 field length MAX is 240 char.), K-LYR/E-LAY (RESULT/KEYSTONE/ADVERSE-*), or K-G6/K-G8/K-W/K-V/K-RUL.\n\n' +
+          'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...). Retraction form <RULE> (<link>): RETRACTED is permitted ONLY on retractable collision/sentence rules (K-B, K-F, K-SU, K-ML, K-RUD, K-GLS); for K-G1, K-G4, K-G7 (other than OOR COUNTED), and K-C, retraction MUST also name the round and its quoted words or verse. Retraction is NOT permitted on K-S3 (write COUNTED, TOUCHES NO LINK: <reason> with four layers, or quoted NOT HELD), K-SC (write replacement KEYSTONE: D<n> -- WITHDRAWN [only when D<n> itself is explicitly conceded/withdrawn] or -- BROKEN [only when a collision grades D<n> DEFENDER LINK BROKEN on [L1]-[L4] or when D<n> itself is left without footing (UNFOOTED_L4 / UNEXHIBITED)], or fix stale RULING card wording to match COLLISION POINTS), K-G7 (<SIDE> OOR COUNTED) (write CORRECTED COUNT: <SIDE> <n> or TOUCHES NO LINK: <reason>), K-L4LEN (L4 field length MAX is 240 char.), K-LYR/E-LAY (RESULT/KEYSTONE/ADVERSE-*), or K-G6/K-G8/K-W/K-V/K-RUL.\n\n' +
           mechBlock +
           buildPanelCureUserPrompt(
             fumGround.groundedItems.map(toCurePromptItemSpec),
@@ -12758,11 +12760,17 @@ async function applyV2ViolationReplyToSeat(
           const changed =
             target.status !== item.status ||
             (Boolean(item.reason) && item.reason !== target.reason) ||
+            (Boolean(item.same_as) && item.same_as !== target.same_as) ||
+            (Boolean(item.same_as_ck_quote) && item.same_as_ck_quote !== target.same_as_ck_quote) ||
+            (Boolean(item.same_as_link_quote) && item.same_as_link_quote !== target.same_as_link_quote) ||
             (Boolean(item.layers) && JSON.stringify(item.layers) !== JSON.stringify(target.layers));
           if (!changed) return false;
           clearStaleGradeWordsOnChange('link', target as unknown as Record<string, unknown>, target.status, item.status);
           target.status = item.status;
           if (item.reason) target.reason = item.reason;
+          if (item.same_as) target.same_as = item.same_as;
+          if (item.same_as_ck_quote) target.same_as_ck_quote = item.same_as_ck_quote;
+          if (item.same_as_link_quote) target.same_as_link_quote = item.same_as_link_quote;
           if (item.layers) target.layers = item.layers;
           return true;
         },
@@ -20254,7 +20262,7 @@ export async function stageAltFum(
           : '';
       const fumPrompt =
         'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. Provide a direct CURED answer on every item.\n' +
-        'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...). Retraction form <RULE> (<link>): RETRACTED is permitted ONLY on retractable collision/sentence rules (K-B, K-F, K-SU, K-ML, K-RUD, K-GLS); for K-G1, K-G4, K-G7 (other than OOR COUNTED), and K-C, retraction MUST also name the round and its quoted words or verse. Retraction is NOT permitted on K-S3 (write COUNTED, TOUCHES NO LINK: <reason> with four layers, or quoted NOT HELD), K-SC (write replacement KEYSTONE: D<n> -- WITHDRAWN [only when D<n> itself is explicitly conceded/withdrawn] or -- BROKEN [only when a collision grades D<n> DEFENDER LINK BROKEN on [L1]-[L4]], or fix stale RULING card wording to match COLLISION POINTS), K-G7 (<SIDE> OOR COUNTED) (write CORRECTED COUNT: <SIDE> <n> or TOUCHES NO LINK: <reason>), K-L4LEN (L4 field length MAX is 240 char.), K-LYR/E-LAY (RESULT/KEYSTONE/ADVERSE-*), or K-G6/K-G8/K-W/K-V/K-RUL.\n\n' +
+        'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...). Retraction form <RULE> (<link>): RETRACTED is permitted ONLY on retractable collision/sentence rules (K-B, K-F, K-SU, K-ML, K-RUD, K-GLS); for K-G1, K-G4, K-G7 (other than OOR COUNTED), and K-C, retraction MUST also name the round and its quoted words or verse. Retraction is NOT permitted on K-S3 (write COUNTED, TOUCHES NO LINK: <reason> with four layers, or quoted NOT HELD), K-SC (write replacement KEYSTONE: D<n> -- WITHDRAWN [only when D<n> itself is explicitly conceded/withdrawn] or -- BROKEN [only when a collision grades D<n> DEFENDER LINK BROKEN on [L1]-[L4] or when D<n> itself is left without footing (UNFOOTED_L4 / UNEXHIBITED)], or fix stale RULING card wording to match COLLISION POINTS), K-G7 (<SIDE> OOR COUNTED) (write CORRECTED COUNT: <SIDE> <n> or TOUCHES NO LINK: <reason>), K-L4LEN (L4 field length MAX is 240 char.), K-LYR/E-LAY (RESULT/KEYSTONE/ADVERSE-*), or K-G6/K-G8/K-W/K-V/K-RUL.\n\n' +
         altMechBlock +
         buildPanelCureUserPrompt(
           altFumGround.groundedItems.map(toCurePromptItemSpec),

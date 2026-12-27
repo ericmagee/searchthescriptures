@@ -5,7 +5,7 @@
  */
 import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
 import { extractMeansHeaderQuote } from './panel_artifacts.ts';
-import type { CanonicalChecklist, LedgerSide } from './verdict_ledger.ts';
+import { findDr1KeystoneL4Block, hasDeclaredChallengerChain, type CanonicalChecklist, type LedgerSide } from './verdict_ledger.ts';
 import { TAKES_BACK_VERB } from './entry_reply.ts';
 import { belongsTo, isRuleLine, wordsWithdrawn } from './withdrawn_answer.ts';
 
@@ -107,15 +107,34 @@ function ownPart(section: string): string {
   return (end < 0 ? lines : lines.slice(0, end)).join('\n').trim();
 }
 
-/** The block of Round 3 that states a link; for the Challenger's keystone its own line of Round 1. */
+/** The block of Round 3 that states a link; for the Challenger's keystone CK its [DR1] [L4] block (WALL-19070 B 2) plus any Round 3/4 CK blocks. */
 export function linkBlocks(rounds: Rounds, checklist: CanonicalChecklist, id: string): Array<{ side: LedgerSide; round: string; text: string }> {
   const side: LedgerSide = /^D/i.test(id) ? 'DEFENDER' : 'CHALLENGER';
   const p = prefix(side);
-  const claim = [...checklist.defender_links, ...checklist.challenger_links].find(l => upper(l.id) === upper(id))?.claim || '';
-  const found = upper(id) === 'CK' ? [] : String(rounds[`${p}3`] || '').split(/\n(?=\s*(?:#{1,6}\s*)?\**LINK\s+\d+)/).filter(s => {
-    const m = s.trim().match(/^(?:#{1,6}\s*)?\**LINK\s+(\d+)([^\n]*)/i);
+  const idUp = upper(id);
+  const claim = [...checklist.defender_links, ...checklist.challenger_links].find(l => upper(l.id) === idUp)?.claim || '';
+  if (idUp === 'CK') {
+    const out: Array<{ side: LedgerSide; round: string; text: string }> = [];
+    const dr1 = String(rounds.DR1 || '');
+    const l4Blk = findDr1KeystoneL4Block(dr1, claim);
+    if (l4Blk) {
+      out.push({ side: 'CHALLENGER', round: 'DR1', text: l4Blk });
+    }
+    for (const rk of ['DR3', 'DR4']) {
+      const txt = String(rounds[rk] || '');
+      const ckChunks = txt
+        .split(/\n(?=\s*(?:#{1,6}\s*)?\**(?:LINK\s+CK|CK)\b)/i)
+        .filter(s => /^\s*(?:#{1,6}\s*)?\**(?:LINK\s+CK|CK)\b/i.test(s.trim()));
+      for (const s of ckChunks) out.push({ side: 'CHALLENGER', round: rk, text: ownPart(s) });
+    }
+    if (out.length > 0) return out;
+    return claim ? [{ side: 'CHALLENGER', round: 'DR1', text: claim }] : [];
+  }
+  const chalDeclared = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
+  const found = String(rounds[`${p}3`] || '').split(/\n(?=\s*(?:#{1,6}\s*)?\**LINK\s+(?:[DC]?)?\d+)/i).filter(s => {
+    const m = s.trim().match(/^(?:#{1,6}\s*)?\**LINK\s+(?:[DC]?)?(\d+)([^\n]*)/i);
     if (!m) return false;
-    const premise = side === 'CHALLENGER' ? m[2].match(/premise\s+(\d+)/i) : null;
+    const premise = side === 'CHALLENGER' && !chalDeclared ? m[2].match(/premise\s+(\d+)/i) : null;
     return (premise ? premise[1] : m[1]) === id.trim().slice(1);
   });
   if (found.length > 0) return found.map(s => ({ side, round: `${p}3`, text: ownPart(s) }));

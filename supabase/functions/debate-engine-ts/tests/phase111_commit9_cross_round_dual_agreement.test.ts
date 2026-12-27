@@ -85,7 +85,9 @@ const SYNTH_ROUNDS: Record<string, string> = {
   DR1: [
     'DECLARED CHAIN:',
     '1. Mary conceived without a man.',
-    '2. Davidic line reached Christ through Mary.',
+    '2. The Holy Ghost overshadowed Mary.',
+    '3. Joseph knew her not until she brought forth.',
+    '4. Davidic line reached Christ through Mary.',
     '',
     'Since he is David\'s fruit, and Links 1 to 3 place his conception in a virgin by the Holy Ghost, I infer that David\'s line reached his flesh through Mary.',
     '',

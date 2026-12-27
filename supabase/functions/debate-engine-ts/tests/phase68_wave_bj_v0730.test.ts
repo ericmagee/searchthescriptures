@@ -1405,7 +1405,7 @@ await test('T9 (DEF-WBJ-1..4): real kjvMap matching, checklist is_keystone stamp
 // 7. Claude WALL-16001 Fault & Note Probes (F1, F2, N2, N3, N4)
 // ---------------------------------------------------------------------------
 await test('T10 (WALL-16001 F1/F2/N2/N3/N4): UNFOOTED_L4/narrowed keystone stands, no narrowed+broken double-count, malformed-links fail-closed, 2-seat CONTESTED parity, phantom D9 rejection', () => {
-  // F1(a): UNFOOTED_L4 keystone D6 -> counts as 1 unfooted failure, keystone remains STANDS, DEFENDER WINS!
+  // F1(a): Commitment 15 (WALL-20086 A): UNFOOTED_L4 keystone D6 breaks keystone -> KEYSTONE BROKEN, CHALLENGER WINS!
   const unfootedKsLedger: VerdictLedger = {
     links: [
       { id: 'D1', side: 'DEFENDER', status: 'STANDS' },
@@ -1418,11 +1418,11 @@ await test('T10 (WALL-16001 F1/F2/N2/N3/N4): UNFOOTED_L4/narrowed keystone stand
   const f1a = deriveSeatOutcome(unfootedKsLedger);
   assert.equal(f1a.def_breakdown.unfooted, 1);
   assert.equal(f1a.def_breakdown.total, 1);
-  assert.equal(f1a.keystone, 'STANDS', 'WALL-15804: UNFOOTED_L4 keystone does NOT break keystone');
-  assert.equal(f1a.defense_standing, 'ONE LINK FAILED');
-  assert.equal(f1a.keystone_status, 'NO FOOTING');
-  assert.equal(f1a.verdict_tag, 'HELD');
-  assert.equal(f1a.result_word, 'DEFENDER WINS');
+  assert.equal(f1a.keystone, 'BROKEN', 'Commitment 15 (WALL-20086 A): UNFOOTED_L4 keystone breaks keystone');
+  assert.equal(f1a.defense_standing, 'KEYSTONE BROKEN');
+  assert.equal(f1a.keystone_status, 'BROKEN');
+  assert.equal(f1a.verdict_tag, 'BROKEN');
+  assert.equal(f1a.result_word, 'CHALLENGER WINS');
 
   // F1(b): Explicit CONCEDED keystone D6 -> breaks keystone (Commitment 15)!
   const concededKsLedger: VerdictLedger = {
@@ -1510,7 +1510,7 @@ await test('T10 (WALL-16001 F1/F2/N2/N3/N4): UNFOOTED_L4/narrowed keystone stand
   assert.equal(n2Out.result_word, 'UNDERDETERMINED');
   assert.equal(n2Out.verdict_tag, 'BROKEN');
 
-  // N3: 2-seat HELD + BROKEN split -> UNGRADED — REVIEW / CONTESTED / 1-1 (SQL derive_debate_outcome parity)
+  // N3: 2-seat HELD + BROKEN split -> UNGRADED -- REVIEW / CONTESTED / 1-1 (SQL derive_debate_outcome parity)
   const n3Panel = aggregatePanelOutcomes([
     { seat: 'sol', derived: deriveSeatOutcome(makeSimpleLedger(0, 2)), removed: false },
     { seat: 'chatgpt', derived: deriveSeatOutcome(makeSimpleLedger(2, 0)), removed: false },

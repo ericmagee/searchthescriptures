@@ -43,7 +43,7 @@ export const statementWordsWithGround = (text: string): string =>
 /** Wall 18555 A 1: the second request says what a point without its ground does not do. */
 export const NO_GROUND_BINDS_NO_GRADE_RULE =
   "A point whose `ground_check` reads NO GROUND QUOTED binds no grade, here or by \"a fault I name in a link is graded on that link\" in Commitment 4: grade the link by the rules above. That point carries no fault to the other side's link.";
-const KEYSTONE_MOVES = 'On CK, OWN WORDS alone moves the grade.';
+const KEYSTONE_MOVES = 'OWN WORDS, NARROWED_SPARED or CONCEDED, and on a keystone CONCEDED.';
 export const answersWordsWithGround = (text: string): string =>
   circularGroundQuoted() ? text.replace(KEYSTONE_MOVES, () => `${KEYSTONE_MOVES} ${NO_GROUND_BINDS_NO_GRADE_RULE}`) : text;
 export const gradeWordsWithGround = (text: string): string =>

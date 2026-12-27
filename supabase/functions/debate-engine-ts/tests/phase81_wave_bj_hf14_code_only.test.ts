@@ -274,10 +274,10 @@ await test('T1 (W1 Bug 1): MEANS-scoped "I hold this/that" captured cleanly with
     assert.ok(!g.sentence.includes('daughter'), `must strip P7 trailing maternal thesis: ${g.sentence}`);
     assert.ok(!g.sentence.includes('received of a woman'), `must strip P9 trailing maternal thesis: ${g.sentence}`);
   }
-  // W4 3(a): DR1 C5/CK already holds "He is David's seed according to the flesh"; P7/P9 grants do NOT concede CK
+  // W4 3(a) + WALL-19997 C: DR1 declared chain keystone (C5) holds "He is David's seed according to the flesh"; P7/P9 grants do NOT concede it
   const canon73 = extractCanonicalChecklist(ts73Cp.rounds);
-  const ck = canon73.challenger_links.find(l => l.id === 'CK' && l.is_keystone);
-  assert.ok(ck && ck.claim.includes("David's seed according to the flesh"), 'TS73 CK already holds Davidic seed according to the flesh');
+  const ck = canon73.challenger_links.find(l => l.is_keystone);
+  assert.ok(ck && ck.claim.includes("David's seed according to the flesh"), 'TS73 Challenger keystone already holds Davidic seed according to the flesh');
   const ckOutcome = deriveSeatOutcome({
     links: [
       { id: 'D1', side: 'DEFENDER', status: 'SUPPORTED', is_keystone: true, reason: 'Stands' },
@@ -372,9 +372,17 @@ await test('T2 (W1 Bug 2): Parenthetical C1..C6 headings fall through to [L4] on
   assert.equal(symCanon.challenger_links[1].claim, 'The angel declares the Holy Ghost as the direct source.');
 
   if (ts73Cp) {
-    const canon = extractCanonicalChecklist(ts73Cp.rounds);
-    const cLinks = canon.challenger_links.filter(l => /^C\d+$/.test(l.id));
-    assert.equal(cLinks.length, 6, 'TS73 must extract C1..C6');
+    // WALL-19974 C / 19997 C: With full TS73 rounds (DR1 declares a chain), Challenger links come symmetrically from DR1.
+    const canonFull = extractCanonicalChecklist(ts73Cp.rounds);
+    assert.ok(canonFull.challenger_links.length >= 5, 'TS73 DR1 declared chain must extract Challenger links');
+    assert.equal(canonFull.challenger_links[canonFull.challenger_links.length - 1].is_keystone, true);
+    // When DR1 declares no chain, DR3 parenthetical C1..C6 headings still fall through cleanly to substantive [L4] claims.
+    const canonDr3Fallback = extractCanonicalChecklist({
+      ...ts73Cp.rounds,
+      DR1: 'Conclusion: Christ had no human biological father.',
+    });
+    const cLinks = canonDr3Fallback.challenger_links.filter(l => /^C\d+$/.test(l.id));
+    assert.equal(cLinks.length, 6, 'TS73 DR3 fallback must extract C1..C6');
     for (const l of cLinks) {
       assert.ok(!/^\([^()\n]{2,}\)\.?$/.test(l.claim), `${l.id} must NOT be bare parenthetical label: ${l.claim}`);
       assert.ok(l.claim.length >= 60, `${l.id} must resolve to substantive [L4] claim, got: ${l.claim}`);

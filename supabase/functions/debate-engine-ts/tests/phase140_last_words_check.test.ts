@@ -102,10 +102,14 @@ test('P140-2: true entries on both sides pass', () => {
   assert.deepEqual(faultsOf(GOOD()), []);
 });
 
-test('P140-3: the last round is found alike on both sides, the Challenger by its premise number', () => {
+test('P140-3: the last round is found alike on both sides (A5 Case A link number when DR1 declares a chain; Case B premise number when DR1 has no chain)', () => {
   assert.deepEqual([...findLastRoundOfOwnLinks(ROUNDS, 'DEFENDER')], [['D1', 4], ['D2', 4]]);
-  assert.deepEqual([...findLastRoundOfOwnLinks(ROUNDS, 'CHALLENGER')], [['C1', 4], ['C2', 4]]);
-  const noClose = { ...ROUNDS, CR4: 'Reply.', DR4: 'Reply.' };
+  // A5 Case A: DR1 declares a chain, so DR3 "LINK 4 [premise 2]" reads as C4 (round 3) while DR4 closes C1 & C2 (round 4).
+  assert.deepEqual([...findLastRoundOfOwnLinks(ROUNDS, 'CHALLENGER')], [['C1', 4], ['C4', 3], ['C2', 4]]);
+  // A5 Case B: without a DR1 declared chain, DR3 "LINK 4 [premise 2]" falls back to its premise number C2.
+  const noDr1Chain = { ...ROUNDS, DR1: 'No, Christ had no biological father.' };
+  assert.deepEqual([...findLastRoundOfOwnLinks(noDr1Chain, 'CHALLENGER')], [['C1', 4], ['C2', 4]]);
+  const noClose = { ...noDr1Chain, CR4: 'Reply.', DR4: 'Reply.' };
   assert.equal(findLastRoundOfOwnLinks(noClose, 'DEFENDER').get('D2'), 3);
   assert.equal(findLastRoundOfOwnLinks(noClose, 'CHALLENGER').get('C2'), 3);
   assert.equal(findLastRoundOfOwnLinks(noClose, 'CHALLENGER').has('C4'), false);

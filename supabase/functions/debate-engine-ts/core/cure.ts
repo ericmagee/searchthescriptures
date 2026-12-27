@@ -2,6 +2,120 @@ import { extractQuotedL4Prefix, isInlineProseL4Mention, trimQuotedL4Segment } fr
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from './prompt_rules.ts';
 import { wnOff390 } from './text_utils.ts';
 
+/**
+ * Splits a list line on `,` or `;` (and optionally `|` for K-SC cure lines) ONLY outside
+ * quotation marks (`"..."`, curly quotes, `'...'`) so commas/semicolons/pipes inside quoted
+ * link claims never break a keystone entry (`WALL-20077 B 3`, `#7338`).
+ */
+function splitListOutsideQuotes(s: string, splitPipe = false): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let quote: string | null = null;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (quote) {
+      cur += ch;
+      const nextCh = s[i + 1] || '';
+      if (
+        (quote === '"' && ch === '"') ||
+        (quote === '\u201c' && ch === '\u201d') ||
+        (quote === "'" && ch === "'" && !/[A-Za-z]/.test(nextCh)) ||
+        (quote === '\u2018' && ch === '\u2019' && !/[A-Za-z]/.test(nextCh))
+      ) {
+        quote = null;
+      }
+    } else if (ch === '"' || ch === '\u201c') {
+      quote = ch;
+      cur += ch;
+    } else if ((ch === "'" || ch === '\u2018') && !/[A-Za-z]/.test(s[i - 1] || '')) {
+      quote = ch;
+      cur += ch;
+    } else if (ch === ';' || ch === ',' || (splitPipe && ch === '|')) {
+      if (cur.trim()) out.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+/**
+ * Checks whether any non-superseded line in `lines` grades the keystone `keystoneId` itself as
+ * `UNFOOTED_L4` or `UNEXHIBITED` (`WALL-20064 C 1-3` + `WALL-20077 B 3` + `#7338`):
+ * - Preserves underscores (`UNFOOTED_L4` stays intact while `*` and `` ` `` are stripped).
+ * - Strips optional `DEFENDER ` / `CHALLENGER ` prefix on `CONCEDED LINKS: N -- ...`.
+ * - Splits `CONCEDED LINKS` / link lists on `,` and `;` (and `|` on K-SC cure lines) outside quotes.
+ * - Accepts punctuation (`:`, `--`, `-`), bare whitespace (`D5 UNFOOTED_L4`), parenthetical grades
+ *   (`D5 (UNFOOTED_L4)` / `D5 (UNEXHIBITED)`), or quoted/parenthesized-quoted link text between the
+ *   keystone ID and its grade (`D5 "..." -- UNFOOTED_L4`, `D5 ("...") -- UNFOOTED_L4`).
+ * - Rejects premise tags (`D5 [premise 2]`), neighbour grades, negations (`D5 is not UNFOOTED_L4`,
+ *   `D5: STANDS (not UNFOOTED_L4)`), `D50`, and superseded entries.
+ */
+export function hasKeystoneOwnUnfootedEntry(
+  lines: string[],
+  keystoneId: string,
+  opts?: { stripKscPrefix?: boolean },
+): boolean {
+  const kId = String(keystoneId || '').trim().toUpperCase();
+  if (!/^(?:[DC]\d+|CK)$/.test(kId)) return false;
+  const quotedChunk = '(?:"[^"\\n]{1,300}"|\\u201c[^\\u201d\\n]{1,300}\\u201d|\'[^\'\\n]{1,300}\'|\\u2018[^\\u2019\\n]{1,300}\\u2019)';
+  const optQuoted = `(?:\\s*(?::|--|\\u2014|\\u2013|-)?\\s*(?:\\(\\s*${quotedChunk}\\s*\\)|${quotedChunk}))?`;
+  const gradePart = `(?:(?:\\s*(?::|--|\\u2014|\\u2013|-)\\s*|\\s+)(?:UNFOOTED_L4|UNEXHIBITED)\\b|\\s*(?::|--|\\u2014|\\u2013|-)?\\s*\\(\\s*(?:UNFOOTED_L4|UNEXHIBITED)\\s*\\))`;
+  const ownUnfootedRe = new RegExp(
+    `^(?:[-\\u2022]|\\d+[.)])?\\s*(?:LINK\\s+)?${kId}\\b(?!\\s*\\[\\s*premise\\b)(?:\\s*\\(\\s*keystone\\s*\\))?${optQuoted}${gradePart}`,
+    'i',
+  );
+  const kscLinePrefixRe = /^(?:[-\u2022]|\d+[.)])?\s*K-SC\s*(?:\([^)]*\))?\s*(?::|--|\u2014|\u2013|-)\s*/i;
+  const kscKeystoneBrokenPrefixRe = new RegExp(
+    `^KEYSTONE\\s*:\\s*${kId}\\s*(?::|--|\\u2014|\\u2013|-)\\s*BROKEN\\s*(?:--|\\u2014|\\u2013|:|;|\\|)\\s*`,
+    'i',
+  );
+  const concededLinksPrefixRe = /^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:\s*\d+\s*(?:--|\u2014|\u2013|-|:)\s*/i;
+  return lines.some(rawLine => {
+    let cl = String(rawLine || '').replace(/[*`]+/g, '').trim();
+    if (!cl || /\[superseded\b/i.test(cl)) return false;
+    if (opts?.stripKscPrefix) {
+      cl = cl
+        .replace(kscLinePrefixRe, '')
+        .replace(/^CHANGE\s+TO\s*:\s*/i, '')
+        .replace(kscKeystoneBrokenPrefixRe, '');
+    }
+    cl = cl.replace(concededLinksPrefixRe, '').trim();
+    if (!cl) return false;
+    return splitListOutsideQuotes(cl, Boolean(opts?.stripKscPrefix)).some(seg =>
+      ownUnfootedRe.test(seg.trim().replace(concededLinksPrefixRe, '').trim()),
+    );
+  });
+}
+
+/**
+ * Verifies that a K-SC cure block carries ALL FOUR layers (`[L1]`, `[L2]`, `[L3]`, `[L4]`)
+ * with NONE blank (`WALL-20077 B 2`, `#7338`), allowing a single newline between `[L<n>]:`
+ * and its non-blank text (stopping before the next `[L1-4]` or `|`).
+ */
+export function hasAllFourNonBlankKeystoneLayers(block: string): boolean {
+  const txt = String(block || '');
+  const hasNonBlankLayerTag = (tag: 'L1' | 'L2' | 'L3' | 'L4'): boolean => {
+    const re = new RegExp(
+      `\\[${tag}\\](?:[ \\t]*[:\\-\\u2014\\u2013]*[ \\t]*\\r?\\n)?([^\\n]*?)(?=\\s*\\||\\s*\\[L[1-4]\\]|\\r?\\n|$)`,
+      'gi',
+    );
+    for (const m of txt.matchAll(re)) {
+      const val = String(m[1] || '').replace(/^[\s:\-\u2014\u2013]+/, '').trim();
+      if (val.length > 0) return true;
+    }
+    return false;
+  };
+  return (
+    hasNonBlankLayerTag('L1') &&
+    hasNonBlankLayerTag('L2') &&
+    hasNonBlankLayerTag('L3') &&
+    hasNonBlankLayerTag('L4')
+  );
+}
+
 export interface DebateRoundsMap {
   CR1?: string;
   CR2?: string;
@@ -5575,7 +5689,14 @@ export function evaluateCureReplySubstance(
           Boolean(stmtLine && stmtRd) &&
           /\b(?:CONCEDED|WITHDRAWN|withdraw|concede)\b/i.test(stmtLine!) &&
           extractQuotes(stmtLine!).some(q => !stmtRdText || quoteFoundIn(q, stmtRdText));
-        const ok = restoredStands || explicitWithdrawQuoted;
+        const hasKeystoneOwnUnfooted = hasKeystoneOwnUnfootedEntry(
+          kscFullBlock.split('\n'),
+          String(link || ''),
+          { stripKscPrefix: true },
+        );
+        const hasKeystoneLayers = hasAllFourNonBlankKeystoneLayers(kscFullBlock);
+        const unfootedKeystoneStated = hasKeystoneOwnUnfooted && hasKeystoneLayers;
+        const ok = restoredStands || explicitWithdrawQuoted || unfootedKeystoneStated;
         results.push({
           rule,
           link,
@@ -5583,8 +5704,10 @@ export function evaluateCureReplySubstance(
           why: ok
             ? restoredStands
               ? 'restored KEYSTONE to STANDS (Commitment 15)'
-              : `explicit [${stmtRd}] Defender withdrawal quoted (Commitment 15)`
-            : `ungrounded KEYSTONE ${link} BROKEN/WITHDRAWN requires KEYSTONE: ${link} -- STANDS or quoted [CR3]/[CR4] explicit withdrawal`,
+              : explicitWithdrawQuoted
+                ? `explicit [${stmtRd}] Defender withdrawal quoted (Commitment 15)`
+                : `${link} graded UNFOOTED_L4 / UNEXHIBITED with all four layers (Commitment 15)`
+            : `ungrounded KEYSTONE ${link} BROKEN/WITHDRAWN requires KEYSTONE: ${link} -- STANDS, quoted [CR3]/[CR4] explicit withdrawal, or proved UNFOOTED_L4 / UNEXHIBITED on ${link} with all four layers [L1]-[L4]`,
           silent: false,
           trial_skipped: false,
           response_line: stmtLine || activeLine,

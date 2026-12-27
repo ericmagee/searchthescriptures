@@ -1195,7 +1195,7 @@ export function classifySendBackEvictionTier(
 export function syncKeystoneRulingCard(
   text: string,
   keystoneId: string,
-  newStatus: 'STANDS' | 'BROKEN' | 'WITHDRAWN',
+  newStatus: 'STANDS' | 'BROKEN' | 'WITHDRAWN' | 'CONCEDED',
   hadSendBack = true,
 ): string {
   const kid = String(keystoneId || '').trim().toUpperCase();
@@ -1204,7 +1204,7 @@ export function syncKeystoneRulingCard(
   const kmRx = new RegExp(`^(?:LINK\\s+)?${kid}(?:\\s*\\([^)]*\\))?$`, 'i');
   const lines = String(text || '').split('\n');
   const headerRe =
-    /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RULING\s*(?:--|\u2014|\u2013|:)\s*(.+?)\s*(?:--|\u2014|\u2013)\s*((?:DEFENDER\s+LINK\s+)?BROKEN|STANDS|WITHDRAWN)\b/i;
+    /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RULING\s*(?:--|\u2014|\u2013|:)\s*(.+?)\s*(?:--|\u2014|\u2013)\s*((?:DEFENDER\s+LINK\s+)?BROKEN|STANDS|WITHDRAWN|CONCEDED)\b/i;
   const appliedTailRe =
     /;\s*so\s+(?:(?:(?:(?:Premise|Link)\s+\d+|[DC]\d+(?:['\u2019]s(?:\s+[^\s.,;]+){1,5})?|(?:the\s+)?keystone)(?:\s+(?:and|,)\s+(?:the\s+)?(?:keystone|(?:Premise|Link)\s+\d+|[DC]\d+(?:['\u2019]s(?:\s+[^\s.,;]+){1,5})?))*\s+(?:is|are|was|were|remains?|stands?)\s+))?(?:(?:(?:the\s+)?KEYSTONE(?:\s+D\d+)?\s+)?(?:STANDS|BROKEN)|UNEXHIBITED|CONCEDED|WITHDRAWN|VOID|SPARED|SUPPORTED|DEFENDER LINK BROKEN|CHALLENGER LINK BROKEN|UNDERDETERMINED)\b[^.,;]*([,;.].*)?$/i;
 
@@ -1222,7 +1222,7 @@ export function syncKeystoneRulingCard(
     const curNorm = curGrade === 'DEFENDER LINK BROKEN' ? 'BROKEN' : curGrade;
     if (curNorm === newStatus) continue;
     lines[i] = raw.replace(
-      /((?:--|\u2014|\u2013)\s*)((?:DEFENDER\s+LINK\s+)?BROKEN|STANDS|WITHDRAWN)\b/i,
+      /((?:--|\u2014|\u2013)\s*)((?:DEFENDER\s+LINK\s+)?BROKEN|STANDS|WITHDRAWN|CONCEDED)\b/i,
       `$1${newStatus} (derived by the engine from KEYSTONE)`,
     );
     editedHeaders.push(i);

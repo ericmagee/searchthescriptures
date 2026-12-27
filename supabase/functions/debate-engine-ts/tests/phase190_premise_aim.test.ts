@@ -21,32 +21,41 @@ const aim = (list: string[], blocks: string[]): string[] =>
   extractCanonicalChecklist(rounds(list, blocks))
     .collisions.filter(c => c.target_side === 'CHALLENGER')
     .map(c => `${c.premise}>${c.chal_link}`);
+const aimCaseB = (list: string[], blocks: string[]): string[] =>
+  extractCanonicalChecklist({ ...rounds(list, blocks), DR1: '' })
+    .collisions.filter(c => c.target_side === 'CHALLENGER')
+    .map(c => `${c.premise}>${c.chal_link}`);
 const plain = ['## LINK 1: SUPPORTED', '## LINK 2: SUPPORTED', '## LINK 3: SUPPORTED'];
 
-test('AIM-1: a chain number after LINK does not aim the premise; the list number does', () => {
-  assert.deepEqual(aim(['1. LINK 1:', '2. LINK 3:', '3. LINK 2:'], plain), ['1>C1', '2>C2', '3>C3']);
+test('AIM-1 (A5 Case A + Case B): declared [DR1] chain aims by explicit LINK n; Case B (no [DR1] chain) aims by list number', () => {
+  assert.deepEqual(aim(['1. LINK 1:', '2. LINK 3:', '3. LINK 2:'], plain), ['1>C1', '2>C3', '3>C2']);
+  assert.deepEqual(aimCaseB(['1. LINK 1:', '2. LINK 3:', '3. LINK 2:'], plain), ['1>C1', '2>C2', '3>C3']);
 });
-test('AIM-2: two premises on one chain link keep their own answers', () => {
-  assert.deepEqual(aim(['1. LINK 3:', '2. LINK 3:', '3. LINK 1:'], plain), ['1>C1', '2>C2', '3>C3']);
+test('AIM-2 (A5): two premises on one declared [DR1] chain link both aim at that declared link', () => {
+  assert.deepEqual(aim(['1. LINK 3:', '2. LINK 3:', '3. LINK 1:'], plain), ['1>C3', '2>C3', '3>C1']);
 });
-test('AIM-3: a list without LINK, and one with LINK C n, are aimed as before', () => {
+test('AIM-3 (A5): a list without LINK falls back to premise number; LINK C n aims at declared C n', () => {
   assert.deepEqual(aim(['1.', '2.', '3.'], plain), ['1>C1', '2>C2', '3>C3']);
-  assert.deepEqual(aim(['1. LINK C3:', '2. LINK C1:', '3. LINK C2:'], plain), ['1>C1', '2>C2', '3>C3']);
+  assert.deepEqual(aim(['1. LINK C3:', '2. LINK C1:', '3. LINK C2:'], plain), ['1>C3', '2>C1', '3>C2']);
 });
-test('AIM-4: blocks tagged with their premise are found by the tag', () => {
+test('AIM-4 (A5): declared [DR1] chain aims by explicit LINK n regardless of DR3 [premise m] tags', () => {
   assert.deepEqual(
     aim(['1. LINK 3:', '2. LINK 1:', '3. LINK 3:'], ['## LINK 3 [premise 1]: SUPPORTED', '## LINK 1 [premise 2]: SUPPORTED', '## LINK 3 [premise 3]: SUPPORTED']),
+    ['1>C3', '2>C1', '3>C3'],
+  );
+  assert.deepEqual(
+    aimCaseB(['1. LINK 3:', '2. LINK 1:', '3. LINK 3:'], ['## LINK 3 [premise 1]: SUPPORTED', '## LINK 1 [premise 2]: SUPPORTED', '## LINK 3 [premise 3]: SUPPORTED']),
     ['1>C1', '2>C2', '3>C3'],
   );
 });
-test('AIM-5: a premise without an answer block is aimed at no other link', () => {
-  const r = aim(['1. LINK 1:', '2. LINK 3:', '3. LINK 1:'], ['## LINK 1: SUPPORTED', '## LINK 3: SUPPORTED']);
-  assert.deepEqual(r, ['1>C1', '3>C3']);
+test('AIM-5 (A5): Case A resolves against declared [DR1] chain even if DR3 omits a block; Case B omits premise without DR3 block', () => {
+  assert.deepEqual(aim(['1. LINK 1:', '2. LINK 3:', '3. LINK 1:'], ['## LINK 1: SUPPORTED', '## LINK 3: SUPPORTED']), ['1>C1', '2>C3', '3>C1']);
+  assert.deepEqual(aimCaseB(['1. LINK 1:', '2. LINK 3:', '3. LINK 1:'], ['## LINK 1: SUPPORTED', '## LINK 3: SUPPORTED']), ['1>C1', '3>C3']);
 });
-test('AIM-6: the pressed verses carry the same link as their premise', () => {
+test('AIM-6 (A5): pressed verses carry the same declared link as their premise', () => {
   const c = extractCanonicalChecklist(rounds(['1. LINK 1:', '2. LINK 3:', '3. LINK 2:'], plain));
   const own = c.pressed_verses.filter(p => p.side === 'CHALLENGER').map(p => `${p.verse}>${p.target_link}`);
-  assert.deepEqual(own, ['Luke 3:21>C1', 'Luke 3:22>C2', 'Luke 3:23>C3']);
+  assert.deepEqual(own, ['Luke 3:21>C1', 'Luke 3:22>C3', 'Luke 3:23>C2']);
 });
 test('AIM-7: the Defender side is untouched: the number after LINK names its declared link', () => {
   const c = extractCanonicalChecklist(rounds(['1.', '2.', '3.'], plain));

@@ -2006,8 +2006,8 @@ test('P85-12 (WALL-16749 R1..R7 + WALL-16750 Adds 1..3 + WALL-16752/16753 NOT FO
   const chal72 = buildKeystoneVsGrantsEntries(ts72.rounds, ts72.canonical_checklist).find(e => e.side === 'CHALLENGER')!;
   assert.ok(String(ts71.rounds.DR1 || '').includes(chal71.keystone_line), 'W4 Add 3: ts71 Challenger keystone must come verbatim from DR1');
   assert.ok(String(ts72.rounds.DR1 || '').includes(chal72.keystone_line), 'W4 Add 3: ts72 Challenger keystone must come verbatim from DR1');
-  assert.equal(chal71.keystone_id, 'CK');
-  assert.equal(chal72.keystone_id, 'CK');
+  assert.equal(chal71.keystone_id, 'C6');
+  assert.equal(chal72.keystone_id, 'C6');
 
   // (b) When Round 1 conclusion genuinely cannot be found (e.g., empty DR1 + stored ts71/ts72 checklist lacking CK),
   // prints exact `NOT FOUND IN ROUND 1` under CHALLENGER KEYSTONE, and Phase I + Sign-Off record `NOT_TESTED` (NEVER passed!)

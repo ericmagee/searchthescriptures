@@ -295,7 +295,7 @@ function makeCleanStatement(): JudgeStatementEntry[] {
       side: 'CHALLENGER',
       point: 'WEAKEST',
       id: 'CK',
-      fault: 'UNFOOTED',
+      fault: 'NONE',
       round: 'DR1',
       line: 'C2: Therefore no human father was involved.',
       passed_over: 'Line 5 is answered in DR3.',
@@ -346,7 +346,7 @@ function makeCleanLedger(overrides?: Partial<VerdictLedger>): VerdictLedger {
 // ============================================================================
 test('Slice (b) Test 1: all 22 verbatim PART TWO constants match Draft 11 manifest MD5s byte-for-byte', () => {
   const expected: Array<[string, string, string]> = [
-    ['A1', PHASE2_A1_ACKNOWLEDGMENT_RULE, '92acae043f19c0bcba065608f43036d8'],
+    ['A1', PHASE2_A1_ACKNOWLEDGMENT_RULE, 'c4dd52a2f7d62c3452e2b3bc12c1f518'],
     ['A2_QUESTION', PHASE2_A2_QUESTION, 'a2b342138f93e583b29efaa699931e30'],
     ['A2_REASON_NEW', PHASE2_A2_REASON_NEW, 'b34c2c488436e348b0f82bce2515951b'],
     ['A3_COMPACTNESS_NEW', PHASE2_A3_COMPACTNESS_NEW, '9f7f95e746a4ae7b31806ae7cd5e1708'],
@@ -355,7 +355,7 @@ test('Slice (b) Test 1: all 22 verbatim PART TWO constants match Draft 11 manife
     ['S1', PHASE2_S1_STATEMENT_ADDITION, '4dfdd545144f74242c97f4d151243ba2'],
     ['S2_LAST_SENTENCE_NEW', PHASE2_S2_LAST_SENTENCE_NEW, '80e53de506e2196d9ed7a095e8cd9a84'],
     ['S3_SEALED_ECHO', PHASE2_S3_SEALED_ECHO, '2394429eb44239f44684c52f978a729f'],
-    ['S4', PHASE2_S4_STATEMENT_ANSWERS_RULE, '5e64e23af234bc68fccda62d36145637'],
+    ['S4', PHASE2_S4_STATEMENT_ANSWERS_RULE, '461eec185192b13252c88aa00061291e'],
     ['S6_COMMITMENT4_ADD', PHASE2_S6_COMMITMENT4_ADD, 'a23244ffe21f607961b72a512d3539e6'],
     ['S7_JUDGES_RECORD_FORM', PHASE2_S7_JUDGES_RECORD_FORM, 'd1aecb27496cac58cdf0583196e0a7df'],
     ['V1_FORM', PHASE2_V1_FORM, '46cd27e15c4d176523b3490fdb8e4b9d'],

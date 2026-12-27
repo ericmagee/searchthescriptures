@@ -29,6 +29,7 @@ import {
   extractWhichHoldsSide,
   filterCurePromptItems,
   filterEnforcerFollowupRows,
+  hasKeystoneOwnUnfootedEntry,
   isCureItemBlockingCorrectedCount,
   isSoftCureQuestion,
   kconReplyEngagesFlaggedPair,
@@ -4725,12 +4726,12 @@ export function syncPostSendBackJudgmentLines(
   const kmEarly = keystoneLineEarly
     ?.replace(/[*_`]+/g, '')
     .trim()
-    .match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b/i);
-  if (kmEarly && (kmEarly[2].toUpperCase() === 'STANDS' || kmEarly[2].toUpperCase() === 'BROKEN')) {
+    .match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN|CONCEDED)\b/i);
+  if (kmEarly && (kmEarly[2].toUpperCase() === 'STANDS' || kmEarly[2].toUpperCase() === 'BROKEN' || kmEarly[2].toUpperCase() === 'CONCEDED')) {
     const syncedKey = syncKeystoneRulingCard(
       text,
       kmEarly[1].toUpperCase(),
-      kmEarly[2].toUpperCase() as 'STANDS' | 'BROKEN',
+      kmEarly[2].toUpperCase() as 'STANDS' | 'BROKEN' | 'CONCEDED',
       hasSendBack,
     );
     if (syncedKey !== text) {
@@ -4782,7 +4783,7 @@ export function syncPostSendBackJudgmentLines(
       sideForTail = 'DEFENDER';
     } else if (/^CHALLENGER\s+CONCEDED\s+LINKS\s*:/i.test(clean)) {
       sideForTail = 'CHALLENGER';
-    } else if (/^KEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*(?:STANDS|BROKEN)\b/i.test(clean)) {
+    } else if (/^KEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*(?:STANDS|BROKEN|CONCEDED)\b/i.test(clean)) {
       sideForTail = 'DEFENDER';
     } else if (/^RESULT\s*:/i.test(clean)) {
       sideForTail = 'BOTH';
@@ -5290,12 +5291,12 @@ export function syncPostSendBackJudgmentLines(
   const km = keystoneLine
     ?.replace(/[*_`]+/g, '')
     .trim()
-    .match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b/i);
-  if (km && (km[2].toUpperCase() === 'STANDS' || km[2].toUpperCase() === 'BROKEN' || km[2].toUpperCase() === 'WITHDRAWN')) {
+    .match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN|CONCEDED)\b/i);
+  if (km && (km[2].toUpperCase() === 'STANDS' || km[2].toUpperCase() === 'BROKEN' || km[2].toUpperCase() === 'WITHDRAWN' || km[2].toUpperCase() === 'CONCEDED')) {
     const syncedKey = syncKeystoneRulingCard(
       text,
       km[1].toUpperCase(),
-      km[2].toUpperCase() as 'STANDS' | 'BROKEN' | 'WITHDRAWN',
+      km[2].toUpperCase() as 'STANDS' | 'BROKEN' | 'WITHDRAWN' | 'CONCEDED',
       hasSendBack,
     );
     if (syncedKey !== text) {
@@ -5401,6 +5402,7 @@ export function syncPostSendBackJudgmentLines(
   if (km && keyState === 'BROKEN' && actualDefBroken === 0) {
     const kId = km[1].toUpperCase();
     const isWithdrawnK = getLinkActualGrade(kId) === 'WITHDRAWN';
+    const isUnfootedK = hasKeystoneOwnUnfootedEntry(textLines, kId);
     const whichHoldsStatesKeyStands = textLines.some(
       l =>
         /^\s*[*_`]*WHICH\s+HOLDS\s*:/i.test(l) &&
@@ -5408,7 +5410,7 @@ export function syncPostSendBackJudgmentLines(
           l.replace(/[*_`]+/g, ''),
         ),
     );
-    if (!isWithdrawnK && (movedLinks.has(kId) || whichHoldsStatesKeyStands)) {
+    if (!isWithdrawnK && !isUnfootedK && (movedLinks.has(kId) || whichHoldsStatesKeyStands)) {
       const keyIdx = textLines.findIndex(l => /^\s*[*_`]*KEYSTONE\s*:/i.test(l));
       if (keyIdx >= 0 && !/\[superseded\s+original\s+BROKEN\b/i.test(textLines[keyIdx])) {
         const leadWs = (textLines[keyIdx].match(/^(\s*)/) || ['', ''])[1];
@@ -5439,7 +5441,7 @@ export function syncPostSendBackJudgmentLines(
       const oldK = Number(km2[1]);
       let wantTag: 'BROKEN-1' | 'BROKEN-2' | 'PARTIAL-1' | 'PARTIAL-2' | 'HELD-1';
       if (kVal >= 1) wantTag = 'BROKEN-1';
-      else if ((nVal > 0 && 2 * wVal > nVal) || keyState === 'WITHDRAWN' || keyState === 'BROKEN') wantTag = 'BROKEN-2';
+      else if ((nVal > 0 && 2 * wVal > nVal) || keyState === 'WITHDRAWN' || keyState === 'BROKEN' || keyState === 'CONCEDED') wantTag = 'BROKEN-2';
       else if (wVal >= 1) wantTag = 'PARTIAL-1';
       else if (defStand === 'COLLAPSED' || defStand === 'KEYSTONE BROKEN') wantTag = 'PARTIAL-2';
       else wantTag = 'HELD-1';

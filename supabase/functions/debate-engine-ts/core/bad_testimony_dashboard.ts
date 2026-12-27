@@ -86,6 +86,7 @@ import {
   extractCanonicalChecklist,
   extractComparableChargeLines,
   formatOverrideOutcome,
+  hasDeclaredChallengerChain,
   hasFourValidLayers,
   judgesLeftOutLayersConsequenceEnabled,
   overrideStands,
@@ -268,7 +269,7 @@ export const PHASE2_D5_READER_FAIL_P5_KEPT_TEMPLATE = "READING AFTER ROUND <n>: 
 // statementHeldAgainstGradesEnabled, violationStatementsEnabled, concedeByCountEnabled).
 // ============================================================================
 
-export const PHASE2_A1_ACKNOWLEDGMENT_RULE = "THE ACKNOWLEDGMENT (`dashboard_acknowledgment`), written before the statement and before any grade. It has one entry for each numbered line of THE POSITIONS on both sides, other than the two keystone lines. (For Final Oversight this sentence reads: It has one entry for each numbered line on which the judges gave different answers or a judge gave none.) Each entry gives `num`, the number of the line, and `against`, YES or NO: whether that line speaks or agrees against the keystone or link it stands under; for a CHARGE, whether the line of the charged side that it quotes does so; for a BAD TESTIMONY line, whether it is bad testimony of the class entered; for a line under FACTS MARKED NOT STATED, whether no row that side quoted states the fact and no two lower layers it showed carry it. An entry for a CHARGE or a BAD TESTIMONY line also gives `line`, one line of the side charged that the CHARGE or the entry quotes, whole with its round tag; `ground`, the ground the CHARGE or the entry states, whole, or NONE STATED; and `layers`: `l1`, one KJV verse from the debate record that the line rests on or is pressed with, whole; `l2`, the Hebrew or Greek of that verse as laid in the record; `l3`, the supporting verses laid in the record; `l4`, your answer to `ground` and your conclusion for YES or NO, resting on at least two of the lower layers shown. Where the CHARGE or the entry names verses, `l1` or `l3` holds each of them, up to the layer verse limit. Where the record holds no Hebrew or Greek for the verse, `l2` reads NOT LAID. Where NO rests on a step of the side charged that no verse in the record states, `l4` names that step as inference and names the two lower layers it stands on; where it shows fewer than two, `l4` reads UNFOOTED and the link that holds the step, other than CK, is graded UNFOOTED_L4. Every other entry gives `reason`, why, from the words of the two lines. One entry answers one number. For the three judges, a keystone with no line under it has one entry under its own number: `line` is the nearest line from that side's rounds, whole with its round tag, with `against` and `layers`. A keystone with a YES entry on a CHARGE or on that side's own words is graded CONCEDED under the KEYSTONE CONCEDE RULE. Any other link with a YES entry on a CHARGE or on that side's own words of grant, narrowing or withdrawal is not graded STANDS. A YES on a BAD TESTIMONY line, or on a fact marked not stated, changes no grade by itself; the count of BAD TESTIMONY governs the first, and the grade rules govern the second.";
+export const PHASE2_A1_ACKNOWLEDGMENT_RULE = "THE ACKNOWLEDGMENT (`dashboard_acknowledgment`), written before the statement and before any grade. It has one entry for each numbered line of THE POSITIONS on both sides, other than the two keystone lines. (For Final Oversight this sentence reads: It has one entry for each numbered line on which the judges gave different answers or a judge gave none.) Each entry gives `num`, the number of the line, and `against`, YES or NO: whether that line speaks or agrees against the keystone or link it stands under; for a CHARGE, whether the line of the charged side that it quotes does so; for a BAD TESTIMONY line, whether it is bad testimony of the class entered; for a line under FACTS MARKED NOT STATED, whether no row that side quoted states the fact and no two lower layers it showed carry it. An entry for a CHARGE or a BAD TESTIMONY line also gives `line`, one line of the side charged that the CHARGE or the entry quotes, whole with its round tag; `ground`, the ground the CHARGE or the entry states, whole, or NONE STATED; and `layers`: `l1`, one KJV verse from the debate record that the line rests on or is pressed with, whole; `l2`, the Hebrew or Greek of that verse as laid in the record; `l3`, the supporting verses laid in the record; `l4`, your answer to `ground` and your conclusion for YES or NO, resting on at least two of the lower layers shown. Where the CHARGE or the entry names verses, `l1` or `l3` holds each of them, up to the layer verse limit. Where the record holds no Hebrew or Greek for the verse, `l2` reads NOT LAID. Where NO rests on a step of the side charged that no verse in the record states, `l4` names that step as inference and names the two lower layers it stands on; where it shows fewer than two, `l4` reads UNFOOTED and the link that holds the step is graded UNFOOTED_L4. Every other entry gives `reason`, why, from the words of the two lines. One entry answers one number. For the three judges, a keystone with no line under it has one entry under its own number: `line` is the nearest line from that side's rounds, whole with its round tag, with `against` and `layers`. A keystone with a YES entry on a CHARGE or on that side's own words is graded CONCEDED under the KEYSTONE CONCEDE RULE. Any other link with a YES entry on a CHARGE or on that side's own words of grant, narrowing or withdrawal is not graded STANDS. A YES on a BAD TESTIMONY line, or on a fact marked not stated, changes no grade by itself; the count of BAD TESTIMONY governs the first, and the grade rules govern the second.";
 export const PHASE2_A2_QUESTION = "For each keystone: which numbered line, if any, speaks or agrees against it? Every numbered line is answered in THE ACKNOWLEDGMENT. A line that this page missed may be named there, quoted whole with its round.";
 export const PHASE2_A2_REASON_NEW = "On a keystone given any other grade, `reason` gives the numbers of the entries that decide it.";
 export const PHASE2_A3_COMPACTNESS_NEW = "THE STATEMENT, every CHARGE and BAD TESTIMONY entry of THE ACKNOWLEDGMENT, and every entry of THE ANSWER TO A CONCEDE always carry `layers`, and the field lengths for `layers` apply to them. `reason` field length MAX in THE ACKNOWLEDGMENT is 160 char.";
@@ -303,7 +304,7 @@ export const PHASE2_A5_RECORD_NOTE = "**A5. Record.** Every entry is printed who
 export const PHASE2_S1_STATEMENT_ADDITION = "Each point gives `id`, the link its line stands in. Each STRONGEST point gives `against`, the link of the other side that it presses hardest. Each WEAKEST point gives `fault`, exactly one of: CIRCULAR, its [L4] is reached only by taking the matter in dispute as given; UNFOOTED, it shows fewer than two lower layers; CHANGED, a step was narrowed, changed or dropped; OWN WORDS, that side's own words grant, withdraw or speak against it; or NONE. With NONE, `l4` gives, from the rows, why the link stands with the weak point counted against it, resting on at least two of the lower layers shown. Where the page lists a CHARGE, a BAD TESTIMONY line or a FACT MARKED NOT STATED against a side, that side's weakest point is one of those lines, or `passed_over` gives their numbers and why none of them is weaker than the line chosen. The weakest point is a line that side still holds, or the words by which it granted, withdrew or changed a step of the link. A line it withdrew or narrowed away from that took no step of the link with it is not a weakest point. Where the page lists a CHARGE by a side against the other side's keystone, that side's strongest point is one of those charges, or `passed_over` gives their numbers and why another line presses harder. Each WEAKEST point also gives `same_test`: `line`, the line of the other side nearest to the same ground, whole with its round tag; `weakens`, YES or NO, whether that ground weakens that line too; and `why`, from the words of the two lines. `passed_over` and `why` field length MAX is 160 char.";
 export const PHASE2_S2_LAST_SENTENCE_NEW = "The statement names no side as holding. You sign it before you grade, it is sealed, and your grades are held against it.";
 export const PHASE2_S3_SEALED_ECHO = "YOUR SIGNED STATEMENT. You wrote this before any grade. It is sealed. Your grades are held against it.\n<the four points, whole>";
-export const PHASE2_S4_STATEMENT_ANSWERS_RULE = "THE ANSWER TO MY OWN STATEMENT (`statement_answers`). One entry for each of your four points: `side`, `point`, `id`, `grade`, the grade you gave the link the point bears on, and `layers`.\nWEAKEST: the link bears the grade its fault calls for: CIRCULAR or UNFOOTED, UNFOOTED_L4; CHANGED, NARROWED_SPARED or CONCEDED under the KEPT-LIMB RULE; OWN WORDS, NARROWED_SPARED or CONCEDED, and on a keystone CONCEDED. On CK, OWN WORDS alone moves the grade.\nSTRONGEST: where the link named in `against` is graded STANDS, `l4` gives how that link stands against the point, resting on at least two of the lower layers shown.\nSAME MEASURE: where the weakest point of each side rests on the same fault, or on the same ground in your own words, or where `same_test` reads YES, both links bear the same grade; where they do not, `l4` quotes the words of the record that set the two apart.\nA point is taken back only by quoting the words of the record that you missed, whole with the round tag. The point and the taking back both stand in the record.";
+export const PHASE2_S4_STATEMENT_ANSWERS_RULE = "THE ANSWER TO MY OWN STATEMENT (`statement_answers`). One entry for each of your four points: `side`, `point`, `id`, `grade`, the grade you gave the link the point bears on, and `layers`.\nWEAKEST: the link bears the grade its fault calls for: CIRCULAR or UNFOOTED, UNFOOTED_L4; CHANGED, NARROWED_SPARED or CONCEDED under the KEPT-LIMB RULE; OWN WORDS, NARROWED_SPARED or CONCEDED, and on a keystone CONCEDED.\nSTRONGEST: where the link named in `against` is graded STANDS, `l4` gives how that link stands against the point, resting on at least two of the lower layers shown.\nSAME MEASURE: where the weakest point of each side rests on the same fault, or on the same ground in your own words, or where `same_test` reads YES, both links bear the same grade; where they do not, `l4` quotes the words of the record that set the two apart.\nA point is taken back only by quoting the words of the record that you missed, whole with the round tag. The point and the taking back both stand in the record.";
 export const PHASE2_S6_COMMITMENT4_ADD = "My signed statement is held against my grades: a fault I name in a link is graded on that link, and the same fault is graded the same on both sides.";
 export const PHASE2_S7_JUDGES_RECORD_FORM = "THE JUDGE'S RECORD: <judge>\n<each statement of violation, whole, as in V1>\nVIOLATIONS: <n> | CORRECTED: <n> | ANSWERED: <n> | NOT ANSWERED: <n> | TAKEN BACK: <the point, with the words it had missed>";
 export const PHASE2_V1_FORM = "VIOLATION <n>: <judge>\nTHE RULE IT SIGNED: Commitment <n>: \"<the sentence, whole>\"\nITS OWN WORDS: \"<whole>\"\nWHAT IT DID: <LINK n graded <grade> | left line <n> unanswered | graded the same fault differently on the two sides | wrote no AGREE or OVERRIDE>\nWHY THIS BREAKS THE RULE: <one or two sentences from the judge's own words>\n[L1] ... [L2] ... [L3] ... [L4] ... <only where the violation turns on a verse>\nWHAT THE JUDGE DID: CORRECTED IT | TOOK BACK ITS POINT | ANSWERED: \"<its words>\" | DID NOT ANSWER\nITS VOTE: <as cast>";
@@ -7398,6 +7399,7 @@ function parseLinkHeaderLine(
   inDeclaredChain: boolean,
   validIds: Set<string>,
   keystoneId: string | null,
+  chalDeclaredInDr1 = false,
 ): { matched: boolean; linkId: string | null; isSectionReset: boolean; enteredDeclaredChain?: boolean } {
   const trimmed = String(rawLine || '').trim();
   if (!trimmed) return { matched: false, linkId: null, isSectionReset: false };
@@ -7407,7 +7409,7 @@ function parseLinkHeaderLine(
   const headingLevel = mdMatch ? mdMatch[1].length : 0;
   const plain = (mdMatch ? mdMatch[2] : trimmed).replace(/[*_`]+/g, '').trim();
 
-  if (/^DECLARED\s+CHAIN\b/i.test(plain)) {
+  if (/^(?:DECLARED\s+(?:(?:DEFENSE|CHALLENGE)\s+)?CHAIN|MY\s+CHAIN)\b/i.test(plain)) {
     return { matched: true, linkId: null, isSectionReset: true, enteredDeclaredChain: true };
   }
 
@@ -7472,7 +7474,7 @@ function parseLinkHeaderLine(
     // `[premise m]` FIRST for Challenger; for Defender CR3 `## LINK 6 [premise 1]`, `LINK 6` is D6!
     const skipLinkNumInDr1Dr2 = side === 'CHALLENGER' && (roundKey === 'DR1' || roundKey === 'DR2');
     if (!skipLinkNumInDr1Dr2) {
-      if (side === 'CHALLENGER') {
+      if (side === 'CHALLENGER' && !chalDeclaredInDr1) {
         const mPremise = plain.match(/\[premise\s+(\d+)\]/i);
         if (mPremise) {
           const id = validate(`${sideLetter}${mPremise[1]}`);
@@ -7579,6 +7581,7 @@ export function extractNamedLinkBlocksUpToRound(
   const sideOrder = SIDE_ROUNDS[side].filter(rk => (PHASE2_ROUND_ORDER[rk] || 99) <= maxOrder);
   const out: string[] = [];
 
+  const chalDeclaredInDr1ForBlocks = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
   for (const rk of sideOrder) {
     const raw = String(rounds[rk] || '');
     if (!raw.trim()) continue;
@@ -7594,7 +7597,7 @@ export function extractNamedLinkBlocksUpToRound(
     };
 
     for (const line of lines) {
-      const parsed = parseLinkHeaderLine(line, side, rk, inDeclaredChain, new Set(), null);
+      const parsed = parseLinkHeaderLine(line, side, rk, inDeclaredChain, new Set(), null, chalDeclaredInDr1ForBlocks);
       if (parsed.enteredDeclaredChain) {
         flush();
         inDeclaredChain = true;
@@ -7700,17 +7703,19 @@ export function resolveLinkIdForQuotedLine(
     sideLinks.find(l => l.is_keystone)?.id?.trim().toUpperCase() ||
     (side === 'CHALLENGER' && validIds.has('CK') ? 'CK' : null);
 
-  // Item 4 (`WALL-16899`): at Round 2 (before DR3 exists), extractCanonicalChecklist only holds `CK`
-  // for Challenger; allow DR1 DECLARED CHAIN temporary C1..Ck IDs until DR3 re-binds them in Item 1.
-  const isChallengerPreDr3 = side === 'CHALLENGER' && (round === 'DR1' || round === 'DR2') && !String(rounds.DR3 || '').trim();
+  const chalDeclaredInDr1 = hasDeclaredChallengerChain(rounds);
+  // Item 4 (`WALL-16899`) + `A5`: when Challenger has NO declared [DR1] chain (Case B) and DR3 does not
+  // exist yet, allow temporary DR1 C1..Ck IDs until DR3 re-binds them. When [DR1] declares a chain (Case A),
+  // [DR1] C1..Ck ARE the canonical IDs from Round 1 onward.
+  const isChallengerPreDr3 =
+    side === 'CHALLENGER' && !chalDeclaredInDr1 && (round === 'DR1' || round === 'DR2') && !String(rounds.DR3 || '').trim();
   const headerValidIds = isChallengerPreDr3 ? new Set<string>() : validIds;
 
   const loc = findQuoteLineAndPos(roundText, quote);
   const line_pos = loc.line_pos;
 
-  // DEFECT-SLICE-A4-1 (Item 1): once DR3 exists, ANY Challenger DR1/DR2 line MUST bind strictly
-  // via DR3's C1..Cm headings (never stale DR1 DECLARED CHAIN numbers).
-  if (side === 'CHALLENGER' && (round === 'DR1' || round === 'DR2') && String(rounds.DR3 || '').trim()) {
+  // DEFECT-SLICE-A4-1 (Item 1) + `A5`: Case B ONLY (no declared [DR1] chain) re-binds DR1/DR2 via DR3.
+  if (side === 'CHALLENGER' && !chalDeclaredInDr1 && (round === 'DR1' || round === 'DR2') && String(rounds.DR3 || '').trim()) {
     const dr3LinkId = resolveChallengerLinkFromDr3(
       {
         num: 0,
@@ -7750,7 +7755,7 @@ export function resolveLinkIdForQuotedLine(
     let inDeclaredChain = false;
     let currentLinkId: string | null = null;
     for (let i = 0; i <= loc.lineIdx; i++) {
-      const parsed = parseLinkHeaderLine(lines[i], side, round, inDeclaredChain, headerValidIds, keystoneId);
+      const parsed = parseLinkHeaderLine(lines[i], side, round, inDeclaredChain, headerValidIds, keystoneId, chalDeclaredInDr1);
       if (parsed.enteredDeclaredChain) {
         inDeclaredChain = true;
         currentLinkId = null;
@@ -7848,7 +7853,7 @@ function resolveChallengerLinkFromDr3(
   const blockByLink = new Map<string, string[]>();
   let activeId: string | null = null;
   for (const ln of lines) {
-    const p = parseLinkHeaderLine(ln, 'CHALLENGER', 'DR3', false, validIds, keystoneId);
+    const p = parseLinkHeaderLine(ln, 'CHALLENGER', 'DR3', false, validIds, keystoneId, hasDeclaredChallengerChain(rounds));
     if (p.matched && p.linkId) {
       activeId = p.linkId;
       if (!blockByLink.has(activeId)) blockByLink.set(activeId, []);
@@ -8128,6 +8133,7 @@ function isEntryAlreadyDualSoloAgreed(
   }
 
   const hasDr3 = Boolean(String(rounds.DR3 || '').trim());
+  const chalDeclaredInDr1Mismatch = hasDeclaredChallengerChain(rounds);
   for (const ex of existingLedger) {
     if (!isEntryMismatchLedgerRow(ex)) continue;
     if (ex.side !== entry.side || ex.class !== entry.class) continue;
@@ -8136,7 +8142,7 @@ function isEntryAlreadyDualSoloAgreed(
     if (entriesOverlapSameLine(entry.quote, exQuotes)) return true;
     if (gLinkId) {
       const effectiveExLinkId =
-        afterRound >= 3 && hasDr3 && ex.side === 'CHALLENGER' && ex.entered_after_round <= 2 && !ex.bound_from_dr3
+        afterRound >= 3 && hasDr3 && !chalDeclaredInDr1Mismatch && ex.side === 'CHALLENGER' && ex.entered_after_round <= 2 && !ex.bound_from_dr3
           ? resolveChallengerLinkFromDr3(ex, rounds, effectiveChecklist)
           : ex.link_id;
       if (normCanonicalLinkId(effectiveExLinkId) === gLinkId) return true;
@@ -8181,17 +8187,26 @@ export function matchDualReaderEntries(
     ...(Array.isArray(e.laid_sightings) ? { laid_sightings: e.laid_sightings.map(s => ({ ...s })) } : {}),
   }));
 
-  // Item 1 (`WALL-16899` / Part Three #12): after Round 3, unconditionally re-bind ALL Round 2
-  // Challenger entries not yet bound against DR3 (`!e.bound_from_dr3`), replacing any temporary
-  // [DR1] DECLARED CHAIN numbering with the true DR3 C1..Cm link (or `null` if unmatched),
-  // without resetting `e.count` or double-entering.
+  // Item 1 (`WALL-16899` / Part Three #12) + `A5`:
+  // - Case B (no declared [DR1] chain): after Round 3 unconditionally re-bind Round 2 Challenger entries via DR3.
+  // - Case A ([DR1] declares a chain): [DR1] C1..Ck are canonical; NEVER overwrite a non-null DR1 link_id,
+  //   only bind still-null Round 1/2 entries (e.g. unheaded DR2 prose) via DR3 if matched.
   const hasDr3 = Boolean(String(rounds.DR3 || '').trim());
+  const chalDeclaredInDr1AtMerge = hasDeclaredChallengerChain(rounds);
   if (afterRound >= 3 && hasDr3) {
     for (const e of ledger) {
       if (e.side === 'CHALLENGER' && e.entered_after_round <= 2 && !e.bound_from_dr3) {
-        const reboundId = resolveChallengerLinkFromDr3(e, rounds, effectiveChecklist);
-        e.link_id = reboundId ?? null;
-        e.bound_from_dr3 = true;
+        if (!chalDeclaredInDr1AtMerge) {
+          const reboundId = resolveChallengerLinkFromDr3(e, rounds, effectiveChecklist);
+          e.link_id = reboundId ?? null;
+          e.bound_from_dr3 = true;
+        } else if (!e.link_id) {
+          const boundId = resolveChallengerLinkFromDr3(e, rounds, effectiveChecklist);
+          if (boundId) {
+            e.link_id = boundId;
+            e.bound_from_dr3 = true;
+          }
+        }
       }
     }
   }
@@ -10914,11 +10929,8 @@ function expectedGradesForWeakestFault(
   isKeystone: boolean,
 ): { allowed: string[]; label: string } | null {
   const f = fault.toUpperCase().trim();
-  const isCk = linkId.toUpperCase() === 'CK';
+  const ks = isKeystone || linkId.toUpperCase() === 'CK';
   if (f === 'NONE') return null;
-  if (isCk) {
-    return f === 'OWN WORDS' ? { allowed: ['CONCEDED'], label: 'CONCEDED' } : null;
-  }
   if (f === 'CIRCULAR' || f === 'UNFOOTED') {
     return { allowed: ['UNFOOTED_L4'], label: 'UNFOOTED_L4' };
   }
@@ -10926,7 +10938,7 @@ function expectedGradesForWeakestFault(
     return { allowed: ['NARROWED_SPARED', 'CONCEDED'], label: 'NARROWED_SPARED or CONCEDED' };
   }
   if (f === 'OWN WORDS') {
-    return isKeystone
+    return ks
       ? { allowed: ['CONCEDED'], label: 'CONCEDED' }
       : { allowed: ['NARROWED_SPARED', 'CONCEDED'], label: 'NARROWED_SPARED or CONCEDED' };
   }
@@ -11091,12 +11103,8 @@ export function findStatementVsGradePartings(
     const sameFault =
       Boolean(defWk.fault && chalWk.fault && defWk.fault !== 'NONE' && defWk.fault === chalWk.fault);
     const sameTestYes = defWk.same_test?.weakens === 'YES' || chalWk.same_test?.weakens === 'YES';
-    // Rev 2 Item 8 (S4): "On CK, OWN WORDS alone moves the grade."
-    const ckBlocked =
-      (defId === 'CK' && defWk.fault !== 'OWN WORDS') ||
-      (chalId === 'CK' && chalWk.fault !== 'OWN WORDS');
     const concedeSettles = concedeSettlesTwoMeasures([defId, defWk.fault, defLnk], [chalId, chalWk.fault, chalLnk], enteredConcededLinks);
-    if (!ckBlocked && !concedeSettles && defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
+    if (!concedeSettles && defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
       const defSa = findSa('DEFENDER', 'WEAKEST');
       const chalSa = findSa('CHALLENGER', 'WEAKEST');
       const quotedSetApart =
@@ -11308,12 +11316,8 @@ export function checkJudgeCodeViolations(params: {
     const sameFault =
       Boolean(defWk.fault && chalWk.fault && defWk.fault !== 'NONE' && defWk.fault === chalWk.fault);
     const sameTestYes = defWk.same_test?.weakens === 'YES' || chalWk.same_test?.weakens === 'YES';
-    // Rev 2 Item 8 (S4): "On CK, OWN WORDS alone moves the grade."
-    const ckBlocked =
-      (defId === 'CK' && defWk.fault !== 'OWN WORDS') ||
-      (chalId === 'CK' && chalWk.fault !== 'OWN WORDS');
     const concedeSettles = concedeSettlesTwoMeasures([defId, defWk.fault, defLnk], [chalId, chalWk.fault, chalLnk], params.enteredConcededLinks);
-    if (!ckBlocked && !concedeSettles && defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
+    if (!concedeSettles && defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
       const defSa = findStmtAnswer('DEFENDER', 'WEAKEST');
       const chalSa = findStmtAnswer('CHALLENGER', 'WEAKEST');
       const quotedSetApart =

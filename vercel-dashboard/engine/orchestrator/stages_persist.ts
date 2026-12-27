@@ -161,7 +161,7 @@ export function formatTranscriptSeat(
 
 const CLAUSE_WHY: Record<string, string> = {
   'BROKEN-1': "the challenger refuted at least one of the defender's declared links from the text",
-  'BROKEN-2': 'the defender withdrew more than half of the links it declared, or withdrew its conclusion link',
+  'BROKEN-2': 'the defender withdrew more than half of the links it declared, or its conclusion link was conceded, withdrawn, or left without footing',
   'PARTIAL-1': 'the defender withdrew at least one declared link',
   'PARTIAL-2': "the defender's defense standing is COLLAPSED",
   'PARTIAL-3': "the defender's keystone link had an unmet exclusivity charge",

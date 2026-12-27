@@ -67,15 +67,16 @@ test('RL-1: the list and the words stand in both requests after Round 3; before 
 });
 
 test('RL-2: a step said again under another link goes to the link the reader names', () => {
-  under(OFF, () => assert.equal(enter('CHALLENGER', 'DR1', STEP, 'C2', 'C2').link_id, 'C1'));
+  // Under A5, DR1's DECLARED CHAIN binds STEP by words to C2 ("The covenant is the origin of the child.").
+  under(OFF, () => assert.equal(enter('CHALLENGER', 'DR1', STEP, 'C1', 'C1').link_id, 'C2'));
   under(ON, () => {
-    assert.equal(enter('CHALLENGER', 'DR1', STEP, 'C2', 'C2').link_id, 'C2');
-    assert.equal(enter('CHALLENGER', 'DR1', STEP, 'C2').link_id, 'C2', 'one reader says it');
-    assert.equal(enter('CHALLENGER', 'DR1', STEP, undefined, 'C2').link_id, 'C2');
-    assert.equal(enter('CHALLENGER', 'DR1', STEP).link_id, 'C1', 'no word of a reader: as before');
-    assert.equal(enter('CHALLENGER', 'DR1', STEP, 'C2', 'C1').link_id, 'C1', 'the readers differ: as before');
-    assert.equal(enter('CHALLENGER', 'DR1', STEP, 'C9', 'C9').link_id, 'C1', 'a number that is not declared');
-    assert.equal(enter('CHALLENGER', 'DR1', STEP, 'D2', 'D2').link_id, 'C1', 'a number of the other side');
+    assert.equal(enter('CHALLENGER', 'DR1', STEP, 'C1', 'C1').link_id, 'C1');
+    assert.equal(enter('CHALLENGER', 'DR1', STEP, 'C1').link_id, 'C1', 'one reader says it');
+    assert.equal(enter('CHALLENGER', 'DR1', STEP, undefined, 'C1').link_id, 'C1');
+    assert.equal(enter('CHALLENGER', 'DR1', STEP).link_id, 'C2', 'no word of a reader: as before');
+    assert.equal(enter('CHALLENGER', 'DR1', STEP, 'C2', 'C1').link_id, 'C2', 'the readers differ: as before');
+    assert.equal(enter('CHALLENGER', 'DR1', STEP, 'C9', 'C9').link_id, 'C2', 'a number that is not declared');
+    assert.equal(enter('CHALLENGER', 'DR1', STEP, 'D2', 'D2').link_id, 'C2', 'a number of the other side');
   });
 });
 
@@ -99,12 +100,12 @@ test('RL-4: an entry of Round 2 takes its link from the readers of the answers a
   const reply = (link: string) => parseP5ResponseReply({ items: [{ num: old.num, laid_again: 'NO', response: 'NONE', why: 'w', link }] });
   const after = (a: string, b: string) => matchDualReaderEntries([], [], applyP5ResponseUpdates([old], reply(a), reply(b), 3, ROUNDS), 3, ROUNDS)[0];
   under(ON, () => {
-    assert.equal(after('C2', 'c2').link_id, 'C2');
+    assert.equal(after('C1', 'c1').link_id, 'C1');
     assert.equal(after('NONE', 'NONE').link_id, null);
-    assert.equal(after('C1', 'C2').link_id, 'C1', 'the readers differ: bound by the words');
-    assert.equal(after('', '').link_id, 'C1');
+    assert.equal(after('C1', 'C2').link_id, 'C2', 'the readers differ: bound by the words');
+    assert.equal(after('', '').link_id, 'C2');
   });
-  under(OFF, () => assert.equal(after('C2', 'C2').link_id, 'C1'));
+  under(OFF, () => assert.equal(after('C1', 'C1').link_id, 'C2'));
 });
 
 test('RL-5: a revised entry keeps the link its reader named', () => {

@@ -236,6 +236,6 @@ test('CG-8: the second request says that a point without its ground binds no gra
     'A point whose `ground_check` reads NO GROUND QUOTED binds no grade, here or by "a fault I name in a link is graded on that link" in Commitment 4: grade the link by the rules above. That point carries no fault to the other side\'s link.';
   const second = () =>
     buildPhase2JudgeCall2UserPrompt([], { statementHeldAgainstGradesEnabled: true, acknowledgmentEnabled: true, concedeByCountEnabled: true } as any);
-  on(() => assert.equal(second().split(`On CK, OWN WORDS alone moves the grade. ${said}\nSTRONGEST:`).length, 2));
-  on(() => assert.ok(second().includes('On CK, OWN WORDS alone moves the grade.\nSTRONGEST:')), 'false');
+  on(() => assert.equal(second().split(`OWN WORDS, NARROWED_SPARED or CONCEDED, and on a keystone CONCEDED. ${said}\nSTRONGEST:`).length, 2));
+  on(() => assert.ok(second().includes('OWN WORDS, NARROWED_SPARED or CONCEDED, and on a keystone CONCEDED.\nSTRONGEST:')), 'false');
 });

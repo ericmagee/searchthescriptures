@@ -366,16 +366,16 @@ test('ALARM-1: dualAlarm=true, diffs=[]: judge changes V1->MISSES + P1->DEFENDER
   assert.equal(appliedLink.ledger.links.find(l => l.id === 'D1')?.status, 'CONCEDED');
   assert.equal(deriveSeatOutcome(appliedLink.ledger).def_breakdown.conceded, 1);
 
-  // Live CK restriction still enforced in resolveValidatedReconAcceptGrade for own_grade='link'
-  const ckBadReply: ReconsiderationReply = {
+  // Commitment 15 C4.4 (WALL-20086 A): CK is no longer excluded from own_grade='link' UNFOOTED_L4
+  const ckUnfootedReply: ReconsiderationReply = {
     item_id: 'CK',
     action: 'ACCEPT',
     own_grade: 'link',
     new_grade: 'UNFOOTED_L4',
     layers: LAYERS_LINK_CONCEDE,
-    reason: 'Attempted UNFOOTED_L4 on CK.',
+    reason: 'Allowed UNFOOTED_L4 on CK under Commitment 15.',
   };
-  assert.equal(resolveValidatedReconAcceptGrade(ckBadReply, undefined), null);
+  assert.equal(resolveValidatedReconAcceptGrade(ckUnfootedReply, undefined), 'UNFOOTED_L4');
 });
 
 test('ALARM-2: layerless or contradictory alarm break triggers bounded 1-shot send-back; uncured reply is refused and prior grade stands', async () => {

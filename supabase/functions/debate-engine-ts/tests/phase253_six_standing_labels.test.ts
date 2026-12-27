@@ -664,7 +664,7 @@ test('SSL-4: Regression locks for null/omitted ks, 1-link KEYSTONE BROKEN gate/a
 test('SSL-5: WALL-20042 mends (B: keystone UNFOOTED_L4 / 3rd narrowing -> ONE LINK FAILED + NO FOOTING / NARROWED (EXCESS); D1: last-Defender fallback; D2: winning Challenger no-keystone omits losing definition)', () => {
   const { odFormatStand, odLedgerDetail, odResolveKs, odResolveStand, odJudgeWord } = loadOdv1Vm();
 
-  // B1: Defender keystone D5 is the ONLY failed link via UNFOOTED_L4 (pressed) -> ONE LINK FAILED + NO FOOTING, never KEYSTONE HELD, no false definition
+  // B1: Commitment 15 (WALL-20086 A): Defender keystone D5 UNFOOTED_L4 (pressed) -> KEYSTONE BROKEN + BROKEN, CHALLENGER WINS
   const defKsUnfootedPressed: VerdictLedger = {
     links: [
       { id: 'D1', side: 'DEFENDER', status: 'STANDS' },
@@ -681,27 +681,26 @@ test('SSL-5: WALL-20042 mends (B: keystone UNFOOTED_L4 / 3rd narrowing -> ONE LI
     ],
   };
   const dB1 = deriveSeatOutcome(defKsUnfootedPressed);
-  assert.equal(dB1.result_word, 'DEFENDER WINS');
-  assert.equal(dB1.defense_standing, 'ONE LINK FAILED');
-  assert.equal(dB1.keystone_status, 'NO FOOTING');
+  assert.equal(dB1.result_word, 'CHALLENGER WINS');
+  assert.equal(dB1.defense_standing, 'KEYSTONE BROKEN');
+  assert.equal(dB1.keystone_status, 'BROKEN');
   const mdB1 = renderLedgerMarkdown('sol', defKsUnfootedPressed, dB1);
-  assert.ok(mdB1.includes('KEYSTONE: D5 -- NO FOOTING'));
-  assert.ok(mdB1.includes('DEFENSE STANDING: ONE LINK FAILED, 2/3 LINKS SUSTAINED -- 1 FAILED: D5'));
+  assert.ok(mdB1.includes('KEYSTONE: D5 -- BROKEN'));
+  assert.ok(mdB1.includes('DEFENSE STANDING: KEYSTONE BROKEN, 2/3 LINKS SUSTAINED: only the keystone failed. -- 1 FAILED: D5'));
   assert.ok(!mdB1.includes('KEYSTONE HELD'));
   assert.ok(!mdB1.includes('not the keystone'));
-  assert.ok(!mdB1.includes('and the side did not win'));
   const ldB1 = parseLedgerDetailLine(mdB1);
-  assert.equal(ldB1?.keystone, 'NO FOOTING');
-  assert.equal(ldB1?.def_standing, 'ONE LINK FAILED');
+  assert.equal(ldB1?.keystone, 'BROKEN');
+  assert.equal(ldB1?.def_standing, 'KEYSTONE BROKEN');
   const odvLdB1 = odLedgerDetail(mdB1);
-  assert.equal(odvLdB1?.keystone, 'NO FOOTING');
+  assert.equal(odvLdB1?.keystone, 'BROKEN');
   assert.equal(odResolveKs('NO FOOTING', true), 'NO FOOTING');
   assert.equal(odResolveStand('ONE LINK FAILED', true, 'NO FOOTING'), 'ONE LINK FAILED');
   assert.equal(odResolveStand('KEYSTONE HELD', true, 'NO FOOTING'), 'ONE LINK FAILED');
   assert.equal(odFormatStand('ONE LINK FAILED', 2, 3, 'NO FOOTING', true, true, 0), 'ONE LINK FAILED, 2/3 LINKS SUSTAINED');
-  assert.equal(odJudgeWord({ verdict_raw: mdB1 }), 'DEFENDER WINS');
+  assert.equal(odJudgeWord({ verdict_raw: mdB1 }), 'CHALLENGER WINS');
 
-  // B2: Defender keystone D5 is the ONLY failed link via UNFOOTED_L4 (unpressed) -> ONE LINK FAILED + NO FOOTING, never KEYSTONE NOT CHALLENGED
+  // B2: Commitment 15 (WALL-20086 A): Defender keystone D5 UNFOOTED_L4 (unpressed) -> KEYSTONE BROKEN + BROKEN, CHALLENGER WINS
   const defKsUnfootedUnpressed: VerdictLedger = {
     links: [
       { id: 'D1', side: 'DEFENDER', status: 'STANDS' },
@@ -715,11 +714,11 @@ test('SSL-5: WALL-20042 mends (B: keystone UNFOOTED_L4 / 3rd narrowing -> ONE LI
     ],
   };
   const dB2 = deriveSeatOutcome(defKsUnfootedUnpressed);
-  assert.equal(dB2.result_word, 'DEFENDER WINS');
-  assert.equal(dB2.defense_standing, 'ONE LINK FAILED');
-  assert.equal(dB2.keystone_status, 'NO FOOTING');
+  assert.equal(dB2.result_word, 'CHALLENGER WINS');
+  assert.equal(dB2.defense_standing, 'KEYSTONE BROKEN');
+  assert.equal(dB2.keystone_status, 'BROKEN');
   const mdB2 = renderLedgerMarkdown('sol', defKsUnfootedUnpressed, dB2);
-  assert.ok(mdB2.includes('KEYSTONE: D5 -- NO FOOTING'));
+  assert.ok(mdB2.includes('KEYSTONE: D5 -- BROKEN'));
   assert.ok(!mdB2.includes('KEYSTONE NOT CHALLENGED'));
   assert.ok(!mdB2.includes('not the keystone'));
 
@@ -752,7 +751,7 @@ test('SSL-5: WALL-20042 mends (B: keystone UNFOOTED_L4 / 3rd narrowing -> ONE LI
   assert.equal(odLedgerDetail(mdB3)?.keystone, 'NARROWED (EXCESS)');
   assert.equal(odFormatStand('ONE LINK FAILED', 2, 3, 'NARROWED (EXCESS)', true, true, 0), 'ONE LINK FAILED, 2/3 LINKS SUSTAINED');
 
-  // B4: Symmetric Challenger keystone CK UNFOOTED_L4 alone (losing Challenger) -> ONE LINK FAILED + NO FOOTING, no "not the keystone"
+  // B4: Commitment 15 (WALL-20086 A): Symmetric Challenger keystone CK UNFOOTED_L4 alone -> KEYSTONE BROKEN + BROKEN
   const chalKsUnfooted: VerdictLedger = {
     links: [
       { id: 'D1', side: 'DEFENDER', status: 'STANDS', is_keystone: true },
@@ -767,10 +766,10 @@ test('SSL-5: WALL-20042 mends (B: keystone UNFOOTED_L4 / 3rd narrowing -> ONE LI
   };
   const dB4 = deriveSeatOutcome(chalKsUnfooted);
   assert.equal(dB4.result_word, 'DEFENDER WINS');
-  assert.equal(dB4.challenge_standing, 'ONE LINK FAILED');
-  assert.equal(dB4.chal_keystone_status, 'NO FOOTING');
+  assert.equal(dB4.challenge_standing, 'KEYSTONE BROKEN');
+  assert.equal(dB4.chal_keystone_status, 'BROKEN');
   const mdB4 = renderLedgerMarkdown('sol', chalKsUnfooted, dB4);
-  assert.ok(mdB4.includes('CHALLENGER KEYSTONE: CK -- NO FOOTING'));
+  assert.ok(mdB4.includes('CHALLENGER KEYSTONE: CK -- BROKEN'));
   assert.ok(!mdB4.includes('not the keystone'));
   assert.equal(odFormatStand('ONE LINK FAILED', 1, 2, 'NO FOOTING', false, true, 0), 'ONE LINK FAILED, 1/2 LINKS SUSTAINED');
 

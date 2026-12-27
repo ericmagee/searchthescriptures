@@ -7,6 +7,7 @@ import {
   countVoidPremisesForSide,
   cureUnwrap,
   extractCountedUnexhibitedPremiseEntries,
+  hasKeystoneOwnUnfootedEntry,
   JUDGE_L4_MAX_CHARS,
   type B7DiffItem,
   type B7Metadata,
@@ -2179,7 +2180,8 @@ export function scanSck624SelfCheck(
       const kId = km[1].toUpperCase();
       const rawK = km[2].toUpperCase().replace(/\s+/g, ' ');
       const kState = rawK === 'HELD' || rawK === 'NOT CHALLENGED' || rawK === 'CHALLENGED, NOT BROKEN' ? 'STANDS' : rawK;
-      if (kState === 'STANDS' && brokenDefLinks.has(kId)) {
+      const hasUnfootedKeystone = hasKeystoneOwnUnfootedEntry(lines, kId);
+      if (kState === 'STANDS' && (brokenDefLinks.has(kId) || hasUnfootedKeystone)) {
         seq++;
         out.push({
           sid: `SCK${seq}`,
@@ -2187,7 +2189,9 @@ export function scanSck624SelfCheck(
           key: `KSC|${kId}`,
           eviction_tier: 'HARD',
           lines: [keyLine],
-          why: `SCK624 (E-KSC): KEYSTONE ${kId} says STANDS, but ${kId} is graded DEFENDER LINK BROKEN`,
+          why: brokenDefLinks.has(kId)
+            ? `SCK624 (E-KSC): KEYSTONE ${kId} says STANDS, but ${kId} is graded DEFENDER LINK BROKEN`
+            : `SCK624 (E-KSC): KEYSTONE ${kId} says STANDS, but ${kId} is graded UNFOOTED_L4 / UNEXHIBITED`,
         });
       } else if (kState === 'STANDS' && withdrawnDefLinks.has(kId)) {
         seq++;
@@ -2199,7 +2203,7 @@ export function scanSck624SelfCheck(
           lines: [keyLine],
           why: `SCK624 (E-KSC): KEYSTONE ${kId} says STANDS, but ${kId} is WITHDRAWN`,
         });
-      } else if (kState === 'BROKEN' && !brokenDefLinks.has(kId) && defBrokenCount === 0) {
+      } else if (kState === 'BROKEN' && !brokenDefLinks.has(kId) && defBrokenCount === 0 && !hasUnfootedKeystone) {
         seq++;
         out.push({
           sid: `SCK${seq}`,
@@ -2207,7 +2211,7 @@ export function scanSck624SelfCheck(
           key: `KSC|${kId}`,
           eviction_tier: 'HARD',
           lines: [keyLine],
-          why: `SCK624 (E-KSC): KEYSTONE ${kId} says BROKEN, but no DEFENDER LINK BROKEN line exists`,
+          why: `SCK624 (E-KSC): KEYSTONE ${kId} says BROKEN, but no DEFENDER LINK BROKEN or UNFOOTED_L4 / UNEXHIBITED line exists for ${kId}`,
         });
       }
     }

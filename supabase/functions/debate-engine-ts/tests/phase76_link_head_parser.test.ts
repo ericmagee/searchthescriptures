@@ -82,21 +82,33 @@ async function main() {
     const defCols = cl.collisions.filter(c => c.target_side === 'DEFENDER');
     assert.equal(defCols.length, 6, 'Defender must retain 6 intact collisions');
 
-    // Challenger side repaired: C1..C6 (C2 no longer dropped!) + DR1 keystone CK, 0 skipped_unlinked, 6 Challenger collisions
+    // Challenger side (`A5` Case A): Run 70 declared C1..C6 in DR1 (with C6 as keystone, no duplicate CK), 0 skipped_unlinked, 6 Challenger collisions
     assert.deepEqual(
       cl.challenger_links.map(l => l.id),
-      ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'CK'],
-      `Expected C1..C6 + CK; got ${cl.challenger_links.map(l => l.id).join(', ')}`,
+      ['C1', 'C2', 'C3', 'C4', 'C5', 'C6'],
+      `Expected C1..C6 from DR1 declared chain; got ${cl.challenger_links.map(l => l.id).join(', ')}`,
     );
+    assert.equal(cl.challenger_links.find(l => l.is_keystone)?.id, 'C6');
     assert.deepEqual(cl.skipped_unlinked || [], [], `Expected 0 skipped_unlinked; got ${JSON.stringify(cl.skipped_unlinked)}`);
 
     const byId = Object.fromEntries(cl.challenger_links.map(l => [l.id, l.claim]));
-    assert.ok(/2 Samuel 7:12|seed rows/i.test(byId.C1), `C1 must hold premise 1 (LINK 1) claim; got: ${byId.C1}`);
-    assert.ok(/Luke 1:31|Luke 1:34/i.test(byId.C2), `C2 must hold premise 2 (first LINK 3) claim; got: ${byId.C2}`);
-    assert.ok(/Four steps|Matthew 1:19|Christos/i.test(byId.C3), `C3 must hold premise 3 (second LINK 3) claim; got: ${byId.C3}`);
-    assert.ok(/60 rows|conceive/i.test(byId.C4), `C4 must hold premise 4 (LINK 6) claim; got: ${byId.C4}`);
-    assert.ok(/four registers|Luke 2:48/i.test(byId.C5), `C5 must hold premise 5 (LINK 4) claim; got: ${byId.C5}`);
-    assert.ok(/Wherefore|Hebrews 2:14/i.test(byId.C6), `C6 must hold premise 6 (LINK 5) claim; got: ${byId.C6}`);
+    assert.ok(/Joseph and Mary|espousal/i.test(byId.C1), `C1 must hold DR1 C1 claim; got: ${byId.C1}`);
+    assert.ok(/Davidic promise|seed/i.test(byId.C2), `C2 must hold DR1 C2 claim; got: ${byId.C2}`);
+    assert.ok(/Holy Ghost|Luke 1:35/i.test(byId.C3), `C3 must hold DR1 C3 claim; got: ${byId.C3}`);
+    assert.ok(/named father|supposed/i.test(byId.C4), `C4 must hold DR1 C4 claim; got: ${byId.C4}`);
+    assert.ok(/brethren|Creator/i.test(byId.C5), `C5 must hold DR1 C5 claim; got: ${byId.C5}`);
+    assert.ok(/biological father|Joseph/i.test(byId.C6), `C6 must hold DR1 C6 keystone claim; got: ${byId.C6}`);
+
+    // Case B (no DR1 declared chain): DR3 mixed/duplicate `[premise 1..6]` heads still produce C1..C6 cleanly
+    const cl70CaseB = extractCanonicalChecklist({ ...rounds, DR1: '' });
+    assert.deepEqual(cl70CaseB.challenger_links.map(l => l.id), ['C1', 'C2', 'C3', 'C4', 'C5', 'C6']);
+    const byIdB = Object.fromEntries(cl70CaseB.challenger_links.map(l => [l.id, l.claim]));
+    assert.ok(/2 Samuel 7:12|seed rows/i.test(byIdB.C1));
+    assert.ok(/Luke 1:31|Luke 1:34/i.test(byIdB.C2));
+    assert.ok(/Four steps|Matthew 1:19|Christos/i.test(byIdB.C3));
+    assert.ok(/60 rows|conceive/i.test(byIdB.C4));
+    assert.ok(/four registers|Luke 2:48/i.test(byIdB.C5));
+    assert.ok(/Wherefore|Hebrews 2:14/i.test(byIdB.C6));
 
     // All 6 Challenger collisions paired 1-to-1 with CR3 premises 1..6 -> C1..C6
     const chalCols = cl.collisions.filter(c => c.target_side === 'CHALLENGER');
@@ -172,9 +184,9 @@ async function main() {
     assert.deepEqual(cl67.skipped_unlinked || [], []);
     assert.equal(cl67.collisions.filter(c => c.target_side === 'CHALLENGER').length, 6);
 
-    // Run 69 regression: parenthesized `(premise k)` heads -> C1..C6 + DR1 keystone CK, 6 Challenger collisions
+    // Run 69 regression (`A5` Case A): DR1 declared C1..C7 + trailing conclusion CK, 6 Challenger collisions
     const cl69 = extractCanonicalChecklist(loadCheckpointRounds('inputs/ts69/checkpoint.json'));
-    assert.deepEqual(cl69.challenger_links.map(l => l.id), ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'CK']);
+    assert.deepEqual(cl69.challenger_links.map(l => l.id), ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'CK']);
     assert.equal(cl69.collisions.filter(c => c.target_side === 'CHALLENGER').length, 6);
     assert.deepEqual(
       (cl69.skipped_unlinked || []).filter(s => s.includes('CR3 premise')),

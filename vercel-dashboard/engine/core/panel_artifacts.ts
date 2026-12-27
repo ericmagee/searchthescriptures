@@ -18,6 +18,10 @@ export interface PressedWitnessLedgerEntry {
   side: 'DEFENDER' | 'CHALLENGER';
   premise: number;
   link: number | null;
+  /** Raw explicit LINK label when written (`"CK"`, `"C5"`, `"D5"`, `"6"`, `"NONE"`), omitted when unlabelled. */
+  link_raw?: string | null;
+  /** Premise header text before `PRESSED WITH:` (used for WALL-19081 Point 1 keystone quote checks). */
+  premise_header?: string;
   ref: string;
   words: string;
   means: string;
@@ -287,11 +291,11 @@ function extractPremiseChunks(roundText: string, side: 'DEFENDER' | 'CHALLENGER'
   if (stop >= 0) tail = tail.slice(0, stop);
 
   return tail
-    .split(/\n(?=[ \t]{0,1}(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:))/i)
+    .split(/\n(?=[ \t]{0,1}(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:[DC]?\d+|CK|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:))/i)
     .reduce<{ p: string[]; f: boolean | null }>(
       (a, x, idx, A) => {
         const H = (y: string): boolean =>
-          /^[ \t]{0,1}(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:)/i.test(y) &&
+          /^[ \t]{0,1}(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:[DC]?\d+|CK|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:)/i.test(y) &&
           (a.f === null || a.f === /^[ \t]{0,1}#/.test(y));
         if (a.f === null && H(x)) a.f = /^[ \t]{0,1}#/.test(x);
         if (H(x)) a.p.push(x);
@@ -343,11 +347,37 @@ export function buildPressedWitnessLedger(
       const body = seg.replace(/^PRESSED WITH\s*:\s*/i, '');
       if (/^[\s*_]*none\b/i.test(body)) return;
 
-      const h = chunk.match(/^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\s*)?\**\s*LINK\s+(\d+)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:/i);
+      const h = chunk.match(
+        /^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\s*)?\**\s*LINK\s+(?:([DC]?)(\d+)|(CK)|(none))(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:/i,
+      );
+      const bareIdM = !h
+        ? side === 'CHALLENGER'
+          ? chunk.match(/^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\s*)?\**\s*(?:(C)(\d+)|(CK))(?:['\u2019]s)?\b/i)
+          : chunk.match(/^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\s*)?\**\s*(D)(\d+)(?:['\u2019]s)?\b/i)
+        : null;
       const topNumM = chunk.match(/^[ \t]{0,1}(?:#{1,6}\s*)?\**\s*(\d+)[.)]/);
       const explicitNum = topNumM ? +topNumM[1] : null;
-      const link = h ? +h[1] : side === 'CHALLENGER' ? (explicitNum ?? k + 1) : null;
+      const linkPrefix = h && h[1] ? h[1].toUpperCase() : bareIdM && bareIdM[1] ? bareIdM[1].toUpperCase() : '';
+      const linkNum = h && h[2] ? +h[2] : bareIdM && bareIdM[2] ? +bareIdM[2] : null;
+      const isCkHead = Boolean((h && h[3]) || (bareIdM && bareIdM[3]));
+      const isNoneHead = Boolean(h && h[4]);
+      const linkRaw: string | null = isCkHead
+        ? 'CK'
+        : linkNum !== null
+          ? `${linkPrefix}${linkNum}`
+          : isNoneHead
+            ? 'NONE'
+            : null;
+      const link =
+        linkNum !== null
+          ? linkNum
+          : isCkHead || isNoneHead
+            ? null
+            : side === 'CHALLENGER'
+              ? (explicitNum ?? k + 1)
+              : null;
       const premiseNum = explicitNum ?? k + 1;
+      const premiseHeader = chunk.slice(0, j).trim();
 
       const items = splitPressedWithBody(body);
       let witnessIdx = 0;
@@ -393,6 +423,8 @@ export function buildPressedWitnessLedger(
           side,
           premise: premiseNum,
           link,
+          ...(linkRaw ? { link_raw: linkRaw } : {}),
+          ...(premiseHeader ? { premise_header: premiseHeader.slice(0, 600) } : {}),
           ref,
           words,
           means,
@@ -423,8 +455,12 @@ export function buildPressedWitnessLedger(
     const list = entries.filter(e => e.side === side);
     if (!list.length) return `${heading}\n(none)`;
     const lines = list.map(e => {
-      // The Defender numbers its premises by its own order, not by the Challenger's links: no link number is printed for them.
-      const linkStr = side === 'DEFENDER' && e.link != null ? ` (LINK ${e.link})` : '';
+      const linkStr =
+        side === 'DEFENDER' && e.link != null
+          ? ` (LINK ${e.link})`
+          : side === 'CHALLENGER' && e.link_raw && e.link_raw !== 'NONE'
+            ? ` (LINK ${/^\d+$/.test(e.link_raw) ? `C${e.link_raw}` : e.link_raw})`
+            : '';
       const statusStr =
         e.status === 'OVER CAP'
           ? 'OVER CAP -- not a witness (ruling 393)'
