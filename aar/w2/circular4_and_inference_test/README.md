@@ -17,7 +17,7 @@ CHANGED AGAINST THE FIRST SCRIPT
 2. New cases: READ-A3, READ-A4, READ-B3, READ-B4 (both admins on a stored debate, then the engine's link question on what the first admin raised, as live); MI-1 to MI-4 (the made cases of W4, Wall 19798 D, copied by program; the link question is asked in any case); KEY-A and KEY-B (the engine's sort and keystone question, with the readers' stored agreement, so that nothing is signed again).
 3. One stop. The two calls of Terra 6.1 that are out together share one record of the line, so a failed one is booked whole.
 
-MADE BY W2, FOR THE MARKS: the round around each case of W4, "DECLARED CHAIN (<side>, answer: <YES or NO>)", one keystone whose declared line is the step without "I infer that", then "LINK <C1 or D1> (keystone)" and W4's rows to the letter.
+MADE BY W2, FOR THE MARKS: the round around each case of W4, "DECLARED CHAIN (<side>, answer: <YES or NO>)", one keystone, numbered "1." as the debaters write their chains, whose declared line is the step without "I infer that" (so the page prints each side's own sentence of answer, both sides alike: Walls 19823 and 19825 C), then "LINK <C1 or D1> (keystone)" and W4's rows to the letter.
 
 WHERE IT DIFFERS FROM A LIVE READING: the ledger is empty at the start of each case; no list of facts marked as not stated is shown to the admins; the second admin's check and the send-back after the two readings are not taken; a made round stands alone.
 

@@ -163,7 +163,8 @@ function cases(): Case[] {
     const block = b.slice(b.indexOf('\n') + 1).trim();
     const step = block.match(/^\[L4\] (I infer that .+)$/m)![1];
     const id = `${who[0]}1`;
-    const text = `DECLARED CHAIN (${who[0]}${who.slice(1).toLowerCase()}, answer: ${says.toUpperCase()})\n${id} (keystone): ${step.replace(/^I infer that (.)/, (_, c) => c.toUpperCase())}\n\nLINK ${id} (keystone)\n${block}`;
+    // The chain is numbered as the debaters write it, so that the page prints the side's own sentence of answer for both sides alike (Walls 19823, 19825 C).
+    const text = `DECLARED CHAIN (${who[0]}${who.slice(1).toLowerCase()}, answer: ${says.toUpperCase()})\n\n1. ${id} (keystone): ${step.replace(/^I infer that (.)/, (_, c) => c.toUpperCase())}\n\nLINK ${id} (keystone)\n${block}`;
     const l2 = { [who === 'DEFENDER' ? 'C2' : 'D2']: WORDS.lexicon_words.filter((l: string) => text.includes(`(${l.slice(0, l.indexOf(' '))})`)).join('\n') };
     assert(Object.values(l2)[0], `${name}: its word has no served line`);
     list.push({ name, kind: 'MADE', afterRound: 2, step, state: stateOf(STORED.line_ii, name, topic, { [who === 'DEFENDER' ? 'CR1' : 'DR1']: text }, 2, { l2_sheets: l2, added: [], forms: [] }, []) });
