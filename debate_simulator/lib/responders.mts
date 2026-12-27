@@ -175,7 +175,13 @@ export function makeResponders(engine: any, data: any, values: any) {
   const respond = (cp: any, req: any): any | null => {
     const st = String(req.stage), seat = String(req.seat);
     const part = /_PART(\d+)/.exec(st);
+    if (/^ACCEPT_\w*POSTURE/.test(st)) {
+      const text = textOf(req); const line = (/I ACCEPT THIS [A-Z ]*POSTURE AND WILL BE HELD TO IT\./.exec(text) || ['I ACCEPT THIS POSTURE AND WILL BE HELD TO IT.'])[0];
+      const heads = [...new Set([...text.matchAll(/^(?:#+ )?(Commitment [ER]?\d+\. [^\n]+)$/gm)].map(m => m[1].trim()))];
+      return `${heads.map(h => `${h}\nI will keep this commitment in every line I write, for both sides alike, and show it by the words of the record.`).join('\n\n')}\n\n${line}`;
+    }
     if (/^PANEL_JUDGING$|^PANEL_CALL1_SENDBACK|^PANEL_V2_VIOLATION_REPLY/.test(st)) return call1(cp, seat, req);
+    if (/^RESERVE_JUDGING/.test(st) && !/CALL2|STEP2/.test(st) && lastAsk(req).includes('\nTHE POSITIONS. Every line') && !/"links":\[\{/.test(lastAsk(req))) return call1(cp, seat, req);
     if (/^PANEL_JUDGING_CALL2|^PANEL_UNFINISHED_SHEET|^PANEL_CURING_STEP2_RETRY|^RESERVE_JUDGING/.test(st)) {
       const parts = part ? engine.parts.planSheetParts(cp.canonical_checklist, false) : null; const p = part ? parts[+part[1] - 1] : null;
       return sheet(cp, seat, p ? new Set(p.items.map((i: any) => i.id)) : null, !p || +part![1] === parts.length, textOf(req));

@@ -1,0 +1,150 @@
+# Debate simulator: manual
+
+A change to the debate engine is tested here in seconds, before any live debate. You set the situation you want, run it, see what every decision did, mend, and run again on the same command.
+
+A simulation is never a debate. Every result says `SIMULATION, NOT A LIVE DEBATE`. It has no road to the live database, and it writes only in this folder.
+
+## 1. Quick start
+
+Node 22 or later, and git. Nothing to install. From the root of the repository:
+
+```
+node --experimental-strip-types --no-warnings debate_simulator/sim.mts debate_simulator/situations/first_panel.json --quiet
+```
+
+| Command | What it does |
+|---|---|
+| `sim.mts <situation> [--engine <commit>] [--quiet] [--exact]` | plays one situation |
+| `compare.mts <run A> <run B>` | old against new: each decision and each page that differs |
+| `check.mts` | proves the simulator true: it builds a judge page of a live debate and sets it beside the page that debate stored |
+
+`--engine` plays the same situation on another version of the engine. A commit must be in your copy of git; if it is not, fetch its branch.
+
+## 2. When to use it
+
+| You changed | Do this | What the result shows |
+|---|---|---|
+| a rule, a label, a count, a parser | play the situations that reach it on the old and the new commit, then `compare.mts` | what the engine now decides |
+| the order of steps, a repair, a retry | add the fault it mends under `faults` | whether the repair fires, and what it leaves |
+| a prompt | as above; and plug a model in at that slot | without a model: the engine carries the new words and reads the reply. **Only with a model: that a model obeys them.** Say which of the two you tested |
+| the save | NOT YET: see section 8 | |
+
+## 3. The test of one change, step by step
+
+1. Commit the change on your branch. The simulator reads the engine out of git, so an edit that is not committed is not seen.
+2. Choose or write the situation in which the change must act.
+3. Play it on the version before: `--engine <old>`.
+4. Play it on the version after: `--engine <new>`.
+5. `compare.mts <name>__<old, 9 letters> <name>__<new, 9 letters>`.
+6. Read every difference. One you did not expect is a finding.
+7. Play `first_panel` on the new version too. It must still pass with nothing sent back.
+
+Several runs may go side by side: each writes in its own folder. Four at a time suit a machine of four cores.
+
+## 4. A situation: how to plug in values
+
+A situation is one JSON file in `situations/`.
+
+| Field | Meaning |
+|---|---|
+| `name`, `about` | its name, and in a sentence what it is for |
+| `engine` | the commit it plays on, unless `--engine` says another |
+| `start.material` | the file that gives what came before: rounds, verses served, signed agreements |
+| `start.step` | the step where play begins, for example `PANEL_BUILD` |
+| `start.state` | any field of the debate's record to set by hand before play |
+| `stop` | the step to stop before |
+| `values` | what each role decides |
+| `faults` | replies that go wrong |
+| `plug` | a whole reply written by hand |
+| `switches` | engine settings to turn on or off, for example `{"PRESS_CHECK_MARKS_ENABLED":"true"}` |
+
+Everything before `start.step` is starting material. Every decision from that step on is new.
+
+### Values
+
+```json
+"values": {
+  "judges": {
+    "all":   { "links": "STANDS", "answers": "MEETS", "collisions": "UNDERDETERMINED" },
+    "spark": { "P1": "DEFENDER_LINK_BROKEN", "reconsiders": "HOLD" }
+  },
+  "enforcer":  { "P7": "CHALLENGER_LINK_BROKEN" },
+  "oversight": { "spark P1": "VETO" }
+}
+```
+
+A value for one item goes before the default for its kind, and a judge's own value goes before `all`. One limit: a link that its own side headed `NARROWED TO` is graded `NARROWED_SPARED` where you ask for `STANDS`, because the engine refuses `STANDS` there. To test that refusal, give the whole reply under `plug`.
+
+| Name in `judges` | Values |
+|---|---|
+| `D1`, `C2`, or `links` | `STANDS`, `CONCEDED`, `NARROWED_SPARED`, `UNFOOTED_L4` |
+| `V1`, or `answers` | `MEETS`, `MISSES`, `UNANSWERED` |
+| `P1`, or `collisions` | `STANDS`, `UNDERDETERMINED`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN` |
+| `line 42`, or `lines` | `YES`, `NO`: whether that numbered line speaks against its side |
+| `fault DEFENDER`, or `faults` | `NONE`, `CHANGED`, `OWN WORDS`, `UNFOOTED`, `CIRCULAR` |
+| `reconsider P1`, or `reconsiders` | `ACCEPT`, `HOLD` |
+
+`oversight`: `<judge> <item>` or `decisions`: `APPROVE`, `VETO`, `ENFORCE_CONCEDED`.
+
+### Faults
+
+```json
+"faults": [ { "stage": "PANEL_JUDGING_CALL2", "seat": "spark", "time": 1, "kind": "cut" } ]
+```
+
+`stage` is a pattern. `time` 1 is the first call of that stage and seat; leave it out for every call. `kind`: `cut` (the reply ends in the middle), `broken` (a wrong closing bracket), `empty`, `late` (time out), `refused` (add `code`, for example 429).
+
+### A whole reply by hand
+
+```json
+"plug": [ { "stage": "WAVE_BJ_OVERSIGHT_FINAL", "seat": "ember11", "reply": { "decisions": [] } } ]
+```
+
+## 5. How to read a result
+
+`runs/<name>__<commit>/` holds:
+
+| File | What it holds |
+|---|---|
+| `result.json` | outcome, each judge's grades, what was sent back, every check that spoke (`log`), what would be saved, the size of the record, time of each step |
+| `pages/` | each page as it was sent, with the reply under it, in order |
+| `state.json` | the whole record at the end |
+| `transcript.md` | the transcript the engine would file |
+
+Read in this order: `ended` and `ERROR`; `OUTCOME` and the three judges; `sent back`, which is empty in the plain case, so each entry was caused by your values or your change; then `log`.
+
+`not in the material` names each word or verse the engine asked for and the dated files do not hold. It is told, never made up.
+
+## 6. Rules
+
+1. Nothing is filled in unasked. A slot with no reply stops the run and names itself.
+2. A made reply shows what the ENGINE does with it. It is no evidence of what a model would say, and none about doctrine.
+3. No result of the simulator is a verdict on the Oracle.
+4. The stand-in data is a dated copy. A word that matters to a finding is looked up in the live record.
+5. The engine is never edited here. `.engines/` is a copy out of git, made anew whenever it is missing.
+6. The plain debater is never given sights, conclusions or guards, in a made reply or to a plugged in model.
+7. Run `check.mts` after any change to the simulator itself.
+
+## 7. How to copy it
+
+Copy the folder under a new name, for example `debate_simulator_<your seat>/`, and work there. A copy shares nothing with another: its own engines, runs and situations. To keep a situation that others should have, put it back in the template's `situations/` with its `about` line.
+
+New starting material: a record of a finished debate, without its judges' part, as `material/start_<date>_<time>.json.gz`; and its verses and words in `material/words.json.gz`.
+
+## 8. Not built yet
+
+- [ ] The debaters' rounds, the Dashboard admins, the approvers and the summary writer: a situation starts at `PANEL_BUILD` or later until then.
+- [ ] The final save into a test database of its own. Today the save calls are recorded with their size, not played.
+- [ ] A model plugged in at a slot.
+- [ ] Situations of the team's own past faults. **For the team:** each seat adds the faults it knows, one file each.
+- [ ] **For the team:** which settings of the live deployment are on. `material/live_settings.json` lists those that are proved and those not known.
+
+## 9. When something looks wrong
+
+| You see | Meaning |
+|---|---|
+| `Engine version ... is not in this copy of git` | fetch the branch that holds the commit |
+| `SIMULATOR: no value for <stage>/<seat>` | that role has no made reply yet: write one under `plug` |
+| `SIMULATOR: the road to ... is closed` | the engine tried to reach a network; nothing left the machine |
+| a send-back in `first_panel` | the engine's required form changed. Read the page named and mend the reply in `lib/responders.mts` |
+| `NOT TRUE TO THE ENGINE` | do not trust any run until it is mended |
