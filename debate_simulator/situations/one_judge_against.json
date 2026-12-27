@@ -1,0 +1,17 @@
+{
+ "name": "one_judge_against",
+ "about": "One judge (spark) breaks a Defender link, the others leave it open. Reconsideration and the count are tested.",
+ "engine": "425793367",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "spark": {
+    "P1": "DEFENDER_LINK_BROKEN",
+    "reconsiders": "HOLD"
+   }
+  }
+ }
+}

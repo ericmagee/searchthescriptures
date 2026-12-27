@@ -1,0 +1,17 @@
+{
+ "name": "judge_lost",
+ "about": "One judge never answers. The reserve must sit in its place.",
+ "engine": "425793367",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {},
+ "faults": [
+  {
+   "stage": "PANEL_.*|WAVE_BJ_RECON.*",
+   "seat": "spark",
+   "kind": "late"
+  }
+ ]
+}

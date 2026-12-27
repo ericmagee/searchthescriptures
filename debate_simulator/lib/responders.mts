@@ -28,13 +28,14 @@ export function makeResponders(engine: any, data: any, values: any) {
   const refsIn = (t: string) => [...String(t).matchAll(/(?<![A-Za-z0-9])((?:[1-3] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \d+:\d+)/g)].map(m => m[1]);
   const roundsOf = (cp: any, side: string) => (side === 'DEFENDER' ? ['CR4', 'CR3', 'CR2', 'CR1'] : ['DR4', 'DR3', 'DR2', 'DR1']).map(k => [k, String(cp.rounds?.[k] || '')] as const);
   /** A sentence of that side's own rounds near the verse, copied letter for letter. */
-  const ownWords = (cp: any, side: string, ref: string): { round: string; words: string } => {
+  const ownWords = (cp: any, side: string, ref: string, any = false): { round: string; words: string } => {
     for (const [round, text] of roundsOf(cp, side)) {
       const at = text.indexOf(ref); if (at < 0) continue;
       const m = text.slice(at).split('\n').map(l => l.replace(/^[\s>*#-]+/, '').replace(/\*+/g, '').trim()).filter(l => l.length > 60 && !/^\[?L[123]\]?/.test(l));
       const s = (m.find(l => /^\[L4\]/.test(l)) || m[0] || '').replace(/^\[L4\]\s*/, '').split(/(?<=[.!?])\s/)[0];
-      if (s && s.length > 40) return { round, words: s.slice(0, 400) };
+      if (s && s.length > 24) return { round, words: s.slice(0, 400) };
     }
+    if (any) for (const [round, text] of roundsOf(cp, side)) { const l = text.split('\n').map(x => x.trim()).find(x => /^\[L4\] /.test(x) && x.length > 60); if (l) return { round, words: l.replace(/^\[L4\]\s*/, '').replace(/\*+/g, '').split(/(?<=[.!?])\s/)[0].slice(0, 400) }; }
     return { round: '', words: '' };
   };
 
@@ -47,7 +48,7 @@ export function makeResponders(engine: any, data: any, values: any) {
       return { id: l.id, side: l.side, status, reason: `${l.id} ${status === 'STANDS' ? 'is laid on rows that hold together' : `is graded ${status} on the rows laid`}.`, layers: layersFor(refs[0] || 'Romans 1:3', refs.slice(1), `${l.id} ${status}`), statement: `${l.id} is ${status} because the rows it lays ${status === 'STANDS' ? 'lead to it' : 'do not lead to it'}.`, ...(own.words ? { quoted_line: own.words } : {}), ...(l.is_keystone && page ? { keystone_lines: keystoneLines(cp, page, l) } : {}) };
     });
     const answer_checks = cl.pressed_verses.filter((v: any) => want(v.id)).map((v: any) => {
-      const grade = pick(g, seat, v.id, 'answer') ?? GRADE.answer; const own = ownWords(cp, v.side, v.verse);
+      const grade = pick(g, seat, v.id, 'answer') ?? GRADE.answer; const own = ownWords(cp, v.side, v.verse, true);
       const base: any = { id: v.id, side: v.side, verse: v.verse, grade, reason: grade === 'MEETS' ? `The answer takes up ${v.verse}: "${own.words}"` : `The answer leaves ${v.verse} without its rows.`, quoted_answer: own.words };
       if (grade !== 'MEETS') { base.layers = layersFor(v.verse, [...(v.defender_laid_rows || []), ...(v.challenger_laid_rows || [])], `${v.verse} is left unanswered`); base.missed_half = v.means; }
       base.statement = grade === 'MEETS' ? `It meets the press, for it says "${own.words}"` : `It misses the press at ${v.verse}.`;
@@ -94,12 +95,14 @@ export function makeResponders(engine: any, data: any, values: any) {
   };
   /** `[DR1] "words"` on the page is the line `[DR1] words`. */
   const bare = (l: string) => { const m = /^(\[[CD]R\d\]) "([\s\S]*?)"(?= \| |$)/.exec(l); return m ? `${m[1]} ${m[2]}` : l; };
+  /** The ground a CHARGE states: its own closing sentence, once the lines it quotes are set aside. */
+  const chargeGround = (head: string) => { const m = /(?:Affected:[^.]*\.|["\u201d]\.?)\s+([A-Z][^"]{15,})"?\s*$/.exec(head); return m ? m[1].trim() : 'NONE STATED'; };
   const sideRef = (cp: any, side: string) => refsIn((side === 'CHALLENGER' ? cp.canonical_checklist.challenger_links : cp.canonical_checklist.defender_links)[0].claim)[0] || 'Romans 1:3';
   const acknowledge = (cp: any, seat: string, text: string, only?: Set<number>) => positions(text).filter(p => !p.keystone && (!only || only.has(p.num))).map(p => {
     const against = pick(values.judges, seat, `line ${p.num}`, 'line') ?? 'NO'; const refs = refsIn(p.lines.join(' ') + p.head); const ref = refs.find(r => verse(r)) || sideRef(cp, p.side);
     const says = against === 'YES' ? `line ${p.num} speaks against its side` : `line ${p.num} leaves its side's links as they were`;
     const base: any = { num: p.num, against, layers: layersFor(ref, refs.slice(1), says) };
-    if (p.kind === 'CHARGE' || p.kind === 'BAD TESTIMONY') { base.line = bare(p.lines[0] || p.head); base.ground = p.kind === 'CHARGE' ? 'NONE STATED' : ((p.head.split(' | ')[1] || 'NONE STATED').trim()); }
+    if (p.kind === 'CHARGE' || p.kind === 'BAD TESTIMONY') { const plain = p.lines.map(bare); base.line = plain.find(l => !/\[[CD]R\d\]/.test(l.slice(5))) || plain[0] || bare(p.head); /* engine 425793367 refuses a line that holds a round tag inside it, however exactly it is copied */ base.ground = p.kind === 'CHARGE' ? chargeGround(p.head) : ((p.head.split(' | ')[1] || 'NONE STATED').trim()); }
     return base;
   });
   /** A line of that side's round, whole, with its tag: the [L4] line of a link where there is one. */

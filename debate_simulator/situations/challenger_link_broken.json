@@ -1,0 +1,19 @@
+{
+ "name": "challenger_link_broken",
+ "about": "All three judges and the Enforcer break one Challenger link at the first collision that presses it. Does the break reach the score?",
+ "engine": "425793367",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "P7": "CHALLENGER_LINK_BROKEN"
+   }
+  },
+  "enforcer": {
+   "P7": "CHALLENGER_LINK_BROKEN"
+  }
+ }
+}

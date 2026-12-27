@@ -1,5 +1,5 @@
 // Debate simulator. Usage: node --experimental-strip-types debate_simulator/sim.mts <situation.json> [--engine <commit>] [--quiet]
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { loadEngine, SIM_ROOT } from './lib/engine.mts';
 import { makeData, readMaterial } from './lib/data.mts';
@@ -24,7 +24,7 @@ merge(cp, S.start.state);
 
 const missing = new Set<string>(); const data = makeData(cp, missing); const values = structuredClone(S.values || {});
 const responders = makeResponders(engine, data, values);
-const out = join(SIM_ROOT, 'runs', `${name}__${engine.sha.slice(0, 9)}${process.argv.includes('--exact') ? '_exact' : ''}`); mkdirSync(join(out, 'pages'), { recursive: true });
+const out = join(SIM_ROOT, 'runs', `${name}__${engine.sha.slice(0, 9)}${process.argv.includes('--exact') ? '_exact' : ''}`); rmSync(join(out, 'pages'), { recursive: true, force: true }); mkdirSync(join(out, 'pages'), { recursive: true });
 const seen: Record<string, number> = {}; const calls: any[] = [];
 const llm = { call: async (req: any) => {
   const id = `${req.stage}/${req.seat}`; const nth = seen[id] = (seen[id] || 0) + 1; const n = calls.length + 1;

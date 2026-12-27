@@ -1,0 +1,30 @@
+{
+ "name": "late_and_cut",
+ "about": "Replies that go wrong: the first answer of one judge is cut in half, one closes with a wrong bracket, one call times out.",
+ "engine": "425793367",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {},
+ "faults": [
+  {
+   "stage": "PANEL_JUDGING_CALL2",
+   "seat": "spark",
+   "time": 1,
+   "kind": "cut"
+  },
+  {
+   "stage": "PANEL_JUDGING_CALL2_PART2",
+   "seat": "sol",
+   "time": 1,
+   "kind": "broken"
+  },
+  {
+   "stage": "PANEL_JUDGING_CALL2_PART1",
+   "seat": "chatgpt",
+   "time": 1,
+   "kind": "late"
+  }
+ ]
+}
