@@ -1,0 +1,1 @@
+{ "name": "page_check", "about": "The engine of the debate of 12-26 08:49 on its own rounds: its judge page must be the page that debate sent.", "engine": "41b6c6bc0", "start": { "material": "start_2026-12-26_0849.json.gz", "step": "PANEL_BUILD" }, "stop": "PANEL_JUDGING_CALL2", "max_steps": 2, "values": {} }

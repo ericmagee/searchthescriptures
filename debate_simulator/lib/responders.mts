@@ -1,5 +1,5 @@
 // Each role's responder: it reads what the engine asks now and writes a new reply from the plugged in values. No model.
-const parseRef = (s: string) => { const m = /((?:[1-3] )?[A-Z][A-Za-z]+(?: of [A-Z][a-z]+)?) (\d+):(\d+)/.exec(s || ''); return m ? { book: m[1] === 'Psalm' ? 'Psalms' : m[1], chapter: +m[2], verse: +m[3] } : null; };
+const parseRef = (s: string) => { const m = /(?<![A-Za-z0-9])((?:[1-3] )?[A-Z][A-Za-z]+(?: of [A-Z][a-z]+)?) (\d+):(\d+)/.exec(s || ''); return m ? { book: m[1] === 'Psalm' ? 'Psalms' : m[1], chapter: +m[2], verse: +m[3] } : null; };
 
 export function makeResponders(engine: any, data: any, values: any) {
   const verse = (ref: string) => { const r = parseRef(ref); return r ? data.verses.get(`${r.book}|${r.chapter}|${r.verse}`) : null; };
@@ -22,7 +22,10 @@ export function makeResponders(engine: any, data: any, values: any) {
   };
   const GRADE: Record<string, string> = { link: 'STANDS', answer: 'MEETS', collision: 'UNDERDETERMINED' };
 
-  const refsIn = (t: string) => [...String(t).matchAll(/((?:[1-3] )?[A-Z][a-z]+ \d+:\d+)/g)].map(m => m[1]);
+  /** A link that its own side headed NARROWED TO cannot be graded STANDS: a judge that reads the rounds says so. */
+  const narrowed = (cp: any, l: any) => l.id !== 'CK' && roundsOf(cp, l.side).some(([, t]) => new RegExp(`LINK\\s+${l.num}\\s*:?\\s*NARROWED TO`, 'i').test(t.replace(/\*/g, '')));
+
+  const refsIn = (t: string) => [...String(t).matchAll(/(?<![A-Za-z0-9])((?:[1-3] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \d+:\d+)/g)].map(m => m[1]);
   const roundsOf = (cp: any, side: string) => (side === 'DEFENDER' ? ['CR4', 'CR3', 'CR2', 'CR1'] : ['DR4', 'DR3', 'DR2', 'DR1']).map(k => [k, String(cp.rounds?.[k] || '')] as const);
   /** A sentence of that side's own rounds near the verse, copied letter for letter. */
   const ownWords = (cp: any, side: string, ref: string): { round: string; words: string } => {
@@ -39,7 +42,7 @@ export function makeResponders(engine: any, data: any, values: any) {
     const cl = cp.canonical_checklist; const g = values.judges; const want = (id: string) => !only || only.has(id);
     const links = [...cl.defender_links, ...cl.challenger_links].filter((l: any) => want(l.id)).map((l: any) => {
       const refs = [...new Set(refsIn(l.claim).concat(cl.collisions.filter((c: any) => c.def_link === l.id || c.chal_link === l.id).flatMap((c: any) => c.verses?.length ? c.verses : [c.verse])))];
-      const status = pick(g, seat, l.id, 'link') ?? GRADE.link;
+      const status = pick(g, seat, l.id, 'link') === undefined || (pick(g, seat, l.id, 'link') === 'STANDS' && narrowed(cp, l)) ? (narrowed(cp, l) ? 'NARROWED_SPARED' : GRADE.link) : pick(g, seat, l.id, 'link');
       const own = ownWords(cp, l.side, refs[0] || '');
       return { id: l.id, side: l.side, status, reason: `${l.id} ${status === 'STANDS' ? 'is laid on rows that hold together' : `is graded ${status} on the rows laid`}.`, layers: layersFor(refs[0] || 'Romans 1:3', refs.slice(1), `${l.id} ${status}`), statement: `${l.id} is ${status} because the rows it lays ${status === 'STANDS' ? 'lead to it' : 'do not lead to it'}.`, ...(own.words ? { quoted_line: own.words } : {}) };
     });
