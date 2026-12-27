@@ -603,8 +603,17 @@ export function buildCentralEnforcerUndecidedReturnPrompt(
   ].join('\n');
 }
 
+const VALID_COLLISION_GRADES = new Set<string>([
+  'STANDS',
+  'UNDERDETERMINED',
+  'DEFENDER_LINK_BROKEN',
+  'CHALLENGER_LINK_BROKEN',
+]);
+
 /**
  * Merges a Central Enforcer Text 10 return reply onto `rawItems` for ONLY the asked collision IDs.
+ * Accepts ONLY the four valid collision grades of the form (`STANDS`, `UNDERDETERMINED`,
+ * `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`); any other word leaves the item untouched.
  * Never alters any untouched item and never overwrites a grade if the reply is missing or unreadable.
  */
 export function mergeCentralEnforcerUndecidedReturn(
@@ -622,7 +631,7 @@ export function mergeCentralEnforcerUndecidedReturn(
     const o = r as Record<string, unknown>;
     const id = String(o.id || '').trim().toUpperCase();
     const grade = String(o.grade || '').trim().toUpperCase();
-    if (!id || !wanted.has(id) || !grade) continue;
+    if (!id || !wanted.has(id) || !VALID_COLLISION_GRADES.has(grade)) continue;
     byId.set(id, { ...o, id, kind: 'collision', grade });
   }
   if (byId.size === 0) return { items: rawItems, updatedIds: [] };
@@ -671,7 +680,7 @@ export function isLinkBreakingOversightOverride(item: {
 export function isNonBreakingEnforcerLine(
   rule: string,
   why: string,
-  opts?: { right?: string; flaggedLine?: string; verdict?: string },
+  opts?: { right?: string | null; flaggedLine?: string | null; verdict?: string | null },
 ): boolean {
   const right = String(opts?.right || '').trim().toUpperCase();
   if (right === 'STANDS' || right === 'UNDERDETERMINED') return true;

@@ -3182,7 +3182,7 @@ export async function runWaveBjStep2RetryInFreshStep(
           null;
         const built = buildWaveBjSeatOutcome(
           cp,
-          seatCfg,
+          seatCfg as ModelSeatConfig,
           j.role,
           preservedLedger,
           finalThread,

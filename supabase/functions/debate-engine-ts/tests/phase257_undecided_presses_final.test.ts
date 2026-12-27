@@ -761,3 +761,58 @@ test('UP-7 (#7262 Defect A): putBuildsToWork() alone (without manual JUDGES/READ
     assert.equal(ceRets[0].line, formatText10CaseB('P1'));
   });
 });
+
+test('UP-8 (WALL-20074 A): mergeCentralEnforcerUndecidedReturn accepts ONLY the 4 valid collision grades and leaves MAYBE items untouched (all 12 presses)', () => {
+  const originalItems = Array.from({ length: 12 }, (_, idx) => ({
+    id: `P${idx + 1}`,
+    kind: 'collision',
+    grade: 'UNDERDETERMINED',
+    reason: `Original reason for P${idx + 1}`,
+    layers: {
+      l1: `Verse ${idx + 1}`,
+      l2: 'NOT LAID',
+      l3: `Support ${idx + 1}`,
+      l4: `Original L4 ${idx + 1}`,
+    },
+  }));
+  const all12Ids = originalItems.map(it => it.id);
+
+  // 1. All 12 presses answered with invalid grade "MAYBE" -> 0 updates, all 12 items untouched.
+  const maybeReply = {
+    items: all12Ids.map(id => ({
+      id,
+      kind: 'collision',
+      grade: 'MAYBE',
+      reason: 'Bogus maybe reason',
+      layers: { l1: 'changed', l2: 'NOT LAID', l3: 'changed', l4: 'changed' },
+    })),
+  };
+  const maybeMerged = mergeCentralEnforcerUndecidedReturn(originalItems, maybeReply, all12Ids);
+  assert.deepEqual(maybeMerged.updatedIds, []);
+  assert.deepEqual(maybeMerged.items, originalItems);
+
+  // 2. Other invalid words (BROKEN, MEETS, UNKNOWN, empty) are also rejected;
+  //    ONLY the 4 valid collision grades merge while invalid grades stay untouched.
+  const mixedReply = {
+    items: [
+      { id: 'P1', kind: 'collision', grade: 'STANDS', reason: 'Updated to STANDS' },
+      { id: 'P2', kind: 'collision', grade: 'UNDERDETERMINED', reason: 'Updated to UNDERDETERMINED' },
+      { id: 'P3', kind: 'collision', grade: 'DEFENDER_LINK_BROKEN', reason: 'Updated to DEFENDER_LINK_BROKEN' },
+      { id: 'P4', kind: 'collision', grade: 'CHALLENGER_LINK_BROKEN', reason: 'Updated to CHALLENGER_LINK_BROKEN' },
+      { id: 'P5', kind: 'collision', grade: 'MAYBE', reason: 'Must not overwrite P5' },
+      { id: 'P6', kind: 'collision', grade: 'BROKEN', reason: 'Must not overwrite P6' },
+      { id: 'P7', kind: 'collision', grade: 'MEETS', reason: 'Must not overwrite P7' },
+      { id: 'P8', kind: 'collision', grade: '', reason: 'Must not overwrite P8' },
+    ],
+  };
+  const mixedMerged = mergeCentralEnforcerUndecidedReturn(originalItems, mixedReply, all12Ids);
+  assert.deepEqual(mixedMerged.updatedIds, ['P1', 'P2', 'P3', 'P4']);
+  const byId = new Map((mixedMerged.items as Array<Record<string, unknown>>).map(it => [String(it.id), it]));
+  assert.equal(byId.get('P1')?.grade, 'STANDS');
+  assert.equal(byId.get('P2')?.grade, 'UNDERDETERMINED');
+  assert.equal(byId.get('P3')?.grade, 'DEFENDER_LINK_BROKEN');
+  assert.equal(byId.get('P4')?.grade, 'CHALLENGER_LINK_BROKEN');
+  for (let i = 5; i <= 12; i++) {
+    assert.deepEqual(byId.get(`P${i}`), originalItems[i - 1], `P${i} MUST remain untouched`);
+  }
+});
