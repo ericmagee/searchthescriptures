@@ -41,7 +41,7 @@ const pages = {
   judge: () => text(buildVerdictLedgerJudgeMessages({ topic: 'T', rounds: ROUNDS } as any, CHECKLIST)),
   enforcer: () => text(buildCentralEnforcerMessages(ROUNDS, CHECKLIST)),
   oversight: () => text(buildFinalOversightMessages(ROUNDS, [], ['sol'])),
-  reconsider: () => buildReconsiderationUserPrompt([], true),
+  reconsider: () => buildReconsiderationUserPrompt([], false),
   finding: () => buildPhase2OversightFindingPrompt([{ item_id: 'P1', kind: 'collision', current_grade: 'x', verdict: 'VETO', reason: 'r', layers: null } as any]),
 };
 const count = (t: string, w: string) => t.split(w).length - 1;

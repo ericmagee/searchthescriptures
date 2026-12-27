@@ -2608,6 +2608,47 @@ export function buildReconsiderationUserPrompt(
       `{"replies":[${ownForms}]${resultStatementTail()}}`,
     ].join('\n');
   }
+  if (dualAlarm && diffs.length === 0) {
+    const alarmResultRule = decisionStatementsEnabled()
+      ? [`Include \`result_statement\` whether or not you change any grade. ${RESULT_STATEMENT_RULE}`]
+      : [];
+    return [
+      ...(phase2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(useN5), ''] : []),
+      JUDGE_ENFORCER_OPERATOR_MANTRA,
+      '',
+      JUDGE_FOUR_LAYER_CORE,
+      '',
+      COMPREHENSION_LINE,
+      'BOUNDED RECONSIDERATION (`E-RECON`, 0 vs 0 Alarm review): Both chains currently stand at 0 failed links while the Central Enforcer had no differing items. You keep the decision on every link, answer check, and collision.',
+      withdrawn.length > 0
+        ? '- Give one entry in `replies` for each item asked under the withdrawn answer below. If you keep all of your other prior grades unchanged, return no other entry.'
+        : `- If you keep all of your prior grades unchanged, return \`{"replies":[]${resultStatementTail()}}\`.`,
+      `- If on re-reading the record you change any link, answer check, or collision grade, emit one entry in \`replies\` with \`"action":"ACCEPT"\`, \`"item_id"\`, your \`"new_grade"\`, full 4-layer grounding (\`layers.l1\`..\`layers.l4\` and \`links\`), and every required field for that grade, whichever way the grade changes and on whichever side (for a break: exact 1611 KJV \`pressed_verse\`, verbatim \`quoted_answer\`, \`why_not_fit\`, and any matching \`answer_check\` updated to \`MISSES\`).`,
+      wfOn
+        ? '  * On `ACCEPT -> DEFENDER_LINK_BROKEN` or `CHALLENGER_LINK_BROKEN`, you MUST include exact 1611 KJV `pressed_verse`, verbatim `quoted_answer` copied from that side\'s laid answer block at that verse, `why_not_fit`, `meanings`, and `rows_answered` answering every printed row of that side (never copy `layers.l4` into `quoted_answer`). On any collision ACCEPT, include `meanings` (and `both_agree` when both rulings are AGREES).'
+        : '  * On `ACCEPT -> DEFENDER_LINK_BROKEN` or `CHALLENGER_LINK_BROKEN`, you MUST include exact 1611 KJV `pressed_verse`, verbatim `quoted_answer` copied from that side\'s laid answer block at that verse, and `why_not_fit` (never copy `layers.l4` into `quoted_answer`).',
+      wfOn
+        ? '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists, `rows_answered` answering every printed row of that side, and `missed_half` (words of the pressed verse left out) when that side\'s meaning is not ruled against.'
+        : '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists.',
+      ...enforcerIsNoGround(),
+      '- KEYSTONE CONCEDE RULE (both sides): a side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it. On a keystone the Central Enforcer grades `CONCEDED` on that ground, `HOLD` stands only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.',
+      ...(conseqOn ? [`- ${VERBATIM_LINKS_RULE_LINE}`] : []),
+      `- Any layerless${excepted}, malformed, or contradictory reply is sent back once and, if still uncured, refused so your prior grade stands unchanged.`,
+      ...(markIds.length > 0 ? checkConditionLines(checkStatementIs('reason'), ...(prints.some(p => p.kind === 'answer_check') ? [CHECK_SHOWN_TOO] : [])).map(l => `- ${l}`) : []),
+      alarmNote,
+      'DISAGREEING ITEMS:',
+      '(none -- 0 vs 0 Alarm review only)',
+      ...(withdrawn.length > 0
+        ? ['', formatWithdrawnAnswers(withdrawn), '', `In \`replies\`, for ${[...withdrawn.map(w => w.item_id), ...markIds].join(' and ')}: ${ownForms}`]
+        : []),
+      ...(alarmResultRule.length > 0 ? ['', ...alarmResultRule] : []),
+      '',
+      'RETURN STRICT JSON AND NOTHING ELSE:',
+      wfOn
+        ? `{"replies":[{"item_id":"P1","action":"ACCEPT|HOLD","new_grade":"...","pressed_verse":"Book Ch:V \\"exact KJV\\" (required on ACCEPT break)","quoted_answer":"verbatim substring from laid answer block (required on ACCEPT break or MISSES)","why_not_fit":"why quoted answer fails to fit pressed_verse (required on ACCEPT break)","meanings":[{"side":"DEFENDER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES|RULED AGAINST|UNFOOTED"},{"side":"CHALLENGER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES|RULED AGAINST|UNFOOTED"}],"both_agree":"<only when both AGREES>","rows_answered":[{"rows":["Book Ch:V"],"words":"...","answer":"..."}],"missed_half":"<only on half-answer MISSES>",${prints.length > 0 ? '"shown":[...],' : ''}${reconLayers},"reason":"..."}]${resultStatementTail()}}`
+        : `{"replies":[{"item_id":"P1","action":"ACCEPT|HOLD","new_grade":"...","pressed_verse":"Book Ch:V \\"exact KJV\\" (required on ACCEPT break)","quoted_answer":"verbatim substring from laid answer block (required on ACCEPT break or MISSES)","why_not_fit":"why quoted answer fails to fit pressed_verse (required on ACCEPT break)",${prints.length > 0 ? '"shown":[...],' : ''}${reconLayers},"reason":"..."}]${resultStatementTail()}}`,
+    ].join('\n');
+  }
   return [
     ...(phase2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(useN5), ''] : []),
     JUDGE_ENFORCER_OPERATOR_MANTRA,
@@ -2632,6 +2673,9 @@ export function buildReconsiderationUserPrompt(
     `- Any layerless${excepted}, malformed, contradictory, or mismatched-grade reply is automatically refused and your prior grade stands unchanged.`,
     ...(diffs.some(d => d.kind === 'answer_check') || markIds.length > 0 ? checkConditionLines(checkStatementIs('reason'), ...(prints.some(p => p.kind === 'answer_check') ? [CHECK_SHOWN_TOO] : [])).map(l => `- ${l}`) : []),
     alarmNote,
+    ...(dualAlarm
+      ? ['- For items NOT listed under DISAGREEING ITEMS below, you may leave them unmentioned to keep your prior grade, or include an entry in `replies` (`"action":"ACCEPT"`, `"item_id"`, `"new_grade"`, full 4-layer grounding (`layers.l1`..`layers.l4` and `links`), and every required field for that grade, whichever way the grade changes and on whichever side) if re-reading the record changes your grade on that item.']
+      : []),
     'DISAGREEING ITEMS:',
     ...(diffs.some(d => d.kind === 'link' && formatLastWordsLine(lastWords, d.item_id)) ? [LAST_WORDS_SENTENCE] : []),
     diffLines || '(none -- 0 vs 0 Alarm review only)',
