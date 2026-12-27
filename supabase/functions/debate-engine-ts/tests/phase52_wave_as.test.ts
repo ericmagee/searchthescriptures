@@ -564,15 +564,15 @@ test('WAS-1: Ruling 118 PARTIAL non-collapsed -> DEFENDER WINS, NULL-column fail
   assert.match(syncedCard, /APPLIED.*superseded/i);
   assert.equal(syncKeystoneRulingCard(syncedCard, 'D6', 'STANDS'), syncedCard, 'syncKeystoneRulingCard must be idempotent');
 
-  // 1e. Verbatim Part 3 prompts (Spots 3A, 3B, 3C)
+  // 1e. Verbatim Part 3 prompts (Spots 3A, 3B, 3C -- updated to approved 80548f2c9 Commitment 15 wording)
   const spot3aSentence =
-    'A premise on D<n> counted UNEXHIBITED or CONCEDED on CONCEDED LINKS lowers DEFENSE STANDING (PROP-DEPENDENT or COLLAPSED) and enters CONCEDED LINKS, but does NOT flip KEYSTONE: D<n> -- STANDS to BROKEN without an explicit withdrawal of D<n> or a textual DEFENDER LINK BROKEN collision on D<n>.';
+    "KEYSTONE is graded CONCEDED when that side's own words, in any round, speak against its keystone or agree with the other side against it, WITHDRAWN when the keystone itself is explicitly CONCEDED (stated) or WITHDRAWN, BROKEN when the keystone is graded LINK BROKEN at a collision point on [L1]-[L4] or when the keystone itself is left without footing (UNFOOTED_L4 / UNEXHIBITED), and STANDS otherwise.";
   assert.ok(POSTURE_PART2.includes(spot3aSentence));
   assert.ok(INTAKE_POSTURE_PART2.includes(spot3aSentence));
-  assert.ok(POSTURE_HEADS[14].includes('separate from premise standing'));
+  assert.ok(POSTURE_HEADS[14].includes('textual collisions, explicit withdrawals and a keystone left without footing'));
   assert.ok(JUDGE_ENFORCER_JAGR.includes(spot3aSentence));
-  assert.ok(CURE_RULE_GENERAL.includes('K-SC (write replacement KEYSTONE: D<n> -- WITHDRAWN [only when D<n> itself is explicitly conceded/withdrawn]'));
-  assert.ok(PANEL_JUDGE_SYS_BASE.includes("When the defender's chain survives (KEYSTONE: STANDS, DEFENSE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited premises], and 0 DEFENDER LINK BROKEN collisions)"));
+  assert.ok(CURE_RULE_GENERAL.includes('K-SC (write replacement KEYSTONE: D<n> -- WITHDRAWN [only when D<n> itself is explicitly conceded/withdrawn] or -- BROKEN [only when a collision grades D<n> DEFENDER LINK BROKEN on [L1]-[L4] or when D<n> itself is left without footing (UNFOOTED_L4 / UNEXHIBITED)]'));
+  assert.ok(PANEL_JUDGE_SYS_BASE.includes("When the defender's chain survives (KEYSTONE: STANDS, DEFENSE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited non-keystone premises], and 0 DEFENDER LINK BROKEN collisions)"));
 });
 
 // ============================================================================

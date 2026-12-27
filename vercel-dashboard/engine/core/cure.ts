@@ -64,7 +64,15 @@ export function hasKeystoneOwnUnfootedEntry(
   const optQuoted = `(?:\\s*(?::|--|\\u2014|\\u2013|-)?\\s*(?:\\(\\s*${quotedChunk}\\s*\\)|${quotedChunk}))?`;
   const gradePart = `(?:(?:\\s*(?::|--|\\u2014|\\u2013|-)\\s*|\\s+)(?:UNFOOTED_L4|UNEXHIBITED)\\b|\\s*(?::|--|\\u2014|\\u2013|-)?\\s*\\(\\s*(?:UNFOOTED_L4|UNEXHIBITED)\\s*\\))`;
   const ownUnfootedRe = new RegExp(
-    `^(?:[-\\u2022]|\\d+[.)])?\\s*(?:LINK\\s+)?${kId}\\b(?!\\s*\\[\\s*premise\\b)(?:\\s*\\(\\s*keystone\\s*\\))?${optQuoted}${gradePart}`,
+    `^(?:[-\\u2022]|\\d+[.)])?\\s*(?:(?:and|&)\\s+)?(?:LINK\\s+)?${kId}\\b(?!\\s*\\[\\s*premise\\b)(?:\\s*\\(\\s*keystone\\s*\\))?${optQuoted}${gradePart}`,
+    'i',
+  );
+  // WALL-20101 D(2): shared-grade ID list, e.g. "D3 and D5: UNFOOTED_L4", "C3 and C5: UNFOOTED_L4",
+  // "D1, D3, and D5: UNFOOTED_L4", "D3 & D5 (UNFOOTED_L4)" (every item before the shared grade must
+  // be a bare link ID, never prose or a separate grade).
+  const idAtom = '(?:LINK\\s+)?(?:[DC]\\d+|CK)(?:\\s*\\(\\s*keystone\\s*\\))?';
+  const sharedIdListRe = new RegExp(
+    `^(?:[-\\u2022]|\\d+[.)])?\\s*(${idAtom}(?:\\s*(?:,\\s*(?:(?:and|&)\\s+)?|(?:and|&)\\s+)${idAtom})+)${gradePart}`,
     'i',
   );
   const kscLinePrefixRe = /^(?:[-\u2022]|\d+[.)])?\s*K-SC\s*(?:\([^)]*\))?\s*(?::|--|\u2014|\u2013|-)\s*/i;
@@ -73,6 +81,20 @@ export function hasKeystoneOwnUnfootedEntry(
     'i',
   );
   const concededLinksPrefixRe = /^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:\s*\d+\s*(?:--|\u2014|\u2013|-|:)\s*/i;
+  const matchesSegment = (segRaw: string): boolean => {
+    const seg = segRaw.trim().replace(concededLinksPrefixRe, '').trim();
+    if (!seg) return false;
+    if (/(?:UNFOOTED_L4|UNEXHIBITED)\b[^;.\n]{0,40}\b(?:does\s+not\s+hold|is\s+not|does\s+not\s+apply|rejected)\b/i.test(seg)) {
+      return false;
+    }
+    if (ownUnfootedRe.test(seg)) return true;
+    const sm = seg.match(sharedIdListRe);
+    if (sm) {
+      const ids = [...sm[1].matchAll(/\b([DC]\d+|CK)\b/gi)].map(x => x[1].toUpperCase());
+      if (ids.includes(kId)) return true;
+    }
+    return false;
+  };
   return lines.some(rawLine => {
     let cl = String(rawLine || '').replace(/[*`]+/g, '').trim();
     if (!cl || /\[superseded\b/i.test(cl)) return false;
@@ -84,9 +106,25 @@ export function hasKeystoneOwnUnfootedEntry(
     }
     cl = cl.replace(concededLinksPrefixRe, '').trim();
     if (!cl) return false;
-    return splitListOutsideQuotes(cl, Boolean(opts?.stripKscPrefix)).some(seg =>
-      ownUnfootedRe.test(seg.trim().replace(concededLinksPrefixRe, '').trim()),
-    );
+    // Check whole line / semicolon-pipe clauses FIRST so "D1, D3, and D5: UNFOOTED_L4" keeps its
+    // full ID list intact before comma splitting, then check comma-split segments as well.
+    if (matchesSegment(cl)) return true;
+    const majorClauses = splitListOutsideQuotes(
+      cl.replace(/,/g, '\u0001'),
+      Boolean(opts?.stripKscPrefix),
+    ).map(s => s.replace(/\u0001/g, ','));
+    if (majorClauses.some(matchesSegment)) return true;
+    return splitListOutsideQuotes(cl, Boolean(opts?.stripKscPrefix)).some(seg => {
+      if (matchesSegment(seg)) return true;
+      // Handle "D3: STANDS and D5: UNFOOTED_L4" ONLY when EVERY split sub-segment starts with a link ID
+      // (never stripping leading prose or negation like "Not D3 and D5: UNFOOTED_L4" or "Defender argued D3 and D5: ...").
+      const andParts = seg.split(/\s+(?:and|&)\s+(?=(?:LINK\s+)?(?:[DC]\d+|CK)\b)/i);
+      return (
+        andParts.length > 1 &&
+        andParts.every(p => /^(?:[-\u2022]|\d+[.)])?\s*(?:LINK\s+)?(?:[DC]\d+|CK)\b/i.test(p.trim())) &&
+        andParts.some(matchesSegment)
+      );
+    });
   });
 }
 

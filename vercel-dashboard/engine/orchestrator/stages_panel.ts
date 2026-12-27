@@ -10326,6 +10326,24 @@ export function stagePanelBuild(cp: DebateCheckpoint): DebateCheckpoint {
       unlinkedNotes.push(note);
     }
   }
+  if (Array.isArray(checklist.fallback_target_notes) && checklist.fallback_target_notes.length > 0) {
+    const nowIso = new Date().toISOString();
+    for (const note of checklist.fallback_target_notes) {
+      unlinkedLogs.push({
+        run_token: cp.run_token,
+        seat: 'engine',
+        seat_role: 'panel',
+        judge_model: 'deterministic',
+        kind: 'enforcer_check',
+        rule: 'CHECKLIST_FALLBACK_TARGET',
+        item: note.slice(0, 120),
+        cure_status: 'RECORD-ONLY',
+        cure_reason: note,
+        at: nowIso,
+      });
+      unlinkedNotes.push(note);
+    }
+  }
   const updatedEnfState =
     unlinkedNotes.length > 0
       ? {

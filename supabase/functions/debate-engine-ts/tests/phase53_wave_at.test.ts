@@ -435,10 +435,10 @@ test('WAT-1: Option 1 shared evaluateOption1ChainSurvival (G1/G2/C1(a)/R2/R3/N1)
   assert.equal(r40Panel.panel_verdict, 'PARTIAL');
   assert.equal(r40Panel.panel_split, '3-0');
 
-  // Verbatim Spots 1A, 1B, 1C, 1D + N3 untouched
+  // Verbatim Spots 1A, 1B, 1C, 1D + N3 untouched (updated to approved 80548f2c9 Commitment 15 wording)
   assert.ok(
     PANEL_JUDGE_SYS_BASE.includes(
-      "When the defender's chain fails (DEFENSE STANDING is COLLAPSED [2 or more conceded/unexhibited premises] OR KEYSTONE is BROKEN or WITHDRAWN) AND the challenger's chain survives (CHALLENGE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited premises] and 0 CHALLENGER LINK BROKEN collisions), RESULT is CHALLENGER WINS. KEYSTONE reads BROKEN or WITHDRAWN only on a textual break or withdrawal.",
+      "When the defender's chain fails (DEFENSE STANDING is COLLAPSED [2 or more conceded/unexhibited premises] OR KEYSTONE is CONCEDED, WITHDRAWN, or BROKEN [including UNFOOTED_L4 / UNEXHIBITED]) AND the challenger's chain survives (KEYSTONE: STANDS [if named], CHALLENGE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited non-keystone premises] and 0 CHALLENGER LINK BROKEN collisions), RESULT is CHALLENGER WINS. KEYSTONE reads CONCEDED, WITHDRAWN, or BROKEN on a self-concession, an explicit withdrawal, a textual break at a collision, or when the keystone itself is left without footing (UNFOOTED_L4 / UNEXHIBITED).",
     ),
     'Spot 1A verbatim wording required in PANEL_JUDGE_SYS_BASE',
   );
@@ -450,13 +450,13 @@ test('WAT-1: Option 1 shared evaluateOption1ChainSurvival (G1/G2/C1(a)/R2/R3/N1)
   );
   assert.ok(
     JUDGE_ENFORCER_RULES.includes(
-      'a counted CONCEDED LINKS premise alone or Commitment 15 alone never authorizes KEYSTONE RIGHT: BROKEN or a rule-only/count-only [L4], while DEFENSE STANDING: COLLAPSED (2 or more counted premises) with a surviving challenger chain (0 or 1 counted premises, 0 CHALLENGER LINK BROKEN) establishes RESULT: CHALLENGER WINS even when KEYSTONE reads STANDS.',
+      'a counted CONCEDED LINKS premise on a non-keystone link alone or Commitment 15 by count alone never authorizes KEYSTONE RIGHT: BROKEN or a rule-only/count-only [L4] (and grading a keystone BROKEN for lack of footing [UNFOOTED_L4 / UNEXHIBITED] still requires proved [L1]-[L4] ground showing why the keystone itself lacks footing), while DEFENSE STANDING: COLLAPSED (2 or more counted premises) with a surviving challenger chain (KEYSTONE: STANDS if named, 0 or 1 counted non-keystone premises, 0 CHALLENGER LINK BROKEN) establishes RESULT: CHALLENGER WINS even when KEYSTONE reads STANDS.',
     ),
     'Spot 1C verbatim wording required in JUDGE_ENFORCER_RULES',
   );
   assert.ok(
     ORACLE_CHAL_PHASE_OBJECTIVE_CORE.includes(
-      "(an unbroken defender chain awards DEFENDER WINS by default; you win by collapsing the defender's chain to 2 or more failed links (broken, conceded or unexhibited) OR breaking/withdrawing keystone Dn on [L1]-[L4], while keeping your own chain intact)",
+      "(an unbroken defender chain awards DEFENDER WINS by default; you win by collapsing the defender's chain to 2 or more failed links (broken, conceded or unexhibited) OR failing keystone Dn on [L1]-[L4] (broken, conceded, withdrawn or left without footing), while keeping your own chain and your own keystone intact)",
     ),
     'Spot 1D verbatim wording required in ORACLE_CHAL_PHASE_OBJECTIVE_CORE',
   );

@@ -83,6 +83,7 @@ import {
   type JudgeExitInterviewRecord,
 } from './exit_interview.ts';
 import {
+  buildChallengerPremiseToLinkMap,
   extractCanonicalChecklist,
   extractComparableChargeLines,
   formatOverrideOutcome,
@@ -90,6 +91,7 @@ import {
   hasFourValidLayers,
   judgesLeftOutLayersConsequenceEnabled,
   overrideStands,
+  ownLinkId,
   parseLayersRecord,
   layerLinksText,
   reportAnswerLayersInspector,
@@ -4556,7 +4558,9 @@ export function validateCardsDeterministic(
 
     if (cls === 'CLASS 1' && validateOpts?.enforceClass1DisputedGround === true) {
       const blk = extractEnclosingBlock(targetRound, effectiveQuote) || targetRound;
-      const namedLinkIds = extractNamedLinkIdsFromBlock(side as BadTestimonySide, blk);
+      const chalDeclBlk = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
+      const chalPremMapBlk = chalDeclBlk ? buildChallengerPremiseToLinkMap(rounds) : null;
+      const namedLinkIds = extractNamedLinkIdsFromBlock(side as BadTestimonySide, blk, rk, chalDeclBlk, chalPremMapBlk);
       const namedLinkBlocks = extractNamedLinkBlocksUpToRound(
         side as BadTestimonySide,
         rk,
@@ -7400,6 +7404,7 @@ function parseLinkHeaderLine(
   validIds: Set<string>,
   keystoneId: string | null,
   chalDeclaredInDr1 = false,
+  chalPremMap?: ReadonlyMap<number, string> | null,
 ): { matched: boolean; linkId: string | null; isSectionReset: boolean; enteredDeclaredChain?: boolean } {
   const trimmed = String(rawLine || '').trim();
   if (!trimmed) return { matched: false, linkId: null, isSectionReset: false };
@@ -7469,22 +7474,38 @@ function parseLinkHeaderLine(
     // Pattern B: explicit `LINK <n> [premise <m>]` or `LINK <n>` or `Verdict on link <n>`
     // Item 2 (`WALL-16899`): in Challenger DR1/DR2 (outside DECLARED CHAIN), `## LINK n` presses
     // Defender's `D<n>`, NOT Challenger's `C<n>` -> skip Pattern B!
-    // Item 3 (`WALL-16899`): in Challenger DR3 `## LINK n [premise m]`, `[premise m]` is
-    // Challenger's own link `C<m>` (while `LINK n` is the Defender link attacked) -> check
-    // `[premise m]` FIRST for Challenger; for Defender CR3 `## LINK 6 [premise 1]`, `LINK 6` is D6!
+    // WALL-20101 B: in Challenger DR3/DR4, `[premise m]` goes FIRST; when DR1 declared a chain,
+    // carry `LINK n` through premise `m ?? n` to its target link in `chalPremMap` (no target -> no link).
     const skipLinkNumInDr1Dr2 = side === 'CHALLENGER' && (roundKey === 'DR1' || roundKey === 'DR2');
     if (!skipLinkNumInDr1Dr2) {
-      if (side === 'CHALLENGER' && !chalDeclaredInDr1) {
-        const mPremise = plain.match(/\[premise\s+(\d+)\]/i);
-        if (mPremise) {
-          const id = validate(`${sideLetter}${mPremise[1]}`);
+      const mLinkNum = plain.match(/\b(?:VERDICT\s+ON\s+)?LINK\s+(\d+)((?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))*)/i);
+      if (mLinkNum) {
+        const resolved = ownLinkId(side, Number(mLinkNum[1]), mLinkNum[2], {
+          chalDeclaredInDr1,
+          premiseToLink: chalPremMap,
+          roundKey,
+        });
+        if (resolved) {
+          const id = validate(resolved);
           if (id) return { matched: true, linkId: id, isSectionReset: false };
         }
-      }
-      const mLinkNum = plain.match(/\b(?:VERDICT\s+ON\s+)?LINK\s+(\d+)\b/i);
-      if (mLinkNum) {
-        const id = validate(`${sideLetter}${mLinkNum[1]}`);
-        if (id) return { matched: true, linkId: id, isSectionReset: false };
+        // WALL-20101 B: an unmapped `LINK n` heading still starts a new block, so reset the
+        // previous active link instead of letting the prior link swallow this block's body!
+        return { matched: false, linkId: null, isSectionReset: true };
+      } else if (side === 'CHALLENGER') {
+        const mPremise = plain.match(/(?:\[|\()premise\s+(\d+)(?:\]|\))/i);
+        if (mPremise) {
+          const resolved = ownLinkId('CHALLENGER', Number(mPremise[1]), undefined, {
+            chalDeclaredInDr1,
+            premiseToLink: chalPremMap,
+            roundKey,
+          });
+          if (resolved) {
+            const id = validate(resolved);
+            if (id) return { matched: true, linkId: id, isSectionReset: false };
+          }
+          return { matched: false, linkId: null, isSectionReset: true };
+        }
       }
     }
 
@@ -7523,6 +7544,8 @@ export function extractNamedLinkIdsFromBlock(
   side: BadTestimonySide,
   blockText: string,
   roundKey?: BadTestimonyRoundKey,
+  chalDeclaredInDr1 = false,
+  chalPremMap?: ReadonlyMap<number, string> | null,
 ): string[] {
   const lines = String(blockText || '').split(/\r?\n/);
   if (lines.length === 0) return [];
@@ -7545,9 +7568,10 @@ export function extractNamedLinkIdsFromBlock(
     ids.add(m[1].toUpperCase());
   }
 
-  // Item 2 (`WALL-16899`): in Challenger DR1/DR2, bare `LINK n` refers to Defender's `D<n>`.
+  // Item 2 (`WALL-16899`) + `WALL-20101 B`: in Challenger DR1/DR2, bare `LINK n` refers to Defender's `D<n>`.
+  // In Challenger DR3/DR4 when DR1 declared a chain, map bare `LINK n` through `chalPremMap` (no target -> skip).
   if (!(side === 'CHALLENGER' && (roundKey === 'DR1' || roundKey === 'DR2'))) {
-    const genericLinkRe = /\bLINK\s+(\d+)\b/gi;
+    const genericLinkRe = /\bLINK\s+(\d+)((?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))*)/gi;
     while ((m = genericLinkRe.exec(body)) !== null) {
       const before = body.slice(Math.max(0, m.index - 28), m.index).toLowerCase();
       if (
@@ -7558,7 +7582,12 @@ export function extractNamedLinkIdsFromBlock(
       ) {
         continue;
       }
-      ids.add(`${sideLetter}${m[1]}`);
+      const resolved = ownLinkId(side, Number(m[1]), m[2], {
+        chalDeclaredInDr1: side === 'CHALLENGER' && chalDeclaredInDr1,
+        premiseToLink: chalPremMap,
+        roundKey,
+      });
+      if (resolved) ids.add(resolved);
     }
   }
 
@@ -7582,6 +7611,7 @@ export function extractNamedLinkBlocksUpToRound(
   const out: string[] = [];
 
   const chalDeclaredInDr1ForBlocks = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
+  const chalPremMapForBlocks = chalDeclaredInDr1ForBlocks ? buildChallengerPremiseToLinkMap(rounds) : null;
   for (const rk of sideOrder) {
     const raw = String(rounds[rk] || '');
     if (!raw.trim()) continue;
@@ -7597,7 +7627,16 @@ export function extractNamedLinkBlocksUpToRound(
     };
 
     for (const line of lines) {
-      const parsed = parseLinkHeaderLine(line, side, rk, inDeclaredChain, new Set(), null, chalDeclaredInDr1ForBlocks);
+      const parsed = parseLinkHeaderLine(
+        line,
+        side,
+        rk,
+        inDeclaredChain,
+        new Set(),
+        null,
+        chalDeclaredInDr1ForBlocks,
+        chalPremMapForBlocks,
+      );
       if (parsed.enteredDeclaredChain) {
         flush();
         inDeclaredChain = true;
@@ -7704,6 +7743,8 @@ export function resolveLinkIdForQuotedLine(
     (side === 'CHALLENGER' && validIds.has('CK') ? 'CK' : null);
 
   const chalDeclaredInDr1 = hasDeclaredChallengerChain(rounds);
+  const chalPremMap =
+    side === 'CHALLENGER' && chalDeclaredInDr1 ? buildChallengerPremiseToLinkMap(rounds, effectiveChecklist) : null;
   // Item 4 (`WALL-16899`) + `A5`: when Challenger has NO declared [DR1] chain (Case B) and DR3 does not
   // exist yet, allow temporary DR1 C1..Ck IDs until DR3 re-binds them. When [DR1] declares a chain (Case A),
   // [DR1] C1..Ck ARE the canonical IDs from Round 1 onward.
@@ -7755,7 +7796,16 @@ export function resolveLinkIdForQuotedLine(
     let inDeclaredChain = false;
     let currentLinkId: string | null = null;
     for (let i = 0; i <= loc.lineIdx; i++) {
-      const parsed = parseLinkHeaderLine(lines[i], side, round, inDeclaredChain, headerValidIds, keystoneId, chalDeclaredInDr1);
+      const parsed = parseLinkHeaderLine(
+        lines[i],
+        side,
+        round,
+        inDeclaredChain,
+        headerValidIds,
+        keystoneId,
+        chalDeclaredInDr1,
+        chalPremMap,
+      );
       if (parsed.enteredDeclaredChain) {
         inDeclaredChain = true;
         currentLinkId = null;
@@ -7774,7 +7824,7 @@ export function resolveLinkIdForQuotedLine(
     // If the enclosing block itself explicitly names a single own-side link ID, bind to it
     const blk = extractEnclosingBlock(roundText, quote);
     if (blk) {
-      const blkNamed = extractNamedLinkIdsFromBlock(side, blk, round).filter(
+      const blkNamed = extractNamedLinkIdsFromBlock(side, blk, round, chalDeclaredInDr1, chalPremMap).filter(
         id => headerValidIds.size === 0 || headerValidIds.has(id),
       );
       if (blkNamed.length === 1) {
@@ -7852,8 +7902,10 @@ function resolveChallengerLinkFromDr3(
   const lines = dr3.split(/\r?\n/);
   const blockByLink = new Map<string, string[]>();
   let activeId: string | null = null;
+  const chalDeclDr3 = hasDeclaredChallengerChain(rounds);
+  const chalPremMapDr3 = chalDeclDr3 ? buildChallengerPremiseToLinkMap(rounds, effectiveChecklist) : null;
   for (const ln of lines) {
-    const p = parseLinkHeaderLine(ln, 'CHALLENGER', 'DR3', false, validIds, keystoneId, hasDeclaredChallengerChain(rounds));
+    const p = parseLinkHeaderLine(ln, 'CHALLENGER', 'DR3', false, validIds, keystoneId, chalDeclDr3, chalPremMapDr3);
     if (p.matched && p.linkId) {
       activeId = p.linkId;
       if (!blockByLink.has(activeId)) blockByLink.set(activeId, []);
@@ -13581,7 +13633,9 @@ export function buildClass2LinkQuestionUserPrompt(params: {
     const sideAnswer = extractSideAnswerToTopicInOwnWords(e.side, params.rounds, params.checklist);
     const blockText = String(held.enclosing_block || '').trim() ||
       extractEnclosingBlock(String(params.rounds[e.round] || ''), e.quote);
-    const namedIds = extractNamedLinkIdsFromBlock(e.side, blockText, e.round);
+    const chalDeclL2 = e.side === 'CHALLENGER' && hasDeclaredChallengerChain(params.rounds);
+    const chalPremMapL2 = chalDeclL2 ? buildChallengerPremiseToLinkMap(params.rounds, params.checklist) : null;
+    const namedIds = extractNamedLinkIdsFromBlock(e.side, blockText, e.round, chalDeclL2, chalPremMapL2);
     const namedBlocks = extractNamedLinkBlocksUpToRound(e.side, e.round, namedIds, params.rounds);
     const blockAndNamedLinksText = [blockText, ...namedBlocks].filter(Boolean).join('\n\n');
     const lexRows = extractBlockLexiconRows(blockAndNamedLinksText, params.servedMap, params.addedMap);

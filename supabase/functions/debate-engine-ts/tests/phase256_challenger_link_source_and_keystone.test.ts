@@ -423,29 +423,51 @@ test('CLSK-5: Separate CK UNFOOTED_L4 stray-sentence guard, same_as validation, 
   assert.equal(noHideCollisionBreak.chal_breakdown.total, 2);
 });
 
-test('CLSK-6: Challenger link-numbering readers (narrowed, lastRound, side_blocks) read DR2..DR4 & LINK <n> symmetrically when DR1 declares a chain', () => {
+test('CLSK-6: WALL-20101 B Challenger link-numbering readers carry DR3 LINK <n> through CR3 premise to declared C<k>, keep explicit C<k> direct, and leave bare DR2 LINK <n> unmapped', () => {
   const rounds: Record<string, string> = {
     CR1: '### DECLARED CHAIN\n1. D1: Seed is bodily.',
     DR1: '## Declared challenge chain\n1. C1: First step.\n2. C2: Second step.\n3. C3: Keystone step.',
-    DR2: '### LINK 2: NARROWED TO: Narrowed second step.\n[L1] Matthew 1:20\n[L4] Narrowed C2 claim.',
-    DR3: '### LINK 3 [premise 1]: SUPPORTED\n[L1] Luke 1:35\n[L4] C3 claim.',
+    CR3: [
+      "CHALLENGER'S UNSUPPORTED-L4 PREMISES:",
+      '1. LINK C1: "First step."',
+      'PRESSED WITH:',
+      '- Matthew 1:20 "that which is conceived in her is of the Holy Ghost" [L2] gennao [L3] Luke 1:35 -- MEANS: "origin"',
+      '2. LINK C2: "Second step."',
+      'PRESSED WITH:',
+      '- Romans 1:3 "made of the seed of David according to the flesh" [L2] sperma [L3] Acts 2:30 -- MEANS: "seed"',
+    ].join('\n'),
+    DR2: '### C2: NARROWED TO: Narrowed second step.\n[L1] Matthew 1:20\n[L4] Narrowed C2 claim.',
+    DR3: [
+      '### LINK 3 [premise 1]: SUPPORTED',
+      '[L1] Luke 1:35',
+      '[L4] Answers CR3 Premise 1 on C1.',
+      '',
+      '### LINK 2: SUPPORTED',
+      '[L1] Romans 1:3',
+      '[L4] Answers CR3 Premise 2 on C2.',
+    ].join('\n'),
     DR4: 'C3 stands.',
   };
 
-  // Narrowed link declared in DR2 is now captured symmetrically for Challenger!
+  // Explicit C2 NARROWED TO in DR2 is captured; bare DR2 LINK <n> is NOT mapped to C<n>
   const narrowed = extractDeclaredNarrowedLinkIds(rounds, 'CHALLENGER');
-  assert.equal(narrowed.has('C2'), true, 'DR2 LINK 2 NARROWED TO must be captured when DR1 declares a chain');
+  assert.equal(narrowed.has('C2'), true, 'DR2 explicit C2 NARROWED TO must be captured');
 
-  // Last round maps LINK 3 [premise 1] -> C3 (NOT premise 1 -> C1!)
+  // WALL-20101 B: DR3 LINK 3 [premise 1] carries through CR3 Premise 1 -> C1 (NOT C3!),
+  // DR3 LINK 2 carries through CR3 Premise 2 -> C2, and DR4 explicit C3 -> C3.
   const lastRounds = findLastRoundOfOwnLinks(rounds, 'CHALLENGER');
-  assert.equal(lastRounds.get('C2'), 2);
+  assert.equal(lastRounds.get('C1'), 3);
+  assert.equal(lastRounds.get('C2'), 3);
   assert.equal(lastRounds.get('C3'), 4);
 
-  // side_blocks reads DR2 blocks for Challenger when DR1 declares a chain
-  assert.deepEqual(ownLinksNamed('### LINK 3 [premise 1]', 'CHALLENGER', 'DR3', true, true), ['C3']);
+  // side_blocks: DR3 LINK 3 [premise 1] maps via premiseToLink -> C1; explicit C2 in DR2 maps to C2
+  const premMap = new Map<number, string>([[1, 'C1'], [2, 'C2']]);
+  assert.deepEqual(ownLinksNamed('### LINK 3 [premise 1]', 'CHALLENGER', 'DR3', true, true, premMap), ['C1']);
+  assert.deepEqual(ownLinksNamed('### LINK 2', 'CHALLENGER', 'DR2', true, true, premMap), []);
   const blks = blocksOfSide(rounds, 'CHALLENGER');
   assert.ok(blks.some(b => b.round === 'DR2' && b.links.has('C2')));
-  assert.ok(blks.some(b => b.round === 'DR3' && b.links.has('C3')));
+  assert.ok(blks.some(b => b.round === 'DR3' && b.links.has('C1')));
+  assert.ok(blks.some(b => b.round === 'DR3' && b.links.has('C2')));
 });
 
 test('CLSK-7: Grade #7209/#7212 regressions (same_as recon+oversight plumbing, bare C<n>/D<n> headers, Case A mis-aimed CK fail-closed, Case B single keystone)', () => {
@@ -701,8 +723,9 @@ test('CLSK-7: Grade #7209/#7212 regressions (same_as recon+oversight plumbing, b
   );
 });
 
-test('CLSK-8: Grade #7231/#7232 regressions (bad_testimony_dashboard Case A Kimi chain + coupled_links same_as plumbing)', () => {
-  // 1. Defect #1: bad_testimony_dashboard recognizes Kimi "## Declared challenge chain" and keeps DR1 C2 bound to C2 even when DR3 exists
+test('CLSK-8: Grade #7231/#7232 + WALL-20101 B regressions (bad_testimony_dashboard Case A Kimi chain + DR3 premise carry-through + coupled_links same_as)', () => {
+  // 1. bad_testimony_dashboard recognizes Kimi "## Declared challenge chain", keeps DR1 C2 bound to C2,
+  //    and per WALL-20101 B carries DR3 LINK 3 [premise 1] through CR3 Premise 1 to its declared target C1!
   const kimiWithDr3: Record<string, string> = {
     CR1: '## Declared defense chain\n1. D1: Seed is bodily.',
     DR1: [
@@ -712,8 +735,13 @@ test('CLSK-8: Grade #7231/#7232 regressions (bad_testimony_dashboard Case A Kimi
       '3. [L4] No man begot Christ.',
     ].join('\n'),
     DR2: '',
-    CR3: '',
-    DR3: '## LINK 3 [premise 1]: SUPPORTED\n[L4] No man begot Christ.',
+    CR3: [
+      "CHALLENGER'S UNSUPPORTED-L4 PREMISES:",
+      '1. LINK C1: "Matthew 1:20 names the Holy Ghost as the begetting origin."',
+      'PRESSED WITH:',
+      '- Matthew 1:20 "that which is conceived in her is of the Holy Ghost" [L2] gennao [L3] Luke 1:35 -- MEANS: "origin"',
+    ].join('\n'),
+    DR3: '## LINK 3 [premise 1]: SUPPORTED\n[L4] Matthew 1:20 answers CR3 Premise 1 on C1.',
   };
   const clKimi = extractCanonicalChecklist(kimiWithDr3);
   const bC2 = resolveLinkIdForQuotedLine(
@@ -724,8 +752,8 @@ test('CLSK-8: Grade #7231/#7232 regressions (bad_testimony_dashboard Case A Kimi
     clKimi,
   );
   assert.equal(bC2.link_id, 'C2', 'Kimi DR1 C2 must bind to C2 and not be wiped to null by DR3');
-  const bDr3 = resolveLinkIdForQuotedLine('CHALLENGER', 'DR3', 'No man begot Christ.', kimiWithDr3, clKimi);
-  assert.equal(bDr3.link_id, 'C3', 'DR3 LINK 3 [premise 1] must bind to declared C3 when DR1 declares a chain');
+  const bDr3 = resolveLinkIdForQuotedLine('CHALLENGER', 'DR3', 'Matthew 1:20 answers CR3 Premise 1 on C1.', kimiWithDr3, clKimi);
+  assert.equal(bDr3.link_id, 'C1', 'WALL-20101 B: DR3 LINK 3 [premise 1] must carry through CR3 Premise 1 to target C1');
 
   // 2. Defect #2: parseTempLayerStatementReply + applyTempLayerStatementReply preserves same_as* on coupled_links CK -> UNFOOTED_L4
   const l4Rounds: Record<string, string> = {

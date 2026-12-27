@@ -171,9 +171,9 @@ test('WAR-2: Part 1 Debate Oracle Prompt Twin (B0, B1, revised B2, B3) exact wor
 });
 
 test('WAR-3: Part 2 Prompts (2.4 A/B/C + draft BAR patch) & Part 3 GAP-R38-2 exact 7/7 sites', () => {
-  // 2.4 A: Line 2 RESULT rule (updated per Wave AT Ruling 122 / Spot 1A)
+  // 2.4 A: Line 2 RESULT rule (updated per Wave AT Ruling 122 / Spot 1A + 80548f2c9 Commitment 15)
   const line2Expected =
-    'Line 2, exactly: RESULT: DEFENDER WINS | CHALLENGER WINS | UNDERDETERMINED -- one sentence a reader with no background understands. When the defender\'s chain survives (KEYSTONE: STANDS, DEFENSE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited premises], and 0 DEFENDER LINK BROKEN collisions), RESULT is DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT and WHICH HOLDS: DEFENDER is that seat\'s deciding vote). When the defender\'s chain fails (DEFENSE STANDING is COLLAPSED [2 or more conceded/unexhibited premises] OR KEYSTONE is BROKEN or WITHDRAWN) AND the challenger\'s chain survives (CHALLENGE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited premises] and 0 CHALLENGER LINK BROKEN collisions), RESULT is CHALLENGER WINS. KEYSTONE reads BROKEN or WITHDRAWN only on a textual break or withdrawal. When both chains fail, or when KEYSTONE reads STANDS with DEFENSE STANDING not COLLAPSED but a defender link is broken at a collision, write UNDERDETERMINED. Otherwise, RESULT is UNDERDETERMINED. The sentence gives the reason.';
+    "Line 2, exactly: RESULT: DEFENDER WINS | CHALLENGER WINS | UNDERDETERMINED -- one sentence a reader with no background understands. When the defender's chain survives (KEYSTONE: STANDS, DEFENSE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited non-keystone premises], and 0 DEFENDER LINK BROKEN collisions), RESULT is DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT and WHICH HOLDS: DEFENDER is that seat's deciding vote). When the defender's chain fails (DEFENSE STANDING is COLLAPSED [2 or more conceded/unexhibited premises] OR KEYSTONE is CONCEDED, WITHDRAWN, or BROKEN [including UNFOOTED_L4 / UNEXHIBITED]) AND the challenger's chain survives (KEYSTONE: STANDS [if named], CHALLENGE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited non-keystone premises] and 0 CHALLENGER LINK BROKEN collisions), RESULT is CHALLENGER WINS. KEYSTONE reads CONCEDED, WITHDRAWN, or BROKEN on a self-concession, an explicit withdrawal, a textual break at a collision, or when the keystone itself is left without footing (UNFOOTED_L4 / UNEXHIBITED). When both chains fail, or when KEYSTONE reads STANDS with DEFENSE STANDING not COLLAPSED but a defender link is broken at a collision, write UNDERDETERMINED. Otherwise, RESULT is UNDERDETERMINED. The sentence gives the reason.";
   assert.equal(PANEL_JUDGE_SYS_BASE.includes(line2Expected), true);
 
   // Draft rulebook patch appends BAR directly after "Otherwise, RESULT is UNDERDETERMINED."
@@ -185,9 +185,9 @@ test('WAR-3: Part 2 Prompts (2.4 A/B/C + draft BAR patch) & Part 3 GAP-R38-2 exa
     true,
   );
 
-  // 2.4 B: Commitment 8 shared tail across all 3 sites
+  // 2.4 B: Commitment 8 shared tail across all 3 sites (updated per 80548f2c9 Commitment 15)
   const c8Expected =
-    "When the defender's chain survives (KEYSTONE: STANDS, DEFENSE STANDING not COLLAPSED [0 or 1 conceded/unexhibited premises], 0 DEFENDER LINK BROKEN collisions, and no EXCLUSIVITY UNMET), the defender's unbroken chain stands under this chain-breaking burden, and LINK TALLY across P1..Pn records the collision-grade tally on the locked record (with WHICH HOLDS naming that seat's deciding vote).";
+    "When the defender's chain survives (KEYSTONE: STANDS, DEFENSE STANDING not COLLAPSED [0 or 1 conceded/unexhibited non-keystone premises], 0 DEFENDER LINK BROKEN collisions, and no EXCLUSIVITY UNMET), the defender's unbroken chain stands under this chain-breaking burden, and LINK TALLY across P1..Pn records the collision-grade tally on the locked record (with WHICH HOLDS naming that seat's deciding vote).";
   assert.equal(PANEL_METHOD_TOP.includes(c8Expected), true);
   assert.equal(POSTURE_PART2.includes(c8Expected), true);
   assert.equal(JUDGE_ENFORCER_JAGR.includes(c8Expected), true);

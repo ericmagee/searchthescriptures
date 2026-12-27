@@ -18,8 +18,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  buildChallengerPremiseToLinkMap,
   deriveSeatOutcome,
+  extractCanonicalChecklist,
+  extractDeclaredNarrowedLinkIds,
+  findLastRoundOfOwnLinks,
+  ownLinkId,
   resolveValidatedReconAcceptGrade,
+  validateJudgeLedger,
   STANDING_COLLAPSED,
   STANDING_KEYSTONE_BROKEN,
   STANDING_KEYSTONE_HELD,
@@ -31,6 +37,8 @@ import {
   KEYSTONE_STATUS_NARROWED_EXCESS,
   type VerdictLedger,
 } from '../core/verdict_ledger.ts';
+import { blocksOfSide, ownLinksNamed } from '../core/side_blocks.ts';
+import { linkBlocks } from '../core/recon_shown.ts';
 import {
   hasAllFourNonBlankKeystoneLayers,
   hasKeystoneOwnUnfootedEntry,
@@ -38,6 +46,7 @@ import {
 import {
   PHASE2_A1_ACKNOWLEDGMENT_RULE,
   PHASE2_S4_STATEMENT_ANSWERS_RULE,
+  resolveLinkIdForQuotedLine,
 } from '../core/bad_testimony_dashboard.ts';
 import { answersWordsWithGround, NO_GROUND_BINDS_NO_GRADE_RULE } from '../core/circular_ground.ts';
 import { syncKeystoneRulingCard } from '../core/sendback.ts';
@@ -464,6 +473,7 @@ test('C15-3 (WALL-20077 B Point 3): hasKeystoneOwnUnfootedEntry handles all 24 s
 
 test('C15-4: C4.4 CK own_grade UNFOOTED_L4, C7 KEYSTONE CONCEDED sync, P12 circular_ground anchor, and 80548f2c9 lines 182/204', () => {
   // C4.4: resolveValidatedReconAcceptGrade accepts UNFOOTED_L4 on CK in own_grade branch
+  // (complete with layers.links + reason so it passes with BOTH switches OFF and live switches ON)
   const ckOwn = resolveValidatedReconAcceptGrade(
     {
       item_id: 'CK',
@@ -474,8 +484,14 @@ test('C15-4: C4.4 CK own_grade UNFOOTED_L4, C7 KEYSTONE CONCEDED sync, P12 circu
         l1: 'Romans 1:3 "made of the seed of David according to the flesh"',
         l2: 'sperma (G4690, seed)',
         l3: 'Matthew 1:16 "Jacob begat Joseph"',
+        links: {
+          l1: 'Romans 1:3 states Davidic seed according to the flesh.',
+          l2: 'G4690 sperma denotes bodily offspring.',
+          l3: 'Matthew 1:16 traces Joseph as husband of Mary.',
+        },
         l4: 'CK lacks two-layer footing in DR1.',
       },
+      reason: 'CK is unfooted on the laid rows.',
       statement: 'CK is unfooted on the laid rows.',
     } as never,
     undefined,
@@ -519,4 +535,249 @@ test('C15-4: C4.4 CK own_grade UNFOOTED_L4, C7 KEYSTONE CONCEDED sync, P12 circu
   assert.ok(JUDGE_ENFORCER_USER_ROLE_REMINDER.includes('Commitment 15 by count alone without textual [L1]-[L3] exclusion or proved lack of footing'));
   assert.ok(JUDGE_ENFORCER_RULES.includes('for both sides alike (D<n> for the defender; C<n> or CK for the challenger)'));
   assert.ok(CURE_RULE_GENERAL.includes('or when D<n> itself is left without footing (UNFOOTED_L4 / UNEXHIBITED)'));
+});
+
+// ============================================================================
+// C15-5: WALL-20101 Point B -- Challenger DR3 LINK <n> Carry-Through Rule
+// ============================================================================
+test('C15-5 (WALL-20101 Point B): Challenger DR3 LINK n carries through CR3 premise to declared C<k>, explicit C<k> stays direct, unmapped premise gives null, across all 4 readers', () => {
+  const rounds: Record<string, string> = {
+    CR1: '### DECLARED CHAIN\n1. D1: Seed of David.',
+    DR1: [
+      '### DECLARED CHAIN',
+      '1. C1: Matthew 1:20 names the Holy Ghost.',
+      '2. C2: Luke 1:35 names overshadowing.',
+      '3. C3: Hebrews 7:14 states sprang out of Juda.',
+      '4. C4: Romans 1:3 seed through Mary.',
+      '5. C5: No man begot Christ.',
+    ].join('\n'),
+    CR3: [
+      "CHALLENGER'S UNSUPPORTED-L4 PREMISES:",
+      '1. LINK C4: "Romans 1:3 seed through Mary."',
+      'PRESSED WITH:',
+      '- Romans 1:3 "made of the seed of David according to the flesh" [L2] sperma [L3] Acts 2:30 -- MEANS: "seed"',
+      '2. LINK C1: "Matthew 1:20 names the Holy Ghost."',
+      'PRESSED WITH:',
+      '- Matthew 1:20 "that which is conceived in her is of the Holy Ghost" [L2] gennao [L3] Luke 1:35 -- MEANS: "origin"',
+      '3. LINK C5: "No man begot Christ."',
+      'PRESSED WITH:',
+      '- Luke 1:35 "the power of the Highest shall overshadow thee" [L2] episkiazo [L3] Matthew 1:20 -- MEANS: "overshadow"',
+    ].join('\n'),
+    DR2: '### LINK 2: NARROWED TO: Bare DR2 heading must NOT claim C2.\n### C3: NARROWED TO: Explicit C3 narrowing.\n[L1] Hebrews 7:14\n[L4] C3 narrowed.',
+    DR3: [
+      '### LINK 1: SUPPORTED',
+      '[L1] Romans 1:3',
+      '[L4] Unique body text for DR3 LINK 1 answering Premise 1 on C4.',
+      '',
+      '### LINK 5 [premise 2]: SUPPORTED',
+      '[L1] Matthew 1:20',
+      '[L4] Unique body text for DR3 LINK 5 answering Premise 2 on C1.',
+      '',
+      '### LINK 9: SUPPORTED',
+      '[L1] Genesis 1:1',
+      '[L4] Unique body text for DR3 LINK 9 with no CR3 Premise 9 target.',
+    ].join('\n'),
+    DR4: '### LINK 3\n[L4] Answers Premise 3 on C5.\n### C2\n[L4] Explicit C2 defense.',
+  };
+
+  const cl = extractCanonicalChecklist(rounds);
+  const premMap = buildChallengerPremiseToLinkMap(rounds, cl);
+  assert.equal(premMap.get(1), 'C4');
+  assert.equal(premMap.get(2), 'C1');
+  assert.equal(premMap.get(3), 'C5');
+  assert.equal(premMap.has(9), false);
+
+  // ownLinkId direct tests
+  assert.equal(ownLinkId('CHALLENGER', 1, '', { chalDeclaredInDr1: true, premiseToLink: premMap, roundKey: 'DR3' }), 'C4');
+  assert.equal(ownLinkId('CHALLENGER', 5, '[premise 2]', { chalDeclaredInDr1: true, premiseToLink: premMap, roundKey: 'DR3' }), 'C1');
+  assert.equal(ownLinkId('CHALLENGER', 9, '', { chalDeclaredInDr1: true, premiseToLink: premMap, roundKey: 'DR3' }), null);
+  assert.equal(ownLinkId('CHALLENGER', 2, '', { chalDeclaredInDr1: true, premiseToLink: premMap, roundKey: 'DR2' }), null);
+
+  // extractDeclaredNarrowedLinkIds: explicit C3 captured; bare DR2 LINK 2 NOT mapped to C2
+  const narrowed = extractDeclaredNarrowedLinkIds(rounds, 'CHALLENGER');
+  assert.equal(narrowed.has('C3'), true);
+  assert.equal(narrowed.has('C2'), false);
+
+  // findLastRoundOfOwnLinks: C4 -> 3, C1 -> 3, C5 -> 4, C2 -> 4
+  const lastR = findLastRoundOfOwnLinks(rounds, 'CHALLENGER');
+  assert.equal(lastR.get('C4'), 3);
+  assert.equal(lastR.get('C1'), 3);
+  assert.equal(lastR.get('C5'), 4);
+  assert.equal(lastR.get('C2'), 4);
+
+  // side_blocks: DR3 LINK 1 -> C4, DR3 LINK 5 [premise 2] -> C1, DR3 LINK 9 -> []
+  assert.deepEqual(ownLinksNamed('LINK 1: SUPPORTED', 'CHALLENGER', 'DR3', true, true, premMap), ['C4']);
+  assert.deepEqual(ownLinksNamed('LINK 5 [premise 2]: SUPPORTED', 'CHALLENGER', 'DR3', true, true, premMap), ['C1']);
+  assert.deepEqual(ownLinksNamed('LINK 9: SUPPORTED', 'CHALLENGER', 'DR3', true, true, premMap), []);
+  assert.deepEqual(ownLinksNamed('LINK C2: SUPPORTED', 'CHALLENGER', 'DR3', true, true, premMap), ['C2']);
+  const sideBlks = blocksOfSide(rounds, 'CHALLENGER');
+  assert.ok(sideBlks.some(b => b.round === 'DR3' && b.links.has('C4') && b.text.includes('Unique body text for DR3 LINK 1')));
+  assert.ok(sideBlks.some(b => b.round === 'DR3' && b.links.has('C1') && b.text.includes('Unique body text for DR3 LINK 5')));
+  assert.ok(!sideBlks.some(b => b.round === 'DR3' && b.links.has('C5') && b.text.includes('Unique body text for DR3 LINK 5')));
+
+  // recon_shown: linkBlocks finds DR3 LINK 5 [premise 2] under C1 and NOT under C5
+  assert.ok(linkBlocks(rounds, cl, 'C1').some(b => b.round === 'DR3' && b.text.includes('Unique body text for DR3 LINK 5')));
+  assert.ok(!linkBlocks(rounds, cl, 'C5').some(b => b.round === 'DR3' && b.text.includes('Unique body text for DR3 LINK 5')));
+
+  // bad_testimony_dashboard: resolveLinkIdForQuotedLine binds DR3 LINK 1 -> C4, LINK 5 [premise 2] -> C1, LINK 9 -> null
+  assert.equal(resolveLinkIdForQuotedLine('CHALLENGER', 'DR3', 'Unique body text for DR3 LINK 1 answering Premise 1 on C4.', rounds, cl).link_id, 'C4');
+  assert.equal(resolveLinkIdForQuotedLine('CHALLENGER', 'DR3', 'Unique body text for DR3 LINK 5 answering Premise 2 on C1.', rounds, cl).link_id, 'C1');
+  assert.equal(resolveLinkIdForQuotedLine('CHALLENGER', 'DR3', 'Unique body text for DR3 LINK 9 with no CR3 Premise 9 target.', rounds, cl).link_id, null);
+
+  // Explicit `LINK C<n>` / `LINK CK` headings in extractDeclaredNarrowedLinkIds and findLastRoundOfOwnLinks (#7374 Defect 2)
+  const explicitLinkRounds: Record<string, string> = {
+    CR1: '### DECLARED CHAIN\n1. D1: Seed of David.',
+    DR1: '### DECLARED CHAIN\n1. C1: Step one.\n2. C2: Step two.\n3. C4: Step four.',
+    DR2: '## LINK C4: NARROWED TO: Narrowed C4 claim.\n[L4] Narrowed C4.',
+    DR4: '## LINK CK: NARROWED TO: Narrowed CK claim.\n## LINK C2: Final defense of C2.',
+  };
+  const expNarrowed = extractDeclaredNarrowedLinkIds(explicitLinkRounds, 'CHALLENGER');
+  assert.equal(expNarrowed.has('C4'), true, '## LINK C4: NARROWED TO must be captured');
+  assert.equal(expNarrowed.has('CK'), true, '## LINK CK: NARROWED TO must be captured');
+  const expLast = findLastRoundOfOwnLinks(explicitLinkRounds, 'CHALLENGER');
+  assert.equal(expLast.get('C4'), 2, '## LINK C4 in DR2 must record last round 2');
+  assert.equal(expLast.get('CK'), 4, '## LINK CK in DR4 must record last round 4');
+  assert.equal(expLast.get('C2'), 4, '## LINK C2 in DR4 must record last round 4');
+});
+
+// ============================================================================
+// C15-6: WALL-20101 Point C -- Unlabeled CR3 Premise Resolution (Zero Presses Lost)
+// ============================================================================
+test('C15-6 (WALL-20101 Point C): Unlabeled CR3 premises resolve via (1) unquoted link name, (2) quoted line text vs DR1, (3) deterministic fallback with audit note; zero presses lost', () => {
+  const rounds: Record<string, string> = {
+    CR1: '### DECLARED CHAIN\n1. D1: Seed of David.',
+    DR1: [
+      '### DECLARED CHAIN',
+      '1. C1: Matthew 1:20 names the Holy Ghost as origin.',
+      '2. C2: Luke 1:35 names overshadowing power of the Highest.',
+      '3. C3: No human father begot Christ.',
+    ].join('\n'),
+    CR3: [
+      "CHALLENGER'S UNSUPPORTED-L4 PREMISES:",
+      '1. Under link C2 the challenger asserts overshadowing power ("Luke 1:35 names overshadowing power of the Highest.")',
+      'PRESSED WITH:',
+      '- Luke 1:35 "the power of the Highest shall overshadow thee" [L2] episkiazo [L3] Matthew 1:20 -- MEANS: "overshadow"',
+      '2. "Matthew 1:20 names the Holy Ghost as origin."',
+      'PRESSED WITH:',
+      '- Matthew 1:20 "that which is conceived in her is of the Holy Ghost" [L2] gennao [L3] Luke 1:35 -- MEANS: "origin"',
+      '3. "Unmatched paraphrase claim about Davidic lineage."',
+      'PRESSED WITH:',
+      '- Romans 1:3 "made of the seed of David according to the flesh" [L2] sperma [L3] Acts 2:30 -- MEANS: "seed"',
+    ].join('\n'),
+    DR3: [
+      '### LINK 1: SUPPORTED\n[L1] Luke 1:35\n[L4] Step 1.',
+      '### LINK 2: SUPPORTED\n[L1] Matthew 1:20\n[L4] Step 2.',
+      '### LINK 3: SUPPORTED\n[L1] Romans 1:3\n[L4] Step 3.',
+    ].join('\n'),
+  };
+  const cl = extractCanonicalChecklist(rounds);
+  const chalCols = cl.collisions.filter(c => c.target_side === 'CHALLENGER');
+  assert.equal(chalCols.length, 3, 'ALL 3 unlabeled CR3 premises MUST produce collisions (zero presses lost)');
+  assert.equal(chalCols.find(c => c.premise === 1)?.chal_link, 'C2', 'Step 1: unquoted link C2 resolved');
+  assert.equal(chalCols.find(c => c.premise === 2)?.chal_link, 'C1', 'Step 2: quoted line matched DR1 C1');
+  assert.equal(chalCols.find(c => c.premise === 3)?.chal_link, 'C3', 'Step 3: unmatched premise fell back to keystone C3');
+  assert.ok(
+    (cl.fallback_target_notes || []).some(n => n.includes('CHECKLIST_FALLBACK_TARGET') && /premise 3/i.test(n) && n.includes('C3')),
+    `Expected CHECKLIST_FALLBACK_TARGET audit note for Premise 3 -> C3, got ${JSON.stringify(cl.fallback_target_notes)}`,
+  );
+  assert.equal((cl.skipped_unlinked || []).length, 0, 'skipped_unlinked MUST be empty');
+
+  // Negative control (#7374 Defect 3): "Defender's Link 1" in unquoted prose MUST NOT falsely bind to C1;
+  // it must fall through to Step 2 quoted-line matching and bind to C3!
+  const defLinkMentionRounds: Record<string, string> = {
+    CR1: '### DECLARED CHAIN\n1. D1: Seed of David.',
+    DR1: [
+      '### DECLARED CHAIN',
+      '1. C1: Matthew 1:20 names the Holy Ghost as origin.',
+      '2. C2: Luke 1:35 names overshadowing power of the Highest.',
+      '3. C3: No human father begot Christ in the flesh.',
+    ].join('\n'),
+    CR3: [
+      "CHALLENGER'S UNSUPPORTED-L4 PREMISES:",
+      '1. Pressing Defender\'s Link 1 ("No human father begot Christ in the flesh.")',
+      'PRESSED WITH:',
+      '- Romans 1:3 "made of the seed of David according to the flesh" [L2] sperma [L3] Acts 2:30 -- MEANS: "seed"',
+    ].join('\n'),
+    DR3: '### LINK 1: SUPPORTED\n[L1] Romans 1:3\n[L4] Step 1.',
+  };
+  const clDefMention = extractCanonicalChecklist(defLinkMentionRounds);
+  assert.equal(
+    clDefMention.collisions.find(c => c.target_side === 'CHALLENGER' && c.premise === 1)?.chal_link,
+    'C3',
+    'Unquoted "Defender\'s Link 1" MUST NOT hijack Step 1 to C1; Step 2 quoted line must resolve to C3',
+  );
+});
+
+// ============================================================================
+// C15-7: WALL-20101 Point D(1) -- CK UNFOOTED_L4 Allowed When DR1 Declares a Chain
+// ============================================================================
+test('C15-7 (WALL-20101 Point D1): validateJudgeLedger allows UNFOOTED_L4 on CK when DR1 declares a chain even without separate [L4] block, and still refuses when DR1 has no declared chain and no [L4]', () => {
+  const validLayers = {
+    l1: 'Matthew 1:20 "that which is conceived in her is of the Holy Ghost"',
+    l2: 'gennao (G1080, to beget)',
+    l3: 'Romans 1:3 "made of the seed of David according to the flesh"',
+    links: { l1: 'Quotes Matthew 1:20.', l2: 'Cites G1080.', l3: 'Quotes Romans 1:3.' },
+    l4: 'CK has no two lower layers in DR1.',
+  };
+
+  // Case 1: DR1 declares a chain (no [L4] block) -> UNFOOTED_L4 on CK MUST NOT raise UNFOOTED_L4_NOT_PROVED
+  const declaredChainRounds: Record<string, string> = {
+    CR1: '### DECLARED CHAIN\n1. D1: Seed of David.',
+    DR1: '### DECLARED CHAIN\n1. C1: First step.\n2. C2: Keystone conclusion.',
+  };
+  const clDeclared = extractCanonicalChecklist(declaredChainRounds);
+  const ledgerDeclared: VerdictLedger = {
+    links: [
+      { id: 'D1', side: 'DEFENDER', status: 'STANDS', layers: validLayers, statement: 'D1 stands.' },
+      { id: 'CK', side: 'CHALLENGER', status: 'UNFOOTED_L4', is_keystone: true, layers: validLayers, statement: 'CK is unfooted.' },
+    ],
+    answer_checks: [],
+    collisions: [],
+  };
+  const valDeclared = validateJudgeLedger(ledgerDeclared, declaredChainRounds, undefined, clDeclared);
+  assert.equal(
+    valDeclared.defects.some(d => d.item_id === 'CK' && /cannot be graded UNFOOTED_L4 without a \[DR1\] block/i.test(d.reason)),
+    false,
+    `Expected NO stray-sentence CK guard defect when DR1 declares a chain, got ${JSON.stringify(valDeclared.defects)}`,
+  );
+
+  // Case 2: DR1 declares NO chain and has NO [L4] tag -> UNFOOTED_L4 on CK MUST STILL raise stray-sentence guard defect
+  const noChainNoL4Rounds: Record<string, string> = {
+    CR1: '### DECLARED CHAIN\n1. D1: Seed of David.',
+    DR1: 'No man begot Christ. Plain prose with no declared chain and no L4 tag.',
+  };
+  const valNoChain = validateJudgeLedger(ledgerDeclared, noChainNoL4Rounds, undefined, {
+    defender_links: [{ id: 'D1', side: 'DEFENDER', claim: 'Seed of David.', is_keystone: true }],
+    challenger_links: [{ id: 'CK', side: 'CHALLENGER', claim: 'No man begot Christ.', is_keystone: true }],
+    pressed_verses: [],
+    collisions: [],
+  });
+  assert.equal(
+    valNoChain.defects.some(d => d.item_id === 'CK' && /cannot be graded UNFOOTED_L4 without a \[DR1\] block/i.test(d.reason)),
+    true,
+    `Expected stray-sentence CK guard defect when DR1 has neither declared chain nor [L4] tag, got ${JSON.stringify(valNoChain.defects)}`,
+  );
+});
+
+// ============================================================================
+// C15-8: WALL-20101 Point D(2) -- Joined-List Keystone UNFOOTED_L4 Shapes
+// ============================================================================
+test('C15-8 (WALL-20101 Point D2): hasKeystoneOwnUnfootedEntry matches joined-ID lists (D3 and D5, C3 and C5, D1, D3, and D5, D3 & D5) while rejecting neighbor-only grades & negations', () => {
+  // Positives
+  assert.equal(hasKeystoneOwnUnfootedEntry(['D3 and D5: UNFOOTED_L4 (no two lower layers)'], 'D5'), true);
+  assert.equal(hasKeystoneOwnUnfootedEntry(['D3 and D5: UNFOOTED_L4 (no two lower layers)'], 'D3'), true);
+  assert.equal(hasKeystoneOwnUnfootedEntry(['C3 and C5: UNFOOTED_L4'], 'C5'), true);
+  assert.equal(hasKeystoneOwnUnfootedEntry(['D1, D3, and D5: UNFOOTED_L4'], 'D5'), true);
+  assert.equal(hasKeystoneOwnUnfootedEntry(['D3 & D5 (UNFOOTED_L4)'], 'D5'), true);
+  assert.equal(hasKeystoneOwnUnfootedEntry(['D3: STANDS and D5: UNFOOTED_L4'], 'D5'), true);
+
+  // Negatives (MUST remain false! Includes #7374 Defect 1 prose & negation bypass controls)
+  assert.equal(hasKeystoneOwnUnfootedEntry(['D3: UNFOOTED_L4 and D5: STANDS'], 'D5'), false);
+  assert.equal(hasKeystoneOwnUnfootedEntry(['D3 and D5 are not UNFOOTED_L4'], 'D5'), false);
+  assert.equal(hasKeystoneOwnUnfootedEntry(['D3 and D4: UNFOOTED_L4; D5: STANDS'], 'D5'), false);
+  assert.equal(hasKeystoneOwnUnfootedEntry(['D5: STANDS; D3 and D4: UNFOOTED_L4'], 'D5'), false);
+  assert.equal(hasKeystoneOwnUnfootedEntry(['Defender argued D3 and D5: UNFOOTED_L4 does not hold'], 'D5'), false);
+  assert.equal(hasKeystoneOwnUnfootedEntry(['Not D3 and D5: UNFOOTED_L4'], 'D5'), false);
+  assert.equal(hasKeystoneOwnUnfootedEntry(['I reject D3 and D5: UNFOOTED_L4'], 'D5'), false);
+  assert.equal(hasKeystoneOwnUnfootedEntry(['D3: STANDS and D5: UNFOOTED_L4 does not hold'], 'D5'), false);
 });

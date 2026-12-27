@@ -294,6 +294,7 @@ export interface CanonicalChecklist {
   pressed_verses: CanonicalPressedVerse[];
   collisions: CanonicalCollision[];
   skipped_unlinked?: string[];
+  fallback_target_notes?: string[];
 }
 
 /**
@@ -1543,6 +1544,131 @@ function normLayerDedupKey(v?: string): string {
     .trim();
 }
 
+const UNLABELED_PREMISE_STOP_WORDS = new Set<string>([
+  'that', 'this', 'with', 'from', 'have', 'been', 'were', 'which', 'there', 'their',
+  'would', 'could', 'should', 'about', 'against', 'into', 'onto', 'upon', 'only', 'also',
+  'does', 'done', 'what', 'when', 'where', 'while', 'than', 'then', 'them', 'they',
+  'these', 'those', 'some', 'such', 'same', 'more', 'most', 'very', 'here', 'each',
+  'both', 'other', 'over', 'under', 'after', 'before', 'without', 'within', 'through',
+  'between', 'inference', 'step', 'assumes', 'rows', 'give', 'gives', 'therefore',
+  'because', 'propping', 'props', 'premise', 'claim', 'link', 'links', 'answer',
+  'challenger', 'defender', 'round', 'stated', 'says', 'said', 'read', 'reads',
+]);
+
+function significantUnlabeledTokens(s: string): Set<string> {
+  const out = new Set<string>();
+  const norm = normClaimForMatch(s);
+  for (const w of norm.split(' ')) {
+    if (w.length >= 4 && !UNLABELED_PREMISE_STOP_WORDS.has(w) && !/^\d+$/.test(w)) {
+      out.add(w);
+    }
+  }
+  return out;
+}
+
+/**
+ * WALL-20101 Point C: resolves a Challenger CR3 premise that carries NO explicit link label
+ * (`!e.link_raw`) so zero presses are lost when the declared chain is shorter or reordered:
+ * 1. Read the link the premise names in words (outside quotation marks, e.g. `which props C4`).
+ * 2. Match the premise's quoted line (and header) against the declared chain (and DR1 blocks).
+ * 3. Fall back to a deterministic named link (keystone / last link) with an audit note.
+ */
+function resolveChallengerUnlabeledPremiseTarget(
+  premise: number,
+  premiseHeader: string,
+  pressedRef: string,
+  chalLinks: CanonicalLink[],
+  chalIdSet: Set<string>,
+  chalKeystoneId: string,
+  dr1: string,
+  chalDeclaredInDr1: boolean,
+): { targetId: string | null; auditNote?: string } {
+  if (chalLinks.length === 0) return { targetId: null };
+  const hdr = String(premiseHeader || '').trim();
+
+  // Step 1: read the link the premise names in words (outside quoted Challenger text).
+  // Restrict bare `LINK <n>` to Challenger-propping wording and never match Defender's Link <n>.
+  const unquotedHdr = hdr.replace(/["\u201C][^"\u201C\u201D]*["\u201D]/g, ' ');
+  const namedPropPatterns: RegExp[] = [
+    /\b(?:(?:which\s+)?props?|propping|aims?\s+at|targets?|on)\s+(?:LINK\s+)?(C\d+|CK)\b/gi,
+    /\b(C\d+|CK)\b/gi,
+    /\b(?:(?:which\s+)?props?|propping|aims?\s+at|targets?|challenger(?:'s|\u2019s)?)\s+(?:challenger(?:'s|\u2019s)?\s+)?LINK\s+(\d{1,2})\b/gi,
+  ];
+  for (const re of namedPropPatterns) {
+    for (const m of unquotedHdr.matchAll(re)) {
+      const idx = m.index ?? 0;
+      const before = unquotedHdr.slice(Math.max(0, idx - 24), idx).toLowerCase();
+      if (/\b(?:defender(?:'s|\u2019s)?|my|our|against)\s*$/.test(before)) continue;
+      const raw = String(m[1] || '').toUpperCase();
+      const cand = /^\d+$/.test(raw) ? `C${raw}` : raw;
+      if (chalIdSet.has(cand)) return { targetId: cand };
+    }
+  }
+
+  // Step 2: match the premise's quoted line (and header/verse refs) against the chain.
+  const quotedRuns = [...hdr.matchAll(/["\u201C]([^"\u201C\u201D]{8,})["\u201D]/g)]
+    .map(m => m[1])
+    .filter(q => normClaimForMatch(q).split(' ').filter(Boolean).length >= 3);
+  const quotedNorms = quotedRuns.map(normClaimForMatch);
+  const quoteToks = significantUnlabeledTokens(quotedRuns.join(' '));
+  const hdrToks = significantUnlabeledTokens(hdr);
+  const premRefs = new Set<string>([...extractVerseRefs(hdr), ...extractVerseRefs(pressedRef)]);
+
+  let bestId: string | null = null;
+  let bestScore = 0;
+  for (const cl of chalLinks) {
+    const claimNorm = normClaimForMatch(cl.claim);
+    const claimToks = significantUnlabeledTokens(cl.claim);
+    const claimRefs = new Set<string>(extractVerseRefs(cl.claim));
+    const headedBlock =
+      chalDeclaredInDr1 && cl.num > 0
+        ? findDr1HeadedLinkBlock(dr1, cl.num)
+        : cl.id.toUpperCase() === 'CK'
+          ? findDr1KeystoneL4Block(dr1, cl.claim)
+          : null;
+    const blockNorm = headedBlock ? normClaimForMatch(headedBlock) : '';
+    const blockToks = headedBlock ? significantUnlabeledTokens(headedBlock) : new Set<string>();
+
+    let score = 0;
+    for (const qn of quotedNorms) {
+      const qWords = qn.split(' ').filter(Boolean).length;
+      if (claimNorm.includes(qn) || (claimNorm.length >= 12 && qn.includes(claimNorm))) {
+        score += 1000 + qWords * 10;
+      } else if (blockNorm && (blockNorm.includes(qn) || (blockNorm.length >= 12 && qn.includes(blockNorm)))) {
+        score += 400 + qWords * 5;
+      }
+    }
+    for (const t of quoteToks) {
+      if (claimToks.has(t)) score += 20;
+      else if (blockToks.has(t)) score += 5;
+    }
+    for (const t of hdrToks) {
+      if (claimToks.has(t)) score += 8;
+    }
+    for (const r of premRefs) {
+      if (claimRefs.has(r)) score += 15;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestId = cl.id.toUpperCase();
+    }
+  }
+  if (bestId && bestScore >= 30) {
+    return { targetId: bestId };
+  }
+
+  // Step 3: named fallback with its audit note -- zero presses lost.
+  const fallbackId = (chalKeystoneId && chalIdSet.has(chalKeystoneId)
+    ? chalKeystoneId
+    : chalLinks[chalLinks.length - 1]?.id || ''
+  ).toUpperCase();
+  if (!fallbackId) return { targetId: null };
+  return {
+    targetId: fallbackId,
+    auditNote: `[AUDIT: CHECKLIST_FALLBACK_TARGET -- CR3 premise ${premise} had no explicit link label or chain match; bound to fallback ${fallbackId}]`,
+  };
+}
+
 export function extractCanonicalChecklist(
   rounds: Record<string, string | null | undefined>,
 ): CanonicalChecklist {
@@ -1722,6 +1848,8 @@ export function extractCanonicalChecklist(
   const seenPressed = new Set<string>();
   const skippedUnlinked: string[] = [];
   const skippedSeen = new Set<string>();
+  const fallbackNotes: string[] = [];
+  const fallbackSeen = new Set<string>();
 
   type GroupKey = string;
   const premGroups = new Map<
@@ -1751,7 +1879,7 @@ export function extractCanonicalChecklist(
         }
       }
     } else if (chalDeclaredInDr1) {
-      // Case A (WALL-19974 C / 19987 B / 19997 C / 19081 Points 1-2): Challenger declared a [DR1] chain.
+      // Case A (WALL-19974 C / 19987 B / 19997 C / 19081 Points 1-2 / WALL-20101 C): Challenger declared a [DR1] chain.
       const linkRawUp = String(e.link_raw || '').trim().toUpperCase();
       if (linkRawUp === 'CK') {
         if (chalKeystoneLink) {
@@ -1765,9 +1893,22 @@ export function extractCanonicalChecklist(
         const cand = `C${e.link}`;
         if (chalIdSet.has(cand)) targetId = cand;
       } else if (!linkRawUp) {
-        // Legacy unlabelled premise fallback
-        const cand = `C${e.premise}`;
-        if (chalIdSet.has(cand)) targetId = cand;
+        // WALL-20101 Point C: unlabeled premise -> link named in words -> quoted line vs chain -> named fallback + audit note.
+        const resolved = resolveChallengerUnlabeledPremiseTarget(
+          e.premise,
+          e.premise_header || '',
+          e.ref,
+          chalLinks,
+          chalIdSet,
+          chalKeystoneId,
+          dr1,
+          true,
+        );
+        targetId = resolved.targetId;
+        if (resolved.auditNote && !fallbackSeen.has(resolved.auditNote)) {
+          fallbackSeen.add(resolved.auditNote);
+          fallbackNotes.push(resolved.auditNote);
+        }
       }
       if (!targetId) {
         const note = `[AUDIT: CHECKLIST_UNNAMED_TARGET -- CR3 premise ${e.premise} has no declared Challenger link (link=${e.link_raw ?? e.link ?? 'none'})]`;
@@ -1777,7 +1918,7 @@ export function extractCanonicalChecklist(
         }
       }
     } else {
-      // Case B (no declared [DR1] chain): fallback to DR3 link blocks + WALL-19081 Points 1-2 CK aim.
+      // Case B (no declared [DR1] chain): fallback to DR3 link blocks + WALL-19081 Points 1-2 CK aim + WALL-20101 C.
       const linkRawUp = String(e.link_raw || '').trim().toUpperCase();
       const aimsAtCk =
         linkRawUp === 'CK' &&
@@ -1801,6 +1942,22 @@ export function extractCanonicalChecklist(
         }
       } else if (chalIdSet.has(premCand)) {
         targetId = premCand;
+      } else if (!linkRawUp) {
+        const resolved = resolveChallengerUnlabeledPremiseTarget(
+          e.premise,
+          e.premise_header || '',
+          e.ref,
+          chalLinks,
+          chalIdSet,
+          chalKeystoneId,
+          dr1,
+          false,
+        );
+        targetId = resolved.targetId;
+        if (resolved.auditNote && !fallbackSeen.has(resolved.auditNote)) {
+          fallbackSeen.add(resolved.auditNote);
+          fallbackNotes.push(resolved.auditNote);
+        }
       }
       if (!targetId) {
         const note = `[AUDIT: CHECKLIST_UNNAMED_TARGET -- CR3 premise ${e.premise} has no matching DR3 link ${premCand}]`;
@@ -1872,6 +2029,7 @@ export function extractCanonicalChecklist(
     pressed_verses: pressed,
     collisions,
     ...(skippedUnlinked.length > 0 ? { skipped_unlinked: skippedUnlinked } : {}),
+    ...(fallbackNotes.length > 0 ? { fallback_target_notes: fallbackNotes } : {}),
   };
 }
 
@@ -3466,14 +3624,74 @@ export function sideAnsweredPressedVerse(
 }
 
 /**
- * Hotfix 13 (`WALL-16338 B8` / `A6` + `WALL-16406 N1/ADD 2`): deterministically extracts link IDs
- * (`D<k>` or `C<k>`) that a side explicitly headed `LINK <k>: NARROWED TO:` / `D<k>: NARROWED TO:` /
- * `C<k>: NARROWED TO:` in its own rounds (`CR2..CR4` for Defender; `DR3..DR4` ONLY for Challenger,
- * leaving `DR2` out because `DR2` numbers Challenger's own chain rather than the `DR3` checklist).
- * For Challenger, keys on explicit `[premise m]` / `(premise m)` first (matching `parseLinkRoundBlocks`),
- * supports multiple parenthetical/bracket annotations and `: | -- | \u2014 | \u2013` delimiters, and skips
- * excluded opponent sections (`OPPONENT'S GRANTS`, `OPPONENT'S CONTRADICTIONS`, `GAPS LEFT OPEN`)
- * and quoted opponent lines.
+ * WALL-20101 Point B: builds the exact Challenger CR3 premise -> declared chain link ID map
+ * (`premiseNum -> 'C<k>' | 'CK'`) from the same collision target map used by `extractCanonicalChecklist`.
+ * A premise with no target is omitted so Round 3/4 `LINK n` gives no link.
+ */
+export function buildChallengerPremiseToLinkMap(
+  rounds: Record<string, string | null | undefined>,
+  checklist?: CanonicalChecklist | null,
+): Map<number, string> {
+  const out = new Map<number, string>();
+  const cl = checklist || extractCanonicalChecklist(rounds);
+  for (const c of cl.collisions || []) {
+    if (c.target_side === 'CHALLENGER' && c.chal_link && Number.isInteger(c.premise) && c.premise >= 1) {
+      const id = String(c.chal_link).trim().toUpperCase();
+      if (/^(?:C\d+|CK)$/.test(id) && !out.has(c.premise)) {
+        out.set(c.premise, id);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Resolves a `LINK <n>` heading (with optional `[premise m]` / `(premise m)` annotation) to its
+ * canonical link ID (`D<k>`, `C<k>`, or `CK`) per `WALL-20101 B`:
+ * - For Defender: `D<linkNum>`.
+ * - For Challenger: `[premise m]` goes FIRST (`premNum = m ?? linkNum`).
+ *   - When `[DR1]` declared a chain (`chalDeclaredInDr1 === true`): in Rounds 3 and 4 (`DR3`/`DR4`,
+ *     or omitted roundKey), carries `premNum` through `premiseToLink` (the collision map); a premise
+ *     with no target gives `null` (no link). In `DR1`/`DR2`, `LINK n` presses Defender and gives `null`.
+ *   - When `[DR1]` declared NO chain (legacy Case B): returns `C<premNum>`.
+ */
+export function ownLinkId(
+  side: LedgerSide,
+  linkNum: number,
+  annotRaw: string | undefined,
+  opts?: {
+    chalDeclaredInDr1?: boolean;
+    premiseToLink?: ReadonlyMap<number, string> | null;
+    roundKey?: string;
+  },
+): string | null {
+  if (side === 'DEFENDER') {
+    return Number.isInteger(linkNum) && linkNum >= 1 && linkNum <= 12 ? `D${linkNum}` : null;
+  }
+  const annot = (annotRaw || '').trim();
+  const pm = annot.match(/\bpremise\s+(\d+)\b/i);
+  const premiseNum = pm ? Number(pm[1]) : NaN;
+  const keyNum =
+    Number.isInteger(premiseNum) && premiseNum >= 1 && premiseNum <= 12
+      ? premiseNum
+      : linkNum;
+  if (!Number.isInteger(keyNum) || keyNum < 1 || keyNum > 12) return null;
+  if (opts?.chalDeclaredInDr1) {
+    const rk = String(opts.roundKey || '').trim().toUpperCase();
+    if (rk === 'DR1' || rk === 'DR2') return null;
+    const mapped = opts.premiseToLink?.get(keyNum);
+    return mapped ? mapped.toUpperCase() : null;
+  }
+  return `C${keyNum}`;
+}
+
+/**
+ * Hotfix 13 (`WALL-16338 B8` / `A6` + `WALL-16406 N1/ADD 2`) + `WALL-20101 B`:
+ * deterministically extracts link IDs (`D<k>`, `C<k>`, or `CK`) that a side explicitly headed
+ * `LINK <k>: NARROWED TO:` / `D<k>: NARROWED TO:` / `C<k>: NARROWED TO:` / `CK: NARROWED TO:`
+ * in its own rounds. `C<n>` / `CK` named in words stays the chain link; when Challenger declared a
+ * `[DR1]` chain, `LINK <n>` in `DR3`/`DR4` carries through premise `n` (`[premise m]` first) to the
+ * link that premise aims at by the collision map (a premise with no target gives no link).
  */
 export function extractDeclaredNarrowedLinkIds(
   rounds: Record<string, string | null | undefined>,
@@ -3483,36 +3701,46 @@ export function extractDeclaredNarrowedLinkIds(
   const sidePrefix = side === 'DEFENDER' ? 'D' : 'C';
   const oppTagRe = side === 'DEFENDER' ? /\[\s*DR[1-4]\s*\]/i : /\[\s*CR[1-4]\s*\]/i;
   const narrowedHeadRe = new RegExp(
-    `^(?:LINK\\s+(\\d+)|${sidePrefix}(\\d+))((?:\\s*(?:\\[[^\\]\\n]*\\]|\\([^)\\n]*\\)))*)\\s*(?::|--|\\u2014|\\u2013)\\s*NARROWED\\s+TO\\b`,
+    `^(?:LINK\\s+(\\d+)|(?:LINK\\s+)?(${sidePrefix}(?:\\d+|K)))((?:\\s*(?:\\[[^\\]\\n]*\\]|\\([^)\\n]*\\)))*)\\s*(?::|--|\\u2014|\\u2013)\\s*NARROWED\\s+TO\\b`,
     'i',
   );
   const chalDeclared = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
-  forEachOwnRoundLine(rounds, side, (headingStripped, clean) => {
+  const chalPremMap = chalDeclared ? buildChallengerPremiseToLinkMap(rounds) : null;
+  forEachOwnRoundLine(rounds, side, (headingStripped, clean, rk) => {
     const m = headingStripped.match(narrowedHeadRe);
     if (!m) return;
     const beforeMatch = clean.slice(0, clean.search(/NARROWED\s+TO/i));
     if (oppTagRe.test(beforeMatch)) return;
-    const keyNum = ownLinkNum(side, Number(m[1] || m[2]), m[3], chalDeclared);
-    if (keyNum) out.add(`${sidePrefix}${keyNum}`);
+    if (m[2]) {
+      out.add(m[2].toUpperCase());
+      return;
+    }
+    const resolved = ownLinkId(side, Number(m[1]), m[3], {
+      chalDeclaredInDr1: chalDeclared,
+      premiseToLink: chalPremMap,
+      roundKey: rk,
+    });
+    if (resolved) out.add(resolved);
   });
   return out;
 }
 
-/** The checklist number of a link that a side heads by its own number: when Challenger declared a DR1 chain, LINK <n> governs directly; otherwise legacy [premise m] governs. */
+/**
+ * Numeric wrapper around `ownLinkId` (returns `number` for `D<n>`/`C<n>`, `null` for `CK` or unmapped).
+ * When `chalDeclaredInDr1` is true, carries `LINK <n>` (`[premise m]` first) through `premiseToLink`
+ * (returning `null` when the premise has no target).
+ */
 export function ownLinkNum(
   side: LedgerSide,
   linkNum: number,
   annotRaw: string | undefined,
   chalDeclaredInDr1 = false,
+  premiseToLink?: ReadonlyMap<number, string> | null,
 ): number | null {
-  const annot = (annotRaw || '').trim();
-  const pm = side === 'CHALLENGER' && !chalDeclaredInDr1 ? annot.match(/\bpremise\s+(\d+)\b/i) : null;
-  const premiseNum = pm ? Number(pm[1]) : NaN;
-  const keyNum =
-    Number.isInteger(premiseNum) && premiseNum >= 1 && premiseNum <= 12
-      ? premiseNum
-      : linkNum;
-  return Number.isInteger(keyNum) && keyNum >= 1 && keyNum <= 12 ? keyNum : null;
+  const id = ownLinkId(side, linkNum, annotRaw, { chalDeclaredInDr1, premiseToLink });
+  if (!id) return null;
+  const m = id.match(/^[DC](\d+)$/i);
+  return m ? Number(m[1]) : null;
 }
 
 /** Every line of a side's own later rounds that is its own speech: no opponent section, no quoted line. */
@@ -3571,16 +3799,23 @@ export function findLastRoundOfOwnLinks(
   const out = new Map<string, number>();
   const p = side === 'DEFENDER' ? 'D' : 'C';
   const linkHeadRe = /^LINK\s+(\d+)((?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))*)\s*(?::|--|\u2014|\u2013|$)/i;
-  const ownIdsRe = new RegExp(`^${p}(?:\\d+|K)\\b(?:\\s*(?:,|and|&|to|through|-|\\u2013)\\s*(?:and\\s+)?${p}(?:\\d+|K)\\b)*`);
+  const ownIdsRe = new RegExp(
+    `^(?:(?:LINK|Link|link)\\s+)?${p}(?:\\d+|K)\\b(?:\\s*(?:,|and|&|to|through|-|\\u2013)\\s*(?:and\\s+)?(?:(?:LINK|Link|link)\\s+)?${p}(?:\\d+|K)\\b)*`,
+  );
   // "D1: [DR2] ..." and "D1: "..."" list the other side's words under this side's link.
   const otherSpeechRe = /^\s*(?:of\s+)?(?:[:.]|--|\u2014|\u2013)?\s*\[\s*(?:CR|DR)[1-4]\s*\]/i;
   const chalDeclaredLast = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
+  const chalPremMapLast = chalDeclaredLast ? buildChallengerPremiseToLinkMap(rounds) : null;
   forEachOwnRoundLine(rounds, side, (line, _clean, rk) => {
     const n = Number(rk[2]);
     const lm = line.match(linkHeadRe);
     if (lm) {
-      const num = ownLinkNum(side, Number(lm[1]), lm[2], chalDeclaredLast);
-      if (num) out.set(`${p}${num}`, n);
+      const resolved = ownLinkId(side, Number(lm[1]), lm[2], {
+        chalDeclaredInDr1: chalDeclaredLast,
+        premiseToLink: chalPremMapLast,
+        roundKey: rk,
+      });
+      if (resolved) out.set(resolved, n);
       return;
     }
     const im = line.match(ownIdsRe);
@@ -4398,7 +4633,9 @@ export function validateJudgeLedger(
     // (b) when separate C<k> links exist, CK must provide same_as = "C<k>" (with both lines quoted) or "NONE" (19081 Point 3).
     if (id === 'CK' && l.status === 'UNFOOTED_L4') {
       const dr1Raw = String(rounds.DR1 || rounds.gr1 || '');
-      if (dr1Raw.trim().length > 0) {
+      // WALL-20101 D(1): keep the DR1 [L4]-block guard ONLY where no chain was declared in Round 1
+      // (matching Defender keystone symmetry when a Round 1 chain IS declared).
+      if (dr1Raw.trim().length > 0 && !hasDeclaredChallengerChain(rounds)) {
         const ckClaim =
           checklist?.challenger_links?.find(cl => cl.id.trim().toUpperCase() === 'CK')?.claim ||
           extractFallbackCkFromDr1(dr1Raw);
