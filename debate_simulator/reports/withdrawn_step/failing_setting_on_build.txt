@@ -1,0 +1,359 @@
+phase100_judges_layers_sendback.test.ts :: P100-1: exact Place 1 JUDGES_LAYERS_RULE_240 MD5, default-OFF invariance, and prompt wiring
+phase100_judges_layers_sendback.test.ts :: P100-2: clean replies with BOTH string and object layers.links shapes trigger 0 send-backs
+phase100_judges_layers_sendback.test.ts :: P100-3: Spark Run 77 shape triggers 1 dedicated-step per-ID send-back and merges layers with ZERO vote change
+phase100_judges_layers_sendback.test.ts :: P100-4: still missing / NO VERSE / l4>240 / unlaid verse / KJV mismatch / error after 1 send-back -> NO 2nd send-back, violations recorded, vote unchanged
+phase100_judges_layers_sendback.test.ts :: P100-5: default-OFF switch leaves bare ledgers untouched with 0 send-backs and 0 routing change
+phase100_judges_layers_sendback.test.ts :: P100-6: applyJudgeLayersSendBackReply supports full-ledger fallback shape while preserving every vote
+phase100_judges_layers_sendback.test.ts :: P100-8: cut-reply guard keeps whole reply (stop) and refuses cut reply (length/max_tokens) as PENDING_STEP2 then DISQUALIFIED on cut retry
+phase100_judges_layers_sendback.test.ts :: P100-9: W4 l1 check refuses missing KJV verse and cut l1 verse, and accepts whole l1 verse (with/without 1611 margin)
+phase100_judges_layers_sendback.test.ts :: P100-10: alternate judges (WALL-17427 \#1): missing layers sent back ONCE before Recon, vote preserved, violations recorded; clean alternate costs 0 extra passes
+phase100_judges_layers_sendback.test.ts :: P100-W2: a seated spare whose layers send-back is done goes to its second judging, not back into the statement step (WALL-18257 item 9)
+phase100_judges_layers_sendback.test.ts :: P100-W3: one closing mark too many costs no judge its seat; a sheet that stays unreadable goes back with the place, and both replies are kept (Wall 18698)
+phase102_reader_blank_tail.test.ts :: BT-5: callDashboardModelWithRetry repairs both admin and backup with note, refuses P3 and non-blank cuts
+phase103_unnumbered_l2_words.test.ts :: UW-5: End-to-end resolveDashboardLexiconSheet + stagePhase2ReadingsStep1 feeds enlarged sheet to readers and holds back CLASS 3 on added words; stages_rounds.ts untouched
+phase104_class3_entry_stands.test.ts :: C3-1: Default OFF keeps 100% legacy behavior (no Class 3 single-reader standing, legacy B1 & P2 text)
+phase104_class3_entry_stands.test.ts :: C3-2: Switch ON allows CLASS 3 only, blocks CLASS 1/2/4 & any objection, sets stood_without_objection at both :5948 and :5925, survives :6203, serves exact 23d1d6ee7 text
+phase104_class3_entry_stands.test.ts :: C3-4: Join test (ea174c8fa + 477098950): unnumbered [L2] word held before served-sheet AND coexists with backup_objected_lines + stood_without_objection across R2->R3
+phase106_glm_comprehension_line.test.ts :: GLC-2: callDashboardModelWithRetry sends exact training-ban + comprehension head lines on all GLM (btd_admin) and Luna (btd_backup) calls
+phase107_readers_enforcers_layers_rule.test.ts :: LR-1: OFF leaves every prompt unchanged; ON puts the rule and the layers form in each
+phase107_readers_enforcers_layers_rule.test.ts :: LR-2: Final Oversight and grants messages carry the rule only when the switch is on
+phase107_readers_enforcers_layers_rule.test.ts :: LR-3: decisions without layers are named; NO VERSE is refused for CLASS 1 and Central Enforcer
+phase107_readers_enforcers_layers_rule.test.ts :: LR-4: a grants reply with LAYERS lines parses to the same entries, and a missing line is named
+phase107_readers_enforcers_layers_rule.test.ts :: LR-6: Central Enforcer (WALL-17475 C1 & E(2)) is OFF-invariant and ON carries 130-char rule without NO VERSE, 240-char judge line, links before grade/answer, and updated L2
+phase108_commit6_p6_verses_call_costs.test.ts :: C6-2: l1 whole-verse check catches BOTH Sol form AND Terra >40-char prose/NOT LAID form AND unquoted NOT LAID, while passing actual whole verse
+phase108_commit6_p6_verses_call_costs.test.ts :: C6-3: P6 sets max_tokens=64000, stores per-reader audit records, flags truncation/error as NOT_CHECKED (never PASS), and prints NOT CHECKED in formatJudgeRecordS7
+phase108_commit6_p6_verses_call_costs.test.ts :: C6-5 (WALL-17515 d): phase2_readings_by_round stores P1/P2/P3/P5 raw replies and parsed metadata for R2, R3, and R4 without overwriting earlier rounds
+phase109_commit7_exit_interview.test.ts :: EI-8: normForVerseMatch preserves 1611 KJV italic words inside [...] while stripping 1611 margin notes and accepts unquoted/prefixed verbatim l1 while rejecting truncated/paraphrased quotes
+phase109_commit7_exit_interview.test.ts :: EI-10 (WALL-17540 F2 + W3 WALL-17569 \#1): P6 reply without items OR with empty items:[] fails parsed_ok and marks NOT_CHECKED instead of VIOLATIONS: 0
+phase110_commit8_weigh_first_override.test.ts :: C8-1: Default OFF (unset, false, or WF=true with JL=false) leaves all prompts, checklists, and concede validation 0-byte unchanged
+phase110_commit8_weigh_first_override.test.ts :: C8-2: Switch ON (WF=true AND JL=true) places exact verbatim Draft 7 texts 1x each in Judges, Central Enforcer, and Final Oversight with zero anchor loss
+phase110_commit8_weigh_first_override.test.ts :: C8-3: OVERRIDE_QUOTES_NONE_OF_THREE fires for judges (even empty ack), Central Enforcer, and Final Oversight; passes when any of the 3 is quoted
+phase110_commit8_weigh_first_override.test.ts :: C8-4: Central Enforcer sends back ONCE with verbatim OVERRIDE text when keystone OVERRIDE quotes none of the three
+phase110_commit8_weigh_first_override.test.ts :: C8-5: Per-line -- MEANS: press-line + ANSWER block extractor & checklist printing (synthetic zero-bleed + real ts73 checkpoint)
+phase110_commit8_weigh_first_override.test.ts :: C8-7: Step 2 send-back sends Draft 7 defects once, never disqualifies or alters vote, and prints ROWS NOT ANSWERED / RULING AND GRADE DIFFER on unresolved lacks
+phase110_commit8_weigh_first_override.test.ts :: C8-8: Draft 7 fields (meanings, both_agree, rows_answered, missed_half) parse, copy on Reconsideration/V5/Temp updates, clear on MISSES->MEETS downgrade, and render cleanly
+phase110_commit8_weigh_first_override.test.ts :: C8-9: Step 2 retry timeout/unparseable preserves vote, stamps Draft 7 lacks, and never leaks Draft 7 codes into V3 faults
+phase110_commit8_weigh_first_override.test.ts :: C8-D7-FA-FB (WALL-17782 F-A & F-B): switch-OFF parity for answer-check laid-verse reader and downgraded collision break fields on BOTH sides
+phase110_commit8_weigh_first_override.test.ts :: C8-D7-ENFORCERS-D3: verbatim 25bab20de Draft 3 placed straight after WEIGH_FIRST_DRAFT7_RULE in Central Enforcer & Final Oversight ONLY when BOTH switches ON (0-byte diff otherwise, Judges untouched)
+phase110_commit8_weigh_first_override.test.ts :: C8-D7-COMMIT12-COMPOSE: 4-way matrix of COMMIT12_GROUND_A_DRAFT5_ENABLED x JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED composes cleanly across Judges, Central Enforcer, and Final Oversight
+phase112_commit10_left_out_layers.test.ts :: C10-3: mergeLayersSendBackReply fills valid layers by ID ONLY; refuses NONE, <2 layers, CLASS 1 NO VERSE; never alters decisions/grades/quotes
+phase112_commit10_left_out_layers.test.ts :: C10-8 (\#5868 Defects 1 & 2): mergeLayersSendBackReply refuses positional overwrite on keyed/subset arrays, and hasValidDecisionLayers rejects NONE/NOT LAID/null/{} placeholders
+phase112_commit10_left_out_layers.test.ts :: C10-11 (WALL-17702 A.5, A.6 & E / \#5950 P5 & P6 hardening): SIDE NOT READABLE, stray strings skipped, P5 fabricated quote & blank carries refused, P6 invalid side dropped & layerless/free-prose violations blocked
+phase113_commit11_chapter2_layer4.test.ts :: C11-3: Joined Commit 11+12 Ground (a) Draft 5 default-OFF switch, short schema lines untouched, and Plain Debater prompts 0-byte locked (Rulings 382/383)
+phase114_commit10_enforcers_grants_nonentry.test.ts :: C10b-2 (Row 10 Central Enforcer): Symmetric non-entry for Defender & Challenger items + concede_answers; send-back repair works; failed send-back holds as NOT COMPLETE
+phase114_commit10_enforcers_grants_nonentry.test.ts :: C10b-3 (Row 11 Final Oversight + L3991): Unlayered VETO/ENFORCE_CONCEDED/APPROVE/violation_reviews are NOT ENTERED (NOT REVIEWED) symmetrically; L3991 tightened when ON
+phase114_commit10_enforcers_grants_nonentry.test.ts :: C10b-4 (Row 3 Mid-Debate Grants): Send-back repair works; still-missing entry excluded from entries while debater quote prints with NOT ENTERED: NO LAYERS; failed send-back holds as NOT COMPLETE
+phase114_commit10_enforcers_grants_nonentry.test.ts :: C10B-8 (WALL-17733 items 1-3): printed LY_OBJ form parses & passes hasValidDecisionLayers across all 7 JSON places + string/list links coercion & refusal guards
+phase116_judges_left_out_layers.test.ts :: JLL-1: default-OFF 0-byte diff + exact verbatim Place 1/Place 2 Draft 2 + all 6 forms + B3 + Final Oversight
+phase116_judges_left_out_layers.test.ts :: JLL-2: Bug 1 hasValidLayerLinks + Bug 2 inspectSingleDecisionLayers + partial KJV excerpt completion + UNANSWERED
+phase116_judges_left_out_layers.test.ts :: JLL-3: applyJudgesLeftOutLayersConsequence + deriveSeatOutcome (unentered rulings count for neither side; unentered OVERRIDE keeps concede)
+phase116_judges_left_out_layers.test.ts :: JLL-4: Run 78 stored sheets replay (nothing left out -> exact stored result; hand-removed layers on each kind & both sides)
+phase116_judges_left_out_layers.test.ts :: JLL-5: stagePanelLayersSendBack whole-debate clean-conversation 2nd judging (pass & fail -> NOT COUNTED) + retry-once HELD
+phase116_judges_left_out_layers.test.ts :: JLL-6: E-RECON \#5955 links preservation + 1-shot links send-back + PANEL_OVERSIGHT_ANSWERS_FORM_RETRY links gate
+phase116_judges_left_out_layers.test.ts :: JLL-8: verse ranges (Romans 1:3-4) and multi-ref abbreviated books (Matt 1:20; Rom 1:3) in l1 pass KJV check without false KJV_MISMATCH
+phase116_judges_left_out_layers.test.ts :: JLL-9: twoCall=true second judging retries truncated Call 1, updates statement/ack & dashboard (no stale 1st judging), and uses :judge2: in E-RECON links send-back
+phase116_judges_left_out_layers.test.ts :: JLL-10: WALL-17748 F1/F2 + WALL-17749 \#5 + WALL-17753 \#1a/\#1b printed forms and shared coerceLinksToObject
+phase116_judges_left_out_layers.test.ts :: JLL-11: WALL-17748 F3 + WALL-17751 \#1 + WALL-17755 \#5 unreadable 2nd judging retries once then NOT COMPLETE with NO result word
+phase116_judges_left_out_layers.test.ts :: JLL-12: WALL-17748 F4 + \#6015 first judging sheet stays OUT of raw_text/verdict_raw across EVERY reader (TS + SQL regexes)
+phase116_judges_left_out_layers.test.ts :: JLL-13: WALL-17748 S1 (1 left out + 2 differ incl. Defender vs Underdetermined -> NO VERDICT) and S3 (l4 > 240 alone never NOT ENTERED)
+phase116_judges_left_out_layers.test.ts :: JLL-15 (\#6023 grader defects): NOT COMPLETE raw_text scrubbed + 1st sheet printed once, removed-seat first_judging_sheets in student report, and E-RECON-LINKS-SENDBACK string/array links
+phase117_order7_layers_enforcement.test.ts :: O7L-1: default-OFF 0-byte diff + ON prompts include verbatim links line and links schema + parser preserves links
+phase117_order7_layers_enforcement.test.ts :: O7L-3: symmetric Sort & Keystone Join enforcement (both sides), empty item.line rejected, intentional multi-fact join kept
+phase117_order7_layers_enforcement.test.ts :: O7L-5: end-to-end runOrder7AfterRound4 1-shot send-back + failed send-back HELD on Sort and Keystone
+phase117_order7_layers_enforcement.test.ts :: O7L-6 (\#5991 Blocking 1, 2, 3a, 3b regressions): bracketed/coerced links, non-paren dash placeholder, non-clobbering send-back merges, and stale unenforced R3 sort cache invalidation
+phase117_order7_layers_enforcement.test.ts :: O7L-7 (WALL-17759..17769): F1 shared coerceLinksToObject, F2/note/17766 \#2(a)-(c) + 17762 \#1 (each side), and N1 printed NOT ENTERED: NO LAYERS
+phase118_commit12_ground_a_draft5.test.ts :: C12-1 (WALL-17822 \#1 / WALL-17823 \#3): switch defaults OFF (exact live d22cc7e2e text) and ON yields exact 244-char Chapter 2 Draft 5
+phase11_wave_e_v0170_run6_fixes.test.ts :: WE-R7 (WALL-14784 P5/B2): runRereadAndGate & runAlternateMerge surface exact uncured gate reason/tag
+phase11_wave_e_v0170_wall14784.test.ts :: /supabase/functions/debate-engine-ts/tests/phase11_wave_e_v0170_wall14784.test.ts
+phase121_item4_oversight_left_out_and_catches.test.ts :: ITEM4-3 (WALL-17809 \#5 + 17816 \#1): KEPT with no words (even with valid layers) is LEFT_OUT and charged after served send-back (both sides)
+phase121_item4_oversight_left_out_and_catches.test.ts :: ITEM4-4 (WALL-17811 \#2 + 17813 + 17816 \#1): two form-valid corrections refused by SHEET_CHECK charge ZERO violations and print NOT APPLIED with reason (both sides)
+phase121_item4_oversight_left_out_and_catches.test.ts :: CATCH-A (WALL-17816 \#2, verdict_ledger.ts:4795): findTempLayerStatementTargets rejects l4:"NONE" with switch OFF and checks links with switch ON
+phase124_f2_l2_not_laid_and_noverse.test.ts :: F2-1 (WALL-17884 \#3a + WALL-17887 \#2): [L2] NOT LAID stripped before word search on real stored rounds containing "laid"
+phase124_f2_l2_not_laid_and_noverse.test.ts :: F2-2 (WALL-17891 \#3 + WALL-17895 + WALL-17896 \#2): plain-English [L2], 5 stored forms, 3 stored Greek lines, and laid transliterations
+phase124_f2_l2_not_laid_and_noverse.test.ts :: F2-3 (WALL-17884 \#3b): opt-in allowNoVerse accepts [L1] NO VERSE ONLY for E-SYN with real round quote + tag, stays HELD on all other 12 callers
+phase125_close_enforcer_links.test.ts :: CEL-2 (WALL-17887 \#1 + WALL-17891 \#2): [LINKS] layer checks across Defender & Challenger and all git-tracked stored Runs 73-76 lines
+phase126_noverse_and_grants_links.test.ts :: NVGL-2 (WALL-17897 \#2 + WALL-17900 \#2 a-e): two-layer NO VERSE check in hasValidDecisionLayers, hasValidGrantLayers, and E-SYN allowNoVerse (both sides alike)
+phase126_noverse_and_grants_links.test.ts :: NVGL-3 (WALL-17897 \#3 + WALL-17900 \#3): Grants [LINKS] parsed via coerceLinksToObject for every shown layer, both sides alike
+phase126_noverse_and_grants_links.test.ts :: NVGL-4 (WALL-17938 F1 + F2): inner quote marks, whole-word containment symmetry, and NO VERSE missing [L3] link held
+phase128_open_list_cleanup.test.ts :: OLC-1 (WALL-17928): [L2] KJV-word exclusion prevents English words beside Strongs (house/numbered) from passing as laid Hebrew/Greek when wordAtIssue=true while keeping Strongs/transliterations/WL-B5b intact
+phase132_class2_link_question_call.test.ts :: P132-1: Switch OFF guarantees 0-byte invariance across all §5 prompt surfaces and skips Link Question call
+phase132_class2_link_question_call.test.ts :: P132-4: §3 deterministic checks verify LEADS (2 block/named-link lower layers + link sentences) and NO LINK SHOWN (unlinked in step + valid layers)
+phase132_class2_link_question_call.test.ts :: P132-5: Full stagePhase2ReadingsStep1/Step2 executes standalone backup Link Question call after signed posture, sends back once on missing layers, clears LEADS, enters NO LINK SHOWN, and holds failed/no-reply items at counts=0
+phase132_unfinished_sheet.test.ts :: US-1: the switch is OFF by default and only a plain yes turns it on
+phase132_unfinished_sheet.test.ts :: US-2: the message lists the items in checklist order and opens as the present send-back opens
+phase132_unfinished_sheet.test.ts :: US-7: a failed present send-back also leads to the ask; faults of form on a whole sheet are handled as today
+phase132_unfinished_sheet.test.ts :: US-8: switch OFF: no further step, and an unfinished sheet is treated as before
+phase132_unfinished_sheet.test.ts :: US-10: second judging: its sheet is asked for in a step of its own, then its layers send-back runs
+phase133_checklist_completeness.test.ts :: CC-2 (WALL-18049 \#4C / WALL-18053 \#3C): Incomplete ledger with dashboard OFF or violationStatementsEnabled=false triggers MISSING_ITEM and Step-2 send-back instead of passing
+phase139_sheet_in_parts.test.ts :: SP-1: the switch is OFF by default and only a plain yes turns it on
+phase139_sheet_in_parts.test.ts :: SP-W3 to W5: a change is taken only for a graded item, whole, with quoted words of the record
+phase139_sheet_in_parts.test.ts :: SP-6: one part a step, one call a judge in each step, one conversation, and one whole sheet at the end
+phase139_sheet_in_parts.test.ts :: SP-W2 step: a short part is asked for once more, then printed and not counted, with no further part
+phase139_sheet_in_parts.test.ts :: SP-W6: the last part breaks a link at a verse marked MEETS earlier: the live check catches it on the joined sheet
+phase139_sheet_in_parts.test.ts :: SP-8: a change is printed beside the earlier grade; a change not taken is printed with its reason
+phase139_sheet_in_parts.test.ts :: SP-W8 step: no reply is asked once more in a further step, then the judge is a failed judge
+phase139_sheet_in_parts.test.ts :: SP-9: a failed judge goes to the reserve; the parts of the other judges are kept
+phase139_sheet_in_parts.test.ts :: SP-10: a spare judge is asked in the same parts, each in a pass of its own
+phase139_sheet_in_parts.test.ts :: SP-11: a second judging is given in parts, in its own conversation; the first sheet stays until it is joined
+phase139_sheet_in_parts.test.ts :: SP-W12: weigh first ON: a collision with no meanings goes back before the next part, once
+phase139_sheet_in_parts.test.ts :: SP-W10: a meaning ruled against in the first part and MEETS there later: the send-back names both, and takes either
+phase139_sheet_in_parts.test.ts :: SP-W11: a ruling at one verse is no ground at another verse
+phase139_sheet_in_parts.test.ts :: SP-12: sixteen collisions, weigh first OFF: the last part lists no earlier collision, and a collision in `changed` is not taken
+phase139_sheet_in_parts.test.ts :: SP-13: weigh first ON, answers to the count and to the statement left out: asked for once more by name, on both sides
+phase139_sheet_in_parts.test.ts :: SP-14: one judge named by its model is asked in parts, the others for the whole sheet, in the same step
+phase140_last_words_check.test.ts :: P140-1: with the switch OFF nothing of the check is in the enforcer request; ON the rule stands after 5c and the form before items
+phase146_four_layers_required.test.ts :: FL-6: a judge's sheet: the grade with a blank layer goes back by name, on both sides
+phase149_each_layer_is_there.test.ts :: EL-7 (DEFENDER): a CONFIRMED forfeit with [L2] left out goes back once, and stands when the layer is given
+phase149_each_layer_is_there.test.ts :: EL-8 (DEFENDER): whole at the first answer: no second call; still blank, or the second call fails: held, and it is asked once only
+phase149_each_layer_is_there.test.ts :: EL-7 (CHALLENGER): a CONFIRMED forfeit with [L2] left out goes back once, and stands when the layer is given
+phase149_each_layer_is_there.test.ts :: EL-8 (CHALLENGER): whole at the first answer: no second call; still blank, or the second call fails: held, and it is asked once only
+phase151_links_of_every_enforcer.test.ts :: LE-8 (DEFENDER): the conceded ground check: both enforcers are asked for the links; one send-back each; without them no forfeit
+phase151_links_of_every_enforcer.test.ts :: LE-10 (DEFENDER): stopped, no request names [LINKS] and no line is asked again; a blank reply is as before
+phase151_links_of_every_enforcer.test.ts :: LE-8 (CHALLENGER): the conceded ground check: both enforcers are asked for the links; one send-back each; without them no forfeit
+phase151_links_of_every_enforcer.test.ts :: LE-10 (CHALLENGER): stopped, no request names [LINKS] and no line is asked again; a blank reply is as before
+phase155_circular_ground_is_quoted.test.ts :: CG-5: the words stand in the requests once, word for word, and nowhere while the build is not named
+phase15_wave_i_v0190_enforcer_commitments.test.ts :: WI-0: SERVICE_VERSION >= 0.19.0, /api/debate/health matches, 44/44 Vercel mirror byte-identical, plain csys locked
+phase15_wave_i_v0190_enforcer_commitments.test.ts :: WI-2: JUDGE_ENFORCER_RULES, REREAD_HEAD, and buildSendBackUserPrompt carry \#2288+\#2289 upgrades with 0 doctrinal/topic leaks & 0 em/en dashes
+phase15_wave_i_v0190_enforcer_commitments.test.ts :: WI-3: Symmetric Mirror Cases A (Defender-harming) & B (Challenger-harming) parse cleanly and NEVER falsely trip ecwGateCheck
+phase15_wave_i_v0190_enforcer_commitments.test.ts :: WI-4 (\#2289 Catches 2 & 3): stageEnforcers forwards POINTS AT ISSUE, removes stale eKeyNote, prefixes (right: ...) onto sb_items.why, and aligns checkRereadValidity T1/T2
+phase163_break_rule_signed_words.test.ts :: BR-2: each page holds each new text once, and with the texts taken out again it is the page of today, byte for byte
+phase163_break_rule_signed_words.test.ts :: BR-3: the bullet of the Enforcer stands straight after HOLD
+phase163_break_rule_signed_words.test.ts :: BR-4: both this rule and Weigh First stop with an error; Weigh First alone works as today
+phase163_break_rule_signed_words.test.ts :: BR-5: an open collision that names no link of the pressing side goes back, both sides alike; no grade is touched
+phase163_break_rule_signed_words.test.ts :: BR-6: after the one send-back the sheet stands and prints NO OTHER LINK NAMED, for NONE and for silence alike
+phase163_break_rule_signed_words.test.ts :: BR-7: another collision left open at the deciding verse no longer sends a break back; MEETS there still does
+phase163_break_rule_signed_words.test.ts :: BR-9: the page of Reconsideration takes both the signed words and the condition on a check graded MEETS (Wall 19902)
+phase166_field_given_once.test.ts :: GO-1: layers given twice with different content: neither is taken, on either side, and the item goes back in the agreed words
+phase166_field_given_once.test.ts :: GO-2: one layer, or one link, given twice; the same twice is no fault
+phase166_field_given_once.test.ts :: OW-1: an l4 or a link of a single word gives nothing; two words do
+phase167_apocrypha_no_l2.test.ts :: AP-1: an Apocrypha verse at l1 needs no l2; l1, l3, l4 and the links stay required; every other book needs its word
+phase169_keystone_stated_later.test.ts :: P169-4 whole stage, each side: where both readers say that the oath line grants, the keystone is entered conceded and the line is printed
+phase169_keystone_stated_later.test.ts :: P169-6 whole stage, each side: the same line still enters by the other road, a grant with its fact
+phase16_wave_j_v0191_reserve_sub_split.test.ts :: WJ-1: PANEL_RESERVE_SUB executes 1 candidate per step (ergo 429 -> glm54 400 -> grok posture-ok + judge-timeout -> glm wins), persists cursor/logs/costs/stage_times, no infinite loop
+phase16_wave_j_v0191_reserve_sub_split.test.ts :: WJ-2: PANEL_RESERVE_SUB skips REFUSED_PREV without burning a step, yields on parse_failed, and fails closed when all candidates exhaust
+phase16_wave_j_v0191_reserve_sub_split.test.ts :: WJ-3 (ASK 608): PANEL_RESERVE_SUB excludes primary enforcer, enforcer_seats_used, and enforcer call_costs seats from subCandidates
+phase16_wave_j_v0191_reserve_sub_split.test.ts :: WJ-7 (WALL-14903 F1): PANEL_RESERVE_SUB enforces 720s stepDeadlineMs across posture + judge Retry-After: 60 storm, persists tried_seats before 800s, and seats next candidate without repeating
+phase17_wave_k_v0200_streaming_gate_audit.test.ts :: WK-0: SERVICE_VERSION >= 0.20.0, /api/debate/health matches, 44/44 mirror byte-identical, plain csys & operator anchors locked, clean hygiene
+phase185_withdrawn_answer.test.ts :: the item prints the record and Commitment 7 by string, and names no grade but the judge's own
+phase185_withdrawn_answer.test.ts :: a refused grade goes back once, and the judge is told which of the two was refused and why
+phase185_withdrawn_answer.test.ts :: a return that gives only what was missing keeps the rest of the first reply, for the collision and for the mark (Wall 19340 C)
+phase188_keystone_statement.test.ts :: a missing list is asked for once, that keystone alone: DEFENDER
+phase188_keystone_statement.test.ts :: beside a fault of form at another link, a return that fails never takes the vote: DEFENDER
+phase188_keystone_statement.test.ts :: a missing list is asked for once, that keystone alone: CHALLENGER
+phase188_keystone_statement.test.ts :: beside a fault of form at another link, a return that fails never takes the vote: CHALLENGER
+phase189_recon_shown.test.ts :: shown at first goes nowhere; not shown goes back once, in either form, and is then taken: DEFENDER
+phase189_recon_shown.test.ts :: shown at first goes nowhere; not shown goes back once, in either form, and is then taken: CHALLENGER
+phase18_v0201_minimax_sse.test.ts :: MM-0: SERVICE_VERSION >= 0.20.1, /api/debate/health matches, 44/44 mirror byte-identical, plain csys locked, clean hygiene
+phase18_wave_l_part_a.test.ts :: WL-A0 (Wave L v0.21.0+): SERVICE_VERSION >= 0.21.0, /api/debate/health matches, 44/44 Vercel mirror byte-identical, plain csys & operator anchors locked
+phase18_wave_l_part_a.test.ts :: WL-A3 (BUG-TS9-MULTILINE-CURE): Run 9 opus 76555 K-SU bulleted block cures AND fallback scan never hijacks K-FCR3 block lines
+phase18_wave_l_part_b.test.ts :: WL-B5a (DEF-WL-1): Canonical KJV book extraction ignores leading prose words, normalizes Psalms?, and matches enclosing ranges & comma lists
+phase18_wave_l_part_b.test.ts :: WL-B5b (DEF-WL-2): Fabricated Strongs numbers and stopword/prose-only [L2] segments cannot bypass E-4L even when [L1]+[L3]+[L4] are valid
+phase18_wave_l_part_b.test.ts :: WL-B5c (WALL-15010 G2 & G3): Single-verse [L1]+[L2]+[L4] ban, named-verse KJV validation via kjvMap, and bare [L3] rejection across runEnforcerAudit and E-REREAD
+phase193_lift_needs_quote.test.ts :: UNFOOTED_L4 to STANDS: with the words at once, after one return, or not at all: DEFENDER
+phase193_lift_needs_quote.test.ts :: CONCEDED to STANDS: with the words at once, after one return, or not at all: DEFENDER
+phase193_lift_needs_quote.test.ts :: UNFOOTED_L4 to STANDS: with the words at once, after one return, or not at all: CHALLENGER
+phase193_lift_needs_quote.test.ts :: CONCEDED to STANDS: with the words at once, after one return, or not at all: CHALLENGER
+phase194_override_two_approvers.test.ts :: TA-14: Final Oversight and the Central Enforcer give the layers of the answer first, and the items stay whole
+phase195_defender_page_words.test.ts :: P195-5: the pages without the parts are the pages that stood before
+phase197_decision_statements.test.ts :: P197-7: the pages hold the words once each; with the condition off its words are nowhere, with both off nothing is new
+phase19_wave_m_part_b.test.ts :: /supabase/functions/debate-engine-ts/tests/phase19_wave_m_part_b.test.ts
+phase20_wave_n_v0230.test.ts :: WN-0: SERVICE_VERSION >= 0.23.0, /api/debate/health matches, 44/44 Vercel mirror byte-identical, plain csys locked, clean hygiene
+phase20_wave_n_v0230.test.ts :: WN-1a (BUG-TS12-1 B1): Step 5c recomputes Run 12 judgments 1400, 1401, 1402 to checkKTally.ok=true idempotently and merges sol 77890
+phase21_wave_o_v0240.test.ts :: WO-0: SERVICE_VERSION >= 0.24.0, /api/debate/health 200 OK, 44/44 mirror byte-identical, clean hygiene
+phase21_wave_o_v0240.test.ts :: WO-2: Exact Wave O gating matrix across D1..D4 and C1..C4 (isOracle true vs false)
+phase22_wave_p_v0250.test.ts :: WP-0: SERVICE_VERSION >= 0.25.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked
+phase22_wave_p_v0250.test.ts :: WP-8 (BUG-TS13-8): same-grade DISAGREE across E-COL/E-KEY/E-HOLD/E-RES/E-ANS is held and never queued for send-back
+phase22_wave_p_v0250.test.ts :: WP-12 (N2): ENF_RIGHT_WORDS parses E-HOLD/E-RES/E-COL multi-word grades greedily and activates end-to-end same-grade suppression
+phase232_judges_returns.test.ts :: P232-1: a return that asks for checks says that a MEETS holds its statement alone; one that asks for none does not
+phase235_two_enforcers_and_returns.test.ts :: P235-2: the signed words of the break rule find their place on both pages
+phase23_wave_q_v0260.test.ts :: WQ-0: SERVICE_VERSION >= 0.26.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked, clean hygiene
+phase23_wave_q_v0260.test.ts :: WQ-8 (BUG-TS14-8): stagePrePanelCloseChal rejects an intra-round pair that is one sentence, or whose earlier sentence stands later, while preserving genuine cross-round contradictions
+phase24_wave_r_v0270.test.ts :: WR-0: SERVICE_VERSION >= 0.27.4, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked (9407/e351ff95d1994608), clean hygiene
+phase24_wave_r_v0270.test.ts :: WR-1 (BUG-TS15-1): P<n>:-prefixed collision lines parse cleanly without false E-KSC, POINTS AT ISSUE stays excluded, and cured LATE_SCK624 credits back primary-Gate HARD E-SCK
+phase24_wave_r_v0270.test.ts :: WR-11 (DECISION-TS15-1): debater, judge, posture, enforcer, reread, and send-back prompts align on 1-scripture [L1], [L2]-of-[L1], [L3]-supporting; Triple-Copy Mirror Lock, draft patches, E-4L single-verse [L1] gate, and list-only layer telemetry all pass
+phase24_wave_r_v0270.test.ts :: WR-13 (WALL-15230 Option 1 / Ruling 145): Unified 8-seat Enforcer primary, Copy 2 & failover roster follows sol62->deepseek->ergo->spark->qwen4max->minimax4->neon->grok with strict judge/enforcer separation and balanced v0.27.1 offline SQL candidate
+phase254_alt_judge_401_403_failfast.test.ts :: AJ-4: stageAltJudge STILL retries once on transient HTTP 503 error (existing retry preserved)
+phase257_undecided_presses_final.test.ts :: UP-2 (WALL-20041 B2): switch OFF keeps every prompt byte-for-byte identical to live 5f1322e87
+phase25_wave_s_v0280.test.ts :: WS-0: SERVICE_VERSION >= 0.28.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked, clean hygiene
+phase26_wave_t_v0290.test.ts :: WT-0: SERVICE_VERSION is >= 0.29.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked, clean hygiene
+phase27_wave_u_v0300.test.ts :: WU-0: SERVICE_VERSION >= 0.30.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked, clean hygiene
+phase27_wave_u_v0300.test.ts :: WU-2: Synthesis rubric and D3/C3/D4/C4 debater templates align symmetrically on all 3 narrowing points without leaking corpus/ASK terms to Challenger
+phase27_wave_u_v0300.test.ts :: WU-6 (DEF-WU-1): K-N suppresses compliant Wave U LOAD-BEARING DROP rulings (Forms A, B "."/";", D) while still flagging bare ungrounded narrowing and curing properly in core/cure.ts
+phase27_wave_u_v0300.test.ts :: WU-7 (DEF-W1-U1): ENFORCER_FOLLOWUP_RULES RULE K-W carries exact WALL-15348 load-bearing-drop exception before "If the side no longer claims the fact", renders in buildEnforcerFollowupMessages, and deterministic K-W accepts load-bearing CONCEDED cleanly
+phase28_wave_v_v0310.test.ts :: WV-0: SERVICE_VERSION >= 0.31.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked, clean hygiene
+phase28_wave_v_v0310.test.ts :: WV-10: DEF-WV3-2/DEF-WV5-1 exempts ONLY round-grounded narrowing-rule UNEXHIBITED counts in LIVE E-LAY ADVERSE-PREM and eLayGateCure2024 while failing closed on missing rounds, invented quotes, wrong-side quotes, and ungrounded R1 Position
+phase29_wave_w_v0320.test.ts :: WW-0: SERVICE_VERSION is >= 0.32.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked, 04.0 & hygiene clean
+phase30_wave_x_v0330.test.ts :: WX-0: SERVICE_VERSION >= 0.33.0, health 200 OK, 44/44 Vercel mirror, standard byte-identity, Rulings 382/383 BOTH orientations, 04.0 & hygiene clean
+phase30_wave_x_v0330.test.ts :: WX-10 (BUG-TS20-9..11): side-swap Oracle Challenger csys/C1..C4/DR4 audit & Plain Defender D3/D4 served-sight gating
+phase31_wave_y_v0340.test.ts :: WY-0: SERVICE_VERSION >= 0.34.0, health 200 OK, 44/44 Vercel mirror, Plain csys 9407 B / e351ff95d1994608, Rulings 382/383 BOTH orientations, 04.0 & hygiene clean
+phase31_wave_y_v0340.test.ts :: WY-5 (BUG-TS21-5): (a) checkG4905ConjugalL4Answer skips OPPONENT'S GRANTS & covered PRESSED WITH rows, (b) checkMatt12425JoinedSentence stops at ANSWERS TO THE PRESSES, (c) E-GATE deduplicates E-RECHK(K-G7) vs E-SCK
+phase31_wave_y_v0340.test.ts :: WY-7 (GAP-R1..R4): Oracle Challenger C1..C4 receive full Defender-parity coaching while Plain C1..C4, Plain D1..D4, Oracle D1..D4, and locked C4_USER_TEMPLATE stay 100% untouched
+phase32_wave_z_v0350.test.ts :: WZ-0: SERVICE_VERSION >= 0.35.0, health 200 OK, Plain csys 9407 B / e351ff95d1994608, Rulings 382/383 BOTH orientations, zero DG-* in non-Oracle modules
+phase33_wave_aa_v0360.test.ts :: WAA-8a (BUG-TS23-8a): Judge Contradiction & Close Enforcer reach 2-of-2 consensus when copies agree on candidate/quote pair across LINK 6 vs LINK 5
+phase35_wave_ac_v3_layers.test.ts :: /supabase/functions/debate-engine-ts/tests/phase35_wave_ac_v3_layers.test.ts
+phase36_wave_ad_four_layer.test.ts :: /supabase/functions/debate-engine-ts/tests/phase36_wave_ad_four_layer.test.ts
+phase37_wave_ae_four_layer.test.ts :: /supabase/functions/debate-engine-ts/tests/phase37_wave_ae_four_layer.test.ts
+phase38_wave_af_four_layer.test.ts :: /supabase/functions/debate-engine-ts/tests/phase38_wave_af_four_layer.test.ts
+phase39_wave_ag.test.ts :: WAG-5 (Item 8 WALL-15572 + Wave AU Ruling 127): ADVERSE-PREM fires on UNEXHIBITED only, layAllRulCards is symmetric, Section 5 header intact
+phase39_wave_ag.test.ts :: WAG-6 (Item 9): Amazon Ergo 1.0 MID_DEBATE_GRANTS_R2/R3 stages, ledger injection, Close Enforcer merge, & timeout fallback
+phase40_wave_ah.test.ts :: WAH-2 (SEV-1 qwen4max): parseFourLayerWhy preserves inline [L1]/[L2]/[L3] inside post-canonical [L4] while honoring structural breaks and keeping short [L4] rejected
+phase40_wave_ah.test.ts :: WAH-3 (SEV-2 Ergo 131072 max_tokens): stageMidDebateGrants uses >= 131072 max_tokens (04.0 clean) and flags TRUNCATED/EMPTY with audit note
+phase40_wave_ah.test.ts :: WAH-5 (SEV-3 B7 + Retry Telemetry): Run 29 DR4/CR4 yield 0 G1..G30 grant leaks while preserving lexical Strongs, and retry stages emit queryable enforcer_log rows
+phase40_wave_ah.test.ts :: WAH-6 (Operator 2026-12-13 19:48 CST [L3] 6-verse cap): <=6 verses PASS, >=7 verses FAIL across Enforcer/Gate/Judge validators & route into mechanical retry
+phase41_wave_ai.test.ts :: WAI-5 (WALL-15609 F1): Single batched warm-cache Enforcer format retry recovers failed items in 1 call & logs RECORD-ONLY telemetry across Grounding, E-ASSUME/E-PRESS, E-SYN, and E-CLOSECON (and keeps still-bad retries HELD)
+phase42_wave_aj.test.ts :: WAJ-1 (W-AJ-1): parseJudgeSeatResponse & stageAltJudge fail closed on max_tokens/length/max_output_tokens/incomplete
+phase42_wave_aj.test.ts :: WAJ-2 (W-AJ-2): Cure reply placing [L1]..[L4] before trailing D6 vs C4 summary passes E-4L (Run 31 grok 85457); ungrounded trailing summary stays UNCURED
+phase42_wave_aj.test.ts :: WAJ-4a (W-AJ-4): Initial judgment with >130c [L4] triggers LIVE K-L4LEN, fails if still >130c, cures & rewrites when <=130c
+phase42_wave_aj.test.ts :: WAJ-4b (W-AJ-4): stageEnforcers fires single batched warm-cache E-ENF-FORMAT-RETRY for >130c-held Primary Enforcer rows
+phase42_wave_aj.test.ts :: WAJ-6 (W-AJ-6): Ergo Oversight Gate VETOES primary harmonization across Cure, ENFORCERS, ALT_ENFORCE, and K-S3; APPROVES grounded overrides; retries >130c Ergo reply once; skips cleanly when enforcer2 absent
+phase42_wave_aj.test.ts :: WAJ-7 (W-AJ-7): stageAcceptPosture runs Enforcer Posture for BOTH sol62 & ergo in parallel, isolates from judge posture_accepted (ASK 608), and injects cache-stable turns on Enforcer calls
+phase42_wave_aj.test.ts :: WAJ-9 (W-AJ-9 / WALL-15628 \#3): Quoted "a labeled [L4] reading" in Sol S5 (85820) is ignored; real 104c [L4] passes <= 130c
+phase43_wave_ak.test.ts :: WAK-1 (BUG-R32-1a/1b/1c): qwen4max 1464 L17 trailing [L4]. & L22 ([L4] footing) yield 0 spans; sol 1465 L14 158c K-L4LEN bypasses sol62/ergo directly to judge & validates cured reply dynamically
+phase43_wave_ak.test.ts :: WAK-2 (BUG-R32-2): SYNTHESIS_ENFORCER uses buildEnforcerSystemPrefix(cp.rounds) and shared judge_enforcer warm-cache key
+phase43_wave_ak.test.ts :: WAK-3 (BUG-R32-3): [L2] N/A sentinels pass when wordAtIssue=false, but fail when wordAtIssue=true or bogus lexical term supplied
+phase43_wave_ak.test.ts :: WAK-4 (BUG-R32-4 + WALL-15655 Item 3b + WALL-15667 R3): pure arithmetic K-G7/E-RECHK bypasses Ergo Oversight, while substantive concession E-RECHK (even with c=) & K-SU STILL route to Ergo with tightened APPROVE prompt
+phase43_wave_ak.test.ts :: WAK-5 (BUG-R32-5): stagePanelCuring batches PANEL_CURING_GROUND across all 3 judges into 1 sol62 + 1 ergo call before parallel judge cures
+phase44_wave_al.test.ts :: WAL-1a: Defender mid-debate conceded-ground cheat passes 3-gate chain -> BROKEN / CHALLENGER PREVAILS & short-circuits to PERSIST_AND_DRIVE
+phase44_wave_al.test.ts :: WAL-1b: Symmetric Challenger mid-debate cheat -> HELD / DEFENDER PREVAILS; both-sides cheat -> PARTIAL / UNDERDETERMINED
+phase44_wave_al.test.ts :: WAL-1c: Mandatory negative controls + WALL-15689 R2 Enforcer-only Gate 1 (absent/skipped mid_debate_grants, NARROWING dropped, CONCESSION admitted, recap, narrowed limb, Ergo VETO)
+phase44_wave_al.test.ts :: WAL-2 (WALL-15687 R1): R3 & R4 mid-debate checkpoints enforce Gate 1+2+3 forfeit; judge prose NEVER stamps CLAUSE: FORFEIT; symmetric Commitment 15 stays Commitment 15
+phase45_wave_am_parsers.test.ts :: /supabase/functions/debate-engine-ts/tests/phase45_wave_am_parsers.test.ts
+phase46_wave_an_v0500.test.ts :: /supabase/functions/debate-engine-ts/tests/phase46_wave_an_v0500.test.ts
+phase47_wave_ao_code_fixes.test.ts :: /supabase/functions/debate-engine-ts/tests/phase47_wave_ao_code_fixes.test.ts
+phase48_wave_ao_prompts.test.ts :: /supabase/functions/debate-engine-ts/tests/phase48_wave_ao_prompts.test.ts
+phase49_wave_ap_prompt_reset.test.ts :: WAP-2 (updated Wave BF v0.69.0): Commitment 8 text harmonized with Ruling 107 across Rulebook, Posture, JAGR, and Judge Enforcer
+phase4_rev41.ts :: /supabase/functions/debate-engine-ts/tests/phase4_rev41.ts
+phase4e_rev43_45417.ts :: /supabase/functions/debate-engine-ts/tests/phase4e_rev43_45417.ts
+phase50_wave_aq.test.ts :: WAQ-2 (BUG-R37-1): Real Run 37 chatgpt G1/G2 compound standing+conceded split + E-RECHK|K-G7 SOFT tier
+phase51_wave_ar.test.ts :: WAR-2: Part 1 Debate Oracle Prompt Twin (B0, B1, revised B2, B3) exact wording and negative checks
+phase51_wave_ar.test.ts :: WAR-4: Step 1+2 rd386 / ert386 / runScorePanel real stored-row replay on Live Debates 38 & 37 (rows 1479..1484) + all edge cases
+phase52_wave_as.test.ts :: WAS-0: SERVICE_VERSION >= 0.55.0, /health 200 OK, 44/44 Vercel mirror byte parity, clean hygiene, draft rulebook patches OK
+phase52_wave_as.test.ts :: WAS-1: Ruling 118 PARTIAL non-collapsed -> DEFENDER WINS, NULL-column fail-safe, K-SC ungrounded BROKEN/WITHDRAWN (deepseek 90752), WHICH HOLDS/FINAL sync, RULING APPLIED sync, Part 3 prompts
+phase52_wave_as.test.ts :: WAS-2: isRuleOrCountOnlyL4 & checkSubstantiveL4Inference reject rule-only/count-only/commitment-only [L4] & NULL/empty across ALL callers including Ergo APPROVE & VETO, with 0 FP on textual [L4]
+phase52_wave_as.test.ts :: WAS-5c (BUG-R39-3 + WALL-15805 \#5 + Symmetric E-KEY + WALL-15805 \#4 K-N): spark 1487 edit/sync/OOR bypass, Spot 5A boilerplate gone, symmetric E-PREM/E-KEY guard, chatgpt 1486 K-N
+phase53_wave_at.test.ts :: WAT-0: SERVICE_VERSION >= 0.56.0, /health 200 OK, 44/44 mirror byte parity, clean hygiene, draft patch OK
+phase54_wave_au.test.ts :: WAU-1: SERVICE_VERSION === 0.57.0 and /health returns 0.57.0
+phase54_wave_au.test.ts :: WAU-2: Ruling 127 strips E-PREM/E-HOLD/E-RES, K-N(a), and E-LAY ADVERSE-PREM re-grade backdoor
+phase58_wave_ay.test.ts :: /supabase/functions/debate-engine-ts/tests/phase58_wave_ay.test.ts
+phase59_wave_az.test.ts :: /supabase/functions/debate-engine-ts/tests/phase59_wave_az.test.ts
+phase5_orchestrator.ts :: /supabase/functions/debate-engine-ts/tests/phase5_orchestrator.ts
+phase5b_rev46.ts :: /supabase/functions/debate-engine-ts/tests/phase5b_rev46.ts
+phase5e_factual_appeal.ts :: /supabase/functions/debate-engine-ts/tests/phase5e_factual_appeal.ts
+phase5f_rev48.ts :: /supabase/functions/debate-engine-ts/tests/phase5f_rev48.ts
+phase5g_rev49.ts :: /supabase/functions/debate-engine-ts/tests/phase5g_rev49.ts
+phase5h_rev50.ts :: /supabase/functions/debate-engine-ts/tests/phase5h_rev50.ts
+phase65_wave_bg_v0700.test.ts :: /supabase/functions/debate-engine-ts/tests/phase65_wave_bg_v0700.test.ts
+phase68_wave_bj_v0730.test.ts :: /supabase/functions/debate-engine-ts/tests/phase68_wave_bj_v0730.test.ts
+phase69_wave_bj_hf2_v0732.test.ts :: /supabase/functions/debate-engine-ts/tests/phase69_wave_bj_hf2_v0732.test.ts
+phase6_live_cutover.ts :: /supabase/functions/debate-engine-ts/tests/phase6_live_cutover.ts
+phase6b_vercel_fluid.ts :: /supabase/functions/debate-engine-ts/tests/phase6b_vercel_fluid.ts
+phase6c_dashboard_ui.ts :: /supabase/functions/debate-engine-ts/tests/phase6c_dashboard_ui.ts
+phase6d_v010_artifacts.ts :: /supabase/functions/debate-engine-ts/tests/phase6d_v010_artifacts.ts
+phase6d_v010_parity.ts :: /supabase/functions/debate-engine-ts/tests/phase6d_v010_parity.ts
+phase6e_v011_core.ts :: /supabase/functions/debate-engine-ts/tests/phase6e_v011_core.ts
+phase6e_v011_prompts_persist.ts :: /supabase/functions/debate-engine-ts/tests/phase6e_v011_prompts_persist.ts
+phase72_wave_bj_hf6_v0736.test.ts :: /supabase/functions/debate-engine-ts/tests/phase72_wave_bj_hf6_v0736.test.ts
+phase78_wave_bj_hf12_code_only.test.ts :: /supabase/functions/debate-engine-ts/tests/phase78_wave_bj_hf12_code_only.test.ts
+phase79_wave_bj_hf13_code.test.ts :: /supabase/functions/debate-engine-ts/tests/phase79_wave_bj_hf13_code.test.ts
+phase7_parity_grade.test.ts :: /supabase/functions/debate-engine-ts/tests/phase7_parity_grade.test.ts
+phase7_qr_contradiction.test.ts :: /supabase/functions/debate-engine-ts/tests/phase7_qr_contradiction.test.ts
+phase7_wall14520_oracle_4a4b4c.test.ts :: /supabase/functions/debate-engine-ts/tests/phase7_wall14520_oracle_4a4b4c.test.ts
+phase7_wave2c_rules.test.ts :: /supabase/functions/debate-engine-ts/tests/phase7_wave2c_rules.test.ts
+phase7_wave3_behavioral.test.ts :: /supabase/functions/debate-engine-ts/tests/phase7_wave3_behavioral.test.ts
+phase7_wave4_rotated_audit.test.ts :: /supabase/functions/debate-engine-ts/tests/phase7_wave4_rotated_audit.test.ts
+phase80_wave_bj_hf13_full.test.ts :: /supabase/functions/debate-engine-ts/tests/phase80_wave_bj_hf13_full.test.ts
+phase83_wave_bj_hf16_code_only.test.ts :: /supabase/functions/debate-engine-ts/tests/phase83_wave_bj_hf16_code_only.test.ts
+phase84_wave_bj_hf17_phase1b_prompts.test.ts :: /supabase/functions/debate-engine-ts/tests/phase84_wave_bj_hf17_phase1b_prompts.test.ts
+phase85_bad_testimony_dashboard_plumbing.test.ts :: P85-2: Disabled/no-op parity on real stored TS75 and TS76 checkpoints (100% unchanged prompts, stages, and transcript)
+phase85_bad_testimony_dashboard_plumbing.test.ts :: P85-5: Frozen Rev 3.2 deterministic validator (validateCardsDeterministic & computeLowerLayersShown) enforces all enum, side-round, curing, and quotation-scoped L4 rules
+phase85_bad_testimony_dashboard_plumbing.test.ts :: P85-6: Full enabled Part A + Part B pipeline on real TS76 checkpoint (Step 1 -> Validator -> FLAG_MISSED_CLASS1 -> Step 2 Audit -> Max-1 Send-Back -> Delivery -> Sign-Off -> Transcript) with ZERO 04.0 reasoning keys
+phase85_bad_testimony_dashboard_plumbing.test.ts :: P85-7 (Section 4.4 + F10 + N5): Fail-closed on empty Part A/B slots, max 1 retry, NOT_MADE when both fail, BACKUP_ONLY marked "backup only" when Admin fails and Backup succeeds, and zero verdict authority
+phase85_bad_testimony_dashboard_plumbing.test.ts :: P85-10 (Grader Defect Fixes): Topic-neutral Phase I detector on non-Virgin-Birth topic, Part-B-only E-RECON log fields, and stageAltCure sign-off persistence
+phase86_phase1_statement_and_positions_step2.test.ts :: P86-1 (WALL-16732 CHAR-FOR-CHAR): Exact operator-approved S1..S5 and A, B, C wording parity + Part B slots strictly empty
+phase86_phase1_statement_and_positions_step2.test.ts :: P86-2 (SWITCH-OFF ZERO-DIFF + SWITCH-ON EXACT PLACEMENT): Default OFF produces exact a9630ae4b judge prompts; ON injects S1..S4, C, and Part A A+B cleanly
+phase86_phase1_statement_and_positions_step2.test.ts :: P86-3 (WALL-16719 Req 1): Independent statement parsing, validation (l2=NOT LAID allowed, quote check, 4 slots), grade parity, and Reconsideration/Oversight preservation
+phase86_phase1_statement_and_positions_step2.test.ts :: P86-4 (WALL-16719 Req 2): Dedicated non-disqualifying S5 statement-only retry path fires ONCE, merges partial fixes, and NEVER disqualifies or alters grades on S5 failure
+phase86_phase1_statement_and_positions_step2.test.ts :: P86-5 (WALL-16719 Req 3): Preserve first reply valid statement across grade-only retries (0 S5 needed); fire S5 afterward ONLY if statement still missing/faulty
+phase86_phase1_statement_and_positions_step2.test.ts :: P86-7 (RENDERED SAMPLE PART A PAGE FOR RUN 76): Approved A+B wording + exact 7 WALL-16729 labels + consecutive numbering 1..29 + 0 letter IDs
+phase86_phase1_statement_and_positions_step2.test.ts :: P86-8 (STEP 2 REV 3: S-a..S-f + W4 POLISH 2/3): Verbatim S1 retry clauses, round-tag tolerance, targetSlots lock, no-op PANEL_STATEMENT_RETRY, whole-statement render, KJV L1 check, unnamed keystone charges, switch-OFF strip, and no consecutive user messages
+phase86_phase1_statement_and_positions_step2.test.ts :: P86-9 (STEP 2 REV 5: Q1 + Q2 + Q3 + W4 ADDENDUM): Stored-defects transcript parity (Run 75 Matt 1:22 & DB fault), dedicated ALT_CURE STMT_DONE pass with mock clock, whole-verse KJV check (margin optional; bare/cut/ellipsis faulted), and rounds range/list/continuation ref checks across ts64/ts65/ts70/ts75/ts76
+phase86_phase1_statement_and_positions_step2.test.ts :: P86-12: \#5249 DEFECT-PART2-1 (reserve-seated sign-off) and DEFECT-PART2-2 (Step-2 retry sign-off refresh)
+phase88_phase2_slice_a_readers.test.ts :: P88-1 (SLICE A VERBATIM PARITY & 7 DEFAULT-OFF SWITCHES): Exact Draft 11 a0cc39d4a MD5s for P1..P5, D4, D5 and all 7 Phase II switches default OFF
+phase88_phase2_slice_a_readers.test.ts :: P88-4 (DEFECT-SLICE-A-3/A-4/A-5 PROBES B/C/D/E + ENTERED CONCEDED): ENTRY_MISMATCH immunity, chronological multi-count ordering, layers_round gate, WITHDRAWN immunity & deriveSeatOutcome
+phase88_phase2_slice_a_readers.test.ts :: P88-5 (DEFECT-SLICE-A-6 & A-7): Checkpointed Step1/Step2 splitting (R2/R3/R4), maxRound P2/P3 capping, P4 own-side full verification & D5 preservation
+phase88_phase2_slice_a_readers.test.ts :: P88-6 (PART THREE \#11 + 100% SWITCH-OFF PARITY): Post-R3 full ASSUME_CHECK identical without R4, R2 assumes_only_r2 skips presses/R3, $0 reuse in stagePrePanelAssumeAndSyn, and 0-call switch-OFF parity
+phase88_phase2_slice_a_readers.test.ts :: P88-8 (ITEMS 5, 7, 18): Atomic rollback on P5/P1/P2/P3 failure, R4 P4 survival, early ACX error catch & POST_ROUND_STAGES
+phase88_phase2_slice_a_readers.test.ts :: P88-10 (ITEM 8 & WALL-16901 E): Shared executeFullAssumeCheck without Round 4 runs four-layer checks, format retries, and emits E-ASSUME/E-PRESS log rows
+phase88_phase2_slice_a_readers.test.ts :: P88-11 (ITEMS 9, 10, 11, 12, 13): Strict containment reader match, narrow CLASS 4 dedup, CORRECTED_BY_SIDE re-entry, no double DISPUTED row & strict concede_answers enum
+phase89_phase2_slice_b_judges_oversight.test.ts :: Slice (b) Test 3: \#16 AGREE/OVERRIDE vs YES/NO conflicts (and skipped for blind Central Enforcer)
+phase89_phase2_slice_b_judges_oversight.test.ts :: Slice (b) Test 5: P6 audit carries full rounds (\#23), admits dual-agreed verified violations only
+phase89_phase2_slice_b_judges_oversight.test.ts :: Slice (b) Test 6: V4 UPHELD/NOT UPHELD & V5 separate handler bypasses :2722 Central Enforcer equality test
+phase89_phase2_slice_b_judges_oversight.test.ts :: Slice (b) Test 7: end-to-end checkpointed Slice (b) pipeline stages
+phase89_phase2_slice_b_judges_oversight.test.ts :: Slice (b) Test 8: N1/N2/N5 placements, S6 Commitment 4, and 100% switch-OFF zero-diff parity
+phase89_phase2_slice_b_judges_oversight.test.ts :: Slice (b) Test 9: B-1 reserve sub Two-Call routing, M-1 A6 commitments 1/9/15, M-3 Call 2 statement_answers gate
+phase89_phase2_slice_b_judges_oversight.test.ts :: Slice (b) Test 10: B-2a/B-2b D1+D4 page printing & persistence, B-3 KJV+engine_faults, M-5 round tag check
+phase89_phase2_slice_b_judges_oversight.test.ts :: Slice (b) Test 12: B-5a/b/c P6 (side,point) keying, judge_words guard, code dedup, 1-judge-per-step checkpoint
+phase89_phase2_slice_b_judges_oversight.test.ts :: Slice (b) Test 13: B-6a/c V2 full ledger updates + no-op guard, B-8a/b/c Oversight concede_answers + UPHELD + V5 retry
+phase89_phase2_slice_b_judges_oversight.test.ts :: Slice (b) Test 15: DEFECT-SLICE-B-1 Step-2 retry enforces M-3 statement_answers and preserves Call 1 metadata & statement
+phase89_phase2_slice_b_judges_oversight.test.ts :: Slice (b) Test 17: DEFECT-SLICE-B-3 Call 1 Pass 2 violations preserved in P6 and never re-sent in Call 2 V2
+phase89_phase2_slice_b_judges_oversight.test.ts :: Slice (b) Test 18: DEFECT-SLICE-B-4 Call 2 failure routes to PANEL_RESERVE_SUB and Call 2 re-entry calls ONLY reserve
+phase8_wave_a_evictions.test.ts :: /supabase/functions/debate-engine-ts/tests/phase8_wave_a_evictions.test.ts
+phase8_wave_b_v0140.test.ts :: /supabase/functions/debate-engine-ts/tests/phase8_wave_b_v0140.test.ts
+phase90_phase2_slice_c_debaters.test.ts :: Slice (c) Test 1: all 5 verbatim Slice (c) constants + A6 match Draft 11 manifest MD5s byte-for-byte & switches default OFF
+phase90_phase2_slice_c_debaters.test.ts :: Slice (c) Test 2: A6 Commitments 1/9/15 + S6 Commitment 4 land in exact Commitment sections in BOTH POSTURE_PART2 and JUDGE_ENFORCER_JAGR (0-byte diff when OFF)
+phase90_phase2_slice_c_debaters.test.ts :: Slice (c) Test 3: B1 + B2 injected into Call 1, Call 2, Central Enforcer, and Final Oversight when concedeByCountEnabled=true and omitted when false
+phase90_phase2_slice_c_debaters.test.ts :: Slice (c) Test 4: Debaters R1 system prompts -- B1+B2+C1 on BOTH sides, C3 on Oracle ONLY (NEVER Plain, Rulings 382/383/120), 0-byte diff when OFF
+phase90_phase2_slice_c_debaters.test.ts :: Slice (c) Test 7: End-to-end stageSingleRound (D1/C1/D3/C3/D4/C4) & stageSingleRoundRetry (D3B) wire B1+B2+C1[+C3] & C2 with strict isolation & 0-byte switch-OFF parity
+phase90b_phase2_slice_bc_rev2.test.ts :: Rev 2 Test 7: \#2 Alt Two-Call flow & \#24a Call 2 unreadable 1-retry before removal
+phase91_phase2_slice_d_page_student_esyn.test.ts :: Slice (d) T1: all 41/41 Draft 11 PART TWO manifest constants match LF MD5 byte-for-byte & all 7 switches default OFF
+phase91_phase2_slice_d_page_student_esyn.test.ts :: Slice (d) T7: B1 reviewer answers checked/sent back once/printed whole, B2 zero code terms in fault reasons, and G1 SQL migration structure
+phase93_phase2_admin_stands_no_objection.test.ts :: P93-3 (W4 POINT 3): parseBackupAuditFlagsWithMeta flags unreadable step1_idx (null/empty/non-int/neg) or unknown flag_type and blocks no-objection entry
+phase93_phase2_admin_stands_no_objection.test.ts :: P93-4 (W4 POINTS 2 & 4 + STALE P2 GUARD): P3 KEEP after flag stays DISPUTED; P3 REVISE quote/class blocked while layers-only REVISE stands; skipped P2 never inherits prior OK
+phase93_phase2_admin_stands_no_objection.test.ts :: P93-6 (W4 WALL-17063 F1 REGRESSION): Model-supplied shifted/reversed step1_idx in raw P1 JSON never misroutes P2 flags when no P3 runs
+phase94_phase2_team_recs_offline.test.ts :: P94-3 (ITEM C -- WALL-17040 + GRADER DEFECT 1): refusal notes stay strictly internal (phase2_refusal_notes), NEVER leak onto Judges Page, Student Report, or rollback
+phase94_phase2_team_recs_offline.test.ts :: P94-4 (ITEM C -- P3 REFUSAL NOTE + ROLLBACK ISOLATION): P3 refusal note lands in phase2_refusal_notes; P2/P3 rollback commits ZERO refusal notes
+phase94_phase2_team_recs_offline.test.ts :: P94-5 (ITEM D -- WALL-17094 / WALL-17095 \#3 / WALL-17096 \#6): CLASS1_GROUND_EQUALS_QUOTE repairs to last [L4] mark at or before quoted line and propagates plain-English note through ledger, P3 KEEP, Judges Page, Transcript Dashboard, and Student Report
+phase94_phase2_team_recs_offline.test.ts :: P94-6 (ITEM E -- W4 TWO REQUIRED RETRY-BUDGET SELF-CHAIN TESTS): (1) double failure rolls back once with note; (2) finished reader is never re-called and cost stored once
+phase94_phase2_team_recs_offline.test.ts :: P94-8 (ITEM G -- WALL-17109 \#2(a)/(b)/(c) + WALL-17111 \#2): finished P5 ledger kept on P1/P2/P3 failure with exact notice; P5 fail or no P5 target keeps present sentence
+phase94_phase2_team_recs_offline.test.ts :: P94-10 (ITEM H -- WALL-17128 \#5 / WALL-17130 \#6): P4 and P5 missing-number single retry merges cleanly without overwrite and records still-missing numbers as not read
+phase95_temp_layer_statements.test.ts :: P95-1: switch defaults OFF, respects env/override, fires 0 LLM calls when OFF, and produces 0-byte diff in renderLedgerMarkdown
+phase95_temp_layer_statements.test.ts :: P95-2: Place 1 (MEETS both sides) and Place 2 (UNDERDETERMINED by verse OR reason, including comma lists) target exact lines without layers
+phase95_temp_layer_statements.test.ts :: P95-3: prompt includes JUDGES_NOTICE + JUDGES_INSPECTION, exact character-for-character Draft 4 (668d4806e) text with 240-char limit, links, coupled permission, and layers before grade
+phase95_temp_layer_statements.test.ts :: P95-4: verbatim quote check, MEETS WITH NO ANSWER QUOTED, STATEMENT MISSING TWO LOWER LAYERS, and 240-char l4 acceptance with 0 vote override
+phase95_temp_layer_statements.test.ts :: P95-5: dedicated judge self-change apply path lands MEETS -> MISSES + coupled collision UNDERDETERMINED -> DEFENDER_LINK_BROKEN + coupled link STANDS -> UNFOOTED_L4
+phase95_temp_layer_statements.test.ts :: P95-6: invalid self-change (INTERNAL_CONTRADICTION / KJV_MISMATCH / uncoupled collision) is rejected with exact reason and keeps first_grade
+phase95_temp_layer_statements.test.ts :: P95-7: NO STATEMENT GIVEN on empty/malformed/error reply with ZERO judge eviction and strict per-judge isolation
+phase95_temp_layer_statements.test.ts :: P95-8: pipeline runs PANEL_TEMP_LAYER_STATEMENTS AFTER curing/retries and BEFORE JUDGE_CONTRADICTION / ENFORCERS via stepDebate
+phase95_temp_layer_statements.test.ts :: P95-9 (Grader Defect 1): kept grades and rejected self-changes NEVER mutate workingLedger (zero leak to Final Oversight / enforcers)
+phase95_temp_layer_statements.test.ts :: P95-10 (Grader Defect 2): coupled collision change lands cleanly even when that collision is also a Place 2 target, keeping entryById consistent
+phase95_temp_layer_statements.test.ts :: P95-11 (Grader Defect 3): Place 2 UNDERDETERMINED with target_side=CHALLENGER self-changed to DEFENDER_LINK_BROKEN quoting [CR2] verifies cleanly against DEFENDER (and lowercase id hydration works)
+phase95_temp_layer_statements.test.ts :: P95-12 (W1 6d + W4 WALL-17249 A.4 a/b/c + W1 A.2): link refusal on adverse moves, notice flags on all non-adverse/statement lines lacking layers, Place 2 recompute, and explicit coupled_changes schema
+phase95b_l4_240_130_writer_split.test.ts :: P95b-4 (W4 Test c + C3): Judge [L4] of 200 chars PASSES and 241 chars FAILS across ledger/K-L4LEN/cure, statement, ack, concede, and statement_answers
+phase95b_l4_240_130_writer_split.test.ts :: P95b-5 (W4 Test d + C3): Same 200-char [L4] FAILS for every enforcer / Central Enforcer / Final Oversight check with 130, while 130 PASSES
+phase96_comprehension_line.test.ts :: Central Enforcer: switches on and off
+phase96_order7_keystone_concede.test.ts :: O7-1: exact prompt MD5s (a1d0dcdf7 posture 59 NL + 5e50e2664 sort & keystone) and default-OFF switch fires 0 calls with 0-byte diff
+phase96_order7_keystone_concede.test.ts :: O7-2 (W4 \#2a + 4a/4b/4f): dual terra-C/terra-D posture signing (isolated), exact Draft 3 CONCEDED block with ENTERED CONCEDED: LINK <id>, and judge AGREE/OVERRIDE recognition
+phase96_order7_keystone_concede.test.ts :: O7-9 (Oracle guard + R3->R4 sort reuse + dual-sort agreement required): side with 0 dual-agreed LINE facts never calls KEYSTONE and R4 reuses R3 sort at 0 added SORT calls
+phase96_order7_keystone_concede.test.ts :: O7-10 (Grader Defect 2, Defect 3 & L1-prefix regressions): R4 Step1 fail routes to P4 when keystoneP4Prompt is empty, unverified ksVerified=false never prints false Order 7 heading on COUNT concede, and [L1] prefix is not doubled
+phase96_order7_keystone_concede.test.ts :: O7-13 (W1 WALL-17334 \#2 + W4 WALL-17337 \#5 + W3 WALL-17338 \#3): code appends whole KJV [L1] verse(s) under joined readings without altering reader text, adds nothing when no ref given, and fetches missing [L1] refs via readVersesByRefs
+phase96_order7_keystone_concede.test.ts :: O7-17 (WALL-17348 F3): missing line number triggers completeNumberedReaderReply live retry; joins if retry completes, else INCOMPLETE + notice (never DISPUTED)
+phase96_order7_keystone_concede.test.ts :: O7-18 (WALL-17348 F4): runOrder7AfterRound4 emits notice and enters nothing when joined lines sit under an unverified keystone
+phase96_order7_keystone_concede.test.ts :: O7-19 (WALL-17348 F5): failed verse lookup retries once; repeated other-keystone error marks question INCOMPLETE (0 LLM calls); repeated [L1] error omits added [L1] line without printing NOT FOUND
+phase96_order7_keystone_concede.test.ts :: O7-21: with the override check, the row and the [L3] verses of an entered line are looked up and printed whole; a failed lookup prints nothing
+phase97_admin_stands_switch_off.test.ts :: switch off by default: the sentence served is the live one, and the approved one is kept
+phase98_luna_backup_reader_posture.test.ts :: LP-1: exact verbatim READER_POSTURE_D6_PROMPT (md5 + 59 NL), P1 Terra-B parity, shared P1..P6 untouched, and one-shot stage regex
+phase98_luna_backup_reader_posture.test.ts :: LP-4: byte-for-byte GLM invariance vs Luna signed posture + additions across P1, P2, P3, P4, P5, and P6 (zero re-signing)
+phase98_luna_backup_reader_posture.test.ts :: LP-5: refusal or error fallback (6c111f5af s3(3)) prepends full Draft 6 posture at system head on every Luna call and records fault while keeping GLM unchanged
+phase99_glm_admin_reader_posture.test.ts :: GP-1: strictly one copy of Draft 6 posture constants and all 6 live P1..P6 system prompts unchanged
+phase99_glm_admin_reader_posture.test.ts :: GP-3: btd_admin (GLM) receives signed posture turns across P1, P3, P4, P5, missing-number retries, legacy Step 1/2, and P6 while keeping live system prompts 100% unchanged
+phase99_glm_admin_reader_posture.test.ts :: GP-4: btd_admin refusal or error falls back cleanly (s3(3)) to system-head posture + warning while keeping live prompt text and Luna intact
+phase9_wave_c_v0150_cache_split.test.ts :: Wave C Fix C: legacy PRE_PANEL_ENFORCERS cursor aliases cleanly to PRE_PANEL_ASSUME_AND_SYN
+phase9_wave_c_v0150_cache_split.test.ts :: Wave C v2 Fix N6: regrade with stale prior close_enforcer.skipped=true clears stale skip in PRE_PANEL_CLOSE_DEF and executes PRE_PANEL_CLOSE_CHAL
+phase9_wave_c_v0150_prompts.test.ts :: /supabase/functions/debate-engine-ts/tests/phase9_wave_c_v0150_prompts.test.ts
+regression_44109.ts :: /supabase/functions/debate-engine-ts/tests/regression_44109.ts
+shadow_verify.ts :: /supabase/functions/debate-engine-ts/tests/shadow_verify.ts
+test_wave_ba_v0630.mjs :: /supabase/functions/debate-engine-ts/tests/test_wave_ba_v0630.mjs
+test_wave_bb_v0640.mjs :: /supabase/functions/debate-engine-ts/tests/test_wave_bb_v0640.mjs
+test_wave_bc_v0650.mts :: /supabase/functions/debate-engine-ts/tests/test_wave_bc_v0650.mts
+test_wave_bd_v0660.mts :: /supabase/functions/debate-engine-ts/tests/test_wave_bd_v0660.mts
+test_wave_be_v0670.mts :: /supabase/functions/debate-engine-ts/tests/test_wave_be_v0670.mts

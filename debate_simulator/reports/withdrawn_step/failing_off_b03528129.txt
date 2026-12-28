@@ -1,0 +1,89 @@
+phase11_wave_e_v0170_run6_fixes.test.ts :: WE-R7 (WALL-14784 P5/B2): runRereadAndGate & runAlternateMerge surface exact uncured gate reason/tag
+phase11_wave_e_v0170_wall14784.test.ts :: /supabase/functions/debate-engine-ts/tests/phase11_wave_e_v0170_wall14784.test.ts
+phase15_wave_i_v0190_enforcer_commitments.test.ts :: WI-0: SERVICE_VERSION >= 0.19.0, /api/debate/health matches, 44/44 Vercel mirror byte-identical, plain csys locked
+phase15_wave_i_v0190_enforcer_commitments.test.ts :: WI-2: JUDGE_ENFORCER_RULES, REREAD_HEAD, and buildSendBackUserPrompt carry \#2288+\#2289 upgrades with 0 doctrinal/topic leaks & 0 em/en dashes
+phase16_wave_j_v0191_reserve_sub_split.test.ts :: WJ-1: PANEL_RESERVE_SUB executes 1 candidate per step (ergo 429 -> glm54 400 -> grok posture-ok + judge-timeout -> glm wins), persists cursor/logs/costs/stage_times, no infinite loop
+phase16_wave_j_v0191_reserve_sub_split.test.ts :: WJ-2: PANEL_RESERVE_SUB skips REFUSED_PREV without burning a step, yields on parse_failed, and fails closed when all candidates exhaust
+phase16_wave_j_v0191_reserve_sub_split.test.ts :: WJ-3 (ASK 608): PANEL_RESERVE_SUB excludes primary enforcer, enforcer_seats_used, and enforcer call_costs seats from subCandidates
+phase16_wave_j_v0191_reserve_sub_split.test.ts :: WJ-7 (WALL-14903 F1): PANEL_RESERVE_SUB enforces 720s stepDeadlineMs across posture + judge Retry-After: 60 storm, persists tried_seats before 800s, and seats next candidate without repeating
+phase17_wave_k_v0200_streaming_gate_audit.test.ts :: WK-0: SERVICE_VERSION >= 0.20.0, /api/debate/health matches, 44/44 mirror byte-identical, plain csys & operator anchors locked, clean hygiene
+phase18_v0201_minimax_sse.test.ts :: MM-0: SERVICE_VERSION >= 0.20.1, /api/debate/health matches, 44/44 mirror byte-identical, plain csys locked, clean hygiene
+phase18_wave_l_part_a.test.ts :: WL-A0 (Wave L v0.21.0+): SERVICE_VERSION >= 0.21.0, /api/debate/health matches, 44/44 Vercel mirror byte-identical, plain csys & operator anchors locked
+phase18_wave_l_part_a.test.ts :: WL-A3 (BUG-TS9-MULTILINE-CURE): Run 9 opus 76555 K-SU bulleted block cures AND fallback scan never hijacks K-FCR3 block lines
+phase19_wave_m_part_b.test.ts :: /supabase/functions/debate-engine-ts/tests/phase19_wave_m_part_b.test.ts
+phase20_wave_n_v0230.test.ts :: WN-0: SERVICE_VERSION >= 0.23.0, /api/debate/health matches, 44/44 Vercel mirror byte-identical, plain csys locked, clean hygiene
+phase20_wave_n_v0230.test.ts :: WN-1a (BUG-TS12-1 B1): Step 5c recomputes Run 12 judgments 1400, 1401, 1402 to checkKTally.ok=true idempotently and merges sol 77890
+phase21_wave_o_v0240.test.ts :: WO-0: SERVICE_VERSION >= 0.24.0, /api/debate/health 200 OK, 44/44 mirror byte-identical, clean hygiene
+phase21_wave_o_v0240.test.ts :: WO-2: Exact Wave O gating matrix across D1..D4 and C1..C4 (isOracle true vs false)
+phase22_wave_p_v0250.test.ts :: WP-0: SERVICE_VERSION >= 0.25.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked
+phase23_wave_q_v0260.test.ts :: WQ-0: SERVICE_VERSION >= 0.26.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked, clean hygiene
+phase24_wave_r_v0270.test.ts :: WR-0: SERVICE_VERSION >= 0.27.4, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked (9407/e351ff95d1994608), clean hygiene
+phase24_wave_r_v0270.test.ts :: WR-1 (BUG-TS15-1): P<n>:-prefixed collision lines parse cleanly without false E-KSC, POINTS AT ISSUE stays excluded, and cured LATE_SCK624 credits back primary-Gate HARD E-SCK
+phase24_wave_r_v0270.test.ts :: WR-11 (DECISION-TS15-1): debater, judge, posture, enforcer, reread, and send-back prompts align on 1-scripture [L1], [L2]-of-[L1], [L3]-supporting; Triple-Copy Mirror Lock, draft patches, E-4L single-verse [L1] gate, and list-only layer telemetry all pass
+phase24_wave_r_v0270.test.ts :: WR-13 (WALL-15230 Option 1 / Ruling 145): Unified 8-seat Enforcer primary, Copy 2 & failover roster follows sol62->deepseek->ergo->spark->qwen4max->minimax4->neon->grok with strict judge/enforcer separation and balanced v0.27.1 offline SQL candidate
+phase25_wave_s_v0280.test.ts :: WS-0: SERVICE_VERSION >= 0.28.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked, clean hygiene
+phase26_wave_t_v0290.test.ts :: WT-0: SERVICE_VERSION is >= 0.29.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked, clean hygiene
+phase27_wave_u_v0300.test.ts :: WU-0: SERVICE_VERSION >= 0.30.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked, clean hygiene
+phase27_wave_u_v0300.test.ts :: WU-2: Synthesis rubric and D3/C3/D4/C4 debater templates align symmetrically on all 3 narrowing points without leaking corpus/ASK terms to Challenger
+phase27_wave_u_v0300.test.ts :: WU-6 (DEF-WU-1): K-N suppresses compliant Wave U LOAD-BEARING DROP rulings (Forms A, B "."/";", D) while still flagging bare ungrounded narrowing and curing properly in core/cure.ts
+phase28_wave_v_v0310.test.ts :: WV-0: SERVICE_VERSION >= 0.31.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked, clean hygiene
+phase28_wave_v_v0310.test.ts :: WV-10: DEF-WV3-2/DEF-WV5-1 exempts ONLY round-grounded narrowing-rule UNEXHIBITED counts in LIVE E-LAY ADVERSE-PREM and eLayGateCure2024 while failing closed on missing rounds, invented quotes, wrong-side quotes, and ungrounded R1 Position
+phase29_wave_w_v0320.test.ts :: WW-0: SERVICE_VERSION is >= 0.32.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked, 04.0 & hygiene clean
+phase30_wave_x_v0330.test.ts :: WX-0: SERVICE_VERSION >= 0.33.0, health 200 OK, 44/44 Vercel mirror, standard byte-identity, Rulings 382/383 BOTH orientations, 04.0 & hygiene clean
+phase30_wave_x_v0330.test.ts :: WX-10 (BUG-TS20-9..11): side-swap Oracle Challenger csys/C1..C4/DR4 audit & Plain Defender D3/D4 served-sight gating
+phase31_wave_y_v0340.test.ts :: WY-0: SERVICE_VERSION >= 0.34.0, health 200 OK, 44/44 Vercel mirror, Plain csys 9407 B / e351ff95d1994608, Rulings 382/383 BOTH orientations, 04.0 & hygiene clean
+phase31_wave_y_v0340.test.ts :: WY-7 (GAP-R1..R4): Oracle Challenger C1..C4 receive full Defender-parity coaching while Plain C1..C4, Plain D1..D4, Oracle D1..D4, and locked C4_USER_TEMPLATE stay 100% untouched
+phase32_wave_z_v0350.test.ts :: WZ-0: SERVICE_VERSION >= 0.35.0, health 200 OK, Plain csys 9407 B / e351ff95d1994608, Rulings 382/383 BOTH orientations, zero DG-* in non-Oracle modules
+phase35_wave_ac_v3_layers.test.ts :: /supabase/functions/debate-engine-ts/tests/phase35_wave_ac_v3_layers.test.ts
+phase37_wave_ae_four_layer.test.ts :: /supabase/functions/debate-engine-ts/tests/phase37_wave_ae_four_layer.test.ts
+phase39_wave_ag.test.ts :: WAG-5 (Item 8 WALL-15572 + Wave AU Ruling 127): ADVERSE-PREM fires on UNEXHIBITED only, layAllRulCards is symmetric, Section 5 header intact
+phase40_wave_ah.test.ts :: WAH-5 (SEV-3 B7 + Retry Telemetry): Run 29 DR4/CR4 yield 0 G1..G30 grant leaks while preserving lexical Strongs, and retry stages emit queryable enforcer_log rows
+phase42_wave_aj.test.ts :: WAJ-1 (W-AJ-1): parseJudgeSeatResponse & stageAltJudge fail closed on max_tokens/length/max_output_tokens/incomplete
+phase42_wave_aj.test.ts :: WAJ-2 (W-AJ-2): Cure reply placing [L1]..[L4] before trailing D6 vs C4 summary passes E-4L (Run 31 grok 85457); ungrounded trailing summary stays UNCURED
+phase42_wave_aj.test.ts :: WAJ-4a (W-AJ-4): Initial judgment with >130c [L4] triggers LIVE K-L4LEN, fails if still >130c, cures & rewrites when <=130c
+phase42_wave_aj.test.ts :: WAJ-6 (W-AJ-6): Ergo Oversight Gate VETOES primary harmonization across Cure, ENFORCERS, ALT_ENFORCE, and K-S3; APPROVES grounded overrides; retries >130c Ergo reply once; skips cleanly when enforcer2 absent
+phase43_wave_ak.test.ts :: WAK-1 (BUG-R32-1a/1b/1c): qwen4max 1464 L17 trailing [L4]. & L22 ([L4] footing) yield 0 spans; sol 1465 L14 158c K-L4LEN bypasses sol62/ergo directly to judge & validates cured reply dynamically
+phase45_wave_am_parsers.test.ts :: /supabase/functions/debate-engine-ts/tests/phase45_wave_am_parsers.test.ts
+phase46_wave_an_v0500.test.ts :: /supabase/functions/debate-engine-ts/tests/phase46_wave_an_v0500.test.ts
+phase47_wave_ao_code_fixes.test.ts :: /supabase/functions/debate-engine-ts/tests/phase47_wave_ao_code_fixes.test.ts
+phase48_wave_ao_prompts.test.ts :: /supabase/functions/debate-engine-ts/tests/phase48_wave_ao_prompts.test.ts
+phase49_wave_ap_prompt_reset.test.ts :: WAP-2 (updated Wave BF v0.69.0): Commitment 8 text harmonized with Ruling 107 across Rulebook, Posture, JAGR, and Judge Enforcer
+phase4_rev41.ts :: /supabase/functions/debate-engine-ts/tests/phase4_rev41.ts
+phase4e_rev43_45417.ts :: /supabase/functions/debate-engine-ts/tests/phase4e_rev43_45417.ts
+phase50_wave_aq.test.ts :: WAQ-2 (BUG-R37-1): Real Run 37 chatgpt G1/G2 compound standing+conceded split + E-RECHK|K-G7 SOFT tier
+phase51_wave_ar.test.ts :: WAR-2: Part 1 Debate Oracle Prompt Twin (B0, B1, revised B2, B3) exact wording and negative checks
+phase51_wave_ar.test.ts :: WAR-4: Step 1+2 rd386 / ert386 / runScorePanel real stored-row replay on Live Debates 38 & 37 (rows 1479..1484) + all edge cases
+phase52_wave_as.test.ts :: WAS-0: SERVICE_VERSION >= 0.55.0, /health 200 OK, 44/44 Vercel mirror byte parity, clean hygiene, draft rulebook patches OK
+phase53_wave_at.test.ts :: WAT-0: SERVICE_VERSION >= 0.56.0, /health 200 OK, 44/44 mirror byte parity, clean hygiene, draft patch OK
+phase54_wave_au.test.ts :: WAU-1: SERVICE_VERSION === 0.57.0 and /health returns 0.57.0
+phase54_wave_au.test.ts :: WAU-2: Ruling 127 strips E-PREM/E-HOLD/E-RES, K-N(a), and E-LAY ADVERSE-PREM re-grade backdoor
+phase58_wave_ay.test.ts :: /supabase/functions/debate-engine-ts/tests/phase58_wave_ay.test.ts
+phase59_wave_az.test.ts :: /supabase/functions/debate-engine-ts/tests/phase59_wave_az.test.ts
+phase5_orchestrator.ts :: /supabase/functions/debate-engine-ts/tests/phase5_orchestrator.ts
+phase5b_rev46.ts :: /supabase/functions/debate-engine-ts/tests/phase5b_rev46.ts
+phase5f_rev48.ts :: /supabase/functions/debate-engine-ts/tests/phase5f_rev48.ts
+phase5g_rev49.ts :: /supabase/functions/debate-engine-ts/tests/phase5g_rev49.ts
+phase5h_rev50.ts :: /supabase/functions/debate-engine-ts/tests/phase5h_rev50.ts
+phase65_wave_bg_v0700.test.ts :: /supabase/functions/debate-engine-ts/tests/phase65_wave_bg_v0700.test.ts
+phase6_live_cutover.ts :: /supabase/functions/debate-engine-ts/tests/phase6_live_cutover.ts
+phase6c_dashboard_ui.ts :: /supabase/functions/debate-engine-ts/tests/phase6c_dashboard_ui.ts
+phase6d_v010_artifacts.ts :: /supabase/functions/debate-engine-ts/tests/phase6d_v010_artifacts.ts
+phase6d_v010_parity.ts :: /supabase/functions/debate-engine-ts/tests/phase6d_v010_parity.ts
+phase6e_v011_core.ts :: /supabase/functions/debate-engine-ts/tests/phase6e_v011_core.ts
+phase6e_v011_prompts_persist.ts :: /supabase/functions/debate-engine-ts/tests/phase6e_v011_prompts_persist.ts
+phase7_parity_grade.test.ts :: /supabase/functions/debate-engine-ts/tests/phase7_parity_grade.test.ts
+phase7_qr_contradiction.test.ts :: /supabase/functions/debate-engine-ts/tests/phase7_qr_contradiction.test.ts
+phase7_wall14520_oracle_4a4b4c.test.ts :: /supabase/functions/debate-engine-ts/tests/phase7_wall14520_oracle_4a4b4c.test.ts
+phase7_wave2c_rules.test.ts :: /supabase/functions/debate-engine-ts/tests/phase7_wave2c_rules.test.ts
+phase7_wave3_behavioral.test.ts :: /supabase/functions/debate-engine-ts/tests/phase7_wave3_behavioral.test.ts
+phase7_wave4_rotated_audit.test.ts :: /supabase/functions/debate-engine-ts/tests/phase7_wave4_rotated_audit.test.ts
+phase8_wave_a_evictions.test.ts :: /supabase/functions/debate-engine-ts/tests/phase8_wave_a_evictions.test.ts
+phase8_wave_b_v0140.test.ts :: /supabase/functions/debate-engine-ts/tests/phase8_wave_b_v0140.test.ts
+phase9_wave_c_v0150_prompts.test.ts :: /supabase/functions/debate-engine-ts/tests/phase9_wave_c_v0150_prompts.test.ts
+regression_44109.ts :: /supabase/functions/debate-engine-ts/tests/regression_44109.ts
+shadow_verify.ts :: /supabase/functions/debate-engine-ts/tests/shadow_verify.ts
+test_wave_ba_v0630.mjs :: /supabase/functions/debate-engine-ts/tests/test_wave_ba_v0630.mjs
+test_wave_bb_v0640.mjs :: /supabase/functions/debate-engine-ts/tests/test_wave_bb_v0640.mjs
+test_wave_bc_v0650.mts :: /supabase/functions/debate-engine-ts/tests/test_wave_bc_v0650.mts
+test_wave_bd_v0660.mts :: /supabase/functions/debate-engine-ts/tests/test_wave_bd_v0660.mts
+test_wave_be_v0670.mts :: /supabase/functions/debate-engine-ts/tests/test_wave_be_v0670.mts
