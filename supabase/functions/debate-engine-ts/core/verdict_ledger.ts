@@ -3765,13 +3765,83 @@ export function ownLinkId(
   return `C${keyNum}`;
 }
 
+/** Normalizes the kept-words clause after `NARROWED TO` for R3/R4 cross-reference (`WALL-20227 #2`, `WALL-20282`). */
+function normalizeNarrowedKeptWords(raw: string | undefined): string {
+  return String(raw || '')
+    .trim()
+    .replace(/^(?:\s*(?::|--|\u2014|\u2013|\(\s*kept[^)\n]*\)|\[\s*kept[^\]\n]*\]))+/i, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const NARROWED_KEPT_STOPWORDS = new Set([
+  'a', 'an', 'and', 'are', 'as', 'at', 'be', 'been', 'being', 'but', 'by',
+  'do', 'does', 'did', 'for', 'from', 'had', 'has', 'have', 'he', 'her',
+  'him', 'his', 'i', 'if', 'in', 'into', 'is', 'it', 'its', 'me', 'my',
+  'no', 'nor', 'not', 'of', 'on', 'or', 'our', 'out', 's', 'she', 'so',
+  'that', 'the', 'their', 'them', 'then', 'there', 'these', 'they', 'this',
+  'those', 'through', 'to', 'unto', 'up', 'was', 'we', 'were', 'what',
+  'when', 'where', 'which', 'while', 'who', 'whom', 'whose', 'will', 'with',
+  'you', 'your',
+]);
+
+function narrowedContentWordSet(norm: string): Set<string> {
+  const out = new Set<string>();
+  for (const w of norm.split(' ')) {
+    if (w.length >= 3 && !NARROWED_KEPT_STOPWORDS.has(w)) out.add(w);
+  }
+  return out;
+}
+
+/** Counts distinct non-stopword content words (len >= 3) shared by two normalized kept-words clauses. */
+function narrowedSharedContentWordCount(a: string, b: string): number {
+  const sa = narrowedContentWordSet(a);
+  if (sa.size < 3) return 0;
+  const sb = narrowedContentWordSet(b);
+  let count = 0;
+  for (const w of sa) {
+    if (sb.has(w)) count++;
+  }
+  return count;
+}
+
+type NarrowedMatchKind = 'exact' | 'contain_short' | 'contain_long';
+
 /**
- * Hotfix 13 (`WALL-16338 B8` / `A6` + `WALL-16406 N1/ADD 2`) + `WALL-20101 B`:
+ * Compares normalized kept-words clauses (`WALL-20227 #2`, `WALL-20282`, `WALL-20283 #1(a)`):
+ * - `'exact'`: identical normalized strings.
+ * - `'contain_short'`: whole-word containment where the shorter clause has 3 or 4 words
+ *   (counts only when it is the single match in that round, never by unanimous over several).
+ * - `'contain_long'`: whole-word containment where the shorter clause has >= 5 words.
+ */
+function narrowedKeptWordsMatchKind(a: string, b: string): NarrowedMatchKind | null {
+  if (!a || !b) return null;
+  if (a === b) return 'exact';
+  const shorter = a.length <= b.length ? a : b;
+  const longer = a.length <= b.length ? b : a;
+  const wc = shorter.split(' ').length;
+  if (wc < 3) return null;
+  if (!` ${longer} `.includes(` ${shorter} `)) return null;
+  return wc <= 4 ? 'contain_short' : 'contain_long';
+}
+
+/**
+ * Hotfix 13 (`WALL-16338 B8` / `A6` + `WALL-16406 N1/ADD 2`) + `WALL-20101 B` + `WALL-20227 #2` / `WALL-20282` / `WALL-20283 #1` / `WALL-20296 C`:
  * deterministically extracts link IDs (`D<k>`, `C<k>`, or `CK`) that a side explicitly headed
  * `LINK <k>: NARROWED TO:` / `D<k>: NARROWED TO:` / `C<k>: NARROWED TO:` / `CK: NARROWED TO:`
- * in its own rounds. `C<n>` / `CK` named in words stays the chain link; when Challenger declared a
- * `[DR1]` chain, `LINK <n>` in `DR3`/`DR4` carries through premise `n` (`[premise m]` first) to the
- * link that premise aims at by the collision map (a premise with no target gives no link).
+ * (including period forms `C1. NARROWED TO` / `D1. NARROWED TO`) in its own rounds.
+ * When Challenger declared a `[DR1]` chain, `LINK <n>` in `DR3`/`DR4` carries through premise `n`
+ * (`[premise m]` first) to the link that premise aims at by the collision map (a premise with no
+ * target gives no link). In the Close round (`CR4`/`DR4`), a named `D<n>`/`C<n>` narrowing whose
+ * kept words match an R3 narrowed `LINK <k>` block holds that R3 block's resolved link only
+ * (preventing one narrowed block from lighting up two links); 3-or-4-word containment counts only
+ * when it is the single match in that round; a same-index (`k === n`) paraphrase sharing >= 3
+ * distinct non-stopword content words resolves only when it shares strictly more content words
+ * with R3 `LINK n` than with its own Round 1 link `D<n>`/`C<n>` and no other R3 block ties or
+ * beats it (ties emit a trace line and keep the literal heading); and an unmapped R3 match emits
+ * a trace line so no narrowing disappears silently.
  */
 export function extractDeclaredNarrowedLinkIds(
   rounds: Record<string, string | null | undefined>,
@@ -3779,27 +3849,115 @@ export function extractDeclaredNarrowedLinkIds(
 ): Set<string> {
   const out = new Set<string>();
   const sidePrefix = side === 'DEFENDER' ? 'D' : 'C';
+  const linkRoundKey = side === 'DEFENDER' ? 'CR3' : 'DR3';
+  const closeRoundKey = side === 'DEFENDER' ? 'CR4' : 'DR4';
   const oppTagRe = side === 'DEFENDER' ? /\[\s*DR[1-4]\s*\]/i : /\[\s*CR[1-4]\s*\]/i;
   const narrowedHeadRe = new RegExp(
-    `^(?:LINK\\s+(\\d+)|(?:LINK\\s+)?(${sidePrefix}(?:\\d+|K)))((?:\\s*(?:\\[[^\\]\\n]*\\]|\\([^)\\n]*\\)))*)\\s*(?::|--|\\u2014|\\u2013)\\s*NARROWED\\s+TO\\b`,
+    `^(?:LINK\\s+(\\d+)|(?:LINK\\s+)?(${sidePrefix}(?:\\d+|K)))\\.?((?:\\s*(?:\\[[^\\]\\n]*\\]|\\([^)\\n]*\\)))*)\\s*(?::|\\.(?:\\s*(?::|--|\\u2014|\\u2013))?|--|\\u2014|\\u2013)\\s*NARROWED\\s+TO\\b(.*)`,
     'i',
   );
+  const closeNumRe = new RegExp(`^${sidePrefix}(\\d+)$`);
   const chalDeclared = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
   const chalPremMap = chalDeclared ? challengerPremiseMapForRounds(rounds) : null;
+  const r3Narrowed: Array<{ linkNum: number; resolvedId: string | null; keptNorm: string }> = [];
+  let r1ClaimMap: Map<string, string> | null = null;
+  const getRound1LinkClaim = (linkId: string): string => {
+    if (r1ClaimMap === null) {
+      r1ClaimMap = new Map<string, string>();
+      const cl = extractCanonicalChecklist(rounds);
+      const list = side === 'DEFENDER' ? cl.defender_links : cl.challenger_links;
+      for (const item of list || []) {
+        const idUp = String(item.id || '').trim().toUpperCase();
+        if (idUp && item.claim) r1ClaimMap.set(idUp, item.claim);
+      }
+    }
+    return r1ClaimMap.get(linkId) || '';
+  };
   forEachOwnRoundLine(rounds, side, (headingStripped, clean, rk) => {
     const m = headingStripped.match(narrowedHeadRe);
     if (!m) return;
     const beforeMatch = clean.slice(0, clean.search(/NARROWED\s+TO/i));
     if (oppTagRe.test(beforeMatch)) return;
+    const keptNorm = normalizeNarrowedKeptWords(m[4]);
     if (m[2]) {
-      out.add(m[2].toUpperCase());
+      const named = m[2].toUpperCase();
+      const numMatch = rk === closeRoundKey ? named.match(closeNumRe) : null;
+      if (numMatch && keptNorm && r3Narrowed.length > 0) {
+        const closeNum = Number(numMatch[1]);
+        const matches = r3Narrowed
+          .map(rec => ({ rec, kind: narrowedKeptWordsMatchKind(keptNorm, rec.keptNorm) }))
+          .filter(
+            (x): x is { rec: { linkNum: number; resolvedId: string | null; keptNorm: string }; kind: NarrowedMatchKind } =>
+              x.kind !== null,
+          );
+        let chosen: { linkNum: number; resolvedId: string | null; keptNorm: string } | undefined;
+        if (matches.length > 0) {
+          const strongMatches = matches.filter(x => x.kind !== 'contain_short');
+          if (strongMatches.length > 0) {
+            const sameNum = strongMatches.filter(x => x.rec.linkNum === closeNum);
+            const pool = sameNum.length > 0 ? sameNum : strongMatches;
+            const uniqueIds = new Set(pool.map(x => x.rec.resolvedId));
+            if (uniqueIds.size === 1) chosen = pool[0].rec;
+          } else if (matches.length === 1) {
+            // WALL-20283 #1(a): 3-or-4-word containment counts ONLY when it is the sole match in that round.
+            chosen = matches[0].rec;
+          }
+        } else {
+          // #7577 + WALL-20296 C: Same-index (k === n) Close paraphrase resolves to R3 LINK n ONLY when
+          // r3Overlap >= 3, r3Overlap > r1Overlap (strictly more shared content words than with Round 1 link),
+          // and no other R3 block has >= r3Overlap. A tie with Round 1 emits a trace line and keeps literal heading.
+          const sameNumR3 = r3Narrowed.filter(rec => rec.linkNum === closeNum);
+          if (sameNumR3.length === 1) {
+            const cand = sameNumR3[0];
+            const r3Overlap = narrowedSharedContentWordCount(keptNorm, cand.keptNorm);
+            if (r3Overlap >= 3) {
+              const otherBeatsOrTies = r3Narrowed.some(
+                rec => rec !== cand && narrowedSharedContentWordCount(keptNorm, rec.keptNorm) >= r3Overlap,
+              );
+              if (!otherBeatsOrTies) {
+                if (cand.resolvedId === named) {
+                  chosen = cand;
+                } else {
+                  const r1Claim = getRound1LinkClaim(named);
+                  const r1Overlap = r1Claim
+                    ? narrowedSharedContentWordCount(keptNorm, normalizeNarrowedKeptWords(r1Claim))
+                    : 0;
+                  if (r3Overlap > r1Overlap) {
+                    chosen = cand;
+                  } else if (r3Overlap === r1Overlap) {
+                    console.log(
+                      `[verdict_ledger] NARROWED_PARAPHRASE_TIE side=${side} close_round=${rk} close_heading=${named} r3_round=${linkRoundKey} r3_link=LINK ${cand.linkNum} r3_overlap=${r3Overlap} r1_overlap=${r1Overlap} kept="${keptNorm}"`,
+                    );
+                  }
+                }
+              }
+            }
+          }
+        }
+        if (chosen) {
+          if (chosen.resolvedId) {
+            out.add(chosen.resolvedId);
+          } else {
+            // WALL-20283 #1(b): record one trace line when a matched R3 block belongs to an unmapped premise.
+            console.log(
+              `[verdict_ledger] NARROWED_UNMAPPED_PREMISE side=${side} close_round=${rk} close_heading=${named} r3_round=${linkRoundKey} r3_link=LINK ${chosen.linkNum} kept="${keptNorm}"`,
+            );
+          }
+          return;
+        }
+      }
+      out.add(named);
       return;
     }
-    const resolved = ownLinkId(side, Number(m[1]), m[3], {
+    const linkNum = Number(m[1]);
+    const resolved = ownLinkId(side, linkNum, m[3], {
       chalDeclaredInDr1: chalDeclared,
       premiseToLink: chalPremMap,
       roundKey: rk,
     });
+    if (rk === linkRoundKey) {
+      r3Narrowed.push({ linkNum, resolvedId: resolved, keptNorm });
+    }
     if (resolved) out.add(resolved);
   });
   return out;
