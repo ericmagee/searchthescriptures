@@ -5002,15 +5002,18 @@ export function extractDashboardJsonObject(raw: string): Record<string, unknown>
   const end = Math.max(lastBrace, text.lastIndexOf(']'));
   if (start >= 0 && end > start) {
     const cut = text.slice(start, end + 1);
-    return tryParse(cut) ?? tryParse(closeInOrder(cut) ?? '');
+    const allowOneShort = text.slice(end + 1).trim() === '';
+    return tryParse(cut) ?? tryParse(closeInOrder(cut, allowOneShort) ?? '');
   }
   return null;
 }
 
 /**
  * Pure closing-bracket repair for a finished JSON reply whose trailing `}`/`]` run is out of order
- * (e.g. Run 84 `chatgpt.glm` ending in `"}]}]` instead of `"}}]} `). Returns null if the reply already
- * parses cleanly, is truncated, or has any interior syntax error before the trailing bracket run.
+ * (e.g. Run 84 `chatgpt.glm` ending in `"}]}]` instead of `"}}]} `), or missing exactly one closing
+ * bracket in its final closing run with no trailing text after it (D 2 / WALL-20337 D / WALL-20340 C).
+ * Returns null if the reply already parses cleanly, is truncated, or has any interior syntax error
+ * before the trailing bracket run.
  */
 export function mendTrailingClosingBrackets(
   raw: string,
@@ -5041,7 +5044,8 @@ export function mendTrailingClosingBrackets(
   const tail = (/[\]}\s]+$/.exec(cut) || [''])[0];
   const oldTail = tail.replace(/\s/g, '');
   if (!oldTail) return null;
-  const fixed = closeInOrder(cut);
+  const allowOneShort = src.slice(end + 1).trim() === '';
+  const fixed = closeInOrder(cut, allowOneShort);
   if (!fixed || fixed === cut) return null;
   const newTail = (/[\]}\s]+$/.exec(fixed) || [''])[0].replace(/\s/g, '');
   if (!newTail || newTail === oldTail) return null;
@@ -5056,11 +5060,21 @@ export function mendTrailingClosingBrackets(
   return null;
 }
 
+const isOneShortOf = (got: string, want: string): boolean => {
+  if (got.length === 0 || got.length !== want.length - 1) return false;
+  for (let i = 0; i < want.length; i++) {
+    if (want.slice(0, i) + want.slice(i + 1) === got) return true;
+  }
+  return false;
+};
+
 /**
- * A whole reply whose last closing brackets stand in the wrong order (3 of 12 checks of a judge's sheet, 12-24 and 12-25):
- * puts the last run of brackets in order and changes no other sign. A reply with fewer than it needs was cut off: null.
+ * A whole reply whose last closing brackets stand in the wrong order (3 of 12 checks of a judge's sheet, 12-24 and 12-25),
+ * or miss one closing bracket in the final closing run (D 2, 12-27): puts the last run of brackets in order and changes no
+ * other sign. When `allowOneShort` is false (e.g. non-whitespace text trails the closing run), only wrong-order/extra
+ * tails (`oldTail.length >= need.length`) are mended so mid-stream cutoffs (`p6_cut`) never slice back and mend.
  */
-export function closeInOrder(text: string): string | null {
+export function closeInOrder(text: string, allowOneShort = true): string | null {
   const tail = (/[\]}\s]+$/.exec(text) || [''])[0];
   const body = text.slice(0, text.length - tail.length);
   const open: string[] = [];
@@ -5075,8 +5089,11 @@ export function closeInOrder(text: string): string | null {
     else if (c === '[') open.push(']');
     else if ((c === '}' || c === ']') && open.pop() !== c) return null;
   }
-  if (inString || open.length === 0 || tail.replace(/\s/g, '').length < open.length) return null;
-  return body + open.reverse().join('');
+  const oldTail = tail.replace(/\s/g, '');
+  const need = open.reverse().join('');
+  if (inString || need.length === 0 || oldTail.length === 0) return null;
+  if (oldTail.length < need.length && (!allowOneShort || !isOneShortOf(oldTail, need))) return null;
+  return body + need;
 }
 
 // ============================================================================
@@ -11689,7 +11706,7 @@ export function buildUserPromptP6Audit(params: {
 }
 
 export function parseP6AuditReply(rawObj: Record<string, unknown> | null): Phase2P6AuditReply | null {
-  if (!rawObj || !Array.isArray(rawObj.items) || rawObj.items.length === 0) return null;
+  if (!rawObj || !Array.isArray(rawObj.items) || rawObj.items.length === 0 || !Array.isArray(rawObj.violations)) return null;
   const yn = (v: unknown): 'YES' | 'NO' =>
     String(v ?? '').trim().toUpperCase() === 'YES' ? 'YES' : 'NO';
   const ynNull = (v: unknown): 'YES' | 'NO' | null => {

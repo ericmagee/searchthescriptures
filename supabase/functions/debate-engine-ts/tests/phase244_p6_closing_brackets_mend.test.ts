@@ -63,7 +63,12 @@ test('P6-MEND-1: recovers Run 84 chatgpt.glm exact 11,275-byte trailing "}]}]" r
 test('P6-MEND-2: valid JSON (including trailing [CR1]/[END OF AUDIT] prose), truncated replies, and interior syntax errors return null', () => {
   assert.equal(mendTrailingClosingBrackets('{"items":[{"side":"DEFENDER","point":"STRONGEST"}]}'), null);
   assert.equal(mendTrailingClosingBrackets('{"items":[{"side":"DEFENDER","point":"STRONGEST"'), null);
-  assert.equal(mendTrailingClosingBrackets('{"items":[{"side":"DEFENDER","point":"STRONGEST"}]'), null);
+  assert.equal(mendTrailingClosingBrackets('{"items":[{"side":"DEFENDER","point":"STRONGEST"}'), null);
+  const oneShortMissingViol = mendTrailingClosingBrackets('{"items":[{"side":"DEFENDER","point":"STRONGEST"}]');
+  assert.ok(oneShortMissingViol);
+  assert.equal(oneShortMissingViol.oldTail, '}]');
+  assert.equal(oneShortMissingViol.newTail, '}]}');
+  assert.equal(parseP6AuditReply(oneShortMissingViol.obj), null, 'missing last top-level field violations must still be rejected');
   assert.equal(mendTrailingClosingBrackets('{"items":[1},"violations":[]}]}'), null);
   assert.equal(mendTrailingClosingBrackets('not json at all'), null);
 
