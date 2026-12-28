@@ -164,9 +164,13 @@ Situations named `fault_...` hold a known fault: they must fail on the version t
 
 With no `fam` and `model`, the actual model of that role is asked, by the engine's own road. To ask another: `"fam": "deepseek", "model": "deepseek-flash"`. Name as many slots as you need; every other reply stays made. `max_tokens` limits the reply.
 
-The dearest each call can be is booked before it is sent. A call that would pass the budget is not sent. The budget is never above $1, which needs no leave. Each raw reply is saved in `paid.jsonl` before it is read. A model with no price in the dated list, or no key in your container, is not called.
+The dearest each call can be is booked before it is sent. A call that would pass the budget is not sent. The budget is $1 where the situation names none, and never above $1.50. Up to $1.50 needs no leave of the operator; a run that would cost more is his to allow first. Where one question needs two runs, the limit holds for both together, and you watch the sum yourself. Each raw reply is saved in `paid.jsonl` before it is read. A model with no price in the dated list, or no key in your container, is not called.
 
 Use a model only where new wording or a new argument is what you are testing.
+
+**One judge for now.** A run with a model asks one judge alone, until that judge is right (the operator, 28 December). More judges make a run longer and harder to read. The other judges stay made, and their grades in the result mean nothing.
+
+**Keep a paid sheet.** `bash keep_sheet.sh <folder in runs> <seat> <folder in reports>` keeps the raw replies and the finished sheet. `python3 -I finished_beside.py <title> <file to write> <name=folder in reports> ...` sets finished sheets side by side, with the judge's reasons whole for the last one. Run both from the `debate_simulator` folder. The finished sheet counts, not the grades as first written: a judge may change them in its last reply. One sheet is not enough to pass new words: the same words can give another result on the next sheet.
 
 ### The save
 

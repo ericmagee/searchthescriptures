@@ -1,0 +1,25 @@
+{
+ "name": "model_terra_run_a3_sheet2",
+ "about": "PAID, about half a dollar. Run A3 again, sheet 2 from a new start: the held words on the live version, WITHOUT the sentence of Wall 20275 B. It is the control for point P1 of run A4 (Wall 20300, 2). Terra 6.1 alone, first pass. Sheets 2 and 3 together stop at $1.50; sheet 3 only if P1 is UNDERDETERMINED on sheet 2.",
+ "engine": "a66f18d1f",
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "PANEL_BUILD",
+  "sign_again": true
+ },
+ "stop": "PANEL_CURING",
+ "values": {},
+ "models": [
+  {
+   "stage": "ACCEPT_POSTURE|PANEL_JUDGING.*|PANEL_CALL1_SENDBACK.*",
+   "seat": "chatgpt",
+   "max_tokens": 16000,
+   "expect_tokens": 5000
+  }
+ ],
+ "budget_usd": 1,
+ "switches": {
+  "UNDECIDED_PRESSES_FINAL_ENABLED": "true"
+ },
+ "patch": "held_words_on_live"
+}
