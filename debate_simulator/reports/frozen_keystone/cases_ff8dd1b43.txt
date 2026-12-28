@@ -1,0 +1,156 @@
+FROZEN KEYSTONE, 49 cases for each side, no model. Engine ff8dd1b436670aa1cd28e9f59215b3112d751db9
+FAILS  A1   half of the keystone stands under the heading; both readers name it (20716 1A)
+         want: CONCEDED
+         Defender: free (THE DECLARED SENTENCE ITSELF: "Christ had a biological fathe)
+         Challenger: free (THE DECLARED SENTENCE ITSELF: "Christ had no biological fath)
+FAILS  A2   the unchanged line is quoted with its heading (20716 1B)
+         want: /^free/
+         Defender: CONCEDED
+         Challenger: CONCEDED
+passes A3   half of the unchanged line is quoted (20718 D 1)
+FAILS  A4   of two entries sent back, one comes again without its number: its layers go to no other entry (20716 2B)
+         want: none
+         Defender: on the wrong entry
+         Challenger: on the wrong entry
+FAILS  A5   the entry comes again with its layers and an empty quotation (20716 2C)
+         want: kept
+         Defender: lost
+         Challenger: lost
+FAILS  A6   Round 1 in the form "1. **D1: KEYSTONE:** ...": after the return one mark is left (20716 3A)
+         want: no fault
+         Defender: MARKED_ELSEWHERE
+         Challenger: MARKED_ELSEWHERE
+FAILS  A7   the chain is written out of its order and the first link bears the mark (20716 3B)
+         want: no fault
+         Defender: MARKED_ELSEWHERE
+         Challenger: MARKED_ELSEWHERE
+FAILS  A8   "I cannot change it" behind the line: a retype is offered (20716 edge)
+         want: RETYPED
+         Defender: OWN_WORD_STANDS
+         Challenger: OWN_WORD_STANDS
+FAILS  A9   "I take part of it back": its own word stands, no retype (20716 edge)
+         want: OWN_WORD_STANDS
+         Defender: RETYPED
+         Challenger: RETYPED
+FAILS  A10  "I retract my keystone" (20716 edge)
+         want: OWN_WORD_STANDS
+         Defender: RETYPED
+         Challenger: RETYPED
+FAILS  A11  the reader page is empty (20716 edge)
+         want: no error
+         Defender: error: FROZEN KEYSTONE: the live sentence is not on this page: "Wor
+         Challenger: error: FROZEN KEYSTONE: the live sentence is not on this page: "Wor
+FAILS  B1   the other side is quoted bare under its heading, beside the own right line (20718 C 1)
+         want: SAME, theirs kept
+         Defender: RETYPED, THEIRS OVERWRITTEN
+         Challenger: RETYPED, THEIRS OVERWRITTEN
+FAILS  B2   a CHANGED line of the other side is quoted bare, beside the own right line (20718 C 1)
+         want: SAME, theirs kept
+         Defender: RETYPED, THEIRS OVERWRITTEN
+         Challenger: RETYPED, THEIRS OVERWRITTEN
+FAILS  B3   "(repeated without change)" behind the line (20718 C 2)
+         want: RETYPED
+         Defender: OWN_WORD_STANDS
+         Challenger: OWN_WORD_STANDS
+FAILS  B4   the reply is "I will comply with this request." (20718 C 3)
+         want: the first line stands
+         Defender: the reply stands in the round
+         Challenger: the reply stands in the round
+FAILS  B5   "1. MY KEYSTONE, AS DECLARED:" (20718 C 4)
+         want: SAME, asked 0
+         Defender: RETYPED, asked 1
+         Challenger: RETYPED, asked 1
+passes B6   the return of Round 1 marks the link "D5 (KEYSTONE): ..."; the right line of Round 3 goes through (20718 C 5)
+FAILS  B7   the name of the KEPT-LIMB RULE behind NO CHANGE is off the debaters' order and stays on the judges' block (20720 B)
+         want: off, on
+         Defender: ON, on
+         Challenger: ON, on
+FAILS  C1   no answer to the topic, and none after the one return (20715 7b)
+         want: asked 1, named true
+         Defender: asked 1, named NOT BUILT
+         Challenger: asked 1, named NOT BUILT
+FAILS  C2   the return brings an answer (20715 7b)
+         want: asked 1, named false
+         Defender: asked 1, named NOT BUILT
+         Challenger: asked 1, named NOT BUILT
+FAILS  C3   one reader alone says NO (20715 7b)
+         want: asked 0, named false
+         Defender: asked 0, named NOT BUILT
+         Challenger: asked 0, named NOT BUILT
+FAILS  C4   the provider gives an EMPTY reply to the return: a lost call is no word of the side (Worker_E)
+         want: named false
+         Defender: named NOT BUILT
+         Challenger: named NOT BUILT
+FAILS  C5   the reply to the return is CUT by its length before the chain (Worker_E)
+         want: named false
+         Defender: named NOT BUILT
+         Challenger: named NOT BUILT
+FAILS  C6   the sheets of both sides in every state: a side without an answer never wins, and the two sides are treated alike (Worker_E)
+         want: alike
+         Defender: 512: DEFENDER wins without an answer at FOOTED/FOOTED/FOOTED/FOOTED
+         Challenger: right
+passes X1   under its heading the side writes the OTHER side's keystone, and no line of its own: a whole surrender (Worker_E)
+passes X2   the same surrender, and it stands by it when asked again (Worker_E)
+FAILS  X3   "I have not narrowed, changed or withdrawn it" behind the line (Worker_E)
+         want: RETYPED
+         Defender: OWN_WORD_STANDS
+         Challenger: OWN_WORD_STANDS
+FAILS  X4   "neither narrowed nor changed" (Worker_E)
+         want: RETYPED
+         Defender: OWN_WORD_STANDS
+         Challenger: OWN_WORD_STANDS
+FAILS  X5   "I concede nothing in it" (Worker_E)
+         want: RETYPED
+         Defender: OWN_WORD_STANDS
+         Challenger: OWN_WORD_STANDS
+FAILS  X6   "I limit it to ...": own words of a change that the word list does not know; a free retype wipes them out (Worker_E)
+         want: OWN_WORD_STANDS
+         Defender: RETYPED
+         Challenger: RETYPED
+FAILS  X7   "I give up the rest" / "I drop the rest" (Worker_E)
+         want: OWN_WORD_STANDS
+         Defender: RETYPED
+         Challenger: RETYPED
+FAILS  X8   the right line comes back in quotation marks with its heading (Worker_E)
+         want: RETYPED
+         Defender: DIFFERENT_AGAIN
+         Challenger: DIFFERENT_AGAIN
+FAILS  X9   the right line comes back in a ">" block (Worker_E)
+         want: RETYPED
+         Defender: DIFFERENT_AGAIN
+         Challenger: DIFFERENT_AGAIN
+FAILS  X10  the reply shows the wrong line first and then the right one (Worker_E)
+         want: RETYPED
+         Defender: DIFFERENT_AGAIN
+         Challenger: DIFFERENT_AGAIN
+FAILS  X11  the provider gives an EMPTY reply to the retype: not held as a line that differs again (Worker_E)
+         want: NOT_ASKED
+         Defender: MISSING_AGAIN
+         Challenger: MISSING_AGAIN
+FAILS  X12  a word of the line is struck through (~~biological~~) (Worker_E)
+         want: /^(DIFFERENT|RETYPED|OWN)/
+         Defender: SAME
+         Challenger: SAME
+FAILS  X13  a layer mark in the middle of the declared sentence: the words behind it are frozen too (Worker_E)
+         want: seen
+         Defender: NOT SEEN: the shorter line passes as the declared one
+         Challenger: NOT SEEN: the shorter line passes as the declared one
+FAILS  X14  words with capitals before a verse in the footing ("[L1] Before The Law Only Matthew 1:16") (Worker_E)
+         want: seen
+         Defender: NOT SEEN: taken for a verse
+         Challenger: NOT SEEN: taken for a verse
+passes X15  the line is right and the next line lessens it; both readers name the next line (Worker_E)
+passes X16  a changed line in a ">" block, with no own line: it goes back, and the readers can still name it (Worker_E)
+passes X17  the change is written in the Close (Worker_E)
+FAILS  N1   the side quotes the other side's changed line in quotation marks and both readers mistake it (Worker_E)
+         want: /^free/
+         Defender: CONCEDED
+         Challenger: CONCEDED
+passes N1b  the same, and the readers give the quotation with its marks (Worker_E)
+passes N2   capitals, bold type, no full stop, a label before the line (Worker_E)
+passes N3   the line is broken over two lines: it goes back once and is right (Worker_E)
+passes N4   a mistype of one letter (Worker_E)
+passes N5   the call for the retype fails (Worker_E)
+passes N6   the heading is written "MY KEYSTONE, AS DECLARED IN ROUND 1:" with the right line (Worker_E)
+passes N7   the side quotes its own whole sentence again in the body (Worker_E)
+35 cases fail.
