@@ -1,0 +1,28 @@
+{
+ "name": "bad_testimony_counts",
+ "about": "The Challenger has three lines entered as bad testimony and answers none: the debate's own, one bound to C1, and a later one, in Round 2, bound to C4. Two are allowed. The third in order of the debate must concede C4 and reach the judges.",
+ "engine": "425793367",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "SYNTHESIS",
+  "entries": [
+   {
+    "side": "CHALLENGER",
+    "round": "DR1",
+    "quote": "The verse speaks of a begetting in the womb and names its origin.",
+    "class": "CLASS 1",
+    "link_id": "C1",
+    "entered_after_round": 2
+   },
+   {
+    "side": "CHALLENGER",
+    "round": "DR2",
+    "quote": "The same word is used of husband and wife in the marriage act.",
+    "class": "CLASS 1",
+    "link_id": "C4",
+    "entered_after_round": 2
+   }
+  ]
+ },
+ "values": {}
+}

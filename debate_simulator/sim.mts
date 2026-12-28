@@ -24,7 +24,25 @@ cp = { ...cp, run_token: `SIM-${name}`, stage_cursor: S.start.step, done: false,
 if (cp.bad_testimony_dashboard) for (const k of Object.keys(cp.bad_testimony_dashboard)) if (/^phase2_(judge_|p6_|oversight_|sealed_)|^sign_offs$/.test(k)) delete cp.bad_testimony_dashboard[k];
 if (Array.isArray(cp.bad_testimony_dashboard?.phase2_reading_notes)) cp.bad_testimony_dashboard.phase2_reading_notes = cp.bad_testimony_dashboard.phase2_reading_notes.filter((n: string) => !/^P6 /.test(n));
 const merge = (a: any, b: any): any => { for (const [k, v] of Object.entries(b || {})) a[k] = v && typeof v === 'object' && !Array.isArray(v) && a[k] && typeof a[k] === 'object' ? merge(a[k], v) : v; return a; };
+// A start before the panel: what came after that step in the material is taken out, so that it is played anew.
+const ORDER = ['ROUND_D1', 'ROUND_C1', 'ROUND_D2', 'ROUND_C2', 'MID_DEBATE_GRANTS_R2', 'PHASE2_READINGS_R2_STEP1', 'PHASE2_READINGS_R2_STEP2', 'ROUND_D3', 'ROUND_D3B', 'ROUND_C3', 'ROUND_C3B', 'MID_DEBATE_GRANTS_R3', 'PHASE2_READINGS_R3_STEP1', 'PHASE2_READINGS_R3_STEP2', 'ROUND_D4', 'ROUND_D4B', 'ROUND_C4', 'SYNTHESIS', 'GROUNDING', 'PRE_PANEL_ASSUME_AND_SYN', 'PRE_PANEL_CLOSE_DEF', 'PRE_PANEL_CLOSE_CHAL', 'EARLY_SAVE', 'BAD_TESTIMONY_DASHBOARD', 'BAD_TESTIMONY_DASHBOARD_STEP2', 'PANEL_BUILD'];
+const at = ORDER.indexOf(S.start.step), before = (s: string) => at >= 0 && at <= ORDER.indexOf(s);
+for (const [k, step] of [['CR1', 'ROUND_D1'], ['DR1', 'ROUND_C1'], ['CR2', 'ROUND_D2'], ['DR2', 'ROUND_C2'], ['CR3', 'ROUND_D3'], ['DR3', 'ROUND_C3'], ['CR4', 'ROUND_D4'], ['DR4', 'ROUND_C4']]) if (before(step)) { cp.rounds[k] = null; cp.round_records = (cp.round_records || []).filter((r: any) => r.round_key !== k); if (cp.l2_sheets) delete cp.l2_sheets[k]; if (cp.verse_sheets) delete cp.verse_sheets[k]; }
+if (before('SYNTHESIS')) { cp.synthesis = null; if (cp.assume_check && before('MID_DEBATE_GRANTS_R3')) cp.assume_check = null; }
+if (before('GROUNDING')) { cp.grounding_full = null; cp.grounding_summary = null; } if (before('PRE_PANEL_CLOSE_DEF')) { cp.close_enforcer = null; cp.close_enforcer_partial = null; }
+const D = cp.bad_testimony_dashboard;
+if (D && before('BAD_TESTIMONY_DASHBOARD')) {
+  for (const k of Object.keys(D)) if (/^(admin_|backup_|order7_keystone$|final_entries|completed_at|student_report|phase2_(entered_conceded|pending_step|reading_notes|refusal_notes)|keystone_grants_entries|missed_class1|class2_held)/.test(k)) delete D[k];
+  for (const n of [2, 3, 4]) { const gone = before(n === 4 ? 'BAD_TESTIMONY_DASHBOARD' : `PHASE2_READINGS_R${n}_STEP1`); if (!gone) continue; if (D.phase2_readings_by_round) delete D.phase2_readings_by_round[`R${n}`]; if (D.phase2_ledger) D.phase2_ledger = D.phase2_ledger.filter((e: any) => Number(e.entered_after_round || 0) < n).map((e: any) => (Number(/\d/.exec(e.response_round || '')?.[0] || 0) >= n || /WITHDRAWN|ANSWERED|NARROWED/.test(e.status) && n === 2 ? { ...e, status: 'OPEN', response_quote: null, response_round: null } : e)); }
+}
+for (const n of [2, 3]) if (before(`MID_DEBATE_GRANTS_R${n}`) && cp.mid_debate_grants) delete cp.mid_debate_grants[`after_r${n}`];
 merge(cp, S.start.state);
+// Lines entered as bad testimony before the start: start.entries = [{ side, round, quote, class, link_id, entered_after_round }].
+for (const e of S.start.entries || []) {
+  if (!String(cp.rounds?.[e.round] || '').includes(e.quote)) throw new Error(`SIMULATOR: the quote of an entry does not stand in ${e.round}: ${e.quote.slice(0, 80)}`);
+  const L = (cp.bad_testimony_dashboard.phase2_ledger ??= []); const pattern = L.find((x: any) => x.glm_layers && x.luna_layers) || {};
+  L.push({ ...structuredClone(pattern), num: Math.max(0, ...L.map((x: any) => x.num)) + 1, side: e.side, round: e.round, quote: e.quote, class: e.class || 'CLASS 1', status: 'OPEN', count: 1, link_id: e.link_id ?? null, dispute_kind: null, response_quote: null, response_round: null, entered_after_round: e.entered_after_round ?? 2, laid_quotes: [e.quote], laid_in_rounds: [e.round], laid_sightings: [{ quote: e.quote, round: e.round }], line_pos_in_round: cp.rounds[e.round].indexOf(e.quote), laid_line_positions: [cp.rounds[e.round].indexOf(e.quote)], glm_reading: `OPEN (${e.class || 'CLASS 1'}): plugged in`, luna_reading: `OPEN (${e.class || 'CLASS 1'}): plugged in` });
+}
 
 const missing = new Set<string>(); const data = makeData(cp, missing); const values = structuredClone(S.values || {});
 const responders = makeResponders(engine, data, values);

@@ -1,0 +1,10 @@
+{
+ "name": "after_the_rounds",
+ "about": "From the last round to the verdict, plain: summary, closing check, Dashboard readers, keystone readers, then the panel. Nothing is entered against either side.",
+ "engine": "425793367",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "SYNTHESIS"
+ },
+ "values": {}
+}

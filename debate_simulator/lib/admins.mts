@@ -1,0 +1,70 @@
+// The roles between the rounds and the panel: grants reader, assumption and forfeit checks, closing check, the two Dashboard readers, the keystone readers, the summary writer.
+export function makeAdmins(h: any) {
+  const { layersFor, quote, verse, refsIn, pick, roundsOf, lastAsk, textOf, wholeLine, values } = h;
+  const V = () => ({ all: values.dashboard || {} });
+  /** Layers written as one line, in the form the line checks ask. */
+  const line = (ref: string, further: string[], says: string) => { const y = layersFor(ref, further, says); const has2 = y.l2 !== 'NOT LAID';
+    return `[L1] ${y.l1} | [L2] ${y.l2} | [L3] ${y.l3} | [LINKS] L1: ${y.links.l1}${has2 ? ` L2: ${y.links.l2}` : ''} L3: ${y.links.l3} | [L4] ${says.slice(0, 125)}`; };
+  const refOf = (t: string, other = 'Romans 1:3') => refsIn(t).find((r: string) => verse(r)) || other;
+
+  const closing = (ask: string) => [...ask.matchAll(/^(X\d+) -- (DEFENDER|CHALLENGER) -- (.*?) -- (EARLIER \[[CD]R\d\] ".*") -- (CLOSING \[[CD]R\d\] ".*")\.?$/gm)].map(m => {
+    const grade = pick(V(), 'all', `closing ${m[1]}`, 'closing') ?? 'NOT A CONTRADICTION'; const ref = refOf(`${m[3]} ${m[4]}`);
+    const link = /LINK (\d+)/.exec(m[3])?.[0] || 'LINK 1'; const first = /^(EARLIER \[[CD]R\d\] )"([\s\S]*)"$/.exec(m[4])!; const words = first[2].split(/\[L4\]\s*/).pop()!.split(/(?<=[.!?])\s/)[0];
+    return `CLOSE-CONTRADICTION: ${m[1]} -- ${m[2]} -- ${link} -- ${grade} -- ${first[1]}"${words}" -- ${m[5]} -- ${line(ref, refsIn(m[4]).slice(1), grade === 'NOT A CONTRADICTION' ? 'The closing words keep what the earlier words said.' : 'The closing words take back what the earlier words said.')}`;
+  }).join('\n');
+
+  const forfeits = (ask: string) => [...ask.matchAll(/^CANDIDATE (F\d+) \((DEFENDER|CHALLENGER)\):\n([\s\S]*?)(?=\n\nCANDIDATE|\n\n[A-Z]|$)/gm)].map(m => {
+    const v = pick(V(), 'all', `forfeit ${m[1]}`, 'forfeit') ?? 'NOT CONFIRMED';
+    return `FORFEIT: ${m[1]} -- ${v} -- ${line(refOf(m[3]), refsIn(m[3]).slice(1), v === 'CONFIRMED' ? 'The later line rests on ground that this side gave up.' : 'The later line does not rest on ground that this side gave up.')}`;
+  }).join('\n');
+
+  /** Bad testimony plugged in: dashboard.entries = [{ side, round, quote, class, status?, curing_quote? }], quote copied from the round. Entered by both readers unless `reader` names one. */
+  const entry = (cp: any, e: any, num: number) => {
+    const text = String(cp.rounds?.[e.round] || ''); if (!text.includes(e.quote)) throw Object.assign(new Error(`SIMULATOR: the quote of a plugged in entry does not stand in ${e.round}: ${String(e.quote).slice(0, 80)}`), { simStop: true });
+    const before = text.slice(0, text.indexOf(e.quote)); const block = before.slice(before.lastIndexOf('[L1]')) + e.quote; const refs = refsIn(block); const ref = refOf(block); const y = layersFor(ref, refs.slice(1), `${e.class}: the line stands as the rule describes`);
+    const strong = /([GH]\d{2,5})/.exec(block)?.[1] || 'NONE';
+    return { run: cp.run_token, side: e.side, round: e.round, quote: e.quote, class: e.class, opened_round: e.round, status_at_close: e.status || 'OPEN', curing_quote: e.curing_quote ?? null, layers: y,
+      card: { l1_verse: y.l1, l2_lexicon: { strong, served_gloss_check: 'NOT_AT_ISSUE', served_gloss_snippet: null }, l3_support: refs.slice(1, 5).join(', ') || 'NONE_CITED', l4_footing: { tagged_l4: true, lower_layers_shown: e.layers ?? 2, presupposes_final_answer: e.class === 'CLASS 1', disputed_ground_used: e.class === 'CLASS 1' ? `[${e.round}] ${e.quote}` : null }, establishment: e.why || `The line is ${e.class} by the rule of its class.` },
+      reason: e.why || `The line is ${e.class}.`, num, repeats: 'NONE' };
+  };
+  const plugged = (cp: any, seat: string, after: number) => (values.dashboard?.entries || []).filter((e: any) => (!e.reader || e.reader === seat) && +e.round[2] <= after && (e.found_after ?? +e.round[2]) <= after);
+  const reading = (cp: any, seat: string, page: string, after: number) => {
+    const from = +(/The first new entry is number (\d+)/.exec(page)?.[1] || 1); const known = page.split('The first new entry')[0];
+    const links = ['DEFENDER', 'CHALLENGER'].flatMap(side => { const t = String(cp.rounds?.[side === 'DEFENDER' ? 'CR1' : 'DR1'] || ''); const n = Math.max(0, ...[...t.matchAll(side === 'DEFENDER' ? /\bD(\d)\b/g : /\bC(\d)\b/g)].map(m => +m[1])); return Array.from({ length: n }, (_, i) => ({ side, link: i + 1, further_fact: 'NONE', shown_with_topic_open: 'NONE', shown_by: [], why_not: 'A reading of its quoted rows, not a further fact.' })); });
+    return { link_steps: links, entries: plugged(cp, seat, after).filter((e: any) => !known.includes(e.quote)).map((e: any, i: number) => entry(cp, e, from + i)) };
+  };
+  const responses = (cp: any, seat: string, page: string, after: number) => {
+    const heads = [...page.matchAll(/^(?:ENTRY #|ENTRY )?(\d+)\.? \(?(DEFENDER|CHALLENGER)\b[^\n]*$/gm)]; const done = new Set<number>();
+    return { items: heads.filter(m => !done.has(+m[1]) && done.add(+m[1])).map(m => { const num = +m[1]; const body = page.slice(m.index!, m.index! + 1500); const ref = refOf(body); const r = pick(V(), seat, `response ${num}`, 'response') ?? 'NONE'; const key = `${m[2] === 'DEFENDER' ? 'CR' : 'DR'}${after}`; const words = (pick(V(), seat, `response words ${num}`, 'responsewords') ?? wholeLine(cp, m[2], { claim: ref })).replace(/^\[[CD]R\d\] /, '');
+      return { num, layers: layersFor(ref, refsIn(body).slice(1), `entry ${num} is answered ${r}`), laid_again: pick(V(), seat, `laid again ${num}`, 'laidagain') ?? 'NO', laid_quote: null, response: r, layers_round: r === 'NONE' ? null : key, response_quote: r === 'NONE' ? null : words, carries: /ANSWERED|LAYERS/.test(r) ? `${ref} and the word it uses carry the line.` : null, why: r === 'NONE' ? 'The round says nothing on this line; no lower layer is shown for it.' : `The round says: "${words.slice(0, 100)}"`, fails: r === 'NONE' ? { layer: 'NOT SHOWN', words: (/"\): "([^"]{12,200})/.exec(body)?.[1] || /"([^"]{12,200})"/.exec(body)?.[1] || body.slice(0, 100)) } : null }; }) };
+  };
+  const keystone = (cp: any, seat: string, ask: string) => ({ items: [...ask.matchAll(/^(\d+)\. (\[[CD]R\d\]) "([\s\S]*?)"(?=\nPARAGRAPH:|\n\n\d+\. |\n\n[A-Z]|$)/gm)].map(m => { const num = +m[1]; const body = ask.slice(m.index!, m.index! + 2500); const ref = refOf(body); const answer = pick(V(), seat, `keystone line ${num}`, 'keystoneline') ?? 'NO';
+    return { num, answer, grants: pick(V(), seat, `grants ${num}`, 'grant') ?? answer, fact: pick(V(), seat, `fact ${num}`, 'fact') ?? null, line: `${m[2]} ${m[3]}`, layers: layersFor(ref, refsIn(body).slice(1), answer === 'YES' ? `line ${num} speaks against its own keystone` : `line ${num} stands beside its keystone`) }; }) });
+  const facts = (ask: string) => ({ items: [...ask.matchAll(/^(?:FACT )?(\d+)\. ?"?([^\n]*)$/gm)].map(m => ({ num: +m[1], sort: 'STATED', person: 'NONE', layers: layersFor(refOf(m[2]), [], `fact ${m[1]} is read from its rows`) })) });
+  const summary = (cp: any) => { const say = (side: string, n: number) => { const t = String(cp.rounds?.[side + n] || ''); const l = t.split('\n').map(x => x.trim()).find(x => /^\[L4\] .{60,}/.test(x)) || ''; const w = l.replace(/^\[L4\]\s*/, '').replace(/\*+/g, '').split(/(?<=[.!?])\s/)[0]; return w ? `[${side}${n}] "${w}"` : ''; };
+    return `## 1. How to Read This Debate (The Four-Layer Method)\n\nThe debate follows Isaiah 28:10: ${quote('Isaiah 28:10').replace(/^Isaiah 28:10 /, '')} The verse is read first, then its Hebrew or Greek word, then other verses, and last the inference, which is marked.\n\n## 2. The Defender\n\n${[1, 2, 3, 4].map(n => say('CR', n)).filter(Boolean).join('\n\n')}\n\n## 3. The Challenger\n\n${[1, 2, 3, 4].map(n => say('DR', n)).filter(Boolean).join('\n\n')}\n\n## 4. Where to read further\n\nEach side's rows stand in its own rounds.`; };
+
+  /** Each fact assumed and each press listed: STATED and FOOTED unless plugged in otherwise: `assumes DEFENDER 3`, `press DEFENDER 1 Luke 1:34`. */
+  const assumptions = (ask: string) => {
+    const facts = [...ask.matchAll(/^#+ (DEFENDER|CHALLENGER) PREMISE (\d+)[^\n]*\nASSUMES: ([^\n]*?)(?: --)?$/gm)].filter(m => !/^NONE\b/i.test(m[3].trim())).map(m => { const body = ask.slice(m.index!, m.index! + 1600); const v = pick(V(), 'all', `assumes ${m[1]} ${m[2]}`, 'assume') ?? 'STATED'; return `ASSUME-CHECK: ${m[1]} PREMISE ${m[2]} -- FACT 1 "${m[3].trim()}" -- ${v} -- ${line(refOf(body), refsIn(body).slice(1), v === 'STATED' ? 'The two rows read together state the fact.' : 'The rows quoted speak of another matter than this fact.')}`; });
+    const presses = [...ask.matchAll(/^PRESS: (DEFENDER|CHALLENGER) PREMISE (\d+) \([^)]*\) -- ([1-3]? ?[A-Z][A-Za-z ]+ \d+:\d+)[^\n]*$/gm)].map(m => { const v = pick(V(), 'all', `press ${m[1]} ${m[2]} ${m[3]}`, 'presse') ?? 'FOOTED'; const means = (/-- MEANS: (.*?)(?: -- \[L|$)/.exec(m[0]) || [])[1] || ''; return `PRESS-CHECK: ${m[1]} PREMISE ${m[2]} -- ${m[3]} -- ${v}${v === 'NOT FOOTED' ? ` -- FACT "${means}"` : ''} -- ${line(m[3], refsIn(m[0]).slice(1), v === 'FOOTED' ? 'The words of the verse give what the press needs.' : 'The words of the verse speak of another matter.')}`; });
+    return [...facts, ...presses].join('\n');
+  };
+
+  const respond = (cp: any, req: any): any | null => {
+    const st = String(req.stage), seat = String(req.seat), ask = lastAsk(req); const after = +(/_R(\d)/.exec(st)?.[1] || 4);
+    if (/^SYNTHESIS(_RETRY)?$/.test(st)) return summary(cp);
+    if (/^MID_DEBATE_GRANTS/.test(st)) return (values.dashboard?.grants || []).filter((g: any) => +g.round[2] <= after).map((g: any) => `GRANT-LEDGER: ${g.side} -- [${g.round}] -- ${g.kind || 'GRANT'} -- "${g.quote}" -- ${g.note || 'stated in its own words'}`).join('\n') || 'GRANT-LEDGER: NONE';
+    if (/^CLOSE_ENFORCER/.test(st)) return closing(ask) || null;
+    if (/^ASSUME_CHECK/.test(st)) return assumptions(ask) || null;
+    if (/^FORFEIT_CHECK/.test(st)) return forfeits(ask) || null;
+    if (/^BAD_TESTIMONY_P1_/.test(st)) return reading(cp, seat, ask.includes('The first new entry') ? ask : textOf(req), after);
+    if (/^BAD_TESTIMONY_P2_|BACKUP_AUDIT/.test(st)) return { flags: [], missed_class1: [], decisions: [] };
+    if (/^BAD_TESTIMONY_P3_|ADMIN_SENDBACK/.test(st)) return { decisions: [...ask.matchAll(/"?step1_idx"?:?\s*(\d+)/g)].map(m => +m[1]).filter((x, i, a) => a.indexOf(x) === i).map(i => ({ step1_idx: i, action: pick(V(), seat, `keep ${i}`, 'keep') ?? 'KEEP', layers: layersFor('Romans 1:3', ['Acts 2:30'], `entry ${i} is kept as entered`), rationale: 'The words of the entry stand in the round as quoted.', updated_entry: null })) };
+    if (/^BAD_TESTIMONY_P5_/.test(st)) return responses(cp, seat, textOf(req), after);
+    if (/^ORDER7_KEYSTONE|^BAD_TESTIMONY_P4_/.test(st)) return keystone(cp, seat, ask);
+    if (/^ORDER7_SORT/.test(st)) return facts(ask);
+    return null;
+  };
+  return { respond, line, refOf };
+}

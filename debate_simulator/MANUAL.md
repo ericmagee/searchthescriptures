@@ -81,11 +81,29 @@ A value for one item goes before the default for its kind, and a judge's own val
 | `V1`, or `answers` | `MEETS`, `MISSES`, `UNANSWERED` |
 | `P1`, or `collisions` | `STANDS`, `UNDERDETERMINED`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN` |
 | `line 42`, or `lines` | `YES`, `NO`: whether that numbered line speaks against its side |
+| `concede C4`, or `concedes` | `AGREE`, `OVERRIDE`: the answer where the Dashboard entered a link conceded |
 | `fault DEFENDER`, or `faults` | `NONE`, `CHANGED`, `OWN WORDS`, `UNFOOTED`, `CIRCULAR` |
 | `reconsider P1`, or `reconsiders` | `ACCEPT`, `HOLD`, where the Enforcer graded otherwise |
 | `regrade P7`, or `regrades` | a grade, where the page gives an item back to the judge as its own |
 
 `oversight`: `<judge> <item>` or `decisions`: `APPROVE`, `VETO`, `ENFORCE_CONCEDED`.
+
+### Before the panel: the `dashboard` values
+
+A start at `SYNTHESIS` plays from the last round to the verdict. `MID_DEBATE_GRANTS_R2` and `MID_DEBATE_GRANTS_R3` start after Round 2 and Round 3; until the debaters are built, `stop` before the next round (`ROUND_D3`, `ROUND_D4`). What came after the start in the material is taken out and played anew.
+
+| Name in `dashboard` | Values |
+|---|---|
+| `entries` | lines the two readers enter as bad testimony: `[{"side":"CHALLENGER","round":"DR4","quote":"<copied from the round>","class":"CLASS 1"}]`; `reader` names one reader where the other must not agree |
+| `response 1`, or `responses` | `NONE`, `WITHDRAWN`, `NARROWED`, `LAYERS SHOWN`, `ANSWERED`: how a side met entry 1 |
+| `keystone line 12` | `YES`, `NO`: whether that line speaks against its own keystone |
+| `closing X1`, or `closings` | `NOT A CONTRADICTION`, `CONFIRMED`, `REVERSED READING` |
+| `forfeit F1`, or `forfeits` | `NOT CONFIRMED`, `CONFIRMED` |
+| `assumes DEFENDER 3`, or `assumes` | `STATED`, `NOT STATED`, `INFERRED ACT` |
+| `press DEFENDER 1 Luke 1:34`, or `presses` | `FOOTED`, `NOT FOOTED` |
+| `grants` | `[{"side":"DEFENDER","round":"CR2","quote":"...","kind":"GRANT"}]` |
+
+A line first found after Round 4 counts nothing: its side never saw it. That is the engine's rule. To put in a line entered earlier, use `start.entries`, with `entered_after_round` and `link_id`; see `situations/bad_testimony_counts.json`. The third line, in the order of the debate, concedes the link it is bound to; a line bound to no link concedes nothing.
 
 ### Faults
 
@@ -147,7 +165,8 @@ New starting material: a record of a finished debate, without its judges' part, 
 
 ## 8. Not built yet
 
-- [ ] The debaters' rounds, the Dashboard admins, the approvers and the summary writer: a situation starts at `PANEL_BUILD` or later until then.
+- [ ] The debaters' rounds: until then a situation starts after a round, not at the opening.
+- [ ] The approvers of an override, and the checks that run only after one.
 - [ ] The final save into a test database of its own. Today the save calls are recorded with their size, not played.
 - [ ] Situations of the team's own past faults. **For the team:** each seat adds the faults it knows, one file each.
 - [ ] **For the team:** which settings of the live deployment are on. `material/live_settings.json` lists those that are proved and those not known.
