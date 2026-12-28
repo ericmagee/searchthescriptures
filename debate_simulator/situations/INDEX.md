@@ -30,6 +30,8 @@ Made by `make_index.py` from the `about` line of each file. A paid one calls a m
 | `frozen_mistype_defender` | free | As frozen_kept, but the DEFENDER mistypes the line of Round 3; it goes back once, is typed right, and costs nothing. |
 | `frozen_no_answer_challenger` | free | As frozen_kept, but the keystone of the CHALLENGER takes no position on the topic, also after its one return: NULL. The Defender's chain stands: it wins. |
 | `frozen_no_answer_defender` | free | As frozen_kept, but the keystone of the DEFENDER takes no position on the topic, also after its one return: NULL. The Challenger's keystone was pressed and stands: it wins. |
+| `frozen_none_challenger` | free | As frozen_kept, but the CHALLENGER declares no keystone (it writes no chain), also after its one return: NULL, as a keystone without a position is. |
+| `frozen_none_defender` | free | As frozen_kept, but the DEFENDER declares no keystone (its last link has no words), also after its one return: NULL, as a keystone without a position is. |
 | `frozen_null_both` | free | As frozen_kept, but neither keystone takes a position on the topic, also after its one return: both NULL. Nobody wins. |
 | `frozen_null_defender_not_pressed` | free | As frozen_no_answer_defender, but the Defender presses no listed premise against the Challenger's keystone: nobody has challenged it, so it has not held, and nobody wins. |
 | `judge_lost` | free | One judge never answers. The reserve must sit in its place. |

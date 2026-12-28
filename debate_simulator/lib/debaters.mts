@@ -824,10 +824,12 @@ export function makeDebaters(_engine: any, data: any, values: any = {}) {
   };
 
   /** The frozen keystone, only where the page asks for it. Round 1: the mark KEYSTONE: and the footing on the last link. Later: the declared line under its heading.
-   *  `keystone` of a side: {"1": "<its keystone in Round 1>", "3": "<the line it writes in Round 3>", "body 3": "<a sentence it adds to that round>", "return 3": "<its whole reply when the line goes back>"}. */
+   *  `keystone` of a side: {"1": "<its keystone in Round 1; NONE: its last link has no words; NO CHAIN: it declares no chain>", "3": "<the line it writes in Round 3>", "body 3": "<a sentence it adds to that round>", "return 3": "<its whole reply when the line goes back>"}. */
   const keystoneOf = (side: 'defender' | 'challenger'): any => (values as any)?.debaters?.[side]?.keystone || {};
   const withKeystone = (cp: any, req: any, side: 'defender' | 'challenger', n: number, text: string): string => {
     const page = allPromptText(req), say = keystoneOf(side);
+    if (n === 1 && say['1'] === 'NO CHAIN') return text.replace(/^.*DECLARED CHAIN.*\n+(?:(?:\d+\. )?\*{0,2}[CD]\d+.*\n?)+/m, '');
+    if (n === 1 && say['1'] === 'NONE') return text.replace(/^(\d+)\. \*\*([CD]\d+) and conclusion:\*\* .*$/m, (_, _i, id) => `${id}: KEYSTONE:`).replace(/^\d+\. \*\*([CD]\d+):\*\* /gm, '$1: ');
     if (n === 1) return !/KEYSTONE: straight after its number/.test(page) ? text : text.replace(/^(\d+)\. \*\*([CD]\d+) and conclusion:\*\* (.*?) \[(L1 [^\]]*)\]\.$/m, (_, _i, id, claim, foot) => `${id}: KEYSTONE: ${say['1'] ?? `${claim}.`} Footing: [${foot}]`).replace(/^\d+\. \*\*([CD]\d+):\*\* /gm, '$1: ');
     if (!/MY KEYSTONE, AS DECLARED:/.test(page)) return text;
     const own = /^[CD]\d+: KEYSTONE: (.*?)(?: Footing: .*)?$/m.exec(String(cp.rounds?.[side === 'defender' ? 'CR1' : 'DR1'] || ''))?.[1]; const line = say[String(n)] ?? own; const body = say[`body ${n}`];

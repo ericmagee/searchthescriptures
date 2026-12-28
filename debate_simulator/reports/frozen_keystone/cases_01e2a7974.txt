@@ -1,4 +1,4 @@
-FROZEN KEYSTONE, 97 cases for each side, no model. Engine 01e2a797418d53d5c3696e4202032055d0757ecd
+FROZEN KEYSTONE, 100 cases for each side, no model. Engine 01e2a797418d53d5c3696e4202032055d0757ecd
 passes A1   half of the keystone stands under the heading; both readers name it (20716 1A)
 passes A2   the unchanged line is quoted with its heading (20716 1B)
 passes A3   half of the unchanged line is quoted (20718 D 1)
@@ -60,6 +60,18 @@ FAILS  G7   no keystone declared: the enforcer is not asked, the page back says 
 passes G8   no keystone declared, and the return failed, came empty or was cut: held against nobody (20765 A 3)
 passes G9   no keystone declared, and the return brings one with a position: the enforcer approves it and nothing is NULL (20765 A)
 passes U8   a side NULL for want of a keystone: its last ordinary link is not taken out, it cannot win, and the other side wins by the same rule (20765 A 4)
+FAILS  G10  the side writes its heading behind ">", and the readers name it with the unchanged line: that is no change; a lesser line there is one (W4, 20769 B)
+         want: free, CONCEDED
+         Defender: FALSE CONCEDE in 3 of 3 forms, CONCEDED
+         Challenger: FALSE CONCEDE in 3 of 3 forms, CONCEDED
+FAILS  X19  a keystone with [L4] inside it, repeated in Round 3: word for word it is the SAME; its first half alone, and the line with words added behind it, are not (Worker_E, W4 20769 A)
+         want: SAME, seen, seen
+         Defender: DIFFERENT_AGAIN, HALF PASSES, seen
+         Challenger: DIFFERENT_AGAIN, HALF PASSES, seen
+FAILS  G11  the last link bears the mark KEYSTONE: and no words behind it: it goes back once, as no chain does (Worker_E, 20765 A 1)
+         want: asked 1
+         Defender: asked 0
+         Challenger: asked 0
 passes G2   the readers name the heading in bold type and the unchanged line under it: that is no change (AG, 20750 B 2)
 passes G3   the other side's keystone quoted in a ">" block without marks: no concession (AG, 20750 B 3)
 passes G4   "He gave up the ghost", "I give nothing up", "I do not narrow my keystone or abandon it", "I do not give up my keystone or drop it": no change is said, a free retype (AG, 20750 B 4a)
@@ -108,4 +120,4 @@ passes Y8   the side takes the other side's words as its own, without marks: tha
 passes Y9   the other side's words stand once in marks and once as the side's own: that concedes (Worker_E)
 passes Y10  the return of Round 1 comes in another form of the chain ("**D2 and conclusion:** KEYSTONE: ...", "- **D2:** KEYSTONE: ...", "2. **D2:** **KEYSTONE:** ...") (Worker_E)
 passes R1   the real Round 1 of the stored debates, sent back for the mark: the keystone is taken, every other link keeps its words, and the same line later passes (Worker_E)
-4 cases fail.
+7 cases fail.
