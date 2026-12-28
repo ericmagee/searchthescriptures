@@ -1,0 +1,58 @@
+{
+ "name": "step_laying_lines_12-27",
+ "about": "The answers that the first paid reader gave on the debate of 12-27, given here by BOTH readers: lines 15 and 16, which only lay the step, are called WITHDRAWN without a cure. Before the repair of Wall 20549 this conceded link C4, though the side cured it in Round 4. It must concede nothing: 11 and 12 are cures, 15 and 16 go back once and stand as not entered.",
+ "engine": "6bd6e6801",
+ "switches": {
+  "WITHDRAWN_STEP_RULE_ENABLED": "true"
+ },
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "values": {
+  "dashboard": {
+   "taken CHALLENGER 6": {
+    "kind": "NARROWED",
+    "step": "[DR1] [L4] It was open to all because he was known in a house of Juda, as Joseph's son \"as was supposed\". The law itself can count a son in the name of a man who did not beget him. So pedigree by fathers' houses (Numbers 1:18) makes the tribe public without proving who begat. Hebrews 7:14 states the tribe.",
+    "laid_under": [
+     "NONE"
+    ],
+    "cure": "NO"
+   },
+   "taken CHALLENGER 11": {
+    "kind": "WITHDRAWN",
+    "step": "[DR1] [L4] Seed can be \"of\" a woman. His flesh was made \"of a woman\", and that woman was a virgin with child, as P1 and P2 show on their own rows. That flesh is David's seed. So David's seed reaches him through her. This is my inference, and I do not use it to prove the virgin conception.",
+    "laid_under": [
+     "C4"
+    ],
+    "cure": "YES"
+   },
+   "taken CHALLENGER 12": {
+    "kind": "NARROWED",
+    "step": "[DR3] [L4] The Son is \"made of a woman\" and \"made of the seed of David\", and the defender says [CR2] \"The verb and \\\"of\\\" are those of Romans 1:3\". He is the fruit of her womb, and she is a virgin with child. My inference is that David's seed reaches his flesh through her. The virgin rows have their own footing in LINK 4, which does not rest on this step.",
+    "laid_under": [
+     "C4"
+    ],
+    "cure": "YES"
+   },
+   "taken CHALLENGER 15": {
+    "kind": "WITHDRAWN",
+    "step": "[DR1] [L4] Seed can be \"of\" a woman. His flesh was made \"of a woman\", and that woman was a virgin with child, as P1 and P2 show on their own rows. That flesh is David's seed. So David's seed reaches him through her. This is my inference, and I do not use it to prove the virgin conception.",
+    "laid_under": [
+     "C4"
+    ],
+    "cure": "NO"
+   },
+   "taken CHALLENGER 16": {
+    "kind": "WITHDRAWN",
+    "step": "[DR2] [L4] David is the child's father across generations, as Levi was in Abraham's loins. The last conceiving is told by the Holy Ghost's coming upon Mary. The child is the fruit of her womb and the fruit of David's loins, so David's loins reach him through her. This is my inference. It follows from the conception rows, and none of them leans on it.",
+    "laid_under": [
+     "C4"
+    ],
+    "cure": "NO"
+   }
+  }
+ },
+ "stop": "PANEL_BUILD"
+}

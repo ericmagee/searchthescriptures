@@ -35,7 +35,7 @@ export function engineDir(commit: string, patch?: string): { dir: string; sha: s
     // Unpacked and patched aside, then put in place whole: two runs that start together cannot spoil it.
     const aside = `${dir}.${process.pid}`; mkdirSync(aside, { recursive: true });
     const have = PATHS.filter(p => { try { git('cat-file', '-e', `${sha}:${p}`); return true; } catch { return false; } });
-    execFileSync('bash', ['-c', `git archive ${sha} ${have.join(' ')} | tar x -C "${aside}"`], { cwd: repo });
+    execFileSync('bash', ['-o', 'pipefail', '-c', `git archive ${sha} ${have.join(' ')} | tar x -C "${aside}"`], { cwd: repo });
     if (patch) try { execFileSync('patch', ['-p1', '--fuzz=0', '--no-backup-if-mismatch', '-s', '-i', join(SIM_ROOT, 'patches', `${patch}.patch`)], { cwd: aside, encoding: 'utf8' }); } catch (e: any) { rmSync(aside, { recursive: true, force: true }); throw new Error(`SIMULATOR: ${patch} does not fit ${sha.slice(0, 9)}: ${String(e.stdout || e.message).slice(0, 400)}`); }
     if (!EXACT && existsSync(join(aside, PATHS[0], 'core/cure.ts'))) remember(join(aside, PATHS[0], 'core/cure.ts'));
     try { renameSync(aside, dir); } catch { rmSync(aside, { recursive: true, force: true }); }

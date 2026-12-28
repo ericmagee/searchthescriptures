@@ -31,7 +31,7 @@ export function wordsFile(text: string) {
   const faults: string[] = []; let entries = 0; const old: string[] = [], now: string[] = [];
   for (const part of text.split(/^(?=#{2,4} )/m)) {
     const at = (part.match(/^#+ (.+)$/m) || [])[1] || 'the top of the file', pairs: any[] = []; const bits = part.split(/^\*\*(Old|New) words[^*\n]*\*\*:?(.*)$/m); if (bits.length < 4) continue; entries++;
-    for (let i = 1; i < bits.length; i += 3) { const q = flat((bits[i + 2].match(/^>.*$/gm) || []).join('\n')) || (/^\s*none\b/i.test(bits[i + 1]) ? 'NONE' : ''); let p = pairs.at(-1); if (!p || (p.Old && p.New)) pairs.push(p = {}); (p[bits[i]] ??= []).push(q); }
+    for (let i = 1; i < bits.length; i += 3) { const q = flat((bits[i + 2].match(/^>.*$/gm) || []).join('\n')) || (/^\s*none\b/i.test(bits[i + 1]) ? 'NONE' : ''); let p = pairs.at(-1); if (!p || p[bits[i]]) pairs.push(p = {}); (p[bits[i]] ??= []).push(q); }
     for (const p of pairs) { for (const k of ['Old', 'New']) if (!p[k]) faults.push(`no ${k.toLowerCase()} words given: ${at}`); else if (p[k].some((q: string) => !q)) faults.push(`EMPTY ${k.toLowerCase()} words: ${at}`);
       if (p.Old && p.New && p.Old.join('\n') === p.New.join('\n')) faults.push(`UNCHANGED: ${at}`); old.push(...(p.Old || [])); now.push(...(p.New || [])); } }
   if (!entries) faults.push('the file holds no entry of **Old words** and **New words**'); return { entries, old: old.join('\n'), now: now.join('\n'), faults };
@@ -49,6 +49,6 @@ export function untold(piece: string, told: string, otherPages: Pages): { not: s
   const longest = (i: number, ok: (i: number, j: number) => boolean) => { let a = i, b = n; while (a < b) { const m = (a + b + 1) >> 1; if (ok(i, m)) a = m; else b = m - 1; } return a; }; // a part of a run is a run, so halving finds the longest
   const reach = [Array(n + 1).fill(false), Array(n + 1).fill(false)]; reach[0][0] = reach[1][0] = true; // the first i words are told, the last run being of the other version (0) or of the file (1)
   for (let i = 0; i < n; i++) { if (reach[0][i]) { const t = longest(i, inFile); if (t > i && !onPage(i, t)) for (let j = t; j > i && !onPage(i, j); j--) if (count(text(i, j)) >= 3 || quotes.includes(text(i, j))) reach[1][j] = true; }
-    if (reach[1][i]) { const o = longest(i, onPage); for (let j = i + 1; j <= o; j++) if (count(text(i, j)) >= 4 || !count(text(i, j))) reach[0][j] = true; } }
+    if (reach[1][i]) { const o = longest(i, onPage); for (let j = i + 1; j <= o; j++) if (count(text(i, j)) >= 4 || (j === n && !count(text(i, j)))) reach[0][j] = true; } }
   if (reach[0][n] || reach[1][n]) return { not: '', part: true }; let far = 0; for (let i = 0; i <= n; i++) if (reach[0][i] || reach[1][i]) far = i; return { not: `${w.slice(Math.max(0, far - 4), far).join(' ')} >>> ${w.slice(far).join(' ')}`.trim(), part: false };
 }
