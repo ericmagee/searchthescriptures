@@ -1486,7 +1486,19 @@ export interface BadTestimonyDashboardState {
   order7_posture?: Order7PostureSignState | null;
   order7_sort?: Order7SortState | null;
   order7_keystone?: Partial<Record<BadTestimonySide, Order7KeystoneSideState>>;
+  /** Between two steps only: the Round 4 keystone readings made beside the other readings of that round. */
+  order7_beside?: Order7ReadBeside;
   completed_at: string | null;
+}
+
+export interface Order7ReadBeside {
+  order7Posture: Order7PostureSignState | null;
+  order7Sort: Order7SortState;
+  order7Keystone: Partial<Record<BadTestimonySide, Order7KeystoneSideState>>;
+  keystoneDecisions: Phase2KeystoneConcedeDecision[];
+  warnings: string[];
+  /** The notes of a side whose reading is not complete, before the words on the entries of the round. */
+  notes: string[];
 }
 
 export const PENDING_APPROVAL_BAD_TESTIMONY_PROMPTS: Readonly<BadTestimonyDashboardPrompts> = {

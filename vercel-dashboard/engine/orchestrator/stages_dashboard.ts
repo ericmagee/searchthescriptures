@@ -110,6 +110,7 @@ import {
   type Class2LinkQuestionDecision,
   type DashboardLexiconSheetResult,
   type Order7KeystoneSideState,
+  type Order7ReadBeside,
   type Order7PostureSignState,
   type Order7SortState,
   type Phase2KeystoneConcedeDecision,
@@ -136,7 +137,7 @@ import {
 import { parseLayersRecord } from '../core/verdict_ledger.ts';
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
 import { runEarlyAssumeCheckForPhase2, stageMidDebateGrants } from './stages_rounds.ts';
-import { added, grantsBesideReadingsEnabled, joined } from '../core/side_by_side.ts';
+import { added, grantsBesideReadingsEnabled, joined, keystoneBesideReadingsEnabled } from '../core/side_by_side.ts';
 import { sideBySide, toItsEnd, watchCalls } from './watched_calls.ts';
 import type {
   CallCostEntry,
@@ -1436,7 +1437,7 @@ export async function stageBadTestimonyDashboard(
         return fact ? `${side ? `${side}: ` : ''}${fact}` : '';
       })
       .filter(Boolean);
-    return stagePhase2ReadingsStep1(cp, transports, 4, notStatedLines, stepDeadlineMs);
+    return stageLastReadingStep1(cp, transports, notStatedLines, stepDeadlineMs);
   }
 
   if (!cfg.partBEnabled) {
@@ -2316,6 +2317,75 @@ export async function runClass2LinkQuestionCall(params: {
   };
 }
 
+/** The entries of earlier rounds whose answer is read before the first reading of this round. */
+const p5TargetsOf = (ledger: Phase2LedgerEntry[], afterRound: 2 | 3 | 4): Phase2LedgerEntry[] =>
+  ledger.filter(
+    e =>
+      e.entered_after_round < afterRound &&
+      (e.status === 'OPEN' ||
+        e.status === 'WITHDRAWN' ||
+        e.status === 'NARROWED' ||
+        (e.status === 'DISPUTED' && e.dispute_kind === 'ANSWER_DISPUTED')),
+  );
+
+/**
+ * The first step of the last reading, with the Round 4 keystone readings beside its long part (Walls 20543 and 20554):
+ * these read the rounds, the assumption check of Round 3 and the signing and sort kept from it, and nothing that the
+ * readings of Round 4 write. The result is held and enters at its own place, after those readings. Where it threw, or
+ * the end of the step cut a call, it is thrown away and read at its own place, as before; its paid calls keep their rows.
+ */
+export async function stageLastReadingStep1(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+  notStatedLines: string[],
+  stepDeadlineMs: number = Date.now() + PHASE2_STEP_BUDGET_MS,
+): Promise<DebateCheckpoint> {
+  const dash = cp.bad_testimony_dashboard;
+  const cfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+  const holding = (done: DebateCheckpoint, held: Order7ReadBeside | null | undefined): DebateCheckpoint =>
+    held && done.bad_testimony_dashboard?.phase2_pending_step
+      ? { ...done, bad_testimony_dashboard: { ...done.bad_testimony_dashboard, order7_beside: held } }
+      : done;
+  const pending = dash?.phase2_pending_step?.after_round === 4 ? dash.phase2_pending_step : null;
+  const readsAnswersFirst = !pending?.step1_p5_done && p5TargetsOf(dash?.phase2_ledger || [], 4).length > 0;
+  const rounds = sliceRoundsUpTo((cp.rounds || {}) as Record<string, string | undefined>, 4);
+  const entries =
+    keystoneBesideReadingsEnabled() && !dash?.order7_beside && !readsAnswersFirst && !cp.flags?.regrade &&
+    cp.assume_check && !cp.assume_check.skipped &&
+    cfg.enabled && cfg.readingsEnabled && cfg.order7KeystoneConcedeEnabled && cfg.partAEnabled && hasApprovedPartAPrompts(cfg)
+      ? buildKeystoneVsGrantsEntries(rounds, resolveEffectiveCanonicalChecklist(rounds, cp.canonical_checklist))
+      : [];
+  if (entries.length === 0) {
+    return holding(await stagePhase2ReadingsStep1(cp, transports, 4, notStatedLines, stepDeadlineMs), dash?.order7_beside);
+  }
+  const own = watchCalls(transports, stepDeadlineMs);
+  const calls = watchCalls(transports, stepDeadlineMs);
+  const [warnings, notes, costs]: [string[], string[], CallCostEntry[]] = [[], [], []];
+  const [done, o7] = await sideBySide(
+    toItsEnd(stagePhase2ReadingsStep1(cp, own.transports, 4, notStatedLines, stepDeadlineMs), own),
+    toItsEnd(
+      runOrder7AfterRound4({
+        cp: { ...cp, rounds: rounds as DebateCheckpoint['rounds'] },
+        transports: calls.transports,
+        cfg,
+        prevDash: dash,
+        keystoneGrantsEntries: entries,
+        rounds,
+        addedCosts: costs,
+        warnings,
+        readingNotes: notes,
+        entryReadingRun: false,
+        stepDeadlineMs,
+      }),
+      calls,
+    ).catch(() => null),
+    () => own.paid,
+    () => calls.paid,
+  );
+  const paid = { ...done, call_costs: [...done.call_costs, ...(o7 ? costs : calls.paid)] };
+  return holding(paid, o7 && !calls.cut ? { ...o7, warnings, notes } : null);
+}
+
 export async function stagePhase2ReadingsStep1(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
@@ -2492,14 +2562,7 @@ export async function stagePhase2ReadingsStep1(
   };
 
   // Eligible P5 targets: ONLY entered entries (never never-entered ENTRY_MISMATCH DISPUTED rows!)
-  const p5Targets = ledger.filter(
-    e =>
-      e.entered_after_round < afterRound &&
-      (e.status === 'OPEN' ||
-        e.status === 'WITHDRAWN' ||
-        e.status === 'NARROWED' ||
-        (e.status === 'DISPUTED' && e.dispute_kind === 'ANSWER_DISPUTED')),
-  );
+  const p5Targets = p5TargetsOf(ledger, afterRound);
 
   let workingCp = cp;
   let factsMarkedNotStated: string[] =
@@ -4011,7 +4074,8 @@ export async function stagePhase2ReadingsStep2(
   const keystoneDecisions: Phase2KeystoneConcedeDecision[] = [];
   let order7Overrides: Partial<BadTestimonyDashboardState> = {};
   if (hasP4Work && cfg.order7KeystoneConcedeEnabled) {
-    const o7 = await runOrder7AfterRound4({
+    const held = prevDash.order7_beside;
+    const o7 = held ?? await runOrder7AfterRound4({
       cp: cappedCp,
       transports,
       cfg,
@@ -4024,8 +4088,14 @@ export async function stagePhase2ReadingsStep2(
       entryReadingRun: true,
       stepDeadlineMs,
     });
+    if (held) {
+      warnings.push(...held.warnings.filter(w => !warnings.includes(w)));
+      const entered = entriesOfRound4Entered(readingNotes);
+      for (const n of held.notes.map(n => (entered ? n + ENTRIES_WERE_ENTERED : n))) if (!readingNotes.includes(n)) readingNotes.push(n);
+    }
     keystoneDecisions.push(...o7.keystoneDecisions);
     order7Overrides = {
+      ...(held ? { order7_beside: undefined } : {}),
       order7_posture: o7.order7Posture,
       order7_sort: o7.order7Sort,
       order7_keystone: o7.order7Keystone,
@@ -4645,6 +4715,9 @@ async function readOrder7VersesWithOneRetry(
   return { ok: false, error: lastErr };
 }
 
+const ENTRIES_WERE_ENTERED = ' The entries of that reading were entered, and their headings and counts include them.';
+const entriesOfRound4Entered = (notes: string[]): boolean => !notes.some(n => n.startsWith('READING AFTER ROUND 4: NOT COMPLETE.'));
+
 export async function runOrder7AfterRound4(params: {
   cp: DebateCheckpoint;
   transports: OrchestratorTransports;
@@ -4676,9 +4749,9 @@ export async function runOrder7AfterRound4(params: {
   } = params;
   const effectiveDeadlineMs = params.stepDeadlineMs ?? Date.now() + PHASE2_STEP_BUDGET_MS;
   const entriesEntered =
-    params.entryReadingRun && !readingNotes.some(n => n.startsWith('READING AFTER ROUND 4: NOT COMPLETE.'));
+    params.entryReadingRun && entriesOfRound4Entered(readingNotes);
   const pushKeystoneNotComplete = (side: BadTestimonySide): void => {
-    const note = `KEYSTONE CHECK AFTER ROUND 4 (${side}): NOT COMPLETE. Nothing is conceded from it.${entriesEntered ? ' The entries of that reading were entered, and their headings and counts include them.' : ''}`;
+    const note = `KEYSTONE CHECK AFTER ROUND 4 (${side}): NOT COMPLETE. Nothing is conceded from it.${entriesEntered ? ENTRIES_WERE_ENTERED : ''}`;
     if (!readingNotes.includes(note)) readingNotes.push(note);
   };
 
