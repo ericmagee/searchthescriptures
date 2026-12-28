@@ -146,7 +146,7 @@ test('Wall 20717 E 1: a LINK head that names its chain link is that link, both s
   alike([`### LINK 2: ${KEPT}`, '### LINK 6 (chain C3): SUPPORTED.'], ['C3']);
   assert.deepEqual(bothSides([`### LINK 3 (chain C9): ${KEPT}`])[1], ['C3']);
   assert.deepEqual(bothSides([`### LINK 3 (chain C1 to C4): ${KEPT}`])[1], ['C3']);
-  alike([`### LINK 2: ${KEPT} It stands with chain C1.`, '### LINK 6: SUPPORTED.'], ['C3']); // named in the kept words, not in the head
+  alike([`### LINK 2: ${KEPT} (premise 2, chain C1)`, '### LINK 6: SUPPORTED.'], ['C1']); // the gloss may stand at the end of the head
   const heads = ['# Close', '', '### LINK 5: SUPPORTED.', '', '### LINK 6 (chain C1): SUPPORTED.'].join('\n');
   const c = findLastRoundOfOwnLinks({ CR1: '', CR2: '', CR3, CR4: '', DR1, DR2: '', DR3: '', DR4: heads }, 'CHALLENGER');
   const d = findLastRoundOfOwnLinks({ CR1: swapped(DR1), CR2: '', CR3: '', CR4: swapped(heads), DR1: '', DR2: swapped(CR3), DR3: '', DR4: '' }, 'DEFENDER');

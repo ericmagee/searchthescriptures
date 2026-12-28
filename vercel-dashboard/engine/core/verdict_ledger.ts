@@ -3875,10 +3875,10 @@ function premiseOfHead(annot: string | undefined, linkNum: number): number {
   return Number.isInteger(named) && named >= 1 && named <= 12 ? named : linkNum;
 }
 
-/** The declared link that the gloss of a head names, `LINK <n> (chain C<k>)` or `(chain D<k>)`; a range names none. */
-function chainLinkOfHead(gloss: string, side: LedgerSide, declared: { has(id: string): boolean }): string | null {
+/** The declared link that a head names in words, `LINK <n> (chain C<k>)` or `(chain D<k>)`; a range names none. */
+function chainLinkOfHead(head: string, side: LedgerSide, declared: { has(id: string): boolean }): string | null {
   const p = side === 'DEFENDER' ? 'D' : 'C';
-  const id = gloss
+  const id = head
     .match(new RegExp(`\\bchain\\s+(${p}(?:\\d+|K))\\b(?!\\s*(?:to|through|thru|-|\\u2013|\\u2014)\\s*${p}(?:\\d+|K)\\b)`, 'i'))?.[1]
     .toUpperCase();
   return id && declared.has(id) ? id : null;
@@ -4080,7 +4080,7 @@ export function extractDeclaredNarrowedLinkIds(
     if (side === 'DEFENDER' || chalDeclared) {
       // WALL-20324 B, WALL-20717 E 1: where a LINK head explicitly names "chain C<n>" or "chain D<n>" of its own side
       // and that link was declared in Round 1, take that declared link before the premise map or the number.
-      resolved = chainLinkOfHead(m[3] || '', side, getRound1LinkMap());
+      resolved = chainLinkOfHead(headingStripped, side, getRound1LinkMap());
     }
     if (!resolved && rk === closeRoundKey && closeByPremise) {
       addByPremise(closeByPremise, premiseOfHead(m[3], linkNum), keptNorm);
