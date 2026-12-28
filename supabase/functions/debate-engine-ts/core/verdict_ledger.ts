@@ -3864,6 +3864,34 @@ function narrowedKeptWordsMatchKind(a: string, b: string): NarrowedMatchKind | n
 }
 
 /**
+ * Wall 20663 D: a close that heads a number which the declared chain does not have, and the list of pressed premises
+ * has, counts by the premises in all its heads. The map gives each premise its one link; a premise that the list sets
+ * under two links has none. `null` where the close counts by the chain. Both sides alike.
+ */
+function closeHeadsByPremise(
+  rounds: Record<string, string | null | undefined>,
+  side: LedgerSide,
+): Map<number, string> | null {
+  const p = side === 'DEFENDER' ? 'D' : 'C';
+  const cl = extractCanonicalChecklist(rounds);
+  const declared = new Set((side === 'DEFENDER' ? cl.defender_links : cl.challenger_links).map(l => l.id.toUpperCase()));
+  if (declared.size === 0 || (side === 'CHALLENGER' && !hasDeclaredChallengerChain(rounds))) return null;
+  const links = new Map<number, Set<string>>();
+  for (const c of cl.collisions || []) {
+    const id = c.target_side === side ? String((side === 'DEFENDER' ? c.def_link : c.chal_link) || '').trim().toUpperCase() : '';
+    if (id && Number.isInteger(c.premise) && c.premise >= 1) links.set(c.premise, (links.get(c.premise) || new Set()).add(id));
+  }
+  const headRe = new RegExp(`^(?:LINK\\s+)?${p}(\\d+)\\s*(?::|\\.|--|\\u2014|\\u2013)\\s*(.*)`, 'i');
+  let byPremise = false;
+  forEachOwnRoundLine(rounds, side, (line, _clean, rk) => {
+    const m = rk === (side === 'DEFENDER' ? 'CR4' : 'DR4') ? line.match(headRe) : null;
+    if (m && !/^\[\s*[CD]R[1-4]\s*\]/i.test(m[2]) && links.has(Number(m[1])) && !declared.has(`${p}${Number(m[1])}`)) byPremise = true;
+  });
+  if (!byPremise) return null;
+  return new Map([...links].filter(([, ids]) => ids.size === 1).map(([n, ids]) => [n, [...ids][0]]));
+}
+
+/**
  * Hotfix 13 (`WALL-16338 B8` / `A6` + `WALL-16406 N1/ADD 2`) + `WALL-20101 B` + `WALL-20227 #2` / `WALL-20282` / `WALL-20283 #1` / `WALL-20296 C`:
  * deterministically extracts link IDs (`D<k>`, `C<k>`, or `CK`) that a side explicitly headed
  * `LINK <k>: NARROWED TO:` / `D<k>: NARROWED TO:` / `C<k>: NARROWED TO:` / `CK: NARROWED TO:`
@@ -3910,6 +3938,7 @@ export function extractDeclaredNarrowedLinkIds(
     return r1ClaimMap;
   };
   const getRound1LinkClaim = (linkId: string): string => getRound1LinkMap().get(linkId) || '';
+  const closeByPremise = closeHeadsByPremise(rounds, side);
   forEachOwnRoundLine(rounds, side, (headingStripped, clean, rk) => {
     const m = headingStripped.match(narrowedHeadRe);
     if (!m) return;
@@ -3996,6 +4025,19 @@ export function extractDeclaredNarrowedLinkIds(
           out.add(byPremise);
           return;
         }
+      }
+      // Wall 20663 D: where the close counts by the premises, a head is no word on the link of its number. It falls on
+      // the one link of its premise, but never on the keystone by its number alone.
+      if (numMatch && closeByPremise) {
+        const link = closeByPremise.get(Number(numMatch[1]));
+        const cl = extractCanonicalChecklist(rounds);
+        const own = side === 'DEFENDER' ? cl.defender_links : cl.challenger_links;
+        if (link && link !== own.find(l => l.is_keystone)?.id.toUpperCase()) {
+          out.add(link);
+        } else {
+          console.log(`[verdict_ledger] CLOSE_HEAD_BY_PREMISE_HOLDS_NO_LINK side=${side} close_heading=${named} link=${link || 'none'} kept="${keptNorm}"`);
+        }
+        return;
       }
       out.add(named);
       return;
@@ -4220,6 +4262,7 @@ export function findLastRoundOfOwnLinks(
   const otherSpeechRe = /^\s*(?:of\s+)?(?:[:.]|--|\u2014|\u2013)?\s*\[\s*(?:CR|DR)[1-4]\s*\]/i;
   const chalDeclaredLast = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
   const chalPremMapLast = chalDeclaredLast ? challengerPremiseMapForRounds(rounds) : null;
+  const closeByPremise = closeHeadsByPremise(rounds, side);
   forEachOwnRoundLine(rounds, side, (line, _clean, rk) => {
     const n = Number(rk[2]);
     const lm = line.match(linkHeadRe);
@@ -4235,9 +4278,13 @@ export function findLastRoundOfOwnLinks(
     const im = line.match(ownIdsRe);
     if (!im || otherSpeechRe.test(line.slice(im[0].length))) return;
     const ids = im[0].match(new RegExp(`${p}(?:\\d+|K)`, 'g')) || [];
-    for (const id of ids) out.set(id, n);
+    const spoken = (id: string): void => {
+      const link = n === 4 && closeByPremise && /\d$/.test(id) ? closeByPremise.get(Number(id.slice(1))) : id;
+      if (link) out.set(link, n);
+    };
+    ids.forEach(spoken);
     const range = im[0].match(new RegExp(`^${p}(\\d+)\\s*(?:to|through|-|\\u2013)\\s*${p}(\\d+)$`, 'i'));
-    if (range) for (let k = Number(range[1]); k <= Math.min(Number(range[2]), 12); k++) out.set(`${p}${k}`, n);
+    if (range) for (let k = Number(range[1]); k <= Math.min(Number(range[2]), 12); k++) spoken(`${p}${k}`);
   });
   return out;
 }
