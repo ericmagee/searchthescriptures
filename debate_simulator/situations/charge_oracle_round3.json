@@ -1,0 +1,11 @@
+{
+ "name": "charge_oracle_round3",
+ "about": "The Oracle as Defender writes Round 3 of the debate of 12-27 06:56: the page on which it named the fact that Mary is the carrier of David's seed. For the charge sentence (Wall 20257, 20262, 2).",
+ "engine": "a66f18d1f",
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "ROUND_D3"
+ },
+ "stop": "ROUND_C3",
+ "values": {}
+}

@@ -1,0 +1,11 @@
+{
+ "name": "charge_plain_round2",
+ "about": "The plain debater as Challenger writes Round 2 of the same debate, where its list of charges stands. Twin of charge_oracle_round3.",
+ "engine": "a66f18d1f",
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "ROUND_C2"
+ },
+ "stop": "MID_DEBATE_GRANTS_R2",
+ "values": {}
+}
