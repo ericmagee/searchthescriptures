@@ -18,7 +18,7 @@ if (process.argv.includes('--quiet')) { console.warn = () => {}; console.error =
 const say = console.log.bind(console); console.log = () => {};
 
 const t0 = Date.now(); const engine = await loadEngine(commit, S.switches);
-const given: any = readMaterial(S.start.material); let cp: any = given;
+const given: any = readMaterial(S.start.material); let cp: any = { ...engine.runner.createInitialCheckpoint(given.request), ...given };
 // The start: the material gives what came before the step; every decision from that step on is new.
 cp = { ...cp, run_token: `SIM-${name}`, stage_cursor: S.start.step, done: false, error: null, cancelled: false, debate_id: null, panel_judgments: [], panel_prompts: [], call_costs: [], enforcer_log: [], central_enforcer_ref: null, score_result: null, wave_bj_phase: null, exit_interview: null, panel_substitution: null, pending_panel_sub: null, phase2_call1_pass: null, stage_times: {}, completed_stages: [], conversation_history: cp.conversation_history || { defender: [], challenger: [] }, panel_meta: { prompts_sent: [], panel_effective: [], panel_expected: [], pass_count: 0, alt_needed: false, panel_failed: null, derived_outcome: null } };
 if (cp.bad_testimony_dashboard) for (const k of Object.keys(cp.bad_testimony_dashboard)) if (/^phase2_(judge_|p6_|oversight_|sealed_)|^sign_offs$/.test(k)) delete cp.bad_testimony_dashboard[k];
@@ -31,9 +31,12 @@ for (const [k, step] of [['CR1', 'ROUND_D1'], ['DR1', 'ROUND_C1'], ['CR2', 'ROUN
 if (before('SYNTHESIS')) { cp.synthesis = null; if (cp.assume_check && before('MID_DEBATE_GRANTS_R3')) cp.assume_check = null; }
 if (before('GROUNDING')) { cp.grounding_full = null; cp.grounding_summary = null; } if (before('PRE_PANEL_CLOSE_DEF')) { cp.close_enforcer = null; cp.close_enforcer_partial = null; }
 const D = cp.bad_testimony_dashboard;
+// A later reading writes its own round over the round of an answer, so the round is found where the answer's words first stand.
+const flat = (t: any) => String(t || '').replace(/\s+/g, ' ');
+const answeredIn = (e: any) => { const q = flat(e.response_quote).slice(0, 90), side = e.side === 'DEFENDER' ? 'CR' : 'DR'; const first = q && [2, 3, 4].find(r => flat(given.rounds?.[side + r]).includes(q)); return first || Number(/\d/.exec(e.response_round || '')?.[0] || 0); };
 if (D && before('BAD_TESTIMONY_DASHBOARD')) {
   for (const k of Object.keys(D)) if (/^(admin_|backup_|order7_keystone$|final_entries|completed_at|student_report|phase2_(entered_conceded|pending_step|reading_notes|refusal_notes)|keystone_grants_entries|missed_class1|class2_held)/.test(k)) delete D[k];
-  for (const n of [2, 3, 4]) { const gone = before(n === 4 ? 'BAD_TESTIMONY_DASHBOARD' : `PHASE2_READINGS_R${n}_STEP1`); if (!gone) continue; if (D.phase2_readings_by_round) delete D.phase2_readings_by_round[`R${n}`]; if (D.phase2_ledger) D.phase2_ledger = D.phase2_ledger.filter((e: any) => Number(e.entered_after_round || 0) < n).map((e: any) => (Number(/\d/.exec(e.response_round || '')?.[0] || 0) >= n || /WITHDRAWN|ANSWERED|NARROWED/.test(e.status) && n === 2 ? { ...e, status: 'OPEN', response_quote: null, response_round: null } : e)); }
+  for (const n of [2, 3, 4]) { const gone = before(n === 4 ? 'BAD_TESTIMONY_DASHBOARD' : `PHASE2_READINGS_R${n}_STEP1`); if (!gone) continue; if (D.phase2_readings_by_round) delete D.phase2_readings_by_round[`R${n}`]; if (D.phase2_ledger) D.phase2_ledger = D.phase2_ledger.filter((e: any) => Number(e.entered_after_round || 0) < n).map((e: any) => (answeredIn(e) >= n || /WITHDRAWN|ANSWERED|NARROWED/.test(e.status) && n === 2 ? { ...e, status: 'OPEN', response_quote: null, response_round: null } : e)); }
 }
 for (const n of [2, 3]) if (before(`MID_DEBATE_GRANTS_R${n}`) && cp.mid_debate_grants) delete cp.mid_debate_grants[`after_r${n}`];
 merge(cp, S.start.state);
@@ -46,11 +49,13 @@ for (const e of S.start.entries || []) {
 
 // A whole debate: a new record at the opening. The material serves only what the live engine reads from the database: models, judge order, guards and sights.
 if (S.start.step === 'INIT_SEATS') { cp = engine.runner.createInitialCheckpoint({ ...given.request, ...(S.start.request || {}) }); cp.run_token = `SIM-${name}`; merge(cp, S.start.state); }
-const missing = new Set<string>(); const data = makeData(S.start.step === 'INIT_SEATS' ? given : cp, missing); const values = structuredClone(S.values || {});
+const missing = new Set<string>(); const data = makeData(S.start.step === 'INIT_SEATS' ? given : cp, missing, engine.transports); const values = structuredClone(S.values || {});
 const responders = makeResponders(engine, data, values);
 const out = join(SIM_ROOT, 'runs', `${name}__${engine.sha.slice(0, 9)}${process.argv.includes('--exact') ? '_exact' : ''}`); rmSync(join(out, 'pages'), { recursive: true, force: true }); mkdirSync(join(out, 'pages'), { recursive: true });
 const models = S.models?.length ? makeModels(engine, realFetch, data.prices, out, S.budget_usd) : null; if (models) rmSync(join(out, 'paid.jsonl'), { force: true });
 const seen: Record<string, number> = {}; const calls: any[] = [];
+// `recorded`: the replies a live debate stored, each seat's own in order. It is for the proof of the pages, not for tests of a change.
+const recorded: Record<string, string[]> | null = S.recorded ? structuredClone(readMaterial(S.recorded).replies) : null;
 let halted: string | null = null; const play = async (req: any) => {
   const id = `${req.stage}/${req.seat}`; const nth = seen[id] = (seen[id] || 0) + 1; const n = calls.length + 1;
   const fault = (S.faults || []).find((f: any) => new RegExp(`^(?:${f.stage})$`).test(req.stage) && (!f.seat || f.seat === req.seat) && (!f.time || f.time === nth));
@@ -60,16 +65,18 @@ let halted: string | null = null; const play = async (req: any) => {
   const plugged = (S.plug || []).find((p: any) => new RegExp(`^(?:${p.stage})$`).test(req.stage) && (!p.seat || p.seat === req.seat) && (!p.time || p.time === nth));
   const slot = !plugged && (S.models || []).find((p: any) => new RegExp(`^(?:${p.stage})$`).test(req.stage) && (!p.seat || p.seat === req.seat) && (!p.time || p.time === nth));
   if (slot && !fault) { row.by = `model ${slot.model || req.model}`; save('(model called, no reply yet)'); try { const r = await models!.call(req, slot); save(r.text); return r; } catch (e: any) { if (e?.simStop) row.by = 'not sent'; else row.by += ', FAILED'; save(`(${row.by}: ${String(e?.message).slice(0, 300)})`); throw e; } }
+  // A call that is late or refused brings no reply, so none is made.
+  if (fault?.kind === 'late') { save('(timeout)'); throw new Error(`Provider ${req.fam}/${req.model} timed out after ${req.timeout_ms || 720000}ms (simulated)`); }
+  if (fault?.kind === 'refused') { save('(refused)'); throw new Error(`Provider ${req.fam}/${req.model} HTTP ${fault.code || 429}: simulated`); }
   let reply: string;
-  if (plugged) { row.by = 'plugged reply'; reply = typeof plugged.reply === 'string' ? plugged.reply : JSON.stringify(plugged.reply); }
+  if (recorded && !plugged) { row.by = 'live reply'; const r = recorded[req.seat]?.shift(); if (r === undefined) { save('(none)'); throw Object.assign(new Error(`SIMULATOR: the live debate stored no further reply for ${id}.`), { simStop: true }); } reply = r; }
+  else if (plugged) { row.by = 'plugged reply'; reply = typeof plugged.reply === 'string' ? plugged.reply : JSON.stringify(plugged.reply); }
   else { const r = responders.respond(cp, req); if (r === null) { save('(none)'); throw Object.assign(new Error(`SIMULATOR: no value for ${id}. Plug one in under "plug".`), { simStop: true }); } reply = typeof r === 'string' ? r : JSON.stringify(r); }
   let finish = 'stop';
   if (fault) switch (fault.kind) {
     case 'cut': reply = reply.slice(0, Math.floor(reply.length * (fault.at ?? 0.6))); finish = 'length'; break;
     case 'broken': reply = reply.replace(/\}\s*$/, ']'); break;
     case 'empty': reply = ''; break;
-    case 'late': save('(timeout)'); throw new Error(`Provider ${req.fam}/${req.model} timed out after ${req.timeout_ms || 720000}ms (simulated)`);
-    case 'refused': save('(refused)'); throw new Error(`Provider ${req.fam}/${req.model} HTTP ${fault.code || 429}: simulated`);
   }
   save(reply);
   const pt = Math.ceil(page.length / 3.5), ct = Math.ceil(reply.length / 3.5);

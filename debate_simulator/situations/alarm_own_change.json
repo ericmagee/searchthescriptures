@@ -1,0 +1,17 @@
+{
+ "name": "alarm_own_change",
+ "about": "Both sides stand with no failed link and the 0 against 0 alarm rings. Each judge then breaks a Challenger link of its own accord, on an item the Enforcer did not question. Does the engine take the change? Before 5f1322e87 it is refused because it is not the Enforcer's grade.",
+ "engine": "5f1322e87",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "alarm P9": "CHALLENGER_LINK_BROKEN",
+    "alarm V22": "MISSES"
+   }
+  }
+ }
+}

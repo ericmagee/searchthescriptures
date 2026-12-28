@@ -1,5 +1,5 @@
 {
- "about": "Settings that stand in the live deployment and not in working_builds.ts. Proved by the stored configuration of the debate of 12-26 08:49 and by check.mts, which builds its first judge page letter for letter.",
+ "about": "Settings that stand in the live deployment and not in working_builds.ts, as they stood in the debate of 12-26 08:49. Proved by check.mts: with these, 45 pages are the live pages letter for letter; each one turned the other way changes pages, except the BAD_TESTIMONY, ORDER7 and ADMIN ones, which stand in the stored configuration of that debate. The not_known ones change none of those 45 pages; they touch only pages the live debate did not store.",
  "BAD_TESTIMONY_DASHBOARD_ENABLED": "true",
  "BAD_TESTIMONY_STATEMENT_ENABLED": "true",
  "BAD_TESTIMONY_ACKNOWLEDGMENT_ENABLED": "true",
@@ -13,13 +13,17 @@
  "ORDER7_LAYERS_ENFORCEMENT_ENABLED": "true",
  "JUDGES_LAYERS_RULE_ENABLED": "true",
  "ADMIN_STANDS_BY_NO_OBJECTION_ENABLED": "true",
+ "READERS_ENFORCERS_LAYERS_RULE_ENABLED": "true",
+ "BREAK_RULE_SIGNED_WORDS_ENABLED": "false",
+ "CIRCULAR_RULE_DRAFT3_ENABLED": "false",
+ "JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED": "false",
+ "LAST_WORDS_CHECK_ENABLED": "false",
+ "PRESS_CHECK_MARKS_ENABLED": "false",
  "not_known": [
-  "LAST_WORDS_CHECK_ENABLED",
-  "PRESS_CHECK_MARKS_ENABLED",
-  "READER_NAMES_LINK_ENABLED",
-  "TEMP_LAYER_STATEMENTS_ENABLED",
-  "CIRCULAR_RULE_DRAFT3_ENABLED",
   "CIRCULAR_THREE_CHECKS_ENABLED",
-  "JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED"
+  "PRESSED_VERSE_LINES_KEPT_ENABLED",
+  "PRESS_WORD_QUESTION_ENABLED",
+  "READER_NAMES_LINK_ENABLED",
+  "TEMP_LAYER_STATEMENTS_ENABLED"
  ]
 }

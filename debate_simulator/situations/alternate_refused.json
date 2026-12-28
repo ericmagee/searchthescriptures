@@ -1,0 +1,31 @@
+{
+ "name": "alternate_refused",
+ "about": "One judge forgets two items and gives no reply when it is asked again, so an alternate must sit; the first alternate's provider refuses the call (HTTP 401). Is it asked a second time? Before 9ccb60303 it is; from it on the next alternate sits.",
+ "engine": "9ccb60303",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "spark": {
+    "leave_out": [
+     "V3",
+     "P2"
+    ]
+   }
+  }
+ },
+ "faults": [
+  {
+   "stage": "PANEL_CURING.*|PANEL_UNFINISHED.*",
+   "seat": "spark",
+   "kind": "empty"
+  },
+  {
+   "stage": "ALTERNATE_PASS_1",
+   "kind": "refused",
+   "code": 401
+  }
+ ]
+}
