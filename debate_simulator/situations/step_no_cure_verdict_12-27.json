@@ -1,0 +1,25 @@
+{
+ "name": "step_no_cure_verdict_12-27",
+ "about": "As step_no_cure_12-27, played to the verdict: the judges AGREE, and C4, the keystone, is conceded.",
+ "engine": "5d5b537b7",
+ "switches": {
+  "WITHDRAWN_STEP_RULE_ENABLED": "true"
+ },
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "values": {
+  "dashboard": {
+   "taken CHALLENGER 11": {
+    "kind": "WITHDRAWN",
+    "step": "[DR3] My inference is that David's seed reaches his flesh through her.",
+    "laid_under": [
+     "C4"
+    ],
+    "cure": "NO"
+   }
+  }
+ }
+}

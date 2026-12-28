@@ -1,0 +1,34 @@
+{
+ "name": "step_readers_part_12-27",
+ "about": "As step_cured_12-27, but one reader says cure and the other does not: DISPUTED, nothing is conceded.",
+ "engine": "5d5b537b7",
+ "switches": {
+  "WITHDRAWN_STEP_RULE_ENABLED": "true"
+ },
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "values": {
+  "dashboard": {
+   "btd_admin taken CHALLENGER 11": {
+    "kind": "WITHDRAWN",
+    "step": "[DR3] My inference is that David's seed reaches his flesh through her.",
+    "laid_under": [
+     "C4"
+    ],
+    "cure": "YES"
+   },
+   "btd_backup taken CHALLENGER 11": {
+    "kind": "WITHDRAWN",
+    "step": "[DR3] My inference is that David's seed reaches his flesh through her.",
+    "laid_under": [
+     "C4"
+    ],
+    "cure": "NO"
+   }
+  }
+ },
+ "stop": "PANEL_BUILD"
+}

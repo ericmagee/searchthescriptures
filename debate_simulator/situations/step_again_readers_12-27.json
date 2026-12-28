@@ -1,0 +1,26 @@
+{
+ "name": "step_again_readers_12-27",
+ "about": "As dashboard_12-27: both readers find a step taken back in [DR3] whose words the search does not know; both enforcers confirm that the side rests on it again. The debate ends before the judges.",
+ "engine": "5d5b537b7",
+ "switches": {
+  "WITHDRAWN_STEP_RULE_ENABLED": "true"
+ },
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "values": {
+  "dashboard": {
+   "taken CHALLENGER 8": {
+    "kind": "WITHDRAWN",
+    "step": "[DR2] The child is the fruit of her womb and the fruit of David's loins, so David's loins reach him through her.",
+    "laid_under": [
+     "C4"
+    ],
+    "cure": "NO"
+   },
+   "forfeit F1": "CONFIRMED"
+  }
+ }
+}

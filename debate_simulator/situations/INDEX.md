@@ -49,5 +49,15 @@ Made by `make_index.py` from the `about` line of each file. A paid one calls a m
 | `p6_live_open_quote` | free | Twin of p6_live_form: the same reply ends inside a quotation. It must stay refused (Wall 20243, 4). |
 | `p6_live_two_short` | free | Twin of p6_live_form: the same reply, two closing marks short. It must stay refused (Wall 20243, 4). |
 | `p6_two_violations_dropped` | free | Terra's audit of 12-27 06:56 with the one missing mark put in, so that both auditors are read. Both name the same two faults (passed_over at D4 and at C4). How many does the engine record, and does it say why it drops one? (Wall 20242 C, 20243, 6) |
+| `step_again_after_closes_12-27` | free | The debate of 12-27 0656 from the last round on. Both enforcers answer the forfeit check: NOT CONFIRMED on every item. The debate goes on to the judges. |
+| `step_again_readers_12-27` | free | As dashboard_12-27: both readers find a step taken back in [DR3] whose words the search does not know; both enforcers confirm that the side rests on it again. The debate ends before the judges. |
+| `step_again_readers_part_12-27` | free | As step_again_readers_12-27, but Final Oversight does not confirm it: DISPUTED, and the judges go on. |
+| `step_cured_12-27` | free | The debate of 12-27 0656. In its close the plain Challenger withdraws a line that was entered as bad testimony. Both readers call it the cure of that entry: C4 is not conceded. |
+| `step_no_cure_12-27` | free | As step_cured_12-27, but both readers say that the step is no cure: C4, the keystone, is entered as conceded. |
+| `step_no_cure_verdict_12-27` | free | As step_no_cure_12-27, played to the verdict: the judges AGREE, and C4, the keystone, is conceded. |
+| `step_override_approved_12-27` | free | As step_no_cure_verdict_12-27, but all three judges answer OVERRIDE, and the Dashboard admin and the Enforcer both find the ground shown: C4 stands again. |
+| `step_override_refused_12-27` | free | As step_override_approved_12-27, but the approvers find the ground NOT SHOWN: C4 stays conceded. |
+| `step_reader_lost_12-27` | free | As step_no_cure_verdict_12-27, but one of the two readers never answers for the Challenger: the check is not complete, nothing is conceded, and the report says so. |
+| `step_readers_part_12-27` | free | As step_cured_12-27, but one reader says cure and the other does not: DISPUTED, nothing is conceded. |
 | `whole_debate` | free | A whole debate from the opening to the save, every reply made. The claims and presses are those of the debate of 12-26 08:49, shortened; every round, press, answer and grade is played anew. |
 | `with_the_save` | free | As after_the_rounds, and the engine's own save runs into the simulator's own database, with the live functions, triggers and time limit. |

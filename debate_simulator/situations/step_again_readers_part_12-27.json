@@ -1,0 +1,27 @@
+{
+ "name": "step_again_readers_part_12-27",
+ "about": "As step_again_readers_12-27, but Final Oversight does not confirm it: DISPUTED, and the judges go on.",
+ "engine": "5d5b537b7",
+ "switches": {
+  "WITHDRAWN_STEP_RULE_ENABLED": "true"
+ },
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "values": {
+  "dashboard": {
+   "taken CHALLENGER 8": {
+    "kind": "WITHDRAWN",
+    "step": "[DR2] The child is the fruit of her womb and the fruit of David's loins, so David's loins reach him through her.",
+    "laid_under": [
+     "C4"
+    ],
+    "cure": "NO"
+   },
+   "forfeit F1": "CONFIRMED",
+   "oversight forfeit F1": "NOT CONFIRMED"
+  }
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "name": "step_cured_12-27",
+ "about": "The debate of 12-27 0656. In its close the plain Challenger withdraws a line that was entered as bad testimony. Both readers call it the cure of that entry: C4 is not conceded.",
+ "engine": "5d5b537b7",
+ "switches": {
+  "WITHDRAWN_STEP_RULE_ENABLED": "true"
+ },
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "values": {
+  "dashboard": {
+   "taken CHALLENGER 11": {
+    "kind": "WITHDRAWN",
+    "step": "[DR3] My inference is that David's seed reaches his flesh through her.",
+    "laid_under": [
+     "C4"
+    ],
+    "cure": "YES"
+   }
+  }
+ },
+ "stop": "PANEL_BUILD"
+}

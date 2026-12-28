@@ -18,6 +18,21 @@ export function makeAdmins(h: any) {
     return `FORFEIT: ${m[1]} -- ${v} -- ${line(refOf(m[3]), refsIn(m[3]).slice(1), v === 'CONFIRMED' ? 'The later line rests on ground that this side gave up.' : 'The later line does not rest on ground that this side gave up.')}`;
   }).join('\n');
 
+  /** The forfeit check under the withdrawn step rule asks by item. `forfeit F1`: CONFIRMED names the last later line found; `oversight forfeit F1` is the second enforcer's own answer. */
+  const forfeitItems = (ask: string, second: boolean) => ask.slice(ask.search(/^ITEM F\d+ \(/m)).split(/\n\n(?=ITEM F\d+ \()/).map(x => /^ITEM (F\d+) \((DEFENDER|CHALLENGER)\)\n([\s\S]*)$/.exec(x)!).map(m => {
+    const v = (second ? pick(V(), 'all', `oversight forfeit ${m[1]}`, 'forfeit') : undefined) ?? pick(V(), 'all', `forfeit ${m[1]}`, 'forfeit') ?? 'NOT CONFIRMED';
+    const later = [...m[3].split('LATER LINES FOUND BY THE SEARCH:')[1].matchAll(/^\d+\. \[([CD]R\d)\] "(.*)"$/gm)].at(-1);
+    if (v === 'CONFIRMED' && !later) throw Object.assign(new Error(`SIMULATOR: ${m[1]} is to be CONFIRMED, and its item holds no later line`), { simStop: true });
+    return `FORFEIT: ${m[1]} -- ${v} -- ${v === 'CONFIRMED' ? `LINE [${later![1]}] "${later![2]}" -- ` : ''}${line(refOf(m[3]), refsIn(m[3]).slice(1), v === 'CONFIRMED' ? 'The later line rests a link on the step that was taken back.' : 'No later line rests a link on the step that was taken back.')}`;
+  }).join('\n');
+  /** The two readers of a withdrawal. dashboard['taken CHALLENGER 11'] = { kind, step, laid_under, cure }, for both; with `btd_backup taken ...` for one. A line left out is answered NONE. */
+  const takenBack = (seat: string, st: string, ask: string) => {
+    const side = /DEFENDER/.test(st) ? 'DEFENDER' : 'CHALLENGER'; const nums = [...(ask.split('NUMBERED LINES OF THIS SIDE:')[1] || '').matchAll(/^(\d+)\. \[[CD]R\d\] "/gm)].map(m => +m[1]);
+    for (const k of Object.keys(values.dashboard || {})) { const m = new RegExp(`taken ${side} (\\d+)$`).exec(k); if (m && !nums.includes(+m[1]) && !/_RETURN/.test(st)) throw Object.assign(new Error(`SIMULATOR: line ${m[1]} of the ${side}, plugged in as taken back, is not on the page`), { simStop: true }); }
+    return { items: nums.map(num => { const v = pick(V(), 'all', `${seat} taken ${side} ${num}`, 'taken') ?? pick(V(), 'all', `taken ${side} ${num}`, 'taken') ?? { kind: 'NONE', step: '', laid_under: 'NONE', cure: 'NO' };
+      return { num, ...v, layers: layersFor(refOf(String(v.step || '')), [], v.kind === 'NONE' ? 'no step of a link is taken back' : 'the step is taken back'), statement: v.kind === 'NONE' ? 'These words take back no step of a link.' : 'These words take back the step quoted, from the link named.' }; }) };
+  };
+
   /** Bad testimony plugged in: dashboard.entries = [{ side, round, quote, class, status?, curing_quote? }], quote copied from the round. Entered by both readers unless `reader` names one. */
   const entry = (cp: any, e: any, num: number) => {
     const text = String(cp.rounds?.[e.round] || ''); if (!text.includes(e.quote)) throw Object.assign(new Error(`SIMULATOR: the quote of a plugged in entry does not stand in ${e.round}: ${String(e.quote).slice(0, 80)}`), { simStop: true });
@@ -55,9 +70,10 @@ export function makeAdmins(h: any) {
     const st = String(req.stage), seat = String(req.seat), ask = lastAsk(req); const after = +(/_R(\d)/.exec(st)?.[1] || 4);
     if (/^SYNTHESIS(_RETRY)?$/.test(st)) return summary(cp);
     if (/^MID_DEBATE_GRANTS/.test(st)) return (values.dashboard?.grants || []).filter((g: any) => +g.round[2] <= after).map((g: any) => `GRANT-LEDGER: ${g.side} -- [${g.round}] -- ${g.kind || 'GRANT'} -- "${g.quote}" -- ${g.note || 'stated in its own words'}`).join('\n') || 'GRANT-LEDGER: NONE';
-    if (/^CLOSE_ENFORCER/.test(st)) return closing(ask) || null;
+    if (/^CLOSE_ENFORCER|^CLOSE_GROUP_RETRY/.test(st)) return closing(ask) || (/CANDIDATES ALREADY NAMED[^\n]*\nnone\b/i.test(ask) ? 'CLOSE-CONTRADICTION: NONE' : null);
     if (/^ASSUME_CHECK/.test(st)) return assumptions(ask) || null;
-    if (/^FORFEIT_CHECK/.test(st)) return forfeits(ask) || null;
+    if (/^FORFEIT_CHECK/.test(st)) return /^ITEM F\d+ \(/m.test(ask) ? forfeitItems(ask, /OVERSIGHT/.test(st)) : forfeits(ask) || null;
+    if (/^STEP_TAKEN_BACK/.test(st)) return takenBack(seat, st, ask);
     if (/^BAD_TESTIMONY_P1_/.test(st)) return reading(cp, seat, ask.includes('The first new entry') ? ask : textOf(req), after);
     if (/^BAD_TESTIMONY_P2_|BACKUP_AUDIT/.test(st)) return { flags: [], missed_class1: [], decisions: [] };
     if (/^BAD_TESTIMONY_P3_|ADMIN_SENDBACK/.test(st)) return { decisions: [...ask.matchAll(/"?step1_idx"?:?\s*(\d+)/g)].map(m => +m[1]).filter((x, i, a) => a.indexOf(x) === i).map(i => ({ step1_idx: i, action: pick(V(), seat, `keep ${i}`, 'keep') ?? 'KEEP', layers: layersFor('Romans 1:3', ['Acts 2:30'], `entry ${i} is kept as entered`), rationale: 'The words of the entry stand in the round as quoted.', updated_entry: null })) };

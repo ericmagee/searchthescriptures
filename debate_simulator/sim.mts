@@ -111,7 +111,8 @@ let halted: string | null = null; const play = async (req: any) => {
   if (live !== undefined) { row.by = 'live reply'; reply = live; }
   else if (recorded && !plugged && S.recorded_else !== 'made') { save('(none)'); throw Object.assign(new Error(`SIMULATOR: the live debate stored no further reply for ${id}.`), { simStop: true }); }
   else if (plugged) { row.by = 'plugged reply'; reply = typeof plugged.reply === 'string' ? plugged.reply : JSON.stringify(plugged.reply); }
-  else { const r = responders.respond(cp, req); if (r === null) { save('(none)'); throw Object.assign(new Error(`SIMULATOR: no value for ${id}. Plug one in under "plug".`), { simStop: true }); } reply = typeof r === 'string' ? r : JSON.stringify(r); }
+  else { let r: any; try { r = responders.respond(cp, req); } catch (e: any) { throw e.simStop ? e : Object.assign(new Error(`SIMULATOR: the made reply to ${id} failed: ${e.message}`), { simStop: true }); } // an error of the simulator itself is never handed on as a lost call
+    if (r === null) { save('(none)'); throw Object.assign(new Error(`SIMULATOR: no value for ${id}. Plug one in under "plug".`), { simStop: true }); } reply = typeof r === 'string' ? r : JSON.stringify(r); }
   let finish = 'stop'; const whole = reply;
   if (fault) switch (fault.kind) {
     case 'cut': reply = reply.slice(0, Math.floor(reply.length * (fault.at ?? 0.6))); finish = 'length'; break;

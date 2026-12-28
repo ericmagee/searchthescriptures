@@ -200,6 +200,10 @@ Use a model only where new wording or a new argument is what you are testing.
 
 `"recorded_dashboard": true`, with a start at `BAD_TESTIMONY_DASHBOARD`, plays the step after Round 4 with the replies its readers gave in the debate of the material: the two admins, and the two readers of the facts and of the keystone lines. No model is called. The run prints the facts as sorted, the links entered as conceded and the entries with their counts. See `dashboard_12-25` and `dashboard_12-27`. To ask what one reply decided, plug another in its place, as `dashboard_12-25_fact_sorted_other` does.
 
+### A step taken back, and the forfeit check
+
+With `"switches": {"WITHDRAWN_STEP_RULE_ENABLED": "true"}` two more things may be plugged in under `values.dashboard`. `"taken CHALLENGER 11": {"kind": "WITHDRAWN", "step": "[DR3] ...", "laid_under": ["C4"], "cure": "NO"}` is the answer of both readers on line 11 of that side; `"btd_backup taken CHALLENGER 11"` is the answer of one alone. Lines left out are answered NONE. `"forfeit F1": "CONFIRMED"` is the answer of both enforcers on an item of the forfeit check; `"oversight forfeit F1"` is the second one's own. See the situations that begin with `step_`. A call that is to be lost must be lost at its second try too: write the stage as `STEP_TAKEN_BACK_CHALLENGER_LUNA.*`.
+
 A fault that changes nothing in the reply it is laid on stops the run, for such a run tests nothing.
 
 ### A test change laid on a copy
