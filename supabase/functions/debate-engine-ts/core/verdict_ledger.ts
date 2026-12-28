@@ -7496,7 +7496,9 @@ export function applyReconsiderationAndOversight(
     acceptedVetoHandled.add(idKey);
 
     const col = next.collisions.find(x => x.id.toUpperCase() === idKey);
-    if (col && (col.grade === 'DEFENDER_LINK_BROKEN' || col.grade === 'CHALLENGER_LINK_BROKEN')) {
+    // Wall 20487 item 2: a veto on a press that stands undecided goes to the judge too, as for a broken press.
+    const vetoedUndecided = findingsToJudgeOnly && col?.grade === 'UNDERDETERMINED';
+    if (col && (vetoedUndecided || col.grade === 'DEFENDER_LINK_BROKEN' || col.grade === 'CHALLENGER_LINK_BROKEN')) {
       if (findingsToJudgeOnly) {
         pendingOversightFindings.push({
           seat,
