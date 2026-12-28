@@ -1,7 +1,7 @@
 {
  "name": "model_terra_step_sheet2",
  "about": "PAID, NOT RELEASED: it waits for W4 PASS, AG YES and the word of W1 on the exact commit (Wall 20586). The sheet of model_terra_step_sheet once more, with one entry added: line 6 of the Challenger, as both paid readers answered it (NARROWED, laid under no link), so that the new line of the report stands on the page. Mark 4: C3 is not conceded by the withdrawn step rule for that line.",
- "engine": "fcda4a295",
+ "engine": "24cebc076",
  "switches": {
   "WITHDRAWN_STEP_RULE_ENABLED": "true"
  },
