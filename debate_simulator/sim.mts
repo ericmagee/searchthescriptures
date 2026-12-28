@@ -114,7 +114,14 @@ const drive = { files: [] as any[], createTextFile: async (r: any) => { drive.fi
 // The live engine loads its record from jsonb at every step, and jsonb orders keys by length, then by letters. Pages print that order.
 const asStored = (v: any): any => Array.isArray(v) ? v.map(asStored) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).filter(k => v[k] !== undefined).sort((a, b) => Buffer.byteLength(a) - Buffer.byteLength(b) || (a < b ? -1 : a > b ? 1 : 0)).map(k => [k, asStored(v[k])])) : v;
 const steps: any[] = [];
-for (let i = 0; i < (S.max_steps || 90) && !cp.done; i++) {
+// `start.sign_again`: the agreements in the material were signed on the version of that debate. Here every judge and enforcer signs those of the version played, before anything else; where the words differ, a judge would otherwise read two rules.
+if (S.start.sign_again && !recorded) {
+  const old = structuredClone(cp.posture_exchanges || {}); const signed: any = await engine.runner.stepDebate(asStored({ ...cp, stage_cursor: 'ACCEPT_POSTURE', posture_exchanges: {}, posture_accepted: {}, enforcer_posture_exchanges: {}, reader_posture_exchanges: {}, completed_stages: [] }), { db: data.db, llm, drive, checkpoints });
+  const words = (x: any) => String(x?.exchange?.find((m: any) => m.role === 'user')?.content ?? x?.exchange?.[0]?.content ?? ''); for (const seat of Object.keys(signed.posture_exchanges || {})) say(`${seat} SIGNED AGAIN: ${words(old[seat]) === words(signed.posture_exchanges[seat]) ? 'the same words as in the material' : 'other words than in the material'}`);
+  for (const k of ['posture_exchanges', 'posture_accepted', 'enforcer_posture_exchanges', 'reader_posture_exchanges']) if (signed[k] && Object.keys(signed[k]).length) (cp as any)[k] = signed[k];
+  if (halted) { cp.error = halted; }
+}
+for (let i = 0; i < (S.max_steps || 90) && !cp.done && !halted; i++) {
   if (S.stop && cp.stage_cursor === S.stop) break;
   const from = cp.stage_cursor, t = Date.now(), c0 = calls.length; if (cp.score_result) cp.__score = given.__score = cp.score_result;
   cp = await engine.runner.stepDebate(asStored(cp), { db: data.db, llm, drive, checkpoints });

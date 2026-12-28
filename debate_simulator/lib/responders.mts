@@ -46,9 +46,12 @@ export function makeResponders(engine: any, data: any, values: any) {
   const itemsOnPage = (cp: any, page: string, who: string) => {
     const at = page.indexOf('SHARED CANONICAL CHECKLIST:\n{'); if (at < 0) throw Object.assign(new Error(`SIMULATOR: no checklist on the page of ${who}`), { simStop: true });
     const from = page.indexOf('{', at), end = page.indexOf('\n}', from) + 2; let list: any; try { list = JSON.parse(page.slice(from, end)); } catch { throw Object.assign(new Error(`SIMULATOR: the checklist on the page of ${who} cannot be read`), { simStop: true }); }
-    const ids = (c: any) => new Set<string>(['defender_links', 'challenger_links', 'pressed_verses', 'collisions'].flatMap(k => (c[k] || []).map((x: any) => String(x.id)))); const seen = ids(list), kept = ids(cp.canonical_checklist);
-    const lost = [...kept].filter(i => !seen.has(i)), more = [...seen].filter(i => !kept.has(i));
+    // The whole entry of each item is compared, its verse and its links too, in whatever order its fields are printed.
+    const plain = (v: any): any => Array.isArray(v) ? v.map(plain) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).filter(x => v[x] !== undefined).sort().map(x => [x, plain(v[x])])) : v;
+    const items = (c: any) => new Map<string, string>(['defender_links', 'challenger_links', 'pressed_verses', 'collisions'].flatMap(k => (c[k] || []).map((x: any) => [String(x.id), JSON.stringify(plain(x))] as [string, string]))); const seen = items(list), kept = items(cp.canonical_checklist);
+    const lost = [...kept.keys()].filter(i => !seen.has(i)), more = [...seen.keys()].filter(i => !kept.has(i)), other = [...kept].filter(([i, x]) => seen.has(i) && seen.get(i) !== x).map(([i]) => i);
     if (lost.length || more.length) throw Object.assign(new Error(`SIMULATOR: ITEM NOT ON THE PAGE of ${who}: ${lost.join(', ') || 'none'}; on the page and not in the engine's record: ${more.join(', ') || 'none'}`), { simStop: true });
+    if (other.length) throw Object.assign(new Error(`SIMULATOR: ITEM CHANGED ON THE PAGE of ${who}: ${other.join(', ')} reads otherwise there than in the engine's record`), { simStop: true });
   };
 
   const sheet = (cp: any, seat: string, only: Set<string> | null, last: boolean, page = '') => {

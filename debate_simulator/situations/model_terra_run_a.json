@@ -1,0 +1,24 @@
+{
+ "name": "model_terra_run_a",
+ "about": "PAID, about half a dollar. Terra 6.1 alone judges the rounds of 12-27 06:56, first pass only, on the pages of the held build bc3e9d09e with its setting on. How many of the 12 challenges stay undecided? (Wall 20241, 3)",
+ "engine": "bc3e9d09e",
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "PANEL_BUILD",
+  "sign_again": true
+ },
+ "stop": "PANEL_CURING",
+ "values": {},
+ "models": [
+  {
+   "stage": "ACCEPT_POSTURE|PANEL_JUDGING.*|PANEL_CALL1_SENDBACK.*",
+   "seat": "chatgpt",
+   "max_tokens": 16000,
+   "expect_tokens": 5000
+  }
+ ],
+ "budget_usd": 1,
+ "switches": {
+  "UNDECIDED_PRESSES_FINAL_ENABLED": "true"
+ }
+}
