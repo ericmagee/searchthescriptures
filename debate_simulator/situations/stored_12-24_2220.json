@@ -1,0 +1,15 @@
+{
+ "name": "stored_12-24_2220",
+ "about": "The stored live debate of 2026-12-24 2220, played to its end on every version: each judge and enforcer says what it said live, so a change in the result is the work of the engine alone. Part of the gate.",
+ "engine": "a5a7ab385",
+ "start": {
+  "material": "start_2026-12-24_2220.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "recorded": "live_debate_2026-12-24_2220.json.gz",
+ "values": {},
+ "recorded_else": "made",
+ "switches": {
+  "UNFINISHED_SHEET_NOT_COUNTED_ENABLED": "true"
+ }
+}

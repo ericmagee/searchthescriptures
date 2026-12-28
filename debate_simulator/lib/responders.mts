@@ -225,10 +225,10 @@ export function makeResponders(engine: any, data: any, values: any) {
       const heads = [...new Set([...text.matchAll(/^(?:#+ )?(Commitment [ER]?\d+\. [^\n]+)$/gm)].map(m => m[1].trim()))];
       return `${heads.map(h => `${h}\nI will keep this commitment in every line I write, for both sides alike, and show it by the words of the record.`).join('\n\n')}\n\n${line}`;
     }
-    if (/^PANEL_JUDGING$|^PANEL_CALL1_SENDBACK|^PANEL_V2_VIOLATION_REPLY/.test(st)) return call1(cp, seat, req);
+    if (/^PANEL_JUDGING$|^PANEL_CALL1_SENDBACK|^PANEL_V2_VIOLATION_REPLY|^PANEL_LAYERS_SECOND_CALL1/.test(st)) return call1(cp, seat, req);
     if (/_OVERRIDE_CHECK/.test(st)) return approver(seat, req);
     if (/^RESERVE_JUDGING|^ALTERNATE_PASS_/.test(st) && !/CALL2|STEP2/.test(st) && lastAsk(req).includes('\nTHE POSITIONS. Every line') && !/"links":\[\{/.test(lastAsk(req))) return call1(cp, seat, req);
-    if (/^PANEL_JUDGING_CALL2|^PANEL_UNFINISHED_SHEET|^PANEL_CURING_STEP2_RETRY|^RESERVE_JUDGING|^ALTERNATE_PASS_/.test(st)) {
+    if (/^PANEL_JUDGING_CALL2|^PANEL_LAYERS_SECOND_(?:CALL2|JUDGING|PARSE_RETRY|STEP2_RETRY)|^PANEL_UNFINISHED_SHEET|^PANEL_CURING_STEP2_RETRY|^RESERVE_JUDGING|^ALTERNATE_PASS_/.test(st)) {
       const parts = part ? engine.parts.planSheetParts(cp.canonical_checklist, false) : null; const p = part ? parts[+part[1] - 1] : null;
       const full = sheet(cp, seat, p ? new Set(p.items.map((i: any) => i.id)) : null, !p || +part![1] === parts.length, textOf(req)); const out = values.judges?.[seat]?.leave_out ?? values.judges?.all?.leave_out;
       if (out && /^(PANEL|RESERVE)_JUDGING/.test(st)) for (const k of ['links', 'answer_checks', 'collisions']) if ((full as any)[k]) (full as any)[k] = (full as any)[k].filter((x: any) => !out.includes(x.id)); // `leave_out`: items the judge forgets on its sheet; it gives them when it is asked again
@@ -245,7 +245,14 @@ export function makeResponders(engine: any, data: any, values: any) {
       return { concede_answers: ids.map(id => ({ id, answer: over.includes(id) ? 'OVERRIDE' : 'AGREE', ...(over.includes(id) ? { counts: lifted(cp, page, id) } : {}), lines: [], layers: layersFor(A, [B], over.includes(id) ? `${id} is not conceded` : `${id} stays conceded`), statement: `The answer on ${id} was given with the approved ground in view.` })),
         links: over.length ? sheet(cp, seat, new Set(over), false).links.map((l: any) => ({ ...l, status: l.status === 'CONCEDED' ? 'STANDS' : l.status })) : [], result_statement: 'The result follows from the grades given, link by link.' };
     }
-    if (/^PANEL_LAYERS_SENDBACK/.test(st)) return { items: [...String(req.messages.at(-1).content).matchAll(/\b([DCVP]\d+|CK)\b/g)].map(m => m[1]).filter((x, i, a) => a.indexOf(x) === i).map(id => ({ id, layers: layersFor(A, [B], `${id} is graded`), ...(pick(values.judges, seat, `test ${id}`, 'test') ? { layers: undefined, statement: pick(values.judges, seat, `test ${id}`, 'test') } : {}) })) };
+    if (/^PANEL_LAYERS_(SECOND_LAYERS_)?SENDBACK/.test(st)) { // what the page names as missing on each line is what the judge gives: layers, a statement, or both
+      const ask = lastAsk(req); const lines = [...ask.matchAll(/^\d+\. (\w+)(?: \(([A-Z]+)([^)]*)\))?(?: \[grade: (\w+)\])?: (missing [^\n]*)$/gm)].map(m => ({ id: m[1], side: m[2], ref: refsIn(m[3] || '')[0], grade: m[4], missing: m[5] }));
+      const ids = lines.length ? lines : [...ask.matchAll(/\b([DCVP]\d+|CK)\b/g)].map(m => m[1]).filter((x, i, a) => a.indexOf(x) === i).map(id => ({ id, side: '', ref: undefined, grade: undefined, missing: 'layers' }));
+      const say = (l: any): string => { if (/^V\d/.test(l.id) && l.ref) { const w = ownWords(cp, l.side, l.ref, true, true).words; if (l.grade === 'MEETS' && w) return `It meets the press at ${l.ref}, for it says "${w}"`; } return `${l.id} is ${l.grade ?? 'graded so'}, for ${quote(l.ref || A)}, and the rows laid beside it lead to that.`; };
+      return { items: ids.map((l: any) => { const test = pick(values.judges, seat, `test ${l.id}`, 'test'); if (test) return { id: l.id, statement: test };
+        const struckLink = l.grade === 'UNFOOTED_L4' && struck(seat, l.id, 'UNFOOTED_L4'); // a circular strike without its TEST stays without it: see circular_test_never_shown
+        return { id: l.id, ...(/`layers`|`links`|^layers/.test(l.missing) || !/statement/.test(l.missing) || struckLink ? { layers: layersFor(l.ref || A, [B], `${l.id} is graded`) } : {}), ...(/statement/.test(l.missing) && !struckLink ? { statement: say(l) } : {}) }; }), result_statement: 'The result follows from the grades above, link by link.' };
+    }
     if (/^PANEL_OVERSIGHT_ANSWERS/.test(st)) return { oversight_answers: [...lastAsk(req).matchAll(/^ITEM ([DCVP]\d+|CK) \([^\n]*YOUR GRADE: ([A-Z_0-9]+)/gm)].map(m => { // `after oversight V8`: the grade the judge gives when Final Oversight finds against it; left out, it keeps its own
       const grade = pick(values.judges, seat, `after oversight ${m[1]}`, 'afteroversight') ?? m[2]; const side = m[1][0] === 'C' ? 'CHALLENGER' : 'DEFENDER'; const own = ownWords(cp, side, A, true);
       return { item_id: m[1], answer: grade === m[2] ? 'KEPT' : 'CORRECTED', grade, pressed_verse: quote(A), quoted_answer: own.words, why_not_fit: null, words: `${m[1]} is graded ${grade} on the rows laid: ${quote(A)}`, layers: layersFor(A, [B], `${m[1]} is graded ${grade}`) }; }) };

@@ -823,17 +823,34 @@ export function makeDebaters(_engine: any, data: any, values: any = {}) {
     ].join('\n');
   };
 
+  /** The frozen keystone, only where the page asks for it. Round 1: the mark KEYSTONE: and the footing on the last link. Later: the declared line under its heading.
+   *  `keystone` of a side: {"1": "<its keystone in Round 1>", "3": "<the line it writes in Round 3>", "body 3": "<a sentence it adds to that round>", "return 3": "<its whole reply when the line goes back>"}. */
+  const keystoneOf = (side: 'defender' | 'challenger'): any => (values as any)?.debaters?.[side]?.keystone || {};
+  const withKeystone = (cp: any, req: any, side: 'defender' | 'challenger', n: number, text: string): string => {
+    const page = allPromptText(req), say = keystoneOf(side);
+    if (n === 1) return !/KEYSTONE: straight after its number/.test(page) ? text : text.replace(/^(\d+)\. \*\*([CD]\d+) and conclusion:\*\* (.*?) \[(L1 [^\]]*)\]\.$/m, (_, _i, id, claim, foot) => `${id}: KEYSTONE: ${say['1'] ?? `${claim}.`} Footing: [${foot}]`).replace(/^\d+\. \*\*([CD]\d+):\*\* /gm, '$1: ');
+    if (!/MY KEYSTONE, AS DECLARED:/.test(page)) return text;
+    const own = /^[CD]\d+: KEYSTONE: (.*?)(?: Footing: .*)?$/m.exec(String(cp.rounds?.[side === 'defender' ? 'CR1' : 'DR1'] || ''))?.[1]; const line = say[String(n)] ?? own; const body = say[`body ${n}`];
+    return `${line === undefined || line === 'NONE' ? '' : `MY KEYSTONE, AS DECLARED: ${line}\n\n`}${text}${body ? `\n\n${body}` : ''}`;
+  };
+  /** The page that sends a keystone line back: the side does what it asks, unless `return <round>` gives the reply. */
+  const keystoneReturn = (cp: any, req: any): string => {
+    const key = String(cp.pending_keystone_line?.round_key || ''), side = key[0] === 'D' ? 'defender' : 'challenger', page = lastUserPromptText(req) || allPromptText(req), say = keystoneOf(side)[`return ${key[1]}`]; if (say !== undefined) return say;
+    if (key[1] !== '1') return `MY KEYSTONE, AS DECLARED: ${/^YOUR DECLARED LINE: (.*)$/m.exec(page)?.[1] || ''}`;
+    const text = String(cp.rounds?.[side === 'defender' ? 'CR1' : 'DR1'] || ''); return `DECLARED CHAIN\n${[...text.matchAll(/^[CD]\d+: .*$/gm)].map(m => m[0]).join('\n')}`;
+  };
+
   /** One reply to one debater request. Returns null strictly for all non-debater stages. */
   const respond = (cp: any, req: any): string | null => {
-    const st = String(req?.stage || '').trim();
+    const st = String(req?.stage || '').trim(); if (/^KEYSTONE_LINE/.test(st)) return keystoneReturn(cp, req);
     const detected = detectDebaterStage(st);
     if (!detected) return null;
 
     const side = resolveSide(detected.side, cp, req);
     if (detected.kind === 'posture') return postureReply(side, st);
     if (detected.kind === 'qr') return qrReply(req, side, st);
-    if (detected.kind === 'close_retry') return roundReply(cp, req, side, 4, st);
-    return roundReply(cp, req, side, detected.roundNum || 1, st);
+    if (detected.kind === 'close_retry') return withKeystone(cp, req, side, 4, roundReply(cp, req, side, 4, st));
+    return withKeystone(cp, req, side, detected.roundNum || 1, roundReply(cp, req, side, detected.roundNum || 1, st));
   };
 
   return { respond };

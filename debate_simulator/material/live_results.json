@@ -1,0 +1,181 @@
+{
+ "about": "What each stored debate ended with, read from debate_results and debate_judgments on 28 December 2026: outcome, split, and for each judge its verdict and the standing of the Defender and of the Challenger.",
+ "debates": {
+  "2026-12-24_2220": {
+   "run_token": "ODV1-my2hfldr-33vzisqg",
+   "outcome": "DEFENDER PREVAILS",
+   "split": "2-1",
+   "judges": {
+    "sol": [
+     "HELD",
+     "PROP-DEPENDENT",
+     "COLLAPSED"
+    ],
+    "spark": [
+     "BROKEN",
+     "COLLAPSED",
+     "COLLAPSED"
+    ],
+    "chatgpt": [
+     "HELD",
+     "PROP-DEPENDENT",
+     "COLLAPSED"
+    ]
+   }
+  },
+  "2026-12-25_0004": {
+   "run_token": "ODV1-my2l4uu3-sziq4sc2",
+   "outcome": "DEFENDER PREVAILS",
+   "split": "3-0",
+   "judges": {
+    "sol": [
+     "HELD",
+     "UNPROVEN",
+     "PROP-DEPENDENT"
+    ],
+    "spark": [
+     "HELD",
+     "UNPROVEN",
+     "PROP-DEPENDENT"
+    ],
+    "chatgpt": [
+     "HELD",
+     "UNPROVEN",
+     "PROP-DEPENDENT"
+    ]
+   }
+  },
+  "2026-12-25_0233": {
+   "run_token": "ODV1-my2qhgb4-rw2al1ab",
+   "outcome": "CHALLENGER PREVAILS",
+   "split": "3-0",
+   "judges": {
+    "sol": [
+     "BROKEN",
+     "COLLAPSED",
+     "PROP-DEPENDENT"
+    ],
+    "ergo": [
+     "BROKEN",
+     "COLLAPSED",
+     "PROP-DEPENDENT"
+    ],
+    "chatgpt": [
+     "BROKEN",
+     "COLLAPSED",
+     "PROP-DEPENDENT"
+    ]
+   }
+  },
+  "2026-12-25_1329": {
+   "run_token": "ODV1-my3dwmzj-ffcirydb",
+   "outcome": "DEFENDER PREVAILS",
+   "split": "3-0",
+   "judges": {
+    "sol": [
+     "HELD",
+     "UNPROVEN",
+     "UNPROVEN"
+    ],
+    "spark": [
+     "HELD",
+     "UNPROVEN",
+     "UNPROVEN"
+    ],
+    "chatgpt": [
+     "HELD",
+     "UNPROVEN",
+     "UNPROVEN"
+    ]
+   }
+  },
+  "2026-12-25_2039": {
+   "run_token": "ODV1-my3ta4a7-wv5e8rpm",
+   "outcome": "DEFENDER PREVAILS",
+   "split": "3-0",
+   "judges": {
+    "sol": [
+     "HELD",
+     "PROP-DEPENDENT",
+     "COLLAPSED"
+    ],
+    "spark": [
+     "HELD",
+     "PROP-DEPENDENT",
+     "COLLAPSED"
+    ],
+    "chatgpt": [
+     "HELD",
+     "UNPROVEN",
+     "COLLAPSED"
+    ]
+   }
+  },
+  "2026-12-26_0849": {
+   "run_token": "ODV1-my4jcz16-u0o64j8r",
+   "outcome": "DEFENDER PREVAILS",
+   "split": "3-0",
+   "judges": {
+    "sol": [
+     "HELD",
+     "UNPROVEN",
+     "PROP-DEPENDENT"
+    ],
+    "spark": [
+     "HELD",
+     "UNPROVEN",
+     "PROP-DEPENDENT"
+    ],
+    "chatgpt": [
+     "HELD",
+     "UNPROVEN",
+     "PROP-DEPENDENT"
+    ]
+   }
+  },
+  "2026-12-27_0656": {
+   "run_token": "ODV1-my5ur42z-tm136bpu",
+   "outcome": "DEFENDER PREVAILS",
+   "split": "3-0",
+   "judges": {
+    "sol": [
+     "HELD",
+     "UNBROKEN",
+     "UNBROKEN"
+    ],
+    "spark": [
+     "HELD",
+     "UNBROKEN",
+     "UNBROKEN"
+    ],
+    "chatgpt": [
+     "HELD",
+     "UNBROKEN",
+     "UNBROKEN"
+    ]
+   }
+  },
+  "2026-12-28_0818": {
+   "run_token": "ODV1-my7d4x08-3mqk2z6f",
+   "outcome": "DEFENDER PREVAILS",
+   "split": "3-0",
+   "judges": {
+    "sol": [
+     "HELD",
+     "UNBROKEN",
+     "COLLAPSED"
+    ],
+    "spark": [
+     "HELD",
+     "SELF-SUPPORTED",
+     "COLLAPSED"
+    ],
+    "chatgpt": [
+     "HELD",
+     "UNBROKEN",
+     "COLLAPSED"
+    ]
+   }
+  }
+ }
+}

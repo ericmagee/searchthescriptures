@@ -198,6 +198,12 @@ Use a model only where new wording or a new argument is what you are testing.
 
 **A judge must sign the rules it is tested on.** The material holds the agreement a judge signed on the version of that debate. Where the version played has other words in the agreement, put `"sign_again": true` under `start`: every judge and enforcer then signs the agreement of the version played before anything else, and the run prints whether the words are the same.
 
+### The frozen keystone
+
+With `"switches": {"KEYSTONE_FROZEN_ENABLED": "true"}` a whole debate is played under the rule; see the situations that begin with `frozen_`. A side writes its mark and its line by itself. Under `debaters.defender.keystone` or `debaters.challenger.keystone`: `"1"` is the keystone it declares, `"3"` the line it writes in Round 3 (`"NONE"`: no line), `"body 3"` a sentence it adds to that round, `"return 3"` its whole reply when the line goes back. Under `dashboard`: `"topic DEFENDER": "NO"` makes both readers say that its keystone does not answer the topic; `"keystone_changes": [{"side":"DEFENDER","round":"CR3","quote":"..."}]` are the sentences both readers name as a change (`reader` names one of them alone).
+
+`frozen_cases.mts <commit> [part of a name]` asks sixty cases of both sides without a debate, in seconds: what must concede, what must not, and each way out that was tried.
+
 ### The Dashboard step with the words of a live debate
 
 `"recorded_dashboard": true`, with a start at `BAD_TESTIMONY_DASHBOARD`, plays the step after Round 4 with the replies its readers gave in the debate of the material: the two admins, and the two readers of the facts and of the keystone lines. No model is called. The run prints the facts as sorted, the links entered as conceded and the entries with their counts. See `dashboard_12-25` and `dashboard_12-27`. To ask what one reply decided, plug another in its place, as `dashboard_12-25_fact_sorted_other` does.
@@ -236,6 +242,14 @@ Read in this order: `ended` and `ERROR`; `OUTCOME` and the three judges; `sent b
 
 `not in the material` names each word or verse the engine asked for and the dated files do not hold. It is told, never made up.
 
+### The stored debates, and the stored result
+
+Eight finished debates hold the judging record that the simulator needs; all eight are in `material/`, and each has a situation: `stored_12-24_2220`, `stored_12-25_0004`, `stored_12-25_0233`, `stored_12-25_1329`, `collapse_12-25`, `stored_12-26_0849`, `all_undecided_12-27`, `stored_12-28`. The other 73 of the TypeScript engine were judged by other calls and cannot be played to their end by their stored replies. In 12-24 22:20 and 12-25 02:33 the Oracle is the Challenger; in the other six it is the Defender.
+
+`THE STORED RESULT` sets the result here beside the one the debate ended with live (`material/live_results.json`, read from the live record): outcome, split, and both standings of each judge. On the version it ran on, with no reply made up, a difference is a fault of the simulator: do not trust the run. On another version it is the work of the engine, or of the replies that were made up; the run names those. The labels changed on 12-26, so a later version may give the same finding another name.
+
+`RECORD` is the size of the debate's record at its largest, beside the same debates played here: `WARNING` near the largest that saved whole live, `TOO LARGE` above it. A small situation says nothing on the save.
+
 ## 6. Rules
 
 1. Nothing is filled in unasked. A slot with no reply stops the run and names itself.
@@ -255,8 +269,9 @@ New starting material: read two pieces of the stored record by hand, `record` an
 
 ## 8. Not built yet
 
+The one list of what is built and what is not stands on the Wall, root 20155, newest list of Worker_E. Here only the limits a user must know:
+
 - [ ] An override of a keystone conceded by a side's own words: only the concede by count is made up in full.
-- [ ] Situations of the team's own past faults. **For the team:** each seat adds the faults it knows, one file each.
 - [ ] **For the team:** four settings of the live deployment have no go-live on record (`not_known` in `material/live_settings.json`). They change none of the 45 pages of 12-26.
 - [ ] The pages of the Dashboard readers, of the grants, assumption, forfeit and closing checks and of the summary writer are built by the same engine code, but no live debate stored them, so they are not proved.
 

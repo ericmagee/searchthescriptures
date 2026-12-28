@@ -80,6 +80,10 @@ export function makeAdmins(h: any) {
     if (/^BAD_TESTIMONY_P5_/.test(st)) return responses(cp, seat, textOf(req), after);
     if (/^ORDER7_KEYSTONE|^BAD_TESTIMONY_P4_/.test(st)) return keystone(cp, seat, ask);
     if (/^ORDER7_SORT/.test(st)) return facts(ask);
+    if (/^KEYSTONE_ANSWERS_TOPIC/.test(st)) { const key = String(cp.pending_keystone_line?.round_key || ''), side = key[0] === 'D' ? 'DEFENDER' : 'CHALLENGER'; const v = pick(V(), seat, `topic ${side}`, 'topic') ?? 'YES'; // `topic DEFENDER`: YES or NO, does its keystone answer the topic
+      return { items: [{ num: 1, answer: v, quote: v === 'YES' ? (/The side's keystone is: (.*?)\. Is this line/.exec(ask)?.[1] || 'the line') : 'NONE', unanswered: v === 'YES' ? 'NONE' : 'The line does not answer the topic.' }] }; }
+    if (/^KEYSTONE_ROUNDS_WHOLE/.test(st)) { const side = /CHALLENGER/.test(st) ? 'CHALLENGER' : 'DEFENDER'; const list = (values.dashboard?.keystone_changes || []).filter((x: any) => x.side === side && (!x.reader || x.reader === seat)); // the sentences the two readers name as a change of the declared keystone
+      return { changes: list.length ? list.map((x: any, i: number) => ({ num: i + 1, round: x.round, quote: x.quote, act: x.act || 'CHANGES', layers: layersFor('Romans 1:3', ['Acts 2:30'], 'the later sentence changes the declared keystone') })) : 'NONE' }; }
     return null;
   };
   return { respond, line, refOf };
