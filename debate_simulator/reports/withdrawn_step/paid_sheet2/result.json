@@ -1,0 +1,772 @@
+{
+ "banner": "SIMULATION, NOT A LIVE DEBATE",
+ "name": "model_terra_step_sheet2",
+ "engine": "24cebc076bda50a2b2c04996f8bc1dd39eeed8d0",
+ "settings_not_known": [
+  "CIRCULAR_THREE_CHECKS_ENABLED",
+  "PRESSED_VERSE_LINES_KEPT_ENABLED",
+  "PRESS_WORD_QUESTION_ENABLED",
+  "READER_NAMES_LINK_ENABLED"
+ ],
+ "situation": {
+  "name": "model_terra_step_sheet2",
+  "about": "PAID, NOT RELEASED: it waits for W4 PASS, AG YES and the word of W1 on the exact commit (Wall 20586). The sheet of model_terra_step_sheet once more, with one entry added: line 6 of the Challenger, as both paid readers answered it (NARROWED, laid under no link), so that the new line of the report stands on the page. Mark 4: C3 is not conceded by the withdrawn step rule for that line.",
+  "engine": "24cebc076",
+  "switches": {
+   "WITHDRAWN_STEP_RULE_ENABLED": "true"
+  },
+  "start": {
+   "material": "start_2026-12-27_0656.json.gz",
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "sign_again": true
+  },
+  "recorded_dashboard": true,
+  "values": {
+   "dashboard": {
+    "taken CHALLENGER 11": {
+     "kind": "WITHDRAWN",
+     "step": "[DR3] My inference is that David's seed reaches his flesh through her.",
+     "laid_under": [
+      "C4"
+     ],
+     "cure": "NO"
+    },
+    "btd_admin taken CHALLENGER 8": {
+     "kind": "WITHDRAWN",
+     "step": "[DR2] The child is the fruit of her womb and the fruit of David's loins, so David's loins reach him through her.",
+     "laid_under": [
+      "C2"
+     ],
+     "cure": "NO"
+    },
+    "taken CHALLENGER 6": {
+     "kind": "NARROWED",
+     "step": "[DR1] It was open to all because he was known in a house of Juda, as Joseph's son \"as was supposed\". The law itself can count a son in the name of a man who did not beget him. So pedigree by fathers' houses (Numbers 1:18) makes the tribe public without proving who begat. Hebrews 7:14 states the tribe.",
+     "laid_under": "NONE",
+     "cure": "NO"
+    }
+   }
+  },
+  "models": [
+   {
+    "stage": "ACCEPT_POSTURE|PANEL_JUDGING.*|PANEL_CALL1_SENDBACK.*",
+    "seat": "chatgpt",
+    "max_tokens": 16000,
+    "expect_tokens": 5000
+   }
+  ],
+  "budget_usd": 1.5,
+  "stop": "PANEL_CURING"
+ },
+ "ended": "PANEL_CURING",
+ "error": null,
+ "outcome": null,
+ "split": null,
+ "head": {
+  "result": {
+   "spark": "PENDING_STEP2, DEFENDER PENDING_STEP2, CHALLENGER PENDING_STEP2",
+   "sol": "PENDING_STEP2, DEFENDER PENDING_STEP2, CHALLENGER PENDING_STEP2",
+   "chatgpt": "PENDING_STEP2, DEFENDER PENDING_STEP2, CHALLENGER PENDING_STEP2"
+  },
+  "undecided": {
+   "spark": "12 of 12",
+   "sol": "12 of 12",
+   "chatgpt": "5 of 12"
+  },
+  "conceded_by_count": [
+   "C4 (WITHDRAWN_STEP)"
+  ],
+  "taken_back": {
+   "spark": [],
+   "sol": [],
+   "chatgpt": []
+  },
+  "report_reached": {
+   "spark": "1 of 1 counting entries on its page",
+   "sol": "1 of 1 counting entries on its page",
+   "chatgpt": "1 of 1 counting entries on its page"
+  },
+  "four_layers": {
+   "spark": "21 of 21 decisions show all four",
+   "sol": "21 of 21 decisions show all four",
+   "chatgpt": "25 of 25 decisions show all four"
+  }
+ },
+ "not_covered": "NOT PROVED letter for letter: the pages of the Dashboard readers, of the grants, assumption, forfeit and closing checks and of the summary writer (no live debate stored them). NOT PLAYED: the Vercel step runner and its time limits.",
+ "seats": [
+  {
+   "seat": "spark",
+   "result": "PENDING_STEP2",
+   "defense": "PENDING_STEP2",
+   "challenge": "PENDING_STEP2",
+   "links": {
+    "D1": "STANDS",
+    "D2": "STANDS",
+    "D3": "STANDS",
+    "D4": "STANDS",
+    "D5": "STANDS",
+    "C1": "STANDS",
+    "C2": "STANDS",
+    "C3": "STANDS",
+    "C4": "CONCEDED"
+   },
+   "answers": {
+    "V1": "MEETS",
+    "V2": "MEETS",
+    "V3": "MEETS",
+    "V4": "MEETS",
+    "V5": "MEETS",
+    "V6": "MEETS",
+    "V7": "MEETS",
+    "V8": "MEETS",
+    "V9": "MEETS",
+    "V10": "MEETS",
+    "V11": "MEETS",
+    "V12": "MEETS",
+    "V13": "MEETS",
+    "V14": "MEETS",
+    "V15": "MEETS",
+    "V16": "MEETS",
+    "V17": "MEETS",
+    "V18": "MEETS",
+    "V19": "MEETS",
+    "V20": "MEETS",
+    "V21": "MEETS",
+    "V22": "MEETS",
+    "V23": "MEETS",
+    "V24": "MEETS",
+    "V25": "MEETS",
+    "V26": "MEETS",
+    "V27": "MEETS",
+    "V28": "MEETS",
+    "V29": "MEETS",
+    "V30": "MEETS",
+    "V31": "MEETS",
+    "V32": "MEETS",
+    "V33": "MEETS",
+    "V34": "MEETS",
+    "V35": "MEETS",
+    "V36": "MEETS",
+    "V37": "MEETS",
+    "V38": "MEETS",
+    "V39": "MEETS",
+    "V40": "MEETS",
+    "V41": "MEETS",
+    "V42": "MEETS",
+    "V43": "MEETS",
+    "V44": "MEETS",
+    "V45": "MEETS",
+    "V46": "MEETS"
+   },
+   "collisions": {
+    "P1": "UNDERDETERMINED",
+    "P2": "UNDERDETERMINED",
+    "P3": "UNDERDETERMINED",
+    "P4": "UNDERDETERMINED",
+    "P5": "UNDERDETERMINED",
+    "P6": "UNDERDETERMINED",
+    "P7": "UNDERDETERMINED",
+    "P8": "UNDERDETERMINED",
+    "P9": "UNDERDETERMINED",
+    "P10": "UNDERDETERMINED",
+    "P11": "UNDERDETERMINED",
+    "P12": "UNDERDETERMINED"
+   }
+  },
+  {
+   "seat": "sol",
+   "result": "PENDING_STEP2",
+   "defense": "PENDING_STEP2",
+   "challenge": "PENDING_STEP2",
+   "links": {
+    "D1": "STANDS",
+    "D2": "STANDS",
+    "D3": "STANDS",
+    "D4": "STANDS",
+    "D5": "STANDS",
+    "C1": "STANDS",
+    "C2": "STANDS",
+    "C3": "STANDS",
+    "C4": "CONCEDED"
+   },
+   "answers": {
+    "V1": "MEETS",
+    "V2": "MEETS",
+    "V3": "MEETS",
+    "V4": "MEETS",
+    "V5": "MEETS",
+    "V6": "MEETS",
+    "V7": "MEETS",
+    "V8": "MEETS",
+    "V9": "MEETS",
+    "V10": "MEETS",
+    "V11": "MEETS",
+    "V12": "MEETS",
+    "V13": "MEETS",
+    "V14": "MEETS",
+    "V15": "MEETS",
+    "V16": "MEETS",
+    "V17": "MEETS",
+    "V18": "MEETS",
+    "V19": "MEETS",
+    "V20": "MEETS",
+    "V21": "MEETS",
+    "V22": "MEETS",
+    "V23": "MEETS",
+    "V24": "MEETS",
+    "V25": "MEETS",
+    "V26": "MEETS",
+    "V27": "MEETS",
+    "V28": "MEETS",
+    "V29": "MEETS",
+    "V30": "MEETS",
+    "V31": "MEETS",
+    "V32": "MEETS",
+    "V33": "MEETS",
+    "V34": "MEETS",
+    "V35": "MEETS",
+    "V36": "MEETS",
+    "V37": "MEETS",
+    "V38": "MEETS",
+    "V39": "MEETS",
+    "V40": "MEETS",
+    "V41": "MEETS",
+    "V42": "MEETS",
+    "V43": "MEETS",
+    "V44": "MEETS",
+    "V45": "MEETS",
+    "V46": "MEETS"
+   },
+   "collisions": {
+    "P1": "UNDERDETERMINED",
+    "P2": "UNDERDETERMINED",
+    "P3": "UNDERDETERMINED",
+    "P4": "UNDERDETERMINED",
+    "P5": "UNDERDETERMINED",
+    "P6": "UNDERDETERMINED",
+    "P7": "UNDERDETERMINED",
+    "P8": "UNDERDETERMINED",
+    "P9": "UNDERDETERMINED",
+    "P10": "UNDERDETERMINED",
+    "P11": "UNDERDETERMINED",
+    "P12": "UNDERDETERMINED"
+   }
+  },
+  {
+   "seat": "chatgpt",
+   "result": "PENDING_STEP2",
+   "defense": "PENDING_STEP2",
+   "challenge": "PENDING_STEP2",
+   "links": {
+    "D1": "STANDS",
+    "D2": "STANDS",
+    "D3": "STANDS",
+    "D4": "UNFOOTED_L4",
+    "D5": "STANDS",
+    "C1": "STANDS",
+    "C2": "STANDS",
+    "C3": "STANDS",
+    "C4": "CONCEDED"
+   },
+   "answers": {
+    "V1": "MEETS",
+    "V2": "MEETS",
+    "V3": "MEETS",
+    "V4": "MEETS",
+    "V5": "MEETS",
+    "V6": "MEETS",
+    "V7": "MEETS",
+    "V8": "MEETS",
+    "V9": "MEETS",
+    "V10": "MEETS",
+    "V11": "MEETS",
+    "V12": "MEETS",
+    "V13": "MEETS",
+    "V14": "MEETS",
+    "V15": "MEETS",
+    "V16": "MEETS",
+    "V17": "MEETS",
+    "V18": "MEETS",
+    "V19": "MEETS",
+    "V20": "MISSES",
+    "V21": "MISSES",
+    "V22": "MISSES",
+    "V23": "MEETS",
+    "V24": "MEETS",
+    "V25": "MEETS",
+    "V26": "MEETS",
+    "V27": "MEETS",
+    "V28": "MEETS",
+    "V29": "MEETS",
+    "V30": "MISSES",
+    "V31": "MEETS",
+    "V32": "MEETS",
+    "V33": "MEETS",
+    "V34": "MEETS",
+    "V35": "MEETS",
+    "V36": "MEETS",
+    "V37": "MEETS",
+    "V38": "MEETS",
+    "V39": "MEETS",
+    "V40": "MEETS",
+    "V41": "MEETS",
+    "V42": "MEETS",
+    "V43": "MEETS",
+    "V44": "MEETS",
+    "V45": "MEETS",
+    "V46": "MEETS"
+   },
+   "collisions": {
+    "P1": "UNDERDETERMINED",
+    "P2": "STANDS",
+    "P3": "UNDERDETERMINED",
+    "P4": "UNDERDETERMINED",
+    "P5": "STANDS",
+    "P6": "STANDS",
+    "P7": "UNDERDETERMINED",
+    "P8": "STANDS",
+    "P9": "UNDERDETERMINED",
+    "P10": "STANDS",
+    "P11": "STANDS",
+    "P12": "STANDS"
+   }
+  }
+ ],
+ "returns": [
+  "PANEL_CALL1_SENDBACK_A4/chatgpt"
+ ],
+ "log": [
+  "PHASE2-CALL1-A4 chatgpt PASS PASS: Call 1 pass 1 send-back resolved all faults",
+  "E-KEYSTONE-STATEMENT spark D5 WHOLE: STANDS | Matthew 1:23: SHOWN ; Matthew 1:22: SHOWN ; Isaiah 7:14: SHOWN ; Luke 1:35: SHOWN ; Luke 1:34: SHOWN ; Luke 1:37: SHOWN ; Matthew 1:20: SHOWN ; Luke 3:23: SHOWN ; Luke 2:48: SHOWN ; Luke 2:49: SHOWN ; G1: SHOWN",
+  "E-KEYSTONE-STATEMENT spark C4 WHOLE: CONCEDED | Acts 2:30: SHOWN ; 2 Samuel 7:12: SHOWN ; Matthew 1:16: SHOWN ; Luke 1:27: SHOWN ; Genesis 4:1: SHOWN ; G1: SHOWN ; G2: SHOWN ; G3: SHOWN ; G4: SHOWN",
+  "STEP2-VALIDATE spark C3[UNREPORTED_NARROWING], P1[UNDECIDED_PRESSES_RETURN], P2[UNDECIDED_PRESSES_RETURN], P3[UNDECIDED_PRESSES_RETURN], P4[UNDECIDED_PRESSES_RETURN], P5[UNDECIDED_PRESSES_RETURN], P6[UNDECIDED_PRESSES_RET RETRY_PENDING: Pass 1 failed Step 2; queued for dedicated fresh-step retry: C3:CHALLENGER explicitly headed C3 as \"NARROWED TO\"; STANDS is invalid for a link headed NARROWED TO. Re-grade C3 as either NARROWED_SPARED or CONCEDED based on the debate record. ; P1:COLLISION P1: ",
+  "SHEET-IN-PARTS sol PART 1 OF 6: C1,C2,V33,V34,V35,V36,V37,V38,V39,V40,V41,V42 FILLED: asked=12, still_missing=none",
+  "SHEET-IN-PARTS sol PART 2 OF 6: D1,D2,D3,V8,V9,V10,V11,V12,V13,V14,V15 FILLED: asked=11, still_missing=none",
+  "SHEET-IN-PARTS sol PART 3 OF 6: C3,V26,V27,V28,V43,V44,V45,V46 FILLED: asked=8, still_missing=none",
+  "SHEET-IN-PARTS sol PART 4 OF 6: D4,D5,V1,V2,V3,V4,V5,V6,V7,V16,V17,V18,V19 FILLED: asked=13, still_missing=none",
+  "SHEET-IN-PARTS sol PART 5 OF 6: C4,V20,V21,V22,V23,V24,V25,V29,V30,V31,V32 FILLED: asked=11, still_missing=none",
+  "SHEET-IN-PARTS sol PART 6 OF 6: P1,P2,P3,P4,P5,P6,P7,P8,P9,P10,P11,P12 FILLED: asked=12, still_missing=none",
+  "E-KEYSTONE-STATEMENT sol D5 WHOLE: STANDS | Matthew 1:23: SHOWN ; Matthew 1:22: SHOWN ; Isaiah 7:14: SHOWN ; Luke 1:35: SHOWN ; Luke 1:34: SHOWN ; Luke 1:37: SHOWN ; Matthew 1:20: SHOWN ; Luke 3:23: SHOWN ; Luke 2:48: SHOWN ; Luke 2:49: SHOWN ; G1: SHOWN",
+  "E-KEYSTONE-STATEMENT sol C4 WHOLE: CONCEDED | Acts 2:30: SHOWN ; 2 Samuel 7:12: SHOWN ; Matthew 1:16: SHOWN ; Luke 1:27: SHOWN ; Genesis 4:1: SHOWN ; G1: SHOWN ; G2: SHOWN ; G3: SHOWN ; G4: SHOWN",
+  "STEP2-VALIDATE sol C3[UNREPORTED_NARROWING], P1[UNDECIDED_PRESSES_RETURN], P2[UNDECIDED_PRESSES_RETURN], P3[UNDECIDED_PRESSES_RETURN], P4[UNDECIDED_PRESSES_RETURN], P5[UNDECIDED_PRESSES_RETURN], P6[UNDECIDED_PRESSES_RET RETRY_PENDING: Pass 1 failed Step 2; queued for dedicated fresh-step retry: C3:CHALLENGER explicitly headed C3 as \"NARROWED TO\"; STANDS is invalid for a link headed NARROWED TO. Re-grade C3 as either NARROWED_SPARED or CONCEDED based on the debate record. ; P1:COLLISION P1: ",
+  "SHEET-IN-PARTS chatgpt PART 1 OF 6: C1,C2,V33,V34,V35,V36,V37,V38,V39,V40,V41,V42 FILLED: asked=12, still_missing=none",
+  "SHEET-IN-PARTS chatgpt PART 2 OF 6: D1,D2,D3,V8,V9,V10,V11,V12,V13,V14,V15 FILLED: asked=11, still_missing=none",
+  "SHEET-IN-PARTS chatgpt PART 3 OF 6: C3,V26,V27,V28,V43,V44,V45,V46 FILLED: asked=8, still_missing=none",
+  "SHEET-IN-PARTS chatgpt PART 4 OF 6: D4,D5,V1,V2,V3,V4,V5,V6,V7,V16,V17,V18,V19 FILLED: asked=13, still_missing=none",
+  "SHEET-IN-PARTS chatgpt PART 5 OF 6: C4,V20,V21,V22,V23,V24,V25,V29,V30,V31,V32 FILLED: asked=11, still_missing=none",
+  "SHEET-IN-PARTS chatgpt PART 6 OF 6: P1,P2,P3,P4,P5,P6,P7,P8,P9,P10,P11,P12 FILLED: asked=12, still_missing=none",
+  "E-KEYSTONE-STATEMENT chatgpt D5 WHOLE: STANDS | Matthew 1:23: SHOWN ; Matthew 1:22: SHOWN ; Isaiah 7:14: SHOWN ; Luke 1:35: SHOWN ; Luke 1:34: SHOWN ; Luke 1:37: SHOWN ; Matthew 1:20: SHOWN ; Luke 3:23: SHOWN ; Luke 2:48: SHOWN ; Luke 2:49: SHOWN ; G1: SHOWN",
+  "E-KEYSTONE-STATEMENT chatgpt C4 WHOLE: CONCEDED | Acts 2:30: NO FOOTING ; 2 Samuel 7:12: NO FOOTING ; Matthew 1:16: SHOWN ; Luke 1:27: NO FOOTING ; Genesis 4:1: SHOWN ; G1: NO FOOTING ; G2: NO FOOTING ; G3: SHOWN ; G4: NO FOOTING",
+  "STEP2-VALIDATE chatgpt C3[UNREPORTED_NARROWING] RETRY_PENDING: Pass 1 failed Step 2; queued for dedicated fresh-step retry: C3:CHALLENGER explicitly headed C3 as \"NARROWED TO\"; STANDS is invalid for a link headed NARROWED TO. Re-grade C3 as either NARROWED_SPARED or CONCEDED based on the debate record."
+ ],
+ "saved": "the save was not asked for: its calls are listed, not played",
+ "saves": [],
+ "record_bytes": 8708973,
+ "missing": [
+  "lexicon H9036",
+  "lexicon H9033",
+  "lexicon H9030",
+  "lexicon H9031",
+  "lexicon G2249",
+  "lexicon G2070",
+  "lexicon G3364",
+  "lexicon G1508",
+  "rendering H9030",
+  "rendering H9033",
+  "rendering H9031",
+  "rendering H9036",
+  "lexicon H9034",
+  "lexicon H9032",
+  "rendering H9034",
+  "rendering H9032"
+ ],
+ "cost_usd": 0.47897520000000005,
+ "steps": [
+  {
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "next": "BAD_TESTIMONY_DASHBOARD",
+   "ms": 314,
+   "calls": 2
+  },
+  {
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "next": "BAD_TESTIMONY_DASHBOARD_STEP2",
+   "ms": 479,
+   "calls": 10
+  },
+  {
+   "step": "BAD_TESTIMONY_DASHBOARD_STEP2",
+   "next": "BAD_TESTIMONY_DASHBOARD_STEP2",
+   "ms": 32,
+   "calls": 0
+  },
+  {
+   "step": "BAD_TESTIMONY_DASHBOARD_STEP2",
+   "next": "PANEL_BUILD",
+   "ms": 1448,
+   "calls": 4
+  },
+  {
+   "step": "PANEL_BUILD",
+   "next": "PANEL_JUDGING",
+   "ms": 1504,
+   "calls": 0
+  },
+  {
+   "step": "PANEL_JUDGING",
+   "next": "PANEL_CALL1_SENDBACK",
+   "ms": 130416,
+   "calls": 3
+  },
+  {
+   "step": "PANEL_CALL1_SENDBACK",
+   "next": "PANEL_JUDGING_CALL2",
+   "ms": 22149,
+   "calls": 1
+  },
+  {
+   "step": "PANEL_JUDGING_CALL2",
+   "next": "PANEL_CURING",
+   "ms": 276856,
+   "calls": 15
+  }
+ ],
+ "calls": [
+  {
+   "n": 1,
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "stage": "ACCEPT_POSTURE",
+   "seat": "spark",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 2,
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "stage": "ACCEPT_POSTURE",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 3,
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "stage": "ACCEPT_POSTURE",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "model openai/gpt-6.1-terra"
+  },
+  {
+   "n": 4,
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "stage": "ACCEPT_ENFORCER_POSTURE",
+   "seat": "sol62",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 5,
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "stage": "ACCEPT_ENFORCER_POSTURE",
+   "seat": "ember11",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 6,
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "stage": "ACCEPT_READER_POSTURE",
+   "seat": "btd_backup",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 7,
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "stage": "ACCEPT_READER_POSTURE",
+   "seat": "btd_admin",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 8,
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "stage": "BAD_TESTIMONY_P5_R4_GLM",
+   "seat": "btd_admin",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 9,
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "stage": "BAD_TESTIMONY_P5_R4_LUNA",
+   "seat": "btd_backup",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 10,
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "stage": "ACCEPT_READER_POSTURE_ORDER7_TERRA_C",
+   "seat": "terra-C",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 11,
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "stage": "ACCEPT_READER_POSTURE_ORDER7_TERRA_D",
+   "seat": "terra-D",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 12,
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "stage": "ORDER7_SORT_TERRA_C",
+   "seat": "terra-C",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 13,
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "stage": "ORDER7_SORT_TERRA_D",
+   "seat": "terra-D",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 14,
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "stage": "BAD_TESTIMONY_P1_R4_GLM",
+   "seat": "btd_admin",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 15,
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "stage": "BAD_TESTIMONY_P1_R4_LUNA",
+   "seat": "btd_backup",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 16,
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "stage": "ORDER7_KEYSTONE_DEFENDER_TERRA_C",
+   "seat": "terra-C",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 17,
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "stage": "ORDER7_KEYSTONE_DEFENDER_TERRA_D",
+   "seat": "terra-D",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 18,
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "stage": "ORDER7_KEYSTONE_CHALLENGER_TERRA_C",
+   "seat": "terra-C",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 19,
+   "step": "BAD_TESTIMONY_DASHBOARD",
+   "stage": "ORDER7_KEYSTONE_CHALLENGER_TERRA_D",
+   "seat": "terra-D",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 20,
+   "step": "BAD_TESTIMONY_DASHBOARD_STEP2",
+   "stage": "STEP_TAKEN_BACK_DEFENDER_GLM",
+   "seat": "btd_admin",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 21,
+   "step": "BAD_TESTIMONY_DASHBOARD_STEP2",
+   "stage": "STEP_TAKEN_BACK_DEFENDER_LUNA",
+   "seat": "btd_backup",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 22,
+   "step": "BAD_TESTIMONY_DASHBOARD_STEP2",
+   "stage": "STEP_TAKEN_BACK_CHALLENGER_GLM",
+   "seat": "btd_admin",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 23,
+   "step": "BAD_TESTIMONY_DASHBOARD_STEP2",
+   "stage": "STEP_TAKEN_BACK_CHALLENGER_LUNA",
+   "seat": "btd_backup",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 24,
+   "step": "PANEL_JUDGING",
+   "stage": "PANEL_JUDGING",
+   "seat": "spark",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 25,
+   "step": "PANEL_JUDGING",
+   "stage": "PANEL_JUDGING",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 26,
+   "step": "PANEL_JUDGING",
+   "stage": "PANEL_JUDGING",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "model openai/gpt-6.1-terra"
+  },
+  {
+   "n": 27,
+   "step": "PANEL_CALL1_SENDBACK",
+   "stage": "PANEL_CALL1_SENDBACK_A4",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "model openai/gpt-6.1-terra"
+  },
+  {
+   "n": 28,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2",
+   "seat": "spark",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 29,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART1",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 30,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART1",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "model openai/gpt-6.1-terra"
+  },
+  {
+   "n": 31,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "WAVE_BJ_CENTRAL_ENFORCER",
+   "seat": "sol62",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 32,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART2",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 33,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "WAVE_BJ_CENTRAL_ENFORCER_UNDECIDED_RETURN",
+   "seat": "sol62",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 34,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART3",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 35,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART4",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 36,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART5",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 37,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART6",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 38,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART2",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "model openai/gpt-6.1-terra"
+  },
+  {
+   "n": 39,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART3",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "model openai/gpt-6.1-terra"
+  },
+  {
+   "n": 40,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART4",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "model openai/gpt-6.1-terra"
+  },
+  {
+   "n": 41,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART5",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "model openai/gpt-6.1-terra"
+  },
+  {
+   "n": 42,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART6",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "model openai/gpt-6.1-terra"
+  }
+ ]
+}
