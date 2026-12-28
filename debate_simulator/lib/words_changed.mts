@@ -19,7 +19,8 @@ function pieces(ts: any, root: string): Map<string, Piece> {
 }
 
 /** `added` and `gone` stand on a page of the version that has them, and on no page of the other. `unseen` changed in the code and stands on no page played. */
-export function changedWords(ts: any, roots: string[], pages: string[]) {
+type Pages = { includes: (x: string) => boolean };
+export function changedWords(ts: any, roots: string[], pages: Pages[]) {
   const [a, b] = roots.map(r => pieces(ts, r)); const added: Piece[] = [], gone: Piece[] = [], unseen: Array<Piece & { is: 'NEW' | 'OLD' }> = [];
   for (const [k, p] of b) if (!a.has(k)) { if (pages[1].includes(k)) { if (!pages[0].includes(k)) added.push(p); } else unseen.push({ ...p, is: 'NEW' }); }
   for (const [k, p] of a) if (!b.has(k)) { if (pages[0].includes(k)) { if (!pages[1].includes(k)) gone.push(p); } else unseen.push({ ...p, is: 'OLD' }); }
@@ -30,7 +31,7 @@ export function changedWords(ts: any, roots: string[], pages: string[]) {
 export function wordsFile(text: string) {
   const faults: string[] = []; let entries = 0, old = '', now = '';
   for (const part of text.split(/^(?=#{2,4} )/m)) {
-    const at = (part.match(/^#+ (.+)$/m) || [])[1] || 'the top of the file', half: any = {}; const bits = part.split(/^\*\*(Old|New) words(?::?\*\*:?)(.*)$/m); if (bits.length < 4) continue; entries++;
+    const at = (part.match(/^#+ (.+)$/m) || [])[1] || 'the top of the file', half: any = {}; const bits = part.split(/^\*\*(Old|New) words[^*\n]*\*\*:?(.*)$/m); if (bits.length < 4) continue; entries++;
     for (let i = 1; i < bits.length; i += 3) { const q = flat((bits[i + 2].match(/^>.*$/gm) || []).map(l => l.replace(/^>\s?/, '')).join('\n')); half[bits[i]] = `${half[bits[i]] ?? ''}${half[bits[i]] ? '\n' : ''}${q || (/^\s*none\b/i.test(bits[i + 1]) ? 'NONE' : '')}`; }
     for (const k of ['Old', 'New']) if (half[k] === undefined) faults.push(`no ${k.toLowerCase()} words given: ${at}`); else if (!half[k].trim()) faults.push(`EMPTY ${k.toLowerCase()} words: ${at}`);
     if (half.Old && half.Old === half.New) faults.push(`UNCHANGED: ${at}`); old += `\n${half.Old ?? ''}`; now += `\n${half.New ?? ''}`; }
@@ -38,7 +39,7 @@ export function wordsFile(text: string) {
 }
 
 /** Is a changed piece told in the file? Whole; or the file quotes the part that changed, and all that is left of the piece stands on the pages of the other version. Gives back what is not told, or ''. */
-export function untold(piece: string, told: string, otherPages: string): string {
+export function untold(piece: string, told: string, otherPages: Pages): string {
   const bare = (t: string) => t.replace(/^[\s,;:.()"\-]+|[\s,;:.()"\-]+$/g, ''); if (told.includes(bare(piece))) return '';
   let left = [piece]; for (const q of told.split('\n').map(bare).filter(q => q && q !== 'NONE' && q.length > 3).sort((a, b) => b.length - a.length)) left = left.flatMap(x => x.split(q));
   if (left.length === 1) return piece; return left.map(bare).filter(x => words(x) >= 1 && !otherPages.includes(x)).join(' ... ');
