@@ -38,3 +38,10 @@
 - J9 Labels: "5/5 LINKS SUSTAINED ... 3 LINKS OPEN" (Sol); "0/4 LINKS SUSTAINED, 2 NOT CHALLENGED" while C2, C3 stand.
 - J10 C2 of findings: after the withdrawal no judge asks how David's flesh reaches the child with no man and no way named; Sol P7 "withdrawn without replacement" -> still UNDERDETERMINED. Helped Challenger.
 12-28 COMPLETE except: acknowledgments and Sol's/Spark's statement parts read only for C1. NEXT: 12-27 (d1227.txt from line 1), then 12-25.
+
+## CORRECTION after the operator's word, on Joseph's motive (Matt 1:19), 12-28
+- B7 and the part of J6 on V16/P5 are WITHDRAWN as written. The Oracle gave the why in every round: CR1 L23, CR2 L731, CR3 L1171, CR4 L2135 (her open shame, before they became one household), as Sight 266 holds it. MEETS on V16 is right.
+- THE FAULT is the other way: Terra P5 and Sol P5 leave the press UNDERDETERMINED on a premise of the Challenger (DR1 L377, DR3 L1537, L1733: a man who knew the child was his would not part), for which no verse is laid. CR4 L1832 said so: "the footing for what such a man would need is not shown." Both had graded the answer MEETS. Hurt: ORACLE. Helped: Challenger.
+- Same verse, same judges: P11 STANDS for the Challenger, P5 open against the Oracle.
+- Spark P5 STANDS: "shame with just ground allows husband shielding child".
+- The other pairs of J6 (P3, P4, P6) are to be read again against the sights before they are called unanswered.
