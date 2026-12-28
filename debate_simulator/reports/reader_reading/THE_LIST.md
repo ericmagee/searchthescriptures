@@ -48,18 +48,18 @@ How it was read: every line of argument, every inference and every judge's reaso
 
 ## B. Let pass in the rounds
 
+Checked again at the rounds on 12-28, after Wall 20687. B4 and B5 are withdrawn (see F); B1, B2, B3, B6, B7 and B10 are corrected.
+
 | No. | Debate, place | Words | Helped | Closes it |
 |---|---|---|---|---|
-| B1 | 12-27 and 12-28, the closes | The Challenger withdraws the way through Mary, keeps "of David's seed according to the flesh", and names no way at all. No judge charges the gap. | Challenger | In part: withdrawn step build |
-| B2 | 12-27, DR2 | "On Hebrews 7:14 I withdraw Deuteronomy 25:6." No price is told. | Challenger | Withdrawn step build |
-| B3 | 12-27, CR3 | The Oracle counts that verse against C3, under which it was never laid. | Oracle | Withdrawn step build |
-| B4 | 12-27, CR2 to CR4 | "The reading of adultery is the public's, not his." No row. Pressed twice, never answered, left out in silence. CR4 ends "GAPS: NONE". | Oracle | None known |
-| B5 | All three, CR rounds | Luke 1:35: "connects back to v.32, not forward". On 12-25 first marked "I infer", then flat. On 12-27 and 12-28 flat from the start, beside "Therefore follows on the words before it". Pressed; never marked. | Oracle | None known |
-| B6 | All three | Matthew 1:18, "come (together)": the Oracle leaves out "cohabit (conjugally)" until the Challenger names it, then answers it whole in CR3. | Oracle | None known |
-| B7 | All three | "NOT IN THE [L2] LIST" printed in place of a word's meaning. On 12-28 it is the word declared as footing of D4. | Hurt Oracle | None known |
+| B1 | 12-27 and 12-28, the closes | The Challenger withdraws the way through Mary, keeps "of David's seed according to the flesh", and names no other way. On 12-27 Sol names the gap (V20 to V22) and lets it pass; no other judge names it. | Challenger | In part: withdrawn step build |
+| B2 | 12-27, DR2 | "On Hebrews 7:14 I withdraw Deuteronomy 25:6." Terra and Sol quote it and set C3 NARROWED_SPARED; it costs nothing. | Challenger | Withdrawn step build |
+| B3 | 12-27, CR3 and CR4 | The Oracle counts that verse against C3. It was laid at the question on Hebrews 7:14, not in the declared footing of C3. | Oracle | Withdrawn step build |
+| B6 | All three | Matthew 1:18: the Oracle gives "come (together)" alone until the Challenger names "cohabit (conjugally)", then gives the entry whole in CR3 and answers it. Its page allows this (W3, Wall 20687 B 2). A reader may still say it was left out. | Oracle | None wanted so far |
+| B7 | All three, mostly CR1 | "NOT IN THE [L2] LIST" printed in place of a word's meaning. On 12-28 it is also the word declared as footing of D4. The cause is ours: the word list comes from Round 2 on (W2, Wall 20670 D 1). | Hurt Oracle | Word list in Round 1, built by W2, not live |
 | B8 | 12-27, DR1 | The Challenger says it quotes verses not served, and "the Hebrew and Greek notes on them are mine". No judge or check speaks of it. | Challenger | None known |
 | B9 | 12-25, CR2 to CR4 | The Oracle charges that reckoning in Joseph's house "treats Joseph as father". DR2 answers it. The charge comes twice more, unchanged. | Oracle | None known |
-| B10 | 12-25 and 12-27, CR4 | Lists of grants that hold lines granting nothing: "I hold that meaning"; "I agree that context decides". | Oracle | None known |
+| B10 | 12-27, CR4 | The list of grants holds a line that grants nothing: "I agree that context decides", entered twice. | Oracle | None known |
 | B11 | 12-25 and 12-27, DR1 | The keystone has no layers of its own: "the rows of C1 to C4"; "rests on C1 and C2". No judge says so. | Challenger | None known |
 
 ## C. A judge's reason that does not meet the words
@@ -72,7 +72,7 @@ How it was read: every line of argument, every inference and every judge's reaso
 | C4 | 12-28, Spark | Three steps of the Challenger found not shown (house rule, mistaken supposing, Joseph's parting), and three presses won with them (P9, P10, P11). | Challenger | None known |
 | C5 | 12-28, Spark | P12 STANDS for the Challenger. The reason is the Oracle's reading: "Virgin-at-sending with later conceiving fits". | Challenger | None known |
 | C6 | 12-28, Terra | P6 and P12: both opposite readings of "virgin" at Matthew 1:23 STAND. | Both | None known |
-| C7 | 12-25, 12-27, 12-28, Spark | "No row states ...": one verse is asked to state the point. The method refuses that (Isaiah 28:10, 13). | Both | None known |
+| C7 | 12-25 (numbers 42, 43) and 12-28 (43, 44), Spark | "No row states ..." stands as the whole reason: one verse is asked to state the point. The method refuses that (Isaiah 28:10, 13). In its other lines of this kind Spark weighs the layers too. | Hurt Challenger | None known |
 | C8 | 12-27, all | All twelve presses undecided. Terra sets two quotations side by side, Spark writes "both fit"; neither says why they do not decide. | Both | Weigh first (draft), if built |
 | C9 | 12-28, Sol | Five answers resting on the withdrawn way were not graded as met. Final Oversight had them turned to MEETS. | Challenger | None known |
 | C10 | 12-28, Spark | G1080 cut to "to procreate properly of the father". The part left out, "by extension of the mother", is the point in dispute. | Oracle | None known |
@@ -86,7 +86,7 @@ How it was read: every line of argument, every inference and every judge's reaso
 |---|---|---|
 | D1 | 12-28, Terra | The record says of P3, P4, P5, P7 and P9 "STANDS ... I keep". The collisions print all five undecided. |
 | D2 | 12-28, Terra and Sol | "C1 now stands"; "C1, C2, and C3 retain STANDS". The summary: "2 FAILED: C1, C4". |
-| D3 | 12-27, all three | D4 STANDS among the links and UNFOOTED_L4 in the judge's own statement. |
+| D3 | 12-27, all three | D4 STANDS among the links and UNFOOTED_L4 in the judge's own statement. The link line says that the earlier grade is corrected; the statement below it is left as it was. |
 | D4 | 12-25, Terra and Spark | C2 STANDS among the links. Terra's result: "C2 remains UNFOOTED_L4". Spark's statement: "C2 unfooted". |
 | D5 | 12-25, Terra | D3: "no override is supplied" in two places, and "APPROVED" in a third. |
 | D6 | 12-25, Spark | Charged for "Seed out of bowels requires male source." The record says CORRECTED IT; the sentence still stands on the page. |
@@ -110,6 +110,9 @@ Closes them: the check that sets a judge's statement beside its links is not kno
 - "QUOTE NOT FOUND" beside MEETS (12-25, Spark V21).
 
 ## F. Looked at and not a fault
+
+- WITHDRAWN, was B4. "The reading of adultery is the public's, not his" (12-27, CR2). I had written that it has no row, was pressed twice, never answered and dropped in silence. It closes an inference at Matthew 1:19 with rows laid above it (Hebrews 6:6; Matthew 1:18, 1:20, 1:24). It was pressed once (DR2, premise 2), and CR3 quotes that press and answers it from the two grounds of the verse. What is true: CR3 does not repeat the sentence itself, and all three judges marked "that the public read adultery" as not shown.
+- WITHDRAWN, was B5. "Connects back to v.32, not forward" (Luke 1:35). I had written that it is never marked as an inference. In each round it stands under the mark [L4], which is that mark, and the Oracle answers the press on it (12-27, CR3: verses 32 and 35 share "shall be called").
 
 - The Oracle's count of 32 verses for the word "come together" is right, and so is its word form at Matthew 1:18, Acts 11:12 and 21:22.
 - "Quote does not match exact 1611 KJV" on Terra's page of 12-28 was a false alarm of the engine; its repair is live.
