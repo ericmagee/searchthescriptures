@@ -2396,7 +2396,7 @@ export async function parseAndValidateWaveBjPass1(
     rule: 'STEP2-VALIDATE',
     item: defectSummary.slice(0, 200),
     cure_status: 'RETRY_PENDING',
-    cure_reason: `Pass 1 failed Step 2; queued for dedicated fresh-step retry: ${validation.defects.map(d => `${d.item_id}:${d.reason}`).join(' ; ').slice(0, 500)}`,
+    cure_reason: `Pass 1 failed Step 2; queued for dedicated fresh-step retry: ${validation.defects.map(d => `${d.item_id}:${d.reason}`).join(' ; ')}`,
     ...cutEnforcerLogReply(rawText),
     at: nowIso,
   });
@@ -2486,7 +2486,7 @@ function keystoneStatementLogs(
       rule: 'E-KEYSTONE-STATEMENT',
       item: l.id,
       cure_status: open.length > 0 ? 'NOT_WHOLE' : 'WHOLE',
-      cure_reason: `${l.status} | ${said.join(' ; ') || 'no list given'}${open.length > 0 ? ` | ${open.join(' ; ')}` : ''}`.slice(0, 2000),
+      cure_reason: `${l.status} | ${said.join(' ; ') || 'no list given'}${open.length > 0 ? ` | ${open.join(' ; ')}` : ''}`,
       at,
     };
   });
@@ -2653,7 +2653,7 @@ async function runSheetPartsStep(
           asked_ids: asked.map(a => a.id),
           filled_ids: asked.map(a => a.id).filter(id => !stillIds.includes(id)),
           still_missing_ids: stillIds,
-          reply_note: next.notes.length > 0 ? next.notes.join(' | ').slice(0, 500) : null,
+          reply_note: next.notes.length > 0 ? next.notes.join(' | ') : null,
           raw_reply: rawReply,
         },
       },
@@ -5091,7 +5091,7 @@ async function showApprovedGrounds(cp: DebateCheckpoint, transports: Orchestrato
       const log = (cure_status: string, cure_reason: string, reply = ''): void => {
         logs.push({
           run_token: cp.run_token, seat: j.seat, seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate', judge_model: j.api_model,
-          kind: 'sendback', rule: 'E-APPROVED-GROUND', item: links.join(','), cure_status, cure_reason: cure_reason.slice(0, 600),
+          kind: 'sendback', rule: 'E-APPROVED-GROUND', item: links.join(','), cure_status, cure_reason,
           ...cutEnforcerLogPrompt(prompt), ...cutEnforcerLogReply(reply), at: new Date().toISOString(),
         });
       };
@@ -7321,7 +7321,7 @@ export async function runWaveBjReconPhaseForOutcomes(
               rule: shownFaultsAtFirst.size > 0 ? 'E-RECON-SHOWN-SENDBACK' : withdrawn.length > 0 ? 'E-WITHDRAWN-ANSWER-SENDBACK' : 'E-ALARM-OWN-GRADE-SENDBACK',
               item: [...new Set(toReturn.map(d => d.item_id))].join(',').slice(0, 200),
               cure_status: ownRefused.length === 0 && notShown().length === 0 && sentenceFaults().length === 0 ? 'FILLED' : 'NOT_ENTERED',
-              cure_reason: toReturn.map(d => `${d.item_id}[${d.code}]: ${d.reason}`).join(' ; ').slice(0, 600),
+              cure_reason: toReturn.map(d => `${d.item_id}[${d.code}]: ${d.reason}`).join(' ; '),
               ...cutEnforcerLogPrompt(returnPrompt),
               ...cutEnforcerLogReply(String(again.text || '')),
               at: new Date().toISOString(),
@@ -7418,7 +7418,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             rule: 'E-WITHDRAWN-ANSWER',
             item: id,
             cure_status: given ? (given === own.grade ? 'SAME_GRADE' : 'NEW_GRADE') : r ? 'REFUSED' : 'MISSING',
-            cure_reason: given ? `${own.grade} -> ${given}` : `The sheet is unchanged (${own.grade}): ${fault || 'no reply'}`.slice(0, 600),
+            cure_reason: given ? `${own.grade} -> ${given}` : `The sheet is unchanged (${own.grade}): ${fault || 'no reply'}`,
             at: new Date().toISOString(),
           });
         }
@@ -7436,7 +7436,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             rule: 'E-ALARM-OWN-GRADE',
             item: id,
             cure_status: given ? (given === alarmOwn.grade ? 'SAME_GRADE' : 'NEW_GRADE') : 'REFUSED',
-            cure_reason: given ? `${alarmOwn.grade} -> ${given}` : `The sheet is unchanged (${alarmOwn.grade}): ${fault || 'refused'}`.slice(0, 600),
+            cure_reason: given ? `${alarmOwn.grade} -> ${given}` : `The sheet is unchanged (${alarmOwn.grade}): ${fault || 'refused'}`,
             at: new Date().toISOString(),
           });
         }
@@ -8663,7 +8663,7 @@ async function runWaveBjOversightPhaseForOutcomes(
         rule: 'E-RECON-VALIDATE',
         item: `${applied.refused_reasons.length}_REFUSED`,
         cure_status: 'REFUSED',
-        cure_reason: `Refused ${applied.refused_reasons.length} E-RECON ACCEPT item(s) (prior valid grade stands): ${applied.refused_reasons.join('; ').slice(0, 600)}`,
+        cure_reason: `Refused ${applied.refused_reasons.length} E-RECON ACCEPT item(s) (prior valid grade stands): ${applied.refused_reasons.join('; ')}`,
         at: new Date().toISOString(),
       });
     }
@@ -12162,7 +12162,7 @@ export async function stagePanelCall1SendBack(
           ? `Call 1 pass ${seatPass} transport/LLM error (NOT charged as judge silence): ${callErrMsg.slice(0, 300)}`
           : remainingFaults.length === 0
             ? `Call 1 pass ${seatPass} send-back resolved all faults`
-            : `Call 1 pass ${seatPass} left ${remainingFaults.length} fault(s): ${remainingFaults.join(' ; ').slice(0, 400)}`,
+            : `Call 1 pass ${seatPass} left ${remainingFaults.length} fault(s): ${remainingFaults.join(' ; ')}`,
         ...cutEnforcerLogPrompt(prompt),
         ...cutEnforcerLogReply(replyText),
         at: new Date().toISOString(),
@@ -17913,7 +17913,7 @@ async function runSeatRereadAndGateFromPending(
         rule: 'E-REREAD',
         item: `${x.it.sid} ${String(x.it.rule || 'E-ANS')}`,
         flagged_line: x.to,
-        response_line: v ? v.line.slice(0, 1500) : null,
+        response_line: v ? v.line : null,
         full_reply: idx === 0 ? rrFullReply : null,
         cure_status: isUnack
           ? 'UNACKNOWLEDGED'
@@ -17937,7 +17937,7 @@ async function runSeatRereadAndGateFromPending(
                   : 'RECORD-ONLY') +
             `): ENFORCER ${st}` +
             (v?.right ? ` (RIGHT: ${v.right})` : '') +
-            (v?.why ? ` -- ${v.why.slice(0, ENFORCER_WHY_LOG_SLICE)}` : ''),
+            (v?.why ? ` -- ${v.why}` : ''),
         at: nowIso,
       });
 

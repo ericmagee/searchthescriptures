@@ -5013,7 +5013,7 @@ export function evaluateCureReplySubstance(
           : failWhy,
         silent: validAcLines.length === 0 && !hasCatchall && !respLine && !stmtLine,
         trial_skipped: false,
-        response_line: validAcLines.length > 0 ? validAcLines.join(' | ').slice(0, 600) : (respLine || stmtLine || null),
+        response_line: validAcLines.length > 0 ? validAcLines.join(' | ') : (respLine || stmtLine || null),
         retracted: false,
       });
       continue;

@@ -1054,7 +1054,7 @@ export async function stageAcceptPosture(
       rule: 'E-POSTURE',
       item: `ENFORCER_POSTURE:${er.exchange.seat}`,
       flagged_line: null,
-      response_line: rawReply ? rawReply.slice(0, 1500) : null,
+      response_line: rawReply ? rawReply : null,
       reply_error: er.exchange.status === 'ERROR' ? (er.exchange.faults?.join('; ') || 'posture call error') : null,
       cure_status: 'RECORD-ONLY',
       cure_reason: `ENFORCER POSTURE (${er.exchange.seat}, model=${enfModel || 'unknown'}): status=${er.exchange.status}, placed=${String(er.exchange.placed)}${er.exchange.faults?.length ? `, faults=${er.exchange.faults.join('; ')}` : ''}`,
@@ -1080,7 +1080,7 @@ export async function stageAcceptPosture(
       rule: 'R-POSTURE',
       item: `READER_POSTURE:${readerResult.exchange.seat}`,
       flagged_line: null,
-      response_line: rawReply ? rawReply.slice(0, 1500) : null,
+      response_line: rawReply ? rawReply : null,
       reply_error:
         readerResult.exchange.status === 'ERROR'
           ? readerResult.exchange.faults?.join('; ') || 'reader posture call error'
@@ -1111,7 +1111,7 @@ export async function stageAcceptPosture(
       rule: 'D-POSTURE',
       item: `DEBATER_POSTURE:${side}`,
       flagged_line: null,
-      response_line: rawReply ? rawReply.slice(0, 1500) : null,
+      response_line: rawReply ? rawReply : null,
       reply_error:
         res.exchange.status === 'ERROR'
           ? res.exchange.faults?.join('; ') || 'debater posture call error'
@@ -1145,7 +1145,7 @@ export async function stageAcceptPosture(
       rule: 'W-POSTURE',
       item: `WRITER_POSTURE:${synthSignSeat.seat}`,
       flagged_line: null,
-      response_line: rawReply ? rawReply.slice(0, 1500) : null,
+      response_line: rawReply ? rawReply : null,
       reply_error:
         writerPostureResult.exchange.status === 'ERROR'
           ? writerPostureResult.exchange.faults?.join('; ') || 'writer posture call error'

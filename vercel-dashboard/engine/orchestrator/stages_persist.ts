@@ -1035,7 +1035,7 @@ export function formatDebateMarkdown(
         const flaggedDisp = decisiveRes
           ? String(s.flagged_line).replace(/^\s*PARTIAL(?:\s*(?:\.|:|--|\u2014|\u2013))\s*/, '')
           : String(s.flagged_line);
-        cureNotes.push(`> *Superseded by the cure (${s.rule}):* ${flaggedDisp.slice(0, 200)}`);
+        cureNotes.push(`> *Superseded by the cure (${s.rule}):* ${flaggedDisp}`);
       }
     }
     const tieNotice =

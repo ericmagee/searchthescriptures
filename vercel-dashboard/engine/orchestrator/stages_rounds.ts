@@ -4355,9 +4355,9 @@ function collectForfeitCandidatesForPhase(
           id: `F${seq}`,
           side: spec.side,
           prior_round: pg.round,
-          prior_quote: pg.quote.slice(0, 600),
+          prior_quote: pg.quote,
           later_round: spec.laterKey,
-          later_quote: ls.slice(0, 600),
+          later_quote: ls,
         });
         break; // at most one candidate per prior withdrawal per phase
       }
@@ -4642,7 +4642,7 @@ export async function runMidDebateConcededGroundForfeitCheck(
         response_line: hit?.raw || null,
         cure_status: 'RECORD-ONLY',
         cure_reason: hit
-          ? `NOT CONFIRMED by Primary Enforcer (${primarySeat.seat}): ${hit.why.slice(0, 300)}${ruled && !ruled.ok ? ` (its layers are not whole: ${ruled.reason})` : ''}`
+          ? `NOT CONFIRMED by Primary Enforcer (${primarySeat.seat}): ${hit.why}${ruled && !ruled.ok ? ` (its layers are not whole: ${ruled.reason})` : ''}`
           : `NOT CONFIRMED (omitted by Primary Enforcer ${primarySeat.seat})`,
         at: nowIso,
       });
@@ -4721,7 +4721,7 @@ export async function runMidDebateConcededGroundForfeitCheck(
       flagged_line: x.cand.later_quote,
       response_line: x.primaryRaw,
       cure_status: 'UNCURED',
-      cure_reason: `CONFIRMED WHOLE-DEBATE FORFEIT (${x.cand.side}, ${stageLabel}): Primary Enforcer (${primarySeat.seat}) CONFIRMED + Ergo Oversight (${oversightSeat.seat}) APPROVED -- ${x.primaryWhy.slice(0, 300)}`,
+      cure_reason: `CONFIRMED WHOLE-DEBATE FORFEIT (${x.cand.side}, ${stageLabel}): Primary Enforcer (${primarySeat.seat}) CONFIRMED + Ergo Oversight (${oversightSeat.seat}) APPROVED -- ${x.primaryWhy}`,
       at: nowIso,
     });
     findings.push({

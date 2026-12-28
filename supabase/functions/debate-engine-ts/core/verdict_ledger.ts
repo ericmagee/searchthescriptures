@@ -9545,7 +9545,7 @@ function readSheetReplyArrays(raw: string): {
     if (text) result = text;
     else if (typeof v === 'string' && v.trim()) notes.push(`${key}: ${v.trim()}`);
   };
-  const finish = () => ({ arrays, answers, changed, ...(result ? { result_statement: result } : {}), note: notes.length > 0 ? notes.join(' | ').slice(0, 500) : null });
+  const finish = () => ({ arrays, answers, changed, ...(result ? { result_statement: result } : {}), note: notes.length > 0 ? notes.join(' | ') : null });
 
   const obj = parseLooseJsonObject(raw);
   if (obj) {

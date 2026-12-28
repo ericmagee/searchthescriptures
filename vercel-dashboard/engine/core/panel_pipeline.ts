@@ -7960,7 +7960,7 @@ export function runRereadAndGate(
         gateUncured++;
         // Wave E v2 (`WALL-14784 P5/B2`): preserve exact uncured gate reason/tag
         uncuredGateReasons.push(
-          `${r.gid} (${srcItem?.src || 'E-GATE'}/${srcItem?.kind || 'UNCURED'}): ${String(whyStr || 'uncured').slice(0, 140)}`,
+          `${r.gid} (${srcItem?.src || 'E-GATE'}/${srcItem?.kind || 'UNCURED'}): ${String(whyStr || 'uncured')}`,
         );
         if (srcItem && silentGateKeys.has(srcItem.key)) {
           silentUncuredInGate++;
@@ -8190,7 +8190,7 @@ export function runRereadAndGate(
                 : 'send-back silent'
               : gateUncured > 0
                 ? uncuredGateReasons.length > 0
-                  ? `gate uncured [${uncuredGateReasons.join('; ').slice(0, 260)}]`
+                  ? `gate uncured [${uncuredGateReasons.join('; ')}]`
                   : 'gate uncured'
                 : 'drv_uncured > 0')
         : null,
@@ -8326,7 +8326,7 @@ export function runAlternateMerge(
       ...(rem.removed_reason ? [rem.removed_reason] : []),
       ...(rem.drv_items || [])
         .filter(it => it && it.status !== 'CURED')
-        .map(it => `${String(it.rule || 'ITEM')}: ${String(it.why || it.status || 'UNCURED').slice(0, 120)}`),
+        .map(it => `${String(it.rule || 'ITEM')}: ${String(it.why || it.status || 'UNCURED')}`),
     ];
     drvRemovedPayload.push({
       seat: rem.seat,

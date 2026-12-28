@@ -5872,7 +5872,7 @@ export function extractDashboardSignOffFromReply(
         }
       }
       if (typeof so.note === 'string' && so.note.trim()) {
-        note = so.note.trim().slice(0, 300);
+        note = so.note.trim();
       }
     }
   }
@@ -6079,7 +6079,7 @@ export function evaluatePhase1DashboardOutcome(
             keystone_id: ke.keystone_id,
             trigger: 'PASSED_OVER_LAID_CHARGE',
             unnamed_charges: unnamedNums,
-            reason_excerpt: reasonText.slice(0, 200),
+            reason_excerpt: reasonText,
             detail: `Seat ${displaySeatName(j.seat)} left ${ke.keystone_id} STANDS without naming ${unnamedCharges.length}/${keystoneCharges.length} keystone charge(s): ${unnamedNums.map(n => `CHARGE ${n}`).join(', ')}.`,
           });
         }
@@ -6095,7 +6095,7 @@ export function evaluatePhase1DashboardOutcome(
           side: ke.side,
           keystone_id: ke.keystone_id,
           trigger: 'SPARED_ON_KEPT_WORDS',
-          reason_excerpt: reasonText.slice(0, 200),
+          reason_excerpt: reasonText,
           detail: `Seat ${displaySeatName(j.seat)} spared ${ke.keystone_id} on kept closing words.`,
         });
       }
