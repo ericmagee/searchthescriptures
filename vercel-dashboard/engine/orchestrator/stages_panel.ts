@@ -1,5 +1,6 @@
 import { answerCheckConditionEnabled, checkConditionLines, checkStatementIs, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from '../core/answer_check_condition.ts';
 import { answerBesideAnotherGrade, answerBesideGradeLine, approvedKey, concedeRepairsEnabled, linkIdOf } from '../core/concede_repairs.ts';
+import { reasonIsCircular } from '../core/break_words.ts';
 import { decisionStatementsEnabled, namesBothSides, RESULT_STATEMENT_FORM, resultStatementOf, statementOf, statementText, withStatementOf } from '../core/decision_statements.ts';
 import { mendedLine, readWholeSheet, unreadableSheetReason } from '../core/sheet_mend.ts';
 import {
@@ -254,6 +255,7 @@ import {
   findUngradedChecklistItems,
   BLOCKING_JUDGE_LAYER_DEFECT_CODES,
   decisionIsGrounded,
+  reasonAsStatement,
   whyOfBreak,
   hasValidLayerLinks,
   isSubstantiveLayerValue,
@@ -5006,7 +5008,7 @@ async function showApprovedGrounds(cp: DebateCheckpoint, transports: Orchestrato
         const read = parseJudgeLedgerJson(JSON.stringify({ links: [l], answer_checks: [], collisions: [] }), checklist, { noDefaultGradeOnInvalid: true })?.links.find(x => idUp(x.id) === linkIdOf(l))?.status;
         return read === 'UNREADABLE' ? undefined : read;
       };
-      const saysWhy = (l: Record<string, unknown>): boolean => !decisionStatementsEnabled() || Boolean(statementOf(l) || statementText(l.reason));
+      const saysWhy = (l: Record<string, unknown>): boolean => !decisionStatementsEnabled() || Boolean(statementOf(l) || reasonAsStatement(l.status ?? l.grade, l.reason));
       /** What the new grade of a link lacks: a grade that can be read, its layers and links, and its statement (Wall 19520 A 2 and 3). */
       const gradeLacks = (l: Record<string, unknown> | undefined, id: string): string[] => {
         if (!l) return [`LINK ${id}: the grade of the link is missing.`];
@@ -6778,7 +6780,8 @@ export async function runWaveBjReconPhaseForOutcomes(
             ...(typeof o.missed_half === 'string' && o.missed_half.trim() ? { missed_half: o.missed_half.trim() } : {}),
             ...parseSameAsFields(o),
             ...(prints.length > 0 && Array.isArray(o.shown) ? { shown: parseReconShown(o.shown) } : {}),
-            layers: parseLayersRecord(o.layers),
+            // A link struck as circular keeps the TEST beside its `reason` (Wall 20325 C).
+            layers: reasonIsCircular(reasonGiven(o)) ? withStatementOf(parseLayersRecord(o.layers), o) : parseLayersRecord(o.layers),
             reason: reasonGiven(o),
           };
         };
@@ -6819,7 +6822,7 @@ export async function runWaveBjReconPhaseForOutcomes(
           Boolean(r.layers) && countSubstantiveLowerLayers(r.layers!) >= 2 && isSubstantiveLayerValue(r.layers!.l4, false) && !hasValidLayerLinks(r.layers, true);
         /** The sentence of a reply; null where it has none and one is asked for. */
         const saidIn = (r: ReconsiderationReply): string | null | undefined =>
-          decisionStatementsEnabled() ? statementText(r.reason) ?? whyOfBreak(finalGrade(r), r.why_not_fit) ?? statementText(r.layers?.statement) ?? null : undefined;
+          decisionStatementsEnabled() ? reasonAsStatement(finalGrade(r), r.reason) ?? whyOfBreak(finalGrade(r), r.why_not_fit) ?? statementText(r.layers?.statement) ?? null : undefined;
         const sentenceFaults = (): LedgerDefect[] =>
           parsedReplies.flatMap(r => {
             if (!decisionStatementsEnabled()) return [];
@@ -7029,9 +7032,11 @@ export async function runWaveBjReconPhaseForOutcomes(
                   const kind = (sent ?? ownItems.get(idUp) ?? alarmOwnItems.get(idUp))?.kind;
                   const isCheck = kind === 'answer_check';
                   const said = isCheck ? statementOf(x) ?? statementText(x.reason) : statementText(x.reason) ?? statementOf(x);
-                  const saidNow = decisionStatementsEnabled() && said ? { reason: said } : {};
                   // The return asks for what was missing: the rest of the first reply stands, for an own item too (Wall 19340 C).
                   const before = parsedReplies.find(r => r.item_id.trim().toUpperCase() === idUp);
+                  // The TEST asked for on a link struck as circular stands beside its `reason`, and does not take its place.
+                  const testAlone = kind === 'link' && !statementText(x.reason) && reasonIsCircular(before?.reason);
+                  const saidNow = decisionStatementsEnabled() && said && !testAlone ? { reason: said } : {};
                   const given = Object.fromEntries(Object.entries(x).filter(([, v]) => filled(v)));
                   const norm = (g: unknown): string => (g && kind ? String(normalizeWaveBjGradeByKind(kind, String(g)) ?? '') : '');
                   // A grade that is not the judge's own is an ACCEPT of it, a third grade too (Wall 19437 C).

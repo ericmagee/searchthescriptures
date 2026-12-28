@@ -1,12 +1,13 @@
 /**
  * Undecided Presses, Final Text (WALL-20020 B-C, WALL-20021 A-B, WALL-19998 Text 7, WALL-20030 B).
- * One switch: `UNDECIDED_PRESSES_FINAL_ENABLED` (default OFF; NOT in WORKING_BUILDS).
- * When OFF, every prompt and validator path stays byte-for-byte identical to live `5f1322e87`.
+ * One switch: `UNDECIDED_PRESSES_FINAL_ENABLED` (OFF where nothing sets it; WORKING_BUILDS sets it when a version is deployed).
+ * When OFF, every prompt and validator path stays byte-for-byte identical to the page without them.
  * When ON, refuses to run alongside `JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED`,
  * `JUDGES_NEW_SIGNED_WORDS_ENABLED`, or `BREAK_RULE_SIGNED_WORDS_ENABLED`.
  * No code changes any grade.
  */
 import { POSTURE_PART2 as INTAKE_POSTURE_PART2, POSTURE_PROMPT as INTAKE_POSTURE_PROMPT } from '../prompts/intake_prompts.ts';
+import { undecidedPressesFinalEnabled } from './undecided_switch.ts';
 import { hasValidDecisionLayers, layersNotGiven } from './readers_layers_rule.ts';
 import type {
   CanonicalChecklist,
@@ -16,42 +17,12 @@ import type {
   VerdictLedger,
 } from './verdict_ledger.ts';
 
-export const UNDECIDED_PRESSES_SWITCH = 'UNDECIDED_PRESSES_FINAL_ENABLED';
-
-export const UNDECIDED_PRESSES_INCOMPATIBLE_SWITCHES = [
-  'JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED',
-  'JUDGES_NEW_SIGNED_WORDS_ENABLED',
-  'BREAK_RULE_SIGNED_WORDS_ENABLED',
-] as const;
-
-type EnvMap = Record<string, string | undefined>;
-
-const isOn = (v: unknown): boolean => /^(?:1|true|yes|on)$/i.test(String(v ?? '').trim());
-
-const readEnv = (env?: EnvMap): EnvMap =>
-  env ?? ((globalThis as { process?: { env?: EnvMap } }).process?.env || {});
-
-/**
- * Throws if `UNDECIDED_PRESSES_FINAL_ENABLED` is paired with any of the three mutually
- * exclusive switches (WEIGH FIRST, the new signed words, or the break rule).
- */
-export function assertUndecidedPressesCompatible(env?: EnvMap): void {
-  const e = readEnv(env);
-  if (!isOn(e[UNDECIDED_PRESSES_SWITCH])) return;
-  const conflicts = UNDECIDED_PRESSES_INCOMPATIBLE_SWITCHES.filter(k => isOn(e[k]));
-  if (conflicts.length > 0) {
-    throw new Error(
-      `${UNDECIDED_PRESSES_SWITCH} cannot run with ${conflicts.join(', ')}: only one of them may run.`,
-    );
-  }
-}
-
-export function undecidedPressesFinalEnabled(env?: EnvMap): boolean {
-  const e = readEnv(env);
-  if (!isOn(e[UNDECIDED_PRESSES_SWITCH])) return false;
-  assertUndecidedPressesCompatible(e);
-  return true;
-}
+export {
+  assertUndecidedPressesCompatible,
+  UNDECIDED_PRESSES_INCOMPATIBLE_SWITCHES,
+  UNDECIDED_PRESSES_SWITCH,
+  undecidedPressesFinalEnabled,
+} from './undecided_switch.ts';
 
 /**
  * Strict exact-once replacement: throws if the old anchor is not found or matches more than once

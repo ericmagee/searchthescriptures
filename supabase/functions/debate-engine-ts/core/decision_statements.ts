@@ -4,6 +4,8 @@
  * No second model approves it (his ruling, 17:19 CST 12-25, Wall 19213). Code checks only that the field is there and
  * holds more than one word. In code the statement travels inside the layers of its decision.
  */
+import { withTestField } from './break_words.ts';
+
 type Env = Record<string, string | undefined>;
 
 export function decisionStatementsEnabled(env?: Env): boolean {
@@ -59,8 +61,8 @@ export const namesBothSides = (statement: string | undefined): boolean =>
 
 /** A reply form with `statement` after the layers of every entry that needs one. A link with a `reason` and a collision need none. */
 export function withStatementFields(form: string): string {
-  return form.replace(
+  return withTestField(form.replace(
     /("l4":"[^"]*"\})(,"(?:status|grade)":"(?:STANDS|MEETS|MISSES)")(?!,"reason")/g,
     (_, layers: string, grade: string) => `${layers},${STATEMENT_FORM}${grade}`,
-  );
+  ));
 }

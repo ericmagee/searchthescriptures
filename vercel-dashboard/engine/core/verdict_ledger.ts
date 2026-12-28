@@ -8,6 +8,7 @@
  */
 
 import type { ReconShown } from './recon_shown.ts';
+import { reasonIsCircular, struckAsCircular } from './break_words.ts';
 import { keystoneStatementEnabled, parseKeystoneEntries, type KeystoneEntry } from './keystone_statement.ts';
 import { breakRuleSignedWordsEnabled, NO_OTHER_LINK_NAMED, openCollisionsWithoutOtherLink } from './break_rule.ts';
 import { findUndecidedPressesJudgeDefects, undecidedPressesFinalEnabled } from './undecided_presses.ts';
@@ -1180,8 +1181,10 @@ export function decisionIsGrounded(kind: string, grade: unknown, layers?: FourLa
 
 /** `why_not_fit` is the sentence of a decision only where its grade is a break; on another grade it speaks of a break that is not there (Walls 19692 E, 19729 A). */
 export const whyOfBreak = (grade: unknown, why: unknown): string | undefined => (/_BROKEN$/i.test(String(grade ?? '').trim()) ? statementText(why) : undefined);
+/** The `reason` of a link where it is also its statement: not on a link struck as circular, which gives both (Wall 20325 E 1). */
+export const reasonAsStatement = (grade: unknown, reason: unknown): string | undefined => (struckAsCircular(grade, reason) ? undefined : statementText(reason));
 /** The sentence of a reconsideration that ends on this grade: its `reason`, or on a break `why_not_fit`. */
-const sentenceOfReply = (r: ReconsiderationReply, grade: unknown): string | undefined => statementText(r.reason) ?? whyOfBreak(grade, r.why_not_fit);
+const sentenceOfReply = (r: ReconsiderationReply, grade: unknown): string | undefined => reasonAsStatement(grade, r.reason) ?? whyOfBreak(grade, r.why_not_fit);
 
 /**
  * Counts distinct non-trivial quoted spans (`"..."` or curly double quotes, >= 4 chars inside)
@@ -6903,7 +6906,7 @@ export function extractWholeLedgerReconFallback(
       const idUpper = orig.id.trim().toUpperCase();
       if (!idUpper || diffIdSet.has(idUpper) || invalidIds.has(idUpper)) continue;
       const l = parsed.links.find(x => x.id.toUpperCase() === idUpper);
-      const lReason = statementText(l?.reason) ?? statementText(l?.layers?.statement);
+      const lReason = reasonAsStatement(l?.status, l?.reason) ?? statementText(l?.layers?.statement);
       if (l && l.status !== orig.status && decisionIsGrounded('link', l.status, l.layers, lReason)) {
         out.push({
           item_id: orig.id,
@@ -10200,7 +10203,7 @@ export function findJudgeDecisionsMissingLayers(
   for (const l of ledger.links || []) {
     const idUp = String(l.id || '').trim().toUpperCase();
     if (!idUp || (targetFilter && !targetFilter.has(idUp))) continue;
-    const res = inspectDecision(l.id, 'link', l.layers, checkCtx, l.reason);
+    const res = inspectDecision(l.id, 'link', l.layers, checkCtx, reasonAsStatement(l.status, l.reason));
     if (hasActionableCodes(res.codes)) {
       missing.push({
         id: l.id,
@@ -10334,7 +10337,7 @@ export function parseJudgeLayersSendBackReply(raw: string | null | undefined): M
           : {}),
       });
       // A link or a collision may give its sentence as `reason`, as on the sheet.
-      const withWords = withStatementOf(parsedLayers, /^(?:[DCP]\d+|[DC]K)$/.test(idUp) && !statementOf(it) ? { ...it, statement: it.reason } : it);
+      const withWords = withStatementOf(parsedLayers, /^(?:[DCP]\d+|[DC]K)$/.test(idUp) && !statementOf(it) && !(/^[DC]/.test(idUp) && reasonIsCircular(it.reason)) ? { ...it, statement: it.reason } : it);
       if (withWords) out.set(idUp, withWords);
     }
   };
@@ -10388,7 +10391,7 @@ export function applyJudgeLayersSendBackReply(params: {
     const said = decisionStatementsEnabled() ? statementText(d.layers?.statement) : undefined;
     if (!said || statementText(d.reason)) return;
     d.reason = said;
-    delete d.layers!.statement;
+    if (!reasonIsCircular(said)) delete d.layers!.statement;
   };
 
   for (const l of working.links || []) {
