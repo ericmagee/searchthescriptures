@@ -1,0 +1,25 @@
+{
+ "name": "step_cured_keystone_12-28",
+ "about": "The Challenger's keystone C4 of 12-28 (Wall 20599). [DR4] withdraws, as a cure of an open entry, words of its own declared keystone line. Both readers call it a CURE. The keystone readers have entered the same line as own words against the keystone. The cure must not save it: C4 stays ENTERED CONCEDED, by the keystone rule and not by this one.",
+ "engine": "24cebc076",
+ "switches": {
+  "WITHDRAWN_STEP_RULE_ENABLED": "true"
+ },
+ "start": {
+  "material": "start_2026-12-28_0818.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "values": {
+  "dashboard": {
+   "taken CHALLENGER 16": {
+    "kind": "WITHDRAWN",
+    "step": "[DR1] My inference is that David's flesh reaches him through Mary.",
+    "laid_under": [
+     "C4"
+    ],
+    "cure": "YES"
+   }
+  }
+ }
+}
