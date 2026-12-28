@@ -1,3 +1,5 @@
+import { carrierFactsEnabled, carrierLacksStated, itemsOnLineFacts, markedFactRecords, markedNotWhole, markedSendBackLines, parseMarkedAnswers, statedSendBackLine, withMarkedAnswers } from '../core/carrier_facts.ts';
+import type { MarkedFactRecord } from '../core/carrier_facts.ts';
 import { decisionStatementsEnabled, READER_STATEMENT_RULE } from '../core/decision_statements.ts';
 import { withoutChargesNotAsked } from '../core/record_repairs.ts';
 import { circularChecksEnabled } from '../core/circular_checks.ts';
@@ -4445,7 +4447,8 @@ export async function runOrder7PostureAndSort(params: {
           .filter((x): x is { side: BadTestimonySide; fact: string; reason: string | null } => x !== null)
       : [];
 
-  const { userPrompt, factsHash, orderedFacts } = buildUserPromptOrder7Sort(topic, rawFacts);
+  const carrierOn = carrierFactsEnabled() && cfg.order7LayersEnforcementEnabled === true;
+  const { userPrompt, factsHash, orderedFacts } = buildUserPromptOrder7Sort(topic, rawFacts, carrierOn);
   if (orderedFacts.length === 0) {
     return {
       order7Posture: prevDash?.order7_posture ?? null,
@@ -4471,13 +4474,13 @@ export async function runOrder7PostureAndSort(params: {
           const allowNoRow = !String(f.rows_laid || '').trim();
           const cOk =
             !f.terra_c ||
-            f.terra_c.sort !== 'LINE' ||
+            (f.terra_c.sort !== 'LINE' && f.terra_c.sort !== 'CARRIER') ||
             f.terra_c.not_entered_no_layers === true ||
             f.terra_c.no_row_laid === true ||
             hasValidOrder7Layers(f.terra_c.layers, { allowNoRow });
           const dOk =
             !f.terra_d ||
-            f.terra_d.sort !== 'LINE' ||
+            (f.terra_d.sort !== 'LINE' && f.terra_d.sort !== 'CARRIER') ||
             f.terra_d.not_entered_no_layers === true ||
             f.terra_d.no_row_laid === true ||
             hasValidOrder7Layers(f.terra_d.layers, { allowNoRow });
@@ -4575,18 +4578,24 @@ export async function runOrder7PostureAndSort(params: {
         .filter(it => {
           const f = factByNum.get(it.num);
           const hasRowLaid = Boolean(String(f?.rows_laid || '').trim());
-          return it.sort === 'LINE' && classifyOrder7SortItemLayers(it, hasRowLaid) === 'NOT_ENTERED_NO_LAYERS';
+          return (it.sort === 'LINE' || it.sort === 'CARRIER') && classifyOrder7SortItemLayers(it, hasRowLaid) === 'NOT_ENTERED_NO_LAYERS';
         })
         .map(it => it.num);
-      if (missingNums.length === 0) return { ok: true, items };
+      const statedNums = items.filter(carrierLacksStated).map(it => it.num);
+      if (missingNums.length === 0 && statedNums.length === 0) return { ok: true, items };
       const sbPrompt = [
-        decisionStatementsEnabled()
-          ? `The following numbered fact(s) are missing required \`layers\`, \`links\`, \`statement\` or \`note\`: ${missingNums.join(', ')}.`
-          : `The following numbered fact(s) are missing required \`layers\`, \`links\`, or \`note\`: ${missingNums.join(', ')}.`,
-        ORDER7_LINKS_RULE_LINE,
-        ...(decisionStatementsEnabled() ? [READER_STATEMENT_RULE] : []),
-        'Where no row is laid and fewer than two lower layers are shown, `l4` reads NOT LAID and `note` holds the reason, with no links.',
-        `Return complete \`layers\` (\`l1\`, \`l2\`, \`l3\`, \`links\`, \`l4\`)${decisionStatementsEnabled() ? ', `statement`' : ''} and \`note\` for those exact fact number(s) without changing your sort.`,
+        ...(missingNums.length > 0
+          ? [
+              decisionStatementsEnabled()
+                ? `The following numbered fact(s) are missing required \`layers\`, \`links\`, \`statement\` or \`note\`: ${missingNums.join(', ')}.`
+                : `The following numbered fact(s) are missing required \`layers\`, \`links\`, or \`note\`: ${missingNums.join(', ')}.`,
+              ORDER7_LINKS_RULE_LINE,
+              ...(decisionStatementsEnabled() ? [READER_STATEMENT_RULE] : []),
+              'Where no row is laid and fewer than two lower layers are shown, `l4` reads NOT LAID and `note` holds the reason, with no links.',
+              `Return complete \`layers\` (\`l1\`, \`l2\`, \`l3\`, \`links\`, \`l4\`)${decisionStatementsEnabled() ? ', `statement`' : ''} and \`note\` for those exact fact number(s) without changing your sort.`,
+            ]
+          : []),
+        ...(statedNums.length > 0 ? [statedSendBackLine(statedNums)] : []),
         '',
         userPrompt,
       ].join('\n');
@@ -4617,14 +4626,19 @@ export async function runOrder7PostureAndSort(params: {
         warnings,
       );
       if (sbRes.record.attempt_status !== 'OK') {
+        // A CARRIER fact not mended is not marked; it does not hold the line facts.
+        const missing = new Set(missingNums);
+        if (!items.some(it => it.sort === 'LINE' && missing.has(it.num))) return { ok: true, items };
         return { ok: false, error: sbRes.record.error || 'send-back failed' };
       }
       const patched = parseOrder7SortReply(sbRes.parsedObj);
       const patchByNum = new Map(patched.map(p => [p.num, p]));
       const missingNumSet = new Set(missingNums);
-      const merged = items.map(it => {
+      const statedSet = new Set(statedNums);
+      const merged = items.map(it0 => {
+        const p = patchByNum.get(it0.num);
+        const it = p && statedSet.has(it0.num) && p.stated ? { ...it0, stated: p.stated } : it0;
         if (!missingNumSet.has(it.num)) return it;
-        const p = patchByNum.get(it.num);
         return p
           ? { ...it, layers: order7LayersAfterSendBack(it.layers, p.layers), ...(p.note !== undefined ? { note: p.note } : {}) }
           : it;
@@ -4677,6 +4691,7 @@ export async function runOrder7PostureAndSort(params: {
     terraCItems,
     terraDItems,
     enforceLayers: enforceOrder7Layers,
+    withCarrier: carrierOn,
     warningsOut: warnings,
   });
   if (order7Sort.status === 'INCOMPLETE') {
@@ -4781,7 +4796,10 @@ export async function runOrder7AfterRound4(params: {
     cfg.order7LayersEnforcementEnabled === true &&
     keystoneOwnWordsConcedeEnabled();
   const sidesToAsk = keystoneGrantsEntries.filter(
-    ke => askOwnWords || (order7Sort.agreed_line_facts_by_side[ke.side] || []).length > 0,
+    ke =>
+      askOwnWords ||
+      (order7Sort.agreed_line_facts_by_side[ke.side] || []).length > 0 ||
+      (order7Sort.marked_facts_by_side?.[ke.side] || []).length > 0,
   );
   if (sidesToAsk.length > 0 && !(order7Posture?.terra_c_accepted && order7Posture?.terra_d_accepted)) {
     order7Posture = await ensureOrder7PostureSigned({
@@ -4800,7 +4818,8 @@ export async function runOrder7AfterRound4(params: {
   await Promise.all(
     keystoneGrantsEntries.map(withLinesAskedOffPage).map(async ke => {
       const sideLineFacts = order7Sort.agreed_line_facts_by_side[ke.side] || [];
-      if (sideLineFacts.length === 0 && !askOwnWords) {
+      const marked = order7Sort.marked_facts_by_side?.[ke.side] || [];
+      if (sideLineFacts.length === 0 && marked.length === 0 && !askOwnWords) {
         // WALL-17293 4(d): side with 0 dual-agreed LINE facts is NEVER asked KEYSTONE (Oracle guard).
         order7Keystone[ke.side] = {
           side: ke.side,
@@ -4885,10 +4904,11 @@ export async function runOrder7AfterRound4(params: {
         otherKe,
         sideLineFacts,
         otherKjvMap,
+        marked,
       );
       const posture = order7Posture!;
       const enforceOrder7Layers = cfg.order7LayersEnforcementEnabled === true;
-      const ksSysPrompt = getEffectiveOrder7KeystoneSystemPrompt(enforceOrder7Layers, askOwnWords);
+      const ksSysPrompt = getEffectiveOrder7KeystoneSystemPrompt(enforceOrder7Layers, askOwnWords, marked.length > 0);
 
       const [cRes, dRes] = await Promise.all([
         callDashboardModelWithRetry(
@@ -4970,6 +4990,7 @@ export async function runOrder7AfterRound4(params: {
             otherKe,
             sideLineFacts,
             otherKjvMap,
+            marked,
           );
         };
         const [cCompleted, dCompleted] = await Promise.all([
@@ -5049,7 +5070,7 @@ export async function runOrder7AfterRound4(params: {
           const badNums = items
             .filter(
               it =>
-                ((it.grants === 'YES' && it.fact !== null) || (askOwnWords && it.answer === 'YES')) &&
+                ((it.grants === 'YES' && (it.fact !== null || it.marked_fact !== undefined)) || (askOwnWords && it.answer === 'YES')) &&
                 (!String(it.line || '').trim() || !hasValidOrder7Layers(it.layers, { allowNoRow: false })),
             )
             .map(it => it.num);
@@ -5144,11 +5165,51 @@ export async function runOrder7AfterRound4(params: {
         terraDItems = dKsSb.items;
       }
 
+      // Each marked fact is asked for once more where its answer is not whole; what still fails falls alone.
+      let markedRecords: MarkedFactRecord[] = [];
+      if (marked.length > 0 && cRes.record.attempt_status === 'OK' && dRes.record.attempt_status === 'OK') {
+        const answersOf = async (seat: 'terra-C' | 'terra-D', tag: string, first: typeof cRes, reply: string, accepted: boolean) => {
+          const given = parseMarkedAnswers(first.parsedObj);
+          const ids = markedNotWhole(marked, given);
+          if (ids.length === 0) return given;
+          const again = await callDashboardModelWithRetry(
+            cp,
+            transports,
+            {
+              role: 'ORDER7_KEYSTONE',
+              stage: `ORDER7_KEYSTONE_${ke.side}_${tag}_MARKED_SENDBACK`,
+              seat,
+              model: cfg.order7Model,
+              fam: cfg.order7Fam,
+              maxTokens: cfg.order7MaxCompletionTokens,
+              temperature: null,
+              timeoutMs: cfg.order7TimeoutMs,
+              stream: false,
+              systemPrompt: ksSysPrompt,
+              userPrompt: [...markedSendBackLines(ids), '', userPrompt].join('\n'),
+              requiredArrayKey: 'items',
+              postureTurns: { prompt: getEffectiveReaderPosturePrompt(undefined, warnings), reply, accepted },
+            },
+            addedCosts,
+            effectiveDeadlineMs,
+            warnings,
+          );
+          return again.record.attempt_status === 'OK' ? withMarkedAnswers(given, ids, parseMarkedAnswers(again.parsedObj)) : given;
+        };
+        const [cMarked, dMarked] = await Promise.all([
+          answersOf('terra-C', 'TERRA_C', cRes, posture.terra_c_reply, posture.terra_c_accepted),
+          answersOf('terra-D', 'TERRA_D', dRes, posture.terra_d_reply, posture.terra_d_accepted),
+        ]);
+        markedRecords = markedFactRecords(ke.side, marked, cMarked, dMarked, rounds);
+        terraCItems = itemsOnLineFacts(terraCItems, markedRecords, sideLineFacts.length);
+        terraDItems = itemsOnLineFacts(terraDItems, markedRecords, sideLineFacts.length);
+      }
+
       const evaluated = evaluateOrder7KeystoneJoin({
         side: ke.side,
         keystoneEntry: ke,
         candidateLines,
-        lineFacts: sideLineFacts,
+        lineFacts: [...sideLineFacts, ...markedRecords.filter(r => r.counts).map(r => r.read_as)],
         rounds,
         terraCStatus: cRes.record.attempt_status,
         terraDStatus: dRes.record.attempt_status,
@@ -5223,7 +5284,7 @@ export async function runOrder7AfterRound4(params: {
         }
       }
 
-      order7Keystone[ke.side] = evaluated.sideState;
+      order7Keystone[ke.side] = markedRecords.length > 0 ? { ...evaluated.sideState, marked_facts: markedRecords } : evaluated.sideState;
       warnings.push(...evaluated.warnings);
       if (evaluated.sideState.status === 'INCOMPLETE') {
         pushKeystoneNotComplete(ke.side);

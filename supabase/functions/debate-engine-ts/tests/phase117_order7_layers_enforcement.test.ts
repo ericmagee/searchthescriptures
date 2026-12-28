@@ -1,3 +1,4 @@
+import { carrierFactsEnabled } from '../core/carrier_facts.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -1122,7 +1123,7 @@ test('O7L-8 (WALL-17786 F1): stored Order 7 sort with NO ROW LAID item is reused
     { side: 'DEFENDER', fact: 'that Joseph lived in Bethlehem before marriage', reason: '' },
     { side: 'CHALLENGER', fact: 'that Mary was of the house of David', reason: '' },
   ];
-  const sortBuilt = buildUserPromptOrder7Sort(topic, bothNotStated);
+  const sortBuilt = buildUserPromptOrder7Sort(topic, bothNotStated, carrierFactsEnabled());
   const noRowItem = (num: number, person: string): Order7SortItem => ({
     num,
     sort: 'LINE',

@@ -24,6 +24,8 @@ import {
   SECOND_OBJECTED,
   secondShownItEnabled,
 } from './circular_checks.ts';
+import { carrierFactsEnabled, keystonePageWithMarked, markedBlocks, markedFactOf, markedFactWords, sortPageWithCarrier } from './carrier_facts.ts';
+import type { MarkedFact, MarkedFactRecord } from './carrier_facts.ts';
 import { concededByBoth, enteredConcedeStands, latestWithdrawalOf, withdrawalLine } from './record_repairs.ts';
 import type { CircularChecks } from './circular_checks.ts';
 import type { AuditAccount } from './audit_account.ts';
@@ -172,7 +174,7 @@ export const ORDER7_LINKS_RULE_LINE =
 export function getEffectiveOrder7SortSystemPrompt(enforced: boolean): string {
   if (!enforced) return ORDER7_V2_SORT_SYSTEM_PROMPT;
   const statementsOn = decisionStatementsEnabled();
-  return ORDER7_V2_SORT_SYSTEM_PROMPT
+  return (carrierFactsEnabled() ? sortPageWithCarrier(ORDER7_V2_SORT_SYSTEM_PROMPT) : ORDER7_V2_SORT_SYSTEM_PROMPT)
     .replace(
       'L4 field length MAX is 130 char.',
       `${ORDER7_LINKS_RULE_LINE} Where no row is laid and fewer than two lower layers are shown, \`l4\` reads NOT LAID and \`note\` holds the reason, with no links. ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char.${statementsOn ? ` ${READER_STATEMENT_RULE}` : ''}`,
@@ -201,8 +203,9 @@ export function keystoneOwnWordsConcedeEnabled(env?: Record<string, string | und
 export const KEYSTONE_OWN_WORDS_L4_CLAUSE =
   ', and, where `answer` is YES, why the line speaks against the keystone';
 
-export function getEffectiveOrder7KeystoneSystemPrompt(enforced: boolean, ownWords = false): string {
+export function getEffectiveOrder7KeystoneSystemPrompt(enforced: boolean, ownWords = false, withMarked = false): string {
   if (!enforced) return ORDER7_V2_KEYSTONE_SYSTEM_PROMPT;
+  if (withMarked) return keystonePageWithMarked(getEffectiveOrder7KeystoneSystemPrompt(enforced, ownWords));
   const base = ownWords
     ? ORDER7_V2_KEYSTONE_SYSTEM_PROMPT.replace(
         'why `grants` and `fact` are answered so',
@@ -1144,12 +1147,15 @@ export interface Order7FourLayers {
   statement?: string;
 }
 
-export type Order7SortVerdict = 'LINE' | 'STATED' | 'OTHER';
+export type Order7SortVerdict = 'LINE' | 'STATED' | 'CARRIER' | 'OTHER';
 
 export interface Order7SortItem {
   num: number;
   sort: Order7SortVerdict;
   person: string;
+  /** Of a CARRIER fact only (`carrier_facts.ts`): the house or seed, and whether a row laid says it. */
+  of?: string;
+  stated?: 'YES' | 'NO' | null;
   layers: Order7FourLayers;
   /** Separate sorting note where no row is laid and fewer than two lower layers are shown (WALL-17761 #2 / 17766 #2). */
   note?: string;
@@ -1187,6 +1193,8 @@ export interface Order7SortState {
   agreed_line_facts_by_side: Record<BadTestimonySide, string[]>;
   held_sendback_error?: boolean;
   layers_enforced?: boolean;
+  /** Present only with KEYSTONE_CARRIER_FACTS_ENABLED. No line facts: the keystone reading decides on each. */
+  marked_facts_by_side?: Record<BadTestimonySide, MarkedFact[]>;
 }
 
 export interface Order7KeystoneItem {
@@ -1194,6 +1202,8 @@ export interface Order7KeystoneItem {
   answer: 'YES' | 'NO';
   grants: 'YES' | 'NO';
   fact: number | null;
+  /** The number of a marked fact, where `fact` names one ("M2"). */
+  marked_fact?: number;
   line: string;
   layers: Order7FourLayers;
 }
@@ -1276,6 +1286,8 @@ export interface Order7KeystoneSideState {
   /** Present only with KEYSTONE_OWN_WORDS_CONCEDE_ENABLED. Lines also in `joined_lines` stand there only. */
   own_words_lines?: Order7OwnWordsLineRecord[];
   reader_answers?: Order7ReaderAnswerRecord[];
+  /** Present only where the side has a marked fact (`carrier_facts.ts`). */
+  marked_facts?: MarkedFactRecord[];
 }
 
 export type BadTestimonySignOffRole = 'blind_judge' | 'central_enforcer' | 'final_oversight';
@@ -5469,6 +5481,7 @@ export function formatDashboardPartABlock(
             lines.push(
               `This line affirms as that side's own position what ${order7RowLaidWords(jl)}. ${factSentence}`,
             );
+            for (const m of o7Side?.marked_facts || []) if (m.counts && jl.facts.includes(m.read_as)) lines.push(markedFactWords(m));
             lines.push(formatOrder7ReaderLayersLine('First reading', jl.terra_c_layers));
             lines.push(formatOrder7ReaderLayersLine('Second reading', jl.terra_d_layers));
             for (const l1Line of buildOrder7L1WholeVerseLines(jl, kjvMap)) {
@@ -12704,6 +12717,7 @@ export function formatOrder7ReaderLayersLine(
 export function buildUserPromptOrder7Sort(
   topic: string,
   facts: Array<{ side: BadTestimonySide; fact: string; reason?: string | null }>,
+  withCarrier = false,
 ): {
   userPrompt: string;
   factsHash: string;
@@ -12743,7 +12757,7 @@ export function buildUserPromptOrder7Sort(
     .join('\n')
     .trimEnd();
   const factsHash = order7PureHashHex(
-    `${String(topic || '').trim()}\n${orderedFacts.map(f => `${f.side}|${f.fact}|${f.rows_laid}`).join('\n')}`,
+    `${String(topic || '').trim()}\n${orderedFacts.map(f => `${f.side}|${f.fact}|${f.rows_laid}`).join('\n')}${withCarrier ? '\nCARRIER' : ''}`,
   );
   return { userPrompt, factsHash, orderedFacts };
 }
@@ -12878,6 +12892,7 @@ export function buildUserPromptOrder7Keystone(
   otherKeystoneEntry: BadTestimonyKeystoneGrantsEntry | null | undefined,
   lineFacts: string[],
   otherKeystoneKjvMap?: Map<string, string> | Record<string, string> | null,
+  marked: MarkedFact[] = [],
 ): string {
   let base = buildUserPromptP4Keystone(side, keystoneEntry, rounds, otherKeystoneEntry).trimEnd();
   const otherRefs =
@@ -12915,6 +12930,7 @@ export function buildUserPromptOrder7Keystone(
     '',
     'NUMBERED FACTS OF THIS SIDE:',
     ...(lineFacts.length > 0 ? lineFacts.map((f, i) => `FACT ${i + 1}. "${f}"`) : ['NONE']),
+    ...(marked.length > 0 ? ['', markedBlocks(side, marked, rounds)] : []),
   ].join('\n');
 }
 
@@ -13039,8 +13055,10 @@ export function parseOrder7SortReply(parsedObj: Record<string, unknown> | null |
     const num = Number(rec.num);
     if (!Number.isInteger(num) || num <= 0) continue;
     const rawSort = String(rec.sort || '').trim().toUpperCase();
+    const carrier = rawSort === 'CARRIER' && carrierFactsEnabled();
     const sort: Order7SortVerdict =
-      rawSort === 'LINE' ? 'LINE' : rawSort === 'STATED' ? 'STATED' : 'OTHER';
+      rawSort === 'LINE' ? 'LINE' : rawSort === 'STATED' ? 'STATED' : carrier ? 'CARRIER' : 'OTHER';
+    const stated = String(rec.stated ?? '').trim().toUpperCase();
     const person = String(rec.person ?? 'NONE').trim() || 'NONE';
     const rawLayers = rec.layers && typeof rec.layers === 'object' ? (rec.layers as Record<string, unknown>) : null;
     const rawNote =
@@ -13053,6 +13071,7 @@ export function parseOrder7SortReply(parsedObj: Record<string, unknown> | null |
       num,
       sort,
       person,
+      ...(carrier ? { of: String(rec.of ?? '').trim(), stated: stated === 'YES' || stated === 'NO' ? stated : null } : {}),
       layers: withStatementOf(parseOrder7LayersObj(rec.layers), rec)!,
       ...(rawNote ? { note: rawNote } : {}),
     });
@@ -13075,6 +13094,7 @@ export function parseOrder7KeystoneReply(parsedObj: Record<string, unknown> | nu
       const fNum = Number(rec.fact);
       if (Number.isInteger(fNum) && fNum > 0) fact = fNum;
     }
+    const markedNum = carrierFactsEnabled() ? Number(String(rec.fact ?? '').trim().match(/^M(\d+)$/i)?.[1]) : 0;
     const line = String(rec.line || '').trim();
     // WALL-17293 2(c): NEVER drop or truncate l4 when l4.length > 130.
     out.push({
@@ -13082,6 +13102,7 @@ export function parseOrder7KeystoneReply(parsedObj: Record<string, unknown> | nu
       answer,
       grants,
       fact,
+      ...(markedNum ? { marked_fact: markedNum } : {}),
       line,
       layers: parseOrder7LayersObj(rec.layers),
     });
@@ -13098,6 +13119,7 @@ export function evaluateOrder7SortAgreement(params: {
   terraCItems: Order7SortItem[];
   terraDItems: Order7SortItem[];
   enforceLayers?: boolean;
+  withCarrier?: boolean;
   warningsOut?: string[];
 }): Order7SortState {
   if (params.orderedFacts.length === 0) {
@@ -13112,6 +13134,8 @@ export function evaluateOrder7SortAgreement(params: {
     };
   }
   const enforceLayers = params.enforceLayers === true;
+  const withCarrier = enforceLayers && params.withCarrier === true;
+  const markedBySide: Record<BadTestimonySide, MarkedFact[]> = { DEFENDER: [], CHALLENGER: [] };
   const cMap = new Map(params.terraCItems.map(it => [it.num, it]));
   const dMap = new Map(params.terraDItems.map(it => [it.num, it]));
   const bothOk = params.terraCStatus === 'OK' && params.terraDStatus === 'OK';
@@ -13124,7 +13148,7 @@ export function evaluateOrder7SortAgreement(params: {
       item: Order7SortItem | null,
       readerLabel: 'terra-C' | 'terra-D',
     ): Order7SortItem | null => {
-      if (!enforceLayers || !item || item.sort !== 'LINE') return item;
+      if (!enforceLayers || !item || (item.sort !== 'LINE' && !(withCarrier && item.sort === 'CARRIER'))) return item;
       const cls = classifyOrder7SortItemLayers(item, hasRowLaid);
       if (cls === 'VALID_L4') return item;
       if (cls === 'NO_ROW_LAID') {
@@ -13161,6 +13185,8 @@ export function evaluateOrder7SortAgreement(params: {
     if (agreedLine && !agreedBySide[f.side].includes(f.fact)) {
       agreedBySide[f.side].push(f.fact);
     }
+    const marked = withCarrier && bothOk ? markedFactOf(f.fact, tc, td) : null;
+    if (marked && !markedBySide[f.side].some(m => m.charged === f.fact)) markedBySide[f.side].push(marked);
     return {
       num: f.num,
       side: f.side,
@@ -13180,6 +13206,7 @@ export function evaluateOrder7SortAgreement(params: {
     facts: factRecords,
     agreed_line_facts_by_side: agreedBySide,
     ...(enforceLayers ? { layers_enforced: true } : {}),
+    ...(withCarrier ? { marked_facts_by_side: markedBySide } : {}),
   };
 }
 

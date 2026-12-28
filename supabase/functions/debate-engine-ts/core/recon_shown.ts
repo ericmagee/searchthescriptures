@@ -193,7 +193,7 @@ function withoutWithdrawals(paragraphs: string[]): string {
 }
 
 /** The round in which that side took back quoted words that it had laid in an earlier round (Wall 19387 D 1). */
-function takenBackIn(quote: string, side: LedgerSide, rounds: Rounds): string | null {
+export function takenBackIn(quote: string, side: LedgerSide, rounds: Rounds): string | null {
   const inner = [...quote.matchAll(/["\u201C]([^"\u201C\u201D]+)["\u201D]/g)].map(m => m[1]);
   const parts = (inner.length > 0 ? inner : [quote]).flatMap(q => q.split(/\[?\.\.\.\]?|\u2026/)).map(plain).filter(Boolean);
   const all = roundsOf(side, rounds);
