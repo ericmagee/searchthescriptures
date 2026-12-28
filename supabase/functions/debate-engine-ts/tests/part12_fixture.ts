@@ -1,6 +1,7 @@
 /** Part 12 of the Oracle's page words as Defender (the operator's yes by card, 11:35 CST 12-26; Wall 19908). */
 import { readFileSync } from 'node:fs';
 import * as P from '../prompts/intake_prompts.ts';
+import { beforeLinkWords } from './link_words_fixture.ts';
 
 export const PART_12_FILE = readFileSync(new URL('./fixtures/oracle_page_words_part12.md', import.meta.url), 'utf8');
 
@@ -55,7 +56,7 @@ export const PART_12_ITEM_6 = lines[lineAfter('ITEM 6.') + 1];
 
 /** Restores a page or text to its exact state before Part 12, for older Part 9/10/11 snapshot tests. */
 export function before12(t: string): string {
-  let s = t
+  let s = beforeLinkWords(t)
     .replace(`\n\n${P.ORACLE_DEF_BEFORE_CLOSING_SENTENCE}`, '')
     .replace(`\n\n${P.ORACLE_DEF_SIX_VERSES_CLOSING}`, '');
   for (const r of [...PART_12_REPLACES].reverse()) {

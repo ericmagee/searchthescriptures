@@ -2488,9 +2488,8 @@ export function computeRoundPromptExtras(
       : 'YOUR DECLARED CHAIN: the system found no DECLARED CHAIN heading in your round 1.';
     const declaredChain = challengerDeclaredChainPageBlock(rounds, 'D4');
     const cBlocks = parseChallengerLinkBlocks(rounds.DR3 || '');
-    const cDecl = parseDeclaredLinks(rounds.DR1 || '', 'C');
     extras.g1cl = declaredChain || (cBlocks.length
-      ? `THE C NUMBERS -- the LINK blocks of the challenger's Link Examination [DR3], in its order, read by the system; C<j> is the j-th block and no other${cDecl.length ? ` (the challenger also declared C1..C${cDecl.length} in [DR1]; judges grade C1..Cm by [DR3] LINK blocks)` : ''}:\n` +
+      ? `THE C NUMBERS -- the LINK blocks of the challenger's Link Examination [DR3], in its order, read by the system; C<j> is the j-th block and no other:\n` +
         cBlocks.map(b => b.head).join('\n')
       : '');
     const openPresses = isOracle
@@ -2541,9 +2540,8 @@ export function computeRoundPromptExtras(
       : '';
     const declaredChain = challengerDeclaredChainPageBlock(rounds, 'C4');
     const cBlocks = parseChallengerLinkBlocks(rounds.DR3 || '');
-    const cDecl = parseDeclaredLinks(rounds.DR1 || '', 'C');
     extras.g1cl = declaredChain || (cBlocks.length
-      ? `YOUR C NUMBERS -- the LINK blocks of your Link Examination [DR3], in its order, read by the system. Keep these numbers in this round: C<j> is the j-th block and no other${cDecl.length ? ` (or keep your round 1 DECLARED CHAIN C1..C${cDecl.length} consistently; judges grade by [DR3] LINK blocks)` : ''}:\n` +
+      ? `YOUR C NUMBERS -- the LINK blocks of your Link Examination [DR3], in its order, read by the system. Keep these numbers in this round: C<j> is the j-th block and no other:\n` +
         cBlocks.map(b => b.head).join('\n')
       : '');
     grants = harvestSideGrants([
