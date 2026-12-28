@@ -1,0 +1,18 @@
+// The whole kept set, old beside new. Usage: node --experimental-strip-types debate_simulator/set.mts <old commit> <new commit> [name part]
+// Every situation that asks no model is played on both versions; each is SAME or DIFFERS, by its decisions and by its pages. A change that touches a situation it did not name is looked at before the next one.
+import { execFile } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { engineDir, SIM_ROOT } from './lib/engine.mts';
+const [old, now, part] = process.argv.slice(2); const shas = [old, now].map(c => engineDir(c).sha.slice(0, 9));
+const names = readdirSync(join(SIM_ROOT, 'situations')).filter(f => !part || f.includes(part)).map(f => ({ f, s: JSON.parse(readFileSync(join(SIM_ROOT, 'situations', f), 'utf8')) })).filter(x => !x.s.models?.length && !/^live_replies/.test(x.f));
+const run = (script: string, ...a: string[]) => new Promise<string>(ok => execFile(process.execPath, ['--experimental-strip-types', '--no-warnings', join(SIM_ROOT, script), ...a], { maxBuffer: 1 << 28 }, (e, out, err) => ok(out + (e ? `\nFAILED ${err.slice(-300)}` : ''))));
+const jobs = names.flatMap(x => shas.map(c => [x.f, c])); await Promise.all([0, 1, 2, 3].map(async () => { for (let j; (j = jobs.shift());) await run('sim.mts', join(SIM_ROOT, 'situations', j[0]), '--engine', j[1], '--quiet'); }));
+let same = 0; const differ: string[] = [];
+for (const { s } of names) {
+  const t = await run('compare.mts', `${s.name}__${shas[0]}`, `${s.name}__${shas[1]}`); const [a, b] = shas.map(c => { try { return JSON.parse(readFileSync(join(SIM_ROOT, 'runs', `${s.name}__${c}`, 'result.json'), 'utf8')); } catch { return {}; } });
+  if (/NO DIFFERENCE/.test(t)) { same++; console.log(`SAME     ${s.name}`); continue; } differ.push(s.name);
+  const d = (k: string) => JSON.stringify(a.head?.[k]) === JSON.stringify(b.head?.[k]); const pages = (t.match(/^PAGE /gm) || []).length;
+  console.log(`DIFFERS  ${s.name}: ${a.outcome === b.outcome && a.split === b.split ? `outcome the same, ${b.outcome} ${b.split ?? ''}` : `OUTCOME ${a.outcome} ${a.split ?? ''} to ${b.outcome} ${b.split ?? ''}`}; ${['result', 'undecided', 'conceded_by_count', 'taken_back', 'report_reached', 'four_layers'].filter(k => !d(k)).join(', ') || 'the head is the same'}; ${pages} pages${a.ended !== 'DONE' || b.ended !== 'DONE' ? `; ENDED ${a.ended} and ${b.ended}` : ''}`);
+}
+console.log(`\n${shas[0]} and ${shas[1]}: ${same} the same, ${differ.length} differ${differ.length ? `: ${differ.join(', ')}` : ''}`);

@@ -1,0 +1,17 @@
+{
+ "name": "p6_bracket_short",
+ "about": "The same auditor ends its reply, finished, with one closing mark too few: the form of the live debate of 12-27 06:56, where Terra's audit was lost after two tries. Twin of p6_bracket_wrong.",
+ "engine": "a66f18d1f",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {},
+ "faults": [
+  {
+   "stage": "PANEL_P6_AUDIT_GLM.*",
+   "seat": "p6_glm_chatgpt",
+   "kind": "short"
+  }
+ ]
+}

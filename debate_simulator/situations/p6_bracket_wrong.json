@@ -1,0 +1,17 @@
+{
+ "name": "p6_bracket_wrong",
+ "about": "The auditor of Terra's sheet closes its reply with a wrong mark, each time it is asked. From 21c6303ad on the reply is mended and the audit counts; before it the audit is lost.",
+ "engine": "21c6303ad",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {},
+ "faults": [
+  {
+   "stage": "PANEL_P6_AUDIT_GLM.*",
+   "seat": "p6_glm_chatgpt",
+   "kind": "broken"
+  }
+ ]
+}

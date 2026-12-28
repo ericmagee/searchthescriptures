@@ -21,5 +21,8 @@ export function makeModels(engine: any, realFetch: typeof fetch, prices: any[], 
     try { const r = await llm.call({ ...req, fam, model, max_tokens: outTok }); note({ ms: Date.now() - t, tokens: [r.prompt_tokens, r.completion_tokens], finish: r.finish_reason, text: r.text }); const c = r.cost_usd || (r.prompt_tokens && r.completion_tokens ? (r.prompt_tokens * p.input_per_m + r.completion_tokens * p.output_per_m) / 1e6 * (Number(p.peak_mult) || 1) : most); booked += c - most; spent += c; return { ...r, model_used: `${fam}/${model}` }; }
     catch (e: any) { note({ ms: Date.now() - t, error: String(e?.message || e).slice(0, 400) }); spent += most; throw e; }
   };
-  return { call, spent: () => spent };
+  /** The price of a call that is not sent: `about` with a reply of 6,000 tokens (or the slot's expect_tokens), `most` with the longest one allowed. */
+  const quote = (req: any, slot: any) => { const model = slot.model || req.model, p = prices.find(x => bare(x.model) === bare(model)); if (!p) throw Object.assign(new Error(`SIMULATOR: no price for ${model}; it is not called without one`), { simStop: true });
+    const i = Math.ceil(req.messages.reduce((n: number, m: any) => n + m.content.length, 0) / 3.2), o = slot.max_tokens || Math.min(req.max_tokens || 32000, 32000), at = (t: number) => (i * p.input_per_m + t * p.output_per_m) / 1e6 * (Number(p.peak_mult) || 1); return { stage: req.stage, seat: req.seat, model, about: at(Math.min(slot.expect_tokens || 6000, o)), most: at(o) }; };
+  return { call, quote, cap, spent: () => spent };
 }

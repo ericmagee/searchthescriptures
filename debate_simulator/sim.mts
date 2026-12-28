@@ -14,6 +14,9 @@ const file = resolve(process.argv[2]); const S = JSON.parse(readFileSync(file, '
 const name = S.name || basename(file, '.json'); const commit = arg('--engine') || S.engine;
 // A model is reached through this machine's proxy, which Node uses only when it is started so.
 if (S.models?.length && process.env.HTTPS_PROXY && !process.env.NODE_USE_ENV_PROXY) process.exit(spawnSync(process.execPath, [...process.execArgv, ...process.argv.slice(1)], { stdio: 'inherit', env: { ...process.env, NODE_USE_ENV_PROXY: '1' } }).status ?? 1);
+// Before the first paid call the whole run is played once for free and priced. If it does not fit the budget, nothing is sent.
+const planning = process.argv.includes('--plan');
+if (S.models?.length && !planning) { const r = spawnSync(process.execPath, [...process.execArgv, ...process.argv.slice(1), '--plan', '--quiet'], { encoding: 'utf8', maxBuffer: 1 << 28 }); process.stdout.write(r.stdout); if (r.status) { process.stderr.write(r.stderr.slice(-600)); process.exit(r.status); } }
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (u: any) => { throw new Error(`SIMULATOR: the road to ${String(u?.url ?? u).slice(0, 60)} is closed`); }) as any;
 if (process.argv.includes('--quiet')) { console.warn = () => {}; console.error = () => {}; }
@@ -57,12 +60,18 @@ for (const e of S.start.entries || []) {
 if (S.start.step === 'INIT_SEATS') { cp = engine.runner.createInitialCheckpoint({ ...given.request, ...(S.start.request || {}) }); cp.run_token = `SIM-${name}`; merge(cp, S.start.state); }
 const missing = new Set<string>(); const data = makeData(S.start.step === 'INIT_SEATS' ? given : cp, missing, engine.transports); const values = structuredClone(S.values || {});
 const responders = makeResponders(engine, data, values);
-const out = join(SIM_ROOT, 'runs', `${name}__${engine.sha.slice(0, 9)}${process.argv.includes('--exact') ? '_exact' : ''}`); rmSync(join(out, 'pages'), { recursive: true, force: true }); mkdirSync(join(out, 'pages'), { recursive: true });
+const out = join(SIM_ROOT, 'runs', `${name}__${engine.sha.slice(0, 9)}${process.argv.includes('--exact') ? '_exact' : ''}${planning ? '_plan' : ''}`); rmSync(join(out, 'pages'), { recursive: true, force: true }); mkdirSync(join(out, 'pages'), { recursive: true });
 const models = S.models?.length ? makeModels(engine, realFetch, data.prices, out, S.budget_usd) : null; if (models) rmSync(join(out, 'paid.jsonl'), { force: true });
-const seen: Record<string, number> = {}; const calls: any[] = [];
+const plan: any[] = []; const seen: Record<string, number> = {}; const calls: any[] = [];
 // `recorded`: the replies a live debate stored, each seat's own in order; of an auditor asked again, the final text alone. It is for the proof of the pages, not for tests of a change.
 const recorded: Record<string, string[]> | null = S.recorded ? structuredClone(readMaterial(S.recorded).replies) : null;
-const lastSaid: Record<string, string> = {}; let halted: string | null = null; const play = async (req: any) => {
+const liveSteps: Record<string, string[]> = S.recorded ? structuredClone(readMaterial(S.recorded).steps || {}) : {}; const lastSaid: Record<string, string> = {};
+// A reply is taken for the call it answered live. Without `recorded_else` a call of another name takes the next in order; with `"recorded_else": "made"` it gets a made reply, and the result counts those.
+const takeLive = (req: any): string | undefined => {
+  if (/OVERRIDE_CHECK|^ACCEPT_/.test(req.stage)) return undefined; const q = recorded![req.seat], st = liveSteps[req.seat]; if (!q?.length) return /^p6_/.test(req.seat) && /SENDBACK|RETRY/.test(req.stage) ? lastSaid[req.seat] : undefined;
+  let i = st ? st.indexOf(req.stage) : 0; if (i < 0) { if (S.recorded_else === 'made') return undefined; i = 0; } st?.splice(i, 1); return (lastSaid[req.seat] = q.splice(i, 1)[0]);
+};
+let halted: string | null = null; const play = async (req: any) => {
   const id = `${req.stage}/${req.seat}`; const nth = seen[id] = (seen[id] || 0) + 1; const n = calls.length + 1;
   const fault = (S.faults || []).find((f: any) => new RegExp(`^(?:${f.stage})$`).test(req.stage) && (!f.seat || f.seat === req.seat) && (!f.time || f.time === nth));
   const row: any = { n, step: cp.stage_cursor, stage: req.stage, seat: req.seat, nth, by: 'values', fault: fault?.kind }; calls.push(row);
@@ -70,18 +79,22 @@ const lastSaid: Record<string, string> = {}; let halted: string | null = null; c
   const save = (reply: string) => writeFileSync(join(out, 'pages', `${String(n).padStart(3, '0')}_${req.stage}_${req.seat}.txt`), `${page}\n\n===== REPLY\n${reply}`);
   const plugged = (S.plug || []).find((p: any) => new RegExp(`^(?:${p.stage})$`).test(req.stage) && (!p.seat || p.seat === req.seat) && (!p.time || p.time === nth));
   const slot = !plugged && (S.models || []).find((p: any) => new RegExp(`^(?:${p.stage})$`).test(req.stage) && (!p.seat || p.seat === req.seat) && (!p.time || p.time === nth));
-  if (slot && !fault) { row.by = `model ${slot.model || req.model}`; save('(model called, no reply yet)'); try { const r = await models!.call(req, slot); save(r.text); return r; } catch (e: any) { if (e?.simStop) row.by = 'not sent'; else row.by += ', FAILED'; save(`(${row.by}: ${String(e?.message).slice(0, 300)})`); throw e; } }
+  if (slot && !fault && planning) plan.push(models!.quote(req, slot));
+  else if (slot && !fault) { row.by = `model ${slot.model || req.model}`; save('(model called, no reply yet)'); try { const r = await models!.call(req, slot); save(r.text); return r; } catch (e: any) { if (e?.simStop) row.by = 'not sent'; else row.by += ', FAILED'; save(`(${row.by}: ${String(e?.message).slice(0, 300)})`); throw e; } }
   // A call that is late or refused brings no reply, so none is made.
   if (fault?.kind === 'late') { save('(timeout)'); throw new Error(`Provider ${req.fam}/${req.model} timed out after ${req.timeout_ms || 720000}ms (simulated)`); }
   if (fault?.kind === 'refused') { save('(refused)'); throw new Error(`Provider ${req.fam}/${req.model} HTTP ${fault.code || 429}: simulated`); }
   let reply: string;
-  if (recorded && !plugged) { row.by = 'live reply'; let r = recorded[req.seat]?.shift(); if (r !== undefined) lastSaid[req.seat] = r; else if (/^p6_/.test(req.seat)) r = lastSaid[req.seat]; if (r === undefined) { save('(none)'); throw Object.assign(new Error(`SIMULATOR: the live debate stored no further reply for ${id}.`), { simStop: true }); } reply = r; }
+  const live = recorded && !plugged ? takeLive(req) : undefined;
+  if (live !== undefined) { row.by = 'live reply'; reply = live; }
+  else if (recorded && !plugged && S.recorded_else !== 'made') { save('(none)'); throw Object.assign(new Error(`SIMULATOR: the live debate stored no further reply for ${id}.`), { simStop: true }); }
   else if (plugged) { row.by = 'plugged reply'; reply = typeof plugged.reply === 'string' ? plugged.reply : JSON.stringify(plugged.reply); }
   else { const r = responders.respond(cp, req); if (r === null) { save('(none)'); throw Object.assign(new Error(`SIMULATOR: no value for ${id}. Plug one in under "plug".`), { simStop: true }); } reply = typeof r === 'string' ? r : JSON.stringify(r); }
   let finish = 'stop';
   if (fault) switch (fault.kind) {
     case 'cut': reply = reply.slice(0, Math.floor(reply.length * (fault.at ?? 0.6))); finish = 'length'; break;
     case 'broken': reply = reply.replace(/\}\s*$/, ']'); break;
+    case 'short': reply = reply.replace(/[\]}]\s*$/, ''); break;
     case 'empty': reply = ''; break;
   }
   save(reply);
@@ -119,6 +132,10 @@ if (testdb) {
   saved = { load, limit_ms: testdb.statementTimeoutMs, row: row ?? 'NO ROW SAVED', judgments: (await q('select judge_seat, verdict_tag, defense_standing, challenge_standing, truncated from public.debate_judgments order by 1')), checkpoint: (await q('select status, stage_cursor, length(checkpoint::text) as chars from public.debate_checkpoints'))[0], enforcer_rows: ((await q('select count(*)::int as n from public.debate_enforcer_log'))[0] as any).n, slowest: [...testdb.timings].sort((a: any, b: any) => b.elapsed_ms - a.elapsed_ms).slice(0, 4), refused: testdb.timings.filter((t: any) => !t.ok), note: testdb.timingDisclaimer };
   await testdb.close();
 }
+if (planning) { // what is sent before a call is counted at its likely price, the call itself at its highest
+  let before = 0, need = 0; say('PLANNED PAID CALLS'); for (const c of plan) { need = Math.max(need, before + c.most); before += c.about; say(`  ${c.stage}/${c.seat} ${c.model}: about $${c.about.toFixed(3)}, at most $${c.most.toFixed(3)}`); }
+  const fits = need <= models!.cap && !halted; say(`  ${plan.length} calls, about $${before.toFixed(2)}; the budget must reach $${need.toFixed(2)}, it is $${models!.cap}: ${halted ? `NOT SENT, the free play stopped: ${halted}` : fits ? 'it fits' : 'NOT SENT'}`); await testdb?.close(); process.exit(fits ? 0 : 3);
+}
 const result = { banner: 'SIMULATION, NOT A LIVE DEBATE', name, engine: engine.sha, settings_not_known: engine.not_known, situation: S, ended: halted ? 'STOPPED BY THE SIMULATOR' : cp.stage_cursor, error: cp.error, outcome: cp.score_result?.outcome ?? null, split: cp.score_result?.panel_split ?? null, head: headOf(cp), not_covered: NOT_PROVED, seats, returns: calls.filter(c => /SENDBACK|RETRY|AGAIN|UNFINISHED/.test(c.stage)).map(c => `${c.stage}/${c.seat}`), log: (cp.enforcer_log || []).filter((l: any) => l.cure_reason).map((l: any) => `${l.rule} ${l.seat} ${l.item ?? ''} ${l.cure_status}: ${String(l.cure_reason).slice(0, 260)}`), saved, saves: data.writes.map((w: any) => w.rpc), record_bytes: Math.max(0, ...sizes), missing: [...missing], cost_usd: models?.spent() ?? 0, steps, calls };
 writeFileSync(join(out, 'result.json'), JSON.stringify(result, null, 1)); writeFileSync(join(out, 'state.json'), JSON.stringify(cp)); if (drive.files[0]) writeFileSync(join(out, 'transcript.md'), drive.files.at(-1).content);
 say(`SIMULATION, NOT A LIVE DEBATE   ${name}   engine ${engine.sha.slice(0, 9)}   ${engine.on.length} switches on`);
@@ -126,7 +143,7 @@ say(`OUTCOME ${result.outcome} ${result.split ?? ''}`); for (const l of headLine
 if (S.expected) say(`EXPECTED, written before the run by ${S.expected.by || 'NO NAME'} (${S.expected.rule || 'NO RULE NAMED'}): ${S.expected.result}`);
 if (engine.not_known.length) say(`settings with NO GO-LIVE ON RECORD, left off here: ${engine.not_known.join(', ')}`);
 say(`ended ${result.ended}${result.error ? '  ERROR ' + String(result.error).slice(0, 300) : ''}   ${steps.length} steps, ${calls.length} replies, ${Date.now() - t0} ms, model cost $${(models?.spent() ?? 0).toFixed(4)}`);
-const byModel = calls.filter(c => c.by.startsWith('model')); say(byModel.length ? `TESTED BY A MODEL: ${byModel.map(c => `${c.stage}/${c.seat} (${c.by.slice(6)})`).join(', ')}; every other reply is made` : 'NO MODEL WAS ASKED: this shows what the engine does with made replies, not what a model would write');
+if (recorded) say(`LIVE REPLIES of ${S.recorded.slice(12, -8)}: ${calls.filter(c => c.by === 'live reply').length}; MADE where that debate has none: ${calls.filter(c => c.by === 'values').map(c => `${c.stage}/${c.seat}`).join(', ') || 'none'}`); const byModel = calls.filter(c => c.by.startsWith('model')); say(byModel.length ? `TESTED BY A MODEL: ${byModel.map(c => `${c.stage}/${c.seat} (${c.by.slice(6)})`).join(', ')}; every other reply is made` : 'NO MODEL WAS ASKED: this shows what the engine does with made replies, not what a model would write');
 
 if (testdb) say(`SAVED in the test database: ${typeof saved.row === 'string' ? saved.row : `${saved.row.outcome} ${saved.row.panel_split}, ${saved.judgments.length} judgments, ${saved.enforcer_rows} enforcer rows`}; record ${saved.checkpoint?.chars} characters; ${saved.load.writes} writes, ${saved.load.chars} characters sent, largest ${saved.load.largest}, ${saved.load.trigger_runs} trigger runs; slowest ${saved.slowest[0]?.op} ${saved.slowest[0]?.elapsed_ms} ms of ${saved.limit_ms} here, which is not the live server's time${saved.refused.length ? `; REFUSED ${saved.refused.map((r: any) => `${r.op}: ${String(r.error).slice(0, 160)}`).join(' | ')}` : ''}`);
 if (result.returns.length) say(`sent back: ${result.returns.join(', ')}`); if (missing.size) say(`not in the material: ${missing.size} (see result.json)`); say(`result: ${join(out, 'result.json')}`); say(NOT_PROVED);

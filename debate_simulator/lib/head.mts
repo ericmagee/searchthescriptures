@@ -4,14 +4,15 @@ export type Head = { result: Record<string, string>; undecided: Record<string, s
 
 export function headOf(cp: any): Head {
   const judges = cp.panel_judgments || [], D = cp.bad_testimony_dashboard || {}, per = <T,>(f: (j: any) => T) => Object.fromEntries(judges.map((j: any) => [j.seat, f(j)])) as Record<string, T>;
-  const ledger = (D.phase2_ledger || []).filter((e: any) => !/WITHDRAWN|NARROWED|CORRECTED|ANSWERED|DROPPED/.test(String(e.status)) || Number(e.count) > 0); const flat = (t: any) => String(t || '').replace(/\s+/g, ' ');
+  const ledger = (D.phase2_ledger || []).filter((e: any) => String(e.status) === 'OPEN' || Number(e.count) > 0); // the entries that count; one answered or disputed counts nothing and is not owed to a judge
+  const flat = (t: any) => String(t || '').replace(/\s+/g, ' ');
   const firstPage = (seat: string) => { const t = String((cp.panel_meta?.prompts_sent || []).find((p: any) => p.seat === seat)?.text || ''); const at = t.lastIndexOf('\nTHE POSITIONS. Every line'); return at < 0 ? '' : flat(t.slice(at)); };
   return {
     result: per(j => [j.derived_outcome?.result_word ?? j.engine_result_word ?? j.verdict_tag ?? 'NONE', `DEFENDER ${j.defense_standing}`, `CHALLENGER ${j.challenge_standing}`].join(', ') + (j.removed ? ', NOT COUNTED' : '')),
     undecided: per(j => { const c = j.verdict_ledger?.collisions || []; return `${c.filter((x: any) => x.grade === 'UNDERDETERMINED').length} of ${c.length}`; }),
     conceded_by_count: (D.phase2_entered_conceded || []).map((x: any) => `${x.id} (${x.source})`),
     taken_back: per(j => (j.verdict_ledger?.concede_answers || []).filter((x: any) => x.answer === 'OVERRIDE').map((x: any) => x.id)),
-    report_reached: per(j => { const page = firstPage(j.seat); return `${ledger.filter((e: any) => page.includes(flat(e.quote))).length} of ${ledger.length} standing entries on its page`; }),
+    report_reached: per(j => { const page = firstPage(j.seat); return `${ledger.filter((e: any) => page.includes(flat(e.quote))).length} of ${ledger.length} counting entries on its page`; }),
     // A check graded MEETS needs no layers, by the page's own rule.
     four_layers: per(j => { const l = j.verdict_ledger || {}; const due = [...(l.links || []), ...(l.answer_checks || []).filter((a: any) => a.grade !== 'MEETS'), ...(l.collisions || [])]; const short = due.filter((d: any) => ['l1', 'l2', 'l3', 'l4'].some(k => !/\w{2}/.test(String(d.layers?.[k] ?? '').replace(/^(NONE|NOT LAID|NO VERSE|N\/A)\b.*/i, '')))); return `${due.length - short.length} of ${due.length} decisions show all four${short.length ? `; short: ${short.map((d: any) => d.id).join(' ')}` : ''}`; }),
   };

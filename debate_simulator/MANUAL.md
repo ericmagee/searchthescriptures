@@ -16,7 +16,9 @@ node --experimental-strip-types --no-warnings debate_simulator/sim.mts debate_si
 |---|---|
 | `sim.mts <situation> [--engine <commit>] [--quiet] [--exact]` | plays one situation |
 | `compare.mts <run A> <run B>` | old against new: each decision and each page that differs |
-| `check.mts` | proves the simulator true, in about 25 seconds: it plays the debate of 12-26 08:49 with the replies that debate stored, and sets 45 pages beside the live ones, letter for letter: all eight debater pages, all 35 pages of the three judges, the Central Enforcer and Final Oversight |
+| `set.mts <old commit> <new commit> [part of a name]` | plays every kept situation on both versions, about four minutes, and prints which are the same and which differ. Run it after each repair |
+| `check.mts [part of a name]` | proves the simulator true: it plays two live debates (12-26 08:49 on 41b6c6bc0, 12-27 06:56 on a66f18d1f) with the replies they stored, and sets 89 pages beside the live ones, letter for letter |
+| `make_material.mts <record> <replies> <date_time>` | makes starting material and proof out of a stored debate (part 7) |
 
 `--engine` plays the same situation on another version of the engine. A commit must be in your copy of git; if it is not, fetch its branch.
 
@@ -58,6 +60,8 @@ A situation is one JSON file in `situations/`.
 | `values` | what each role decides |
 | `faults` | replies that go wrong |
 | `plug` | a whole reply written by hand |
+| `recorded` | the replies a live debate stored, given again by the same seats. With `"recorded_else": "made"` a made reply stands in where that debate has none, and the result counts them. So one debate can be played on many versions with the judges' words held fixed: what then changes is the work of the engine; see `collapse_12-25` and `all_undecided_12-27` |
+| `expected` | `{"result":"...","rule":"...","by":"..."}`: what must come out, the rule or ruling it rests on, and the seat that wrote it before the run. That seat did not build the change |
 | `switches` | engine settings to turn on or off, for example `{"PRESS_CHECK_MARKS_ENABLED":"true"}` |
 
 Everything before `start.step` is starting material. Every decision from that step on is new.
@@ -143,7 +147,7 @@ Situations named `fault_...` hold a known fault: they must fail on the version t
 "faults": [ { "stage": "PANEL_JUDGING_CALL2", "seat": "spark", "time": 1, "kind": "cut" } ]
 ```
 
-`stage` is a pattern. `time` 1 is the first call of that stage and seat; leave it out for every call. `kind`: `cut` (the reply ends in the middle), `broken` (a wrong closing bracket), `empty`, `late` (time out), `refused` (add `code`, for example 429).
+`stage` is a pattern. `time` 1 is the first call of that stage and seat; leave it out for every call. `kind`: `cut` (the reply ends in the middle), `broken` (a wrong closing bracket), `short` (one closing mark too few), `empty`, `late` (time out), `refused` (add `code`, for example 429).
 
 ### A whole reply by hand
 
@@ -168,7 +172,12 @@ Use a model only where new wording or a new argument is what you are testing.
 
 `"save": {"limit_ms": 8000}` plays the engine's own save in a database of the simulator's own (PostgreSQL 17 inside the process), with the live save functions and their triggers. Its road to any address outside is refused. Every call of the engine is one transaction; one that takes longer than the limit is rolled back, as live. **The time is this machine's, not the live server's:** use it to set one version beside another, never to say that a save fits live. Triggers that only stamp or guard the audit log, and those of `app_state`, are left out. `node --experimental-strip-types debate_simulator/test_testdb.mts` proves it.
 
+**The price comes first.** Before the first paid call the run is played once for free, and every call to a model is printed with its price. If the sum passes the budget, nothing is sent. `--plan` prints that and stops. The prices count no saving from repeated text, so the bill can be lower. A whole sheet of Terra 6.1 or of Sol 6.1 on a full debate is more than one dollar by this count: such a run waits for the operator.
+
 ## 5. How to read a result
+
+The result opens with the items the operator reads first: the word of each judge, the challenges each left undecided, the links the Dashboard conceded and those taken back, whether the entries of bad testimony that count stand on each judge's page, and whether every decision shows all four layers. `compare.mts` prints the same head, old beside new. It ends with what is not proved and not played.
+
 
 `runs/<name>__<commit>/` holds:
 
@@ -198,13 +207,13 @@ Read in this order: `ended` and `ERROR`; `OUTCOME` and the three judges; `sent b
 
 Copy the folder under a new name, for example `debate_simulator_<your seat>/`, and work there. A copy shares nothing with another: its own engines, runs and situations. To keep a situation that others should have, put it back in the template's `situations/` with its `about` line.
 
-New starting material: a record of a finished debate, without its judges' part, as `material/start_<date>_<time>.json.gz`; and its verses and words in `material/words.json.gz`.
+New starting material: read two pieces of the stored record by hand, `record` and `replies`, save each as a file, and run `make_material.mts`. `record` is `debate_checkpoints.checkpoint` without `panel_judgments`, `panel_prompts`, `panel_prompt`, `panel_meta`, `conversation_history`, `enforcer_log`, `central_enforcer_ref` and `call_costs`. `replies` holds `conv` (each judge's conversation from the fifth message on), `p6`, `central`, `first` (check sums of the first pages), `costs` (step, seat, end, error of each call) and `debaters` (`conversation_history`). Then play it; the result names each verse and word that `material/words.json.gz` lacks.
 
 ## 8. Not built yet
 
 - [ ] An override of a keystone conceded by a side's own words: only the concede by count is made up in full.
 - [ ] Situations of the team's own past faults. **For the team:** each seat adds the faults it knows, one file each.
-- [ ] **For the team:** five settings of the live deployment are still not known (`not_known` in `material/live_settings.json`). They change none of the 45 proved pages.
+- [ ] **For the team:** four settings of the live deployment have no go-live on record (`not_known` in `material/live_settings.json`). They change none of the 45 pages of 12-26.
 - [ ] The pages of the Dashboard readers, of the grants, assumption, forfeit and closing checks and of the summary writer are built by the same engine code, but no live debate stored them, so they are not proved.
 
 ## 9. When something looks wrong
@@ -215,4 +224,7 @@ New starting material: a record of a finished debate, without its judges' part, 
 | `SIMULATOR: no value for <stage>/<seat>` | that role has no made reply yet: write one under `plug` |
 | `SIMULATOR: the road to ... is closed` | the engine tried to reach a network; nothing left the machine |
 | a send-back in `first_panel` | the engine's required form changed. Read the page named and mend the reply in `lib/responders.mts` |
+| `ITEM NOT ON THE PAGE` | the engine keeps an item that the judge's page does not print, or the other way: a fault of the version played |
+| `the live site runs vercel-dashboard/engine, and there these files differ` | the commit changed one copy of the engine and not the other |
+| `NOT SENT` | the planned calls to a model pass the budget |
 | `NOT TRUE TO THE ENGINE` | do not trust any run until it is mended |
