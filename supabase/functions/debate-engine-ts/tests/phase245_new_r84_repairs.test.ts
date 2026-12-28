@@ -202,7 +202,7 @@ test('NEW-R84-5: grade changes clear stale reason / break fields across reconsid
   assert.equal(ovAnsRes.ledger.answer_checks[0].quoted_answer, undefined, 'Changing to UNANSWERED must clear old quoted_answer');
 });
 
-test('NEW-R84-4: stepDebate sums elapsed_ms across multi-step stage runs and records STEP_1 / STEP_2', async () => {
+test('NEW-R84-4: stepDebate sums elapsed_ms across multi-step stage runs and records STEP_1 / STEP_2', async t => {
   const mkLedger = () => ({
     links: [{ id: 'D1', side: 'DEFENDER', status: 'STANDS', is_keystone: true }],
     answer_checks: [],
@@ -266,6 +266,10 @@ test('NEW-R84-4: stepDebate sums elapsed_ms across multi-step stage runs and rec
     },
   } as any;
 
+  // One audit a step: the sum of the steps is what is tested here.
+  const beside = process.env.AUDITS_SIDE_BY_SIDE_ENABLED;
+  process.env.AUDITS_SIDE_BY_SIDE_ENABLED = 'false';
+  t.after(() => (beside === undefined ? delete process.env.AUDITS_SIDE_BY_SIDE_ENABLED : (process.env.AUDITS_SIDE_BY_SIDE_ENABLED = beside)));
   const cp1 = await stepDebate(cp0, transports);
   assert.equal(cp1.stage_cursor, 'PANEL_P6_AUDIT');
   const s1 = cp1.stage_times?.PANEL_P6_AUDIT_STEP_1;

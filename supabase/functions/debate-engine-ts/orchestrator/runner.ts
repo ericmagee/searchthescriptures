@@ -1,6 +1,10 @@
+import { added } from '../core/side_by_side.ts';
+import { lastReadingRunsBeside, stageAfterCloses } from './after_closes.ts';
+import type { StageRun } from './after_closes.ts';
 import {
   stageBadTestimonyDashboard,
   stageBadTestimonyDashboardStep2,
+  stageGrantsBesideReadings,
   stagePhase2ReadingsStep1,
   stagePhase2ReadingsStep2,
 } from './stages_dashboard.ts';
@@ -60,7 +64,6 @@ import {
 export { resolveStageErrorEngine };
 import {
   stageGrounding,
-  stageMidDebateGrants,
   stagePrePanelAssumeAndSyn,
   stagePrePanelCloseChal,
   stagePrePanelCloseDef,
@@ -188,6 +191,20 @@ async function runStageCompat(
 ): Promise<DebateCheckpoint> {
   return await (fn as FlexibleStageFn)(cp, transports);
 }
+
+/** The steps between the last close and the last dashboard reading, and that reading. */
+const CHECKS_AFTER_CLOSES: Partial<Record<StageId, StageRun>> = {
+  SYNTHESIS: (cp, t) => stageSynthesis(cp, t),
+  GROUNDING: (cp, t) => runStageCompat(stageGrounding, cp, t),
+  PRE_PANEL_ASSUME_AND_SYN: (cp, t) => stagePrePanelAssumeAndSyn(cp, t),
+  PRE_PANEL_CLOSE_DEF: (cp, t) => stagePrePanelCloseDef(cp, t),
+  PRE_PANEL_CLOSE_CHAL: (cp, t) => stagePrePanelCloseChal(cp, t),
+  EARLY_SAVE: (cp, t) => stageEarlySave(cp, t),
+};
+const LAST_READING: Partial<Record<StageId, StageRun>> = {
+  BAD_TESTIMONY_DASHBOARD: (cp, t, deadline) => stageBadTestimonyDashboard(cp, t, deadline),
+  BAD_TESTIMONY_DASHBOARD_STEP2: (cp, t, deadline) => stageBadTestimonyDashboardStep2(cp, t, deadline),
+};
 
 /**
  * Creates a fresh JSON-serializable `DebateCheckpoint` at `INIT_SEATS`.
@@ -342,6 +359,8 @@ export async function stepDebate(
       next = await stageSingleRound(cp, transports, roundKey);
     } else if (retryKey) {
       next = await stageSingleRoundRetry(cp, transports, retryKey);
+    } else if (lastReadingRunsBeside(cp, CHECKS_AFTER_CLOSES)) {
+      next = await stageAfterCloses(cp, transports, CHECKS_AFTER_CLOSES, LAST_READING, () => isRunCancelled(cp, transports));
     } else {
       switch (current) {
         case 'INIT_SEATS':
@@ -360,7 +379,7 @@ export async function stepDebate(
           next = await stageGuardOrRegradeLoad(cp, transports);
           break;
         case 'MID_DEBATE_GRANTS_R2':
-          next = await stageMidDebateGrants(cp, transports, 'R2');
+          next = await stageGrantsBesideReadings(cp, transports, 'R2');
           break;
         case 'PHASE2_READINGS_R2_STEP1':
           next = await stagePhase2ReadingsStep1(cp, transports, 2);
@@ -369,7 +388,7 @@ export async function stepDebate(
           next = await stagePhase2ReadingsStep2(cp, transports, 2);
           break;
         case 'MID_DEBATE_GRANTS_R3':
-          next = await stageMidDebateGrants(cp, transports, 'R3');
+          next = await stageGrantsBesideReadings(cp, transports, 'R3');
           break;
         case 'PHASE2_READINGS_R3_STEP1':
           next = await stagePhase2ReadingsStep1(cp, transports, 3);
@@ -639,27 +658,30 @@ export async function stepDebate(
   // NEW-R84-4: preserve per-step timing AND accumulate total duration on any multi-step stage
   // (e.g. PANEL_P6_AUDIT per seat, PHASE2_READINGS_STEP1/2, PANEL_STEP2_RETRY) instead of overwriting.
   const prevStageTiming = cp.stage_times?.[current];
+  // Where the step ran more than one stage, its own first stage has given its time already.
+  const given = next.stage_times?.[current];
+  const ownTiming = given && given !== prevStageTiming ? given : timingEntry;
   const mergedCurrentTiming = prevStageTiming
     ? {
         started_at: prevStageTiming.started_at,
-        finished_at: timingEntry.finished_at,
-        elapsed_ms: (prevStageTiming.elapsed_ms || 0) + timingEntry.elapsed_ms,
+        finished_at: ownTiming.finished_at,
+        elapsed_ms: (prevStageTiming.elapsed_ms || 0) + ownTiming.elapsed_ms,
       }
-    : timingEntry;
+    : ownTiming;
   const multiStepTiming: Record<string, { started_at: string; finished_at: string; elapsed_ms: number }> = {};
   if (!enfStepNum && !srgStepNum && (prevStageTiming || next.stage_cursor === current)) {
     const stepPrefix = `${current}_STEP_`;
     const existingSteps = Object.keys(cp.stage_times || {}).filter(k => k.startsWith(stepPrefix)).length;
     if (prevStageTiming && existingSteps === 0) {
       multiStepTiming[`${stepPrefix}1`] = prevStageTiming;
-      multiStepTiming[`${stepPrefix}2`] = timingEntry;
+      multiStepTiming[`${stepPrefix}2`] = ownTiming;
     } else {
-      multiStepTiming[`${stepPrefix}${existingSteps + 1}`] = timingEntry;
+      multiStepTiming[`${stepPrefix}${existingSteps + 1}`] = ownTiming;
     }
   }
   const stamped: DebateCheckpoint = {
     ...next,
-    completed_stages: [...cp.completed_stages, current],
+    completed_stages: [...cp.completed_stages, current, ...added(cp.completed_stages, next.completed_stages).filter(s => s !== current)],
     stage_times: {
       ...(cp.stage_times || {}),
       ...(next.stage_times || {}),

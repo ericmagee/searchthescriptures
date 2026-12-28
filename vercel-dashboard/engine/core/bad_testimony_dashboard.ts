@@ -44,6 +44,7 @@ import {
   sameStepStands,
   sharedRuleDraft3,
 } from './circular_draft3.ts';
+import { notesForPage } from './side_by_side.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
 import { buildGrantsLists, extractNormalizedVerseRefs } from './panel_artifacts.ts';
 import {
@@ -5558,9 +5559,10 @@ export function formatDashboardPartABlock(
     }
   }
   // Draft 11 D5: reading-failure notices printed on the judges' page when Phase II is active.
-  if (phase2Extras.active && Array.isArray(state.phase2_reading_notes) && state.phase2_reading_notes.length > 0) {
+  const pageNotes = notesForPage(state.phase2_reading_notes);
+  if (phase2Extras.active && pageNotes.length > 0) {
     lines.push('');
-    for (const note of state.phase2_reading_notes) {
+    for (const note of pageNotes) {
       const cleanNote = String(note || '').trim();
       if (cleanNote) lines.push(cleanNote);
     }
@@ -5614,8 +5616,9 @@ export function formatDashboardPartBBlock(
       `  BACKUP_AUDIT=${e.backup_status || 'UNAUDITED'}${e.backup_audit_note ? ` (${e.backup_audit_note})` : ''} | ADMIN_SENDBACK=${e.admin_sendback_action || 'NONE'}${e.admin_sendback_note ? ` (${e.admin_sendback_note})` : ''}`,
     );
   }
-  if (state.warnings.length > 0) {
-    lines.push(`WARNINGS: ${state.warnings.join(' ; ')}`);
+  const notes = notesForPage(state.warnings);
+  if (notes.length > 0) {
+    lines.push(`WARNINGS: ${notes.join(' ; ')}`);
   }
   lines.push('=== END BAD TESTIMONY DASHBOARD -- PART B ===');
   return lines.join('\n');

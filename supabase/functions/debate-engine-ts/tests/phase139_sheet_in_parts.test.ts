@@ -134,7 +134,8 @@ async function withEnv(vars: Record<string, string>, fn: () => Promise<void> | v
     for (const [k, v] of Object.entries(prev)) v === undefined ? delete process.env[k] : (process.env[k] = v);
   }
 }
-const ON = { UNFINISHED_SHEET_NOT_COUNTED_ENABLED: 'true', JUDGE_SHEET_IN_PARTS_ENABLED: 'true' };
+// No model named: every judge gives its sheet in parts.
+const ON = { UNFINISHED_SHEET_NOT_COUNTED_ENABLED: 'true', JUDGE_SHEET_IN_PARTS_ENABLED: 'true', JUDGE_SHEET_IN_PARTS_MODELS: '', JUDGE_GOES_ON_WITH_PARTS_ENABLED: 'false' };
 
 // --- the cut -----------------------------------------------------------------------------------
 
@@ -612,7 +613,7 @@ test('SP-W12: weigh first ON: a collision with no meanings goes back before the 
   });
 });
 
-const WEIGH = { ...ON, JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'true', JUDGES_LAYERS_RULE_ENABLED: 'true' };
+const WEIGH = { ...ON, UNDECIDED_PRESSES_FINAL_ENABLED: 'false', JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'true', JUDGES_LAYERS_RULE_ENABLED: 'true' };
 const ruled = (d: string, c: string) => [
   { side: 'DEFENDER', meaning: 'It names the birth.', laid: [], ruling: d },
   { side: 'CHALLENGER', meaning: 'It names the birth.', laid: [], ruling: c },
@@ -761,5 +762,96 @@ test('SP-14: one judge named by its model is asked in parts, the others for the 
       const lg = j.verdict_ledger!;
       assert.deepEqual([...lg.links, ...lg.answer_checks, ...lg.collisions].map(x => x.id).sort(), [...ALL].sort(), j.seat);
     }
+  });
+});
+
+// --- a judge goes on with its own parts (Walls 19248 A 2, 19262 D 3) ------------------------------
+const GO_ON = { ...ON, JUDGE_GOES_ON_WITH_PARTS_ENABLED: 'true' };
+/** Each call moves the clock by `took`; the clock of the step is read from it. */
+async function clocked<T>(took: number, f: (tick: () => void) => Promise<T>): Promise<T> {
+  const real = Date.now;
+  let now = real();
+  Date.now = () => now;
+  try { return await f(() => { now += took; }); } finally { Date.now = real; }
+}
+const seatRecord = (cp: DebateCheckpoint) => cp.panel_judgments.map(j => JSON.stringify([j.seat, j.removed, j.verdict_ledger, j.verdict_tag, j.conversation_messages]));
+
+test('SP-15: the parts of a judge in one step, or cut after any part: the same requests and the same sheet', async () => {
+  const seatsOf = () => checkpoint([pendingSeat('sol'), pendingSeat('spark')]);
+  let one: any[] = [], oneByOne: any;
+  await withEnv(ON, async () => { oneByOne = await walk(seatsOf(), transports(honest, one)); });
+  const asked = (l: any[]) => l.map(r => JSON.stringify([r.seat, r.stage, r.messages])).sort();
+  await withEnv(GO_ON, async () => {
+    // 1 ms a call: one step. Longer calls cut the step after one, two, three parts and so on.
+    for (const [took, steps] of [[1, 1], [600_000, N], [260_000, Math.ceil(N / 1)], [130_000, Math.ceil(N / 2)], [90_000, Math.ceil(N / 3)]]) {
+      const seen: any[] = [];
+      const r = await clocked(took, tick => walk(seatsOf(), transports((q, ids) => { tick(); return reply(ids); }, seen)));
+      assert.equal(r.path.filter(p => p === 'PANEL_JUDGING_CALL2').length, steps, `${took} ms`);
+      assert.deepEqual(asked(seen), asked(one));
+      assert.deepEqual(seatRecord(r.cp), seatRecord(oneByOne.cp));
+      assert.equal(r.cp.call_costs.length, seen.length);
+    }
+  });
+});
+
+test('SP-16: a part begun beside the clock without a reply is asked anew in the next step, and still has its two attempts there', async () => {
+  await withEnv(GO_ON, async () => {
+    for (const [times, removed] of [[1, false], [2, false], [3, true]] as const) {
+      let n = 0;
+      const seen: any[] = [];
+      const r = await walk(checkpoint([pendingSeat('sol')]), transports((q, ids) => (q.stage.includes('PART2') && n++ < times ? new Error('step_deadline_exceeded') : reply(ids)), seen));
+      assert.equal(r.cp.panel_judgments[0].removed, removed, `${times}`);
+      const two = seen.filter(s => s.stage.includes('PART2')).map(s => s.stage.replace('PANEL_JUDGING_CALL2_', ''));
+      assert.deepEqual(two, ['PART2', 'PART2', 'PART2_RETRY'].slice(0, Math.min(times + 1, 3)));
+      assert.equal(r.cp.call_costs.length, seen.length, 'a call without a reply keeps its cost row');
+    }
+  });
+});
+
+test('SP-16b: a part lost for another reason than the clock has used its first attempt: one more, then a failed judge', async () => {
+  await withEnv(GO_ON, async () => {
+    for (const [times, removed] of [[1, false], [2, true]] as const) {
+      let n = 0;
+      const seen: any[] = [];
+      const r = await walk(checkpoint([pendingSeat('sol')]), transports((q, ids) => (q.stage.includes('PART2') && n++ < times ? new Error('HTTP 500') : reply(ids)), seen));
+      assert.equal(r.cp.panel_judgments[0].removed, removed, `${times}`);
+      const two = seen.filter(s => s.stage.includes('PART2')).map(s => s.stage.replace('PANEL_JUDGING_CALL2_', ''));
+      assert.deepEqual(two, ['PART2', 'PART2_RETRY']);
+      assert.equal(r.cp.call_costs.length, seen.length);
+    }
+  });
+});
+
+test('SP-16c: a ruling sent back beside the clock and cut by it is sent back once more in the next step; cut there too, the grades stand as cast', async () => {
+  await withEnv({ ...WEIGH, JUDGE_GOES_ON_WITH_PARTS_ENABLED: 'true' }, async () => {
+    for (const times of [1, 2]) {
+      let n = 0;
+      const seen: any[] = [];
+      const judge: Judge = (req, ids) =>
+        req.stage.endsWith('_RULINGS')
+          ? n++ < times ? (new Error('step_deadline_exceeded') as any) : reply(['P1'], {}, evenCols())
+          : reply(ids, {}, { ...evenCols(), P1: entry('P1', 'UNDERDETERMINED') });
+      const r = await walk(checkpoint([pendingSeat('sol')]), transports(judge, seen));
+      assert.equal(seen.filter(s => s.stage.endsWith('_RULINGS')).length, 2);
+      const c = r.cp.panel_judgments[0].verdict_ledger!.collisions.find(x => x.id === 'P1')!;
+      assert.equal(Boolean(c.weigh_first_lacks?.length), times === 2);
+      assert.equal(r.cp.panel_judgments[0].removed, false);
+      assert.equal(r.cp.call_costs.length, seen.length);
+    }
+  });
+});
+
+test('SP-17: a judge that fails goes to the reserve; the finished sheet of the other stands and is not asked again', async () => {
+  await withEnv(GO_ON, async () => {
+    const cp = checkpoint([pendingSeat('sol'), pendingSeat('spark')]);
+    (cp.seats as any).reserve = { seat: 'terra', fam: 'openai', api_model: 'model-terra', active: true };
+    const t = transports((req, ids) => (req.seat === 'spark' ? '' : reply(ids)));
+    let c = await stagePanelJudgingCall2(cp, t);
+    assert.equal(c.stage_cursor, 'PANEL_JUDGING_CALL2');
+    c = await stagePanelJudgingCall2(c, t);
+    assert.equal(c.stage_cursor, 'PANEL_RESERVE_SUB');
+    const [a, b] = c.pending_panel_sub!.slot_outcomes!;
+    assert.deepEqual([...a!.verdict_ledger!.links, ...a!.verdict_ledger!.answer_checks, ...a!.verdict_ledger!.collisions].map(x => x.id), ALL);
+    assert.equal(b, null);
   });
 });

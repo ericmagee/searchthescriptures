@@ -86,6 +86,19 @@ export const WORKING_BUILDS: readonly string[] = [
   // Where both Dashboard readers found a violation and the statement of the first cannot be sent, the statement of the
   // second is sent in its place, and the report says so. Both sides alike.
   'SECOND_ADMIN_STATEMENT_ENABLED',
+  // 4. Shorter debates: work that waited for a result it never reads runs beside it.
+  // The audits of the judges' statements run at one time.
+  'AUDITS_SIDE_BY_SIDE_ENABLED',
+  // A judge goes on with the next part of its own sheet without waiting for the other judges.
+  'JUDGE_GOES_ON_WITH_PARTS_ENABLED',
+  // The grants of Rounds 2 and 3 run beside the first dashboard readings of the same round.
+  'GRANTS_BESIDE_READINGS_ENABLED',
+  // A note that names the judge of an audit stays in the record and leaves the pages the models read.
+  'AUDIT_NOTES_OFF_PAGES_ENABLED',
+  // The Central Enforcer reads beside the parts of the judges' sheets; its result waits for its own step.
+  'CENTRAL_ENFORCER_READS_EARLY_ENABLED',
+  // The last dashboard reading runs right after the last close, beside the checks of the closes.
+  'LAST_READING_AFTER_CLOSE_ENABLED',
 ];
 
 /**
