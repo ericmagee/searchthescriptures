@@ -1,6 +1,6 @@
 {
  "name": "model_sonnet_opening_2",
- "about": "PAID. Opening 2 of three: the plain Challenger, Claude Sonnet 5.6 through OpenRouter, writes its Round 1 against the Oracle's opening of 12-28 0818, with the text of Wall 20460 C 3 on its page. Does it end with the DECLARED CHAIN, and does the last line answer the topic question? (Wall 20461, 4)",
+ "about": "PAID. Opening 2 of three: the plain Challenger, Claude Sonnet 5.6 at Anthropic itself (the first three, 28 December, went through OpenRouter), writes its Round 1 against the Oracle's opening of 12-28 0818, with the text of Wall 20460 C 3 on its page. Does it end with the DECLARED CHAIN, and does the last line answer the topic question? (Wall 20461, 4)",
  "engine": "d682159db",
  "patch": "plain_challenger_chain",
  "start": {
@@ -12,7 +12,7 @@
  "models": [
   {
    "stage": "ROUND_C1",
-   "fam": "openrouter",
+   "fam": "anthropic",
    "model": "anthropic/claude-sonnet-5.6",
    "max_tokens": 24000,
    "expect_tokens": 12000

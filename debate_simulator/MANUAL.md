@@ -178,7 +178,7 @@ Situations named `fault_...` hold a known fault: they must fail on the version t
 
 With no `fam` and `model`, the actual model of that role is asked, by the engine's own road. To ask another: `"fam": "deepseek", "model": "deepseek-flash"`. Name as many slots as you need; every other reply stays made. `max_tokens` limits the reply.
 
-The dearest each call can be is booked before it is sent. A call that would pass the budget is not sent. The budget is $1 where the situation names none, and never above $1.50. Up to $1.50 needs no leave of the operator; a run that would cost more is his to allow first. Where one question needs two runs, the limit holds for both together, and you watch the sum yourself. Each raw reply is saved in `paid.jsonl` before it is read. A model with no price in the dated list, or no key in your container, is not called.
+The dearest each call can be is booked before it is sent. A call that would pass the budget is not sent. The budget is $1 where the situation names none, and never above $1.50. Up to $1.50 needs no leave of the operator; a run that would cost more is his to allow first. Where one question needs two runs, the limit holds for both together, and you watch the sum yourself. Each raw reply is saved in `paid.jsonl` before it is read. A model with no price in the dated list, or no key in your container, is not called. Every model is called at its own vendor with the vendor's key. OpenRouter is not used, because it causes time outs; a slot with `"fam": "openrouter"` is refused.
 
 Use a model only where new wording or a new argument is what you are testing.
 
