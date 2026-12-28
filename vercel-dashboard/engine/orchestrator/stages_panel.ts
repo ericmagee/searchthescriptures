@@ -260,6 +260,7 @@ import {
   hasValidLayerLinks,
   isSubstantiveLayerValue,
   isWeighFirstFormDefect,
+  pressStandsAsCast,
   judgesLeftOutLayersConsequenceEnabled,
   mergeLedgerPreservingEarlierValidGrades,
   mergeStatementEntries,
@@ -4817,7 +4818,7 @@ export async function runUnfinishedSheetAskForOutcomes(
         }
         const weighFirst = val.defects.filter(d => isWeighFirstFormDefect(d));
         if (weighFirst.length > 0) stampUnresolvedWeighFirstLacks(ledger, weighFirst);
-        const formDefects = val.defects.filter(d => !isWeighFirstFormDefect(d));
+        const formDefects = val.defects.filter(d => !isWeighFirstFormDefect(d) && !isUndecidedPressesReturnDefect(d));
         if (dashCfg.violationStatementsEnabled) {
           const charged = new Set([
             ...askedIds,
@@ -12918,7 +12919,7 @@ async function applyV2ViolationReplyToSeat(
       if (!changed) return;
       const trialVal = validateJudgeLedger(trial, cp.rounds, kjvCheck, cp.canonical_checklist, valOpts);
       const newDefects = trialVal.defects.filter(
-        d => !isWeighFirstFormDefect(d) && !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
+        d => !isWeighFirstFormDefect(d) && !pressStandsAsCast(d, workingLedger, trial) && !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
       );
       if (newDefects.length === 0 && (!extraValidCheck || extraValidCheck(trial))) {
         stampUnresolvedWeighFirstLacks(trial, trialVal.defects);

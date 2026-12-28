@@ -11,7 +11,7 @@ import type { ReconShown } from './recon_shown.ts';
 import { reasonIsCircular, struckAsCircular } from './break_words.ts';
 import { keystoneStatementEnabled, parseKeystoneEntries, type KeystoneEntry } from './keystone_statement.ts';
 import { breakRuleSignedWordsEnabled, NO_OTHER_LINK_NAMED, openCollisionsWithoutOtherLink } from './break_rule.ts';
-import { findUndecidedPressesJudgeDefects, undecidedPressesFinalEnabled } from './undecided_presses.ts';
+import { findUndecidedPressesJudgeDefects, isUndecidedPressesReturnDefect, undecidedPressesFinalEnabled } from './undecided_presses.ts';
 import { decisionsGroundedOnSilence, silenceNotAGroundEnabled } from './silence_ground.ts';
 import { linkIdNow } from './concede_repairs.ts';
 import { circularGroundQuoted, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from './circular_ground.ts';
@@ -4213,6 +4213,18 @@ export interface ValidateLedgerOptions {
   kjvTextByRef?: Map<string, string> | Record<string, string>;
 }
 
+/**
+ * A press left undecided without its ground is asked for once, and then stands as cast. So where a later correction
+ * leaves the grade of that press as it was, the ground that is missing there refuses no correction of another item. A
+ * correction that itself leaves the press undecided without a ground is refused as before. No grade is changed here.
+ */
+export function pressStandsAsCast(d: LedgerDefect, before: VerdictLedger, after: VerdictLedger): boolean {
+  if (!isUndecidedPressesReturnDefect(d)) return false;
+  const gradeIn = (l: VerdictLedger): string | undefined =>
+    (l.collisions || []).find(c => c.id.trim().toUpperCase() === d.item_id.trim().toUpperCase())?.grade;
+  return gradeIn(before) !== undefined && gradeIn(before) === gradeIn(after);
+}
+
 export function isWeighFirstFormDefect(d: { code?: string } | null | undefined): boolean {
   const c = d?.code;
   return (
@@ -7133,6 +7145,7 @@ export function applyReconsiderationAndOversight(
     const introduced = val.defects.filter(
       d =>
         !isWeighFirstFormDefect(d) &&
+        !pressStandsAsCast(d, next, candidate) &&
         (d.item_id.toUpperCase() === idKey ||
           !baselineDefectKeys.has(`${d.item_id.toUpperCase()}|${d.code}`)),
     );
@@ -7844,7 +7857,7 @@ export function applyJudgeOversightAnswers(
     mergedValOpts,
   );
   const introduced = batchVal.defects.filter(
-    d => !isWeighFirstFormDefect(d) && !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
+    d => !isWeighFirstFormDefect(d) && !pressStandsAsCast(d, ledger, candidate) && !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
   );
   if (introduced.length === 0) {
     stampUnresolvedWeighFirstLacks(candidate, batchVal.defects);
@@ -7890,7 +7903,7 @@ export function applyJudgeOversightAnswers(
     mergedValOpts,
   );
   const reIntro = reVal.defects.filter(
-    d => !isWeighFirstFormDefect(d) && !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
+    d => !isWeighFirstFormDefect(d) && !pressStandsAsCast(d, ledger, recheck) && !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
   );
   if (reIntro.length > 0) {
     for (const item of keptBatch) {
@@ -8670,7 +8683,7 @@ export function applyTempLayerStatementReply(params: {
             params.valOpts,
           );
           const newDefects = trialVal.defects.filter(
-            d => !isWeighFirstFormDefect(d) && !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
+            d => !isWeighFirstFormDefect(d) && !pressStandsAsCast(d, workingLedger, trial) && !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
           );
           if (newDefects.length === 0) {
             stampUnresolvedWeighFirstLacks(trial, trialVal.defects);

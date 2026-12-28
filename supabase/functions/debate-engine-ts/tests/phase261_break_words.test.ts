@@ -10,6 +10,9 @@ import { circularGroundStatementRule, gradeWordsWithGround } from '../core/circu
 import { judgeStatementRule, statementToo } from '../core/answer_check_condition.ts';
 import {
   applyJudgeLayersSendBackReply,
+  applyJudgeOversightAnswers,
+  applyReconsiderationAndOversight,
+  applyTempLayerStatementReply,
   findJudgeDecisionsMissingLayers,
   parseJudgeLayersSendBackReply,
   resolveValidatedReconAcceptGrade,
@@ -23,6 +26,7 @@ import {
   buildVerdictLedgerJudgeMessages,
   buildVerdictLedgerRetryUserPrompt,
 } from '../prompts/panel_prompts.ts';
+import { stagePanelV2ViolationReply } from '../orchestrator/stages_panel.ts';
 
 const SETTING = 'UNDECIDED_PRESSES_FINAL_ENABLED';
 const DRAFT3 = 'CIRCULAR_RULE_DRAFT3_ENABLED';
@@ -166,6 +170,115 @@ test('BW-7: where sheets have no `statement`, the circular rule asks for none an
   const all = asLive(true, () => [gradeWordsWithGround('Quote the circular step in `reason`.'), pages().judge, pages().sendBack].join('\n'), off);
   assert.ok(!all.includes('`statement`') && !all.includes('the TEST, shown'));
   assert.deepEqual(asLive(true, () => lacks(ledgerWith('D1', CIRCULAR)), off), []);
+});
+
+const SAID = { ...LAYERS, statement: 'The rows in these layers lead to this decision.' };
+/** One link struck, its press answered with a miss, and the press left undecided without its ground. */
+const openSheet = (link: string, v: string, side: string): VerdictLedger =>
+  ({
+    links: [{ id: link, side, status: 'UNFOOTED_L4', reason: 'The [L3] rows do not support the [L4].', layers: SAID }],
+    answer_checks: [{ id: v, side, verse: 'Matthew 1:20', grade: 'MISSES', quoted_answer: 'the row names the Holy Ghost', layers: SAID }],
+    collisions: [{ id: 'P1', def_link: side === 'DEFENDER' ? link : null, chal_link: side === 'DEFENDER' ? null : link, verse: 'Matthew 1:20', grade: 'UNDERDETERMINED', reason: 'Both readings are open.', layers: LAYERS }],
+  }) as unknown as VerdictLedger;
+const SIDES = [['D1', 'DEFENDER', 'CR3'], ['C1', 'CHALLENGER', 'DR3']] as const;
+const recordOf = (link: string, side: string, round: string) => ({
+  rounds: { ...ROUNDS, [round]: `[${round}]\nANSWER TO Matthew 1:20: the row names the Holy Ghost and names no man.` },
+  checklist: {
+    ...CHECKLIST,
+    pressed_verses: [{ id: 'V1', side, verse: 'Matthew 1:20', target_link: link }],
+    collisions: [{ id: 'P1', def_link: side === 'DEFENDER' ? link : null, chal_link: side === 'DEFENDER' ? null : link, verse: 'Matthew 1:20' }],
+  },
+});
+/** The same sheet with its answer met and its press standing. */
+const standing = (link: string, side: string): VerdictLedger => {
+  const l = openSheet(link, 'V1', side);
+  l.collisions[0].grade = 'STANDS' as never;
+  l.answer_checks[0].grade = 'MEETS' as never;
+  return l;
+};
+
+test('BW-8: a press that stands undecided after its one return refuses no correction of another item, both sides alike', () => {
+  for (const [link, side, round] of SIDES) {
+    const ctx = recordOf(link, side, round) as never;
+    const find = (item_id: string, kind: string, current_grade: string) => ({ seat: 's', item_id, kind, current_grade, verdict: 'VETO', reason: 'r', layers: LAYERS });
+    const words = `[${round}] "the row names the Holy Ghost and names no man" meets the press.`;
+    const oversight = () =>
+      applyJudgeOversightAnswers(
+        openSheet(link, 'V1', side),
+        [find('V1', 'answer_check', 'MISSES'), find(link, 'link', 'UNFOOTED_L4')] as never,
+        [{ item_id: 'V1', answer: 'CORRECTED', grade: 'MEETS', words }, { item_id: link, answer: 'CORRECTED', grade: 'STANDS', words, layers: LAYERS }] as never,
+        ctx,
+      ).corrected_ids;
+    assert.deepEqual(asLive(false, oversight), ['V1', link]);
+    assert.deepEqual(asLive(true, oversight), ['V1', link]);
+    // Beside a correction that is refused for its own fault, the sound one still enters.
+    const two = openSheet(link, 'V1', side);
+    two.collisions.push({ ...two.collisions[0], id: 'P2', grade: 'STANDS' as never });
+    const both = { ...recordOf(link, side, round) };
+    both.checklist = { ...both.checklist, collisions: [both.checklist.collisions[0], { ...both.checklist.collisions[0], id: 'P2' }] };
+    const mixed = asLive(true, () =>
+      applyJudgeOversightAnswers(two, [find('V1', 'answer_check', 'MISSES'), find('P2', 'collision', 'STANDS')] as never, [{ item_id: 'V1', answer: 'CORRECTED', grade: 'MEETS', words }, { item_id: 'P2', answer: 'CORRECTED', grade: 'UNDERDETERMINED', words: 'Both readings are open.', layers: LAYERS }] as never, both as never),
+    );
+    assert.deepEqual([mixed.corrected_ids, mixed.form_invalid_items.map(x => x.item_id)], [['V1'], ['P2']]);
+    const recon = (item_id: string, kind: string, grade: string, from: VerdictLedger) =>
+      applyReconsiderationAndOversight(from, 's', { items: [{ id: item_id, kind, grade, layers: LAYERS, reason: 'r' }] } as never, [{ item_id, action: 'ACCEPT', new_grade: grade, reason: words, layers: LAYERS }] as never, [], undefined, ctx).applied;
+    assert.equal(asLive(true, () => recon('V1', 'answer_check', 'MEETS', openSheet(link, 'V1', side))), 1);
+    // A correction that itself leaves the press undecided without a ground is refused, as before.
+    const stands = standing(link, side);
+    assert.equal(asLive(true, () => recon('P1', 'collision', 'UNDERDETERMINED', stands)), 0);
+    assert.equal(asLive(false, () => recon('P1', 'collision', 'UNDERDETERMINED', stands)), 1);
+  }
+});
+
+test('BW-9: the same for the layer statements: an answer, a link beside it, and the press itself', () => {
+  for (const [link, side, round] of SIDES) {
+    const { rounds, checklist } = recordOf(link, side, round);
+    const run = (ledger: VerdictLedger, target: Record<string, unknown>, reply: Record<string, unknown>) =>
+      asLive(true, () => applyTempLayerStatementReply({ seat: 's', ledger, targets: [{ side, link_label: link, verse: 'Matthew 1:20', ...target }] as never, targetVerses: ['Matthew 1:20'], rawReply: JSON.stringify(reply), rounds, checklist: checklist as never })).ledger;
+    const quoted_answer = 'the row names the Holy Ghost and names no man';
+    const answer = run(openSheet(link, 'V1', side), { id: 'V1', kind: 'answer_check', first_grade: 'MISSES' }, {
+      statements: [{ id: 'V1', quoted_answer, grade: 'MEETS', layers: LAYERS }],
+      coupled_changes: { links: [{ id: link, status: 'STANDS', layers: LAYERS, reason: 'The rows lead to the step.' }] },
+    });
+    assert.deepEqual([answer.answer_checks[0].grade, answer.links[0].status, answer.collisions[0].grade], ['MEETS', 'STANDS', 'UNDERDETERMINED']);
+    const press = { statements: [{ id: 'P1', quoted_answer, grade: 'UNDERDETERMINED', layers: LAYERS, reason: 'Both readings are open.' }] };
+    assert.equal(run(standing(link, side), { id: 'P1', kind: 'collision', first_grade: 'STANDS' }, press).collisions[0].grade, 'STANDS');
+    const coupled = run(standing(link, side), { id: 'V1', kind: 'answer_check', first_grade: 'MEETS' }, {
+      statements: [{ id: 'V1', quoted_answer, grade: 'MEETS', layers: LAYERS }],
+      coupled_changes: { collisions: [{ id: 'P1', grade: 'UNDERDETERMINED', layers: LAYERS, reason: 'Both readings are open.' }] },
+    });
+    assert.equal(coupled.collisions[0].grade, 'STANDS');
+  }
+});
+
+test('BW-10: the same for the answer to a violation', async () => {
+  const saved = { ...process.env };
+  try {
+    putBuildsToWork(process.env);
+    process.env.JUDGES_LAYERS_RULE_ENABLED = 'true';
+    for (const [link, side, round] of SIDES) {
+      const { rounds, checklist } = recordOf(link, side, round);
+      const play = async (ledger: VerdictLedger, item_id: string, reply: Record<string, unknown>): Promise<VerdictLedger> => {
+        const violation = { num: 1, seat: 'sol', source: 'P6_READING', kind: 'outside', commitment: 2, commitment_sentence: 'Commitment 2.', own_words: 'q', what_it_did: `a grade on ${item_id}`, why_breaks_rule: 'It breaks Commitment 2.', layers: null, item_id, judge_action: 'DID NOT ANSWER' };
+        const cp = {
+          run_token: 't', topic: 'T', rounds, canonical_checklist: checklist, call_costs: [], enforcer_log: [], stage_cursor: 'PANEL_V2_VIOLATION_REPLY',
+          request: { topic: 'T', bad_testimony_dashboard: { enabled: true, violationStatementsEnabled: true, statementHeldAgainstGradesEnabled: true } },
+          bad_testimony_dashboard: { entries: [], phase2_judge_violations: { sol: [violation] } },
+          panel_judgments: [{ seat: 'sol', removed: false, api_model: 'm', fam: 'openai', raw_text: '{}', verdict_ledger: ledger, conversation_messages: [{ role: 'system', content: 's' }] }],
+        };
+        const text = JSON.stringify({ violation_answers: [{ num: 1, answer: 'CORRECTED', words: 'The grade is corrected.' }], ...reply });
+        const db = { readVersesByRefs: async () => [] };
+        return (await stagePanelV2ViolationReply(cp as never, { db, llm: { call: async () => ({ text, ms: 1 }) } } as never)).panel_judgments[0].verdict_ledger!;
+      };
+      const met = { ...openSheet(link, 'V1', side).answer_checks[0], grade: 'MEETS', layers: undefined, statement: `[${round}] "the row names the Holy Ghost and names no man" meets the press.` };
+      assert.equal((await play(openSheet(link, 'V1', side), 'V1', { answer_checks: [met] })).answer_checks[0].grade, 'MEETS');
+      const open = { ...openSheet(link, 'V1', side).collisions[0] };
+      assert.equal((await play(standing(link, side), 'P1', { collisions: [open] })).collisions[0].grade, 'STANDS');
+    }
+  } finally {
+    for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
+    Object.assign(process.env, saved);
+  }
 });
 
 test('BW-6: the word stands at the beginning of the reason, marks before it left out', () => {
