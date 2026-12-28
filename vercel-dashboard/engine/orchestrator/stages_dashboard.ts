@@ -1,4 +1,16 @@
+import {
+  WHOLE_ROUNDS_SYSTEM,
+  changesToSendBack,
+  joinKeystoneChanges,
+  numberWholeRoundLines,
+  parseKeystoneChanges,
+  sendBackPage,
+  wholeRoundsPage,
+  withMendedChanges,
+} from '../core/keystone_rounds_whole.ts';
+import type { KeystoneChange, WholeRoundsJoin } from '../core/keystone_rounds_whole.ts';
 import { decisionStatementsEnabled, READER_STATEMENT_RULE } from '../core/decision_statements.ts';
+import { frozenKeystoneEnabled, readerWordsFrozen } from '../core/frozen_keystone_words.ts';
 import { withoutChargesNotAsked } from '../core/record_repairs.ts';
 import { circularChecksEnabled } from '../core/circular_checks.ts';
 import { linkFieldFor } from '../core/reader_link.ts';
@@ -50,6 +62,7 @@ import {
   extractOrder7KeystoneRefs,
   order7RowsOfKeystone,
   versesOfOrder7Entry,
+  lastPartANumber,
   getEffectiveOrder7KeystoneSystemPrompt,
   getEffectiveOrder7SortSystemPrompt,
   hasApprovedPartAPrompts,
@@ -461,7 +474,7 @@ export interface DashboardModelCallSpec {
   stream: boolean;
   systemPrompt: string;
   userPrompt: string;
-  requiredArrayKey: 'entries' | 'flags' | 'decisions' | 'items';
+  requiredArrayKey: 'entries' | 'flags' | 'decisions' | 'items' | 'changes';
   /** Item E (WALL-17092 #3): optional per-invocation attempt cap (default 2) and prior attempt count offset (default 0). */
   maxAttempts?: number;
   attemptOffset?: number;
@@ -817,6 +830,8 @@ export async function callDashboardModelWithRetry(
       }
 
       const obj = extractDashboardJsonObject(rawText);
+      // The keystone readers write {"changes":"NONE"} where no sentence changes the declared one.
+      if (obj && spec.requiredArrayKey === 'changes' && /^\s*none\.?\s*$/i.test(String(obj.changes ?? ''))) obj.changes = [];
       if (!obj || !Array.isArray(obj[spec.requiredArrayKey])) {
         lastError = `Invalid JSON or missing top-level "${spec.requiredArrayKey}" array`;
         attempts.push({
@@ -4142,7 +4157,7 @@ export async function stagePhase2ReadingsStep2(
               temperature: cfg.adminTemperature,
               timeoutMs: cfg.adminTimeoutMs,
               stream: cfg.adminFam === 'zai',
-              systemPrompt: String(prompts.keystoneP4Prompt || ''),
+              systemPrompt: readerWordsFrozen(String(prompts.keystoneP4Prompt || '')),
               userPrompt: p4UserPrompt,
               requiredArrayKey: 'items',
             },
@@ -4163,7 +4178,7 @@ export async function stagePhase2ReadingsStep2(
               temperature: null,
               timeoutMs: cfg.backupTimeoutMs,
               stream: false,
-              systemPrompt: String(prompts.keystoneP4Prompt || ''),
+              systemPrompt: readerWordsFrozen(String(prompts.keystoneP4Prompt || '')),
               userPrompt: p4UserPrompt,
               requiredArrayKey: 'items',
             },
@@ -4202,7 +4217,7 @@ export async function stagePhase2ReadingsStep2(
                 temperature: cfg.adminTemperature,
                 timeoutMs: cfg.adminTimeoutMs,
                 stream: cfg.adminFam === 'zai',
-                systemPrompt: String(prompts.keystoneP4Prompt || ''),
+                systemPrompt: readerWordsFrozen(String(prompts.keystoneP4Prompt || '')),
                 requiredArrayKey: 'items',
               },
               addedCosts,
@@ -4226,7 +4241,7 @@ export async function stagePhase2ReadingsStep2(
                 temperature: null,
                 timeoutMs: cfg.backupTimeoutMs,
                 stream: false,
-                systemPrompt: String(prompts.keystoneP4Prompt || ''),
+                systemPrompt: readerWordsFrozen(String(prompts.keystoneP4Prompt || '')),
                 requiredArrayKey: 'items',
               },
               addedCosts,
@@ -4386,7 +4401,7 @@ export async function ensureOrder7PostureSigned(params: {
   stepDeadlineMs?: number;
   warnings?: string[];
 }): Promise<Order7PostureSignState> {
-  const stored = params.prevDash?.order7_posture;
+  const stored = params.prevDash?.order7_posture ?? params.cp.keystone_reader_posture;
   if (stored?.terra_c_accepted && stored?.terra_d_accepted) {
     return stored;
   }
@@ -4718,7 +4733,77 @@ async function readOrder7VersesWithOneRetry(
 const ENTRIES_WERE_ENTERED = ' The entries of that reading were entered, and their headings and counts include them.';
 const entriesOfRound4Entered = (notes: string[]): boolean => !notes.some(n => n.startsWith('READING AFTER ROUND 4: NOT COMPLETE.'));
 
-export async function runOrder7AfterRound4(params: {
+// WALL-17334 #2 / WALL-17337 #5 / WALL-17338 #3 + WALL-17348 F5: resolve whole KJV [L1] verse(s)
+// cited by either reader on every joined line with 1 retry; if lookup fails again, omit the added
+// [L1] line rather than printing a false "NOT FOUND IN THE KING JAMES TEXT".
+async function setVersesOfEnteredLines(
+  enteredLines: NonNullable<Order7KeystoneSideState['joined_lines' | 'own_words_lines']>[number][],
+  kjvMap: Map<string, string>,
+  side: BadTestimonySide,
+  transports: OrchestratorTransports,
+  warnings: string[],
+): Promise<void> {
+  if (enteredLines.length === 0) return;
+  const missingL1Refs: Array<{ book: string; chapter: number; verse: number; key: string }> = [];
+  const seenMissing = new Set<string>();
+  for (const jl of enteredLines) {
+    for (const src of versesOfOrder7Entry(jl)) {
+      for (const r of extractOrder7KeystoneRefs(src)) {
+        if (!kjvMap.has(r.key) && !seenMissing.has(r.key)) {
+          seenMissing.add(r.key);
+          missingL1Refs.push({ book: r.book, chapter: r.chapter, verse: r.verse, key: r.key });
+        }
+      }
+    }
+  }
+  const failedL1Keys = new Set<string>();
+  if (missingL1Refs.length > 0 && transports.db?.readVersesByRefs) {
+    const lookupRes = await readOrder7VersesWithOneRetry(
+      transports.db.readVersesByRefs,
+      missingL1Refs.map(r => ({ book: r.book, chapter: r.chapter, verse: r.verse })),
+    );
+    if (lookupRes.ok) {
+      for (const row of lookupRes.rows) {
+        if (row && row.book && row.chapter != null && row.verse != null && row.text) {
+          const key = `${String(row.book).trim()} ${row.chapter}:${row.verse}`.toLowerCase();
+          kjvMap.set(key, String(row.text).trim());
+        }
+      }
+    } else {
+      warnings.push(
+        `Order 7 kjv_verses [L1] lookup failed after retry for ${side}: ${lookupRes.error.slice(0, 200)}`,
+      );
+      for (const r of missingL1Refs) failedL1Keys.add(r.key);
+    }
+  }
+  for (const jl of enteredLines) {
+    const seenL1 = new Set<string>();
+    const l1Entries: Array<{ ref: string; text: string }> = [];
+    const l1FailedKeys: string[] = [];
+    for (const src of versesOfOrder7Entry(jl)) {
+      for (const r of extractOrder7KeystoneRefs(src)) {
+        if (seenL1.has(r.key)) continue;
+        seenL1.add(r.key);
+        const found = kjvMap.get(r.key) || kjvMap.get(r.ref.toLowerCase());
+        if (found) {
+          l1Entries.push({ ref: r.ref, text: found });
+        } else if (failedL1Keys.has(r.key)) {
+          l1FailedKeys.push(r.key);
+        } else {
+          l1Entries.push({ ref: r.ref, text: ORDER7_KEYSTONE_ROW_NOT_FOUND });
+        }
+      }
+    }
+    if (l1Entries.length > 0) {
+      jl.l1_kjv_verses = l1Entries;
+    }
+    if (l1FailedKeys.length > 0) {
+      jl.l1_kjv_lookup_failed_keys = l1FailedKeys;
+    }
+  }
+}
+
+interface Order7AfterRound4Params {
   cp: DebateCheckpoint;
   transports: OrchestratorTransports;
   cfg: BadTestimonyDashboardConfig;
@@ -4730,12 +4815,150 @@ export async function runOrder7AfterRound4(params: {
   readingNotes: string[];
   entryReadingRun: boolean;
   stepDeadlineMs?: number;
-}): Promise<{
+}
+interface Order7AfterRound4 {
   order7Posture: Order7PostureSignState | null;
   order7Sort: Order7SortState;
   order7Keystone: Partial<Record<BadTestimonySide, Order7KeystoneSideState>>;
   keystoneDecisions: Phase2KeystoneConcedeDecision[];
-}> {
+}
+
+/** One side's later rounds, whole, to the two keystone readers (core/keystone_rounds_whole.ts). Null: not complete. */
+async function readLaterRoundsWhole(
+  p: Order7AfterRound4Params,
+  ke: BadTestimonyKeystoneGrantsEntry,
+  page: string,
+  posture: Order7PostureSignState,
+  stepDeadlineMs: number,
+): Promise<WholeRoundsJoin | null> {
+  const { cfg, warnings } = p;
+  const ask = async (seat: 'terra-C' | 'terra-D'): Promise<KeystoneChange[] | null> => {
+    const mine = seat === 'terra-C' ? 'terra_c' : 'terra_d';
+    const call = (userPrompt: string, suffix = '') =>
+      callDashboardModelWithRetry(
+        p.cp,
+        p.transports,
+        {
+          role: 'ORDER7_KEYSTONE',
+          stage: `KEYSTONE_ROUNDS_WHOLE_${ke.side}_${mine.toUpperCase()}${suffix}`,
+          seat,
+          model: cfg.order7Model,
+          fam: cfg.order7Fam,
+          maxTokens: cfg.order7MaxCompletionTokens,
+          temperature: null,
+          timeoutMs: cfg.order7TimeoutMs,
+          stream: false,
+          systemPrompt: WHOLE_ROUNDS_SYSTEM,
+          userPrompt,
+          requiredArrayKey: 'changes',
+          postureTurns: {
+            prompt: getEffectiveReaderPosturePrompt(undefined, warnings),
+            reply: posture[`${mine}_reply`],
+            accepted: posture[`${mine}_accepted`],
+          },
+        },
+        p.addedCosts,
+        stepDeadlineMs,
+        warnings,
+      );
+    const first = await call(page);
+    if (first.record.attempt_status !== 'OK') return null;
+    const list = parseKeystoneChanges(first.parsedObj);
+    const bad = changesToSendBack(list, ke.side, p.rounds);
+    if (bad.length === 0) return list;
+    const again = await call(sendBackPage(bad, page), '_LAYERS_SENDBACK');
+    return again.record.attempt_status === 'OK' ? withMendedChanges(list, bad, again.parsedObj) : null;
+  };
+  const [c, d] = await Promise.all([ask('terra-C'), ask('terra-D')]);
+  return c && d ? joinKeystoneChanges(ke.side, ke.keystone_id, p.rounds, c, d) : null;
+}
+
+/**
+ * The keystone readers after Round 4. With the frozen keystone the two readers get, beside the numbered lines, the
+ * later rounds of each side whole; what both name there enters with the lines, whatever became of the other reading.
+ */
+export async function runOrder7AfterRound4(params: Order7AfterRound4Params): Promise<Order7AfterRound4> {
+  const { cp, cfg, rounds, warnings, readingNotes } = params;
+  const pages = frozenKeystoneEnabled() && cfg.order7KeystoneConcedeEnabled
+    ? params.keystoneGrantsEntries
+        // A debate begun before the setting was never told of the rule.
+        .filter(ke => cp.keystone_lines?.some(r => r.round_key === (ke.side === 'DEFENDER' ? 'D1' : 'C1')))
+        .map(ke => ({ ke, page: wholeRoundsPage(ke.side, rounds) }))
+        .filter(x => x.page)
+    : [];
+  if (pages.length === 0) return await readOrder7LinesAfterRound4(params);
+
+  const stepDeadlineMs = params.stepDeadlineMs ?? Date.now() + PHASE2_STEP_BUDGET_MS;
+  const order7Posture = await ensureOrder7PostureSigned({ ...params, stepDeadlineMs });
+  const prevDash = { ...(params.prevDash || {}), order7_posture: order7Posture } as BadTestimonyDashboardState;
+  const [out, joins] = await Promise.all([
+    readOrder7LinesAfterRound4({ ...params, prevDash, stepDeadlineMs }),
+    Promise.all(pages.map(({ ke, page }) => readLaterRoundsWhole(params, ke, page, order7Posture, stepDeadlineMs))),
+  ]);
+  let last = lastPartANumber(params.keystoneGrantsEntries);
+  for (const [i, { ke }] of pages.entries()) {
+    const join = joins[i];
+    if (!join) {
+      readingNotes.push(`KEYSTONE CHECK OF THE ROUNDS WHOLE (${ke.side}): NOT COMPLETE. Nothing is conceded from it.`);
+      continue;
+    }
+    warnings.push(...join.warnings);
+    const all = withLinesAskedOffPage(ke);
+    last = numberWholeRoundLines(
+      join,
+      [...all.grants, ...all.other_side_called_grants, ...all.later_restated_keystone_lines.map(r => ({ num: r.num, round: r.round, quote: r.line }))],
+      last,
+    );
+    if (join.entered.length > 0) {
+      await setVersesOfEnteredLines(
+        join.entered,
+        new Map([...buildCheckpointKjvAndLexiconMaps(cp).kjvMap].map(([k, v]) => [k.toLowerCase(), v])),
+        ke.side,
+        params.transports,
+        warnings,
+      );
+    }
+    withWholeRounds(out, ke, join);
+  }
+  return out;
+}
+
+/** What the reading of the whole rounds found, beside the numbered lines of that side. A line stands once. */
+function withWholeRounds(out: Order7AfterRound4, ke: BadTestimonyKeystoneGrantsEntry, join: WholeRoundsJoin): void {
+  const was = out.order7Keystone[ke.side];
+  const enteredBefore = new Set([...(was?.joined_lines || []), ...(was?.own_words_lines || [])].map(l => l.line_num));
+  const entered = join.entered.filter(l => !enteredBefore.has(l.line_num));
+  const now = new Set([...enteredBefore, ...entered.map(l => l.line_num)]);
+  const open = <T extends { line_num: number }>(before: T[] | undefined, more: T[]): T[] =>
+    [...(before || []), ...more.filter(m => !(before || []).some(b => b.line_num === m.line_num))].filter(l => !now.has(l.line_num));
+  const disputed = open(was?.disputed_lines, join.disputed);
+  const notEntered = open(was?.not_entered_no_layers_lines, join.notEntered);
+  if (entered.length + join.disputed.length + join.notEntered.length === 0) return;
+  out.order7Keystone[ke.side] = {
+    ...(was || { side: ke.side, keystone_id: ke.keystone_id, line_facts: [], terra_c_status: 'SKIPPED', terra_d_status: 'SKIPPED', joined_lines: [] }),
+    status: 'COMPLETED',
+    // The declared line is read from Round 1 of that side itself.
+    keystone_verified: true,
+    disputed_lines: disputed,
+    ...(notEntered.length > 0 ? { not_entered_no_layers_lines: notEntered } : { not_entered_no_layers_lines: undefined }),
+    own_words_lines: [...(was?.own_words_lines || []), ...entered],
+  };
+  if (entered.length === 0) return;
+  const decision = out.keystoneDecisions.find(d => d.side === ke.side && d.keystone_id === ke.keystone_id);
+  if (decision) decision.line_nums = [...new Set([...decision.line_nums, ...entered.map(l => l.line_num)])].sort((a, b) => a - b);
+  else
+    out.keystoneDecisions.push({
+      side: ke.side,
+      keystone_id: ke.keystone_id,
+      line_nums: entered.map(l => l.line_num),
+      glm_yes: true,
+      luna_yes: true,
+      line_verified_in_rounds: true,
+      keystone_verified_in_rounds: true,
+    });
+}
+
+async function readOrder7LinesAfterRound4(params: Order7AfterRound4Params): Promise<Order7AfterRound4> {
   const {
     cp,
     transports,
@@ -5159,69 +5382,13 @@ export async function runOrder7AfterRound4(params: {
         ownWords: askOwnWords,
       });
 
-      // WALL-17334 #2 / WALL-17337 #5 / WALL-17338 #3 + WALL-17348 F5: resolve whole KJV [L1] verse(s)
-      // cited by either reader on every joined line with 1 retry; if lookup fails again, omit the added
-      // [L1] line rather than printing a false "NOT FOUND IN THE KING JAMES TEXT".
-      const enteredLines = [...evaluated.sideState.joined_lines, ...(evaluated.sideState.own_words_lines || [])];
-      if (enteredLines.length > 0) {
-        const missingL1Refs: Array<{ book: string; chapter: number; verse: number; key: string }> = [];
-        const seenMissing = new Set<string>();
-        for (const jl of enteredLines) {
-          for (const src of versesOfOrder7Entry(jl)) {
-            for (const r of extractOrder7KeystoneRefs(src)) {
-              if (!otherKjvMap.has(r.key) && !seenMissing.has(r.key)) {
-                seenMissing.add(r.key);
-                missingL1Refs.push({ book: r.book, chapter: r.chapter, verse: r.verse, key: r.key });
-              }
-            }
-          }
-        }
-        const failedL1Keys = new Set<string>();
-        if (missingL1Refs.length > 0 && transports.db?.readVersesByRefs) {
-          const lookupRes = await readOrder7VersesWithOneRetry(
-            transports.db.readVersesByRefs,
-            missingL1Refs.map(r => ({ book: r.book, chapter: r.chapter, verse: r.verse })),
-          );
-          if (lookupRes.ok) {
-            for (const row of lookupRes.rows) {
-              if (row && row.book && row.chapter != null && row.verse != null && row.text) {
-                const key = `${String(row.book).trim()} ${row.chapter}:${row.verse}`.toLowerCase();
-                otherKjvMap.set(key, String(row.text).trim());
-              }
-            }
-          } else {
-            warnings.push(
-              `Order 7 kjv_verses [L1] lookup failed after retry for ${ke.side}: ${lookupRes.error.slice(0, 200)}`,
-            );
-            for (const r of missingL1Refs) failedL1Keys.add(r.key);
-          }
-        }
-        for (const jl of enteredLines) {
-          const seenL1 = new Set<string>();
-          const l1Entries: Array<{ ref: string; text: string }> = [];
-          const l1FailedKeys: string[] = [];
-          for (const src of versesOfOrder7Entry(jl)) {
-            for (const r of extractOrder7KeystoneRefs(src)) {
-              if (seenL1.has(r.key)) continue;
-              seenL1.add(r.key);
-              const found = otherKjvMap.get(r.key) || otherKjvMap.get(r.ref.toLowerCase());
-              if (found) {
-                l1Entries.push({ ref: r.ref, text: found });
-              } else if (failedL1Keys.has(r.key)) {
-                l1FailedKeys.push(r.key);
-              } else {
-                l1Entries.push({ ref: r.ref, text: ORDER7_KEYSTONE_ROW_NOT_FOUND });
-              }
-            }
-          }
-          if (l1Entries.length > 0) {
-            jl.l1_kjv_verses = l1Entries;
-          }
-          if (l1FailedKeys.length > 0) {
-            jl.l1_kjv_lookup_failed_keys = l1FailedKeys;
-          }
-        }
-      }
+      await setVersesOfEnteredLines(
+        [...evaluated.sideState.joined_lines, ...(evaluated.sideState.own_words_lines || [])],
+        otherKjvMap,
+        ke.side,
+        transports,
+        warnings,
+      );
 
       order7Keystone[ke.side] = evaluated.sideState;
       warnings.push(...evaluated.warnings);

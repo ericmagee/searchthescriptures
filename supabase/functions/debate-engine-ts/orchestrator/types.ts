@@ -3,6 +3,7 @@ import type {
   AcknowledgmentDefect,
   BadTestimonyDashboardRequestOptions,
   BadTestimonyDashboardState,
+  Order7PostureSignState,
   Phase2ViolationStatement,
 } from '../core/bad_testimony_dashboard.ts';
 import type { CureRuleItemLike, DebateRoundsMap } from '../core/cure.ts';
@@ -62,6 +63,7 @@ export type StageId =
   | 'ROUND_D4B'
   | 'ROUND_C4'
   | 'ROUND_C4B'
+  | 'KEYSTONE_LINE'
   | 'SYNTHESIS'
   | 'GROUNDING'
   | 'PRE_PANEL_ENFORCERS'
@@ -282,6 +284,27 @@ export interface MidDebateGrantsStageResult {
 export interface MidDebateGrantsCheckpoint {
   after_r2?: MidDebateGrantsStageResult | null;
   after_r3?: MidDebateGrantsStageResult | null;
+}
+
+export interface TopicAnswerReading {
+  seat: 'terra-C' | 'terra-D' | 'BOTH';
+  answer: 'YES' | 'NO' | 'NO_ANSWER';
+  quote: string;
+  /** On NO: what of the topic the line leaves unanswered. */
+  unanswered: string;
+}
+
+/** One round's line under MY KEYSTONE, AS DECLARED: (in round 1, its declared keystone). */
+export interface KeystoneLineRecord {
+  round_key: RoundKey;
+  /** DIFFERENT_AGAIN and OWN_WORD_STANDS: the line that differs is read by the keystone readers. NOT_ASKED: the call failed. */
+  state: 'SAME' | 'RETYPED' | 'DIFFERENT_AGAIN' | 'MISSING_AGAIN' | 'STANDS_AS_SENT' | 'NOT_ASKED' | 'OWN_WORD_STANDS';
+  declared: string;
+  wrote?: string;
+  wrote_again?: string;
+  /** Round 1: the two readers on whether the line is the side's own answer to the topic. */
+  answers_topic?: TopicAnswerReading[];
+  note?: string;
 }
 
 export interface PendingRoundRetry {
@@ -686,6 +709,11 @@ export interface DebateCheckpoint {
   rounds: DebateRoundsMap;
   round_records: RoundRecord[];
   pending_round_retry?: PendingRoundRetry | null;
+  /** The round whose keystone line goes back to its side; then `next_stage`. Only with KEYSTONE_FROZEN_ENABLED. */
+  pending_keystone_line?: { round_key: RoundKey; next_stage: StageId } | null;
+  keystone_lines?: KeystoneLineRecord[];
+  /** The two keystone readers sign once; their later readings go on from it. */
+  keystone_reader_posture?: Order7PostureSignState | null;
   verse_sheets: Record<string, Array<{ book: string; chapter: number; verse: number; text: string }>>;
   l2_sheets?: Record<string, string>;
   /** Wave AG (`Item 9`): Amazon Ergo 1.0 transcript-only mid-debate grants/withdrawals backfill after R2 & R3. */

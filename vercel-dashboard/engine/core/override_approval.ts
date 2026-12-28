@@ -3,6 +3,7 @@
  * (the operator, 16:27 CST 12-25; Wall 19170 C). The words: W1 19171, 19175 B, 19177 B, and git 1e8468707 (a side's own
  * words, draft 3); W4 19176 B to E, 19178 A and B.
  */
+import { notAgainstCheckFrozen, notAgainstRuleFrozen } from './frozen_keystone_words.ts';
 import { CLASS_RULE_HEAD, classRuleOf, getEffectivePhase2BadTestimonyRule } from './bad_testimony_dashboard.ts';
 import {
   normalizeSection2Containment,
@@ -55,7 +56,7 @@ export const overrideLinesRule = (role: 'judge' | 'central_enforcer' | 'final_ov
   [
     without(OVERRIDE_LINES_OPENING, ` ${VOTE}`),
     `Where the entry names a fact:${without(OVERRIDE_V2_DRAFT2_RULE, 'An OVERRIDE of a concede of the keystone has three fields more.', AGREE_WITH_NO, ` ${VOTE}`)}`,
-    `Where the entry names no fact:${without(OVERRIDE_OWN_WORDS_RULE, 'Two fields. ', ` ${VOTE}`).replace(/^/, ' ')}`,
+    `Where the entry names no fact:${without(notAgainstRuleFrozen(OVERRIDE_OWN_WORDS_RULE), 'Two fields. ', ` ${VOTE}`).replace(/^/, ' ')}`,
     `On a concede by count: ${OVERRIDE_COUNT_RULE}`,
     [role === 'central_enforcer' ? '' : AGREE_WITH_NO.trim(), role === 'judge' && !voteElsewhere ? VOTE : ''].filter(Boolean).join(' '),
   ]
@@ -309,7 +310,7 @@ export function lineQuestion(c: LineCase, rows: OverrideRows): OverrideQuestion 
   const first = count ? 'fault' : 'affirms';
   const held = { l2: sheet !== '', l3: c.verses.length > 1 || around.length > 0 };
   return {
-    system: count ? approverWordsDraft3(OVERRIDE_COUNT_CHECK_PROMPT) : OVERRIDE_OWN_WORDS_CHECK_PROMPT,
+    system: count ? approverWordsDraft3(OVERRIDE_COUNT_CHECK_PROMPT) : notAgainstCheckFrozen(OVERRIDE_OWN_WORDS_CHECK_PROMPT),
     text,
     read: raw => {
       const read = readOverrideCheckReply(raw, 'LINE', [], held);

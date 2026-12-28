@@ -45,6 +45,8 @@ import {
   sharedRuleDraft3,
 } from './circular_draft3.ts';
 import { notesForPage } from './side_by_side.ts';
+import { frozenKeystoneEnabled, keystoneHeadingRows } from './frozen_keystone.ts';
+import { allowanceWordsFrozen, openEntriesFrozen, openEntriesOracleFrozen, readerWordsFrozen, statementWordsFrozen, yesWordsFrozen } from './frozen_keystone_words.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
 import { buildGrantsLists, extractNormalizedVerseRefs } from './panel_artifacts.ts';
 import {
@@ -202,13 +204,14 @@ export const KEYSTONE_OWN_WORDS_L4_CLAUSE =
   ', and, where `answer` is YES, why the line speaks against the keystone';
 
 export function getEffectiveOrder7KeystoneSystemPrompt(enforced: boolean, ownWords = false): string {
-  if (!enforced) return ORDER7_V2_KEYSTONE_SYSTEM_PROMPT;
+  const live = readerWordsFrozen(ORDER7_V2_KEYSTONE_SYSTEM_PROMPT);
+  if (!enforced) return live;
   const base = ownWords
-    ? ORDER7_V2_KEYSTONE_SYSTEM_PROMPT.replace(
+    ? live.replace(
         'why `grants` and `fact` are answered so',
-        `why \`grants\` and \`fact\` are answered so${KEYSTONE_OWN_WORDS_L4_CLAUSE}`,
+        `why \`grants\` and \`fact\` are answered so${yesWordsFrozen(KEYSTONE_OWN_WORDS_L4_CLAUSE)}`,
       )
-    : ORDER7_V2_KEYSTONE_SYSTEM_PROMPT;
+    : live;
   return base
     .replace(
       'L4 field length MAX is 130 char.',
@@ -2871,6 +2874,31 @@ export function extractOpponentGrantsVerifiedForSide(
   return out;
 }
 
+type LaterLine = { round: BadTestimonyRoundKey; line: string };
+/**
+ * With the frozen keystone the code has already compared the line under MY KEYSTONE, AS DECLARED:. The same line again
+ * asks the readers nothing; one that still differs after it was typed again always reaches them.
+ */
+function withHeadingLines(
+  rounds: Record<string, string | null | undefined>,
+  side: BadTestimonySide,
+  declaredLine: string,
+  found: { stated: LaterLine[]; asked: LaterLine[] },
+): { stated: LaterLine[]; asked: LaterLine[] } {
+  if (!frozenKeystoneEnabled()) return found;
+  const rows = SIDE_ROUNDS[side].slice(1).flatMap(round => keystoneHeadingRows(declaredLine, rounds[round]).map(r => ({ round, ...r })));
+  const at = (l: LaterLine): string => `${l.round}:${normText(l.line)}`;
+  const compared = new Set(rows.map(at));
+  const others = (ls: LaterLine[]): LaterLine[] => ls.filter(l => !compared.has(at(l)));
+  const order = SIDE_ROUNDS[side];
+  return {
+    stated: [...others(found.stated), ...rows.filter(r => !r.same).map(({ round, line }) => ({ round, line }))].sort(
+      (a, b) => order.indexOf(a.round) - order.indexOf(b.round),
+    ),
+    asked: others(found.asked),
+  };
+}
+
 /**
  * Builds deterministic Part A Keystone-vs-Grants Dashboard entries (`WALL-16724` items a, d, e):
  * - One global running line number (`1..M`) runs continuously across the entire page (never resets;
@@ -2965,14 +2993,14 @@ export function buildKeystoneVsGrantsEntries(
 
     const { stated: laterRestatementsRaw, asked: askedRaw } = keystoneNotFound
       ? { stated: [], asked: [] }
-      : extractLaterRestatedKeystoneLines(
+      : withHeadingLines(rounds, spec.side, resolvedKeystoneLine, extractLaterRestatedKeystoneLines(
           rounds,
           spec.side,
           resolvedKeystoneId,
           resolvedKeystoneLine,
           resolvedKeystoneClaim,
           ownNormKeys,
-        );
+        ));
 
     const excludedOtherNormKeys = new Set<string>([
       ...(keystoneNotFound ? [] : [`${spec.openRound}:${normText(resolvedKeystoneLine)}`]),
@@ -9820,10 +9848,10 @@ const PHASE2_C2_OPEN_ENTRIES_HEADER =
 export function getEffectiveOpenEntriesHeader(
   envOverride?: Record<string, string | undefined>,
 ): string {
-  if (!class2LinkQuestionEnabled(envOverride)) return openEntriesDraft3(PHASE2_C2_OPEN_ENTRIES_HEADER);
-  return openEntriesDraft3(
+  if (!class2LinkQuestionEnabled(envOverride)) return openEntriesFrozen(openEntriesDraft3(PHASE2_C2_OPEN_ENTRIES_HEADER));
+  return openEntriesFrozen(openEntriesDraft3(
     PHASE2_C2_OPEN_ENTRIES_HEADER.replaceAll('for a circular line', 'for a circular line or a marked inference'),
-  );
+  ));
 }
 
 const PHASE2_C2_ROUND4_EXTRA_SENTENCE =
@@ -9940,10 +9968,10 @@ export function applyPhase2DebaterSystemPrompt(
     '\n\n' +
     getEffectivePhase2BadTestimonyRule() +
     '\n\n' +
-    PHASE2_B2_KEYSTONE_CONCEDE_RULE +
+    allowanceWordsFrozen(PHASE2_B2_KEYSTONE_CONCEDE_RULE) +
     '\n\n' +
     PHASE2_C1_DEBATERS_ADD;
-  const addition = isOracle ? common + '\n\n' + PHASE2_C3_ORACLE_ONLY : common;
+  const addition = isOracle ? common + '\n\n' + openEntriesOracleFrozen(PHASE2_C3_ORACLE_ONLY) : common;
   if (isOracle && oracleAnchor && sysPrompt.endsWith('\n\n' + oracleAnchor)) {
     const body = sysPrompt.slice(0, sysPrompt.length - ('\n\n' + oracleAnchor).length);
     return body + addition + '\n\n' + oracleAnchor;
@@ -10108,6 +10136,21 @@ export interface Phase2P6AuditReply {
   violations: Phase2P6ViolationDraft[];
 }
 
+/** The last number that the lines of THE POSITIONS page have, before the entries of bad testimony. */
+export function lastPartANumber(entries: BadTestimonyKeystoneGrantsEntry[] | null | undefined): number {
+  let maxPartANum = 0;
+  for (const ke of entries || []) {
+    maxPartANum = Math.max(maxPartANum, ke.keystone_num || 0);
+    for (const g of ke.grants || []) maxPartANum = Math.max(maxPartANum, g.num);
+    for (const og of ke.other_side_called_grants || []) maxPartANum = Math.max(maxPartANum, og.num);
+    for (const r of ke.later_restated_keystone_lines || []) maxPartANum = Math.max(maxPartANum, r.num);
+    for (const a of ke.asked_off_page || []) maxPartANum = Math.max(maxPartANum, a.num);
+    for (const ch of ke.opponent_contradiction_charges || []) maxPartANum = Math.max(maxPartANum, ch.num);
+    for (const oc of ke.other_link_charges || []) maxPartANum = Math.max(maxPartANum, oc.num);
+  }
+  return maxPartANum;
+}
+
 /**
  * B-2 single-source-of-truth helper: assigns continuous running page numbers (starting at
  * `maxPartANum + 1`) for Phase II D1 (`BAD TESTIMONY`) and D4 (`FACTS MARKED NOT STATED`)
@@ -10141,16 +10184,15 @@ function computePhase2PageExtras(state: BadTestimonyDashboardState | null | unde
   );
   if (!active) return empty;
 
-  let maxPartANum = 0;
-  for (const ke of state.keystone_grants_entries || []) {
-    maxPartANum = Math.max(maxPartANum, ke.keystone_num || 0);
-    for (const g of ke.grants || []) maxPartANum = Math.max(maxPartANum, g.num);
-    for (const og of ke.other_side_called_grants || []) maxPartANum = Math.max(maxPartANum, og.num);
-    for (const r of ke.later_restated_keystone_lines || []) maxPartANum = Math.max(maxPartANum, r.num);
-    for (const a of ke.asked_off_page || []) maxPartANum = Math.max(maxPartANum, a.num);
-    for (const ch of ke.opponent_contradiction_charges || []) maxPartANum = Math.max(maxPartANum, ch.num);
-    for (const oc of ke.other_link_charges || []) maxPartANum = Math.max(maxPartANum, oc.num);
-  }
+  // A line found in the rounds read whole has a number of its own (core/keystone_rounds_whole.ts).
+  const maxPartANum = Math.max(
+    lastPartANumber(state.keystone_grants_entries),
+    ...(frozenKeystoneEnabled()
+      ? Object.values(state.order7_keystone || {}).flatMap(k =>
+          [...(k?.own_words_lines || []), ...(k?.disputed_lines || []), ...(k?.not_entered_no_layers_lines || [])].map(l => l.line_num),
+        )
+      : []),
+  );
 
   let nextNum = maxPartANum + 1;
   const charged = (state.phase2_ledger || []).filter(
@@ -11203,7 +11245,9 @@ export function findStatementVsGradePartings(
         phase2_part: 'S4',
         reason:
           `${side} WEAKEST. YOUR SIGNED STATEMENT: [${wk.round}] "${wk.line}" | ${linkId} | ${wk.fault} | l4: ${wk.layers?.l4 || 'NONE'} | YOUR GRADE: LINK ${linkId} ${lnk.status}${lnk.reason ? ` | "${lnk.reason}"` : ''}. ` +
-          `WEAKEST: the link bears the grade its fault calls for: CIRCULAR or UNFOOTED, UNFOOTED_L4; CHANGED, NARROWED_SPARED or CONCEDED under the KEPT-LIMB RULE; OWN WORDS, NARROWED_SPARED or CONCEDED, and on a keystone CONCEDED. ` +
+          statementWordsFrozen(
+            'WEAKEST: the link bears the grade its fault calls for: CIRCULAR or UNFOOTED, UNFOOTED_L4; CHANGED, NARROWED_SPARED or CONCEDED under the KEPT-LIMB RULE; OWN WORDS, NARROWED_SPARED or CONCEDED, and on a keystone CONCEDED. ',
+          ) +
           `A point is taken back only by quoting the words of the record that you missed, whole with the round tag.`,
       });
     }

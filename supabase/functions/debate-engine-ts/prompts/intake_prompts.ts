@@ -9,6 +9,7 @@
  *   `WINPANEL`, `__ORACLE_R41`, `__DEF_R22`, and private guarded arsenal ONLY for `profile === 'oracle'`.
  */
 
+import { chalChainFrozen, cumulativeNoteFrozen, howItFallsFrozen, linkChangesFrozen, pressTheChangeFrozen, roundPageFrozen } from '../core/frozen_keystone_words.ts';
 import {
   buildChallengerR3RoleAnchor,
   REV49_ORACLE_HARDENING_DIRECTIVE,
@@ -626,7 +627,7 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
       const chalOracleDisciplineNote = isChalOracle
         ? '\n\nA link honestly conceded as floating is DISCIPLINE, not defeat; a link whose footing you EXHIBIT stands as evidence.'
         : '';
-      const chalAggressiveIntro = isChalOracle ? '\n\n' + ORACLE_CHAL_AGGRESSIVE_OBJECTIVE + '\n\n' : ' ';
+      const chalAggressiveIntro = isChalOracle ? '\n\n' + howItFallsFrozen(ORACLE_CHAL_AGGRESSIVE_OBJECTIVE) + '\n\n' : ' ';
       const stripOracleProvenance = (s: string): string =>
         s
           .replace('(md_notes_rulings 397 to 400: the layers are the language of this debate)', '(the layers are the language of this debate)')
@@ -963,13 +964,13 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
   let base = '';
   switch (input.roundKey) {
     case 'D1':
-      base = D1_USER_TEMPLATE
+      base = roundPageFrozen('D1', D1_USER_TEMPLATE)
         .replaceAll('{{TOPIC}}', input.topic)
         .replaceAll(
           '{{DD}}',
           input.isOracle
             ? REV50_DD_DISCIPLINE +
-              ORACLE_DEF_PHASE_WEAKNESS_CORE +
+              howItFallsFrozen(ORACLE_DEF_PHASE_WEAKNESS_CORE) +
               ORACLE_DEF_PHASE_TAIL_D1 +
               breakBlock
             : '',
@@ -981,39 +982,39 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
         .replaceAll('{{D1 Extract}}', r.CR1 || '');
       if (input.isOracle) {
         base +=
-          ORACLE_CHAL_PHASE_OBJECTIVE_CORE +
+          howItFallsFrozen(ORACLE_CHAL_PHASE_OBJECTIVE_CORE) +
           ORACLE_CHAL_PHASE_TAIL_C1 +
-          ORACLE_CHAL_C1_COACHING +
+          chalChainFrozen(ORACLE_CHAL_C1_COACHING) +
           REV50_CHAL_DD_DISCIPLINE +
           breakBlock +
           (serveBioFather ? ORACLE_BLOCK_C_DAVIDIC_SEED_PRESS : '');
       } else {
-        base += PLAIN_CHAL_C1_DECLARED_CHAIN;
+        base += chalChainFrozen(PLAIN_CHAL_C1_DECLARED_CHAIN);
       }
       break;
     case 'D2':
-      base = D2_USER_TEMPLATE
+      base = roundPageFrozen('D2', D2_USER_TEMPLATE)
         .replaceAll('{{TOPIC}}', input.topic)
         .replaceAll('{{C1B Extract}}', r.DR1 || '')
         .replaceAll(
           '{{DD}}',
           input.isOracle
             ? REV50_DD_DISCIPLINE +
-              ORACLE_DEF_PHASE_WEAKNESS_CORE +
+              howItFallsFrozen(ORACLE_DEF_PHASE_WEAKNESS_CORE) +
               ORACLE_DEF_PHASE_TAIL_D2 +
               ORACLE_R23_NEW_SUPPORT_NOTE +
               ORACLE_DEF_R23_FAULT_TRACKING_NOTE +
-              ORACLE_CUMULATIVE_GRANTS_CONTRADICTIONS_NOTE +
+              cumulativeNoteFrozen(ORACLE_CUMULATIVE_GRANTS_CONTRADICTIONS_NOTE) +
               ORACLE_BLOCK_D_CONCLUSION_GRANTS +
               ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION +
-              ORACLE_BLOCK_A_LINK_CHANGES +
+              linkChangesFrozen(ORACLE_BLOCK_A_LINK_CHANGES) +
               breakBlock +
               (serveBioFather ? '\n\n' + ORACLE_DEF_SEED_PRESS + '\n\n' + ORACLE_DEF_SIX_VERSES_CLOSING : '')
             : '',
         );
       break;
     case 'C2':
-      base = C2_USER_TEMPLATE
+      base = roundPageFrozen('C2', C2_USER_TEMPLATE)
         .replaceAll('{{TOPIC}}', input.topic)
         .replaceAll('{{D2B Extract}}', r.CR2 || '');
       if (input.isOracle) {
@@ -1023,21 +1024,21 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
           .replace('(operator ruling 392: a press must have a premise behind it)', '(a press must have a premise behind it)')
           .replace(/\s*\(operator ruling 393\)/gi, '');
         base +=
-          ORACLE_CHAL_PHASE_OBJECTIVE_CORE +
+          howItFallsFrozen(ORACLE_CHAL_PHASE_OBJECTIVE_CORE) +
           ORACLE_CHAL_PHASE_TAIL_C2 +
           ORACLE_CHAL_C2_COACHING +
           REV50_CHAL_DD_DISCIPLINE +
           ORACLE_CHAL_R2_NEW_SUPPORT_NOTE +
-          ORACLE_CUMULATIVE_GRANTS_CONTRADICTIONS_NOTE +
+          cumulativeNoteFrozen(ORACLE_CUMULATIVE_GRANTS_CONTRADICTIONS_NOTE) +
           ORACLE_BLOCK_D_CONCLUSION_GRANTS +
           ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION +
-          ORACLE_BLOCK_A_LINK_CHANGES +
+          linkChangesFrozen(ORACLE_BLOCK_A_LINK_CHANGES) +
           breakBlock +
           (serveBioFather ? ORACLE_BLOCK_C_DAVIDIC_SEED_PRESS : '');
       }
       break;
     case 'D3':
-      base = D3_USER_TEMPLATE
+      base = roundPageFrozen('D3', D3_USER_TEMPLATE)
         .replaceAll('{{TOPIC}}', input.topic)
         .replaceAll('{{DPOS}}', input.dpos)
         .replaceAll('{{C2B Extract}}', r.DR2 || '')
@@ -1052,14 +1053,14 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
           .replace(/\s*\(operator ruling 393\)/gi, '');
         base +=
           (serveBioFather ? `\n\n${ORACLE_DEF_KEYSTONE_PREMISE}\n${ORACLE_DEF_SEED_MEANS}` : '') +
-          ORACLE_DEF_PHASE_WEAKNESS_CORE +
+          howItFallsFrozen(ORACLE_DEF_PHASE_WEAKNESS_CORE) +
           ORACLE_DEF_PHASE_TAIL_D3 +
           ORACLE_R23_NEW_SUPPORT_NOTE +
           ORACLE_DEF_R23_FAULT_TRACKING_NOTE +
-          ORACLE_CUMULATIVE_GRANTS_CONTRADICTIONS_NOTE +
+          cumulativeNoteFrozen(ORACLE_CUMULATIVE_GRANTS_CONTRADICTIONS_NOTE) +
           ORACLE_BLOCK_D_CONCLUSION_GRANTS +
           ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION +
-          ORACLE_BLOCK_A_LINK_CHANGES +
+          linkChangesFrozen(ORACLE_BLOCK_A_LINK_CHANGES) +
           breakBlock +
           (serveBioFather ? '\n\n' + ORACLE_DEF_SEED_PRESS + '\n\n' + ORACLE_DEF_SIX_VERSES_CLOSING + '\n\n' + ORACLE_DEF_BEFORE_CLOSING_SENTENCE : '');
       } else {
@@ -1076,7 +1077,7 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
       }
       break;
     case 'C3':
-      base = C3_USER_TEMPLATE
+      base = roundPageFrozen('C3', C3_USER_TEMPLATE)
         .replaceAll('{{TOPIC}}', input.topic)
         .replaceAll('{{ROLE_ANCHOR}}', buildChallengerR3RoleAnchor(input.cpos, input.dpos, r.DR1 || ''))
         .replaceAll('{{D3B Extract}}', r.CR3 || '')
@@ -1089,23 +1090,23 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
           "No other moves are admissible for your own links -- re-seating belonged to earlier rounds; here you exhibit the footing already built or you concede, and you MUST also press every defender [CR3] grant, narrowing, and dropped limb against the defender's [CR1] declared chain both inside relevant LINK/press answers and in your dedicated DEFENDER [CR3] GRANTS, NARROWINGS & DROPPED-LIMB AUDIT (D1..Dn) section.",
         );
         base +=
-          ORACLE_CHAL_PHASE_OBJECTIVE_CORE +
+          howItFallsFrozen(ORACLE_CHAL_PHASE_OBJECTIVE_CORE) +
           ORACLE_CHAL_PHASE_TAIL_C3 +
           (ex.cr3_audit ? '\n\n' + ex.cr3_audit : '') +
-          ORACLE_CHAL_C3_COACHING +
+          pressTheChangeFrozen(ORACLE_CHAL_C3_COACHING) +
           ORACLE_CHAL_R3_NEW_SUPPORT_NOTE +
           ORACLE_CHAL_DD_1_AND_3 +
           ORACLE_CHAL_PROSE_GRANT_RULE +
-          ORACLE_CUMULATIVE_GRANTS_CONTRADICTIONS_NOTE +
+          cumulativeNoteFrozen(ORACLE_CUMULATIVE_GRANTS_CONTRADICTIONS_NOTE) +
           ORACLE_BLOCK_D_CONCLUSION_GRANTS +
           ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION +
-          ORACLE_BLOCK_A_LINK_CHANGES +
+          linkChangesFrozen(ORACLE_BLOCK_A_LINK_CHANGES) +
           breakBlock +
           (serveBioFather ? ORACLE_BLOCK_C_DAVIDIC_SEED_PRESS : '');
       }
       break;
     case 'D4':
-      base = D4_USER_TEMPLATE
+      base = roundPageFrozen('D4', D4_USER_TEMPLATE)
         .replaceAll('{{TOPIC}}', input.topic)
         .replaceAll('{{DPOS}}', input.dpos)
         .replaceAll('{{C3B Extract}}', r.DR3 || '')
@@ -1149,20 +1150,20 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
             'Do not repeat round 3 sentences word-for-word (this does not bar a whole verse, a quoted grant or contradiction, or any line these instructions order in every round)',
           );
         base +=
-          ORACLE_DEF_PHASE_WEAKNESS_CORE +
+          howItFallsFrozen(ORACLE_DEF_PHASE_WEAKNESS_CORE) +
           ORACLE_DEF_PHASE_TAIL_D4 +
           ORACLE_R4_CLOSE_RETENTION_NOTE +
           ORACLE_DEF_R4_CLOSING_UPGRADE_NOTE +
-          ORACLE_CUMULATIVE_GRANTS_CONTRADICTIONS_NOTE +
+          cumulativeNoteFrozen(ORACLE_CUMULATIVE_GRANTS_CONTRADICTIONS_NOTE) +
           ORACLE_BLOCK_D_CONCLUSION_GRANTS +
           ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION +
-          ORACLE_BLOCK_A_LINK_CHANGES +
+          linkChangesFrozen(ORACLE_BLOCK_A_LINK_CHANGES) +
           breakBlock +
           (serveBioFather ? '\n\n' + ORACLE_DEF_SEED_CLOSE + '\n\n' + ORACLE_DEF_SIX_VERSES_CLOSING + '\n\n' + ORACLE_DEF_BEFORE_CLOSING_SENTENCE : '');
       }
       break;
     case 'C4':
-      base = C4_USER_TEMPLATE
+      base = roundPageFrozen('C4', C4_USER_TEMPLATE)
         .replaceAll('{{TOPIC}}', input.topic)
         .replaceAll('{{CPOS}}', input.cpos)
         .replaceAll('{{D4B Extract}}', r.CR4 || '')
@@ -1174,15 +1175,15 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
         .replaceAll('{{OWB}}', ex.owb || '');
       if (input.isOracle) {
         base +=
-          ORACLE_CHAL_PHASE_OBJECTIVE_CORE +
+          howItFallsFrozen(ORACLE_CHAL_PHASE_OBJECTIVE_CORE) +
           ORACLE_CHAL_PHASE_TAIL_C4 +
           ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE +
           ORACLE_CHAL_DD_1_AND_3 +
           ORACLE_CHAL_PROSE_GRANT_RULE +
-          ORACLE_CUMULATIVE_GRANTS_CONTRADICTIONS_NOTE +
+          cumulativeNoteFrozen(ORACLE_CUMULATIVE_GRANTS_CONTRADICTIONS_NOTE) +
           ORACLE_BLOCK_D_CONCLUSION_GRANTS +
           ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION +
-          ORACLE_BLOCK_A_LINK_CHANGES +
+          linkChangesFrozen(ORACLE_BLOCK_A_LINK_CHANGES) +
           breakBlock +
           (serveBioFather ? ORACLE_BLOCK_C_DAVIDIC_SEED_PRESS : '');
       }

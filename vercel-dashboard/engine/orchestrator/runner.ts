@@ -71,6 +71,7 @@ import {
   stageSingleRoundRetry,
   stageSynthesis,
 } from './stages_rounds.ts';
+import { afterRoundKeystoneLine, stageKeystoneLine } from './stages_keystone_line.ts';
 import { approvedGroundWaits, overrideChecksWait } from './override_check.ts';
 import {
   ORCHESTRATOR_SCHEMA_VERSION,
@@ -105,6 +106,7 @@ const POST_ROUND_STAGES = new Set<StageId>([
   'ROUND_D4B',
   'ROUND_C4',
   'ROUND_C4B',
+  'KEYSTONE_LINE',
   'SYNTHESIS',
   'GROUNDING',
   'PRE_PANEL_ENFORCERS',
@@ -356,9 +358,9 @@ export async function stepDebate(
     const roundKey = GRANULAR_ROUND_MAP[current];
     const retryKey = GRANULAR_ROUND_RETRY_MAP[current];
     if (roundKey) {
-      next = await stageSingleRound(cp, transports, roundKey);
+      next = afterRoundKeystoneLine(await stageSingleRound(cp, transports, roundKey), roundKey);
     } else if (retryKey) {
-      next = await stageSingleRoundRetry(cp, transports, retryKey);
+      next = afterRoundKeystoneLine(await stageSingleRoundRetry(cp, transports, retryKey), retryKey);
     } else if (lastReadingRunsBeside(cp, CHECKS_AFTER_CLOSES)) {
       next = await stageAfterCloses(cp, transports, CHECKS_AFTER_CLOSES, LAST_READING, () => isRunCancelled(cp, transports));
     } else {
@@ -377,6 +379,9 @@ export async function stepDebate(
           break;
         case 'GUARD_OR_REGRADE_LOAD':
           next = await stageGuardOrRegradeLoad(cp, transports);
+          break;
+        case 'KEYSTONE_LINE':
+          next = await stageKeystoneLine(cp, transports);
           break;
         case 'MID_DEBATE_GRANTS_R2':
           next = await stageGrantsBesideReadings(cp, transports, 'R2');
