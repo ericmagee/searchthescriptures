@@ -99,6 +99,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'CENTRAL_ENFORCER_READS_EARLY_ENABLED',
   // The last dashboard reading runs right after the last close, beside the checks of the closes.
   'LAST_READING_AFTER_CLOSE_ENABLED',
+  // The keystone readings after Round 4 run beside the first dashboard readings of that round.
+  'KEYSTONE_BESIDE_READINGS_ENABLED',
 ];
 
 /**

@@ -12,6 +12,8 @@ export const judgeGoesOnWithPartsEnabled = (): boolean => isOn('JUDGE_GOES_ON_WI
 export const LAST_PART_START_MS = 500_000;
 /** The grants of Rounds 2 and 3 run beside the first step of the dashboard readings of the same round. */
 export const grantsBesideReadingsEnabled = (): boolean => isOn('GRANTS_BESIDE_READINGS_ENABLED');
+/** The keystone readings after Round 4 run beside the first dashboard readings of that round; the result waits for its place. */
+export const keystoneBesideReadingsEnabled = (): boolean => isOn('KEYSTONE_BESIDE_READINGS_ENABLED');
 
 /** The last dashboard reading begins right after the last close, beside the steps that come before the panel. */
 export const lastReadingAfterCloseEnabled = (): boolean => isOn('LAST_READING_AFTER_CLOSE_ENABLED');
