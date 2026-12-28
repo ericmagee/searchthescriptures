@@ -1,7 +1,7 @@
 {
  "name": "model_terra_step_sheet",
- "about": "PAID, not released. Terra 6.1 alone judges the debate of 12-27 0656 with the withdrawn step words on: C4 entered as conceded for a step taken back, and a second step of C2 on which the readers part. First pass.",
- "engine": "6bd6e6801",
+ "about": "PAID, released once by Wall 20555 after W4 PASS and AG YES. Terra 6.1 alone judges the debate of 12-27 0656 with the withdrawn step words on: C4 entered as conceded for a step taken back, and a second step of C2 on which the readers part. First pass.",
+ "engine": "f2ded5ceb",
  "switches": {
   "WITHDRAWN_STEP_RULE_ENABLED": "true"
  },
@@ -39,6 +39,6 @@
    "expect_tokens": 5000
   }
  ],
- "budget_usd": 0.92,
+ "budget_usd": 0.96,
  "stop": "PANEL_CURING"
 }
