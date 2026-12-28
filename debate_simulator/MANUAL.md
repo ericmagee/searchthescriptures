@@ -17,6 +17,8 @@ node --experimental-strip-types --no-warnings debate_simulator/sim.mts debate_si
 | `sim.mts <situation> [--engine <commit>] [--quiet] [--exact]` | plays one situation |
 | `compare.mts <run A> <run B>` | old against new: each decision and each page that differs |
 | `set.mts <old commit> <new commit> [part of a name] [--on NAME=true]` | plays every kept situation on both versions, about four minutes, and prints which are the same and which differ. Run it after each repair |
+| `gate.mts <live commit> <new commit> [--words <file>] [--on NAME=true] [--part <name>] [--no-tests]` | **the gate: no version goes to the operator before it.** Every kept situation and stored live debate to its end, the corrections refused, each changed sentence on a page against the file of old and new words, type errors, the test set. Writes `reports/gate/`, ends PASS, FAIL or PARTIAL. Needs `npm ci --ignore-scripts` once |
+| `report.mts <run> [<live run>]` | one page in plain words for the operator, written into the folder of the run. A reply made up for a test is marked MADE UP |
 | `check.mts [part of a name]` | proves the simulator true: it plays two live debates (12-26 08:49 on 41b6c6bc0, 12-27 06:56 on a66f18d1f) with the replies they stored, and sets 89 pages beside the live ones, letter for letter |
 | `add_words.mts <rows> <name>` | adds verses and words to the simulator's own data (part 4, a debate written by hand) |
 | `make_material.mts <record> <replies> <date_time>` | makes starting material and proof out of a stored debate (part 7) |
