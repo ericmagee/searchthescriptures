@@ -10445,13 +10445,23 @@ export function validateJudgeAcknowledgment(
       const leadUnq = lineStr.match(/^\s*\[(CR[1-4]|DR[1-4])\](?:\s*[:\-])?\s*/i);
       const trailUnq = !leadUnq ? lineStr.match(/\s*\[(CR[1-4]|DR[1-4])\][\s.,;:]*$/i) : null;
       const leadQ = !leadUnq && !trailUnq ? lineStr.match(/^["'\u201C\s]+\[(CR[1-4]|DR[1-4])\](?:\s*[:\-])?\s*/i) : null;
-      const roundTagM = leadUnq || trailUnq || leadQ;
-      let lineMissingOrNotInRound = !lineStr || !roundTagM;
-      if (!lineMissingOrNotInRound && rounds && roundTagM) {
-        const rk = roundTagM[1].toUpperCase();
+      const outerTagM = leadUnq || trailUnq || leadQ;
+      const liveTagM = lineStr.match(/\[(CR[1-4]|DR[1-4])\]/i);
+      const hasNonTagWords = /[\p{L}\p{N}]/u.test(
+        lineStr.replace(/\[(?:CR|DR)[1-4]\]/gi, ''),
+      );
+      const matchInRound = (rk: string, strippedQuote: string): boolean => {
+        const normLine = normalizeOverlapText(strippedQuote);
+        if (!normLine) return false;
+        if (!rounds) return true;
         const rText = String(rounds[rk] || '');
-        if (rText.trim()) {
-          // Strip ONLY one outer round tag (leading unquoted -> trailing unquoted -> leading quoted);
+        if (!rText.trim()) return true;
+        return normLine.length < 12 || normalizeOverlapText(rText).includes(normLine);
+      };
+      let lineFound = false;
+      if (lineStr && hasNonTagWords) {
+        if (outerTagM) {
+          // Reading 1 (Piece 3): strip ONLY one outer round tag (leading unquoted -> trailing unquoted -> leading quoted);
           // never strip inner round tags from lineStr or rText.
           const withoutOuterTag = leadUnq
             ? lineStr.slice(leadUnq[0].length)
@@ -10460,15 +10470,22 @@ export function validateJudgeAcknowledgment(
               : leadQ
                 ? lineStr.slice(leadQ[0].length)
                 : lineStr;
-          const strippedQuote = withoutOuterTag
+          const strippedOuter = withoutOuterTag
             .replace(/^["'\u201C\s:]+|["'\u201D\s]+$/g, '')
             .trim();
-          const normLine = normalizeOverlapText(strippedQuote);
-          if (!normLine || (normLine.length >= 12 && !normalizeOverlapText(rText).includes(normLine))) {
-            lineMissingOrNotInRound = true;
-          }
+          lineFound = matchInRound(outerTagM[1].toUpperCase(), strippedOuter);
+        }
+        if (!lineFound && liveTagM) {
+          // Reading 2 (WALL-20339 fallback): try the live reading (all round labels cut from lineStr, never from rText)
+          // before refusing, so bold/parenthesized/inside-closing-quote/double-label forms stay accepted; empty lines stay refused.
+          const strippedLive = lineStr
+            .replace(/\[(?:CR|DR)[1-4]\]/gi, '')
+            .replace(/^["'\u201C\s:]+|["'\u201D\s]+$/g, '')
+            .trim();
+          lineFound = matchInRound(liveTagM[1].toUpperCase(), strippedLive);
         }
       }
+      const lineMissingOrNotInRound = !lineFound;
       if (lineMissingOrNotInRound || (!meta?.is_keystone_empty_slot && (!e.ground || !e.ground.trim()))) {
         defects.push({
           num: e.num,
