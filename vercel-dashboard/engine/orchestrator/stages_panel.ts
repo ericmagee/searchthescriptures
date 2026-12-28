@@ -12659,6 +12659,7 @@ export async function stagePanelP6Audit(
         ].join('\n');
         const pageItems = collectPageNumberedItems(cp.bad_testimony_dashboard).all_items;
         const fates: P6MatchFate[] = [];
+        const secondFates: P6MatchFate[] = [];
         const rawP6Viols = matchDualP6Violations({
           seat: j.seat,
           glm: glmRes.parsed,
@@ -12669,6 +12670,7 @@ export async function stagePanelP6Audit(
           pageItems,
           startNum: codeViols.length + 1,
           fates,
+          secondFates,
         });
         // B-5c (Draft 11 L336): deduplicate P6 reading violations against code-proved violations.
         p6Viols = dedupP6AgainstCodeViolations(rawP6Viols, codeViols);
@@ -12684,6 +12686,7 @@ export async function stagePanelP6Audit(
           glm: saidBy('GLM', glmRes),
           luna: saidBy('LUNA', lunaRes),
           fates,
+          secondFates,
           codeViolations: codeViols,
           sentP6: p6Viols,
           sealedStatement: sealedStmt,

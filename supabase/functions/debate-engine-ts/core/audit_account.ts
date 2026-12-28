@@ -9,6 +9,7 @@ import {
   dedupP6AgainstCodeViolations,
   p6ViolationSide,
   parseP6AuditReply,
+  secondAdminStatementEnabled,
   type BadTestimonySide,
   type P6MatchFate,
   type Phase2P6SeatAuditRecord,
@@ -29,6 +30,8 @@ export interface AuditNamedEntry {
   violation_num?: number;
   /** Why it was not put to the judge. */
   not_checked?: string;
+  /** Whose statement was sent, and why not the first admin's; only where the second admin's may be sent. */
+  statement_sent?: string;
 }
 
 export interface AuditAccount {
@@ -76,6 +79,8 @@ export function buildAuditAccount(params: {
   luna: AuditReaderSaid;
   /** One for each statement of GLM that the matching walked, in order. */
   fates: P6MatchFate[];
+  /** One for each statement of Luna, in order; empty where her statements are never sent. */
+  secondFates?: P6MatchFate[];
   codeViolations: Phase2ViolationStatement[];
   /** The list the judge is given, with its final numbers; `sentP6[i]` stands behind the code violations. */
   sentP6: Phase2ViolationStatement[];
@@ -133,13 +138,14 @@ export function buildAuditAccount(params: {
   };
 
   const usedOf: Record<AuditReaderTag, AuditNamedEntry[]> = { GLM: [], LUNA: [] };
-  const add = (r: AuditReaderSaid, kind: string, id: string, side: BadTestimonySide | null, end: { num?: number; why?: string }): void => {
+  const add = (r: AuditReaderSaid, kind: string, id: string, side: BadTestimonySide | null, end: { num?: number; why?: string; by?: string }): void => {
     const e: AuditNamedEntry = {
       reader: r.reader,
       kind,
       id,
       side,
       ...(end.num !== undefined ? { violation_num: end.num } : { not_checked: end.why || 'the reason was not kept' }),
+      ...(end.num !== undefined && end.by ? { statement_sent: end.by } : {}),
     };
     entries.push(e);
     usedOf[r.reader].push(e);
@@ -192,35 +198,64 @@ export function buildAuditAccount(params: {
     }
   };
 
-  // GLM first: the engine sends GLM's statement, so what became of it settles Luna's as well.
+  const whyFailed = (why: P6MatchFate['why']): string =>
+    ({
+      NO_LAYERS: 'it was left without its four layers',
+      NO_SIDE: 'its number does not tell which side it speaks of',
+      NO_COMMITMENT: 'the sentence quoted as the broken rule is no sentence of the signed Commitments',
+      NO_JUDGE_WORDS: "the words quoted as the judge's own do not stand in the judge's reply",
+    } as Record<string, string>)[why || ''] || 'the reason was not kept';
+  const secondMaySpeak = secondAdminStatementEnabled();
+  const byFirst = (num: number | undefined): string | undefined =>
+    secondMaySpeak && num !== undefined && num > codeViolations.length ? `The statement of ${glm.name} was sent.` : undefined;
+
+  // GLM first: the engine sends GLM's statement where it can be sent, so what became of it settles Luna's as well.
   let at = 0;
   walk(glm, luna, (kind, side) => {
     const f = fates[at++];
     if (!f) return {};
     if (f.violation) {
       const num = sentNumber(f.violation);
-      return num !== undefined ? { num } : {};
+      return num !== undefined ? { num, by: byFirst(num) } : {};
     }
     if (f.why === 'NOT_AGREED') return { why: whyNotAgreed(glm, luna, kind, side) ?? undefined };
-    return {
-      why: {
-        NO_LAYERS: 'it was left without its four layers',
-        NO_SIDE: 'its number does not tell which side it speaks of',
-        NO_COMMITMENT: 'the sentence quoted as the broken rule is no sentence of the signed Commitments',
-        NO_JUDGE_WORDS: "the words quoted as the judge's own do not stand in the judge's reply",
-      }[f.why as 'NO_LAYERS' | 'NO_SIDE' | 'NO_COMMITMENT' | 'NO_JUDGE_WORDS'],
-    };
+    return { why: whyFailed(f.why) };
   });
+  let secondAt = 0;
+  const secondSent: Array<{ kind: string; side: BadTestimonySide | null; num: number }> = [];
   walk(luna, glm, (kind, side) => {
+    const own = params.secondFates?.[secondAt++];
     if (isPointKind(kind) && !side) return { why: 'its number does not tell which side it speaks of' };
     const alone = whyNotAgreed(luna, glm, kind, side);
     if (alone) return { why: alone };
     const twins = usedOf.GLM.filter(e => e.kind === kind && (!isPointKind(kind) || e.side === side));
     const sent = twins.find(e => e.violation_num !== undefined);
-    if (sent) return { num: sent.violation_num };
+    if (sent) return { num: sent.violation_num, by: byFirst(sent.violation_num) };
     const why = twins[0]?.not_checked;
+    if (secondMaySpeak && own) {
+      const first = `that of ${glm.name} could not be: ${why ?? 'none was written'}`;
+      const num = own.violation ? sentNumber(own.violation) : undefined;
+      if (num !== undefined) {
+        secondSent.push({ kind, side, num });
+        return { num, ...(num > codeViolations.length ? { by: `The statement of ${luna.name} was sent; ${first}.` } : {}) };
+      }
+      if (own.why === 'OTHER_SIDE') {
+        return { why: `both readers answer YES on it, but the question is asked of the whole sheet and no statement of ${glm.name} names the same side, so this one was not sent; ${first}` };
+      }
+      return { why: `both readers answer YES on it, and this statement could not be sent: ${whyFailed(own.why)}; ${first}` };
+    }
     return { why: `both readers answer YES on it, and the engine sends the statement of ${glm.name}: ${why ?? 'none was written'}` };
   });
+
+  // The first admin's entries on a point that the second admin's statement carried point to that violation too.
+  for (const s of secondSent) {
+    for (const e of usedOf.GLM) {
+      if (e.kind !== s.kind || e.side !== s.side || e.violation_num !== undefined) continue;
+      if (s.num > codeViolations.length) e.statement_sent = `The statement of ${luna.name} was sent; that of ${glm.name} could not be: ${e.not_checked}.`;
+      e.violation_num = s.num;
+      delete e.not_checked;
+    }
+  }
 
   return {
     entries,
@@ -267,7 +302,7 @@ export function formatAuditAccount(
         ? stateOfViolation(violations.find(v => v.num === e.violation_num))
         : { state: 'NOT CHECKED' as const, says: `${e.not_checked}.` };
     count[end.state]++;
-    lines.push(`- ${nameOf(e.reader)}, ${oneLine(e.id, 60) || 'no number given'}${sideWord(e.side)}, ${oneLine(e.kind, 40)}: ${end.state}. ${sentenceCase(end.says)}`);
+    lines.push(`- ${nameOf(e.reader)}, ${oneLine(e.id, 60) || 'no number given'}${sideWord(e.side)}, ${oneLine(e.kind, 40)}: ${end.state}. ${sentenceCase(end.says)}${e.statement_sent ? ` ${e.statement_sent}` : ''}`);
   }
   for (const l of account?.lost || []) {
     lines.push(`- ${nameOf(l.reader)}: NOT CHECKED. Its reply was not taken (${oneLine(l.reason, 160)}).`);

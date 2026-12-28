@@ -98,9 +98,10 @@ const transports = (glm: unknown, luna: unknown): OrchestratorTransports => ({
 
 async function play(glm: unknown, luna: unknown, raw = `Sheet. ${WORDS}.`) {
   const before = checkpoint(raw);
-  const names = ['READERS_ENFORCERS_LAYERS_RULE_ENABLED', 'LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED'];
+  // The second admin's statement (phase265) is played apart from these.
+  const names = ['READERS_ENFORCERS_LAYERS_RULE_ENABLED', 'LEFT_OUT_LAYERS_CONSEQUENCE_ENABLED', 'SECOND_ADMIN_STATEMENT_ENABLED'];
   const old = names.map(n => process.env[n]);
-  names.forEach(n => (process.env[n] = 'true'));
+  names.forEach(n => (process.env[n] = n.startsWith('SECOND') ? 'false' : 'true'));
   try {
     const after = await stagePanelP6Audit(before, transports(glm, luna));
     const dash = after.bad_testimony_dashboard!;

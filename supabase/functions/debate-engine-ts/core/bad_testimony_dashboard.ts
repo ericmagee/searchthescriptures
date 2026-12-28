@@ -10018,6 +10018,8 @@ export interface Phase2ViolationStatement {
   oversight_verdict?: 'UPHELD' | 'NOT UPHELD' | null;
   oversight_reason?: string | null;
   oversight_layers?: FourLayers | null;
+  /** Set where the second admin's statement was sent, because none of the first admin's could be. */
+  second_admin_statement?: boolean;
 }
 
 export interface Phase2OversightViolationReview {
@@ -11873,13 +11875,22 @@ export function p6ViolationSide(
 /** What became of one of GLM's statements in the matching: the violation it became, or why it became none. */
 export interface P6MatchFate {
   violation?: Phase2ViolationStatement;
-  why?: 'NO_LAYERS' | 'NOT_AGREED' | 'NO_SIDE' | 'NO_COMMITMENT' | 'NO_JUDGE_WORDS';
+  why?: 'NO_LAYERS' | 'NOT_AGREED' | 'NO_SIDE' | 'NO_COMMITMENT' | 'NO_JUDGE_WORDS' | 'FIRST_SENT' | 'OTHER_SIDE';
 }
+
+/**
+ * Where both admins answered YES on a point and no statement of the first can be sent, the second admin's own statement is
+ * sent, if it passes the same tests (F1 step 1, Walls 20422 C, 20427, 20429 B). Off where nothing sets it.
+ */
+export const secondAdminStatementEnabled = (): boolean =>
+  /^(?:1|true|yes|on)$/i.test(
+    String((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.SECOND_ADMIN_STATEMENT_ENABLED ?? '').trim(),
+  );
 
 /**
  * Draft 11 P6: matches GLM and Luna P6 replies for one judge.
  * - A reading-based violation enters ONLY when BOTH GLM and Luna answer YES on the same point/flag.
- * - Uses GLM's written violation statement (Draft 11 line 336).
+ * - Uses GLM's written violation statement (Draft 11 line 336). With SECOND_ADMIN_STATEMENT_ENABLED, Luna's where none of GLM's on that point can be sent.
  * - Code verifies `sentence` stands in the signed commitments AND `judge_words` stands in the
  *   judge's reply text.
  */
@@ -11894,6 +11905,8 @@ export function matchDualP6Violations(params: {
   startNum?: number;
   /** Filled with one fate for each of GLM's statements, in order. */
   fates?: P6MatchFate[];
+  /** Filled with one fate for each of Luna's statements, in order, where her statements may be sent. */
+  secondFates?: P6MatchFate[];
 }): Phase2ViolationStatement[] {
   if (!params.glm || !params.luna) return [];
   const normCommit = normalizeOverlapText(params.commitmentsText);
@@ -11926,26 +11939,27 @@ export function matchDualP6Violations(params: {
   const out: Phase2ViolationStatement[] = [];
   let nextNum = params.startNum ?? 1;
   const seenKey = new Map<string, Phase2ViolationStatement>();
-  const drop = (why: P6MatchFate['why']): void => void params.fates?.push({ why });
-  for (const gv of params.glm.violations) {
-    if (requireP6Layers && !hasValidDecisionLayers(gv.layers, true)) { drop('NO_LAYERS'); continue; }
+  const sideOf = (v: Phase2P6AuditReply['violations'][number]): BadTestimonySide | null =>
+    p6ViolationSide(v.id, P6_POINT_FOR_FLAG[v.kind] ?? null, params.sealedStatement, params.pageItems);
+  const fateOf = (gv: Phase2P6AuditReply['violations'][number], second = false): P6MatchFate => {
+    if (requireP6Layers && !hasValidDecisionLayers(gv.layers, true)) return { why: 'NO_LAYERS' };
     const isGlobal = agreedGlobalKinds.has(gv.kind);
     if (!isGlobal) {
-      if (!pointFlagSet.has(gv.kind)) { drop('NOT_AGREED'); continue; }
+      if (!pointFlagSet.has(gv.kind)) return { why: 'NOT_AGREED' };
       const expectedPoint = P6_POINT_FOR_FLAG[gv.kind];
-      const side = p6ViolationSide(gv.id, expectedPoint, params.sealedStatement, params.pageItems);
-      if (!side) { drop('NO_SIDE'); continue; }
-      if (!agreedPointKeys.has(`${side}|${expectedPoint}|${gv.kind}`)) { drop('NOT_AGREED'); continue; }
+      const side = sideOf(gv);
+      if (!side) return { why: 'NO_SIDE' };
+      if (!agreedPointKeys.has(`${side}|${expectedPoint}|${gv.kind}`)) return { why: 'NOT_AGREED' };
     }
     const dedupKey = `${gv.kind}|${gv.id.toUpperCase()}`;
     const first = seenKey.get(dedupKey);
-    if (first) { params.fates?.push({ violation: first }); continue; }
+    if (first) return { violation: first };
     // B-5b (Draft 11 line 336): enforce minimum length on both `sentence` (>=12 chars) and
     // `judge_words` (>=6 chars, NEVER skipping quote verification on blank/<6 chars!).
     const normSent = normalizeOverlapText(gv.sentence);
     const normWords = normalizeOverlapText(gv.judge_words);
-    if (!normSent || normSent.length < 12 || !normCommit.includes(normSent)) { drop('NO_COMMITMENT'); continue; }
-    if (!normWords || normWords.length < 6 || !normJudge.includes(normWords)) { drop('NO_JUDGE_WORDS'); continue; }
+    if (!normSent || normSent.length < 12 || !normCommit.includes(normSent)) return { why: 'NO_COMMITMENT' };
+    if (!normWords || normWords.length < 6 || !normJudge.includes(normWords)) return { why: 'NO_JUDGE_WORDS' };
     const violation: Phase2ViolationStatement = {
       num: nextNum++,
       seat: params.seat,
@@ -11959,11 +11973,29 @@ export function matchDualP6Violations(params: {
       layers: gv.layers,
       item_id: gv.id || undefined,
       judge_action: 'DID NOT ANSWER',
+      ...(second ? { second_admin_statement: true } : {}),
     };
     seenKey.set(dedupKey, violation);
-    params.fates?.push({ violation });
     out.push(violation);
-  }
+    return { violation };
+  };
+  const firstFates = params.glm.violations.map(v => fateOf(v));
+  params.fates?.push(...firstFates);
+  if (!secondAdminStatementEnabled()) return out;
+
+  // A point of the four belongs to one side; a kind of the whole sheet is one question, whatever its links.
+  const pointOf = (v: Phase2P6AuditReply['violations'][number]): string => (pointFlagSet.has(v.kind) ? `${v.kind}|${sideOf(v)}` : v.kind);
+  const firstSent = new Set(params.glm.violations.filter((_, i) => firstFates[i].violation).map(pointOf));
+  const secondFates = params.luna.violations.map((v): P6MatchFate => {
+    if (firstSent.has(pointOf(v))) return { why: 'FIRST_SENT' };
+    // Asked of the whole sheet, two YES may speak of two links: both statements must name the same side.
+    if (agreedGlobalKinds.has(v.kind)) {
+      const side = sideOf(v);
+      if (!side || !params.glm!.violations.some(g => g.kind === v.kind && sideOf(g) === side)) return { why: 'OTHER_SIDE' };
+    }
+    return fateOf(v, true);
+  });
+  params.secondFates?.push(...secondFates);
   return out;
 }
 
