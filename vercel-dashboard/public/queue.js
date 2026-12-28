@@ -39,7 +39,7 @@ function formatQueueStage(st){
   ROUND_D2B:'Phase 1: Debating (Rebuttal (Retry) Defender)',
   ROUND_C2:'Phase 1: Debating (Rebuttal Challenger)',
   ROUND_C2B:'Phase 1: Debating (Rebuttal (Retry) Challenger)',
-  KEYSTONE_LINE:'Phase 1: Debating (Keystone Line)',
+  KEYSTONE_LINE:'Phase 1: Debating (Declared Line)',
   MID_DEBATE_GRANTS_R2:'Phase 1: Conceded-Ground Check (After Rebuttal)',
   ROUND_D3:'Phase 1: Debating (Link Examination Defender)',
   ROUND_D3B:'Phase 1: Debating (Link Examination (Retry) Defender)',
