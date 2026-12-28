@@ -18,7 +18,17 @@ import {
 } from '../core/bad_testimony_dashboard.ts';
 import { stagePanelP6Audit } from '../orchestrator/stages_panel.ts';
 
-const LAYERS = { l1: 'Matt 1:20', l2: 'G1080', l3: 'Rom 1:3', l4: 'Sample grounded inference.' };
+const LAYERS = {
+  l1: 'Matt 1:20',
+  l2: 'G1080',
+  l3: 'Rom 1:3',
+  links: {
+    l1: 'Matt 1:20 grounds the claim.',
+    l2: 'G1080 defines the term.',
+    l3: 'Rom 1:3 confirms the seed.',
+  },
+  l4: 'Sample grounded inference.',
+};
 
 const VALID_P6_OBJ = {
   items: [
@@ -55,27 +65,53 @@ const P6_BODY = VALID_P6_JSON.slice(0, -4); // expects need = "}}]}"
 
 const P192_HEAD = '{"items":[],"violations":[{"id":"C2","layers":{"l1":"x","l4":"a \\"quote\\" with ]} in it."';
 
-test('P263-1: mends all approved 1-short, wrong-order, extra-bracket, and fenced shapes', () => {
-  const cases: Array<{ label: string; raw: string; oldTail: string; newTail: string; expectObj: Record<string, unknown> }> = [
-    { label: 'p6_live_form (}]} -> }}]})', raw: P6_BODY + '}]}', oldTail: '}]}', newTail: '}}]}', expectObj: VALID_P6_OBJ },
-    { label: 'p6_bracket_short (}}] -> }}]})', raw: P6_BODY + '}}]', oldTail: '}}]', newTail: '}}]}', expectObj: VALID_P6_OBJ },
-    { label: 'p6_bracket_wrong (}}]] -> }}]})', raw: P6_BODY + '}}]]', oldTail: '}}]]', newTail: '}}]}', expectObj: VALID_P6_OBJ },
-    { label: 'missing_inner_square (}}} -> }}]})', raw: P6_BODY + '}}}', oldTail: '}}}', newTail: '}}]}', expectObj: VALID_P6_OBJ },
-    { label: 'fenced_1_short', raw: '```json\n' + P6_BODY + '}]}\n```', oldTail: '}]}', newTail: '}}]}', expectObj: VALID_P6_OBJ },
-    { label: 'unclosed_fence_1_short', raw: '```json\n' + P6_BODY + '}]}', oldTail: '}]}', newTail: '}}]}', expectObj: VALID_P6_OBJ },
-    { label: 'run84_extra_swapped (}]}] -> }}]})', raw: P6_BODY + '}]}]', oldTail: '}]}]', newTail: '}}]}', expectObj: VALID_P6_OBJ },
-    { label: 'small_1_short (}] -> }]} )', raw: '{"items":[{"side":"DEFENDER","point":"STRONGEST"}]', oldTail: '}]', newTail: '}]}', expectObj: { items: [{ side: 'DEFENDER', point: 'STRONGEST' }] } },
-    { label: 'p192_head_1_short (}}] -> }}]})', raw: P192_HEAD + '}}]', oldTail: '}}]', newTail: '}}]}', expectObj: JSON.parse(P192_HEAD + '}}]}') },
+test('P263-1: mendTrailingClosingBrackets mends all approved 1-short, wrong-order, extra-bracket, and fenced shapes while extractDashboardJsonObject refuses 1-short for non-P6 readers (WALL-20356)', () => {
+  const cases: Array<{
+    label: string;
+    raw: string;
+    oldTail: string;
+    newTail: string;
+    oneShort: boolean;
+    expectObj: Record<string, unknown>;
+  }> = [
+    { label: 'p6_live_form (}]} -> }}]})', raw: P6_BODY + '}]}', oldTail: '}]}', newTail: '}}]}', oneShort: true, expectObj: VALID_P6_OBJ },
+    { label: 'p6_bracket_short (}}] -> }}]})', raw: P6_BODY + '}}]', oldTail: '}}]', newTail: '}}]}', oneShort: true, expectObj: VALID_P6_OBJ },
+    { label: 'p6_bracket_wrong (}}]] -> }}]})', raw: P6_BODY + '}}]]', oldTail: '}}]]', newTail: '}}]}', oneShort: false, expectObj: VALID_P6_OBJ },
+    { label: 'missing_inner_square (}}} -> }}]})', raw: P6_BODY + '}}}', oldTail: '}}}', newTail: '}}]}', oneShort: true, expectObj: VALID_P6_OBJ },
+    { label: 'fenced_1_short', raw: '```json\n' + P6_BODY + '}]}\n```', oldTail: '}]}', newTail: '}}]}', oneShort: true, expectObj: VALID_P6_OBJ },
+    { label: 'unclosed_fence_1_short', raw: '```json\n' + P6_BODY + '}]}', oldTail: '}]}', newTail: '}}]}', oneShort: true, expectObj: VALID_P6_OBJ },
+    { label: 'run84_extra_swapped (}]}] -> }}]})', raw: P6_BODY + '}]}]', oldTail: '}]}]', newTail: '}}]}', oneShort: false, expectObj: VALID_P6_OBJ },
+    { label: 'small_1_short (}] -> }]} )', raw: '{"items":[{"side":"DEFENDER","point":"STRONGEST"}]', oldTail: '}]', newTail: '}]}', oneShort: true, expectObj: { items: [{ side: 'DEFENDER', point: 'STRONGEST' }] } },
+    { label: 'p192_head_1_short (}}] -> }}]})', raw: P192_HEAD + '}}]', oldTail: '}}]', newTail: '}}]}', oneShort: true, expectObj: JSON.parse(P192_HEAD + '}}]}') },
   ];
 
   for (const c of cases) {
     const ext = extractDashboardJsonObject(c.raw);
-    assert.deepEqual(ext, c.expectObj, `${c.label}: extractDashboardJsonObject`);
+    if (c.oneShort) {
+      assert.equal(ext, null, `${c.label}: extractDashboardJsonObject must refuse 1-short (WALL-20356)`);
+    } else {
+      assert.deepEqual(ext, c.expectObj, `${c.label}: extractDashboardJsonObject wrong-order/extra`);
+    }
     const mend = mendTrailingClosingBrackets(c.raw);
     assert.ok(mend, `${c.label}: mendTrailingClosingBrackets must mend`);
     assert.equal(mend.oldTail, c.oldTail, `${c.label}: oldTail`);
     assert.equal(mend.newTail, c.newTail, `${c.label}: newTail`);
     assert.deepEqual(mend.obj, c.expectObj, `${c.label}: mend.obj`);
+  }
+
+  // W4 WALL-20356 B 2: non-P6 readers using extractDashboardJsonObject MUST refuse 1-short replies so they are re-asked.
+  for (const raw of [
+    '{"entries":[]',
+    '{"flags":[]',
+    '{"decisions":[{"id":"D1","decision":"STANDS"}]',
+    '```json\n{"entries":[]\n```',
+    P192_HEAD + '}}]',
+  ]) {
+    assert.equal(
+      extractDashboardJsonObject(raw),
+      null,
+      `extractDashboardJsonObject must refuse 1-short non-P6 reply: ${raw}`,
+    );
   }
 
   // Exact live 12-27 GLM audit of Terra (12,462 B ending in "}]}", if archive is present on disk).
