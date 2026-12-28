@@ -751,7 +751,8 @@ test('Slice (d) T4: vercel-dashboard/public/odv1.js renders DISPUTED (G2), ANSWE
   const cardMatch = odv1Src.match(/function renderBadTestimonyStudentReportCard\(rep\)\{[\s\S]*?\n\}/);
   const pollMatch = odv1Src.match(/function odPoll\(\)\{[\s\S]*?\n\}/);
   const openMatch = odv1Src.match(/function odOpen\(id\)\{[\s\S]*?\n\}/);
-  assert.ok(cardMatch && pollMatch && openMatch, 'extract renderBadTestimonyStudentReportCard, odPoll, odOpen');
+  const keystoneMatch = odv1Src.match(/function odBrokenKeystones\(J\)\{[\s\S]*?\n\}/);
+  assert.ok(cardMatch && pollMatch && openMatch && keystoneMatch, 'extract renderBadTestimonyStudentReportCard, odPoll, odOpen, odBrokenKeystones');
 
   const sheetEl = { innerHTML: '' };
   const ovEl = { classList: { add: () => {} } };
@@ -805,7 +806,7 @@ test('Slice (d) T4: vercel-dashboard/public/odv1.js renders DISPUTED (G2), ANSWE
     },
   };
   vm.createContext(sandbox);
-  vm.runInContext(`${cardMatch![0]}\n${pollMatch![0]}\n${openMatch![0]}`, sandbox);
+  vm.runInContext(`${cardMatch![0]}\n${pollMatch![0]}\n${keystoneMatch![0]}\n${openMatch![0]}`, sandbox);
   const renderCard = sandbox.renderBadTestimonyStudentReportCard as (rep: unknown) => string;
   const odPoll = sandbox.odPoll as () => Promise<void>;
   const odOpen = sandbox.odOpen as (id: string) => void;

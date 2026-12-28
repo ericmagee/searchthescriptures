@@ -578,6 +578,22 @@ export function formatDebateRuntime(sec: number): string {
   return h > 0 ? `${h}h ${m}m` : m > 0 ? `${m}m ${s}s` : `${s}s`;
 }
 
+/** The first page names a keystone only where a judge's own result for it is BROKEN: side, link (older sheets name none, or CK), and the judges who say so. */
+function brokenKeystones(judges: JudgeSeatOutcome[]): string[] {
+  const rows = (['DEFENDER', 'CHALLENGER'] as const).flatMap(side => {
+    const re = side === 'DEFENDER' ? /^KEYSTONE: ([^\n]+?)\s*$/gm : /^CHALLENGER KEYSTONE: ([^\n]+?)\s*$/gm;
+    const byLink = new Map<string, string[]>();
+    for (const j of judges) {
+      const text = String(j.raw_text || '');
+      if (/^(?:DEFENSE|CHALLENGE) STANDING: NOT COUNTED/m.test(text)) continue;
+      const m = /^(?:([CD]\d+)|CK)?(?: -- )?BROKEN$/.exec([...text.matchAll(re)].pop()?.[1] || '');
+      if (m) byLink.set(m[1] || '', [...(byLink.get(m[1] || '') || []), formatTranscriptSeat(j.seat, j.api_model)]);
+    }
+    return [...byLink].map(([link, by]) => `- ${side === 'DEFENDER' ? 'Defender' : 'Challenger'}${link && `, ${link}`}: ${by.join(', ')}`);
+  });
+  return rows.length > 0 ? [`**KEYSTONE BROKEN:**\n${rows.join('\n')}`] : [];
+}
+
 /**
  * Exact 14-section live `Format Markdown` + `Plain Rule Lines` transcript generator.
  */
@@ -823,6 +839,7 @@ export function formatDebateMarkdown(
           return `- Panel judge ${idx + 1}: ${formatTranscriptSeat(j.seat, j.api_model)} (${j.api_model}) -- ${v.seatOut} (${standingDetail})`;
         })
         .join('\n'),
+    ...brokenKeystones(seated),
     (() => {
       // Exact live Format Markdown L284-288: send_back + UNCURED + E-PREM/E-ANS listed per seat
       const openEnf = cp.enforcer_log.filter(
