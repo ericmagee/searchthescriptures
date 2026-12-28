@@ -3952,6 +3952,20 @@ export function extractDeclaredNarrowedLinkIds(
           return;
         }
       }
+      // Wall 20453, 3: a close can keep the numbers of [DR3], which follow the pressed premises, while the
+      // declared chain has other numbers. Then `C<n>` in the close is not link C<n>. It is read by the premise
+      // map only where the kept words say the same: at least three content words of that other link's Round 1
+      // claim, and more than of the claim of C<n>.
+      const byPremise = numMatch && keptNorm ? chalPremMap?.get(Number(numMatch[1]))?.toUpperCase() : undefined;
+      if (byPremise && byPremise !== named && getRound1LinkMap().has(byPremise)) {
+        const sharedWith = (id: string): number =>
+          narrowedSharedContentWordCount(keptNorm, normalizeNarrowedKeptWords(getRound1LinkClaim(id)));
+        const other = sharedWith(byPremise);
+        if (other >= 3 && other > sharedWith(named)) {
+          out.add(byPremise);
+          return;
+        }
+      }
       out.add(named);
       return;
     }
