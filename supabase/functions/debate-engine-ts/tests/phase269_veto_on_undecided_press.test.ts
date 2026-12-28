@@ -83,3 +83,44 @@ test('the page of a finding on a press names the grades and the form of an open 
   assert.equal(lineAt(buildPhase2OversightFindingPrompt([f('answer_check')])), -1);
   assert.equal(applyUndecidedToOversightVetoLine(`x ${TEXT_13_OLD} y`), `x ${TEXT_13_NEW} y`);
 });
+
+for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
+  // The cases of Wall 20509 B, on a sheet whose undecided press has its open ground and whose answer meets the press.
+  const link = side === 'DEFENDER' ? 'D1' : 'C1';
+  const old = 'OPEN: Hebrews 6:6 "put him to an open shame" conflicts with the step that names his purpose';
+  const base = (): any => {
+    const s = sheet(side, 'UNDERDETERMINED');
+    s.collisions[0].reason = old;
+    s.answer_checks = [{ id: 'V1', side, verse: 'Matthew 1:19', grade: 'MEETS', layers: { statement: 'the answer names his purpose' } }];
+    return s;
+  };
+  const checklist: any = {
+    defender_links: side === 'DEFENDER' ? [{ id: link, text: 'his purpose', is_keystone: true }] : [],
+    challenger_links: side === 'CHALLENGER' ? [{ id: link, text: 'his purpose', is_keystone: true }] : [],
+    pressed_verses: [{ id: 'V1', side, verse: 'Matthew 1:19', target_link: link }],
+    collisions: [{ id: 'P1', def_link: side === 'DEFENDER' ? link : null, chal_link: side === 'CHALLENGER' ? link : null, verse: 'Matthew 1:19' }],
+  };
+  const answer = (t: any, words: string, grade: string, before = old) => {
+    process.env.UNDECIDED_PRESSES_FINAL_ENABLED = 'true';
+    t.after(() => delete process.env.UNDECIDED_PRESSES_FINAL_ENABLED);
+    const f: any = { seat: 'sol', item_id: 'P1', kind: 'collision', current_grade: 'UNDERDETERMINED', verdict: 'VETO', reason: 'r', layers };
+    const out = applyJudgeOversightAnswers({ ...base(), collisions: [{ ...base().collisions[0], reason: before }] }, [f], [{ item_id: 'P1', answer: 'CORRECTED', grade, words, layers } as any], { rounds: {}, checklist });
+    return { asked: out.form_invalid_items.map(i => i.item_id), done: out.corrected_ids, grade: out.ledger.collisions[0].grade, reason: out.ledger.collisions[0].reason };
+  };
+  test(`${side}: undecided sent again without its open ground is asked once more, and the old ground stays`, t => {
+    assert.deepEqual(answer(t, 'both readings fit the rows', 'UNDERDETERMINED'), { asked: ['P1'], done: [], grade: 'UNDERDETERMINED', reason: old });
+  });
+  test(`${side}: a press that had no open ground before is not asked for it a second time`, t => {
+    assert.deepEqual(answer(t, 'both readings fit the rows', 'UNDERDETERMINED', 'first reason').done, ['P1']);
+  });
+  test(`${side}: undecided sent again with a new open ground is taken`, t => {
+    const now = 'OPEN: Matthew 1:19 "minded to put her away privily" conflicts with the step that names his purpose';
+    assert.deepEqual(answer(t, now, 'UNDERDETERMINED'), { asked: [], done: ['P1'], grade: 'UNDERDETERMINED', reason: now });
+  });
+  test(`${side}: a word that is no grade, such as HELD, is asked once more`, t => {
+    assert.deepEqual(answer(t, 'the rows carry it', 'HELD'), { asked: ['P1'], done: [], grade: 'UNDERDETERMINED', reason: old });
+  });
+  test(`${side}: STANDS is taken with its own words`, t => {
+    assert.deepEqual(answer(t, 'the rows carry it', 'STANDS'), { asked: [], done: ['P1'], grade: 'STANDS', reason: 'the rows carry it' });
+  });
+}

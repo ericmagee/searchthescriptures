@@ -4230,10 +4230,12 @@ export interface ValidateLedgerOptions {
 /**
  * A press left undecided without its ground is asked for once, and then stands as cast. So where a later correction
  * leaves the grade of that press as it was, the ground that is missing there refuses no correction of another item. A
- * correction that itself leaves the press undecided without a ground is refused as before. No grade is changed here.
+ * correction that itself leaves the press undecided without a ground is refused as before: `corrected` names the items
+ * that the correction rewrites, where it can rewrite one and keep its grade. No grade is changed here.
  */
-export function pressStandsAsCast(d: LedgerDefect, before: VerdictLedger, after: VerdictLedger): boolean {
+export function pressStandsAsCast(d: LedgerDefect, before: VerdictLedger, after: VerdictLedger, corrected?: { idKey: string }[]): boolean {
   if (!isUndecidedPressesReturnDefect(d)) return false;
+  if (corrected?.some(c => c.idKey === d.item_id.trim().toUpperCase())) return false;
   const gradeIn = (l: VerdictLedger): string | undefined =>
     (l.collisions || []).find(c => c.id.trim().toUpperCase() === d.item_id.trim().toUpperCase())?.grade;
   return gradeIn(before) !== undefined && gradeIn(before) === gradeIn(after);
@@ -7873,7 +7875,7 @@ export function applyJudgeOversightAnswers(
     mergedValOpts,
   );
   const introduced = batchVal.defects.filter(
-    d => !isWeighFirstFormDefect(d) && !pressStandsAsCast(d, ledger, candidate) && !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
+    d => !isWeighFirstFormDefect(d) && !pressStandsAsCast(d, ledger, candidate, validCorrections) && !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
   );
   if (introduced.length === 0) {
     stampUnresolvedWeighFirstLacks(candidate, batchVal.defects);
@@ -7919,7 +7921,7 @@ export function applyJudgeOversightAnswers(
     mergedValOpts,
   );
   const reIntro = reVal.defects.filter(
-    d => !isWeighFirstFormDefect(d) && !pressStandsAsCast(d, ledger, recheck) && !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
+    d => !isWeighFirstFormDefect(d) && !pressStandsAsCast(d, ledger, recheck, keptBatch) && !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
   );
   if (reIntro.length > 0) {
     for (const item of keptBatch) {
