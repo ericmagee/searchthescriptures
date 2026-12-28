@@ -3869,6 +3869,52 @@ function narrowedKeptWordsMatchKind(a: string, b: string): NarrowedMatchKind | n
   return wc <= 4 ? 'contain_short' : 'contain_long';
 }
 
+/** The premise that a `LINK <n>` head names: `[premise m]` where it stands in the head, else n (as in `ownLinkId`). */
+function premiseOfHead(annot: string | undefined, linkNum: number): number {
+  const named = Number(String(annot || '').match(/\bpremise\s+(\d+)\b/i)?.[1]);
+  return Number.isInteger(named) && named >= 1 && named <= 12 ? named : linkNum;
+}
+
+/** The declared link that the gloss of a head names, `LINK <n> (chain C<k>)` or `(chain D<k>)`; a range names none. */
+function chainLinkOfHead(gloss: string, side: LedgerSide, declared: { has(id: string): boolean }): string | null {
+  const p = side === 'DEFENDER' ? 'D' : 'C';
+  const id = gloss
+    .match(new RegExp(`\\bchain\\s+(${p}(?:\\d+|K))\\b(?!\\s*(?:to|through|thru|-|\\u2013|\\u2014)\\s*${p}(?:\\d+|K)\\b)`, 'i'))?.[1]
+    .toUpperCase();
+  return id && declared.has(id) ? id : null;
+}
+
+/**
+ * Wall 20663 D: a close that heads a number which the declared chain does not have, and the list of pressed premises
+ * has, counts by the premises in all its heads, whether they read `C<n>`, `D<n>` or `LINK <n>`. The map gives each
+ * premise its one link; a premise that the list sets under two links has none. `null` where the close counts by the chain. Both sides alike.
+ */
+function closeHeadsByPremise(
+  rounds: Record<string, string | null | undefined>,
+  side: LedgerSide,
+): Map<number, string> | null {
+  const p = side === 'DEFENDER' ? 'D' : 'C';
+  const cl = extractCanonicalChecklist(rounds);
+  const declared = new Set((side === 'DEFENDER' ? cl.defender_links : cl.challenger_links).map(l => l.id.toUpperCase()));
+  if (declared.size === 0 || (side === 'CHALLENGER' && !hasDeclaredChallengerChain(rounds))) return null;
+  const links = new Map<number, Set<string>>();
+  for (const c of cl.collisions || []) {
+    const id = c.target_side === side ? String((side === 'DEFENDER' ? c.def_link : c.chal_link) || '').trim().toUpperCase() : '';
+    if (id && Number.isInteger(c.premise) && c.premise >= 1) links.set(c.premise, (links.get(c.premise) || new Set()).add(id));
+  }
+  // A gloss may stand between the number and its mark, as in the head of a narrowing; a round tag there quotes the other side.
+  const headRe = new RegExp(`^(?:LINK\\s+(\\d+)|(?:LINK\\s+)?${p}(\\d+))((?:\\s*(?:\\[[^\\]\\n]*\\]|\\([^)\\n]*\\)))*)\\s*(?:(?::|\\.|--|\\u2014|\\u2013)\\s*(.*)|$)`, 'i');
+  let byPremise = false;
+  forEachOwnRoundLine(rounds, side, (line, _clean, rk) => {
+    const m = rk === (side === 'DEFENDER' ? 'CR4' : 'DR4') ? line.match(headRe) : null;
+    if (!m || /\[\s*[CD]R[1-4]\s*\]/i.test(m[3]) || /^\[\s*[CD]R[1-4]\s*\]/i.test(m[4] || '')) return;
+    const num = m[1] ? premiseOfHead(m[3], Number(m[1])) : Number(m[2]);
+    if (links.has(num) && !declared.has(`${p}${num}`)) byPremise = true;
+  });
+  if (!byPremise) return null;
+  return new Map([...links].filter(([, ids]) => ids.size === 1).map(([n, ids]) => [n, [...ids][0]]));
+}
+
 /**
  * Hotfix 13 (`WALL-16338 B8` / `A6` + `WALL-16406 N1/ADD 2`) + `WALL-20101 B` + `WALL-20227 #2` / `WALL-20282` / `WALL-20283 #1` / `WALL-20296 C`:
  * deterministically extracts link IDs (`D<k>`, `C<k>`, or `CK`) that a side explicitly headed
@@ -3916,6 +3962,27 @@ export function extractDeclaredNarrowedLinkIds(
     return r1ClaimMap;
   };
   const getRound1LinkClaim = (linkId: string): string => getRound1LinkMap().get(linkId) || '';
+  const closeByPremise = closeHeadsByPremise(rounds, side);
+  const sharedWithClaim = (keptNorm: string, id: string): number =>
+    narrowedSharedContentWordCount(keptNorm, normalizeNarrowedKeptWords(getRound1LinkClaim(id)));
+  /**
+   * Walls 20663 D, 20705 to 20707: in a close that counts by the premises, a head `C<n>` or `LINK <n>` falls on the one
+   * link of premise n. Where the link of that number is the same link, both ways of counting agree. Where they differ,
+   * the head falls on the keystone only when the kept words are the keystone's own, never by the number alone.
+   */
+  const addByPremise = (byPremise: ReadonlyMap<number, string>, num: number, keptNorm: string): void => {
+    const link = byPremise.get(num);
+    const named = `${sidePrefix}${num}`;
+    const cl = extractCanonicalChecklist(rounds);
+    const own = side === 'DEFENDER' ? cl.defender_links : cl.challenger_links;
+    const isKeystone = link !== undefined && link === own.find(l => l.is_keystone)?.id.toUpperCase();
+    const shared = link && isKeystone && link !== named ? sharedWithClaim(keptNorm, link) : 0;
+    if (link && (link === named || !isKeystone || (shared >= 3 && shared > sharedWithClaim(keptNorm, named)))) {
+      out.add(link);
+    } else {
+      console.log(`[verdict_ledger] CLOSE_HEAD_BY_PREMISE_HOLDS_NO_LINK side=${side} close_heading=${named} link=${link || 'none'} kept="${keptNorm}"`);
+    }
+  };
   forEachOwnRoundLine(rounds, side, (headingStripped, clean, rk) => {
     const m = headingStripped.match(narrowedHeadRe);
     if (!m) return;
@@ -3989,16 +4056,18 @@ export function extractDeclaredNarrowedLinkIds(
           return;
         }
       }
+      if (numMatch && closeByPremise) {
+        addByPremise(closeByPremise, Number(numMatch[1]), keptNorm);
+        return;
+      }
       // Wall 20453, 3: a close can keep the numbers of [DR3], which follow the pressed premises, while the
       // declared chain has other numbers. Then `C<n>` in the close is not link C<n>. It is read by the premise
       // map only where the kept words say the same: at least three content words of that other link's Round 1
       // claim, and more than of the claim of C<n>.
       const byPremise = numMatch && keptNorm ? chalPremMap?.get(Number(numMatch[1]))?.toUpperCase() : undefined;
       if (byPremise && byPremise !== named && getRound1LinkMap().has(byPremise)) {
-        const sharedWith = (id: string): number =>
-          narrowedSharedContentWordCount(keptNorm, normalizeNarrowedKeptWords(getRound1LinkClaim(id)));
-        const other = sharedWith(byPremise);
-        if (other >= 3 && other > sharedWith(named)) {
+        const other = sharedWithClaim(keptNorm, byPremise);
+        if (other >= 3 && other > sharedWithClaim(keptNorm, named)) {
           out.add(byPremise);
           return;
         }
@@ -4008,18 +4077,14 @@ export function extractDeclaredNarrowedLinkIds(
     }
     const linkNum = Number(m[1]);
     let resolved: string | null = null;
-    if (side === 'CHALLENGER' && chalDeclared) {
-      // WALL-20324 B: where a Challenger LINK head explicitly names "chain C<n>" (or "chain CK")
-      // and that link was declared in [DR1], take that declared link before the premise map.
-      const chainHeadM = headingStripped.match(
-        /\bchain\s+(C\d+|CK)\b(?!\s*(?:to|through|thru|-|\u2013|\u2014)\s*C(?:\d+|K)\b)/i,
-      );
-      if (chainHeadM) {
-        const namedChainId = chainHeadM[1].toUpperCase();
-        if (getRound1LinkMap().has(namedChainId)) {
-          resolved = namedChainId;
-        }
-      }
+    if (side === 'DEFENDER' || chalDeclared) {
+      // WALL-20324 B, WALL-20717 E 1: where a LINK head explicitly names "chain C<n>" or "chain D<n>" of its own side
+      // and that link was declared in Round 1, take that declared link before the premise map or the number.
+      resolved = chainLinkOfHead(m[3] || '', side, getRound1LinkMap());
+    }
+    if (!resolved && rk === closeRoundKey && closeByPremise) {
+      addByPremise(closeByPremise, premiseOfHead(m[3], linkNum), keptNorm);
+      return;
     }
     if (!resolved) {
       resolved = ownLinkId(side, linkNum, m[3], {
@@ -4226,24 +4291,34 @@ export function findLastRoundOfOwnLinks(
   const otherSpeechRe = /^\s*(?:of\s+)?(?:[:.]|--|\u2014|\u2013)?\s*\[\s*(?:CR|DR)[1-4]\s*\]/i;
   const chalDeclaredLast = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
   const chalPremMapLast = chalDeclaredLast ? challengerPremiseMapForRounds(rounds) : null;
+  const closeByPremise = closeHeadsByPremise(rounds, side);
+  const checklist = closeByPremise ? extractCanonicalChecklist(rounds) : null;
+  const declared = new Set((checklist ? (side === 'DEFENDER' ? checklist.defender_links : checklist.challenger_links) : []).map(l => l.id.toUpperCase()));
   forEachOwnRoundLine(rounds, side, (line, _clean, rk) => {
     const n = Number(rk[2]);
     const lm = line.match(linkHeadRe);
     if (lm) {
-      const resolved = ownLinkId(side, Number(lm[1]), lm[2], {
-        chalDeclaredInDr1: chalDeclaredLast,
-        premiseToLink: chalPremMapLast,
-        roundKey: rk,
-      });
+      const resolved =
+        n === 4 && closeByPremise
+          ? chainLinkOfHead(lm[2] || '', side, declared) || closeByPremise.get(premiseOfHead(lm[2], Number(lm[1])))
+          : ownLinkId(side, Number(lm[1]), lm[2], {
+              chalDeclaredInDr1: chalDeclaredLast,
+              premiseToLink: chalPremMapLast,
+              roundKey: rk,
+            });
       if (resolved) out.set(resolved, n);
       return;
     }
     const im = line.match(ownIdsRe);
     if (!im || otherSpeechRe.test(line.slice(im[0].length))) return;
     const ids = im[0].match(new RegExp(`${p}(?:\\d+|K)`, 'g')) || [];
-    for (const id of ids) out.set(id, n);
+    const spoken = (id: string): void => {
+      const link = n === 4 && closeByPremise && /\d$/.test(id) ? closeByPremise.get(Number(id.slice(1))) : id;
+      if (link) out.set(link, n);
+    };
+    ids.forEach(spoken);
     const range = im[0].match(new RegExp(`^${p}(\\d+)\\s*(?:to|through|-|\\u2013)\\s*${p}(\\d+)$`, 'i'));
-    if (range) for (let k = Number(range[1]); k <= Math.min(Number(range[2]), 12); k++) out.set(`${p}${k}`, n);
+    if (range) for (let k = Number(range[1]); k <= Math.min(Number(range[2]), 12); k++) spoken(`${p}${k}`);
   });
   return out;
 }
