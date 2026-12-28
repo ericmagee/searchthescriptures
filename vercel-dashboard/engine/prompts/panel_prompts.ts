@@ -48,9 +48,11 @@ import {
   applyUndecidedToJudgeEnforcerRules,
   applyUndecidedToJudgeHalfAnswerRule,
   applyUndecidedToLedgerJsonFields,
+  applyUndecidedToOversightVetoLine,
   applyUndecidedToPanelJudgeSysBase,
   applyUndecidedToPanelPostureText,
   applyUndecidedToTextualBreaksOnly,
+  undecidedFindingLines,
   undecidedPressesFinalEnabled,
 } from '../core/undecided_presses.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
@@ -2363,6 +2365,7 @@ export function buildPhase2OversightFindingPrompt(findings: OversightPendingFind
     if (answerCheckConditionEnabled()) body = body.replace('on at least two of the lower layers shown.', at => `${at.slice(0, -1)}${MEETS_EXCEPTED}.`);
     body = body.replace('\nWrite ONLY what is owed above', at => ['', ...checkConditionLines(checkStatementIs('words'))].join('\n') + at);
   }
+  body = body.replace('\nWrite ONLY what is owed above', at => ['', ...undecidedFindingLines(findings)].join('\n') + at);
   if (decisionStatementsEnabled()) {
     body = withResultRuleAgain(body)
       .replace(/\}\]\}\s*$/, () => `}],${RESULT_STATEMENT_FORM}}`);
@@ -2778,7 +2781,7 @@ function applyPhase2V5OversightEdits(sysLines: string[]): string[] {
     if (b25OldNew && out.includes(b25OldNew[1])) {
       out = out.replace(b25OldNew[1], b25OldNew[2]);
     }
-    return out;
+    return applyUndecidedToOversightVetoLine(out);
   });
 }
 

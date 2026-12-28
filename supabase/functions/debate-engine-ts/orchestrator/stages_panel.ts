@@ -170,6 +170,7 @@ import {
   isUndecidedPressesReturnDefect,
   mergeCentralEnforcerUndecidedReturn,
   undecidedPressesFinalEnabled,
+  undecidedFindingLines,
 } from '../core/undecided_presses.ts';
 import {
   applyAuxiliaryNarrowingCap,
@@ -7538,7 +7539,8 @@ async function runWaveBjOversightPhaseForOutcomes(
         const effPressed = (acceptedGrade ? r?.pressed_verse : undefined) || c.pressed_verse;
         const effQuoted = (acceptedGrade ? r?.quoted_answer : undefined) || c.quoted_answer;
         const effWhyNotFit = (acceptedGrade ? r?.why_not_fit || r?.reason : undefined) || c.why_not_fit;
-        const effReason = (useReplyMeta ? r?.why_not_fit || r?.reason : undefined) || c.why_not_fit;
+        // The ground of an undecided press stands in `reason`; a break has its own words in `why_not_fit`.
+        const effReason = (useReplyMeta ? r?.why_not_fit || r?.reason : undefined) || c.why_not_fit || c.reason;
         const effLayers = (useReplyMeta ? r?.layers : undefined) || c.layers;
         let laidVerses: string[] | undefined;
         let omittedLaidVerses: string[] | undefined;
@@ -8794,9 +8796,12 @@ export async function stagePanelOversightAnswers(
             `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5Active)}\n\n` +
             `${retryLines}\n\n` +
             (ovRetryConseqOn ? `${VERBATIM_LINKS_RULE_LINE}\n\n` : '') +
-            checkConditionLines(checkStatementIs('words')).map(l => `${l}\n\n`).join('') +
+            (findings.some(f => f.kind === 'answer_check')
+              ? checkConditionLines(checkStatementIs('words')).map(l => `${l}\n\n`).join('')
+              : '') +
+            undecidedFindingLines(findings).map(l => `${l}\n\n`).join('') +
             `${PHASE2_A4_SEND_BACK_TAIL}\n` +
-            `{"oversight_answers":[{"item_id":"...","answer":"KEPT|CORRECTED","grade":"...","words":"...","pressed_verse":"...","quoted_answer":"...","why_not_fit":"...",${ovRetryLayersJson}}]${decisionStatementsEnabled() ? `,${RESULT_STATEMENT_FORM}` : ''}}`;
+            `{"oversight_answers":[{"item_id":"...","answer":"KEPT|CORRECTED","grade":"...","words":"...","pressed_verse":"<on a corrected break, else null>","quoted_answer":"<on a corrected break or MISSES, else null>","why_not_fit":"<on a corrected break, else null>",${ovRetryLayersJson}}]${decisionStatementsEnabled() ? `,${RESULT_STATEMENT_FORM}` : ''}}`;
           const retryMsgs = [...threadAfter, { role: 'user', content: retryPrompt }];
           const rT0 = Date.now();
           try {

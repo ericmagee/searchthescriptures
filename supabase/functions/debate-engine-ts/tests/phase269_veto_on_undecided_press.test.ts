@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyJudgeOversightAnswers, applyReconsiderationAndOversight } from '../core/verdict_ledger.ts';
+import { applyUndecidedToOversightVetoLine, TEXT_13_NEW, TEXT_13_OLD, TEXT_14_FINDING_LINE } from '../core/undecided_presses.ts';
 import { buildPhase2OversightFindingPrompt } from '../prompts/panel_prompts.ts';
 
 type Side = 'DEFENDER' | 'CHALLENGER';
@@ -70,3 +71,15 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
     assert.equal(out.pending_oversight_findings, undefined);
   });
 }
+
+test('the page of a finding on a press names the grades and the form of an open reason; the page of a finding on a check does not', t => {
+  const f = (kind: string): any => ({ seat: 'sol', item_id: 'P1', kind, current_grade: 'UNDERDETERMINED', verdict: 'VETO', reason: 'r', layers });
+  const lineAt = (t: string) => t.indexOf(TEXT_14_FINDING_LINE);
+  assert.equal(lineAt(buildPhase2OversightFindingPrompt([f('collision')])), -1);
+  process.env.UNDECIDED_PRESSES_FINAL_ENABLED = 'true';
+  t.after(() => delete process.env.UNDECIDED_PRESSES_FINAL_ENABLED);
+  const page = buildPhase2OversightFindingPrompt([f('collision')]);
+  assert.ok(lineAt(page) > 0 && lineAt(page) < page.indexOf('Write ONLY what is owed above'));
+  assert.equal(lineAt(buildPhase2OversightFindingPrompt([f('answer_check')])), -1);
+  assert.equal(applyUndecidedToOversightVetoLine(`x ${TEXT_13_OLD} y`), `x ${TEXT_13_NEW} y`);
+});

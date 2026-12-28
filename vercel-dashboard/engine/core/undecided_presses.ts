@@ -152,6 +152,22 @@ export const TEXT_12C_NEW_PREFIX =
 // Prompt transformers (byte-identical when switch is OFF; strict throw on missing anchor when ON)
 // ============================================================================
 
+/** A veto on an undecided press goes to its judge (Wall 20487 item 2). Words of AG, Wall 20504, three sentences. */
+export const TEXT_13_OLD =
+  'Keep "VETO" for an ungrounded adverse grade ("CONCEDED", "UNFOOTED_L4", "MISSES", or "*_LINK_BROKEN").';
+export const TEXT_13_NEW =
+  'Keep "VETO" for an ungrounded adverse or undecided grade ("CONCEDED", "UNFOOTED_L4", "MISSES", "UNDERDETERMINED", or "*_LINK_BROKEN").';
+export const TEXT_14_FINDING_LINE =
+  'On a collision, grade by Commitment 7 ("STANDS", "UNDERDETERMINED", "DEFENDER_LINK_BROKEN", or "CHALLENGER_LINK_BROKEN"); keep `pressed_verse`, `quoted_answer`, and `why_not_fit` null unless your grade is a break, and where you give "UNDERDETERMINED", begin `words` with OPEN: naming the conflicting step of the link or the part of the press left unmet.';
+
+export function applyUndecidedToOversightVetoLine(line: string): string {
+  return undecidedPressesFinalEnabled() ? line.replace(TEXT_13_OLD, TEXT_13_NEW) : line;
+}
+/** The line for a finding on a press; none where the findings hold no press. */
+export function undecidedFindingLines(findings: ReadonlyArray<{ kind: string }>): string[] {
+  return undecidedPressesFinalEnabled() && findings.some(f => f.kind === 'collision') ? [TEXT_14_FINDING_LINE] : [];
+}
+
 export function applyUndecidedToPanelPostureText(text: string, label: string): string {
   if (!undecidedPressesFinalEnabled()) return text;
   let out = swapExact(text, TEXT_1_OLD, TEXT_1_NEW, `${label}:Text1`);

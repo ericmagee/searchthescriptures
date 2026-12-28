@@ -846,7 +846,7 @@ test('Slice (b) Test 6: V4 UPHELD/NOT UPHELD & V5 separate handler bypasses :272
     readingViolationsToReview: [viols[1]],
   });
   assert.ok(ovMsgs[0].content.includes('Your decision changes no grade. Each VETO and each ENFORCE_CONCEDED goes whole to the judge that wrote the grade, and that judge corrects it or answers you.'));
-  assert.ok(ovMsgs[0].content.includes('Keep "VETO" for an ungrounded adverse grade'));
+  assert.match(ovMsgs[0].content, /Keep "VETO" for an ungrounded adverse (?:or undecided )?grade \("CONCEDED"/);
   assert.ok(ovMsgs[0].content.includes('that reversal stands as the judge made it; write `"VETO"` where it is ungrounded.'));
   // B-9c: Final Oversight carries JUDGES_NOTICE + JUDGES_INSPECTION (N2) and NEVER N5 (judges only!).
   assert.ok(ovMsgs[0].content.includes(JUDGES_INSPECTION));
