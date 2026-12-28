@@ -372,12 +372,12 @@ export function checkStandingCountSync(rawText: string): StandingCountMismatch[]
   }> = [
     {
       side: 'DEFENDER',
-      standRe: /^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i,
+      standRe: /^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|KEYSTONE NULL|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i,
       concRe: /^CONCEDED\s+LINKS\s*:\s*(\d+)\b/i,
     },
     {
       side: 'CHALLENGER',
-      standRe: /^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i,
+      standRe: /^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|KEYSTONE NULL|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i,
       concRe: /^CHALLENGER\s+CONCEDED\s+LINKS\s*:\s*(\d+)\b/i,
     },
   ];
@@ -403,6 +403,7 @@ export function checkStandingCountSync(rawText: string): StandingCountMismatch[]
     const effL = computeEffectivePremiseDenominator(L, voidCount, maxPremise);
     const expected = expectedStandingForCount(concededCount, effL);
 
+    if (standing === 'KEYSTONE NULL' && concededCount < 2) continue; // It is not counted: the number beside it may be 0 or 1.
     const isZeroStanding = standing === 'SELF-SUPPORTED' || standing === 'UNBROKEN' || standing === 'UNPROVEN';
     const standingIllegal =
       (concededCount === 0 && !isZeroStanding) ||
@@ -2474,13 +2475,13 @@ export function applyCureReplyEdits(
       if (isKTallyTaggedLine(rl)) continue;
       const bodyRl = rl.replace(RULE_PFX_STRIP_RE, '');
       const cs = bodyRl.match(
-        /^(?:CORRECTED\s+COUNT\s*:[^\n]*?(?:--|\u2014|\u2013|;|\|\|)\s*)?CORRECTED\s+STANDING\s*:\s*(DEFENDER|CHALLENGER)\s+(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN)\b/i,
+        /^(?:CORRECTED\s+COUNT\s*:[^\n]*?(?:--|\u2014|\u2013|;|\|\|)\s*)?CORRECTED\s+STANDING\s*:\s*(DEFENDER|CHALLENGER)\s+(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|KEYSTONE NULL|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN)\b/i,
       );
       if (cs) {
         const sideWord = cs[1].toUpperCase() === 'DEFENDER' ? 'DEFENSE' : 'CHALLENGE';
         const newStand = cs[2].toUpperCase();
         const rx = new RegExp(
-          `^(\\s*[*_\`]*${sideWord}\\s+STANDING\\s*:\\s*)(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN)\\b`,
+          `^(\\s*[*_\`]*${sideWord}\\s+STANDING\\s*:\\s*)(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|KEYSTONE NULL|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN)\\b`,
           'im',
         );
         if (rx.test(text)) {
@@ -3963,7 +3964,7 @@ export function isAdverseJudgeRewriteLine(line: string): boolean {
   if (/^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:\s*(?=\S)(?!0\b|NONE\b)[^\n]*\b(?:UNEXHIBITED|CONCEDED)\b/i.test(clean)) return true;
   if (/^(?:(?:DEFENDER|CHALLENGER)\s+)?KEYSTONE\s*:\s*(?:D\d+|C\d+|CK)\b(?:\s*\([^)]*\))?\s*(?:--|\u2014|\u2013|-|:)?\s*(?:BROKEN|CONCEDED|(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN|PARTIAL)\b/i.test(clean)) return true;
   if (/^RESULT\s*:\s*(?:\([^)]*\)\s*)?(?:CHALLENGER\s+WINS|UNDERDETERMINED|BROKEN|PARTIAL)\b/i.test(clean)) return true;
-  if (/^(?:DEFENSE|CHALLENGE(?:R)?)\s+STANDING\s*:\s*(?:KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNBROKEN|UNPROVEN)\b/i.test(clean)) return true;
+  if (/^(?:DEFENSE|CHALLENGE(?:R)?)\s+STANDING\s*:\s*(?:KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|KEYSTONE NULL|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNBROKEN|UNPROVEN)\b/i.test(clean)) return true;
   if (/^WHICH\s+HOLDS\s*:\s*(?:DEFENDER|CHALLENGER)\b/i.test(clean)) return true;
   return false;
 }

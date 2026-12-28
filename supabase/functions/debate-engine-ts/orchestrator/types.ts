@@ -286,14 +286,19 @@ export interface MidDebateGrantsCheckpoint {
   after_r3?: MidDebateGrantsStageResult | null;
 }
 
-export interface TopicAnswerReading {
-  seat: 'terra-C' | 'terra-D' | 'BOTH';
-  answer: 'YES' | 'NO' | 'NO_ANSWER';
-  quote: string;
-  /** On NO: what of the topic the line leaves unanswered. */
-  unanswered: string;
+/** The Central Enforcer on one question: does the declared line take a firm position on the topic? */
+export interface KeystoneApproval {
+  seat: string;
+  answer: 'APPROVED' | 'NOT APPROVED' | 'NOT ASKED';
   /** The declared claim sentence that was read. */
-  line?: string;
+  line: string;
+  /** The words of the line that take the position. */
+  quote: string;
+  statement: string;
+  /** On NOT APPROVED: what of the topic the line leaves undecided. */
+  undecided: string;
+  /** What the declared footing names. */
+  layers?: Record<string, string>;
 }
 
 /** One round's line under MY KEYSTONE, AS DECLARED: (in round 1, its declared keystone). */
@@ -304,10 +309,10 @@ export interface KeystoneLineRecord {
   declared: string;
   wrote?: string;
   wrote_again?: string;
-  /** Round 1: the two readers on whether the line is the side's own answer to the topic. */
-  answers_topic?: TopicAnswerReading[];
-  /** Round 1: no answer to the topic, also after the one return for it. The line is frozen and its side cannot prevail by it. */
-  no_topic_answer?: boolean;
+  /** Round 1: each answer of the Central Enforcer, the last one last. */
+  approvals?: KeystoneApproval[];
+  /** Round 1: the link of a keystone that was not approved, also after its one return. It is NULL. */
+  null_link?: string;
   note?: string;
 }
 
@@ -724,7 +729,6 @@ export interface DebateCheckpoint {
   } | null;
   keystone_lines?: KeystoneLineRecord[];
   /** The two keystone readers sign once; their later readings go on from it. */
-  keystone_reader_posture?: Order7PostureSignState | null;
   verse_sheets: Record<string, Array<{ book: string; chapter: number; verse: number; text: string }>>;
   l2_sheets?: Record<string, string>;
   /** Wave AG (`Item 9`): Amazon Ergo 1.0 transcript-only mid-debate grants/withdrawals backfill after R2 & R3. */

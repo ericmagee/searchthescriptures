@@ -1,3 +1,4 @@
+import { nullKeystones } from '../core/frozen_keystone.ts';
 import {
   challengerDeclaredChainPageBlock,
   challengerLinkMap,
@@ -2886,6 +2887,7 @@ export async function stageSingleRound(
         kjvMap,
         lexMap,
         cp.rounds,
+        nullKeystones(cp),
       );
     }
   }

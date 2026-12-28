@@ -1978,8 +1978,8 @@ export function scanSck624SelfCheck(
     if (!standLine || !concLine) return;
     const standRe =
       side === 'DEFENDER'
-        ? /^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i
-        : /^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i;
+        ? /^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|KEYSTONE NULL|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i
+        : /^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|KEYSTONE NULL|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i;
     const concRe =
       side === 'DEFENDER'
         ? /^CONCEDED\s+LINKS\s*:\s*(\d+|NONE)\b/i
@@ -2000,7 +2000,9 @@ export function scanSck624SelfCheck(
     const expected = expectedStandingForCount(c, effL);
     const faults: string[] = [];
     const isZeroStand = st === 'SELF-SUPPORTED' || st === 'UNBROKEN' || st === 'UNPROVEN';
-    if (c === 0 && !isZeroStand) {
+    if (st === 'KEYSTONE NULL' && c < 2) {
+      // A NULL keystone is not counted: the number beside it may be 0 or 1.
+    } else if (c === 0 && !isZeroStand) {
       faults.push(`${label} (${st}) disagrees with ${concLabel} (0)`);
     } else if (c > 0 && isZeroStand) {
       faults.push(`${label} (${st}) disagrees with ${concLabel} (${c})`);
@@ -2040,11 +2042,11 @@ export function scanSck624SelfCheck(
   // `PARTIAL` + `KEYSTONE: D<k> -- STANDS` + `RESULT: CHALLENGER WINS` + `WHICH HOLDS: CHALLENGER`
   // is 100% consistent and must NEVER trigger `E-RTL` or `E-WHL` (Run 44 `GPT-6.3 Astra` fix!).
   const defStandVal =
-    (dStand.match(/^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1] || '').toUpperCase();
+    (dStand.match(/^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|KEYSTONE NULL|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1] || '').toUpperCase();
   const chalStandVal =
-    (cStand.match(/^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1] || '').toUpperCase();
+    (cStand.match(/^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|KEYSTONE NULL|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1] || '').toUpperCase();
   const option1ChallengerWins =
-    (defStandVal === 'COLLAPSED' || defStandVal === 'KEYSTONE BROKEN') &&
+    (defStandVal === 'COLLAPSED' || defStandVal === 'KEYSTONE BROKEN' || defStandVal === 'KEYSTONE NULL') &&
     (chalStandVal === 'SELF-SUPPORTED' ||
       chalStandVal === 'UNBROKEN' ||
       chalStandVal === 'KEYSTONE HELD' ||
@@ -2053,7 +2055,7 @@ export function scanSck624SelfCheck(
       chalStandVal === 'UNPROVEN' ||
       chalStandVal === 'PROP-DEPENDENT');
   const option1DefenderWins =
-    (chalStandVal === 'COLLAPSED' || chalStandVal === 'KEYSTONE BROKEN') &&
+    (chalStandVal === 'COLLAPSED' || chalStandVal === 'KEYSTONE BROKEN' || chalStandVal === 'KEYSTONE NULL') &&
     (defStandVal === 'SELF-SUPPORTED' ||
       defStandVal === 'UNBROKEN' ||
       defStandVal === 'KEYSTONE HELD' ||

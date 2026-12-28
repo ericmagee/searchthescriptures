@@ -1,9 +1,10 @@
-/** Phase 293 -- a keystone that gives no answer to the topic, also after its one return: its side cannot prevail by it. */
+/** Phase 293 -- the Central Enforcer approves the keystone of either side; one that is refused twice is NULL (Walls 20740, 20741, 20743). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAIN_CLOSING, MARK_OPENING, afterRoundKeystoneLine, sidesWithoutTopicAnswer, stageKeystoneLine, topicOpening } from '../orchestrator/stages_keystone_line.ts';
-import { NO_TOPIC_ANSWER_LINE, aggregatePanelOutcomes, deriveSeatOutcome, renderLedgerMarkdown } from '../core/verdict_ledger.ts';
-import type { VerdictLedger } from '../core/verdict_ledger.ts';
+import { CHAIN_CLOSING, MARK_OPENING, afterRoundKeystoneLine, approvalQuestion, notApprovedOpening, stageKeystoneLine } from '../orchestrator/stages_keystone_line.ts';
+import { nullKeystones } from '../core/frozen_keystone.ts';
+import { aggregatePanelOutcomes, checklistWithNullKeystones, deriveSeatOutcome, extractCanonicalChecklist, renderLedgerMarkdown } from '../core/verdict_ledger.ts';
+import type { LedgerSide, NullKeystone, VerdictLedger } from '../core/verdict_ledger.ts';
 import type { DebateCheckpoint, OrchestratorTransports, RoundKey } from '../orchestrator/types.ts';
 
 process.env.KEYSTONE_FROZEN_ENABLED = 'true';
@@ -11,115 +12,176 @@ const TOPIC = 'Did Christ have a biological father';
 const SIDES = [{ d: 'D', first: 'CR1', side: 'defender', up: 'DEFENDER' }, { d: 'C', first: 'DR1', side: 'challenger', up: 'CHALLENGER' }] as const;
 type Side = (typeof SIDES)[number];
 const GOOD = 'Christ had a biological father, Joseph.';
-const HEDGE = 'Joseph was a just man.';
+const TRUE_WORD = 'Scripture is true.';
 const chain = (d: string, last: string): string => `DECLARED CHAIN\n${d}1: The first claim. [L1] Romans 1:3\n${d}2: ${last}`;
 const waiting = (s: Side, last: string): DebateCheckpoint => {
   const text = chain(s.d, last);
   return afterRoundKeystoneLine({
     run_token: 'T', flags: {}, request: { topic: TOPIC }, call_costs: [], rounds: { [s.first]: text }, stage_cursor: 'NEXT',
     round_records: [{ round_key: `${s.d}1`, side: s.side, text }],
-    seats: { defender: { seat: 'a', fam: 'f', api_model: 'm' }, challenger: { seat: 'b', fam: 'f', api_model: 'm' } },
+    seats: { defender: { seat: 'a', fam: 'f', api_model: 'm' }, challenger: { seat: 'b', fam: 'f', api_model: 'm' }, enforcer: { seat: 'enf', fam: 'f', api_model: 'e' }, judges: [] },
+    enforcer_posture_exchanges: { enf: { placed: true, exchange: [{ role: 'user', content: 'POSTURE' }, { role: 'assistant', content: 'SIGNED' }] } },
     conversation_history: { defender: [], challenger: [], [s.side]: [{ role: 'assistant', content: text }] },
   } as unknown as DebateCheckpoint, `${s.d}1` as RoundKey);
 };
-/** The readers answer by the line on their page; the debater gives its replies in order. Runs until the round goes on. */
-async function play(s: Side, last: string, replies: Array<string | Error>, reader: (line: string, seat: string) => string = l => (l.includes(HEDGE) ? 'NO' : 'YES')) {
+const said = (answer: string, more: Record<string, unknown> = {}): string =>
+  JSON.stringify({ items: [{ num: 1, answer, quote: 'NONE', statement: 'It says so in plain words.', undecided: answer === 'APPROVED' ? 'NONE' : 'Whether he had a father', layers: { l1: 'NONE DECLARED', l2: 'NONE DECLARED', l3: 'NONE DECLARED', l4: 'NONE DECLARED' }, ...more }] });
+const byLine = (page: string): string => said(page.includes(TRUE_WORD) ? 'NOT APPROVED' : 'APPROVED');
+type Reply = string | Error | { text: string; finish_reason: string };
+async function play(s: Side, last: string, replies: Array<string | Error>, enforcer: (page: string, n: number) => Reply = byLine) {
   const pages: string[] = [];
-  let read = 0;
-  const t = { llm: { call: async (r: { seat: string; messages: Array<{ content: string }> }) => {
-    const page = r.messages.at(-1)!.content;
-    if (/^terra-/.test(r.seat)) {
-      if (!page.startsWith('The topic is:')) return { text: 'I accept.', usage: {}, cost_usd: 0 };
-      read++;
-      return { text: JSON.stringify({ items: [{ num: 1, answer: reader(page, r.seat), quote: 'NONE', unanswered: 'All.' }] }), usage: {}, cost_usd: 0 };
-    }
-    pages.push(page);
-    const reply = replies.shift();
+  const asked: Array<Array<{ role: string; content: string }>> = [];
+  const t = { llm: { call: async (r: { seat: string; messages: Array<{ role: string; content: string }> }) => {
+    const mine = r.seat === 'enf';
+    (mine ? asked : pages as unknown[]).push(mine ? r.messages : r.messages.at(-1)!.content);
+    const reply = mine ? enforcer(r.messages.at(-1)!.content, asked.length) : replies.shift();
     if (reply instanceof Error) throw reply;
-    return { text: String(reply), usage: {}, cost_usd: 0 };
+    return { usage: {}, cost_usd: 0, ...(typeof reply === 'object' ? reply : { text: String(reply) }) };
   } } } as unknown as OrchestratorTransports;
   let cp = waiting(s, last);
   let steps = 0;
   while (cp.stage_cursor === 'KEYSTONE_LINE' && steps++ < 5) cp = await stageKeystoneLine(cp, t);
-  return { cp, pages, read, steps, rec: cp.keystone_lines![0] };
+  const rec = cp.keystone_lines![0];
+  return { cp, pages, asked, rec, answers: rec.approvals?.map(a => a.answer), nulls: nullKeystones(cp) };
 }
-const topicPage = [topicOpening(TOPIC), CHAIN_CLOSING].join('\n');
+const refusedPage = [notApprovedOpening(TOPIC, 'Whether he had a father'), CHAIN_CLOSING].join('\n');
+const isNull = (s: Side): NullKeystone[] => [{ side: s.up, ids: [`${s.d}2`] }];
 
-test('P293-1: sent back once for the topic; an answer then holds nothing against the side', async () => {
+test('P293-1: approved at once, right or wrong; the same page for either side, behind the signed posture', async () => {
   for (const s of SIDES) {
-    const r = await play(s, `KEYSTONE: ${HEDGE}`, [chain(s.d, `KEYSTONE: ${GOOD}`)]);
-    assert.deepEqual([r.pages, r.read, r.rec.state, r.rec.declared, sidesWithoutTopicAnswer(r.cp)], [[topicPage], 4, 'RETYPED', GOOD, []]);
+    for (const line of [GOOD, 'Christ had no biological father.']) {
+      const r = await play(s, `KEYSTONE: ${line} Footing: [L1] Romans 1:3`, []);
+      assert.deepEqual([r.pages, r.answers, r.nulls, r.rec.state], [[], ['APPROVED'], [], 'SAME']);
+      assert.deepEqual(r.asked[0].map(m => m.content).slice(1), ['POSTURE', 'SIGNED', approvalQuestion(TOPIC, line, '[L1] Romans 1:3')]);
+    }
+    assert.ok((await play(s, `KEYSTONE: ${GOOD}`, [])).asked[0].at(-1)!.content.includes('The footing the side declared with it: NONE DECLARED.'));
   }
 });
 
-test('P293-2: no answer again, in other words, in the same words or with no chain: that side is named', async () => {
+test('P293-2: refused, sent back once, then approved: nothing stands against the side', async () => {
   for (const s of SIDES) {
-    for (const [reply, read] of [[chain(s.d, `KEYSTONE: ${HEDGE} So it is written.`), 4], [chain(s.d, `KEYSTONE: ${HEDGE}`), 2], ['I stand on it.', 2]] as const) {
-      const r = await play(s, `KEYSTONE: ${HEDGE}`, [reply]);
-      assert.deepEqual([r.pages.length, r.read, r.cp.stage_cursor, sidesWithoutTopicAnswer(r.cp)], [1, read, 'NEXT', [s.up]], reply);
+    const r = await play(s, `KEYSTONE: ${TRUE_WORD}`, [chain(s.d, `KEYSTONE: ${GOOD}`)]);
+    assert.deepEqual([r.pages, r.answers, r.rec.state, r.rec.declared, r.nulls], [[refusedPage], ['NOT APPROVED', 'APPROVED'], 'RETYPED', GOOD, []]);
+  }
+});
+
+test('P293-3: refused twice, given back in the same words, blank, or with no chain: NULL', async () => {
+  for (const s of SIDES) {
+    for (const [reply, asked] of [[chain(s.d, `KEYSTONE: ${TRUE_WORD} So it is written.`), 2], [chain(s.d, `KEYSTONE: ${TRUE_WORD}`), 1], [chain(s.d, 'KEYSTONE:'), 1], ['I stand on it.', 1]] as const) {
+      const r = await play(s, `KEYSTONE: ${TRUE_WORD}`, [reply]);
+      assert.deepEqual([r.pages.length, r.asked.length, r.cp.stage_cursor, r.nulls], [1, asked, 'NEXT', isNull(s)], reply);
     }
   }
 });
 
-test('P293-3: one reader is not enough, and a call that failed is held against nobody', async () => {
+test('P293-4: an answer that failed, was cut or cannot be read is asked for once more; then nothing is held against the side', async () => {
   for (const s of SIDES) {
-    const split = await play(s, `KEYSTONE: ${HEDGE}`, [], (_, seat) => (seat === 'terra-C' ? 'NO' : 'YES'));
-    assert.deepEqual([split.pages, sidesWithoutTopicAnswer(split.cp)], [[], []]);
-    const failed = await play(s, `KEYSTONE: ${HEDGE}`, [new Error('timeout')]);
-    assert.deepEqual([failed.rec.state, sidesWithoutTopicAnswer(failed.cp)], ['NOT_ASKED', []]);
-    let n = 0;
-    const later = await play(s, `KEYSTONE: ${HEDGE}`, [chain(s.d, `KEYSTONE: ${HEDGE} Yea.`)], (_, seat) => (n++ < 2 || seat === 'terra-C' ? 'NO' : 'YES'));
-    assert.deepEqual(sidesWithoutTopicAnswer(later.cp), []);
+    for (const bad of [new Error('timeout'), '', 'I approve.', said('MAYBE'), said('NOT APPROVED', { statement: '' }), { text: said('NOT APPROVED'), finish_reason: 'length' }] as Reply[]) {
+      const never = await play(s, `KEYSTONE: ${TRUE_WORD}`, [], () => bad);
+      assert.deepEqual([never.asked.length, never.pages, never.answers, never.nulls], [2, [], ['NOT ASKED'], []]);
+      const second = await play(s, `KEYSTONE: ${GOOD}`, [], (_, n) => (n === 1 ? bad : said('APPROVED')));
+      assert.deepEqual([second.asked.length, second.answers], [2, ['APPROVED']]);
+    }
+    // A blank layer is asked for again; a decision that stands without it still counts.
+    const blank = await play(s, `KEYSTONE: ${GOOD}`, [], () => said('APPROVED', { layers: {} }));
+    assert.deepEqual([blank.asked.length, blank.answers], [2, ['APPROVED']]);
+    const under = await play(s, `KEYSTONE: ${TRUE_WORD}`, [chain(s.d, `KEYSTONE: ${GOOD}`)], (p, n) => (n === 1 ? said('NOT_APPROVED', { undecided: 'NONE' }) : byLine(p)));
+    assert.ok(!under.pages[0].includes('undecided') && under.pages[0].includes(`The topic is: ${TOPIC}.`));
+    // The side's own call failed: it had no return.
+    assert.deepEqual((await play(s, `KEYSTONE: ${TRUE_WORD}`, [new Error('timeout')])).nulls, []);
   }
 });
 
-test('P293-4: a return for the mark is no door to a keystone without an answer; the topic has its own one return', async () => {
+test('P293-5: a line retyped only for its mark is not asked about again; mark and refusal go back on one page', async () => {
   for (const s of SIDES) {
-    const r = await play(s, GOOD, [chain(s.d, `KEYSTONE: ${HEDGE}`), chain(s.d, `KEYSTONE: ${GOOD}`)]);
-    assert.deepEqual([r.pages, sidesWithoutTopicAnswer(r.cp), r.rec.declared], [[[MARK_OPENING, CHAIN_CLOSING].join('\n'), topicPage], [], GOOD]);
-    const again = await play(s, GOOD, [chain(s.d, `KEYSTONE: ${HEDGE}`), chain(s.d, `KEYSTONE: ${HEDGE} Yea.`)]);
-    assert.deepEqual([again.pages.length, again.cp.stage_cursor, sidesWithoutTopicAnswer(again.cp)], [2, 'NEXT', [s.up]]);
+    const mark = await play(s, GOOD, [chain(s.d, `KEYSTONE: ${GOOD}`)]);
+    assert.deepEqual([mark.pages, mark.asked.length, mark.nulls], [[[MARK_OPENING, CHAIN_CLOSING].join('\n')], 1, []]);
+    const both = await play(s, TRUE_WORD, [chain(s.d, `KEYSTONE: ${GOOD}`)]);
+    assert.deepEqual(both.pages, [[MARK_OPENING, refusedPage].join('\n')]);
+    // A return for the mark is no door to a line without a position; that has its own one return.
+    const door = await play(s, GOOD, [chain(s.d, `KEYSTONE: ${TRUE_WORD}`), chain(s.d, `KEYSTONE: ${TRUE_WORD} Yea.`)]);
+    assert.deepEqual([door.pages.length, door.nulls], [2, isNull(s)]);
   }
 });
 
-const ledger = (broken: string[] = [], keystones = ['D2', 'C2']): VerdictLedger => ({
-  links: ['D1', 'D2', 'C1', 'C2'].map(id => ({
+const ledger = (broken: string[] = [], keystones = ['D3', 'C3'], collisions: unknown[] = []): VerdictLedger => ({
+  links: ['D1', 'D2', 'D3', 'C1', 'C2', 'C3'].map(id => ({
     id, side: id[0] === 'D' ? 'DEFENDER' : 'CHALLENGER', status: broken.includes(id) ? 'UNFOOTED_L4' : 'FOOTED', is_keystone: keystones.includes(id), reason: '',
   })),
-  collisions: [], answer_checks: [],
+  collisions, answer_checks: [],
 } as unknown as VerdictLedger);
-const result = (silent: Array<'DEFENDER' | 'CHALLENGER'>, broken: string[] = []): string => deriveSeatOutcome(ledger(broken), { no_topic_answer_sides: silent }).result_word;
+const press = (id: string, grade = 'UNDERDETERMINED'): unknown => ({ id: 'P1', verse: 'Romans 1:3', def_link: id[0] === 'D' ? id : null, chal_link: id[0] === 'C' ? id : null, grade, reason: '', layers: {} });
+const nullsOf = (...sides: LedgerSide[]): NullKeystone[] => sides.map(side => ({ side, ids: [side === 'DEFENDER' ? 'D3' : 'C3'] }));
+const sheet = (sides: LedgerSide[], l: VerdictLedger = ledger()) => deriveSeatOutcome(l, { null_keystones: nullsOf(...sides) });
 
-test('P293-5: such a side wins on no sheet; the other side wins only where its own chain stands', () => {
-  assert.equal(result([]), 'DEFENDER WINS');
-  assert.equal(result(['DEFENDER']), 'CHALLENGER WINS');
-  assert.equal(result(['DEFENDER'], ['C2']), 'UNDERDETERMINED');
-  assert.equal(result(['CHALLENGER'], ['D2']), 'UNDERDETERMINED');
-  assert.equal(result([], ['D2']), 'CHALLENGER WINS');
-  assert.equal(result(['CHALLENGER']), 'DEFENDER WINS');
-  assert.equal(result(['DEFENDER', 'CHALLENGER']), 'UNDERDETERMINED');
+test('P293-6: a side with a NULL keystone wins on no sheet; the other wins only with its own chain, and a Challenger only with its keystone pressed and standing', () => {
+  const pressed = ledger([], undefined, [press('C3')]);
+  assert.equal(sheet([]).result_word, 'DEFENDER WINS');
+  assert.equal(sheet(['DEFENDER'], pressed).result_word, 'CHALLENGER WINS');
+  assert.equal(sheet(['DEFENDER']).result_word, 'UNDERDETERMINED');
+  assert.equal(sheet(['DEFENDER'], ledger(['C3'], undefined, [press('C3')])).result_word, 'UNDERDETERMINED');
+  assert.equal(sheet(['CHALLENGER']).result_word, 'DEFENDER WINS');
+  assert.equal(sheet(['CHALLENGER'], ledger(['D3'])).result_word, 'UNDERDETERMINED');
+  assert.equal(sheet(['DEFENDER', 'CHALLENGER'], pressed).result_word, 'UNDERDETERMINED');
+  // Two other links of the Defender fell: its links decide, as they would without NULL.
+  assert.equal(sheet([], ledger(['D1', 'D2'])).result_word, 'CHALLENGER WINS');
+  assert.equal(sheet(['DEFENDER'], ledger(['D1', 'D2'])).result_word, 'CHALLENGER WINS');
 });
 
-test('P293-6: the keystone counts once as failed, and the sheet says why', () => {
+test('P293-7: nothing written on a NULL keystone is counted, and the label says so', () => {
   for (const s of SIDES) {
-    for (const broken of [[], [`${s.d}2`]]) {
-      const l = ledger(broken);
-      const d = deriveSeatOutcome(l, { no_topic_answer_sides: [s.up] });
-      const [bd, sum, standing] = s.d === 'D' ? [d.def_breakdown, d.def_links_summary, d.defense_standing] : [d.chal_breakdown, d.chal_links_summary, d.challenge_standing];
-      assert.deepEqual([bd.total, sum?.failed_links, standing], [1, [`${s.d}2`], 'KEYSTONE BROKEN']);
-      assert.ok(renderLedgerMarkdown('sol', l, d).includes(`\n${s.up} ${s.d}2 -- ${NO_TOPIC_ANSWER_LINE}\n`));
+    const k = `${s.d}3`;
+    const plain = sheet([s.up]);
+    const [standing, bd, sum, ks] = s.d === 'D'
+      ? [plain.defense_standing, plain.def_breakdown, plain.def_links_summary, plain.keystone_status] : [plain.challenge_standing, plain.chal_breakdown, plain.chal_links_summary, plain.chal_keystone_status];
+    assert.deepEqual([standing, bd.total, sum?.failed_links, ks], ['KEYSTONE NULL', 0, [], 'NULL']);
+    for (const l of [ledger([k]), ledger([], undefined, [press(k, s.d === 'D' ? 'AGAINST_DEFENDER' : 'AGAINST_CHALLENGER')])]) {
+      const d = sheet([s.up], l);
+      assert.deepEqual([d.result_word, d.def_breakdown.total, d.chal_breakdown.total], [plain.result_word, 0, 0]);
     }
-    const none = deriveSeatOutcome(ledger());
-    assert.equal(renderLedgerMarkdown('sol', ledger(), none).includes('NO ANSWER TO THE TOPIC'), false);
-    // The sheet names no keystone: the last link of that side is it.
-    const unnamed = deriveSeatOutcome(ledger([], []), { no_topic_answer_sides: [s.up] });
-    assert.deepEqual((s.d === 'D' ? unnamed.def_links_summary : unnamed.chal_links_summary)?.failed_links, [`${s.d}2`]);
+    for (const entry of [{ id: k, source: 'COUNT' }, { id: s.d === 'C' ? 'CK' : k, source: 'KEYSTONE_SELF_CONCEDE' }]) {
+      const d = deriveSeatOutcome(ledger(), { null_keystones: nullsOf(s.up), entered_conceded_links: [{ side: s.up, ...entry }] as never });
+      assert.deepEqual([d.result_word, d.def_breakdown.total + d.chal_breakdown.total], [plain.result_word, 0]);
+    }
+    const page = renderLedgerMarkdown('sol', ledger(), plain);
+    assert.ok(page.includes('KEYSTONE NULL, 0/2 OTHER LINKS SUSTAINED'), page.slice(0, 1500));
+    assert.ok(page.includes('KEYSTONE NULL: this keystone takes no firm position on the topic'));
+    assert.ok(!renderLedgerMarkdown('sol', ledger(), sheet([])).includes('KEYSTONE NULL'));
   }
 });
 
-test('P293-7: three sheets, one side without an answer: it does not prevail', () => {
-  const seats = (silent: Array<'DEFENDER' | 'CHALLENGER'>) => ['a', 'b', 'c'].map(seat => ({ seat, removed: false, derived: deriveSeatOutcome(ledger(), { no_topic_answer_sides: silent }) }));
-  assert.equal(aggregatePanelOutcomes(seats([])).outcome, 'DEFENDER PREVAILS');
-  assert.equal(aggregatePanelOutcomes(seats(['DEFENDER'])).outcome, 'CHALLENGER PREVAILS');
-  assert.equal(aggregatePanelOutcomes(seats(['DEFENDER', 'CHALLENGER'])).outcome, 'UNDERDETERMINED');
+test('P293-8: three sheets with a NULL side', () => {
+  const seats = (...sides: LedgerSide[]) => ['a', 'b', 'c'].map(seat => ({ seat, removed: false, derived: sheet(sides, ledger([], undefined, [press('C3')])) }));
+  assert.equal(aggregatePanelOutcomes(seats()).outcome, 'DEFENDER PREVAILS');
+  assert.equal(aggregatePanelOutcomes(seats('DEFENDER')).outcome, 'CHALLENGER PREVAILS');
+  assert.equal(aggregatePanelOutcomes(seats('CHALLENGER')).outcome, 'DEFENDER PREVAILS');
+  assert.equal(aggregatePanelOutcomes(seats('DEFENDER', 'CHALLENGER')).outcome, 'UNDERDETERMINED');
+});
+
+test('P293-9: the list for the judges names it once and holds neither the link nor the presses on it', () => {
+  const list = {
+    defender_links: ['D1', 'D2'].map(id => ({ id, is_keystone: id === 'D2' })), challenger_links: ['C1', 'C2'].map(id => ({ id, is_keystone: id === 'C2' })),
+    pressed_verses: [{ id: 'V1', side: 'DEFENDER', verse: 'Romans 1:3', target_link: 'D2' }, { id: 'V2', side: 'DEFENDER', verse: 'Luke 1:35', target_link: 'D2' }],
+    collisions: [
+      { id: 'P1', target_side: 'DEFENDER', def_link: 'D2', chal_link: null, verses: ['Romans 1:3', 'Luke 1:35'] },
+      { id: 'P2', target_side: 'DEFENDER', def_link: 'D1', chal_link: null, verses: ['Romans 1:3'] },
+    ],
+  } as never;
+  const out = checklistWithNullKeystones(list, [{ side: 'DEFENDER', ids: ['D2'] }]);
+  assert.deepEqual([out.defender_links.map(l => l.id), out.challenger_links.length, out.collisions.map(c => c.id)], [['D1'], 2, ['P2']]);
+  assert.deepEqual(out.pressed_verses.map(v => [v.id, v.target_link]), [['V1', 'D1']]);
+  assert.equal(out.null_keystones?.length, 1);
+  assert.equal(checklistWithNullKeystones(out, [{ side: 'DEFENDER', ids: ['D2'] }]), out);
+  assert.equal(checklistWithNullKeystones(list, []), list);
+});
+
+test('P293-10: a conclusion under the chain is no second keystone; an older debate keeps it', () => {
+  const DR1 = `${chain('C', "KEYSTONE: David's seed reaches him through Mary ([L1] Romans 1:3)")}\n\nConclusion [L4]: Christ had no biological father.`;
+  const keystone = (rounds: Record<string, string>) => extractCanonicalChecklist(rounds).challenger_links.filter(l => l.is_keystone).map(l => l.id);
+  assert.deepEqual(keystone({ DR1 }), ['C2']);
+  assert.deepEqual(keystone({ DR1, DR2: 'MY KEYSTONE, AS DECLARED: x' }), ['C2']);
+  assert.deepEqual(keystone({ DR1, DR2: 'A round of an older debate.' }), ['CK']);
+  process.env.KEYSTONE_FROZEN_ENABLED = '';
+  assert.deepEqual(keystone({ DR1 }), ['CK']);
+  process.env.KEYSTONE_FROZEN_ENABLED = 'true';
 });

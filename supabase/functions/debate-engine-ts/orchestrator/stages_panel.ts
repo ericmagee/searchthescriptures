@@ -1,4 +1,4 @@
-import { sidesWithoutTopicAnswer } from './stages_keystone_line.ts';
+import { nullKeystones } from '../core/frozen_keystone.ts';
 import {
   auditStatementsOnlyInSendBack,
   buildAuditAccount,
@@ -266,7 +266,7 @@ import {
   countSubstantiveLowerLayers,
   hasFourValidLayers,
   deriveSeatOutcome,
-  NO_TOPIC_ANSWER_LINE,
+  checklistWithNullKeystones,
   diffLedgerAgainstReference,
   extractDeclaredNarrowedLinkIds,
   expandVerseRangesInText,
@@ -563,7 +563,7 @@ function toCurePromptItemSpec(it: CureRuleItemLike) {
   };
 }
 
-function seatMaxTokens(seatCfg?: Pick<ModelSeatConfig, 'max_tokens'> | null): number {
+export function seatMaxTokens(seatCfg?: Pick<ModelSeatConfig, 'max_tokens'> | null): number {
   const n = Number(seatCfg?.max_tokens || 0);
   return Math.max(n > 0 ? n : 0, DEFAULT_PANEL_MAX_TOKENS);
 }
@@ -1928,21 +1928,13 @@ export function buildWaveBjKjvCheckFn(
   };
 }
 
-/** The keystone link of a side that gave no answer to the topic says so in the list of links that every judge and enforcer reads. */
-function withTopicAnswers(checklist: CanonicalChecklist, silent: Array<'DEFENDER' | 'CHALLENGER'>): CanonicalChecklist {
-  if (silent.length === 0) return checklist;
-  const mark = <T extends { is_keystone?: boolean }>(links: T[], side: 'DEFENDER' | 'CHALLENGER'): T[] =>
-    silent.includes(side) ? links.map(l => (l.is_keystone ? { ...l, topic_answer: NO_TOPIC_ANSWER_LINE } : l)) : links;
-  return { ...checklist, defender_links: mark(checklist.defender_links, 'DEFENDER'), challenger_links: mark(checklist.challenger_links, 'CHALLENGER') };
-}
-
 function buildWaveBjDeriveSeatOptions(
   cp: DebateCheckpoint,
   ledger?: VerdictLedger | null,
 ): DeriveSeatOptions {
-  const silent = sidesWithoutTopicAnswer(cp);
+  const nulls = nullKeystones(cp);
   const cfo_sides = collectWaveBjCfoSides(cp);
-  const topic = silent.length > 0 ? { no_topic_answer_sides: silent } : {};
+  const topic = nulls.length > 0 ? { null_keystones: nulls } : {};
   const cfg = cp.bad_testimony_dashboard?.config || resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   if (!cfg.concedeByCountEnabled && !cfg.order7KeystoneConcedeEnabled) {
     return { cfo_sides, ...topic };
@@ -9253,6 +9245,7 @@ const VALID_STANDINGS = new Set([
   'KEYSTONE HELD',
   'KEYSTONE NOT CHALLENGED',
   'KEYSTONE BROKEN',
+  'KEYSTONE NULL',
   'ONE LINK FAILED',
   'UNPROVEN',
   'PROP-DEPENDENT',
@@ -9264,6 +9257,7 @@ const VALID_CHALLENGE_STANDINGS = new Set([
   'KEYSTONE HELD',
   'KEYSTONE NOT CHALLENGED',
   'KEYSTONE BROKEN',
+  'KEYSTONE NULL',
   'ONE LINK FAILED',
   'PROP-DEPENDENT',
   'COLLAPSED',
@@ -9877,6 +9871,7 @@ export function extractGradeLockSignature(replyLine: string): {
     [/\bCHALLENGER\s+WINS\b/i, 'CHALLENGER WINS'],
     [/\bKEYSTONE\s+NOT\s+CHALLENGED\b/i, 'KEYSTONE NOT CHALLENGED'],
     [/\bKEYSTONE\s+BROKEN\b/i, 'KEYSTONE BROKEN'],
+    [/\bKEYSTONE\s+NULL\b/i, 'KEYSTONE NULL'],
     [/\bKEYSTONE\s+HELD\b/i, 'KEYSTONE HELD'],
     [/\bONE\s+LINK\s+FAILED\b/i, 'ONE LINK FAILED'],
     [/\bUNBROKEN\b/i, 'UNBROKEN'],
@@ -10760,7 +10755,7 @@ async function cureSingleSeat(
  */
 export function stagePanelBuild(cp: DebateCheckpoint): DebateCheckpoint {
   if (!cp.seats) throw new Error('PANEL_BUILD: seats not resolved');
-  const checklist = withTopicAnswers(cp.canonical_checklist || extractCanonicalChecklist(cp.rounds), sidesWithoutTopicAnswer(cp));
+  const checklist = checklistWithNullKeystones(cp.canonical_checklist || extractCanonicalChecklist(cp.rounds), nullKeystones(cp));
   const unlinkedLogs: EnforcerLogEntry[] = [];
   const unlinkedNotes: string[] = [];
   if (Array.isArray(checklist.skipped_unlinked) && checklist.skipped_unlinked.length > 0) {

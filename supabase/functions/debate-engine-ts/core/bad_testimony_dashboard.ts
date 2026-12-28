@@ -45,6 +45,8 @@ import {
   sharedRuleDraft3,
 } from './circular_draft3.ts';
 import { notesForPage } from './side_by_side.ts';
+import { concedesOfNullKeystonesOut } from './verdict_ledger.ts';
+import type { NullKeystone } from './verdict_ledger.ts';
 import { frozenKeystoneEnabled, keystoneHeadingRows, keystoneLinesOfTheOtherSide } from './frozen_keystone.ts';
 import { debatersAllowanceFrozen, openEntriesFrozen, openEntriesOracleFrozen, readerWordsFrozen, statementWordsFrozen, yesWordsFrozen } from './frozen_keystone_words.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
@@ -9896,6 +9898,7 @@ export function formatDebaterOpenEntriesBlock(
   kjvMap?: Map<string, string> | Record<string, string>,
   lexiconMap?: Map<string, string> | Record<string, string>,
   rounds?: Record<string, string | null | undefined>,
+  nulls: NullKeystone[] = [],
 ): string {
   if (roundNum !== 3 && roundNum !== 4) return '';
   if (state?.config && !isPhase2DebatersEntriesEffective(state.config)) return '';
@@ -9910,7 +9913,7 @@ export function formatDebaterOpenEntriesBlock(
     rounds,
   });
   const sideCount = counts_by_side[side] || 0;
-  const concededLinkIds = entered_conceded_links
+  const concededLinkIds = concedesOfNullKeystonesOut(entered_conceded_links, nulls)
     .filter(ec => ec.side === side && ec.source === 'COUNT')
     .map(ec => ec.id);
 

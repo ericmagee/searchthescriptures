@@ -11,6 +11,8 @@ import {
 import type { KeystoneChange, WholeRoundsJoin } from '../core/keystone_rounds_whole.ts';
 import { decisionStatementsEnabled, READER_STATEMENT_RULE } from '../core/decision_statements.ts';
 import { frozenKeystoneEnabled, readerWordsFrozen } from '../core/frozen_keystone_words.ts';
+import { nullKeystones } from '../core/frozen_keystone.ts';
+import { concedesOfNullKeystonesOut } from '../core/verdict_ledger.ts';
 import { withoutChargesNotAsked } from '../core/record_repairs.ts';
 import { circularChecksEnabled } from '../core/circular_checks.ts';
 import { linkFieldFor } from '../core/reader_link.ts';
@@ -185,6 +187,10 @@ function attachUnnumberedAddedToCp(
       : (patch as unknown as BadTestimonyDashboardState),
   };
 }
+
+/** A NULL keystone is not evaluated: its readers are not asked, and nothing is conceded under it. */
+const withoutNullSides = <T extends { side: string }>(cp: DebateCheckpoint, entries: T[]): T[] =>
+  entries.filter(e => !nullKeystones(cp).some(k => k.side === e.side));
 
 /**
  * Shared async resolver feeding all 4 dashboard stage callers (WALL-17431..17442, Circular Step D5 s3A):
@@ -1439,7 +1445,7 @@ export async function stageBadTestimonyDashboard(
   const partASlotsPopulated = hasApprovedPartAPrompts(cfg);
   const keystoneGrantsEntries =
     cfg.partAEnabled && partASlotsPopulated
-      ? buildKeystoneVsGrantsEntries(roundsRec, cp.canonical_checklist)
+      ? withoutNullSides(cp, buildKeystoneVsGrantsEntries(roundsRec, cp.canonical_checklist))
       : [];
 
   // Draft 11 Slice (a) (`readingsEnabled=true`): run Step 1 (P5 + P1) in this step and hand off
@@ -1539,7 +1545,7 @@ export async function stageBadTestimonyDashboard(
         status: 'COMPLETED',
         warnings,
         phase2_ledger: [],
-        phase2_entered_conceded: entered_conceded_links,
+        phase2_entered_conceded: concedesOfNullKeystonesOut(entered_conceded_links, nullKeystones(cp)),
         phase2_reading_notes: readingNotes,
         order7_posture: o7.order7Posture,
         order7_sort: o7.order7Sort,
@@ -2368,7 +2374,7 @@ export async function stageLastReadingStep1(
     keystoneBesideReadingsEnabled() && !dash?.order7_beside && !readsAnswersFirst && !cp.flags?.regrade &&
     cp.assume_check && !cp.assume_check.skipped &&
     cfg.enabled && cfg.readingsEnabled && cfg.order7KeystoneConcedeEnabled && cfg.partAEnabled && hasApprovedPartAPrompts(cfg)
-      ? buildKeystoneVsGrantsEntries(rounds, resolveEffectiveCanonicalChecklist(rounds, cp.canonical_checklist))
+      ? withoutNullSides(cp, buildKeystoneVsGrantsEntries(rounds, resolveEffectiveCanonicalChecklist(rounds, cp.canonical_checklist)))
       : [];
   if (entries.length === 0) {
     return holding(await stagePhase2ReadingsStep1(cp, transports, 4, notStatedLines, stepDeadlineMs), dash?.order7_beside);
@@ -2470,7 +2476,7 @@ export async function stagePhase2ReadingsStep1(
   const partASlotsPopulated = hasApprovedPartAPrompts(cfg);
   const keystoneGrantsEntries =
     cfg.partAEnabled && partASlotsPopulated
-      ? buildKeystoneVsGrantsEntries(cappedRounds, effectiveChecklist)
+      ? withoutNullSides(cp, buildKeystoneVsGrantsEntries(cappedRounds, effectiveChecklist))
       : prevDash?.keystone_grants_entries || [];
 
   const failNotice = PHASE2_D5_READER_FAIL_TEMPLATE.replace('<n>', String(afterRound));
@@ -2525,7 +2531,7 @@ export async function stagePhase2ReadingsStep1(
       warnings,
       sign_offs: prevDash?.sign_offs ?? [],
       phase2_ledger: rollbackLedger,
-      phase2_entered_conceded: afterRound === 4 ? entered_conceded_links : prevDash?.phase2_entered_conceded ?? [],
+      phase2_entered_conceded: afterRound === 4 ? concedesOfNullKeystonesOut(entered_conceded_links, nullKeystones(cp)) : prevDash?.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: prevDash?.phase2_refusal_notes ?? [],
       ...(droppedLayerDecisions.length > 0 ? { dropped_layer_decisions: droppedLayerDecisions } : {}),
@@ -3502,7 +3508,7 @@ export async function stagePhase2ReadingsStep2(
       keystone_grants_entries: keystoneGrantsEntries,
       warnings,
       phase2_ledger: finalLedger,
-      phase2_entered_conceded: afterRound === 4 ? entered_conceded_links : prevDash.phase2_entered_conceded ?? [],
+      phase2_entered_conceded: afterRound === 4 ? concedesOfNullKeystonesOut(entered_conceded_links, nullKeystones(cp)) : prevDash.phase2_entered_conceded ?? [],
       phase2_reading_notes: readingNotes,
       phase2_refusal_notes: refusalNotes,
       ...(droppedLayerDecisions.length > 0 ? { dropped_layer_decisions: droppedLayerDecisions } : {}),
@@ -4401,7 +4407,7 @@ export async function ensureOrder7PostureSigned(params: {
   stepDeadlineMs?: number;
   warnings?: string[];
 }): Promise<Order7PostureSignState> {
-  const stored = params.prevDash?.order7_posture ?? params.cp.keystone_reader_posture;
+  const stored = params.prevDash?.order7_posture;
   if (stored?.terra_c_accepted && stored?.terra_d_accepted) {
     return stored;
   }

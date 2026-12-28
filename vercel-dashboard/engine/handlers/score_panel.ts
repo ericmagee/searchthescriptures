@@ -190,11 +190,15 @@ function seatStep1ResultWord(j: PanelSeatScoreInput): 'DEFENDER WINS' | 'CHALLEN
     const defStands =
       ledgerDetail.def_standing !== 'COLLAPSED' &&
       ledgerDetail.def_standing !== 'KEYSTONE BROKEN' &&
-      ledgerDetail.keystone !== 'BROKEN';
+      ledgerDetail.keystone !== 'BROKEN' &&
+      ledgerDetail.keystone !== 'NULL';
     const chalStands =
       ledgerDetail.chal_standing !== 'COLLAPSED' &&
       ledgerDetail.chal_standing !== 'KEYSTONE BROKEN' &&
-      ledgerDetail.chal_keystone !== 'BROKEN';
+      ledgerDetail.chal_keystone !== 'BROKEN' &&
+      ledgerDetail.chal_keystone !== 'NULL' &&
+      // Over a Defender that falls by its NULL keystone alone, only a keystone that was pressed and held wins.
+      (ledgerDetail.def_standing !== 'KEYSTONE NULL' || ledgerDetail.chal_keystone === 'HELD');
     const bjWord: 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED' = defStands
       ? 'DEFENDER WINS'
       : chalStands
@@ -308,13 +312,13 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
     chalConceded += cc;
 
     // KB-0030 / operational_doc section 27 consistency checks (live engine standing enums)
-    if (v === 'HELD' && (ds === 'COLLAPSED' || ds === 'KEYSTONE BROKEN')) {
+    if (v === 'HELD' && (ds === 'COLLAPSED' || ds === 'KEYSTONE BROKEN' || ds === 'KEYSTONE NULL')) {
       flags.push({ seat: j.seat, issue: `KB-0030: HELD verdict with ${ds} defense_standing` });
     }
     if (v === 'HELD' && dc >= 2) {
       flags.push({ seat: j.seat, issue: `KB-0030: HELD verdict with ${dc} defender conceded_links` });
     }
-    if (v === 'BROKEN' && (ds === 'SELF-SUPPORTED' || ds === 'UNBROKEN' || ds === 'UNPROVEN') && (cs === 'COLLAPSED' || cs === 'KEYSTONE BROKEN') && dc === 0) {
+    if (v === 'BROKEN' && (ds === 'SELF-SUPPORTED' || ds === 'UNBROKEN' || ds === 'UNPROVEN') && (cs === 'COLLAPSED' || cs === 'KEYSTONE BROKEN' || cs === 'KEYSTONE NULL') && dc === 0) {
       flags.push({ seat: j.seat, issue: `KB-0030: BROKEN verdict while defense ${ds} (0 conceded) and challenge ${cs}` });
     }
     // Wave BH (`BUG-TS56-2` / `Ruling 176` / `Ruling 179`): post-recompute 0 vs 0 alarm.
@@ -437,7 +441,7 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
             .toUpperCase();
           const conc = Number(isChal ? j.challenger_conceded_links : j.conceded_links || 0);
           const bl = extractLastAuditV61BrokenLines(j.raw_text, j.seat);
-          return st === 'COLLAPSED' || st === 'KEYSTONE BROKEN' || conc >= 2 || (Boolean(bl) && bl.includes(brokenNeedle));
+          return st === 'COLLAPSED' || st === 'KEYSTONE BROKEN' || st === 'KEYSTONE NULL' || conc >= 2 || (Boolean(bl) && bl.includes(brokenNeedle));
         }).length;
         if (collapsedOrBrokenCount >= 2) {
           outcome = 'UNDERDETERMINED';

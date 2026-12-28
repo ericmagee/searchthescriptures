@@ -7,6 +7,7 @@ import {
   checkKeystoneLine,
   saysItChangesTheKeystone,
   withHeadingSetByTheEngine,
+  declaredFooting,
   declaredKeystone,
   keystoneLinesOfTheOtherSide,
   keystoneWords,
@@ -18,26 +19,31 @@ import {
 } from '../core/frozen_keystone.ts';
 import type { KeystoneSide } from '../core/frozen_keystone.ts';
 import { injectDebaterPostureMessages } from '../core/debater_posture.ts';
-import { ORDER7_V2_KEYSTONE_SYSTEM_PROMPT, resolveBadTestimonyDashboardConfig } from '../core/bad_testimony_dashboard.ts';
-import type { BadTestimonyDashboardState } from '../core/bad_testimony_dashboard.ts';
-import { getEffectiveReaderPosturePrompt } from '../core/bad_testimony_dashboard.ts';
-import { callDashboardModelWithRetry, ensureOrder7PostureSigned } from './stages_dashboard.ts';
+import { extractDashboardJsonObject } from '../core/bad_testimony_dashboard.ts';
+import { injectEnforcerPostureTurns } from '../prompts/panel_prompts.ts';
+import { resolveEnforcerFailoverChain, seatMaxTokens } from './stages_panel.ts';
 import { ROUND_STEP_DEADLINE_MS } from './stages_rounds.ts';
-import { toCallCostEntry } from './transports.ts';
-import type { CallCostEntry, DebateCheckpoint, KeystoneLineRecord, OrchestratorTransports, RoundKey, StageId, TopicAnswerReading } from './types.ts';
+import { toCallCostEntry, toFailedCallCostEntry } from './transports.ts';
+import type { DebateCheckpoint, KeystoneApproval, KeystoneLineRecord, OrchestratorTransports, RoundKey, StageId } from './types.ts';
 
 export const MARK_OPENING = 'Your DECLARED CHAIN does not bear the mark KEYSTONE: before its last link and before no other.';
 export const ONE_SENTENCE_OPENING =
   'Your keystone holds more than one sentence. Write it as one claim sentence, then Footing: and the footing it exhibits, on the same line.';
 /** A topic or a claim that has its own mark at the end gets no second one. */
 const withStop = (s: string): string => (/[.?!]["\u201d]?$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
-export const topicOpening = (topic: string): string =>
-  `Your last link does not answer the topic. The topic is: ${withStop(topic)} Your last link must be your own answer to it: a claim that a verse could speak against.`;
-/** The question is W3's (draft 7, 3a); the form of the answer is W2's (Wall 20642 C 2). */
-export const topicQuestion = (topic: string, line: string): string =>
+/** The page back to a side whose keystone was not approved (W3, Wall 20746, 3). */
+export const notApprovedOpening = (topic: string, undecided: string): string =>
   [
-    `The topic is: ${withStop(topic)} The side's keystone is: ${withStop(line)} Is this line the side's own answer to the topic? A line that hedges, leaves the topic undecided, or states only that scripture is true is NO. Quote the words of the line that answer it, or write NONE. On NO, one sentence says what of the topic the line leaves unanswered.`,
-    'Return strict JSON and nothing else: {"items":[{"num":1,"answer":"YES|NO","quote":"<the words of the line, or NONE>","unanswered":"<on NO, the sentence; on YES, NONE>"}]}',
+    'The Central Enforcer did not approve your keystone: it takes no firm position on the topic.',
+    `The topic is: ${withStop(topic)}`,
+    ...(undecided ? [`What it leaves undecided: "${withStop(undecided)}"`] : []),
+    'If the line you return is not approved, your keystone is NULL and your side cannot win.',
+  ].join(' ');
+/** The question and the form of its answer: W3, Walls 20746 (2) and 20748 (1), with the sentence of W4, Wall 20749 A 1. */
+export const approvalQuestion = (topic: string, line: string, footing: string): string =>
+  [
+    `The topic is: ${withStop(topic)} One side's keystone line is: ${withStop(line)} The footing the side declared with it: ${withStop(footing || 'NONE DECLARED')} You check only that the line takes a FIRM position on the topic, not whether the position is right. A line takes a firm position where it gives its own answer to the topic in plain words. A line that hedges, says "may", "perhaps" or "it seems", leaves the topic open, or states only that scripture is true takes no firm position. A line that is firm on another matter, from which an answer to the topic could only be drawn, does not answer the topic. A line that names its claim as an inference, or marks it [L4], is not less firm for that. Quote the words of the line that take the position, or write NONE. Write one statement that says why the line is or is not a firm position on this topic. On NOT APPROVED, say what of the topic the line leaves undecided. Under \`layers\` give what the declared footing names, as the side gives it; where no footing is declared, write NONE DECLARED. The layers show what the line claims. You do not judge the footing or the claim, and you add no verse of your own.`,
+    'Return strict JSON and nothing else: {"items":[{"num":1,"answer":"APPROVED|NOT APPROVED","quote":"[the words of the line, or NONE]","statement":"[one sentence]","undecided":"[on NOT APPROVED, the sentence; on APPROVED, NONE]","layers":{"l1":"...","l2":"...","l3":"...","links":"...","l4":"..."}}]}',
   ].join('\n');
 export const CHAIN_CLOSING =
   'Write your DECLARED CHAIN section again, and nothing else. Change only what this page names; your other links stay word for word. The rest of your round is not asked for again.';
@@ -86,12 +92,8 @@ const keystoneFaultOpenings = (faults: string[]): string[] => [
 /** The keystone lines of the other side that stood before this round. */
 const others = (cp: DebateCheckpoint, roundKey: RoundKey): string[] => keystoneLinesOfTheOtherSide(cp.rounds as Record<string, string>, MAP_KEY[roundKey]);
 
-/** The sides whose keystone gave no answer to the topic, also after the one return for it. */
-export const sidesWithoutTopicAnswer = (cp: Pick<DebateCheckpoint, 'keystone_lines'>): KeystoneSide[] =>
-  (cp.keystone_lines || []).filter(r => r.no_topic_answer).map(r => upper(sideOf(r.round_key)));
-
 /** What the page of this round says; '' where the line stands as it should, or there is nothing to compare. */
-export function keystoneLinePage(cp: DebateCheckpoint, roundKey: RoundKey, answersNoTopic = false): string {
+export function keystoneLinePage(cp: DebateCheckpoint, roundKey: RoundKey, refused?: KeystoneApproval): string {
   const side = sideOf(roundKey);
   const text = String(cp.rounds[MAP_KEY[roundKey]] || '');
   const declared = declaredKeystone(firstRound(cp, side), upper(side));
@@ -99,7 +101,7 @@ export function keystoneLinePage(cp: DebateCheckpoint, roundKey: RoundKey, answe
     const once = cp.pending_keystone_line?.chain_sent === true;
     const openings = [
       ...(once ? [] : keystoneFaultOpenings(declared.faults)),
-      ...(answersNoTopic ? [topicOpening(topicOf(cp))] : []),
+      ...(refused ? [notApprovedOpening(topicOf(cp), refused.undecided)] : []),
     ];
     return openings.length > 0 ? [...openings, CHAIN_CLOSING].join('\n') : '';
   }
@@ -122,7 +124,7 @@ export function afterRoundKeystoneLine(cp: DebateCheckpoint, roundKey: RoundKey)
   let out = cp;
   if (roundKey === first) out = withRoundText(cp, roundKey, withMarkAfterNumber(firstRound(cp, side)));
   else if (!cp.keystone_lines?.some(r => r.round_key === first)) return cp;
-  // Every round 1 goes to the two readers of the keystone first; a later round only where its line differs.
+  // Every round 1 goes to the Central Enforcer first; a later round goes back only where its line differs.
   if (roundKey !== first) {
     const { claim, line } = declaredKeystone(firstRound(out, side), upper(side));
     if (!keystoneLinePage(out, roundKey)) return withRecord(out, { round_key: roundKey, state: 'SAME', declared: claim });
@@ -133,55 +135,72 @@ export function afterRoundKeystoneLine(cp: DebateCheckpoint, roundKey: RoundKey)
   return { ...out, pending_keystone_line: { round_key: roundKey, next_stage: cp.stage_cursor }, stage_cursor: 'KEYSTONE_LINE' as StageId };
 }
 
-/** The two keystone readers on one question: is the last declared line the side's own answer to the topic? */
-async function askWhetherItAnswersTheTopic(
+/** One answer as given; null where it cannot be read. `whole` is false where a layer is left blank. */
+export function readApproval(text: string, seat: string, line: string): { approval: KeystoneApproval; whole: boolean } | null {
+  const it = ((extractDashboardJsonObject(text)?.items as Array<Record<string, unknown>> | undefined) || [])[0];
+  const str = (v: unknown): string => String(v ?? '').trim();
+  const answer = str(it?.answer).toUpperCase().replace(/[\s_]+/g, ' ').replace(/\.$/, '');
+  const statement = str(it?.statement);
+  if (!it || (answer !== 'APPROVED' && answer !== 'NOT APPROVED') || !keystoneWords(statement)) return null;
+  const given = (it.layers && typeof it.layers === 'object' ? it.layers : {}) as Record<string, unknown>;
+  const layers = Object.fromEntries(
+    ['l1', 'l2', 'l3', 'links', 'l4'].map(k => [k, typeof given[k] === 'object' && given[k] ? JSON.stringify(given[k]) : str(given[k])]).filter(([, v]) => v),
+  );
+  const none = (v: string): string => (/^none\b.{0,12}$/i.test(v) ? '' : v);
+  return {
+    approval: { seat, answer, line, quote: str(it.quote), statement, undecided: none(str(it.undecided)), ...(Object.keys(layers).length > 0 ? { layers } : {}) },
+    whole: ['l1', 'l2', 'l3', 'l4'].every(k => layers[k]),
+  };
+}
+
+/** Two calls and the one return to the side stand in one step. */
+const APPROVAL_TIMEOUT_MS = 240_000;
+
+/**
+ * The Central Enforcer approves the keystone of either side (operator, 17:15 and 17:17 CST 12-28, Walls 20741 and
+ * 20743). An answer that failed, was cut or cannot be read is asked for once more; then nothing is held against the side.
+ */
+async function askForApproval(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
   line: string,
+  footing: string,
   stepDeadlineMs: number,
-): Promise<{ cp: DebateCheckpoint; readings: TopicAnswerReading[] }> {
-  const cfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
-  const addedCosts: CallCostEntry[] = [];
-  const posture = await ensureOrder7PostureSigned({
-    cp, transports, cfg, addedCosts, stepDeadlineMs,
-    prevDash: { order7_posture: cp.keystone_reader_posture } as BadTestimonyDashboardState,
-  });
-  const readings = await Promise.all(
-    (['terra-C', 'terra-D'] as const).map(async (seat): Promise<TopicAnswerReading> => {
-      const mine = seat === 'terra-C' ? 'terra_c' : 'terra_d';
-      const { parsedObj } = await callDashboardModelWithRetry(
-        cp,
-        transports,
-        {
-          role: 'ORDER7_KEYSTONE',
-          stage: `KEYSTONE_ANSWERS_TOPIC_${seat.toUpperCase().replace('-', '_')}`,
-          seat,
-          model: cfg.order7Model,
-          fam: cfg.order7Fam,
-          maxTokens: cfg.order7MaxCompletionTokens,
-          temperature: null,
-          timeoutMs: Math.min(cfg.order7TimeoutMs, 180_000),
-          stream: false,
-          systemPrompt: ORDER7_V2_KEYSTONE_SYSTEM_PROMPT.split('\n').slice(0, 2).join('\n'),
-          userPrompt: topicQuestion(topicOf(cp), line),
-          requiredArrayKey: 'items',
-          postureTurns: { prompt: getEffectiveReaderPosturePrompt(), reply: posture[`${mine}_reply`], accepted: posture[`${mine}_accepted`] },
-        },
-        addedCosts,
-        stepDeadlineMs,
-      );
-      const it = ((parsedObj?.items as Array<Record<string, unknown>> | undefined) || [])[0] || {};
-      const answer = String(it.answer || '').trim().toUpperCase();
-      return {
-        seat,
-        line,
-        answer: answer === 'YES' || answer === 'NO' ? answer : 'NO_ANSWER',
-        quote: String(it.quote || '').trim(),
-        unanswered: String(it.unanswered || '').trim(),
-      };
-    }),
+): Promise<{ cp: DebateCheckpoint; approval: KeystoneApproval }> {
+  const seat = resolveEnforcerFailoverChain(cp)[0];
+  if (!seat) return { cp, approval: { seat: 'NONE', answer: 'NOT ASKED', line, quote: '', statement: 'No Central Enforcer is seated.', undecided: '' } };
+  const messages = injectEnforcerPostureTurns(
+    [
+      { role: 'system', content: 'You are the CENTRAL ENFORCER (`E-CENTRAL-REF`).' },
+      { role: 'user', content: approvalQuestion(topicOf(cp), line, footing) },
+    ],
+    cp.enforcer_posture_exchanges?.[seat.seat],
   );
-  return { cp: { ...cp, keystone_reader_posture: posture, call_costs: [...cp.call_costs, ...addedCosts] }, readings };
+  const costs = [...cp.call_costs];
+  let best: KeystoneApproval | null = null;
+  let why = '';
+  for (const stage of ['KEYSTONE_APPROVAL', 'KEYSTONE_APPROVAL_RETRY']) {
+    const t0 = Date.now();
+    try {
+      const res = await transports.llm.call({
+        stage, seat: seat.seat, fam: seat.fam, model: seat.api_model, max_tokens: seatMaxTokens(seat), timeout_ms: APPROVAL_TIMEOUT_MS, stepDeadlineMs,
+        cache_key: `${cp.run_token}:keystone-approval:${seat.seat}`, conv_id: `${cp.run_token}:keystone-approval:${seat.seat}`, messages,
+      });
+      costs.push(toCallCostEntry(stage, seat.seat, seat.api_model, res));
+      const finish = String(res.normalized_finish_reason || res.finish_reason || '').toLowerCase();
+      const read = finish === 'length' || finish === 'max_tokens' ? null : readApproval(String(res.text || ''), seat.seat, line);
+      best = read?.approval ?? best;
+      if (read?.whole) break;
+      if (!read) why = `the answer could not be read (finish_reason=${finish || 'unknown'})`;
+    } catch (e) {
+      why = String((e as Error)?.message || e).slice(0, 300);
+      costs.push(toFailedCallCostEntry(stage, seat.seat, seat.api_model, Date.now() - t0, why));
+    }
+  }
+  return {
+    cp: { ...cp, call_costs: costs },
+    approval: best ?? { seat: seat.seat, answer: 'NOT ASKED', line, quote: '', statement: `Asked twice without an answer: ${why}.`, undecided: '' },
+  };
 }
 
 export async function stageKeystoneLine(cpIn: DebateCheckpoint, transports: OrchestratorTransports): Promise<DebateCheckpoint> {
@@ -200,27 +219,22 @@ export async function stageKeystoneLine(cpIn: DebateCheckpoint, transports: Orch
   const earlier = pending.chain_sent || pending.topic_sent ? cp.keystone_lines?.find(r => r.round_key === roundKey) : undefined;
   const on = (c: DebateCheckpoint): DebateCheckpoint => ({ ...c, pending_keystone_line: null, stage_cursor: pending.next_stage });
   const stepDeadlineMs = Date.now() + ROUND_STEP_DEADLINE_MS;
-  let readings: TopicAnswerReading[] = [];
-  if (isFirst && declared.line) {
-    try {
-      ({ cp, readings } = await askWhetherItAnswersTheTopic(cp, transports, declared.claim, stepDeadlineMs));
-    } catch (e) {
-      // Without two readings nothing goes back on this ground.
-      readings = [{ seat: 'BOTH', answer: 'NO_ANSWER', quote: '', unanswered: String((e as Error)?.message || e).slice(0, 300) }];
-    }
+  let approval: KeystoneApproval | undefined;
+  if (isFirst && keystoneWords(declared.claim)) {
+    ({ cp, approval } = await askForApproval(cp, transports, declared.claim, declaredFooting(text, upper(side)), stepDeadlineMs));
   }
   const base = {
     round_key: roundKey,
     ...(before?.wrote ? { wrote: before.wrote } : {}),
     ...(earlier?.wrote ? { wrote: earlier.wrote } : {}),
-    ...(readings.length > 0 || earlier?.answers_topic ? { answers_topic: [...(earlier?.answers_topic || []), ...readings] } : {}),
+    ...(approval || earlier?.approvals ? { approvals: [...(earlier?.approvals || []), ...(approval ? [approval] : [])] } : {}),
   };
-  const answersNot = readings.length === 2 && readings.every(r => r.answer === 'NO');
-  const page = keystoneLinePage(cp, roundKey, answersNot && !pending.topic_sent);
+  const refused = approval?.answer === 'NOT APPROVED' ? approval : undefined;
+  const page = keystoneLinePage(cp, roundKey, pending.topic_sent ? undefined : refused);
   if (!page) {
     return on(withRecord(cp, {
       ...base, state: earlier?.state ?? 'SAME', declared: declared.claim,
-      ...(answersNot ? { no_topic_answer: true } : {}), ...(earlier?.note ? { note: earlier.note } : {}),
+      ...(refused && declared.link ? { null_link: declared.link } : {}), ...(earlier?.note ? { note: earlier.note } : {}),
     }));
   }
 
@@ -266,12 +280,12 @@ export async function stageKeystoneLine(cpIn: DebateCheckpoint, transports: Orch
       ...base, declared: now.claim, wrote: earlier?.wrote ?? declared.claim,
       state: now.faults.length === 0 && (changed || declared.faults.length > 0 || earlier?.state === 'RETYPED') ? 'RETYPED' : 'STANDS_AS_SENT',
       // The same sentence again is no answer either; nobody is asked about it twice.
-      ...(answersNot && !changed ? { no_topic_answer: true } : {}),
+      ...(refused && !changed && now.link ? { null_link: now.link } : {}),
       ...(mended == null ? { note: 'the reply held no DECLARED CHAIN' } : {}),
     });
-    // Another keystone than the one the readers read goes to them again: it may answer the topic now, or no longer.
+    // Another keystone than the one the enforcer read goes to it again: it may take a position now, or no longer.
     return changed && now.claim
-      ? { ...done, pending_keystone_line: { ...pending, chain_sent: true, topic_sent: pending.topic_sent || answersNot }, stage_cursor: 'KEYSTONE_LINE' as StageId }
+      ? { ...done, pending_keystone_line: { ...pending, chain_sent: true, topic_sent: pending.topic_sent || Boolean(refused) }, stage_cursor: 'KEYSTONE_LINE' as StageId }
       : on(done);
   }
   const retyped = retypedKeystoneLine(declared.line, reply, theirs);

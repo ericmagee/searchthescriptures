@@ -94,11 +94,12 @@ export function quoteFault(c: KeystoneChange, side: BadTestimonySide, rounds: La
   return repeatsTheDeclaredSentence(c.quote, String(rounds[c.round] || ''), declared) ? 'THE DECLARED SENTENCE ITSELF' : '';
 }
 
-/** True where each place of the words in the round is inside quotation marks (They wrote: "..."). */
+/** True where each place of the words in the round is inside quotation marks (They wrote: "...") or on a line quoted with ">". */
 function standsOnlyInQuotationMarks(words: string, round: string): boolean {
   let quoted = false;
   const rest = round
     .split(/\r?\n/)
+    .map(l => (/^\s*>/.test(l) && normalizeOverlapText(l).includes(words) ? `"${l.replace(/["\u201c\u201d]/g, '')}"` : l))
     .map(l => l.replace(/\u201c([^\u201c\u201d]*)\u201d|"([^"]*)"/g, (whole, a?: string, b?: string) => {
       if (!normalizeOverlapText(a ?? b ?? '').includes(words)) return whole;
       quoted = true;
@@ -145,7 +146,8 @@ export function withMendedChanges(list: KeystoneChange[], bad: KeystoneChange[],
   const raw = (Array.isArray(obj?.changes) ? (obj.changes as unknown[]) : []).filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === 'object');
   const byNumber = (x: Record<string, unknown>): KeystoneChange | undefined => bad.find(b => b.num === Number(x.num));
   // Without the numbers asked for, the place in the answer names the entry only where every entry was answered.
-  const byPlace = raw.length === bad.length && !raw.every(byNumber);
+  // By place only where the reply has no number at all, or counts its own answers from 1 (W4, Wall 20749 C).
+  const byPlace = raw.length === bad.length && !raw.every(byNumber) && (raw.every(x => x.num == null) || raw.every((x, i) => Number(x.num) === i + 1));
   const given = new Map<number, KeystoneChange>();
   raw.forEach((x, i) => {
     const asked = byPlace ? bad[i] : byNumber(x);

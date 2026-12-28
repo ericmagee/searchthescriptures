@@ -8,6 +8,7 @@
  */
 
 import { parseDeclaredChainSection } from './verdict_ledger.ts';
+import type { NullKeystone } from './verdict_ledger.ts';
 
 export type KeystoneSide = 'DEFENDER' | 'CHALLENGER';
 
@@ -50,7 +51,23 @@ function isMarked(line: string): boolean {
 export function keystoneClaimOf(declaredLine: string): string {
   const s = withoutLabels(declaredLine);
   const at = s.search(FOOTING_START_RE);
-  return (at > 0 ? s.slice(0, at) : s).trim();
+  if (/^[*_`]*Footing\s*:/i.test(s)) return '';
+  // "... through Mary ([L1] ...)": the bracket that opens before the footing is no part of the claim.
+  return (at > 0 ? s.slice(0, at).replace(/[\s*_`]*[(\[]+\s*$/, '') : s).trim();
+}
+
+/** What the side declared under its keystone: behind the claim on its line, and the layer lines below it. '' where nothing. */
+export function declaredFooting(round1: string | null | undefined, side: KeystoneSide): string {
+  const { line } = declaredKeystone(round1, side);
+  if (!line) return '';
+  const lines = String(round1 || '').split(/\r?\n/);
+  const at = lastLinkAt(lines, line);
+  const own = withoutLabels(line);
+  const from = own.search(FOOTING_START_RE);
+  const below = at < 0 ? [] : lines.slice(at + 1, layersUnder(lines, at));
+  const behind = from >= 0 ? own.slice(from) : '';
+  const open = behind.split('(').length < behind.split(')').length;
+  return [open ? behind.replace(/\)(?=[^)]*$)/, '') : behind, ...below].map(l => l.replace(/^[\s*_`]*Footing\s*:[\s*_`]*/i, '').trim()).filter(l => keystoneWords(l)).join('\n');
 }
 
 /** What stands behind the claim once layer marks, verse references and Strong's numbers are taken out. */
@@ -67,8 +84,10 @@ function wordsThatAreNoFooting(rest: string): string {
 
 /** A sentence as a reader may quote it: without the heading, the number and the mark before it. */
 export function withoutKeystoneHeading(quote: string): string {
-  const m = String(quote || '').trim().replace(/^["\u201c]+/, '').match(KEYSTONE_HEADING_RE);
-  return withoutLabels(m && keystoneWords(m[1]) ? m[1] : String(quote || ''));
+  const [first, ...rest] = String(quote || '').trim().replace(/^["\u201c]+/, '').split(/\r?\n/);
+  const m = first.match(KEYSTONE_HEADING_RE);
+  const said = m ? [m[1], ...rest].filter(l => keystoneWords(l)).join('\n') : '';
+  return withoutLabels(said || String(quote || ''));
 }
 
 export type DeclaredKeystoneFault = 'NO_CHAIN' | 'NOT_MARKED' | 'MARKED_ELSEWHERE' | 'MORE_THAN_ONE_SENTENCE';
@@ -179,7 +198,7 @@ export function withReturnedKeystone(round1: string, reply: string | null | unde
   let sent = withMarkAfterNumber(String(reply || ''));
   if (!CHAIN_HEADING_RE.test(sent)) sent = `DECLARED CHAIN\n${sent}`;
   const now = declaredKeystone(sent, side);
-  if (!now.link) return null;
+  if (!now.link || !keystoneWords(now.claim)) return null;
   const before = declaredKeystone(round1, side);
   // A chain that breaks off above the last link brings no keystone: its lower link is not taken for one.
   if (before.link && Number(now.link.slice(1)) < Number(before.link.slice(1)) && !isMarked(now.line)) return null;
@@ -325,22 +344,27 @@ export const withHeadingSetByTheEngine = (claim: string, round: string): string 
 const CHANGE_WORD =
   String.raw`(?:narrow(?:s|ed|ing)?|chang(?:e|es|ed|ing)|withdr(?:aw|aws|ew|awn|awing)|retract(?:s|ed|ing)?` +
   String.raw`|(?:take|takes|took|taken|taking)\s+(?:(?:a\s+)?part\s+of\s+)?(?:(?:it|this|that|my\s+keystone)\s+)?back` +
-  String.raw`|(?:give|gives|gave|given|giving)\s+(?:\w+\s+){0,3}?up|limit(?:s|ed|ing)?|restrict(?:s|ed|ing)?|drop(?:s|ped|ping)?|abandon(?:s|ed|ing)?` +
+  String.raw`|(?:give|gives|gave|given|giving)\s+(?:(?!nothing\b|none\b|no\b)\w+\s+){0,3}?up(?!\s+(?:the|his)\s+ghost)|limit(?:s|ed|ing)?|restrict(?:s|ed|ing)?|drop(?:s|ped|ping)?|abandon(?:s|ed|ing)?` +
   String.raw`|conced(?:e|es|ed|ing)|amend(?:s|ed|ing)?|revis(?:e|es|ed|ing)|replac(?:e|es|ed|ing))`;
 const NO_WORD = String.raw`(?:not|never|nothing|no|nor|neither|cannot|cant|havent|hasnt|dont|doesnt|didnt|isnt|wont|without|refus(?:e|es|ed|ing)|declin(?:e|es|ed|ing))`;
+const OBJECT = String.raw`(?:\s+(?:it|(?:my|the|this|that)\s+keystone)\b)?`;
 const BETWEEN = String.raw`\s+(?:(?:to|is|be|been|have|has|any|a|(?:part|word)(?:\s+of\s+it)?|in\s+any\s+way)\s+)*`;
 /**
  * A no holds for the word of a change behind it, and for each one joined to it by "or" or "nor" ("not narrowed,
  * changed or withdrawn"). A comma alone joins nothing: "not withdrawn, narrowed to ..." is a change.
  */
 const NO_CHANGE_RE = new RegExp(
-  String.raw`\b${NO_WORD}${BETWEEN}${CHANGE_WORD}\b(?:\s+it\b)?(?:(?:\s*,\s*${CHANGE_WORD}\b(?:\s+it\b)?)*\s*,?\s+n?or\s+${CHANGE_WORD}\b)*` +
+  String.raw`\b${NO_WORD}${BETWEEN}${CHANGE_WORD}\b${OBJECT}(?:(?:\s*,\s*${CHANGE_WORD}\b${OBJECT})*\s*,?\s+n?or\s+${CHANGE_WORD}\b)*` +
     String.raw`|\b${CHANGE_WORD}\s+(?:nothing|none|no\s+(?:part|word))\b(?!\s+(?:but|except|save|other|else))`,
   'gi',
 );
 const OWN_WORD_RE = new RegExp(String.raw`\b${CHANGE_WORD}\b`, 'gi');
 /** The line itself says that the side narrows, changes or takes back its keystone, in a word the declared claim does not have. */
 export function saysItChangesTheKeystone(claim: string, wrote: string): boolean {
-  const had = new Set(keystoneWords(claim).split(' '));
-  return [...wrote.replace(/['\u2018\u2019\u02bc]/g, '').replace(NO_CHANGE_RE, ' ').matchAll(OWN_WORD_RE)].some(m => !had.has(m[0].toLowerCase().split(/\s/)[0]));
+  const had = ` ${keystoneWords(claim)} `;
+  return [...wrote.replace(/['\u2018\u2019\u02bc]/g, '').replace(NO_CHANGE_RE, ' ').matchAll(OWN_WORD_RE)].some(m => !had.includes(` ${keystoneWords(m[0])} `));
 }
+
+/** The keystones that took no firm position, also after their one return. They are not evaluated, and their sides cannot win. */
+export const nullKeystones = (cp: { keystone_lines?: Array<{ round_key: string; null_link?: string }> }): NullKeystone[] =>
+  (cp.keystone_lines || []).flatMap(r => (r.null_link ? [{ side: r.round_key[0] === 'D' ? 'DEFENDER' : 'CHALLENGER', ids: [r.null_link] } as NullKeystone] : []));

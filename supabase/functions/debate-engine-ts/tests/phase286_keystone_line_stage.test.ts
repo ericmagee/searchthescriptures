@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CHAIN_CLOSING, DIFFERS_OPENING, HEADING_OPENING, MARK_OPENING, ONE_SENTENCE_OPENING,
-  afterRoundKeystoneLine, keystoneLinePage, stageKeystoneLine, topicOpening, topicQuestion,
+  afterRoundKeystoneLine, keystoneLinePage, stageKeystoneLine, approvalQuestion, notApprovedOpening,
 } from '../orchestrator/stages_keystone_line.ts';
 import { FROZEN_BLOCK, FROZEN_BLOCK_DEBATERS, readerWordsFrozen } from '../core/frozen_keystone_words.ts';
 import { PHASE2_KEYSTONE_P4_PROMPT, applyPhase2DebaterSystemPrompt, buildKeystoneVsGrantsEntries, getEffectiveOrder7KeystoneSystemPrompt } from '../core/bad_testimony_dashboard.ts';
@@ -23,20 +23,19 @@ function cpOf(s: Side, rounds: Record<string, string>, key: RoundKey, lines: unk
   return {
     run_token: 'T', flags: {}, request: { topic: TOPIC }, call_costs: [], rounds, stage_cursor: 'NEXT',
     round_records: [{ round_key: key, side: s.side, text }],
-    seats: { defender: { seat: 'a', fam: 'f', api_model: 'm' }, challenger: { seat: 'b', fam: 'f', api_model: 'm' } },
+    seats: { defender: { seat: 'a', fam: 'f', api_model: 'm' }, challenger: { seat: 'b', fam: 'f', api_model: 'm' }, enforcer: { seat: 'enf', fam: 'f', api_model: 'e' }, judges: [] },
     conversation_history: { defender: [], challenger: [], [s.side]: [{ role: 'user', content: 'q' }, { role: 'assistant', content: text }] },
     keystone_lines: lines,
   } as unknown as DebateCheckpoint;
 }
-const readerSays = (answer: string) => JSON.stringify({ items: [{ num: 1, answer, quote: answer === 'YES' ? 'a father' : 'NONE', unanswered: answer === 'NO' ? 'Whether he had one.' : 'NONE' }] });
-/** The debater's replies, in `seen` the pages it got; the two readers answer as told. */
-function answers(text: string | Error, seen: string[] = [], readers: [string, string] = ['YES', 'YES'], asked: string[] = []): OrchestratorTransports {
+const enforcerSays = (answer: string) => JSON.stringify({ items: [{ num: 1, answer, quote: 'a father', statement: 'It says so.', undecided: answer === 'APPROVED' ? 'NONE' : 'Whether he had one', layers: { l1: 'NONE', l2: 'NONE', l3: 'NONE', l4: 'NONE' } }] });
+/** The debater's replies, in `seen` the pages it got; the Central Enforcer answers as told. */
+function answers(text: string | Error, seen: string[] = [], enforcer = 'APPROVED', asked: string[] = []): OrchestratorTransports {
   return { llm: { call: async (r: { stage: string; seat: string; messages: Array<{ content: string }> }) => {
     const page = r.messages.at(-1)!.content;
-    if (/^terra-/.test(r.seat)) {
-      if (!page.startsWith('The topic is:')) return { text: 'I accept.', usage: {}, cost_usd: 0 };
+    if (r.seat === 'enf') {
       asked.push(page);
-      return { text: readerSays(readers[r.seat === 'terra-C' ? 0 : 1]), usage: {}, cost_usd: 0 };
+      return { text: enforcerSays(enforcer), usage: {}, cost_usd: 0 };
     }
     seen.push(page);
     if (text instanceof Error) throw text;
@@ -45,7 +44,7 @@ function answers(text: string | Error, seen: string[] = [], readers: [string, st
 }
 const FIRST = (s: Side) => [{ round_key: `${s.d}1`, state: 'SAME', declared: '' }];
 
-test('P286-1: a round 1 as it should be is read by the two readers and goes on; nothing goes back', async () => {
+test('P286-1: a round 1 as it should be is read by the Central Enforcer and goes on; nothing goes back', async () => {
   for (const s of SIDES) {
     const moved = chain(s.d).replace(`${s.d}2: KEYSTONE:`, `KEYSTONE: ${s.d}2:`);
     for (const first of [chain(s.d), moved]) {
@@ -53,22 +52,21 @@ test('P286-1: a round 1 as it should be is read by the two readers and goes on; 
       assert.equal(wait.stage_cursor, 'KEYSTONE_LINE');
       assert.equal(wait.conversation_history![s.side][1].content, chain(s.d));
       const [seen, asked]: string[][] = [[], []];
-      const out = await stageKeystoneLine(wait, answers('unasked', seen, ['NO', 'YES'], asked));
+      const out = await stageKeystoneLine(wait, answers('unasked', seen, 'APPROVED', asked));
       assert.deepEqual([out.stage_cursor, out.keystone_lines?.[0].state, out.rounds[s.first], seen.length], ['NEXT', 'SAME', chain(s.d), 0]);
-      assert.deepEqual(asked, [1, 2].map(() => topicQuestion(TOPIC, 'Christ had a biological father, Joseph.')));
-      assert.deepEqual(out.keystone_lines?.[0].answers_topic?.map(r => r.answer), ['NO', 'YES']);
+      assert.deepEqual(asked, [approvalQuestion(TOPIC, 'Christ had a biological father, Joseph.', '')]);
+      assert.deepEqual(out.keystone_lines?.[0].approvals?.map(r => r.answer), ['APPROVED']);
     }
   }
 });
 
-test('P286-1b: only where both readers say NO the line goes back for the topic', async () => {
+test('P286-1b: where the enforcer does not approve it, the line goes back for the topic', async () => {
   for (const s of SIDES) {
     const wait = afterRoundKeystoneLine(cpOf(s, { [s.first]: chain(s.d, 'KEYSTONE: Joseph was a just man.') }, `${s.d}1`), `${s.d}1`);
     const seen: string[] = [];
-    const out = await stageKeystoneLine(wait, answers(chain(s.d), seen, ['NO', 'NO']));
-    assert.deepEqual(seen, [[topicOpening(TOPIC), CHAIN_CLOSING].join('\n')]);
+    const out = await stageKeystoneLine(wait, answers(chain(s.d), seen, 'NOT APPROVED'));
+    assert.deepEqual(seen, [[notApprovedOpening(TOPIC, 'Whether he had one'), CHAIN_CLOSING].join('\n')]);
     assert.deepEqual([out.rounds[s.first], out.keystone_lines?.[0].state], [chain(s.d), 'RETYPED']);
-    assert.equal(out.keystone_reader_posture?.terra_c_accepted !== undefined, true);
   }
 });
 
@@ -81,7 +79,7 @@ test('P286-2: round 1 goes back once, with every opening on one page, and only t
     const out = await stageKeystoneLine(wait, answers(`DECLARED CHAIN\n${s.d}1: Another claim.\n${s.d}2: KEYSTONE: Joseph is the father.`, seen));
     assert.equal(seen[0], [MARK_OPENING, ONE_SENTENCE_OPENING, CHAIN_CLOSING].join('\n'));
     assert.equal(out.rounds[s.first], bad.replace('Joseph is the father. He is of David.', 'KEYSTONE: Joseph is the father.'));
-    // Another keystone than before is read by the two readers again, and then the round goes on.
+    // Another keystone than before is read by the Central Enforcer again, and then the round goes on.
     assert.deepEqual([out.stage_cursor, out.keystone_lines?.[0].state], ['KEYSTONE_LINE', 'RETYPED']);
     const on = await stageKeystoneLine(out, answers('unasked', seen));
     assert.deepEqual([on.stage_cursor, on.keystone_lines?.[0].state, on.pending_keystone_line, seen.length], ['NEXT', 'RETYPED', null, 1]);
@@ -186,21 +184,21 @@ test('P286-6: each page has the frozen keystone words once with the setting on, 
 });
 
 test('P286-7: the topic and the line keep their own end mark, and get no second one', () => {
-  const q = topicQuestion('Did Christ have a biological father?', 'No man begot him.');
-  assert.ok(q.startsWith("The topic is: Did Christ have a biological father? The side's keystone is: No man begot him. Is this line"), q);
-  assert.ok(topicQuestion('The seed of David', 'He is the seed').startsWith("The topic is: The seed of David. The side's keystone is: He is the seed. Is"));
-  assert.ok(topicOpening('Did Christ have a biological father?').includes('The topic is: Did Christ have a biological father? Your last link'));
+  const q = approvalQuestion('Did Christ have a biological father?', 'No man begot him.', '');
+  assert.ok(q.startsWith("The topic is: Did Christ have a biological father? One side's keystone line is: No man begot him. The footing the side declared with it: NONE DECLARED. You check"), q);
+  assert.ok(approvalQuestion('The seed of David', 'He is the seed', '[L1] Romans 1:3').startsWith("The topic is: The seed of David. One side's keystone line is: He is the seed. The footing the side declared with it: [L1] Romans 1:3. You"));
+  assert.ok(notApprovedOpening('Did Christ have a biological father?', 'Whether he had one.').endsWith('biological father? What it leaves undecided: "Whether he had one." If the line you return is not approved, your keystone is NULL and your side cannot win.'));
 });
 
 test('P286-8: an empty reply, or one cut by its length, is a failed call and no word of the side (Wall 20731 B); both sides', async () => {
   const cut = (finish_reason: string, text: string, no = false): OrchestratorTransports => ({ llm: { call: async (r: { seat: string; messages: Array<{ content: string }> }) =>
-    /^terra-/.test(r.seat)
-      ? { text: r.messages.at(-1)!.content.startsWith('The topic is:') ? readerSays(no ? 'NO' : 'YES') : 'I accept.', usage: {}, cost_usd: 0 }
+    r.seat === 'enf'
+      ? { text: enforcerSays(no ? 'NOT APPROVED' : 'APPROVED'), usage: {}, cost_usd: 0 }
       : { text, finish_reason, usage: {}, cost_usd: 0 } } }) as unknown as OrchestratorTransports;
   for (const s of SIDES) {
     for (const [finish, text] of [['stop', ''], ['length', 'DECLARED CH'], ['max_tokens', `MY KEYSTONE, AS DECLARED: Christ had`]]) {
       const one = await stageKeystoneLine(afterRoundKeystoneLine(cpOf(s, { [s.first]: chain(s.d) }, `${s.d}1`), `${s.d}1`), cut(finish, text, true));
-      assert.deepEqual([one.keystone_lines?.at(-1)?.state, one.keystone_lines?.at(-1)?.no_topic_answer], ['NOT_ASKED', undefined]);
+      assert.deepEqual([one.keystone_lines?.at(-1)?.state, one.keystone_lines?.at(-1)?.null_link], ['NOT_ASKED', undefined]);
       assert.equal(one.call_costs.filter(c => c.stage === 'KEYSTONE_LINE').length, 1, 'the call is paid for all the same');
       const third = await stageKeystoneLine(afterRoundKeystoneLine(cpOf(s, { [s.first]: chain(s.d), [s.third]: 'MY KEYSTONE, AS DECLARED: Joseph was a just man.' }, `${s.d}3`, FIRST(s)), `${s.d}3`), cut(finish, text));
       assert.equal(third.keystone_lines?.at(-1)?.state, 'NOT_ASKED');

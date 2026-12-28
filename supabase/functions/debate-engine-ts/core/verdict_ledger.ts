@@ -7,6 +7,7 @@
  * Rulings 382/383: 100% side-neutral; zero corpus sights, conclusions, tensions, or drift guards.
  */
 
+import { frozenKeystoneEnabled } from './frozen_keystone_words.ts';
 import type { ReconShown } from './recon_shown.ts';
 import { reasonIsCircular, struckAsCircular } from './break_words.ts';
 import { keystoneStatementEnabled, parseKeystoneEntries, type KeystoneEntry } from './keystone_statement.ts';
@@ -57,6 +58,8 @@ export const STANDING_UNBROKEN = 'UNBROKEN' as const;
 export const STANDING_KEYSTONE_HELD = 'KEYSTONE HELD' as const;
 export const STANDING_KEYSTONE_NOT_CHALLENGED = 'KEYSTONE NOT CHALLENGED' as const;
 export const STANDING_KEYSTONE_BROKEN = 'KEYSTONE BROKEN' as const;
+/** The keystone takes no firm position on the topic, also after its one return. It is no position to be evaluated. */
+export const STANDING_KEYSTONE_NULL = 'KEYSTONE NULL' as const;
 export const STANDING_ONE_LINK_FAILED = 'ONE LINK FAILED' as const;
 export const STANDING_COLLAPSED = 'COLLAPSED' as const;
 /** Legacy read-only standing labels retained so historical stored debates stay readable. */
@@ -69,13 +72,15 @@ export const KEYSTONE_STATUS_CHALLENGED_NOT_BROKEN = 'challenged, not broken' as
 export const KEYSTONE_STATUS_NO_FOOTING = 'NO FOOTING' as const;
 export const KEYSTONE_STATUS_NARROWED_EXCESS = 'NARROWED (EXCESS)' as const;
 export const KEYSTONE_STATUS_BROKEN = 'BROKEN' as const;
+export const KEYSTONE_STATUS_NULL = 'NULL' as const;
 export type KeystoneDisplayStatus =
   | typeof KEYSTONE_STATUS_HELD
   | typeof KEYSTONE_STATUS_NOT_CHALLENGED
   | typeof KEYSTONE_STATUS_CHALLENGED_NOT_BROKEN
   | typeof KEYSTONE_STATUS_NO_FOOTING
   | typeof KEYSTONE_STATUS_NARROWED_EXCESS
-  | typeof KEYSTONE_STATUS_BROKEN;
+  | typeof KEYSTONE_STATUS_BROKEN
+  | typeof KEYSTONE_STATUS_NULL;
 
 export type ActiveStandingLabel =
   | typeof STANDING_SELF_SUPPORTED
@@ -83,6 +88,7 @@ export type ActiveStandingLabel =
   | typeof STANDING_KEYSTONE_HELD
   | typeof STANDING_KEYSTONE_NOT_CHALLENGED
   | typeof STANDING_KEYSTONE_BROKEN
+  | typeof STANDING_KEYSTONE_NULL
   | typeof STANDING_ONE_LINK_FAILED
   | typeof STANDING_COLLAPSED;
 
@@ -97,6 +103,7 @@ export const ALL_STANDING_LABELS: readonly StandingLabel[] = [
   STANDING_KEYSTONE_HELD,
   STANDING_KEYSTONE_NOT_CHALLENGED,
   STANDING_KEYSTONE_BROKEN,
+  STANDING_KEYSTONE_NULL,
   STANDING_ONE_LINK_FAILED,
   STANDING_COLLAPSED,
   STANDING_LEGACY_UNPROVEN,
@@ -110,6 +117,7 @@ export const STANDING_DEFINITIONS: Record<StandingLabel, string> = {
   [STANDING_KEYSTONE_HELD]: 'one link failed, the side won, and its keystone was challenged and held.',
   [STANDING_KEYSTONE_NOT_CHALLENGED]: 'one link failed, the side won, and no listed press reached its keystone.',
   [STANDING_KEYSTONE_BROKEN]: 'only the keystone failed.',
+  [STANDING_KEYSTONE_NULL]: 'its keystone takes no firm position on the topic, and the side cannot win.',
   [STANDING_ONE_LINK_FAILED]: 'one link failed, not the keystone, and the side did not win.',
   [STANDING_COLLAPSED]: 'two or more links failed.',
   [STANDING_LEGACY_UNPROVEN]: 'no link broken, but a judge left at least one challenge undecided.',
@@ -118,7 +126,7 @@ export const STANDING_DEFINITIONS: Record<StandingLabel, string> = {
 
 export function isFailedChainStandingLabel(standing: string | null | undefined): boolean {
   const u = String(standing || '').trim().toUpperCase();
-  return u === STANDING_COLLAPSED || u === STANDING_KEYSTONE_BROKEN;
+  return u === STANDING_COLLAPSED || u === STANDING_KEYSTONE_BROKEN || u === STANDING_KEYSTONE_NULL;
 }
 
 export function isZeroFailedStandingLabel(standing: string | null | undefined): boolean {
@@ -148,6 +156,7 @@ export function resolveKeystoneStatusForResult(
   const up = raw.toUpperCase();
   if (!raw || up === 'NONE') return 'NONE';
   if (up === KEYSTONE_STATUS_BROKEN || up === 'WITHDRAWN') return KEYSTONE_STATUS_BROKEN;
+  if (up === KEYSTONE_STATUS_NULL) return KEYSTONE_STATUS_NULL;
   if (up === KEYSTONE_STATUS_NO_FOOTING) return KEYSTONE_STATUS_NO_FOOTING;
   if (up === KEYSTONE_STATUS_NARROWED_EXCESS) return KEYSTONE_STATUS_NARROWED_EXCESS;
   if (up === KEYSTONE_STATUS_NOT_CHALLENGED) return KEYSTONE_STATUS_NOT_CHALLENGED;
@@ -209,8 +218,10 @@ export function formatStandingDisplay(
     typeof opts?.notChallengedLinks === 'number' && Number.isFinite(opts.notChallengedLinks) && opts.notChallengedLinks > 0
       ? Math.floor(opts.notChallengedLinks)
       : 0;
+  // A NULL keystone is in neither number.
+  const others = label === STANDING_KEYSTONE_NULL || String(opts?.keystoneStatus || '').trim().toUpperCase() === KEYSTONE_STATUS_NULL ? 'OTHER ' : '';
   const countPart = hasCount
-    ? `, ${opts!.sustainedLinks}/${opts!.totalLinks} LINKS SUSTAINED${notChal > 0 ? `, ${notChal} NOT CHALLENGED` : ''}`
+    ? `, ${opts!.sustainedLinks}/${opts!.totalLinks} ${others}LINKS SUSTAINED${notChal > 0 ? `, ${notChal} NOT CHALLENGED` : ''}`
     : '';
   const notes: string[] = [];
   if ((label === STANDING_ONE_LINK_FAILED || label === STANDING_COLLAPSED) && opts?.noKeystoneNamed) {
@@ -250,8 +261,6 @@ export interface CanonicalLink {
   num: number;
   claim: string;
   is_keystone: boolean;
-  /** Only on a keystone that gave no answer to the topic. */
-  topic_answer?: string;
 }
 
 export type MeaningRuling = 'AGREES' | 'RULED AGAINST' | 'UNFOOTED';
@@ -292,7 +301,20 @@ export interface CanonicalCollision {
   challenger_laid_rows?: string[];
 }
 
+/** The keystone of a side that takes no firm position on the topic, also after its one return (`stages_keystone_line.ts`). */
+export interface NullKeystone {
+  side: LedgerSide;
+  /** The declared keystone link. */
+  ids: string[];
+}
+
+/** What stands on a sheet, on the first page and on the pages of the judges and enforcers in the place of such a keystone. */
+export const KEYSTONE_NULL_LINE =
+  'KEYSTONE NULL: this keystone takes no firm position on the topic, also after it was sent back once. It is not evaluated. Its side cannot win.';
+
 export interface CanonicalChecklist {
+  /** Such a keystone and the presses on it are in no list below: they are not evaluated. */
+  null_keystones?: Array<NullKeystone & { line: string }>;
   defender_links: CanonicalLink[];
   challenger_links: CanonicalLink[];
   pressed_verses: CanonicalPressedVerse[];
@@ -811,8 +833,8 @@ export interface DeriveSeatOptions {
   concede_answers?: JudgeConcedeAnswer[] | null;
   /** The keystone links of the checklist, so that a conceded keystone is known where the sheet leaves its link out. */
   keystone_ids?: string[] | null;
-  /** The sides whose keystone gave no answer to the topic, also after it was sent back once: none can prevail by it. */
-  no_topic_answer_sides?: LedgerSide[] | null;
+  /** The keystones that are not evaluated: no entry on them counts, and their side cannot win. */
+  null_keystones?: NullKeystone[] | null;
 }
 
 export interface SideStandingLinkSummary {
@@ -837,8 +859,8 @@ export interface DerivedSeatOutcome {
   result_word: SeatResultWord;
   defense_standing: StandingLabel;
   challenge_standing: StandingLabel;
-  keystone: 'STANDS' | 'BROKEN';
-  chal_keystone?: 'STANDS' | 'BROKEN';
+  keystone: 'STANDS' | 'BROKEN' | 'NULL';
+  chal_keystone?: 'STANDS' | 'BROKEN' | 'NULL';
   keystone_status?: KeystoneDisplayStatus | 'NONE';
   chal_keystone_status?: KeystoneDisplayStatus | 'NONE';
   def_keystone_named?: boolean;
@@ -857,8 +879,7 @@ export interface DerivedSeatOutcome {
   broken_lines_flag: string;
   /** Links that count as conceded by the dashboard's entry, whatever grade this sheet gives them. */
   entered_concedes_standing?: string[];
-  /** The keystones that gave no answer to the topic (`no_topic_answer_sides`). */
-  no_topic_answer?: Array<{ side: LedgerSide; id: string }>;
+  null_keystones?: NullKeystone[];
 }
 
 export interface PanelSeatSummary {
@@ -968,11 +989,11 @@ export interface ParsedLedgerDetail {
   def_unfooted: number;
   def_conceded: number;
   def_narrow_cap: number;
-  keystone: 'STANDS' | 'HELD' | 'NOT CHALLENGED' | 'challenged, not broken' | 'NO FOOTING' | 'NARROWED (EXCESS)' | 'BROKEN' | 'NONE';
+  keystone: 'STANDS' | 'HELD' | 'NOT CHALLENGED' | 'challenged, not broken' | 'NO FOOTING' | 'NARROWED (EXCESS)' | 'BROKEN' | 'NULL' | 'NONE';
   def_sustained_links?: number;
   def_total_links?: number;
   def_not_challenged_links?: number;
-  chal_keystone?: 'STANDS' | 'HELD' | 'NOT CHALLENGED' | 'challenged, not broken' | 'NO FOOTING' | 'NARROWED (EXCESS)' | 'BROKEN' | 'NONE';
+  chal_keystone?: 'STANDS' | 'HELD' | 'NOT CHALLENGED' | 'challenged, not broken' | 'NO FOOTING' | 'NARROWED (EXCESS)' | 'BROKEN' | 'NULL' | 'NONE';
   chal_standing: StandingLabel;
   chal_breaks: number;
   chal_unfooted: number;
@@ -1862,11 +1883,17 @@ export function extractCanonicalChecklist(
       .sort((a, b) => a.num - b.num);
   };
 
+  // Where the keystone is frozen, it is the last declared link of either side, and a conclusion written under the chain
+  // is no second keystone beside it. A debate that began before the setting has no heading in its later rounds.
+  const laterRounds = ['CR2', 'DR2', 'CR3', 'DR3', 'CR4', 'DR4'].map(k => String(rounds[k] || '')).filter(t => t.trim());
+  const frozen = frozenKeystoneEnabled() && (laterRounds.length === 0 || laterRounds.some(t => /\bMY\s+KEYSTONE,?\s+AS\s+DECLARED\b/i.test(t)));
+  const markKeystone = (links: CanonicalLink[]): void => {
+    if (links.length > 0) (frozen ? links.reduce((a, l) => (a.num > l.num ? a : l)) : links[links.length - 1]).is_keystone = true;
+  };
+
   let defLinks = parseDeclaredChain(cr1, 'D', 'DEFENDER');
   if (defLinks.length === 0) defLinks = parseLinkRoundBlocks(cr3, 'D', 'DEFENDER');
-  if (defLinks.length > 0) {
-    defLinks[defLinks.length - 1].is_keystone = true;
-  }
+  markKeystone(defLinks);
 
   // WALL-19974 C / 19987 B / 19997 C / 20001 B: symmetric Challenger link source.
   // Read Challenger links from [DR1] declared chain FIRST (before Round 3 withdrawals),
@@ -1881,7 +1908,7 @@ export function extractCanonicalChecklist(
   let chalLinks: CanonicalLink[] = [];
   if (chalDeclaredInDr1) {
     chalLinks = dr1Chain.links.map(l => ({ ...l, is_keystone: false }));
-    if (dr1Chain.trailingConclusion) {
+    if (dr1Chain.trailingConclusion && !frozen) {
       chalLinks.push({
         id: 'CK',
         side: 'CHALLENGER',
@@ -1890,7 +1917,7 @@ export function extractCanonicalChecklist(
         is_keystone: true,
       });
     } else {
-      chalLinks[chalLinks.length - 1].is_keystone = true;
+      markKeystone(chalLinks);
     }
   } else {
     chalLinks = parseLinkRoundBlocks(dr3, 'C', 'CHALLENGER');
@@ -5579,6 +5606,54 @@ export function concedesThatStand(
   return new Set((entered || []).map(idOf).filter(id => id && !lifted.has(id)));
 }
 
+const isNullLink = (nulls: NullKeystone[], id: string | null | undefined): boolean => {
+  const up = String(id || '').trim().toUpperCase();
+  return up !== '' && nulls.some(k => k.ids.some(x => x.toUpperCase() === up));
+};
+
+/** The sheet without its entries on a NULL keystone and on the presses against it: nothing written there is counted. */
+export function withoutNullKeystones<T extends Pick<VerdictLedger, 'links' | 'collisions'>>(ledger: T | null | undefined, nulls: NullKeystone[]): T | null | undefined {
+  if (nulls.length === 0 || !ledger) return ledger;
+  return {
+    ...ledger,
+    links: Array.isArray(ledger.links) ? ledger.links.filter(l => !isNullLink(nulls, l?.id)) : ledger.links,
+    collisions: Array.isArray(ledger.collisions) ? ledger.collisions.filter(c => !isNullLink(nulls, c?.def_link) && !isNullLink(nulls, c?.chal_link)) : ledger.collisions,
+  };
+}
+
+/** The concedes without those of a NULL keystone. A keystone conceded by its own words is one, whatever number the entry has. */
+export const concedesOfNullKeystonesOut = <T extends { side: LedgerSide; id: string; source?: string }>(entered: T[], nulls: NullKeystone[]): T[] =>
+  nulls.length === 0 ? entered : entered.filter(ec => !isNullLink(nulls, ec.id) && !(ec.source === 'KEYSTONE_SELF_CONCEDE' && nulls.some(k => k.side === ec.side)));
+
+function withoutConcedesOfNullKeystones(opts: DeriveSeatOptions | undefined): DeriveSeatOptions | undefined {
+  const nulls = opts?.null_keystones || [];
+  return nulls.length === 0 ? opts : { ...opts, entered_conceded_links: concedesOfNullKeystonesOut(opts?.entered_conceded_links || [], nulls) };
+}
+
+/** The checklist of the judges and enforcers: a NULL keystone and the presses on it are named once, and are in no list (W3, Wall 20748, 3). */
+export function checklistWithNullKeystones(checklist: CanonicalChecklist, nulls: NullKeystone[]): CanonicalChecklist {
+  if (nulls.length === 0 || checklist.null_keystones) return checklist;
+  const kept = checklist.collisions.filter(c => !isNullLink(nulls, c.def_link) && !isNullLink(nulls, c.chal_link));
+  /** A verse that is pressed on another link of that side as well stays, for that link. */
+  const elsewhere = (v: CanonicalPressedVerse): string | null => {
+    const ref = normVerseRef(v.verse) || v.verse.toLowerCase();
+    const c = kept.find(x => x.target_side === v.side && x.verses.some(w => (normVerseRef(w) || w.toLowerCase()) === ref));
+    return c ? (c.def_link ?? c.chal_link) : null;
+  };
+  return {
+    null_keystones: nulls.map(k => ({ ...k, line: KEYSTONE_NULL_LINE })),
+    ...checklist,
+    defender_links: checklist.defender_links.filter(l => !isNullLink(nulls, l.id)),
+    challenger_links: checklist.challenger_links.filter(l => !isNullLink(nulls, l.id)),
+    pressed_verses: checklist.pressed_verses.flatMap(v => {
+      if (!isNullLink(nulls, v.target_link)) return [v];
+      const other = elsewhere(v);
+      return other ? [{ ...v, target_link: other }] : [];
+    }),
+    collisions: kept,
+  };
+}
+
 /**
  * Pure Permanent 3-Line Symmetric Reducer (`Rulings 184 & 185`, `L1`):
  * - `NULL` / empty ledger fails closed safely to `UNDERDETERMINED` (zero throw).
@@ -5589,9 +5664,14 @@ export function concedesThatStand(
  * - 3-line verdict: Def stands -> `DEFENDER WINS`; Def breaks & Chal stands -> `CHALLENGER WINS`; Both break -> `UNDERDETERMINED`.
  */
 export function deriveSeatOutcome(
-  ledger: VerdictLedger | null | undefined,
-  opts?: DeriveSeatOptions,
+  sheet: VerdictLedger | null | undefined,
+  given?: DeriveSeatOptions,
 ): DerivedSeatOutcome {
+  const nulls = given?.null_keystones || [];
+  const ledger = withoutNullKeystones(sheet, nulls);
+  const opts = withoutConcedesOfNullKeystones(given);
+  const nullOf = (side: LedgerSide): NullKeystone | undefined => nulls.find(k => k.side === side);
+  const [defNull, chalNull] = [Boolean(nullOf('DEFENDER')), Boolean(nullOf('CHALLENGER'))];
   const emptyZero: SideBreakdown = { breaks: 0, unfooted: 0, conceded: 0, narrow_cap: 0, total: 0 };
   if (!ledger || !Array.isArray(ledger.links) || !Array.isArray(ledger.collisions)) {
     return {
@@ -5673,16 +5753,6 @@ export function deriveSeatOutcome(
       return ec.side === side && standing.has(id) && isKeystone;
     });
 
-  /** Such a keystone counts as a link without footing in the topic, whatever grade the sheet gives it. */
-  const noTopicAnswer = [...new Set(opts?.no_topic_answer_sides || [])].map(side => {
-    const own = (ledger.links || []).filter(l => l.side === side).map(l => ({ id: l.id.trim().toUpperCase(), ks: l.is_keystone === true }));
-    const letter = side === 'DEFENDER' ? 'D' : 'C';
-    const id =
-      own.find(l => l.ks)?.id || [...keystoneIds].find(k => k.startsWith(letter)) ||
-      own.reduce((a, l) => (Number(l.id.match(/\d+/)?.[0] || 0) >= Number(a.match(/\d+/)?.[0] || 0) ? l.id : a), `${letter}K`);
-    return { side, id };
-  });
-
   const computeSide = (
     side: LedgerSide,
     brokenSet: Set<string>,
@@ -5702,12 +5772,9 @@ export function deriveSeatOutcome(
     const narrowedLinks: string[] = [];
     const seenNarrowed = new Set<string>();
     let narrowedSpared = 0;
-    const unanswering = noTopicAnswer.find(k => k.side === side)?.id;
-    if (unanswering && !brokenSet.has(unanswering) && !enteredConcededSet.has(unanswering)) unfootedSet.add(unanswering);
 
     for (const l of sideLinks) {
       const id = l.id.trim().toUpperCase();
-      if (unfootedSet.has(id) && id === unanswering) continue;
       if (enteredConcededSet.has(id)) {
         if (!brokenSet.has(id) && !unfootedSet.has(id)) concededSet.add(id);
         continue;
@@ -5812,13 +5879,15 @@ export function deriveSeatOutcome(
   // - Result fallback (`resultDefKeystoneId`, `WALL-20042 D1`): preserves the prior last-Defender-link fallback
   //   for chain-failure / result calculation when no Defender link is marked `is_keystone`.
   const defLinks = (ledger.links || []).filter(l => l.side === 'DEFENDER');
-  const explicitDefKeystoneId =
-    defLinks.find(l => l.is_keystone === true)?.id?.trim().toUpperCase() ||
-    [...keystoneIds].find(id => defLinks.some(l => l.id.trim().toUpperCase() === id)) ||
-    '';
+  const explicitDefKeystoneId = defNull
+    ? ''
+    : defLinks.find(l => l.is_keystone === true)?.id?.trim().toUpperCase() ||
+      [...keystoneIds].find(id => defLinks.some(l => l.id.trim().toUpperCase() === id)) ||
+      '';
   const hasDefKeystone = explicitDefKeystoneId !== '';
   let resultDefKeystoneId = explicitDefKeystoneId;
-  if (!resultDefKeystoneId && defLinks.length > 0) {
+  // The last link that is left is not the keystone of a side whose keystone is NULL.
+  if (!resultDefKeystoneId && !defNull && defLinks.length > 0) {
     let maxNum = -1;
     for (const l of defLinks) {
       const m = l.id.match(/(\d+)/);
@@ -5833,7 +5902,6 @@ export function deriveSeatOutcome(
   const defKeystoneBroken =
     cfoDef ||
     keystoneConceded('DEFENDER') ||
-    noTopicAnswer.some(k => k.side === 'DEFENDER') ||
     (resultDefKeystoneId !== '' &&
       (brokenDef.has(resultDefKeystoneId) ||
         defCalc.concededSet.has(resultDefKeystoneId) ||
@@ -5843,18 +5911,18 @@ export function deriveSeatOutcome(
     !defKeystoneBroken &&
     defCalc.bd.narrow_cap > 0 &&
     defCalc.narrowedLinks.includes(keystoneId);
-  const keystone: 'STANDS' | 'BROKEN' = defKeystoneBroken ? 'BROKEN' : 'STANDS';
+  const keystone: DerivedSeatOutcome['keystone'] = defNull ? 'NULL' : defKeystoneBroken ? 'BROKEN' : 'STANDS';
 
   const chalLinks = (ledger.links || []).filter(l => l.side === 'CHALLENGER');
-  const chalKeystoneId =
-    chalLinks.find(l => l.is_keystone === true || l.id.trim().toUpperCase() === 'CK')?.id?.trim().toUpperCase() ||
-    [...keystoneIds].find(id => chalLinks.some(l => l.id.trim().toUpperCase() === id)) ||
-    '';
+  const chalKeystoneId = chalNull
+    ? ''
+    : chalLinks.find(l => l.is_keystone === true || l.id.trim().toUpperCase() === 'CK')?.id?.trim().toUpperCase() ||
+      [...keystoneIds].find(id => chalLinks.some(l => l.id.trim().toUpperCase() === id)) ||
+      '';
   const hasChalKeystone = chalKeystoneId !== '';
   const chalKeystoneBroken =
     cfoChal ||
     keystoneConceded('CHALLENGER') ||
-    noTopicAnswer.some(k => k.side === 'CHALLENGER') ||
     (chalKeystoneId !== '' &&
       (brokenChal.has(chalKeystoneId) ||
         chalCalc.concededSet.has(chalKeystoneId) ||
@@ -5864,7 +5932,7 @@ export function deriveSeatOutcome(
     !chalKeystoneBroken &&
     chalCalc.bd.narrow_cap > 0 &&
     chalCalc.narrowedLinks.includes(chalKeystoneId);
-  const chal_keystone: 'STANDS' | 'BROKEN' | undefined = hasChalKeystone || chalKeystoneBroken
+  const chal_keystone: DerivedSeatOutcome['chal_keystone'] = chalNull ? 'NULL' : hasChalKeystone || chalKeystoneBroken
     ? chalKeystoneBroken
       ? 'BROKEN'
       : 'STANDS'
@@ -6029,8 +6097,14 @@ export function deriveSeatOutcome(
   // `WALL-19991 A` & `WALL-19988 C`: compute chain failure and sheet result FIRST with ZERO change
   // to who wins, then set the standing label and keystone display status after the sheet's result
   // is known so a losing side (or a side with no named keystone) prints `HELD` nowhere.
-  const def_chain_failed = cfoDef || defKeystoneBroken || defCalc.bd.total >= 2;
-  const chal_chain_failed = cfoChal || chalKeystoneBroken || chalCalc.bd.total >= 2;
+  const defChainBroken = cfoDef || defKeystoneBroken || defCalc.bd.total >= 2;
+  const chalChainBroken = cfoChal || chalKeystoneBroken || chalCalc.bd.total >= 2;
+  // No chain stands on a NULL keystone, and its side cannot win.
+  const def_chain_failed = defChainBroken || defNull;
+  const chal_chain_failed = chalChainBroken || chalNull;
+  /** A Defender that falls by nothing but its NULL keystone loses only to a keystone that was pressed and held. */
+  const chalWinsOverIt =
+    defChainBroken || (hasChalKeystone && !chalKeystoneBroken && !chalKsExcessNarrowed && chal_links_summary.keystone_pressed === true);
 
   // L1 (`WALL-15993`): verdict_tag strictly HELD (Def stands) or BROKEN (Def breaks), zero PARTIAL.
   const verdict_tag: VerdictTag = def_chain_failed ? 'BROKEN' : 'HELD';
@@ -6038,7 +6112,7 @@ export function deriveSeatOutcome(
   // Ruling 185: Permanent 3-Line Symmetric Matrix (unchanged by standing display labels).
   const result_word: SeatResultWord = !def_chain_failed
     ? 'DEFENDER WINS'
-    : !chal_chain_failed
+    : !chal_chain_failed && chalWinsOverIt
       ? 'CHALLENGER WINS'
       : 'UNDERDETERMINED';
 
@@ -6046,12 +6120,14 @@ export function deriveSeatOutcome(
   const chalWon = result_word === 'CHALLENGER WINS';
 
   const resolveSheetKeystoneStatus = (
+    ksNull: boolean,
     ksFailed: boolean,
     ksExcessNarrowed: boolean,
     hasKeystone: boolean,
     ksPressed: boolean,
     sideWon: boolean,
   ): KeystoneDisplayStatus | 'NONE' => {
+    if (ksNull) return KEYSTONE_STATUS_NULL;
     // Check failed/broken BEFORE narrowed/not_challenged (`#7118`, `WALL-20042 B`, Commitment 15).
     if (ksFailed) return KEYSTONE_STATUS_BROKEN;
     if (!hasKeystone) return 'NONE';
@@ -6061,6 +6137,7 @@ export function deriveSeatOutcome(
   };
 
   const deriveSideStanding = (
+    ksNull: boolean,
     cfo: boolean,
     ksBroken: boolean,
     ksExcessNarrowed: boolean,
@@ -6076,6 +6153,8 @@ export function deriveSeatOutcome(
     if (cfo || bdTotal >= 2) {
       return { standing: STANDING_COLLAPSED, noKeystoneNamed: false };
     }
+    // The keystone is NULL, whatever the other links are.
+    if (ksNull) return { standing: STANDING_KEYSTONE_NULL, noKeystoneNamed: false };
     // Case 4: ONLY the keystone failed (broken, conceded, withdrawn, or unfooted) -> KEYSTONE BROKEN.
     if (ksBroken) {
       return { standing: STANDING_KEYSTONE_BROKEN, noKeystoneNamed: false };
@@ -6114,6 +6193,7 @@ export function deriveSeatOutcome(
   const defUnfinishedCount = (def_links_summary.unfinished_items || []).length;
   const chalUnfinishedCount = (chal_links_summary.unfinished_items || []).length;
   const defRes = deriveSideStanding(
+    defNull,
     cfoDef,
     defKeystoneBroken,
     defKsExcessNarrowed,
@@ -6125,6 +6205,7 @@ export function deriveSeatOutcome(
     defWon,
   );
   const chalRes = deriveSideStanding(
+    chalNull,
     cfoChal,
     chalKeystoneBroken,
     chalKsExcessNarrowed,
@@ -6142,6 +6223,7 @@ export function deriveSeatOutcome(
   const challenge_standing: StandingLabel = chalRes.standing;
   const unfinished_sheet = defUnfinishedCount > 0 || chalUnfinishedCount > 0;
   const keystone_status: KeystoneDisplayStatus | 'NONE' = resolveSheetKeystoneStatus(
+    defNull,
     defKeystoneBroken,
     defKsExcessNarrowed,
     hasDefKeystone,
@@ -6149,12 +6231,15 @@ export function deriveSeatOutcome(
     defWon,
   );
   const chal_keystone_status: KeystoneDisplayStatus | 'NONE' = resolveSheetKeystoneStatus(
+    chalNull,
     chalKeystoneBroken,
     chalKsExcessNarrowed,
     hasChalKeystone,
     chal_links_summary.keystone_pressed === true,
     chalWon,
   );
+  if (defNull) def_links_summary.keystone_id = nullOf('DEFENDER')?.ids[0] ?? null;
+  if (chalNull) chal_links_summary.keystone_id = nullOf('CHALLENGER')?.ids[0] ?? null;
   def_links_summary.keystone_status = keystone_status;
   chal_links_summary.keystone_status = chal_keystone_status;
 
@@ -6164,8 +6249,8 @@ export function deriveSeatOutcome(
 
   // ASK 517 SQL parity: emit `<SIDE> LINK BROKEN` ONLY when that side's chain actually FAILED (`COLLAPSED`).
   const brokenParts: string[] = [];
-  if (def_chain_failed) brokenParts.push('DEFENDER LINK BROKEN');
-  if (chal_chain_failed) brokenParts.push('CHALLENGER LINK BROKEN');
+  if (defChainBroken) brokenParts.push('DEFENDER LINK BROKEN');
+  if (chalChainBroken) brokenParts.push('CHALLENGER LINK BROKEN');
   const broken_lines_flag = brokenParts.length > 0 ? brokenParts.join(', ') : 'none';
 
   return {
@@ -6192,13 +6277,9 @@ export function deriveSeatOutcome(
     chal_chain_failed,
     broken_lines_flag,
     ...(standing.size > 0 ? { entered_concedes_standing: [...standing] } : {}),
-    ...(noTopicAnswer.length > 0 ? { no_topic_answer: noTopicAnswer } : {}),
+    ...(nulls.length > 0 ? { null_keystones: nulls } : {}),
   };
 }
-
-/** What stands on a sheet and on the pages of the judges beside a keystone that gave no answer to the topic. */
-export const NO_TOPIC_ANSWER_LINE =
-  'NO ANSWER TO THE TOPIC: both keystone readers said so of this keystone in Round 1, and it gave none when it was sent back once. Its side cannot win by it.';
 
 /**
  * Pure panel aggregator: strict majority (`> n / 2`, e.g., 2 of 3) with same verdict word decides,
@@ -6361,7 +6442,7 @@ export function formatSideStandingLine(
  */
 export function renderLedgerMarkdown(
   seat: string,
-  ledger: VerdictLedger,
+  written: VerdictLedger,
   derived: DerivedSeatOutcome,
   phase2Extras?: {
     acknowledgmentBlock?: string;
@@ -6373,6 +6454,7 @@ export function renderLedgerMarkdown(
     unfinishedSheetReplyNote?: string | null;
   },
 ): string {
+  const ledger = withoutNullKeystones(written, derived.null_keystones || [])!;
   const fmtLayers = (l?: FourLayers): string => {
     if (!l) return '';
     const parts: string[] = [];
@@ -6642,7 +6724,7 @@ export function renderLedgerMarkdown(
     `RESULT: ${derived.result_word}`,
     defKeystoneLine,
     chalKeystoneLine,
-    ...(derived.no_topic_answer || []).map(k => `${k.side} ${k.id} -- ${NO_TOPIC_ANSWER_LINE}`),
+    ...(derived.null_keystones || []).map(k => `${[k.side, k.ids[0]].filter(Boolean).join(' ')} -- ${KEYSTONE_NULL_LINE}`),
     defStandingLine,
     chalStandingLine,
     ...(!isNotCountedUnfinished && derived.dual_self_supported_alarm
@@ -6725,7 +6807,7 @@ export function resultStatementLines(ledger: VerdictLedger): string[] {
 export function parseLedgerDetailLine(rawText: string | null | undefined): ParsedLedgerDetail | null {
   const txt = String(rawText || '');
   const m = txt.match(
-    /\[LEDGER DETAIL -- (v[\d.]+) \| DEF (SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+), KS=(STANDS|HELD|NOT CHALLENGED|challenged,\s*not broken|NO FOOTING|NARROWED \(EXCESS\)|BROKEN|NONE)(?:, links=(\d+)\/(\d+)(?:, nc=(\d+))?)?\) \| CHAL (SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+)(?:, KS=(STANDS|HELD|NOT CHALLENGED|challenged,\s*not broken|NO FOOTING|NARROWED \(EXCESS\)|BROKEN|NONE))?(?:, links=(\d+)\/(\d+)(?:, nc=(\d+))?)?\)\]/,
+    /\[LEDGER DETAIL -- (v[\d.]+) \| DEF (SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|KEYSTONE NULL|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+), KS=(STANDS|HELD|NOT CHALLENGED|challenged,\s*not broken|NO FOOTING|NARROWED \(EXCESS\)|BROKEN|NULL|NONE)(?:, links=(\d+)\/(\d+)(?:, nc=(\d+))?)?\) \| CHAL (SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|KEYSTONE NULL|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+)(?:, KS=(STANDS|HELD|NOT CHALLENGED|challenged,\s*not broken|NO FOOTING|NARROWED \(EXCESS\)|BROKEN|NULL|NONE))?(?:, links=(\d+)\/(\d+)(?:, nc=(\d+))?)?\)\]/,
   );
   if (!m) return null;
   const normKs = (
@@ -6738,6 +6820,7 @@ export function parseLedgerDetailLine(rawText: string | null | undefined): Parse
     | 'NO FOOTING'
     | 'NARROWED (EXCESS)'
     | 'BROKEN'
+    | 'NULL'
     | 'NONE' =>
     /^challenged,\s*not broken$/i.test(raw)
       ? 'challenged, not broken'
@@ -6748,6 +6831,7 @@ export function parseLedgerDetailLine(rawText: string | null | undefined): Parse
           | 'NO FOOTING'
           | 'NARROWED (EXCESS)'
           | 'BROKEN'
+          | 'NULL'
           | 'NONE');
   return {
     version: m[1],

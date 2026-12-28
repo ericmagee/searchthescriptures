@@ -52,6 +52,7 @@ const ALLOWED_STANDINGS = new Set<string>([
   'KEYSTONE HELD',
   'KEYSTONE NOT CHALLENGED',
   'KEYSTONE BROKEN',
+  'KEYSTONE NULL',
   'ONE LINK FAILED',
   'UNPROVEN',
   'PROP-DEPENDENT',
@@ -267,10 +268,10 @@ export function inspectJudgeInternalConsistency(
           : 'BROKEN';
     }
 
-    const dsm = line.match(/^DEFENSE STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i);
+    const dsm = line.match(/^DEFENSE STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|KEYSTONE NULL|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i);
     if (dsm) defenseStanding = dsm[1].toUpperCase();
 
-    const csm = line.match(/^CHALLENGE STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i);
+    const csm = line.match(/^CHALLENGE STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|KEYSTONE NULL|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i);
     if (csm) challengeStanding = csm[1].toUpperCase();
 
     const dcm = line.match(/^CONCEDED LINKS\s*:\s*(\d+)\b/i);
@@ -294,10 +295,10 @@ export function inspectJudgeInternalConsistency(
   if (resultWord === 'DEFENDER WINS' && keystoneStatus === 'BROKEN') {
     contradictions.push('RESULT states DEFENDER WINS while KEYSTONE states BROKEN');
   }
-  if (resultWord === 'DEFENDER WINS' && (defenseStanding === 'COLLAPSED' || defenseStanding === 'KEYSTONE BROKEN')) {
+  if (resultWord === 'DEFENDER WINS' && (defenseStanding === 'COLLAPSED' || defenseStanding === 'KEYSTONE BROKEN' || defenseStanding === 'KEYSTONE NULL')) {
     contradictions.push(`RESULT states DEFENDER WINS while DEFENSE STANDING is ${defenseStanding}`);
   }
-  if (resultWord === 'CHALLENGER WINS' && (challengeStanding === 'COLLAPSED' || challengeStanding === 'KEYSTONE BROKEN')) {
+  if (resultWord === 'CHALLENGER WINS' && (challengeStanding === 'COLLAPSED' || challengeStanding === 'KEYSTONE BROKEN' || challengeStanding === 'KEYSTONE NULL')) {
     contradictions.push(`RESULT states CHALLENGER WINS while CHALLENGE STANDING is ${challengeStanding}`);
   }
   if ((defenseStanding === 'SELF-SUPPORTED' || defenseStanding === 'UNBROKEN' || defenseStanding === 'UNPROVEN') && concededLinks !== null && concededLinks > 0) {

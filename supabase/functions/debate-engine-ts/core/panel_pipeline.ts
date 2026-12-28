@@ -5452,7 +5452,7 @@ export function syncPostSendBackJudgmentLines(
       if (kVal >= 1) wantTag = 'BROKEN-1';
       else if ((nVal > 0 && 2 * wVal > nVal) || keyState === 'WITHDRAWN' || keyState === 'BROKEN' || keyState === 'CONCEDED') wantTag = 'BROKEN-2';
       else if (wVal >= 1) wantTag = 'PARTIAL-1';
-      else if (defStand === 'COLLAPSED' || defStand === 'KEYSTONE BROKEN') wantTag = 'PARTIAL-2';
+      else if (defStand === 'COLLAPSED' || defStand === 'KEYSTONE BROKEN' || defStand === 'KEYSTONE NULL') wantTag = 'PARTIAL-2';
       else wantTag = 'HELD-1';
       derivedVerdict = wantTag.startsWith('BROKEN')
         ? 'BROKEN'
@@ -6426,7 +6426,7 @@ export function syncPostSendBackJudgmentLines(
         (Object.keys(finalPairGrades).length > 0 || keyState === 'WITHDRAWN' || keyState === 'BROKEN'
           ? actualDefBroken > 0 || keyState === 'WITHDRAWN' || keyState === 'BROKEN'
             ? 'BROKEN'
-            : actualWithdrawn > 0 || defStand === 'COLLAPSED' || defStand === 'KEYSTONE BROKEN'
+            : actualWithdrawn > 0 || defStand === 'COLLAPSED' || defStand === 'KEYSTONE BROKEN' || defStand === 'KEYSTONE NULL'
               ? 'PARTIAL'
               : 'HELD'
           : null);
@@ -6613,7 +6613,7 @@ export function syncPostSendBackJudgmentLines(
     (Object.keys(finalPairGrades).length > 0 || Boolean(defStand))
       ? actualDefBroken > 0 || keyState === 'WITHDRAWN'
         ? 'BROKEN'
-        : actualWithdrawn > 0 || defStand === 'COLLAPSED' || defStand === 'KEYSTONE BROKEN'
+        : actualWithdrawn > 0 || defStand === 'COLLAPSED' || defStand === 'KEYSTONE BROKEN' || defStand === 'KEYSTONE NULL'
           ? 'PARTIAL'
           : 'HELD'
       : null);
@@ -9420,8 +9420,8 @@ export function deriveStandingForErt386(
     .filter(Boolean);
   const standRe =
     side === 'DEFENDER'
-      ? /^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i
-      : /^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i;
+      ? /^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|KEYSTONE NULL|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i
+      : /^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|KEYSTONE NULL|ONE LINK FAILED|UNPROVEN|PROP-DEPENDENT|COLLAPSED)\b/i;
   const sLine = lines.find(l => standRe.test(l.replace(/[*_`]+/g, '')));
   const Lm = sLine ? sLine.replace(/[*_`]+/g, '').match(/\bL\s*=\s*(\d+)/i) : null;
   const statedL = Lm ? Number(Lm[1]) : null;

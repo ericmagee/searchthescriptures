@@ -42,7 +42,7 @@ export const NO_CHANGE_DEBATERS = NO_CHANGE.replace(' (the KEPT-LIMB RULE govern
 /** THE BLOCK: the rule in the same words on every page, once on each. */
 const block = (noChange: string): string => [FROZEN_CORE, OWN_WORD, WHATEVER_IT_IS_CALLED, IN_THE_BODY, noChange].join(' ');
 export const FROZEN_BLOCK = block(NO_CHANGE);
-export const FROZEN_BLOCK_DEBATERS = block(NO_CHANGE_DEBATERS);
+export const FROZEN_BLOCK_DEBATERS = block(NO_CHANGE_DEBATERS).replace('the KEPT-LIMB RULE does not spare it', 'no kept words spare it');
 /** Round 1, the order of the chain; the example has the letter of the side. */
 export const chainOrderFrozen = (letter: 'C' | 'D'): string =>
   `Each line but the last gives the claim and the footing it exhibits. YOUR KEYSTONE IS FROZEN. Your last link is your keystone, and it must be your own answer to the topic: a claim that a verse could speak against. Write KEYSTONE: straight after its number, then one claim sentence, then Footing: and the footing it exhibits, on the same line ("${letter === 'C' ? 'C4' : 'D5'}: KEYSTONE: <one sentence>. Footing: ..."). That sentence is frozen, as the topic is. In every later round write it again, word for word, under the heading MY KEYSTONE, AS DECLARED:. If a later round of yours narrows it, changes it or takes any part of it back, your keystone is conceded; no kept words and no cure spare it. ${NO_CHANGE_DEBATERS}`;

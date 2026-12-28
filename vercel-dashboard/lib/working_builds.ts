@@ -103,6 +103,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'LAST_READING_AFTER_CLOSE_ENABLED',
   // The keystone readings after Round 4 run beside the first dashboard readings of that round.
   'KEYSTONE_BESIDE_READINGS_ENABLED',
+  // The declared keystone is frozen, and the Central Enforcer approves it (operator, 14:07 and 17:15 CST 12-28).
+  'KEYSTONE_FROZEN_ENABLED',
 ];
 
 /**

@@ -1,4 +1,5 @@
-import { reportWordsFrozen } from '../core/frozen_keystone_words.ts';
+import { frozenKeystoneEnabled, reportWordsFrozen } from '../core/frozen_keystone_words.ts';
+import { nullKeystones } from '../core/frozen_keystone.ts';
 import {
   buildCheckpointKjvAndLexiconMaps,
   buildStudentBadTestimonyReportJson,
@@ -22,6 +23,8 @@ import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 import { commit12GroundADraft5Enabled } from '../prompts/panel_prompts.ts';
 import { auditHeldRecordCap, parseDeclaredLinks } from '../core/round_audit.ts';
 import {
+  KEYSTONE_NULL_LINE,
+  STANDING_DEFINITIONS,
   formatStandingDisplay,
   parseLedgerDetailLine,
   resolveKeystoneStatusForResult,
@@ -590,10 +593,31 @@ function brokenKeystones(judges: JudgeSeatOutcome[]): string[] {
       const m = /^(?:([CD]\d+)|CK)?(?: -- )?BROKEN$/.exec([...text.matchAll(re)].pop()?.[1] || '');
       if (m) byLink.set(m[1] || '', [...(byLink.get(m[1] || '') || []), formatTranscriptSeat(j.seat, j.api_model)]);
     }
-    const silent = judges.some(j => j.derived_outcome?.no_topic_answer?.some(k => k.side === side)) ? '. It gave no answer to the topic, also when it was sent back once' : '';
-    return [...byLink].map(([link, by]) => `- ${side === 'DEFENDER' ? 'Defender' : 'Challenger'}${link && `, ${link}`}: ${by.join(', ')}${silent}`);
+    return [...byLink].map(([link, by]) => `- ${side === 'DEFENDER' ? 'Defender' : 'Challenger'}${link && `, ${link}`}: ${by.join(', ')}`);
   });
   return rows.length > 0 ? [`**KEYSTONE BROKEN:**\n${rows.join('\n')}`] : [];
+}
+
+const SIDE_NAME = { DEFENDER: 'Defender', CHALLENGER: 'Challenger' } as const;
+/** A keystone that is no position is named on the first page as well: it decides, and no judge decided it. */
+const nullKeystoneRows = (cp: DebateCheckpoint): string[] => {
+  const nulls = nullKeystones(cp);
+  return nulls.length === 0 ? [] : [
+    `**KEYSTONE NULL:**\n${nulls.map(k => `- ${SIDE_NAME[k.side]}, ${k.ids[0]}: ${KEYSTONE_NULL_LINE.replace(/^KEYSTONE NULL: /, '')}`).join('\n')}`,
+  ];
+};
+/** The answers of the Central Enforcer on the keystone of round 1, under that round. */
+function keystoneApprovals(cp: DebateCheckpoint, roundKey: 'D1' | 'C1'): string {
+  const side = roundKey === 'D1' ? 'DEFENDER' : 'CHALLENGER';
+  const given = cp.keystone_lines?.find(r => r.round_key === roundKey)?.approvals || [];
+  return given
+    .map(a => `\n\n**KEYSTONE (${side}): ${a.answer}**\n${[
+      `- Line: ${a.line}`,
+      `- Statement: ${a.statement || 'NONE'}`,
+      ...(a.answer === 'NOT APPROVED' && a.undecided ? [`- What it leaves undecided: ${a.undecided}`] : []),
+      ...(a.layers ? [`- Layers of the declared footing: ${Object.entries(a.layers).map(([k, v]) => `[${k.toUpperCase()}] ${v}`).join(' ')}`] : []),
+    ].join('\n')}`)
+    .join('');
 }
 
 /**
@@ -766,6 +790,7 @@ export function formatDebateMarkdown(
       totalLinks: defTot,
       notChallengedLinks: defNc,
       keystoneFailed: defKs === 'BROKEN',
+      ...(defKs === 'NULL' ? { keystoneStatus: defKs } : {}),
       noKeystoneNamed: dSum?.no_keystone_named,
       includeDefinition: false,
     });
@@ -774,6 +799,7 @@ export function formatDebateMarkdown(
       totalLinks: chalTot,
       notChallengedLinks: chalNc,
       keystoneFailed: chalKs === 'BROKEN',
+      ...(chalKs === 'NULL' ? { keystoneStatus: chalKs } : {}),
       noKeystoneNamed: cSum?.no_keystone_named,
       includeDefinition: false,
     });
@@ -842,6 +868,7 @@ export function formatDebateMarkdown(
         })
         .join('\n'),
     ...brokenKeystones(seated),
+    ...nullKeystoneRows(cp),
     (() => {
       // Exact live Format Markdown L284-288: send_back + UNCURED + E-PREM/E-ANS listed per seat
       const openEnf = cp.enforcer_log.filter(
@@ -990,6 +1017,7 @@ export function formatDebateMarkdown(
       '- **KEYSTONE HELD:** one link failed, the side won, and its keystone was challenged and held.',
       '- **KEYSTONE NOT CHALLENGED:** one link failed, the side won, and no listed press reached its keystone.',
       '- **KEYSTONE BROKEN:** only the keystone failed.',
+      ...(frozenKeystoneEnabled() ? [`- **KEYSTONE NULL:** ${STANDING_DEFINITIONS['KEYSTONE NULL']}`] : []),
       '- **COLLAPSED:** two or more links failed.',
       '- **ONE LINK FAILED:** one link failed, not the keystone, and the side did not win.',
     ].join('\n'),
@@ -998,8 +1026,8 @@ export function formatDebateMarkdown(
   // 8. Debate Speeches (Constructive, Rebuttal, Link Examination, Closing Statement)
   const r = cp.rounds;
   const roundsSec = [
-    `## Constructive - Defender [CR1]\n\n${demoteHeadings(r.CR1 || '(no text)')}`,
-    `## Constructive - Challenger [DR1]\n\n${demoteHeadings(r.DR1 || '(no text)')}`,
+    `## Constructive - Defender [CR1]\n\n${demoteHeadings(r.CR1 || '(no text)')}${keystoneApprovals(cp, 'D1')}`,
+    `## Constructive - Challenger [DR1]\n\n${demoteHeadings(r.DR1 || '(no text)')}${keystoneApprovals(cp, 'C1')}`,
     `## Rebuttal - Defender [CR2]\n\n${demoteHeadings(r.CR2 || '(no text)')}`,
     `## Rebuttal - Challenger [DR2]\n\n${demoteHeadings(r.DR2 || '(no text)')}`,
     `## Link Examination - Defender [CR3]\n\n${demoteHeadings(r.CR3 || '(no text)')}`,
@@ -1397,8 +1425,8 @@ export function buildStudentBadTestimonyReportForCheckpoint(
 export function matchesCloseRoundGradingLine(line: string): boolean {
   const s = String(line || '');
   const structuralRe =
-    /\b(?:LINK\s+\d+\s+IS\s+BROKEN\b|CONCEDED\s+BY\s+(?:DEFENDER|CHALLENGER)\b|PRESSED\s+WITH\s*:|DEFENDER\s+CONCEDES\b|CHALLENGER\s+CONCEDES\b|LINK\s+\d+\s+FAILS\b|LINK\s+\d+\s+COLLAPSES\b|LINK\s+\d+\s+STANDS\b|VERDICT\s*:|RULING\s*:|UNSUPPORTED-L4\b|KEYSTONE\s*:|(?:(?:DEFENSE|CHALLENGE)\s+)?STANDING\s*:?\s*(?:SELF-SUPPORTED|UNBROKEN|KEYSTONE\s+HELD|KEYSTONE\s+NOT\s+CHALLENGED|KEYSTONE\s+BROKEN|ONE\s+LINK\s+FAILED|PROP-DEPENDENT|COLLAPSED)\b)/i;
-  const upperStandingRe = /\b(?:SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED)\b/;
+    /\b(?:LINK\s+\d+\s+IS\s+BROKEN\b|CONCEDED\s+BY\s+(?:DEFENDER|CHALLENGER)\b|PRESSED\s+WITH\s*:|DEFENDER\s+CONCEDES\b|CHALLENGER\s+CONCEDES\b|LINK\s+\d+\s+FAILS\b|LINK\s+\d+\s+COLLAPSES\b|LINK\s+\d+\s+STANDS\b|VERDICT\s*:|RULING\s*:|UNSUPPORTED-L4\b|KEYSTONE\s*:|(?:(?:DEFENSE|CHALLENGE)\s+)?STANDING\s*:?\s*(?:SELF-SUPPORTED|UNBROKEN|KEYSTONE\s+HELD|KEYSTONE\s+NOT\s+CHALLENGED|KEYSTONE\s+BROKEN|KEYSTONE\s+NULL|ONE\s+LINK\s+FAILED|PROP-DEPENDENT|COLLAPSED)\b)/i;
+  const upperStandingRe = /\b(?:SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|KEYSTONE NULL|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED)\b/;
   return structuralRe.test(s) || upperStandingRe.test(s);
 }
 
