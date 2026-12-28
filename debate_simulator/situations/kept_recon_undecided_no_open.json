@@ -1,6 +1,6 @@
 {
  "name": "kept_recon_undecided_no_open",
- "about": "12-27 debate (P1 Defender D4 as 12-27 Sol 6.1 P1, and P7 Challenger keystone C4; mirrors 12-25 Spark 1.3 P2 and P5): at Reconsideration sol and spark ACCEPT both breaks to UNDERDETERMINED without a ground after OPEN:. Before 1922255dc (on 65f72069a) neither is asked and E-RECON-VALIDATE refuses both breaks on both judges; on 1922255dc both are asked once in WAVE_BJ_RECONSIDERATION_OWN_SENDBACK, sol supplies OPEN: grounds so both corrections stand, while spark still omits OPEN: and stays refused as live.",
+ "about": "12-27 debate (P1 Defender D4 as 12-27 Sol 6.1 P1, and P7 Challenger keystone C4; mirrors 12-25 Spark 1.3 P2 and P5): at Reconsideration sol and spark ACCEPT both breaks to UNDERDETERMINED without a ground after OPEN:. Before 8bd665ec94eecc3325f8df5bad4bc989a2b32b45 (on 65f72069ae9419143d30400659f921aacca82c2d) neither is asked and E-RECON-VALIDATE refuses both breaks on both judges; on 8bd665ec94eecc3325f8df5bad4bc989a2b32b45 both are asked once in WAVE_BJ_RECONSIDERATION_OWN_SENDBACK, sol supplies OPEN: grounds so both corrections stand, while spark still omits OPEN: and stays refused as live.",
  "engine": "65f72069a",
  "start": {
   "material": "start_2026-12-27_0656.json.gz",
