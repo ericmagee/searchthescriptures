@@ -43,11 +43,11 @@ export async function loadEngine(commit: string, switches: Record<string, string
   const wb = join(dir, PATHS[1]);
   let on: string[] = [];
   if (existsSync(wb)) { const m = await import(wb); on = m.putBuildsToWork(process.env); }
-  const { about, ...live } = JSON.parse(readFileSync(join(SIM_ROOT, 'material/live_settings.json'), 'utf8'));
+  const { about, not_known = [], ...live } = JSON.parse(readFileSync(join(SIM_ROOT, 'material/live_settings.json'), 'utf8'));
   Object.assign(process.env, live, switches);
   const base = join(dir, PATHS[0]);
   const runner = await import(join(base, 'orchestrator/runner.ts'));
   const parts = await import(join(base, 'core/sheet_parts.ts'));
   const transports = await import(join(base, 'orchestrator/transports.ts'));
-  return { sha, base, on, runner, parts, transports };
+  return { sha, base, not_known: not_known.filter((k: string) => !(k in switches)), on, runner, parts, transports };
 }

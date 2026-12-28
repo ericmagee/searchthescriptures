@@ -1,0 +1,16 @@
+{
+ "name": "fault_inner_round_tag",
+ "about": "KNOWN FAULT, Wall 20203 B. Each judge quotes, letter for letter, a line of a CHARGE that names another round inside it. The engine should take it; 425793367 and a66f18d1f send it back twice and write a violation. When the fault is mended nothing is sent back.",
+ "engine": "425793367",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "inner tag": "YES"
+   }
+  }
+ }
+}

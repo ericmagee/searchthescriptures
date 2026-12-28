@@ -6,7 +6,7 @@ A simulation is never a debate. Every result says `SIMULATION, NOT A LIVE DEBATE
 
 ## 1. Quick start
 
-Node 22 or later, and git. Nothing to install. From the root of the repository:
+Node 22 or later, and git. Nothing to install, except to play the save: once, `cd debate_simulator && npm ci --ignore-scripts`. From the root of the repository:
 
 ```
 node --experimental-strip-types --no-warnings debate_simulator/sim.mts debate_simulator/situations/first_panel.json --quiet
@@ -27,7 +27,7 @@ node --experimental-strip-types --no-warnings debate_simulator/sim.mts debate_si
 | a rule, a label, a count, a parser | play the situations that reach it on the old and the new commit, then `compare.mts` | what the engine now decides |
 | the order of steps, a repair, a retry | add the fault it mends under `faults` | whether the repair fires, and what it leaves |
 | a prompt | as above; and plug a model in at that slot | without a model: the engine carries the new words and reads the reply. **Only with a model: that a model obeys them.** Say which of the two you tested |
-| the save | NOT YET: see section 8 | |
+| the save | add `"save": {"limit_ms": 8000}` to the situation; see `with_the_save` | whether the engine's own save goes through the live functions and triggers, what was stored, and the size of the record |
 
 ## 3. The test of one change, step by step
 
@@ -108,6 +108,10 @@ A start at `SYNTHESIS` plays from the last round to the verdict. `MID_DEBATE_GRA
 
 A line first found after Round 4 counts nothing: its side never saw it. That is the engine's rule. To put in a line entered earlier, use `start.entries`, with `entered_after_round` and `link_id`; see `situations/bad_testimony_counts.json`. The third line, in the order of the debate, concedes the link it is bound to; a line bound to no link concedes nothing.
 
+`inner tag`: `YES` makes a judge quote a line that names another round inside it; see `fault_inner_round_tag`.
+
+Situations named `fault_...` hold a known fault: they must fail on the version that has it and pass on the one that mends it.
+
 ### Faults
 
 ```json
@@ -134,6 +138,10 @@ With no `fam` and `model`, the actual model of that role is asked, by the engine
 The dearest each call can be is booked before it is sent. A call that would pass the budget is not sent. The budget is never above $1, which needs no leave. Each raw reply is saved in `paid.jsonl` before it is read. A model with no price in the dated list, or no key in your container, is not called.
 
 Use a model only where new wording or a new argument is what you are testing.
+
+### The save
+
+`"save": {"limit_ms": 8000}` plays the engine's own save in a database of the simulator's own (PostgreSQL 17 inside the process), with the live save functions and their triggers. Its road to any address outside is refused. Every call of the engine is one transaction; one that takes longer than the limit is rolled back, as live. **The time is this machine's, not the live server's:** use it to set one version beside another, never to say that a save fits live. Triggers that only stamp or guard the audit log, and those of `app_state`, are left out. `node --experimental-strip-types debate_simulator/test_testdb.mts` proves it.
 
 ## 5. How to read a result
 
@@ -170,7 +178,6 @@ New starting material: a record of a finished debate, without its judges' part, 
 
 - [ ] The debaters' rounds: until then a situation starts after a round, not at the opening.
 - [ ] An override of a keystone conceded by a side's own words: only the concede by count is made up in full.
-- [ ] The final save into a test database of its own. Today the save calls are recorded with their size, not played.
 - [ ] Situations of the team's own past faults. **For the team:** each seat adds the faults it knows, one file each.
 - [ ] **For the team:** which settings of the live deployment are on. `material/live_settings.json` lists those that are proved and those not known.
 
