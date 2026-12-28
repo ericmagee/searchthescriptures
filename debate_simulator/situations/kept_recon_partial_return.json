@@ -1,0 +1,144 @@
+{
+ "name": "kept_recon_partial_return",
+ "about": "12-27 debate (Repair 3 D 1 + AG-2 of Wall 20393, Wall 20389 B 3-5; V1 Defender Matthew 1:23 and V20 Challenger 2 Samuel 7:12): (1) sol ACCEPTs V1 and V20 to MEETS omitting shown on Reply 1 and returns with a prose statement quoting MEANS and answer words without a shown array: before 65f72069a (on b03528129) both V1 and V20 are refused (stay MISSES); on 65f72069a reconShownFromReturnStatement reads them and both enter as MEETS. (2) spark passes shown on Reply 1 and omits statement, returning for statement alone without repeating shown (AG-2): keptShown preserves Reply 1's passing shown so both V1 and V20 enter as MEETS.",
+ "engine": "65f72069a",
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "sol": {
+    "V1": "MISSES",
+    "V20": "MISSES",
+    "reconsiders": "ACCEPT"
+   },
+   "spark": {
+    "V1": "MISSES",
+    "V20": "MISSES",
+    "reconsiders": "ACCEPT"
+   },
+   "chatgpt": {
+    "reconsiders": "HOLD"
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS"
+  }
+ },
+ "plug": [
+  {
+   "stage": "WAVE_BJ_RECONSIDERATION",
+   "seat": "sol",
+   "reply": {
+    "replies": [
+     {
+      "item_id": "V1",
+      "action": "ACCEPT",
+      "new_grade": "MEETS",
+      "statement": "Meets: Defender answered Matthew 1:23 in [CR3]."
+     },
+     {
+      "item_id": "V20",
+      "action": "ACCEPT",
+      "new_grade": "MEETS",
+      "statement": "Meets: Challenger answered 2 Samuel 7:12 in [DR3]."
+     }
+    ],
+    "result_statement": "Accepted V1 and V20 to MEETS without shown on Reply 1."
+   }
+  },
+  {
+   "stage": "WAVE_BJ_RECONSIDERATION_OWN_SENDBACK",
+   "seat": "sol",
+   "reply": {
+    "links": [],
+    "answer_checks": [
+     {
+      "id": "V1",
+      "side": "DEFENDER",
+      "verse": "Matthew 1:23",
+      "grade": "MEETS",
+      "statement": "Meets: \"The woman who is with child is a virgin, so no man had known her.\" Defender addresses \"is a virgin\" in [CR3] \"At the angel's coming that is her state.\""
+     },
+     {
+      "id": "V20",
+      "side": "CHALLENGER",
+      "verse": "2 Samuel 7:12",
+      "grade": "MEETS",
+      "statement": "Meets: \"The seed set up after David proceeds out of his own body.\" Challenger addresses \"proceeds out of his own body\" in [DR3] \"I agree: the seed starts out of David's own body.\""
+     }
+    ],
+    "collisions": [],
+    "result_statement": "Returned V1 and V20 MEETS statements quoting MEANS and answer words without a shown array."
+   }
+  },
+  {
+   "stage": "WAVE_BJ_RECONSIDERATION",
+   "seat": "spark",
+   "reply": {
+    "replies": [
+     {
+      "item_id": "V1",
+      "action": "ACCEPT",
+      "new_grade": "MEETS",
+      "shown": [
+       {
+        "means": "The woman who is with child is a virgin, so no man had known her.",
+        "part": "is a virgin",
+        "words": "[CR3] \"At the angel's coming that is her state.\"",
+        "verse": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\""
+       }
+      ]
+     },
+     {
+      "item_id": "V20",
+      "action": "ACCEPT",
+      "new_grade": "MEETS",
+      "shown": [
+       {
+        "means": "The seed set up after David proceeds out of his own body.",
+        "part": "proceeds out of his own body",
+        "words": "[DR3] \"I agree: the seed starts out of David's own body.\"",
+        "verse": "2 Samuel 7:12 \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\""
+       }
+      ]
+     }
+    ],
+    "result_statement": "Accepted V1 and V20 to MEETS with passing shown, omitting statement on Reply 1."
+   }
+  },
+  {
+   "stage": "WAVE_BJ_RECONSIDERATION_OWN_SENDBACK",
+   "seat": "spark",
+   "reply": {
+    "links": [],
+    "answer_checks": [
+     {
+      "id": "V1",
+      "side": "DEFENDER",
+      "verse": "Matthew 1:23",
+      "grade": "MEETS",
+      "statement": "Meets: Defender says \"At the angel's coming that is her state.\" on the virgin designation."
+     },
+     {
+      "id": "V20",
+      "side": "CHALLENGER",
+      "verse": "2 Samuel 7:12",
+      "grade": "MEETS",
+      "statement": "Meets: Challenger says \"I agree: the seed starts out of David's own body.\" on the seed line."
+     }
+    ],
+    "collisions": [],
+    "result_statement": "Supplied the missing statements for V1 and V20 without repeating shown."
+   }
+  }
+ ]
+}

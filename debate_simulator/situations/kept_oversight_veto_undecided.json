@@ -1,0 +1,34 @@
+{
+ "name": "kept_oversight_veto_undecided",
+ "about": "12-27 debate (P5 Defender D3 Luke 1:35 and P7 Challenger keystone C4 2 Samuel 7:12): Final Oversight vetoes an UNDERDETERMINED press on both sides. Before bba14d54c (on aebd65f0a) both vetoes are passed over and reach no judge so spark stays UNDERDETERMINED on P5 and P7 (2 of 12 undecided); on bba14d54c both vetoes reach spark via PANEL_OVERSIGHT_ANSWERS and spark corrects P5 and P7 to STANDS (0 of 12 undecided).",
+ "engine": "bba14d54c",
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "spark": {
+    "P5": "UNDERDETERMINED",
+    "P7": "UNDERDETERMINED",
+    "reconsiders": "HOLD",
+    "after oversight P5": "STANDS",
+    "after oversight P7": "STANDS"
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS"
+  },
+  "oversight": {
+   "spark P5": "VETO",
+   "spark P7": "VETO"
+  }
+ }
+}
