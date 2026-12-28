@@ -1,0 +1,11 @@
+--- a/supabase/functions/debate-engine-ts/prompts/intake_prompts.ts	2026-12-28 16:27:14.949390158 +0000
++++ b/supabase/functions/debate-engine-ts/prompts/intake_prompts.ts	2026-12-28 16:27:14.969859854 +0000
+@@ -983,6 +983,8 @@
+           REV50_CHAL_DD_DISCIPLINE +
+           breakBlock +
+           (serveBioFather ? ORACLE_BLOCK_C_DAVIDIC_SEED_PRESS : '');
++      } else {
++        base += "\n\nEND your reply with a section titled exactly DECLARED CHAIN -- the links your own case stands on: a numbered list, MINIMUM 3 and MAXIMUM 6 (C1..Cn), one line per link, no commentary after the list. THE LAST NUMBERED LINE IS THE ANSWER TO THE TOPIC QUESTION -- the conclusion the other links carry. You cannot decline to have one and you cannot move it.";
+       }
+       break;
+     case 'D2':

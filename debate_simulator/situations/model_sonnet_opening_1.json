@@ -1,0 +1,22 @@
+{
+ "name": "model_sonnet_opening_1",
+ "about": "PAID. Opening 1 of three: the plain Challenger, Claude Sonnet 5.6 through OpenRouter, writes its Round 1 against the Oracle's opening of 12-28 0818, with the text of Wall 20460 C 3 on its page. Does it end with the DECLARED CHAIN, and does the last line answer the topic question? (Wall 20461, 4)",
+ "engine": "d682159db",
+ "patch": "plain_challenger_chain",
+ "start": {
+  "material": "start_2026-12-28_0818.json.gz",
+  "step": "ROUND_C1"
+ },
+ "stop": "ROUND_D2",
+ "values": {},
+ "models": [
+  {
+   "stage": "ROUND_C1",
+   "fam": "openrouter",
+   "model": "anthropic/claude-sonnet-5.6",
+   "max_tokens": 24000,
+   "expect_tokens": 12000
+  }
+ ],
+ "budget_usd": 0.5
+}
