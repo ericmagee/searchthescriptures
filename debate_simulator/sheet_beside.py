@@ -1,3 +1,4 @@
+# The finished sheet first, as the engine's own joining code left it (finished_sheet.json, kept from the run's state), and the grades as first written beside it.
 # Sets the collision grades of a paid run beside those of the live debate and of earlier runs. python3 -I sheet_beside.py <date_time> <seat> <folder in reports> <title> [name=folder ...]
 import json,gzip,sys,collections
 when,seat,out,title=sys.argv[1:5]; R='reports/'
