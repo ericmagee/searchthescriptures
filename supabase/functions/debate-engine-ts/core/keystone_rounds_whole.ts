@@ -100,12 +100,12 @@ export const changesToSendBack = (list: KeystoneChange[], side: BadTestimonySide
 
 export const sendBackPage = (bad: KeystoneChange[], page: string): string =>
   [
+    page,
+    '',
     `The following numbered entries are missing required \`layers\` or \`links\`, or their \`quote\` does not stand in the round they name: ${bad.map(c => c.num).join(', ')}.`,
     ORDER7_LINKS_RULE_LINE,
-    'Return complete `round`, `quote`, `act` and `layers` (`l1`, `l2`, `l3`, `links`, `l4`) for those exact entry number(s) without changing your answers.',
+    'For entries missing `layers` or `links`, return complete `layers` with `links` without changing your answer. For entries whose `quote` does not stand word for word in the round named, copy the exact words and round tag from the text above, or drop the entry if no such sentence stands there.',
     ...bad.map(c => `${c.num}. [${c.round || 'NO ROUND'}] "${c.quote}"`),
-    '',
-    page,
   ].join('\n');
 
 /** The entries sent back, in the order they were asked, in the place of the first ones. */
@@ -113,9 +113,11 @@ export function withMendedChanges(list: KeystoneChange[], bad: KeystoneChange[],
   const raw = Array.isArray(obj?.changes) ? (obj.changes as unknown[]) : [];
   const given = new Map<number, KeystoneChange>();
   raw.forEach((x, i) => {
-    const [c] = parseKeystoneChanges({ changes: [x] });
     const named = Number((x as { num?: unknown } | null)?.num);
-    const num = bad.some(b => b.num === named) ? named : bad[i]?.num;
+    const asked = bad.find(b => b.num === named) ?? bad[i];
+    const num = asked?.num;
+    // An answer that gives the layers alone keeps the round, the quotation and the act of its entry.
+    const [c] = parseKeystoneChanges({ changes: [x && typeof x === 'object' && asked ? { round: asked.round, quote: asked.quote, act: asked.act, ...x } : x] });
     if (c && num !== undefined && !given.has(num)) given.set(num, { ...c, num });
   });
   return list.map(c => (bad.includes(c) ? (given.get(c.num) ?? c) : c));

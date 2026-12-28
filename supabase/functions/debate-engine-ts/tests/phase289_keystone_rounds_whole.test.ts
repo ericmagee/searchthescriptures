@@ -110,6 +110,11 @@ test('P289-4: missing layers go back once; still missing, the sentence is not en
     const mended = await run(s, roundsOf(s), { TERRA_C: bare, TERRA_C_LAYERS_SENDBACK: good, TERRA_D: good });
     assert.equal(mended.conceded.length, 1);
     assert.equal(mended.stages.filter(x => x.endsWith('LAYERS_SENDBACK')).length, 1);
+    const alone = await run(s, roundsOf(s), { TERRA_C: bare, TERRA_C_LAYERS_SENDBACK: JSON.stringify({ changes: [{ num: 1, layers: LAYERS }] }), TERRA_D: good });
+    assert.equal(alone.conceded.length, 1, 'an answer with the layers alone keeps its round and quotation');
+    const away = say(change(`${s.k}3`, 'Words that stand in no round of this side at all.'));
+    const dropped = await run(s, roundsOf(s), { TERRA_C: away, TERRA_C_LAYERS_SENDBACK: '{"changes":"NONE"}', TERRA_D: away, TERRA_D_LAYERS_SENDBACK: '{"changes":"NONE"}' });
+    assert.deepEqual([dropped.conceded, dropped.page.includes('NOT ENTERED')], [[], false], 'a dropped entry enters nowhere');
     const never = await run(s, roundsOf(s), { TERRA_C: bare, TERRA_C_LAYERS_SENDBACK: bare, TERRA_D: good });
     assert.deepEqual(never.conceded, []);
     assert.ok(never.page.includes('NOT ENTERED: NO LAYERS'), never.page);

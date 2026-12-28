@@ -36,7 +36,7 @@ export const PRESS_THE_CHANGE =
 export const SET_THEM_SIDE_BY_SIDE =
   "For your opponent's keystone, write first one line that sets its declared sentence beside the line it wrote under MY KEYSTONE, AS DECLARED: in each later round, and beside any later words of its own that narrow it, change it or take a part of it back.";
 export const OVERSIGHT_ADD =
-  "On a keystone's declared claim sentence: APPROVE a CONCEDED grade when the entry quotes that sentence and later words of the same side that narrow it, change it or take a part of it back. A NARROWED_SPARED there is sent back.";
+  "On a keystone's declared claim sentence: APPROVE a CONCEDED grade when the entry quotes that sentence and later words of the same side that narrow it, change it or take a part of it back. On a NARROWED_SPARED grade for the declared claim sentence itself, emit \"ENFORCE_CONCEDED\" (quoting both sentences whole with round tags and four layers).";
 /** THE BLOCK: the rule in the same words on every page, once on each. */
 export const FROZEN_BLOCK = [FROZEN_CORE, OWN_WORD, WHATEVER_IT_IS_CALLED, IN_THE_BODY, NO_CHANGE].join(' ');
 /** Round 1, the order of the chain; the example has the letter of the side. */
