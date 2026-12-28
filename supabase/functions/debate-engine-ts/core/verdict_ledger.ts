@@ -4801,15 +4801,20 @@ export function stampUnresolvedWeighFirstLacks(
 /** Backward-compatible alias for `stampUnresolvedWeighFirstLacks`. */
 export const stampUnresolvedAnswerRowsNotShown = stampUnresolvedWeighFirstLacks;
 
+const ROUND_TAG_RE = /\b[CD]R[1-4]\b/;
+
 /**
  * B-4 (`#22` STANDS KJV check): extracts ONLY a quoted KJV snippet directly adjacent to `refStr`
  * (immediately after `refStr` before the next canonical ref / `;` / newline, OR parenthetically
  * right after `"quote" (Book Ch:V)`). NEVER falls back to checking the first unrelated quote in `src`.
+ * With `leaveRoundQuotes` (the `reason` of a grade, Wall 20487 item 5), a quotation with a round tag between it and
+ * the verse, or inside the words taken, is a round's words and not the verse's, and is not given.
  */
 function extractAdjacentQuoteForRef(
   src: string,
   refStr: string,
   allRefStrings: string[],
+  leaveRoundQuotes = false,
 ): string | null {
   if (!src || !refStr) return null;
   const refEsc = refStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -4853,6 +4858,7 @@ function extractAdjacentQuoteForRef(
         }
       }
       if (qClose > qOpen + 4) {
+        if (leaveRoundQuotes && ROUND_TAG_RE.test(tail.slice(0, qClose))) continue;
         return tail.slice(qOpen + 1, qClose);
       }
     }
@@ -4862,7 +4868,7 @@ function extractAdjacentQuoteForRef(
     const lastNl = before.lastIndexOf('\n');
     if (lastNl >= 0) before = before.slice(lastNl + 1);
     const beforeQ = before.match(/["\u201C]([^"\u201D\n]{4,})["\u201D]\s*[\(\[]?\s*$/);
-    if (beforeQ && beforeQ[1]) return beforeQ[1];
+    if (beforeQ && beforeQ[1] && !(leaveRoundQuotes && ROUND_TAG_RE.test(beforeQ[1]))) return beforeQ[1];
   }
   return null;
 }
@@ -5075,14 +5081,16 @@ export function validateJudgeLedger(
       // Draft 11 Part Three #22 (B-4): check every verse quoted in a STANDS link (`l1`, `l3`, `reason`)
       // against exact 1611 KJV using strictly adjacent ref-quote pairing (never cross-checking an unrelated quote).
       if (checkStandsKjv && kjvCheckFn) {
-        const quotedSources = [l.layers?.l1 || '', l.layers?.l3 || '', l.reason || ''].filter(s =>
-          /["\u201C][^"\u201D]{4,}["\u201D]/.test(s),
-        );
-        for (const src of quotedSources) {
+        const quotedSources = [
+          { src: l.layers?.l1 || '', isReason: false },
+          { src: l.layers?.l3 || '', isReason: false },
+          { src: l.reason || '', isReason: true },
+        ].filter(s => /["\u201C][^"\u201D]{4,}["\u201D]/.test(s.src));
+        for (const { src, isReason } of quotedSources) {
           const refs = extractAllCanonicalKjvRefs(src);
           const allRefStrings = refs.map(r => `${r.book} ${r.chapter}:${r.verse}`);
           for (const refStr of allRefStrings) {
-            const candidateQuote = extractAdjacentQuoteForRef(src, refStr, allRefStrings);
+            const candidateQuote = extractAdjacentQuoteForRef(src, refStr, allRefStrings, isReason);
             if (!candidateQuote) continue;
             const res = kjvCheckFn(refStr, `"${candidateQuote}"`);
             if (res === 'ENGINE_FAULT') {
@@ -5361,14 +5369,16 @@ export function validateJudgeLedger(
   if (checkStandsKjv && kjvCheckFn) {
     for (const c of ledger.collisions || []) {
       if (c.grade !== 'STANDS') continue;
-      const quotedSources = [c.layers?.l1 || '', c.layers?.l3 || '', c.reason || ''].filter(s =>
-        /["\u201C][^"\u201D]{4,}["\u201D]/.test(s),
-      );
-      for (const src of quotedSources) {
+      const quotedSources = [
+        { src: c.layers?.l1 || '', isReason: false },
+        { src: c.layers?.l3 || '', isReason: false },
+        { src: c.reason || '', isReason: true },
+      ].filter(s => /["\u201C][^"\u201D]{4,}["\u201D]/.test(s.src));
+      for (const { src, isReason } of quotedSources) {
         const refs = extractAllCanonicalKjvRefs(src);
         const allRefStrings = refs.map(r => `${r.book} ${r.chapter}:${r.verse}`);
         for (const refStr of allRefStrings) {
-          const candidateQuote = extractAdjacentQuoteForRef(src, refStr, allRefStrings);
+          const candidateQuote = extractAdjacentQuoteForRef(src, refStr, allRefStrings, isReason);
           if (!candidateQuote) continue;
           const res = kjvCheckFn(refStr, `"${candidateQuote}"`);
           if (res === 'ENGINE_FAULT') {
