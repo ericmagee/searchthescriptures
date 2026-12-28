@@ -9,6 +9,7 @@ import {
   extractDeclaredNarrowedLinkIds,
   challengerPremiseMapForRounds,
 } from '../core/verdict_ledger.ts';
+import { filterWaveBjReconDiffs } from '../orchestrator/stages_panel.ts';
 
 const DR1 = [
   '# Opening', '', '## Declared chain', '',
@@ -70,4 +71,29 @@ test('the Defender: its link round keeps its own numbers, so nothing is moved', 
   const r = { CR1: DR1.replace(/C(\d):/g, 'D$1:'), DR1: '', CR2: '', DR2: '', CR3: '', DR3: '', DR4: '',
     CR4: '# Close\n\n**D1: NARROWED TO: His flesh is real and of David\'s seed according to the flesh.**\n' };
   assert.deepEqual([...extractDeclaredNarrowedLinkIds(r, 'DEFENDER')], ['D1']);
+});
+
+const seat = (grades: Record<string, string>) => ({
+  seat: 'one', role: 'panel',
+  verdict_ledger: { links: Object.entries(grades).map(([id, status]) => ({ id, side: id[0] === 'D' ? 'DEFENDER' : 'CHALLENGER', status })), answer_checks: [], collisions: [] },
+}) as any;
+const layers = { l1: 'Romans 1:3 "made of the seed of David"', l2: 'G4690 seed', l3: 'Acts 2:30 "fruit of his loins"', l4: 'It stands on both.' };
+const ref = (grades: Record<string, string>) => ({ items: Object.entries(grades).map(([id, grade]) => ({ id, kind: 'link', grade, layers, reason: 'x' })) }) as any;
+const returned = (dr4: string, ledger: Record<string, string>, enforcer: Record<string, string>, over: Record<string, string> = {}) => {
+  const out = filterWaveBjReconDiffs([seat(ledger)], ref(enforcer), { rounds: rounds(dr4, over) } as any);
+  return { sent: (out.diffsBySeat.get('one') || []).map((d: any) => `${d.item_id} ${d.enforcer_grade}`), kept: out.blockedZeroBlindBreaks.map(b => b.item_id) };
+};
+const C4_UNDER_C1 = '**C1: NARROWED TO: His flesh is real and of David\'s seed according to the flesh.**';
+test('STANDS for C1 is returned, now that the close is read as C4', () => {
+  assert.deepEqual(returned(C4_UNDER_C1, { C1: 'CONCEDED' }, { C1: 'STANDS' }), { sent: ['C1 STANDS'], kept: [] });
+});
+test('STANDS for the link that is headed NARROWED TO is not returned, and that is recorded', () => {
+  assert.deepEqual(returned(C4_UNDER_C1, { C4: 'CONCEDED' }, { C4: 'STANDS' }), { sent: [], kept: ['C4'] });
+});
+test('another grade for that link is returned as before', () => {
+  assert.deepEqual(returned(C4_UNDER_C1, { C4: 'CONCEDED' }, { C4: 'NARROWED_SPARED' }), { sent: ['C4 NARROWED_SPARED'], kept: [] });
+});
+test('the same for the Defender', () => {
+  const cr4 = '# Close\n\n**D2: NARROWED TO: the kept limb.**\n';
+  assert.deepEqual(returned('', { D2: 'CONCEDED', D3: 'CONCEDED' }, { D2: 'STANDS', D3: 'STANDS' }, { CR4: cr4 }), { sent: ['D3 STANDS'], kept: ['D2'] });
 });
