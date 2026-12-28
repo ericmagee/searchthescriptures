@@ -28,7 +28,7 @@ import {
   type LastWordsTable,
 } from '../core/last_words.ts';
 import { NO_GROUND_QUOTED } from '../core/circular_ground.ts';
-import { noSentenceNote, parseReconShown, reconPrints, reconShownFaults } from '../core/recon_shown.ts';
+import { noSentenceNote, parseReconShown, reconPrints, reconShownFaults, reconShownFromReturnStatement } from '../core/recon_shown.ts';
 import { WITHDRAWN_ANSWER_MARKS, withdrawnAnswerItems } from '../core/withdrawn_answer.ts';
 import { formatKeystoneLines, keystoneFaults, keystoneLines, keystoneStatementEnabled } from '../core/keystone_statement.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
@@ -7056,7 +7056,17 @@ export async function runWaveBjReconPhaseForOutcomes(
                   const ends = sent ? finalGrade(toReply({ item_id, action, new_grade: grade })) : grade;
                   const first = before && norm(ends) === norm(finalGrade(before)) ? before : undefined;
                   const layers = given.layers && typeof given.layers === 'object' && !Array.isArray(given.layers) ? { ...first?.layers, ...given.layers } : first?.layers;
-                  return { ...first, ...given, layers, item_id, new_grade: grade ?? first?.new_grade, action, ...saidNow };
+                  const returnPrint =
+                    isCheck && norm(ends) === 'MEETS' && (!Array.isArray(x.shown) || x.shown.length === 0) && said
+                      ? prints.find(pr => pr.item_id.trim().toUpperCase() === idUp)
+                      : undefined;
+                  const keptShown =
+                    returnPrint && first?.shown && first.shown.length > 0 && reconShownFaults(returnPrint, 'MEETS', first.shown, cp.rounds).length === 0
+                      ? first.shown
+                      : undefined;
+                  const returnShown = returnPrint && said && !keptShown ? reconShownFromReturnStatement(returnPrint, said) : [];
+                  const shownFromReturn = keptShown ? { shown: keptShown } : returnShown.length > 0 ? { shown: returnShown } : {};
+                  return { ...first, ...given, layers, item_id, new_grade: grade ?? first?.new_grade, action, ...saidNow, ...shownFromReturn };
                 }),
             ).filter(r => toReturn.some(d => d.item_id.toUpperCase() === r.item_id.toUpperCase()));
             const givenIds = new Set(given.map(r => r.item_id.toUpperCase()));
