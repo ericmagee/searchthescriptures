@@ -1,5 +1,6 @@
 import { checkKTally, cureUnwrap, isPureTallyLine } from './cure.ts';
 import { __RL, STAND } from './rl.ts';
+import { undecidedPressesFinalEnabled } from './undecided_presses.ts';
 
 export interface ParsedReplyEntry {
   ans: 'KEEP' | 'CHANGE' | 'DIFFERENT_POINT';
@@ -2218,9 +2219,12 @@ export function undOk(line: unknown, why?: unknown): UndOkResult {
   }
   const hasOpenInLine = UND_OPEN_RE.test(L);
   const hasOpen = hasOpenInLine || UND_OPEN_RE.test(W);
+  const undecidedOn = undecidedPressesFinalEnabled();
   if (!hasOpen) {
     faults.push(
-      'the line lacks OPEN: stating what the record leaves open (with at least 6 quoted words from each side)',
+      undecidedOn
+        ? 'the line lacks OPEN: naming the step of the link that the rows conflict with or the part of the press left unmet (with at least 6 quoted words in a row of it)'
+        : 'the line lacks OPEN: stating what the record leaves open (with at least 6 quoted words from each side)',
     );
   }
   const uorL1 = !hasL1InLine && hasL1;
@@ -2232,7 +2236,9 @@ export function undOk(line: unknown, why?: unknown): UndOkResult {
     faults,
     why: faults.length
       ? faults.join(' | ')
-      : `[L1] COUNTED; states what the record leaves open${uorL1 || uorOpen ? ' (pkgUOR)' : ''}`,
+      : undecidedOn
+        ? `[L1] COUNTED; names the open step or unmet press${uorL1 || uorOpen ? ' (pkgUOR)' : ''}`
+        : `[L1] COUNTED; states what the record leaves open${uorL1 || uorOpen ? ' (pkgUOR)' : ''}`,
   };
 }
 

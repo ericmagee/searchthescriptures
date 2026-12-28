@@ -143,11 +143,23 @@ import {
 } from '../core/exit_interview.ts';
 import {
   BARRED_L4_PHRASES_TEXT,
+  getEffectiveBarredL4PhrasesText,
   L4_BAR_RESTATEMENT_RES,
   type CloseConConfirmedMeta,
   type DeterministicCureAuditOptions,
   type PressedWitnessMeta,
 } from '../core/panel_cure_audit.ts';
+import {
+  applyUndecidedToOversightRetryPrompt,
+  applyUndecidedToOversightUserPrompt,
+  applyUndecidedToTempLayerPrompt,
+  buildCentralEnforcerUndecidedReturnPrompt,
+  findUndecidedPressesEnforcerReturns,
+  isLinkBreakingOversightOverride,
+  isUndecidedPressesReturnDefect,
+  mergeCentralEnforcerUndecidedReturn,
+  undecidedPressesFinalEnabled,
+} from '../core/undecided_presses.ts';
 import {
   applyAuxiliaryNarrowingCap,
   buildRuling176SeatTrail,
@@ -2664,6 +2676,8 @@ export async function runWaveBjStep2RetryInFreshStep(
         j.step2_pending_defects.every(d => isB3Defect(d) || isS4Defect(d));
       const besideKeystoneStatement = j.step2_pending_defects.filter(d => d.phase2_part !== 'KEYSTONE_STATEMENT');
       const onlyKeystoneStatement = besideKeystoneStatement.length === 0;
+      const besideUndecidedReturn = j.step2_pending_defects.filter(d => !isUndecidedPressesReturnDefect(d));
+      const onlyUndecidedReturn = besideUndecidedReturn.length === 0;
       const retryPrompt = onlyPhase2AnswerDefects
         ? buildPhase2Call2SendBackPrompt(
             j.step2_pending_defects.map(d => d.send_line || d.reason.replace(/^\[[^\]]+\]\s*/, '').trim()),
@@ -2671,11 +2685,12 @@ export async function runWaveBjStep2RetryInFreshStep(
             dashCfg,
           )
         : buildVerdictLedgerRetryUserPrompt(j.step2_pending_defects, phase2Active, {
-            includeConcedeAnswers: hasConcedeDefects || (!j.sheet_given_in_parts && dashCfg.concedeByCountEnabled),
+            includeConcedeAnswers: hasConcedeDefects || (!j.sheet_given_in_parts && !onlyUndecidedReturn && dashCfg.concedeByCountEnabled),
             includeStatementAnswers:
-              hasStatementDefects || (!j.sheet_given_in_parts && dashCfg.statementHeldAgainstGradesEnabled),
+              hasStatementDefects || (!j.sheet_given_in_parts && !onlyUndecidedReturn && dashCfg.statementHeldAgainstGradesEnabled),
             n5Active,
-            ...(j.sheet_given_in_parts || onlyKeystoneStatement ? { onlyItemsAtFault: true } : {}),
+            ...(j.sheet_given_in_parts || onlyKeystoneStatement || onlyUndecidedReturn ? { onlyItemsAtFault: true } : {}),
+            ...(onlyUndecidedReturn ? { resultStatement: false } : {}),
           });
       const retryMsgs = [...baseThread, { role: 'user', content: retryPrompt }];
       const overridesBack = overridesSentBack(j.step2_pending_defects);
@@ -2762,7 +2777,7 @@ export async function runWaveBjStep2RetryInFreshStep(
               };
             }
           }
-          if (parsedRetry && j.sheet_given_in_parts) {
+          if (parsedRetry && (j.sheet_given_in_parts || onlyUndecidedReturn)) {
             // Only the items at fault were asked for: an item that no fault names keeps its grade.
             const named = new Set(
               j.step2_pending_defects!
@@ -2936,8 +2951,9 @@ export async function runWaveBjStep2RetryInFreshStep(
       if (besideKeystoneStatement.length < j.step2_pending_defects.length) {
         logs.push(...keystoneStatementLogs(cp, ledger || j.verdict_ledger || null, seatCfg, j.role, nowIso));
       }
-      const nonWeighFirstDefects = defects.filter(d => !isWeighFirstFormDefect(d));
+      const nonWeighFirstDefects = defects.filter(d => !isWeighFirstFormDefect(d) && !isUndecidedPressesReturnDefect(d));
       const weighFirstDefects = defects.filter(d => isWeighFirstFormDefect(d));
+      const undecidedReturnDefects = defects.filter(d => isUndecidedPressesReturnDefect(d));
       if (ledger && nonWeighFirstDefects.length === 0) {
         if (weighFirstDefects.length > 0) {
           stampUnresolvedWeighFirstLacks(ledger, weighFirstDefects);
@@ -2951,6 +2967,21 @@ export async function runWaveBjStep2RetryInFreshStep(
             item: weighFirstDefects.map(d => `${d.item_id}:${d.code}`).join(',').slice(0, 200),
             cure_status: 'RECORD-ONLY',
             cure_reason: `After 1 send-back, grade stands as cast with Weigh First form lack(s) on: ${weighFirstDefects.map(d => `${d.item_id}(${d.code})`).join(', ')}`,
+            ...cutEnforcerLogPrompt(retryPrompt),
+            ...cutEnforcerLogReply(retryRaw),
+            at: nowIso,
+          });
+        } else if (undecidedReturnDefects.length > 0) {
+          logs.push({
+            run_token: cp.run_token,
+            seat: seatCfg.seat,
+            seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+            judge_model: seatCfg.api_model,
+            kind: 'enforcer_check',
+            rule: 'STEP2-VALIDATE',
+            item: undecidedReturnDefects.map(d => `${d.item_id}:${d.code}`).join(',').slice(0, 200),
+            cure_status: 'RECORD-ONLY',
+            cure_reason: `After 1 undecided-presses return, grade stands as cast on: ${undecidedReturnDefects.map(d => d.item_id).join(', ')}`,
             ...cutEnforcerLogPrompt(retryPrompt),
             ...cutEnforcerLogReply(retryRaw),
             at: nowIso,
@@ -3122,6 +3153,44 @@ export async function runWaveBjStep2RetryInFreshStep(
           phase2_unresolved_step2_defects: retryCallFailed ? [] : nonWeighFirstDefects,
           drv_uncured: nonWeighFirstDefects.length,
         });
+      }
+
+      if (!ledger && j.verdict_ledger && onlyUndecidedReturn) {
+        const preservedLedger: VerdictLedger = {
+          ...j.verdict_ledger,
+          answer_checks: (j.verdict_ledger.answer_checks || []).map(a => ({ ...a })),
+          collisions: (j.verdict_ledger.collisions || []).map(c => ({ ...c })),
+        };
+        logSlotProgress(stageLabel, seatCfg.seat, 'step2_retry', Date.now() - rT0, false, 'undecided_return_kept');
+        logs.push({
+          run_token: cp.run_token,
+          seat: seatCfg.seat,
+          seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+          judge_model: seatCfg.api_model,
+          kind: 'enforcer_check',
+          rule: 'STEP2-VALIDATE',
+          item: (j.step2_pending_defects || []).map(d => `${d.item_id}:${d.code}`).join(',').slice(0, 200),
+          cure_status: 'RECORD-ONLY',
+          cure_reason: `After 1 undecided-presses return (reply unavailable/unparseable), grade stands as cast on: ${(j.step2_pending_defects || []).map(d => d.item_id).join(', ')}`,
+          ...cutEnforcerLogPrompt(retryPrompt),
+          ...cutEnforcerLogReply(retryRaw || j.raw_text),
+          at: nowIso,
+        });
+        const preservedStmt =
+          cp.bad_testimony_dashboard?.phase2_sealed_statements?.[j.seat] ??
+          j.judge_statement ??
+          preservedLedger.statement ??
+          null;
+        const built = buildWaveBjSeatOutcome(
+          cp,
+          seatCfg as ModelSeatConfig,
+          j.role,
+          preservedLedger,
+          finalThread,
+          j.finish_reason,
+          preservedStmt ? { judge_statement: preservedStmt } : undefined,
+        );
+        return preservePhase2OutcomeFields({ ...built, step2_retry_raw_text: retryRaw || null, ...retryAsGivenKept });
       }
 
       // Draft 7 s3.5-3.6: when Call 1's ONLY pending defects were Weigh First form defects and the one
@@ -3529,7 +3598,7 @@ export function buildTempLayerStatementPrompt(
     '`grade`: the grade is yours. Keep it or change it. A changed grade carries every field its own rule orders. A collision or link grade of yours that rests on a changed line may be changed in the same reply.\n\n' +
     'RETURN STRICT JSON AND NOTHING ELSE (no markdown fences, no prose before or after):\n' +
     `{"statements":[{"id":"<id>","quoted_answer":"<whole answer with [ROUND] tag, or NONE>","layers":{"l1":"<pressed verse, whole>","l2":"<Hebrew/Greek as laid, or NOT LAID>","l3":"<supporting verses laid in the record>","links":{"l1":"<one sentence>","l2":"<one sentence if l2 laid>","l3":"<one sentence if l3 laid>"},"l4":"<decision, <=${TEMP_LAYER_STATEMENT_L4_MAX_CHARS} char>"},"grade":"<MEETS|MISSES|FAILS|UNANSWERED or UNDERDETERMINED|STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN>","pressed_verse":"<required if collision changed to BROKEN>","why_not_fit":"<required if collision changed to BROKEN>","reason":"<optional>"}],"coupled_changes":{"collisions":[{"id":"<id>","grade":"<grade>","pressed_verse":"<if BROKEN>","quoted_answer":"<if BROKEN>","why_not_fit":"<if BROKEN>","reason":"<one sentence>","layers":{"l1":"","l2":"","l3":"","l4":""}}],"links":[{"id":"<id>","status":"<STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4>","reason":"<one sentence>","layers":{"l1":"","l2":"","l3":"","l4":""}}]}}\nIn coupled_changes, collisions and links are [] where you change no tied grade.`;
-  return `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5Active)}\n\n${body}`;
+  return `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5Active)}\n\n${applyUndecidedToTempLayerPrompt(body)}`;
 }
 
 /** The judge's statement of its result is asked for once more with the layers that are missing; blank again, it is printed so. */
@@ -6161,6 +6230,88 @@ async function runWaveBjCentralEnforcer(
           }
           if (ceNotEnteredLabels.length > 0) {
             filterNotes.push(`not_entered_no_layers=[${ceNotEnteredLabels.join(',')}]`);
+          }
+        }
+      }
+      // Text 10 (WALL-19998 Text 7 (a)-(b)): ONE targeted return on Central Enforcer for
+      // UNDERDETERMINED collision press(es) alone when UNDECIDED_PRESSES_FINAL_ENABLED is ON.
+      // No code changes any grade; untouched items stay as given.
+      if (undecidedPressesFinalEnabled() && obj && Array.isArray(obj.items)) {
+        const ceRequireLinks = readersLayersRuleEnabled() || leftOutLayersConsequenceEnabled();
+        const ceUndReturns = findUndecidedPressesEnforcerReturns(
+          obj.items,
+          checklist,
+          ceRequireLinks,
+        );
+        if (ceUndReturns.length > 0) {
+          filterNotes.push(
+            `undecided_presses_return=[${ceUndReturns.map(x => `${x.id}(${x.caseKind})`).join(',')}]`,
+          );
+          if (stepDeadlineMs && Date.now() >= stepDeadlineMs - 30_000) {
+            filterNotes.push('undecided_presses_return=NOT_SENT(out_of_step_time)');
+          } else {
+            const upPrompt = buildCentralEnforcerUndecidedReturnPrompt(
+              ceUndReturns,
+              ceRequireLinks,
+            );
+            const upT0 = Date.now();
+            try {
+              const upRes = await transports.llm.call({
+                stage: 'WAVE_BJ_CENTRAL_ENFORCER_UNDECIDED_RETURN',
+                seat: enfSeat.seat,
+                fam: enfSeat.fam,
+                model: enfSeat.api_model,
+                max_tokens: seatMaxTokens(enfSeat),
+                timeout_ms: PANEL_CALL_TIMEOUT_MS,
+                stepDeadlineMs,
+                cache_key: `${cp.run_token}:central_enforcer_undecided_ret:${enfSeat.seat}`,
+                conv_id: `${cp.run_token}:central_enforcer:${enfSeat.seat}`,
+                messages: [
+                  ...msgs,
+                  { role: 'assistant', content: res.text },
+                  ...lastWordsTurns,
+                  { role: 'user', content: upPrompt },
+                ],
+              });
+              newCosts.push(
+                toCallCostEntry(
+                  'WAVE_BJ_CENTRAL_ENFORCER_UNDECIDED_RETURN',
+                  enfSeat.seat,
+                  enfSeat.api_model,
+                  upRes,
+                ),
+              );
+              const upFr = upRes.finish_reason ?? upRes.normalized_finish_reason ?? null;
+              const upTrunc = upFr === 'length' || upFr === 'max_tokens' || upFr === 'MAX_TOKENS';
+              const upObj = upTrunc ? null : withPlainItemIds(parseWaveBjJsonObject(upRes.text));
+              if (!upObj) {
+                filterNotes.push(
+                  `undecided_presses_return=${upTrunc ? `truncated:${String(upFr)}` : 'unparseable'}`,
+                );
+              } else {
+                const mergedUp = mergeCentralEnforcerUndecidedReturn(
+                  obj.items as unknown[],
+                  upObj,
+                  ceUndReturns.map(x => x.id),
+                );
+                obj.items = mergedUp.items;
+                if (mergedUp.updatedIds.length > 0) {
+                  filterNotes.push(`undecided_presses_return_updated=[${mergedUp.updatedIds.join(',')}]`);
+                }
+              }
+            } catch (upErr) {
+              const upMsg = upErr instanceof Error ? upErr.message : String(upErr);
+              newCosts.push(
+                toFailedCallCostEntry(
+                  'WAVE_BJ_CENTRAL_ENFORCER_UNDECIDED_RETURN',
+                  enfSeat.seat,
+                  enfSeat.api_model,
+                  Date.now() - upT0,
+                  upMsg,
+                ),
+              );
+              filterNotes.push('undecided_presses_return=CALL_FAILED');
+            }
           }
         }
       }
@@ -9513,7 +9664,9 @@ export function buildMechanicalFormatRetryPrompt(
     ? ` For any item marked (KEEP format cap trim ONLY), KEEP your exact substantive grade (${prefix}: <id> || KEEP || ...) unchanged and trim ONLY the mechanical cap (${L3_MAX_VERSES_RULE} ${JUDGE_L4_MAX_CHARS_RULE}) -- do not change a grade over a length or verse-count cap.`
     : '';
   const undOpenClause = hasUndOpen
-    ? ' For any UNDERDETERMINED item, include [L1] and -- OPEN: <what the record leaves open> with at least 6 quoted words from each side.'
+    ? undecidedPressesFinalEnabled()
+      ? ' For any UNDERDETERMINED item, include [L1] and -- OPEN: <the step of the link that the rows conflict with, or the part of the press left unmet> with at least 6 quoted words in a row of it.'
+      : ' For any UNDERDETERMINED item, include [L1] and -- OPEN: <what the record leaves open> with at least 6 quoted words from each side.'
     : '';
   return (
     `MECHANICAL FORMAT RETRY (${prefix}): Fix these violations. Do not change a grade over a length or verse-count cap. ` +
@@ -14288,10 +14441,17 @@ const ERGO_APPROVE_BOTH_READINGS_RE =
  * in "both-readings" boilerplate form that fail to prove the override grade. Triggers
  * `E-ERGO-OVERSIGHT-RETRY` and fails closed to `VETO`/`HELD` if still uncured.
  */
-export function detectErgoApproveBothReadingsBoilerplate(why: string): {
+export function detectErgoApproveBothReadingsBoilerplate(
+  why: string,
+  isLinkBreaking = true,
+): {
   matched: boolean;
   reason: string;
 } {
+  const undecidedOn = undecidedPressesFinalEnabled();
+  if (undecidedOn && !isLinkBreaking) {
+    return { matched: false, reason: '' };
+  }
   const spans = extractLineL4Spans(why);
   const parsed = parseFourLayerWhy(why);
   const l4Candidates = [
@@ -14302,8 +14462,9 @@ export function detectErgoApproveBothReadingsBoilerplate(why: string): {
     if (ERGO_APPROVE_BOTH_READINGS_RE.test(l4) || L4_BAR_RESTATEMENT_RES.some(re => re.test(l4))) {
       return {
         matched: true,
-        reason:
-          `OVERSIGHT APPROVE [L4] uses barred "both-readings" or restatement prose that fails to prove the override grade; prove the override grade directly from [L1]-[L3] (${L4_MAX_CHARS_RULE}) or VETO the override`,
+        reason: undecidedOn
+          ? `OVERSIGHT APPROVE [L4] on a link-breaking override uses barred "both-readings" or restatement prose that fails to prove the break; prove the break directly from [L1]-[L3] (${L4_MAX_CHARS_RULE}) or VETO the override`
+          : `OVERSIGHT APPROVE [L4] uses barred "both-readings" or restatement prose that fails to prove the override grade; prove the override grade directly from [L1]-[L3] (${L4_MAX_CHARS_RULE}) or VETO the override`,
       };
     }
   }
@@ -14398,23 +14559,24 @@ export async function runErgoOversightGate(
   // and `WALL-15642 item 1` scope sentence with the explicit `E-LAY RE-EVALUATE` branch so
   // Oversight checks ONLY whether the flagged line lacks/carries the named layer on `E-LAY` items
   // instead of applying substantive scriptural-override Checks 1-3 (fixing TS55 `38/38` `E-LAY` vetoes).
-  const userPrompt =
+  const userPrompt = applyUndecidedToOversightUserPrompt(
     'SECOND-ENFORCER OVERSIGHT GATE (E-ERGO-OVERSIGHT): A Primary Enforcer issued DISAGREE override(s) below. ' +
-    'Audit EACH Primary Enforcer override strictly against the DEBATE ROUNDS record above (suspend all outside training knowledge, creeds, commentaries, and external sources). ' +
-    `Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] Inference: ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char. ` +
-    'A scope or a reading that the record does not state is not an inference. ' +
-    `${BARRED_L4_PHRASES_TEXT} On OVERSIGHT APPROVE, [L4] also may not use "does not exclude/force/settle", "leaves open", or "both readings". Nor does a rule-only, count-only, or commitment-only [L4] (citing a rule, Commitment number, or premise/tally count without textual [L1]-[L3] exclusion or support). This binds every non-E-LAY override, send-back, APPROVAL, and VETO alike.\n` +
-    'An E-LAY RE-EVALUATE item claims only that the flagged judge line lacks a layer. APPROVE it when the flagged line, as quoted, lacks the layer it names; VETO it only when the flagged line does carry that layer. Do not judge the merits of the judge\'s grade on an E-LAY item.\n' +
-    'A MECHANICAL CONTRADICTION item (E-GATE, E-GATE B7, E-RECHK, K-V) flags a direct internal contradiction or mechanical rule defect between the judge\'s own lines (for example, an ANSWER CHECK line saying MEETS / "spared" while CONCEDED LINKS still counts that premise UNEXHIBITED, or a bare VOID without quoting beyond-quote words). APPROVE it whenever the flagged lines contradict each other or violate the mechanical rule checked; VETO it ONLY when the flagged lines do NOT contradict each other. NEVER veto a mechanical self-contradiction by re-litigating outside scriptural merits.\n' +
-    'Otherwise, for all remaining substantive items -- For EACH non-E-LAY item, verify ALL THREE checks:\n' +
-    `1. Does the Primary Enforcer [L4] step meet this rule strictly from the DEBATE ROUNDS record without importing any unstated scope or reading: "${CHAPTER2_LAYER4_RULE_VERBATIM}"?\n` +
-    '2. Does the Primary Enforcer override weigh the collective witness honestly (Isaiah 28:10) with zero outside training defaults or self-contradiction?\n' +
-    '3. Do the Primary Enforcer layers satisfy at most 6 supporting [L3] verses (6 verses MAX) and L4 field length MAX is 130 char.?\n\n' +
-    'Reply with ONE line per REPLY LINE DUE in exact form:\n' +
-    '- If the Primary Enforcer override passes (for an E-LAY RE-EVALUATE item: the flagged line lacks the named layer; for a non-E-LAY item: passes all three checks): OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; for E-LAY, cite the record verses from [L1]/[L3] and confirm the flagged line lacks the named layer; for non-E-LAY, state what [L1]-[L3] establish from the record.>\n' +
-    '- If the Primary Enforcer override fails (for an E-LAY RE-EVALUATE item: the flagged line already carries the named layer; for a non-E-LAY item: fails ANY check): OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; for E-LAY, cite the record verses from [L1]/[L3] and confirm the flagged line already carries the named layer; for non-E-LAY, state from [L1]-[L3] why the primary override fails.>' +
-    `${opts?.withLinks ? enforcerLinksForm() : ''}\n\n` +
-    itemsText;
+      'Audit EACH Primary Enforcer override strictly against the DEBATE ROUNDS record above (suspend all outside training knowledge, creeds, commentaries, and external sources). ' +
+      `Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] Inference: ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char. ` +
+      'A scope or a reading that the record does not state is not an inference. ' +
+      `${getEffectiveBarredL4PhrasesText()} On OVERSIGHT APPROVE, [L4] also may not use "does not exclude/force/settle", "leaves open", or "both readings". Nor does a rule-only, count-only, or commitment-only [L4] (citing a rule, Commitment number, or premise/tally count without textual [L1]-[L3] exclusion or support). This binds every non-E-LAY override, send-back, APPROVAL, and VETO alike.\n` +
+      'An E-LAY RE-EVALUATE item claims only that the flagged judge line lacks a layer. APPROVE it when the flagged line, as quoted, lacks the layer it names; VETO it only when the flagged line does carry that layer. Do not judge the merits of the judge\'s grade on an E-LAY item.\n' +
+      'A MECHANICAL CONTRADICTION item (E-GATE, E-GATE B7, E-RECHK, K-V) flags a direct internal contradiction or mechanical rule defect between the judge\'s own lines (for example, an ANSWER CHECK line saying MEETS / "spared" while CONCEDED LINKS still counts that premise UNEXHIBITED, or a bare VOID without quoting beyond-quote words). APPROVE it whenever the flagged lines contradict each other or violate the mechanical rule checked; VETO it ONLY when the flagged lines do NOT contradict each other. NEVER veto a mechanical self-contradiction by re-litigating outside scriptural merits.\n' +
+      'Otherwise, for all remaining substantive items -- For EACH non-E-LAY item, verify ALL THREE checks:\n' +
+      `1. Does the Primary Enforcer [L4] step meet this rule strictly from the DEBATE ROUNDS record without importing any unstated scope or reading: "${CHAPTER2_LAYER4_RULE_VERBATIM}"?\n` +
+      '2. Does the Primary Enforcer override weigh the collective witness honestly (Isaiah 28:10) with zero outside training defaults or self-contradiction?\n' +
+      '3. Do the Primary Enforcer layers satisfy at most 6 supporting [L3] verses (6 verses MAX) and L4 field length MAX is 130 char.?\n\n' +
+      'Reply with ONE line per REPLY LINE DUE in exact form:\n' +
+      '- If the Primary Enforcer override passes (for an E-LAY RE-EVALUATE item: the flagged line lacks the named layer; for a non-E-LAY item: passes all three checks): OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; for E-LAY, cite the record verses from [L1]/[L3] and confirm the flagged line lacks the named layer; for non-E-LAY, state what [L1]-[L3] establish from the record.>\n' +
+      '- If the Primary Enforcer override fails (for an E-LAY RE-EVALUATE item: the flagged line already carries the named layer; for a non-E-LAY item: fails ANY check): OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; for E-LAY, cite the record verses from [L1]/[L3] and confirm the flagged line already carries the named layer; for non-E-LAY, state from [L1]-[L3] why the primary override fails.>' +
+      `${opts?.withLinks ? enforcerLinksForm() : ''}\n\n` +
+      itemsText,
+  );
 
   const p2CommitFlags: Phase2CommitmentFlags | undefined = (() => {
     const btdCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
@@ -14556,10 +14718,10 @@ export async function runErgoOversightGate(
       'E-ERGO-OVERSIGHT',
       roundsText,
       ovKjvMap,
-      { verdict: hit.decision === 'VETO' ? 'DISAGREE' : 'AGREE', flaggedLine: item.flagged_line },
+      { verdict: hit.decision === 'VETO' ? 'DISAGREE' : 'AGREE', flaggedLine: item.flagged_line, right: item.right },
     );
     if (chk.ok && hit.decision === 'APPROVE') {
-      const bp = detectErgoApproveBothReadingsBoilerplate(hit.why);
+      const bp = detectErgoApproveBothReadingsBoilerplate(hit.why, isLinkBreakingOversightOverride(item));
       if (bp.matched) {
         chk = { ...chk, ok: false, missing: [...chk.missing, bp.reason], reason: bp.reason };
       }
@@ -14575,14 +14737,15 @@ export async function runErgoOversightGate(
   if (retryTargets.length > 0) {
     const hasBoilerplateTarget = retryTargets.some(r => /both-readings/i.test(r.reason));
     const retryLines = retryTargets.map(r => `- ${r.promptId} (${r.item.rule}): ${r.reason}`).join('\n');
-    const retryUserPrompt =
+    const retryUserPrompt = applyUndecidedToOversightRetryPrompt(
       'MECHANICAL OVERSIGHT FORMAT RETRY (E-ERGO-OVERSIGHT-RETRY): Fix these violations. Do not change a grade over a length or verse-count cap. ' +
-      `Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] Inference: ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char. ${BARRED_L4_PHRASES_TEXT} Nor does a rule-only, count-only, or commitment-only [L4] (citing a rule, Commitment number, or premise/tally count without textual [L1]-[L3] exclusion or support). This binds every override, send-back, APPROVAL, and VETO alike. ` +
-      (hasBoilerplateTarget
-        ? `Where your OVERSIGHT APPROVE [L4] used barred "both-readings" or restatement prose (e.g., "does not exclude/force/settle", "leaves open", "both readings") that fails to reach the override grade, either prove the override grade directly from [L1]-[L3] (${L4_MAX_CHARS_RULE}) OR switch your decision to VETO. `
-        : 'Keep your own APPROVE/VETO decision unchanged; ') +
-      `Fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | ${L3_MAX_VERSES_RULE}${opts?.withLinks ? enforcerLinksRetryClause() : ''} | ${L4_MAX_CHARS_RULE}) and reply with ONE OVERSIGHT: <id> -- APPROVE|VETO -- ... line per listed ID:\n\n` +
-      retryLines;
+        `Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] Inference: ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char. ${getEffectiveBarredL4PhrasesText()} Nor does a rule-only, count-only, or commitment-only [L4] (citing a rule, Commitment number, or premise/tally count without textual [L1]-[L3] exclusion or support). This binds every override, send-back, APPROVAL, and VETO alike. ` +
+        (hasBoilerplateTarget
+          ? `Where your OVERSIGHT APPROVE [L4] used barred "both-readings" or restatement prose (e.g., "does not exclude/force/settle", "leaves open", "both readings") that fails to reach the override grade, either prove the override grade directly from [L1]-[L3] (${L4_MAX_CHARS_RULE}) OR switch your decision to VETO. `
+          : 'Keep your own APPROVE/VETO decision unchanged; ') +
+        `Fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | ${L3_MAX_VERSES_RULE}${opts?.withLinks ? enforcerLinksRetryClause() : ''} | ${L4_MAX_CHARS_RULE}) and reply with ONE OVERSIGHT: <id> -- APPROVE|VETO -- ... line per listed ID:\n\n` +
+        retryLines,
+    );
     const retryMsgs = [
       ...messages,
       { role: 'assistant', content: replyText },
@@ -14621,10 +14784,10 @@ export async function runErgoOversightGate(
             'E-ERGO-OVERSIGHT',
             roundsText,
             ovKjvMap,
-            { verdict: rh.decision === 'VETO' ? 'DISAGREE' : 'AGREE', flaggedLine: t.item.flagged_line },
+            { verdict: rh.decision === 'VETO' ? 'DISAGREE' : 'AGREE', flaggedLine: t.item.flagged_line, right: t.item.right },
           );
           if (rChk.ok && rh.decision === 'APPROVE') {
-            const rBp = detectErgoApproveBothReadingsBoilerplate(rh.why);
+            const rBp = detectErgoApproveBothReadingsBoilerplate(rh.why, isLinkBreakingOversightOverride(t.item));
             if (rBp.matched) {
               rChk = { ...rChk, ok: false, missing: [...rChk.missing, rBp.reason], reason: rBp.reason };
             }
@@ -14996,7 +15159,7 @@ export async function groundSendBackCandidatesWithEnforcer(
     'No send-back or Gate item may be sent to a judge without four-layer proof grounded in the exact words and verses at issue in THAT flagged line from the DEBATE ROUNDS record above. ' +
     `Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] Inference: ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char. ` +
     'A scope or a reading that the record does not state is not an inference. ' +
-    `${BARRED_L4_PHRASES_TEXT} ([L4]: never restating the evidentiary bar.)\n` +
+    `${getEffectiveBarredL4PhrasesText()} ([L4]: never restating the evidentiary bar.)\n` +
     'For EACH REPLY LINE DUE below, read the flagged line (and any paired lines) against the DEBATE ROUNDS record and reply with ONE line in exact ENFORCER form:\n' +
     '- To send this line back (four layers from the record back sending it back): ENFORCER: <id> -- DISAGREE -- RIGHT: <grade> -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>\n' +
     '- Allowed RIGHT: tokens: for E-LAY missing-layer items, use RIGHT: RE-EVALUATE (never DOES NOT FOLLOW, SPARED, COUNTED, or a grade flip); for mechanical self-contradiction items (E-GATE, E-GATE B7, E-RECHK, K-V), use RIGHT: DOES NOT FOLLOW or RIGHT: RE-EVALUATE (or RIGHT: NOT VOID on K-V); for AGREE (not sending back), use RIGHT: FOLLOWS.\n' +
@@ -20911,7 +21074,7 @@ export async function stageJudgeContradiction(
   const JCC_FOUR_LAYER_APPENDIX =
     '\n\nFOUR-LAYER REASONING REQUIREMENT: Every CONFIRMED or NOT A CONTRADICTION line must carry all four layers in its trailing reason (drawn ONLY from the quoted debate record): ' +
     `[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong's) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX) | [L4] Inference: ${CHAPTER2_LAYER4_RULE_VERBATIM} Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. L4 field length MAX is 130 char. ` +
-    `${BARRED_L4_PHRASES_TEXT} ([L4]: never restating the evidentiary bar.)`;
+    `${getEffectiveBarredL4PhrasesText()} ([L4]: never restating the evidentiary bar.)`;
   const buildJccCopyMessages = (copySpec: (typeof build.copies)[number], targetSeat: ModelSeatConfig) => {
     const withAppendix = copySpec.messages.map((m, idx) =>
       idx === copySpec.messages.length - 1 && m.role === 'user'

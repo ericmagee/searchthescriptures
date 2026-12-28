@@ -10,6 +10,7 @@
 import type { ReconShown } from './recon_shown.ts';
 import { keystoneStatementEnabled, parseKeystoneEntries, type KeystoneEntry } from './keystone_statement.ts';
 import { breakRuleSignedWordsEnabled, NO_OTHER_LINK_NAMED, openCollisionsWithoutOtherLink } from './break_rule.ts';
+import { findUndecidedPressesJudgeDefects, undecidedPressesFinalEnabled } from './undecided_presses.ts';
 import { decisionsGroundedOnSilence, silenceNotAGroundEnabled } from './silence_ground.ts';
 import { linkIdNow } from './concede_repairs.ts';
 import { circularGroundQuoted, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from './circular_ground.ts';
@@ -886,6 +887,7 @@ export interface LedgerDefect {
     | 'CIRCULAR_GROUND_NOT_QUOTED'
     | 'OVERRIDE_GROUND_NOT_SHOWN'
     | 'OTHER_LINK_NOT_NAMED'
+    | 'UNDECIDED_PRESSES_RETURN'
     | 'SILENCE_IS_THE_ONLY_GROUND'
     | 'INTERNAL_CONTRADICTION'
     | 'NARROWED_BROKEN_CONTRADICTION'
@@ -5079,6 +5081,14 @@ export function validateJudgeLedger(
   }
 
   defects.push(...openCollisionsWithoutOtherLink(ledger.collisions || [], checklist));
+  if (undecidedPressesFinalEnabled()) {
+    const layersRuleRaw = readTempStatementEnv('JUDGES_LAYERS_RULE_ENABLED');
+    const requireLinks = Boolean(
+      (layersRuleRaw != null && /^(?:1|true|yes|on)$/i.test(layersRuleRaw.trim())) ||
+      judgesLeftOutLayersConsequenceEnabled(),
+    );
+    defects.push(...findUndecidedPressesJudgeDefects(ledger, checklist, requireLinks));
+  }
   if (silenceNotAGroundEnabled()) defects.push(...decisionsGroundedOnSilence(ledger));
   if (circularGroundQuoted()) defects.push(...validateCircularGrounds(ledger.links || [], rounds, checklist, kjvCheckFn));
 

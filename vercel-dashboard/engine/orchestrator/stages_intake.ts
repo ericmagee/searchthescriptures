@@ -271,18 +271,12 @@ export async function acceptPostureForSeat(
   const maxTok = postureMaxTokens(m);
   const btdCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   const n5Active = btdCfg.violationStatementsEnabled && btdCfg.statementHeldAgainstGradesEnabled;
-  const postureText =
-    btdCfg.statementHeldAgainstGradesEnabled ||
-    btdCfg.concedeByCountEnabled ||
-    btdCfg.acknowledgmentEnabled ||
-    n5Active
-      ? buildPanelPosturePrompt(
-          btdCfg.statementHeldAgainstGradesEnabled,
-          n5Active,
-          btdCfg.concedeByCountEnabled,
-          btdCfg.acknowledgmentEnabled,
-        )
-      : PANEL_POSTURE_PROMPT;
+  const postureText = buildPanelPosturePrompt(
+    btdCfg.statementHeldAgainstGradesEnabled,
+    n5Active,
+    btdCfg.concedeByCountEnabled,
+    btdCfg.acknowledgmentEnabled,
+  );
   const firstUserMsg = { role: 'user', content: postureText };
   const acceptSessionId = `${cp.run_token}:accept:${m.seat}`.slice(0, 128);
   const acceptConvId = `odv1-${cp.run_token}`;
