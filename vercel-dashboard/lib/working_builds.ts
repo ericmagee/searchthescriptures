@@ -80,6 +80,9 @@ export const WORKING_BUILDS: readonly string[] = [
   'CONCEDE_REPAIRS_ENABLED',
   // CONCEDED or UNFOOTED_L4 is lifted to STANDS only with that side's own words, for either side.
   'LIFT_NEEDS_QUOTE_ENABLED',
+  // The words on undecided presses; a break meets the answer to every verse it rests on; a link struck as circular shows
+  // the TEST in its statement. Both sides alike.
+  'UNDECIDED_PRESSES_FINAL_ENABLED',
 ];
 
 /**

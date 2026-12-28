@@ -293,7 +293,8 @@ test('UP-2 (WALL-20041 B2): switch OFF keeps every prompt byte-for-byte identica
     ]);
     assert.ok(tempPrompt.includes(TEXT_11_OLD));
     assert.ok(!tempPrompt.includes(TEXT_11_NEW));
-    assert.equal(WORKING_BUILDS.includes('UNDECIDED_PRESSES_FINAL_ENABLED'), false);
+    // A deployed version sets it (package of Wall 20357); BUILDS_STOPPED still stops it by name.
+    assert.equal(WORKING_BUILDS.includes('UNDECIDED_PRESSES_FINAL_ENABLED'), true);
   });
 });
 
