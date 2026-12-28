@@ -170,7 +170,7 @@ Use a model only where new wording or a new argument is what you are testing.
 
 **One judge for now.** A run with a model asks one judge alone, until that judge is right (the operator, 28 December). More judges make a run longer and harder to read. The other judges stay made, and their grades in the result mean nothing.
 
-**Keep a paid sheet.** `bash keep_sheet.sh <folder in runs> <seat> <folder in reports>` keeps the raw replies and the finished sheet. `python3 -I finished_beside.py <title> <file to write> <name=folder in reports> ...` sets finished sheets side by side, with the judge's reasons whole for the last one. Run both from the `debate_simulator` folder. The finished sheet counts, not the grades as first written: a judge may change them in its last reply. One sheet is not enough to pass new words: the same words can give another result on the next sheet.
+**Keep a paid sheet.** `bash keep_sheet.sh <folder in runs> <seat> <folder in reports>` keeps the raw replies and the finished sheet. `python3 -I finished_beside.py <title> <file to write> <name=folder in reports> ...` sets finished sheets side by side, with the judge's reasons whole for the last one. `node --experimental-strip-types --no-warnings winner.mts <seat> <folder in runs> ...` gives the result of that judge's sheet by the engine's own count; no enforcer has touched it. Run all three from the `debate_simulator` folder. The finished sheet counts, not the grades as first written: a judge may change them in its last reply. One sheet is not enough to pass new words: the same words can give another result on the next sheet.
 
 ### The save
 
