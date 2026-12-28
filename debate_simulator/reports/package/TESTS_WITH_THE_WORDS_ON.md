@@ -42,3 +42,7 @@ The tests that are refused together were not run further: the two settings can n
 | 32 | phase86 | P86-4 (WALL-16719 Req 2): Dedicated non-disqualifying S5 statement-only retry path fires ONCE, merges partial fixes, and NEVER disqualifies or alters  | SHEET WITHOUT ITS GROUND. The made sheet leaves a press undecided on an answer graded MEETS and gives no OPEN ground; the held words send that back once. With the press graded STANDS, it passes. |
 | 33 | phase89 | Slice (b) Test 8: N1/N2/N5 placements, S6 Commitment 4, and 100% switch-OFF zero-diff parity | OLD SENTENCE. It asks for the signed text with four settings off, which the live version never does, and holds it before Texts 1 to 5a. The live call was compared: live text plus the four texts, nothing else. |
 | 34 | phase95 | P95-3: prompt includes JUDGES_NOTICE + JUDGES_INSPECTION, exact character-for-character Draft 4 (668d4806e) text with 240-char limit, links, coupled p | OLD SENTENCE. It holds the sentence before Text 11. With Text 11, it passes. |
+
+## Correction
+
+The test C8-4 of phase110 is not new. It passes on live under the working builds alone, but fails there too once READERS_ENFORCERS_LAYERS_RULE_ENABLED is on, as it is in the live deployment. With that setting the count is 33.
