@@ -438,3 +438,81 @@ test('Normalization handles leading (kept) / [kept] / (kept as narrowed) and con
   // LINK 2 -> C5, LINK 3 -> C1; DR4 C2 (6 words) matches both, prefers k === 2 -> C5 (no phantom C2!)
   assert.deepEqual([...extractDeclaredNarrowedLinkIds(roundsTie, 'CHALLENGER')].sort(), ['C1', 'C5']);
 });
+
+test('WALL-20324 B / WALL-20327 C: Challenger LINK head naming "chain C<n>" takes declared link before premise map (twins + 12-11 18:40 shape)', () => {
+  // Twin 1 (WITH "chain C4"): Premise 1 maps to C5 in CR3, but DR3 head explicitly names "(premise 1, chain C4)"
+  const twinWithChain = makeDeclaredChalRounds({
+    DR3: '## LINK 1: NARROWED TO: the verb Paul sets over "the seed of David" is ginomai, not gennao (premise 1, chain C4)',
+    DR4: '## C1: NARROWED TO: the verb Paul sets over "the seed of David" is ginomai, not gennao',
+  });
+  assert.deepEqual(
+    [...extractDeclaredNarrowedLinkIds(twinWithChain, 'CHALLENGER')].sort(),
+    ['C4'],
+    'Twin with "chain C4" must take declared C4 before premise map (not C5, not phantom C1)',
+  );
+
+  // Twin 2 (WITHOUT "chain C4"): identical rounds without the "chain C4" phrase fall through to premise map (Premise 1 -> C5)
+  const twinWithoutChain = makeDeclaredChalRounds({
+    DR3: '## LINK 1: NARROWED TO: the verb Paul sets over "the seed of David" is ginomai, not gennao (premise 1)',
+    DR4: '## C1: NARROWED TO: the verb Paul sets over "the seed of David" is ginomai, not gennao',
+  });
+  assert.deepEqual(
+    [...extractDeclaredNarrowedLinkIds(twinWithoutChain, 'CHALLENGER')].sort(),
+    ['C5'],
+    'Twin without "chain C4" must go through premise map (Premise 1 -> C5)',
+  );
+
+  // Undeclared "chain C9" must NOT be taken -- falls back cleanly to premise map (Premise 1 -> C5)
+  const undeclaredChain = makeDeclaredChalRounds({
+    DR3: '## LINK 1: NARROWED TO: the verb Paul sets over "the seed of David" is ginomai, not gennao (premise 1, chain C9)',
+  });
+  assert.deepEqual(
+    [...extractDeclaredNarrowedLinkIds(undeclaredChain, 'CHALLENGER')].sort(),
+    ['C5'],
+    'Undeclared "chain C9" must fall through to premise map',
+  );
+
+  // Range "chain C1 to C5" must NOT falsely match C1 -- falls through to premise map (Premise 1 -> C5)
+  const rangeMention = makeDeclaredChalRounds({
+    DR3: '## LINK 1: NARROWED TO: my chain C1 to C5 keeps the seed step without that gloss',
+  });
+  assert.deepEqual(
+    [...extractDeclaredNarrowedLinkIds(rangeMention, 'CHALLENGER')].sort(),
+    ['C5'],
+    'Range "chain C1 to C5" must not hijack Premise 1 -> C5',
+  );
+
+  // Exact 12-11 18:40 (ODV1-mxjnh2sx-si1bq4m4) 6-head shape: heads 1,2,6 -> C4; 3 -> C3; 4 -> C2; 5 -> C1; C5 keystone untouched
+  const dec11Shape = makeDeclaredChalRounds({
+    CR3: [
+      "CHALLENGER'S UNSUPPORTED-L4 PREMISES:",
+      '1. LINK C5: "p1"',
+      '2. LINK C5: "p2"',
+      '3. LINK C5: "p3"',
+      '4. LINK C2: "p4"',
+      '5. LINK C5: "p5"',
+      '6. LINK C5: "p6"',
+    ].join('\n'),
+    DR3: [
+      '## LINK 1: NARROWED TO: the verb Paul sets over "the seed of David" is ginomai, not gennao (premise 1, chain C4)',
+      '## LINK 2: NARROWED TO: Scripture has a name-reckoning distinct from the begetting (premise 2, chain C4)',
+      '## LINK 3: NARROWED TO: Matthew 1:16 changes the verb at Jesus, and gennao governs Matthew 1:20 (premise 3, chain C3)',
+      '## LINK 4: NARROWED TO: Matthew sets the sign on the virgin with child, and Mary states her present knowing of no man (premise 4, chain C2)',
+      '## LINK 5: NARROWED TO: Matthew 1:20 and Luke 1:35 state the Holy Ghost as the source answering Mary\'s question (premise 5, chain C1)',
+      '## LINK 6: NARROWED TO: the bar of Jeremiah 22:30 lies on the seed of Jechonias, and Matthew 1:12 runs Joseph\'s line through him (premise 6, chain C4)',
+    ].join('\n'),
+    DR4: [
+      '## C1: NARROWED TO: the verb Paul sets over "the seed of David" is ginomai, not gennao',
+      '## C2: NARROWED TO: Scripture has a name-reckoning distinct from the begetting',
+      '## C3: NARROWED TO: Matthew 1:16 changes the verb at Jesus, and gennao governs Matthew 1:20',
+      '## C4: NARROWED TO: Matthew sets the sign on the virgin with child, and Mary states her present knowing of no man',
+      '## C5: NARROWED TO: Matthew 1:20 and Luke 1:35 state the Holy Ghost as the source answering Mary\'s question',
+      '## C6: NARROWED TO: the bar of Jeremiah 22:30 lies on the seed of Jechonias, and Matthew 1:12 runs Joseph\'s line through him',
+    ].join('\n'),
+  });
+  assert.deepEqual(
+    [...extractDeclaredNarrowedLinkIds(dec11Shape, 'CHALLENGER')].sort(),
+    ['C1', 'C2', 'C3', 'C4'],
+    '12-11 18:40 shape must yield exactly [C1, C2, C3, C4] with C5 untouched and no phantom C6',
+  );
+});
