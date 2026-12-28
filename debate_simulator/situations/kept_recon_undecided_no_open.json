@@ -1,0 +1,138 @@
+{
+ "name": "kept_recon_undecided_no_open",
+ "about": "12-27 debate (P1 Defender D4 as 12-27 Sol 6.1 P1, and P7 Challenger keystone C4; mirrors 12-25 Spark 1.3 P2 and P5): at Reconsideration sol and spark ACCEPT both breaks to UNDERDETERMINED without a ground after OPEN:. Before 1922255dc (on 65f72069a) neither is asked and E-RECON-VALIDATE refuses both breaks on both judges; on 1922255dc both are asked once in WAVE_BJ_RECONSIDERATION_OWN_SENDBACK, sol supplies OPEN: grounds so both corrections stand, while spark still omits OPEN: and stays refused as live.",
+ "engine": "65f72069a",
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "sol": {
+    "P1": "DEFENDER_LINK_BROKEN",
+    "P7": "CHALLENGER_LINK_BROKEN",
+    "reconsiders": "ACCEPT"
+   },
+   "spark": {
+    "P1": "DEFENDER_LINK_BROKEN",
+    "P7": "CHALLENGER_LINK_BROKEN",
+    "reconsiders": "ACCEPT"
+   },
+   "chatgpt": {
+    "reconsiders": "HOLD"
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS",
+   "P1": "UNDERDETERMINED",
+   "P7": "UNDERDETERMINED"
+  }
+ },
+ "plug": [
+  {
+   "stage": "WAVE_BJ_RECONSIDERATION_OWN_SENDBACK",
+   "seat": "sol",
+   "reply": {
+    "links": [],
+    "answer_checks": [],
+    "collisions": [
+     {
+      "id": "P1",
+      "def_link": "D4",
+      "chal_link": null,
+      "verse": "Matthew 1:23",
+      "grade": "UNDERDETERMINED",
+      "reason": "OPEN: Matthew 1:23 leaves open whether the virgin designation holds at conception or at the angel's announcement in D4's timing step.",
+      "layers": {
+       "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+       "l2": "G3933 parthenos",
+       "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\"",
+       "links": {
+        "l1": "Matthew 1:23 joins virgin and with child without fixing the timing of the union.",
+        "l2": "G3933 names the maiden state at issue.",
+        "l3": "Isaiah 7:14 carries the sign wording read by both sides."
+       },
+       "l4": "Timing of the virgin designation remains open across Matthew 1:23 and Isaiah 7:14."
+      }
+     },
+     {
+      "id": "P7",
+      "def_link": null,
+      "chal_link": "C4",
+      "verse": "2 Samuel 7:12",
+      "grade": "UNDERDETERMINED",
+      "reason": "OPEN: 2 Samuel 7:12 leaves open whether seed out of David's bowels reaches the child through a paternal line only or through maternal transmission in C4.",
+      "layers": {
+       "l1": "2 Samuel 7:12 \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"",
+       "l2": "H2233 zera",
+       "l3": "Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+       "links": {
+        "l1": "2 Samuel 7:12 requires seed proceeding out of David's bowels.",
+        "l2": "H2233 carries seed and posterity.",
+        "l3": "Acts 2:30 joins fruit of loins according to the flesh."
+       },
+       "l4": "Whether C4's maternal route satisfies bowels seed remains open on 2 Samuel 7:12 and Acts 2:30."
+      }
+     }
+    ],
+    "result_statement": "Both P1 and P7 now carry OPEN: grounds and stand as UNDERDETERMINED."
+   }
+  },
+  {
+   "stage": "WAVE_BJ_RECONSIDERATION_OWN_SENDBACK",
+   "seat": "spark",
+   "reply": {
+    "links": [],
+    "answer_checks": [],
+    "collisions": [
+     {
+      "id": "P1",
+      "def_link": "D4",
+      "chal_link": null,
+      "verse": "Matthew 1:23",
+      "grade": "UNDERDETERMINED",
+      "reason": "Matthew 1:23 leaves both readings open without naming an OPEN ground.",
+      "layers": {
+       "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+       "l2": "G3933 parthenos",
+       "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\"",
+       "links": {
+        "l1": "Matthew 1:23 is the verse pressed.",
+        "l2": "G3933 is the word in that verse.",
+        "l3": "Isaiah 7:14 is the supporting verse."
+       },
+       "l4": "Leaves both readings open on Matthew 1:23 and Isaiah 7:14."
+      }
+     },
+     {
+      "id": "P7",
+      "def_link": null,
+      "chal_link": "C4",
+      "verse": "2 Samuel 7:12",
+      "grade": "UNDERDETERMINED",
+      "reason": "2 Samuel 7:12 leaves both readings open without naming an OPEN ground.",
+      "layers": {
+       "l1": "2 Samuel 7:12 \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"",
+       "l2": "H2233 zera",
+       "l3": "Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+       "links": {
+        "l1": "2 Samuel 7:12 is the verse pressed.",
+        "l2": "H2233 is the word in that verse.",
+        "l3": "Acts 2:30 is the supporting verse."
+       },
+       "l4": "Leaves both readings open on 2 Samuel 7:12 and Acts 2:30."
+      }
+     }
+    ],
+    "result_statement": "Still omits OPEN: on both P1 and P7."
+   }
+  }
+ ]
+}

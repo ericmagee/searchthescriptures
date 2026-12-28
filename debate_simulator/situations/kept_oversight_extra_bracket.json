@@ -1,0 +1,38 @@
+{
+ "name": "kept_oversight_extra_bracket",
+ "about": "12-28 debate call 105 (row 103298 shape, P5 Defender D4 and P7 Challenger keystone C4): Final Oversight ends its finished JSON reply with one closing brace too many (}]}}). Before 731b59f30 (on df926a278) the reply fails to parse and triggers WAVE_BJ_OVERSIGHT_FINAL_PHASE2_SENDBACK; on 731b59f30 the single extra trailing brace is trimmed on Try 1 with zero send-back and both vetoes reach spark.",
+ "engine": "df926a278",
+ "start": {
+  "material": "start_2026-12-28_0818.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "spark": {
+    "P5": "DEFENDER_LINK_BROKEN",
+    "P7": "CHALLENGER_LINK_BROKEN",
+    "reconsiders": "HOLD",
+    "after oversight P5": "STANDS",
+    "after oversight P7": "STANDS"
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS"
+  }
+ },
+ "plug": [
+  {
+   "stage": "WAVE_BJ_OVERSIGHT_FINAL",
+   "seat": "ember11",
+   "time": 1,
+   "reply": "{\"dashboard_acknowledgment\":[{\"num\":1,\"against\":\"NO\",\"line\":\"[DR4] C4 is conceded by its own close.\",\"ground\":\"entered\",\"layers\":{\"l1\":\"Romans 1:3 \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"G4690 sperma\",\"l3\":\"Acts 2:30 \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"links\":{\"l1\":\"Romans 1:3 is the row laid.\",\"l2\":\"G4690 is the word in that row.\",\"l3\":\"Acts 2:30 confirms the same seed chain.\"},\"l4\":\"Acknowledged on Romans 1:3 and Acts 2:30.\"}}],\"concede_answers\":[{\"id\":\"C4\",\"answer\":\"AGREE\",\"lines\":[],\"layers\":{\"l1\":\"Romans 1:3 \\\"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\\\"\",\"l2\":\"G4690 sperma\",\"l3\":\"Acts 2:30 \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"links\":{\"l1\":\"Romans 1:3 is the row laid.\",\"l2\":\"G4690 is the word in that row.\",\"l3\":\"Acts 2:30 confirms the same seed chain.\"},\"l4\":\"C4 concede agrees with the record.\"},\"statement\":\"C4 is conceded by the record.\"}],\"violation_reviews\":[],\"decisions\":[{\"seat\":\"spark\",\"item_id\":\"P5\",\"verdict\":\"VETO\",\"layers\":{\"l1\":\"Matthew 1:19 \\\"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\\\"\",\"l2\":\"G3856 paradeigmatizo\",\"l3\":\"Matthew 1:24 \\\"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\\\"\",\"links\":{\"l1\":\"Matthew 1:19 states Joseph's stated grounds without excluding D4.\",\"l2\":\"G3856 names public exposure.\",\"l3\":\"Matthew 1:24 records the taking.\"},\"l4\":\"VETO P5: Defender answered the press on Matthew 1:19 and Matthew 1:24.\"},\"reason\":\"VETO P5: Defender answered the press on Matthew 1:19 and Matthew 1:24.\"},{\"seat\":\"spark\",\"item_id\":\"P7\",\"verdict\":\"VETO\",\"layers\":{\"l1\":\"2 Samuel 7:12 \\\"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\\\"\",\"l2\":\"H2233 zera\",\"l3\":\"Acts 2:30 \\\"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\\\"\",\"links\":{\"l1\":\"2 Samuel 7:12 states seed out of bowels.\",\"l2\":\"H2233 names seed posterity.\",\"l3\":\"Acts 2:30 confirms fruit of loins.\"},\"l4\":\"VETO P7: Challenger answered 2 Samuel 7:12 with Acts 2:30.\"},\"reason\":\"VETO P7: Challenger answered 2 Samuel 7:12 with Acts 2:30.\"}]}}"
+  }
+ ]
+}
