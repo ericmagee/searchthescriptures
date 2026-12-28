@@ -54,6 +54,18 @@ if (D && before('BAD_TESTIMONY_DASHBOARD')) {
   for (const n of [2, 3, 4]) { const gone = before(n === 4 ? 'BAD_TESTIMONY_DASHBOARD' : `PHASE2_READINGS_R${n}_STEP1`); if (!gone) continue; if (D.phase2_readings_by_round) delete D.phase2_readings_by_round[`R${n}`]; if (D.phase2_ledger) D.phase2_ledger = D.phase2_ledger.filter((e: any) => Number(e.entered_after_round || 0) < n).map((e: any) => unread(e, n)).map((e: any) => (answeredIn(e) >= n || /WITHDRAWN|ANSWERED|NARROWED/.test(e.status) && n === 2 ? { ...e, status: 'OPEN', response_quote: null, response_round: null } : e)); }
 }
 for (const n of [2, 3]) if (before(`MID_DEBATE_GRANTS_R${n}`) && cp.mid_debate_grants) delete cp.mid_debate_grants[`after_r${n}`];
+// `start.made`: a debate written by hand, material/<name>.txt: TOPIC, then each round under its head `=== CR1`. {{1 Samuel 31:4|}} is filled as reference: "verse", {{1 Samuel 31:4}} without the colon. The material gives the models, the judge order and the agreements; all that belongs to its own debate goes.
+if (S.start.made) {
+  if (S.start.step !== 'PANEL_BUILD') throw new Error('SIMULATOR: a debate written by hand starts at PANEL_BUILD.');
+  const text = readFileSync(join(SIM_ROOT, 'material', S.start.made), 'utf8'), topic = /^TOPIC: (.+)$/m.exec(text)?.[1], known = makeData(cp, new Set()).verses; if (!topic) throw new Error('SIMULATOR: the written debate names no TOPIC.');
+  const fill = (t: string) => t.replace(/\{\{([^|}]+)(\|?)\}\}/g, (_, ref, colon) => { const m = /^(.+) (\d+):(\d+)$/.exec(ref); const v: any = m && known.get(`${m[1]}|${m[2]}|${m[3]}`); if (!v) throw new Error(`SIMULATOR: ${ref} is not in the material. Add it with add_words.mts.`); return `${ref}${colon ? ':' : ''} "${v.text}"`; });
+  const rounds: any = {}; for (const p of text.split(/^=== /m).slice(1)) { const [head, ...body] = p.split('\n'); rounds[head.trim()] = fill(body.join('\n').replace(/\n$/, '')); }
+  const lost = ['CR1', 'DR1', 'CR2', 'DR2', 'CR3', 'DR3', 'CR4', 'DR4'].filter(r => !rounds[r]); if (lost.length) throw new Error(`SIMULATOR: the written debate lacks ${lost.join(', ')}`);
+  const fresh = engine.runner.createInitialCheckpoint({ ...given.request, topic }); const kept = ['request', 'flags', 'seats', 'model_catalog', 'judge_order', 'judge_order_panel', 'judge_order_alternate', 'judge_order_version', 'posture_exchanges', 'posture_accepted', 'enforcer_posture_exchanges', 'reader_posture_exchanges', 'debater_posture_exchanges', 'synthesis_posture_exchange', 'schema_version', 'topic_gate_ok', 'run_token', 'stage_cursor', 'drive_config'];
+  const old = cp; cp = { ...fresh }; for (const k of kept) if (old[k] !== undefined) cp[k] = old[k]; cp.request = { ...given.request, topic }; cp.rounds = rounds;
+  cp.panel_judgments = []; cp.panel_prompts = []; cp.call_costs = []; cp.enforcer_log = []; cp.completed_stages = []; cp.stage_times = {}; cp.conversation_history = { defender: [], challenger: [] }; cp.panel_meta = old.panel_meta;
+  if (S.start.dashboard_config !== false && given.bad_testimony_dashboard?.config) cp.bad_testimony_dashboard = { config: given.bad_testimony_dashboard.config };
+}
 merge(cp, S.start.state);
 // Words changed in a round before the start: start.edits = [{ round, find, put }]. The first place where `find` stands is taken.
 for (const e of S.start.edits || []) { const t = String(cp.rounds?.[e.round] || ''); if (!t.includes(e.find)) throw new Error(`SIMULATOR: the words to change do not stand in ${e.round}: ${e.find.slice(0, 80)}`); cp.rounds[e.round] = t.replace(e.find, () => e.put); for (const r of cp.round_records || []) if (r.round_key === e.round) r.text = cp.rounds[e.round]; }

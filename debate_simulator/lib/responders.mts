@@ -4,13 +4,16 @@ import { makeDebaters } from './debaters.mts';
 const parseRef = (s: string) => { const m = /(?<![A-Za-z0-9])((?:[1-3] )?[A-Z][A-Za-z]+(?: of [A-Z][a-z]+)?) (\d+):(\d+)/.exec(s || ''); return m ? { book: m[1] === 'Psalm' ? 'Psalms' : m[1], chapter: +m[2], verse: +m[3] } : null; };
 
 export function makeResponders(engine: any, data: any, values: any) {
+  // Two rows a made reply falls back on: those of the first debates where the rounds hold them, else the first two verses of the rounds played.
+  let A = 'Romans 1:3', B = 'Acts 2:30';
+  const fallBack = (cp: any) => { const all = Object.values(cp.rounds || {}).filter(Boolean).join('\n'); if (!all || all.includes('Romans 1:3')) { A = 'Romans 1:3'; B = 'Acts 2:30'; return; } const known = [...new Set(refsIn(all))].filter(r => verse(r)); if (known.length > 1) [A, B] = known; };
   const verse = (ref: string) => { const r = parseRef(ref); return r ? data.verses.get(`${r.book}|${r.chapter}|${r.verse}`) : null; };
   const wordOf = (ref: string) => { const r = parseRef(ref); const ws = r ? (data.words.get(`${r.book}|${r.chapter}|${r.verse}`) || []).filter((w: any) => w.strongs_number && w.transliteration) : []; return ws.sort((x: any, y: any) => y.transliteration.length - x.transliteration.length)[0]; };
   const quote = (ref: string) => { const v = verse(ref); return v ? `${ref} "${String(v.text).replace(/\s*\[[^\]]*:[^\]]*\]/g, '').replace(/\s+/g, ' ').trim()}"` : ref; };
 
   /** Four layers laid on real rows: the pressed verse, a word of it, a further verse, the inference. */
   const layersFor = (ref: string, further: string[], says: string) => {
-    const l3 = further.find(f => f && f !== ref && verse(f)) || (ref === 'Romans 1:3' ? 'Acts 2:30' : 'Romans 1:3');
+    const l3 = further.find(f => f && f !== ref && verse(f)) || (ref === A ? B : A);
     const w = wordOf(ref);
     const l2 = w ? `${w.strongs_number} ${w.transliteration}` : 'NOT LAID';
     return { l1: quote(ref), l2, l3: quote(l3), links: { l1: `${ref} is the row on which ${says}.`, ...(w ? { l2: `${w.strongs_number} is the word that row uses for it.` } : {}), l3: `${l3} says the same from another place.` }, l4: `${says}, read on ${ref} with ${l3}.` };
@@ -35,7 +38,8 @@ export function makeResponders(engine: any, data: any, values: any) {
     for (const [round, text] of rounds) {
       const at = text.indexOf(ref); if (at < 0) continue;
       const m = text.slice(at).split('\n').map(l => l.replace(/^[\s>*#-]+/, '').replace(/\*+/g, '').trim()).filter(l => l.length > 60 && !/^\[?L[123]\]?/.test(l));
-      const s = (m.find(l => /^\[L4\]/.test(l)) || m[0] || '').replace(/^\[L4\]\s*/, '').split(/(?<=[.!?])\s/)[0];
+      const said = (m.find(l => /^\[L4\]/.test(l)) || m[0] || '').replace(/^\[L4\]\s*/, '').split(/(?<=[.!?]["\u201d]?)\s/);
+      const s = said.find(x => !new RegExp(`^(?:MEANS )?\\[${side === 'DEFENDER' ? 'D' : 'C'}R\\d\\]`).test(x) && x.length > 24) || said[0]; // an answer often opens with the other side's words: those are not the answer
       if (s && s.length > 24) return { round, words: s.slice(0, 400) };
     }
     if (any) for (const [round, text] of rounds) { const l = text.split('\n').map(x => x.trim()).find(x => /^\[L4\] /.test(x) && x.length > 60); if (l) return { round, words: l.replace(/^\[L4\]\s*/, '').replace(/\*+/g, '').split(/(?<=[.!?])\s/)[0].slice(0, 400) }; }
@@ -62,7 +66,7 @@ export function makeResponders(engine: any, data: any, values: any) {
       const asked = pick(g, seat, l.id, 'link') ?? GRADE.link; const agreed = conceded.includes(l.id) && (pick(g, seat, `concede ${l.id}`, 'concede') ?? 'AGREE') === 'AGREE';
       const status = asked !== 'STANDS' ? asked : agreed ? 'CONCEDED' : narrowed(cp, l, page) ? 'NARROWED_SPARED' : asked;
       const own = ownWords(cp, l.side, refs[0] || '');
-      return { id: l.id, side: l.side, status, reason: `${l.id} ${status === 'STANDS' ? 'is laid on rows that hold together' : `is graded ${status} on the rows laid`}.`, layers: layersFor(refs[0] || 'Romans 1:3', refs.slice(1), `${l.id} ${status}`), statement: `${l.id} is ${status} because the rows it lays ${status === 'STANDS' ? 'lead to it' : 'do not lead to it'}.`, ...(own.words ? { quoted_line: own.words } : {}), ...(l.is_keystone && page ? { keystone_lines: keystoneLines(cp, page, l) } : {}) };
+      return { id: l.id, side: l.side, status, reason: `${l.id} ${status === 'STANDS' ? 'is laid on rows that hold together' : `is graded ${status} on the rows laid`}.`, layers: layersFor(refs[0] || A, refs.slice(1), `${l.id} ${status}`), statement: `${l.id} is ${status} because the rows it lays ${status === 'STANDS' ? 'lead to it' : 'do not lead to it'}.`, ...(own.words ? { quoted_line: own.words } : {}), ...(l.is_keystone && page ? { keystone_lines: keystoneLines(cp, page, l) } : {}) };
     });
     const answer_checks = cl.pressed_verses.filter((v: any) => want(v.id)).map((v: any) => {
       const grade = pick(g, seat, v.id, 'answer') ?? GRADE.answer; const own = ownWords(cp, v.side, v.verse, true, true); own.words = pick(g, seat, `quote ${v.id}`, 'quote') ?? own.words; // `quote V2`: the words the judge gives as that side's answer
@@ -82,7 +86,7 @@ export function makeResponders(engine: any, data: any, values: any) {
     const out: any = { links, answer_checks, collisions };
     if (page.includes('statement_answers')) { const g2 = Object.fromEntries(links.map((l: any) => [l.id, l.status])); out.statement_answers = statementAnswers(cp, seat, page, g2).filter((e: any) => want(e.id)); }
     if (last) {
-      out.concede_answers = conceded.map((id: string) => ({ id, answer: pick(g, seat, `concede ${id}`, 'concede') ?? 'AGREE', lines: [], ...(pick(g, seat, `concede ${id}`, 'concede') === 'OVERRIDE' ? { counts: lifted(cp, page, id) } : {}), layers: layersFor('Romans 1:3', ['Acts 2:30'], pick(g, seat, `concede ${id}`, 'concede') === 'OVERRIDE' ? `${id} is not conceded` : `${id} is conceded`), statement: `The answer on ${id} rests on that side's own lines.` }));
+      out.concede_answers = conceded.map((id: string) => ({ id, answer: pick(g, seat, `concede ${id}`, 'concede') ?? 'AGREE', lines: [], ...(pick(g, seat, `concede ${id}`, 'concede') === 'OVERRIDE' ? { counts: lifted(cp, page, id) } : {}), layers: layersFor(A, [B], pick(g, seat, `concede ${id}`, 'concede') === 'OVERRIDE' ? `${id} is not conceded` : `${id} is conceded`), statement: `The answer on ${id} rests on that side's own lines.` }));
       out.result_statement = 'The result follows from the grades above, link by link.';
     }
     return out;
@@ -113,7 +117,7 @@ export function makeResponders(engine: any, data: any, values: any) {
   const bare = (l: string) => { const m = /^(\[[CD]R\d\]) "([\s\S]*?)"(?= \| |$)/.exec(l); return m ? `${m[1]} ${m[2]}` : l; };
   /** The ground a CHARGE states: its own closing sentence, once the lines it quotes are set aside. */
   const chargeGround = (head: string) => { const m = /(?:Affected:[^.]*\.|["\u201d]\.?)\s+([A-Z][^"]{15,})"?\s*$/.exec(head); return m ? m[1].trim() : 'NONE STATED'; };
-  const sideRef = (cp: any, side: string) => refsIn((side === 'CHALLENGER' ? cp.canonical_checklist.challenger_links : cp.canonical_checklist.defender_links)[0].claim)[0] || 'Romans 1:3';
+  const sideRef = (cp: any, side: string) => refsIn((side === 'CHALLENGER' ? cp.canonical_checklist.challenger_links : cp.canonical_checklist.defender_links)[0].claim)[0] || A;
   const acknowledge = (cp: any, seat: string, text: string, only?: Set<number>) => positions(text).filter(p => !p.keystone && (!only || only.has(p.num))).map(p => {
     const against = pick(values.judges, seat, `line ${p.num}`, 'line') ?? (p.kind === 'BAD TESTIMONY' && /counts [1-9]/.test(p.head) && !concededNow(cp).some(id => pick(values.judges, seat, `concede ${id}`, 'concede') === 'OVERRIDE') ? 'YES' : 'NO'); const refs = refsIn(p.lines.join(' ') + p.head); const ref = refs.find(r => verse(r)) || sideRef(cp, p.side);
     const says = against === 'YES' ? `line ${p.num} speaks against its side` : `line ${p.num} leaves its side's links as they were`;
@@ -136,7 +140,7 @@ export function makeResponders(engine: any, data: any, values: any) {
         const fault = pick(values.judges, seat, `fault ${side}`, 'fault') ?? 'NONE'; const passed_over = nums.length ? `${nums.join(', ')}: each is answered on two lower layers in the acknowledgment, so none is weaker than this line.`.slice(0, 160) : 'none listed';
         const twin = wholeLine(cp, other, opp[0]);
         return { side, point, id: link.id, ...(point === 'STRONGEST' ? { against: opp.find((l: any) => l.is_keystone)?.id || opp[0].id } : { fault, circular_ground: null }), round: (/^\[([CD]R\d)\]/.exec(line) || [])[1] || '', line, passed_over,
-          ...(point === 'WEAKEST' ? { same_test: { line: twin, weakens: 'NO', why: 'The rows of the two lines are not the same rows, so the test touches one alone.' } } : {}), layers: layersFor(refs[0] || 'Romans 1:3', refs.slice(1), point === 'WEAKEST' ? `${link.id} stands with this line counted against it` : `${link.id} rests on stated rows`) };
+          ...(point === 'WEAKEST' ? { same_test: { line: twin, weakens: 'NO', why: 'The rows of the two lines are not the same rows, so the test touches one alone.' } } : {}), layers: layersFor(refs[0] || A, refs.slice(1), point === 'WEAKEST' ? `${link.id} stands with this line counted against it` : `${link.id} rests on stated rows`) };
       }); });
   };
   const statementAnswers = (cp: any, seat: string, text: string, grades: any) => statement(cp, seat, text).map((e: any) => ({ side: e.side, point: e.point, id: e.id, grade: grades[e.id] ?? 'STANDS', layers: e.layers, statement: `${e.id} keeps its grade: the line "${e.line.slice(0, 120)}" was weighed with it.` }));
@@ -147,14 +151,14 @@ export function makeResponders(engine: any, data: any, values: any) {
     const b = blocks.find((_, i) => (i === 0) === (l.side === 'DEFENDER')) || blocks[0]; if (!b) return undefined;
     const foot = (ref: string) => { const y = layersFor(ref, refsIn(l.claim), 'x'); return { l1: y.l1, l2: y.l2, l3: y.l3 }; };
     const rows = b[1].split(';').map(x => x.trim()).filter(x => parseRef(x)).map(ref => { const o = ownWords(cp, l.side, ref); return { line: ref, words: o.words ? `[${o.round}] "${o.words}"` : 'NONE', footing: foot(ref) }; });
-    const grants = [...b[2].matchAll(/^(G\d+) (\[[CD]R\d\]): "(.*)"$/gm)].map(g => ({ line: g[1], words: `${g[2]} "${g[3]}"`, footing: foot(refsIn(l.claim)[0] || 'Romans 1:3') }));
+    const grants = [...b[2].matchAll(/^(G\d+) (\[[CD]R\d\]): "(.*)"$/gm)].map(g => ({ line: g[1], words: `${g[2]} "${g[3]}"`, footing: foot(refsIn(l.claim)[0] || A) }));
     return [...rows, ...(grants.length ? grants : [{ line: 'NO GRANT', words: 'NONE', footing: 'NO FOOTING' }])];
   };
   const violationNums = (text: string) => [...new Set([...text.matchAll(/^VIOLATION (\d+)/gm)].map(m => +m[1]))];
-  const violationAnswers = (cp: any, text: string) => violationNums(text).map(num => ({ num, answer: 'ANSWERED', words: `The grade rests on the rows laid at it: ${quote('Romans 1:3')} with ${quote('Acts 2:30')}. They are the words of the record, and the line keeps its place on them.`, layers: layersFor('Romans 1:3', ['Acts 2:30'], `violation ${num} is answered from the record`) }));
+  const violationAnswers = (cp: any, text: string) => violationNums(text).map(num => ({ num, answer: 'ANSWERED', words: `The grade rests on the rows laid at it: ${quote(A)} with ${quote(B)}. They are the words of the record, and the line keeps its place on them.`, layers: layersFor(A, [B], `violation ${num} is answered from the record`) }));
 
   const call1 = (cp: any, seat: string, req: any) => {
-    const ask = lastAsk(req), whole = textOf(req); const first = ask.includes('\nTHE POSITIONS. Every line');
+    const ask = lastAsk(req), whole = textOf(req); const first = req.stage === 'PANEL_JUDGING' || ask.includes('\nTHE POSITIONS. Every line'); // with an empty Dashboard the page lists no positions, and still asks for the strongest and the weakest point
     if (first) return { dashboard_acknowledgment: acknowledge(cp, seat, whole), statement: statement(cp, seat, whole) };
     const nums = new Set([...ask.matchAll(/^Line (\d+)\b/gm)].map(m => +m[1])); const wantsStatement = /(STRONGEST|WEAKEST)/.test(ask.split('RETURN')[0]);
     const v = violationAnswers(cp, ask);
@@ -177,7 +181,7 @@ export function makeResponders(engine: any, data: any, values: any) {
     const all = [...cp.canonical_checklist.collisions, ...cp.canonical_checklist.pressed_verses, ...cp.canonical_checklist.defender_links, ...cp.canonical_checklist.challenger_links];
     const listed = new Set([...heads, ...marks].map(x => x[0])); const own = /0 VS 0 ALARM/.test(ask) ? all.map((x: any) => [x.id, pick(values.judges, seat, `alarm ${x.id}`, 'alarm'), undefined]).filter(x => x[1] && !listed.has(x[0])) : [];
     return [...heads, ...marks, ...own].map(([id, mine, theirs]) => {
-      const it = all.find((x: any) => x.id === id) || {}; const side = it.target_side || it.side || 'DEFENDER'; const ref = it.verse || refsIn(it.claim || '')[0] || 'Romans 1:3'; const own = ownWords(cp, side, ref, true);
+      const it = all.find((x: any) => x.id === id) || {}; const side = it.target_side || it.side || 'DEFENDER'; const ref = it.verse || refsIn(it.claim || '')[0] || A; const own = ownWords(cp, side, ref, true);
       const action = theirs ? pick(values.judges, seat, `reconsider ${id}`, 'reconsider') ?? 'ACCEPT' : undefined; const grade = theirs ? (action === 'ACCEPT' ? theirs : mine) : pick(values.judges, seat, `regrade ${id}`, 'regrade') ?? mine;
       const says = `${id} is graded ${grade} on ${ref}`;
       return { item_id: id, ...(action ? { action } : listed.has(id) ? {} : { action: 'ACCEPT' }), new_grade: grade, pressed_verse: quote(ref), quoted_answer: own.words, why_not_fit: `${ref} does not carry the words quoted.`, layers: layersFor(ref, [...(it.verses || []), ...refsIn(it.claim || '')], says), reason: `${says}. The answer reads "${own.words}"` };
@@ -188,13 +192,13 @@ export function makeResponders(engine: any, data: any, values: any) {
     const at = whole.lastIndexOf('FINAL ITEMS FOR OVERSIGHT REVIEW:\n['); if (at >= 0) { const s = whole.slice(at + 34); try { items = JSON.parse(s.slice(0, s.indexOf('\n]') + 2)); } catch { /* the page's list cannot be read: no decision is given, and the engine says so */ } }
     const nums = new Set([...ask.matchAll(/^Line (\d+)\b/gm)].map(m => +m[1]));
     const g = { all: values.oversight || {} };
-    return { dashboard_acknowledgment: acknowledge(cp, seat, whole, nums.size ? nums : undefined), concede_answers: concededNow(cp).map((id: string) => ({ id, answer: pick(g, seat, `concede ${id}`, 'concede') ?? 'AGREE', lines: [], layers: layersFor('Romans 1:3', ['Acts 2:30'], `${id} is conceded`), statement: `${id} is conceded by the count of that side's own lines.` })), violation_reviews: [...whole.matchAll(/^VIOLATION (\d+)[:.]?\s*([a-z0-9]+)/gm)].map(m => ({ seat: m[2], num: +m[1], verdict: pick(g, seat, `violation ${m[2]} ${m[1]}`, 'violation') ?? 'NOT UPHELD', reason: 'The words quoted answer the rule from the record.' })),
+    return { dashboard_acknowledgment: acknowledge(cp, seat, whole, nums.size ? nums : undefined), concede_answers: concededNow(cp).map((id: string) => ({ id, answer: pick(g, seat, `concede ${id}`, 'concede') ?? 'AGREE', lines: [], layers: layersFor(A, [B], `${id} is conceded`), statement: `${id} is conceded by the count of that side's own lines.` })), violation_reviews: [...whole.matchAll(/^VIOLATION (\d+)[:.]?\s*([a-z0-9]+)/gm)].map(m => ({ seat: m[2], num: +m[1], verdict: pick(g, seat, `violation ${m[2]} ${m[1]}`, 'violation') ?? 'NOT UPHELD', reason: 'The words quoted answer the rule from the record.' })),
       decisions: items.map(i => ({ seat: i.seat, item_id: i.item_id, verdict: pick(g, seat, `${i.seat} ${i.item_id}`, 'decision') ?? pick(g, seat, i.item_id, 'decision') ?? 'APPROVE', layers: i.layers, reason: `${i.item_id}: the grade rests on the rows its layers quote.` })) };
   };
 
   /** The Dashboard admin or the Enforcer on one lifted line. Values: `approvers` by seat or `all`: `answers`, SHOWN or NOT SHOWN. */
   const approver = (seat: string, req: any) => {
-    const ask = lastAsk(req), text = textOf(req); const answer = pick(values.approvers || {}, seat, 'answer', 'answer') ?? 'SHOWN'; const refs = refsIn((ask.includes('ENTERED LINE') ? ask : text).split('EACH VERSE LAID')[0].split('ENTERED LINE').pop() || ''); const ref = refs.find(r => verse(r)) || 'Romans 1:3';
+    const ask = lastAsk(req), text = textOf(req); const answer = pick(values.approvers || {}, seat, 'answer', 'answer') ?? 'SHOWN'; const refs = refsIn((ask.includes('ENTERED LINE') ? ask : text).split('EACH VERSE LAID')[0].split('ENTERED LINE').pop() || ''); const ref = refs.find(r => verse(r)) || A;
     const says = answer === 'SHOWN' ? 'The rows laid carry the ground given' : 'The rows laid do not carry the ground given'; const lay = layersFor(ref, refs.slice(1), says);
     return { fault: 'The entry says that the step is reached only by the answer in dispute.', affirms: 'The keystone affirms its answer; the line affirms its own words.', fact: 'as named', answer, needs: answer === 'SHOWN' ? 'NOTHING' : 'a row that states it', part: answer === 'SHOWN' ? 'NONE' : 'the step itself', layers: lay, statement: `${says}: ${lay.l1}` };
   };
@@ -202,12 +206,13 @@ export function makeResponders(engine: any, data: any, values: any) {
   const lifted = (cp: any, page: string, id: string) => {
     const link = [...cp.canonical_checklist.defender_links, ...cp.canonical_checklist.challenger_links].find((l: any) => l.id === id); if (!link) return [];
     const rule = (/A step marked as inference that stands on at least two of the lower layers[^.]*?is not bad testimony for want of a verse that states it/.exec(page) || [])[0] || '';
-    return positions(page).filter(p => p.side === link.side && p.kind === 'BAD TESTIMONY' && /counts [1-9]/.test(p.head)).map(p => { const ref = refsIn(link.claim)[0] || 'Romans 1:3', other = refsIn(link.claim)[1] || 'Acts 2:30'; const row = (r: string) => ({ row: r, words: String(quote(r)).replace(/^[^"]*"|"$/g, ''), link: `${r} carries the step from its own words.` });
+    return positions(page).filter(p => p.side === link.side && p.kind === 'BAD TESTIMONY' && /counts [1-9]/.test(p.head)).map(p => { const ref = refsIn(link.claim)[0] || A, other = refsIn(link.claim)[1] || B; const row = (r: string) => ({ row: r, words: String(quote(r)).replace(/^[^"]*"|"$/g, ''), link: `${r} carries the step from its own words.` });
       return { num: p.num, line: bare(p.head.split(' | ')[0]), fact: null, ground: rule, shown: [row(ref), row(other)].filter(x => x.words && x.words !== x.row), layers: layersFor(ref, [other], `line ${p.num} stands on two rows`) }; });
   };
   /** One reply to one request. `null` means: this simulator has no responder for that stage yet. */
   const respond = (cp: any, req: any): any | null => {
     const st = String(req.stage), seat = String(req.seat);
+    fallBack(cp);
     const part = /_PART(\d+)/.exec(st);
     if (/^ACCEPT_\w*POSTURE/.test(st) || (/_OVERRIDE_CHECK/.test(st) && /I ACCEPT THIS [A-Z ]*POSTURE AND WILL BE HELD TO IT\.\s*$/.test(lastAsk(req)))) {
       const text = textOf(req); const line = (/I ACCEPT THIS [A-Z ]*POSTURE AND WILL BE HELD TO IT\./.exec(text) || ['I ACCEPT THIS POSTURE AND WILL BE HELD TO IT.'])[0];
@@ -228,16 +233,16 @@ export function makeResponders(engine: any, data: any, values: any) {
       values.judges = { ...(saved || {}), [seat]: { ...(saved?.[seat] || {}), ...kept } }; try { return sheet(cp, seat, ids, true, textOf(req)); } finally { values.judges = saved; } }
     if (/^WAVE_BJ_RECONSIDERATION/.test(st)) return { replies: reconsider(cp, seat, lastAsk(req)), result_statement: 'The result follows from the grades above, link by link: each stands on the rows its layers quote.' };
     if (/^WAVE_BJ_OVERSIGHT_FINAL/.test(st)) return oversight(cp, seat, req);
-    if (/^PANEL_P6_AUDIT/.test(st)) { const lay = (says: string) => layersFor('Romans 1:3', ['Acts 2:30'], says); return { items: ['DEFENDER', 'CHALLENGER'].flatMap(side => ['STRONGEST', 'WEAKEST'].map(point => ({ side, point, layers: lay(`the judge's ${point.toLowerCase()} line of the ${side} keeps the commitments`), named: 'NO', void_ground: 'NO', none_unanswered: 'NO', taken_back: 'NO', passed_over: 'NO', unanswered: 'NO' }))), unequal_layers: lay('both sides are held to one test'), outside_layers: lay('nothing is brought from outside the record'), taken_as_given_layers: lay('no line is taken as given'), unequal: 'NO', nearer_line: null, outside: 'NO', outside_quote: null, taken_as_given: 'NO', taken_quote: null, violations: [] }; }
+    if (/^PANEL_P6_AUDIT/.test(st)) { const lay = (says: string) => layersFor(A, [B], says); return { items: ['DEFENDER', 'CHALLENGER'].flatMap(side => ['STRONGEST', 'WEAKEST'].map(point => ({ side, point, layers: lay(`the judge's ${point.toLowerCase()} line of the ${side} keeps the commitments`), named: 'NO', void_ground: 'NO', none_unanswered: 'NO', taken_back: 'NO', passed_over: 'NO', unanswered: 'NO' }))), unequal_layers: lay('both sides are held to one test'), outside_layers: lay('nothing is brought from outside the record'), taken_as_given_layers: lay('no line is taken as given'), unequal: 'NO', nearer_line: null, outside: 'NO', outside_quote: null, taken_as_given: 'NO', taken_quote: null, violations: [] }; }
     if (/^PANEL_APPROVED_GROUND/.test(st)) { // an OVERRIDE of another judge was approved: `approved C4`, AGREE (the concede is kept) or OVERRIDE
       const ids = concededNow(cp), page = textOf(req); const over = ids.filter(id => pick(values.judges, seat, `approved ${id}`, 'approved') === 'OVERRIDE');
-      return { concede_answers: ids.map(id => ({ id, answer: over.includes(id) ? 'OVERRIDE' : 'AGREE', ...(over.includes(id) ? { counts: lifted(cp, page, id) } : {}), lines: [], layers: layersFor('Romans 1:3', ['Acts 2:30'], over.includes(id) ? `${id} is not conceded` : `${id} stays conceded`), statement: `The answer on ${id} was given with the approved ground in view.` })),
+      return { concede_answers: ids.map(id => ({ id, answer: over.includes(id) ? 'OVERRIDE' : 'AGREE', ...(over.includes(id) ? { counts: lifted(cp, page, id) } : {}), lines: [], layers: layersFor(A, [B], over.includes(id) ? `${id} is not conceded` : `${id} stays conceded`), statement: `The answer on ${id} was given with the approved ground in view.` })),
         links: over.length ? sheet(cp, seat, new Set(over), false).links.map((l: any) => ({ ...l, status: l.status === 'CONCEDED' ? 'STANDS' : l.status })) : [], result_statement: 'The result follows from the grades given, link by link.' };
     }
-    if (/^PANEL_LAYERS_SENDBACK/.test(st)) return { items: [...String(req.messages.at(-1).content).matchAll(/\b([DCVP]\d+|CK)\b/g)].map(m => m[1]).filter((x, i, a) => a.indexOf(x) === i).map(id => ({ id, layers: layersFor('Romans 1:3', ['Acts 2:30'], `${id} is graded`) })) };
+    if (/^PANEL_LAYERS_SENDBACK/.test(st)) return { items: [...String(req.messages.at(-1).content).matchAll(/\b([DCVP]\d+|CK)\b/g)].map(m => m[1]).filter((x, i, a) => a.indexOf(x) === i).map(id => ({ id, layers: layersFor(A, [B], `${id} is graded`) })) };
     if (/^PANEL_OVERSIGHT_ANSWERS/.test(st)) return { oversight_answers: [...lastAsk(req).matchAll(/^ITEM ([DCVP]\d+|CK) \([^\n]*YOUR GRADE: ([A-Z_0-9]+)/gm)].map(m => { // `after oversight V8`: the grade the judge gives when Final Oversight finds against it; left out, it keeps its own
-      const grade = pick(values.judges, seat, `after oversight ${m[1]}`, 'afteroversight') ?? m[2]; const side = m[1][0] === 'C' ? 'CHALLENGER' : 'DEFENDER'; const own = ownWords(cp, side, 'Romans 1:3', true);
-      return { item_id: m[1], answer: grade === m[2] ? 'KEPT' : 'CORRECTED', grade, pressed_verse: quote('Romans 1:3'), quoted_answer: own.words, why_not_fit: null, words: `${m[1]} is graded ${grade} on the rows laid: ${quote('Romans 1:3')}`, layers: layersFor('Romans 1:3', ['Acts 2:30'], `${m[1]} is graded ${grade}`) }; }) };
+      const grade = pick(values.judges, seat, `after oversight ${m[1]}`, 'afteroversight') ?? m[2]; const side = m[1][0] === 'C' ? 'CHALLENGER' : 'DEFENDER'; const own = ownWords(cp, side, A, true);
+      return { item_id: m[1], answer: grade === m[2] ? 'KEPT' : 'CORRECTED', grade, pressed_verse: quote(A), quoted_answer: own.words, why_not_fit: null, words: `${m[1]} is graded ${grade} on the rows laid: ${quote(A)}`, layers: layersFor(A, [B], `${m[1]} is graded ${grade}`) }; }) };
     if (/^PANEL_EXIT_INTERVIEW/.test(st)) return 'A made reply. It changes nothing: the verdict is stored.';
     return debaters.respond(cp, req) ?? admins.respond(cp, req);
   };

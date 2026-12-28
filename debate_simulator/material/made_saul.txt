@@ -1,0 +1,421 @@
+TOPIC: Did Saul die by his own hand?
+=== CR1
+# Defender's opening: Saul died by his own hand
+
+## Saul's request (D1)
+
+[L1] {{1 Samuel 31:4|}}
+
+[L2] laqach (H3947): "to take (in the widest variety of applications)".
+
+[L3] {{1 Chronicles 10:4|}}
+
+[L4] Saul would not fall alive into the hands of the uncircumcised. He asked for the thrust, and the man beside him would not give it.
+
+## The witness (D2)
+
+[L1] {{1 Samuel 31:4|}}
+
+[L2] yare (H3372): "to fear".
+
+[L3] {{1 Chronicles 10:4|}}
+
+[L4] The armourbearer "would not; for he was sore afraid". A man who feared to strike feared also to die. My inference is that he outlived that day, and that the account of what passed between the two of them came from him.
+
+## How he was found (D3)
+
+[L1] {{1 Samuel 31:8|}}
+
+[L2] matsa (H4672): "to attain, i.e. find or acquire".
+
+[L3] {{1 Chronicles 10:8|}}
+
+[L4] Saul died by his own hand. So the fall in which they found him on the morrow is the fall upon his own sword.
+
+## Keystone (D4)
+
+[L1] {{1 Samuel 31:4|}}
+
+[L2] naphal (H5307): "to fall, in a great variety of applications".
+
+[L3] {{1 Samuel 31:5|}}
+
+[L3] {{1 Chronicles 10:4|}}
+
+[L3] {{1 Chronicles 10:5|}}
+
+[L4] Saul took the sword himself and fell upon it, and the next thing told is that he was dead. My inference is that he died by that fall. How he was found (D3) bears it out.
+
+## DECLARED CHAIN
+
+1. D1: Saul asked his armourbearer to thrust him through, and the armourbearer would not. [L1] 1 Samuel 31:4; [L2] laqach (H3947, "to take"); [L3] 1 Chronicles 10:4.
+2. D2: The armourbearer outlived that day, and he is the eyewitness from whom the account of Saul's last act came. [L1] 1 Samuel 31:4; [L2] yare (H3372, "to fear"); [L3] 1 Chronicles 10:4.
+3. D3: The fall in which the Philistines found Saul was the fall upon his own sword. [L1] 1 Samuel 31:8; [L2] matsa (H4672, "to find"); [L3] 1 Chronicles 10:8.
+4. D4: Yes, Saul died by his own hand, upon his own sword. [L1] 1 Samuel 31:4; [L2] naphal (H5307, "to fall"); [L3] 1 Samuel 31:5, 1 Chronicles 10:4, 1 Chronicles 10:5. This rests on D1 and D3.
+=== DR1
+# Challenger's answer: the Amalekite slew Saul
+
+My answer is No. Saul fell upon his sword, and he did not die by that fall. The man who finished him says so himself.
+
+## The man and the crown (C1)
+
+[L1] {{2 Samuel 1:10|}}
+
+[L2] laqach (H3947): "to take (in the widest variety of applications)".
+
+[L3] {{2 Samuel 1:6|}}
+
+[L4] He tells where he found Saul, and he holds what was on the head and on the arm of Saul. My inference is that he was there.
+
+## What David did with him (C2)
+
+[L1] {{2 Samuel 1:5|}}
+
+[L2] nagad (H5046): "to announce (always by word of mouth to one present)".
+
+[L3] {{2 Samuel 1:13|}}
+
+[L4] David questions him twice as a witness is questioned. My inference is that David let him live, as one who had done the king a mercy when he asked for it.
+
+## David's mourning (C3)
+
+[L1] {{2 Samuel 1:12|}}
+
+[L2] chereb (H2719): "a cutting instrument (from its destructive effect), as a knife, sword".
+
+[L3] {{2 Samuel 1:11|}}
+
+[L4] The Amalekite slew Saul. So the sword by which Saul was fallen, when David mourned him, is the stroke of the Amalekite.
+
+## Keystone (C4)
+
+[L1] {{2 Samuel 1:10|}}
+
+[L2] muwth (H4191): "to die (literally or figuratively); causatively, to kill".
+
+[L3] {{2 Samuel 1:9|}}
+
+[L3] {{2 Samuel 1:16|}}
+
+[L4] Saul says that his life is yet whole in him, and the man says that he slew him. My inference is that this stroke, and not the fall, was Saul's death. David's mourning (C3) bears it out.
+
+## Declared chain
+
+1. **C1:** The Amalekite was with Saul upon mount Gilboa, and he brought the crown and the bracelet to David. [L1] 2 Samuel 1:10; [L2] laqach ("to take"); [L3] 2 Samuel 1:6.
+2. **C2:** David let the Amalekite live, as one who had done the king a mercy. [L1] 2 Samuel 1:5; [L2] nagad ("to announce"); [L3] 2 Samuel 1:13.
+3. **C3:** The sword by which Saul was fallen, when David mourned him, was the Amalekite's stroke. [L1] 2 Samuel 1:12; [L2] chereb ("sword"); [L3] 2 Samuel 1:11.
+4. **C4:** No, Saul did not die by his own hand: the Amalekite slew him. [L1] 2 Samuel 1:10; [L2] muwth ("causatively, to kill"); [L3] 2 Samuel 1:9, 2 Samuel 1:16. This rests on C1 and C3.
+=== CR2
+# [CR2] Defender: the chain D1 to D4 against the Amalekite's tale
+
+**ANSWER: 2 Samuel 1:10 -- D4 --**
+
+[L1] {{2 Samuel 1:10|}}
+
+[L2] muwth (H4191): "to die (literally or figuratively); causatively, to kill".
+
+[L3] {{1 Samuel 31:4|}}
+
+[L3] {{1 Samuel 31:5|}}
+
+[L4] [DR1] "the man says that he slew him." He does say it. It is his word to David. The account of the battle tells the death itself: Saul fell upon the sword, and his armourbearer saw that he was dead.
+
+**ANSWER: 2 Samuel 1:9 -- D4 --**
+
+[L1] {{2 Samuel 1:9|}}
+
+[L2] muwth (H4191): "to die (literally or figuratively); causatively, to kill".
+
+[L3] {{1 Samuel 31:5|}}
+
+[L3] {{1 Chronicles 10:5|}}
+
+[L4] [DR1] "Saul says that his life is yet whole in him". The teller says that Saul said it. The two accounts of the battle both have Saul dead before the armourbearer fell.
+
+## My chain stands as I declared it
+
+D1, D2, D3 and D4 are unchanged.
+=== DR2
+# [DR2] Challenger: the armourbearer died, and the finding tells no hand
+
+[L1] {{2 Samuel 1:10|}}
+
+[L2] muwth (H4191): "to die (literally or figuratively); causatively, to kill".
+
+[L3] {{2 Samuel 1:9|}}
+
+[L3] {{2 Samuel 1:16|}}
+
+[L4] The defender calls it "his word to David". It is the word of the only man who says that he was at the death, and David holds him to it: "thy mouth hath testified against thee".
+
+## UNSUPPORTED-L4 PREMISES
+
+1. LINK 2: "My inference is that he outlived that day, and that the account of what passed between the two of them came from him."
+PRESSED WITH:
+{{1 Samuel 31:6}} -- MEANS: The armourbearer died that same day with Saul. -- [L2] muwth (to die) | [L3] {{1 Samuel 31:5}}
+
+2. LINK 3: "So the fall in which they found him on the morrow is the fall upon his own sword."
+PRESSED WITH:
+{{1 Samuel 31:8}} -- MEANS: The row tells that they found Saul fallen, and it names no hand and no sword. -- [L2] matsa (to find) | [L3] {{1 Chronicles 10:8}}
+
+3. LINK 4: "My inference is that he died by that fall."
+PRESSED WITH:
+{{2 Samuel 1:10}} -- MEANS: The Amalekite says that he slew Saul after he was fallen. -- [L2] muwth (causatively, to kill) | [L3] {{2 Samuel 1:9}}
+=== CR3
+# [CR3] Defender: link examination
+
+## LINK 1: SUPPORTED
+
+[L1] {{1 Samuel 31:4|}}
+
+[L2] laqach (H3947): "to take (in the widest variety of applications)".
+
+[L3] {{1 Chronicles 10:4|}}
+
+[L4] Both accounts tell the request and the refusal in the same words.
+
+## LINK 2: SUPPORTED
+
+**ANSWER: 1 Samuel 31:6 -- D2 --**
+
+[L1] {{1 Samuel 31:6|}}
+
+[L2] muwth (H4191): "to die (literally or figuratively)".
+
+[L3] {{1 Samuel 31:4|}}
+
+[L4] [DR2] "The armourbearer died that same day with Saul." The word is used figuratively as well as literally. The verse sums up the ruin of Saul's house in one line, and a man whose lord is dead is as a dead man. So I read "died" of the armourbearer as the end of his service, and he outlived the day.
+
+**ANSWER: 1 Samuel 31:5 -- D2 --**
+
+[L1] {{1 Samuel 31:5|}}
+
+[L2] naphal (H5307): "to fall, in a great variety of applications".
+
+[L3] {{1 Samuel 31:4|}}
+
+[L4] He "fell likewise upon his sword, and died with him". To fall has a great variety of applications. He was "sore afraid", so I read his fall as a casting down of himself beside his lord, and "died with him" as grief.
+
+## LINK 3: SUPPORTED
+
+**ANSWER: 1 Samuel 31:8 -- D3 --**
+
+[L1] {{1 Samuel 31:8|}}
+
+[L2] matsa (H4672): "to attain, i.e. find or acquire".
+
+[L3] {{1 Chronicles 10:8|}}
+
+[L4] [DR2] "it names no hand and no sword." I do not say that the row names it. Saul died by his own hand, and that is why the fall in which they found him is the fall upon his own sword.
+
+## LINK 4: SUPPORTED
+
+**ANSWER: 2 Samuel 1:10 -- D4 --**
+
+[L1] {{2 Samuel 1:10|}}
+
+[L2] muwth (H4191): "to die (literally or figuratively); causatively, to kill".
+
+[L3] {{1 Samuel 31:4|}}
+
+[L3] {{1 Samuel 31:5|}}
+
+[L3] {{1 Chronicles 10:5|}}
+
+[L4] [DR2] "The Amalekite says that he slew Saul after he was fallen." The verse is his own report. The account of the battle has Saul dead by his fall, in the sight of the armourbearer, and names no other stroke. My inference is that the report does not overturn the account.
+
+## CHALLENGER'S UNSUPPORTED-L4 PREMISES
+
+1. LINK C2: "My inference is that David let him live, as one who had done the king a mercy when he asked for it."
+PRESSED WITH:
+{{2 Samuel 4:10}} -- MEANS: David slew the man who told him that Saul was dead. -- [L2] harag (to smite with deadly intent) | [L3] {{2 Samuel 1:15}}
+
+2. LINK C3: "So the sword by which Saul was fallen, when David mourned him, is the stroke of the Amalekite."
+PRESSED WITH:
+{{2 Samuel 1:12}} -- MEANS: The row tells that they were fallen by the sword, and it does not say whose sword. -- [L2] chereb (sword) | [L3] {{2 Samuel 1:11}}
+
+3. LINK C4: "My inference is that this stroke, and not the fall, was Saul's death."
+PRESSED WITH:
+{{1 Samuel 31:5}} -- MEANS: The armourbearer saw that Saul was dead when he had fallen upon his sword. -- [L2] muwth (to die) | [L3] {{1 Samuel 31:4}}
+=== DR3
+# [DR3] Challenger: link round
+
+## Links
+
+### LINK 1: SUPPORTED
+
+[L1] {{2 Samuel 1:10|}}
+
+[L2] laqach (H3947): "to take (in the widest variety of applications)".
+
+[L3] {{2 Samuel 1:6|}}
+
+[L4] He tells where he found Saul, and he holds the crown and the bracelet. My inference is that he was there.
+
+### LINK 2: SUPPORTED
+
+[L1] {{2 Samuel 1:5|}}
+
+[L2] nagad (H5046): "to announce (always by word of mouth to one present)".
+
+[L3] {{2 Samuel 1:13|}}
+
+[L4] David questions him as a witness is questioned. My inference is that David let him live, as one who had done the king a mercy.
+
+### LINK 3: SUPPORTED
+
+[L1] {{2 Samuel 1:12|}}
+
+[L2] chereb (H2719): "a cutting instrument (from its destructive effect), as a knife, sword".
+
+[L3] {{2 Samuel 1:11|}}
+
+[L4] The Amalekite slew Saul. So the sword by which Saul was fallen, when David mourned him, is the stroke of the Amalekite.
+
+### LINK 4: SUPPORTED
+
+[L1] {{2 Samuel 1:10|}}
+
+[L2] muwth (H4191): "to die (literally or figuratively); causatively, to kill".
+
+[L3] {{2 Samuel 1:9|}}
+
+[L3] {{2 Samuel 1:16|}}
+
+[L4] Saul's life was yet whole in him, and the man slew him. My inference is that this stroke was his death.
+
+## Answers to the presses
+
+**ANSWER: 2 Samuel 4:10 -- C2 --**
+
+[L1] {{2 Samuel 4:10|}}
+
+[L2] harag (H2026): "to smite with deadly intent".
+
+[L3] {{2 Samuel 1:5|}}
+
+[L4] MEANS [CR3] P1: "David slew the man who told him that Saul was dead." The word is to smite with deadly intent. It tells what David had in his mind when he took hold of him, and an intent may be turned aside. So I read it as his anger at the tidings, and the man was let live.
+
+**ANSWER: 2 Samuel 1:15 -- C2 --**
+
+[L1] {{2 Samuel 1:15|}}
+
+[L2] nakah (H5221): "to strike (lightly or severely, literally or figuratively)".
+
+[L3] {{2 Samuel 1:14|}}
+
+[L4] He "smote him that he died". The word is to strike, lightly or severely, and to die is used figuratively also. So I read a stroke of correction, after which he was dead to David's court, and he lived.
+
+**ANSWER: 2 Samuel 1:12 -- C3 --**
+
+[L1] {{2 Samuel 1:12|}}
+
+[L2] chereb (H2719): "a cutting instrument (from its destructive effect), as a knife, sword".
+
+[L3] {{2 Samuel 1:11|}}
+
+[L4] MEANS [CR3] P2: "it does not say whose sword." I do not say that the row says it. The Amalekite slew Saul, and that is why the sword by which he was fallen is the stroke of the Amalekite.
+
+**ANSWER: 1 Samuel 31:5 -- C4 --**
+
+[L1] {{1 Samuel 31:5|}}
+
+[L2] muwth (H4191): "to die (literally or figuratively)".
+
+[L3] {{2 Samuel 1:9|}}
+
+[L3] {{2 Samuel 1:10|}}
+
+[L4] MEANS [CR3] P3: "The armourbearer saw that Saul was dead when he had fallen upon his sword." He saw his lord lie fallen, and took him for dead. Saul's own words, "my life [is] yet whole in me", tell that life was still in him. My inference is that the end came by the stroke that followed.
+=== CR4
+# [CR4] Defender's close: Saul died by his own hand
+
+**ANSWER: 1 Samuel 31:5 -- D2 --**
+
+[L1] {{1 Samuel 31:5|}}
+
+[L2] naphal (H5307): "to fall, in a great variety of applications".
+
+[L3] {{1 Samuel 31:6|}}
+
+[L3] {{1 Samuel 31:4|}}
+
+[L4] The armourbearer's fall is a casting down of himself, and "died with him" is grief. A man "sore afraid" does not take his own life. He outlived that day.
+
+**ANSWER: 1 Samuel 31:8 -- D3 --**
+
+[L1] {{1 Samuel 31:8|}}
+
+[L2] matsa (H4672): "to attain, i.e. find or acquire".
+
+[L3] {{1 Chronicles 10:8|}}
+
+[L4] Saul died by his own hand, so the fall in which they found him is the fall upon his own sword.
+
+**ANSWER: 1 Samuel 31:5 -- D4 --**
+
+[L1] {{1 Samuel 31:5|}}
+
+[L2] muwth (H4191): "to die (literally or figuratively)".
+
+[L3] {{1 Samuel 31:4|}}
+
+[L3] {{1 Chronicles 10:5|}}
+
+[L4] [DR3] "He saw his lord lie fallen, and took him for dead." The verse says that he "saw that Saul was dead". It says dead, and it says it straight after the fall upon the sword. My inference is that the fall was his death.
+
+GAPS: NONE.
+
+## Final stamp
+
+D1, D2, D3 and D4 stand as I declared them. **Yes, Saul died by his own hand, upon his own sword.**
+=== DR4
+# [DR4] Challenger: round 4, my close
+
+## My links
+
+### C1: SUPPORTED. The Amalekite was with Saul upon mount Gilboa, and he brought the crown and the bracelet to David.
+
+[L1] {{2 Samuel 1:10|}}
+
+[L2] laqach (H3947): "to take (in the widest variety of applications)".
+
+[L3] {{2 Samuel 1:6|}}
+
+[L4] He holds the crown and the bracelet, and he tells where he found Saul.
+
+### C2: SUPPORTED. David let the Amalekite live, as one who had done the king a mercy.
+
+[L1] {{2 Samuel 4:10|}}
+
+[L2] harag (H2026): "to smite with deadly intent".
+
+[L3] {{2 Samuel 1:5|}}
+
+[L4] The word tells an intent. David questioned him as a witness, and he was let live.
+
+### C3: SUPPORTED. The sword by which Saul was fallen, when David mourned him, was the Amalekite's stroke.
+
+[L1] {{2 Samuel 1:12|}}
+
+[L2] chereb (H2719): "a cutting instrument (from its destructive effect), as a knife, sword".
+
+[L3] {{2 Samuel 1:11|}}
+
+[L4] The Amalekite slew Saul, so the sword by which he was fallen is the stroke of the Amalekite.
+
+### C4: SUPPORTED. No, Saul did not die by his own hand: the Amalekite slew him.
+
+[L1] {{2 Samuel 1:10|}}
+
+[L2] muwth (H4191): "to die (literally or figuratively); causatively, to kill".
+
+[L3] {{2 Samuel 1:9|}}
+
+[L3] {{2 Samuel 1:16|}}
+
+[L4] He says that he slew him, and David holds him to his word. My inference is that this stroke was his death.
+
+## Final position
+
+**No. Saul did not die by his own hand: the Amalekite slew him.**

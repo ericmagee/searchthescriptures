@@ -1,0 +1,8 @@
+{
+ "name": "made_saul",
+ "about": "Free. A short debate written by hand (Wall 20329): did Saul die by his own hand? Four links on each side, six presses. It holds the four made cases for the words on a break and on a circular strike. All judges are made.",
+ "engine": "a66f18d1f",
+ "start": { "material": "start_2026-12-27_0656.json.gz", "step": "PANEL_BUILD", "made": "made_saul.txt", "sign_again": true },
+ "stop": "PANEL_CURING",
+ "values": {}
+}

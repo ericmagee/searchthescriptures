@@ -1,6 +1,6 @@
 // The simulator's own data: verses, words and lexicon from a dated file. It has no road to the live database.
 import { gunzipSync } from 'node:zlib';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { SIM_ROOT } from './engine.mts';
 
@@ -12,6 +12,8 @@ const key = (r: any) => `${r.book}|${r.chapter}|${r.verse}`;
 
 export function makeData(state: any, missing: Set<string>, transports: any = {}) {
   const d = readMaterial('words.json.gz');
+  // Rows added later (add_words.mts): a verse or number that an earlier file holds is not taken twice.
+  for (const f of readdirSync(join(SIM_ROOT, 'material')).filter(f => /^words_.*\.json\.gz$/.test(f)).sort()) { const x = readMaterial(f); for (const [part, k] of [['original_words', key], ['kjv_word_map', key], ['verses', key], ['lexicon', (r: any) => r.strongs_number], ['renderings', (r: any) => r.strongs_number]] as Array<[string, (r: any) => string]>) { const have = new Set(d[part].map(k)); d[part].push(...x[part].filter((r: any) => !have.has(k(r)))); } }
   const verses = new Map(d.verses.map((v: any) => [key(v), v]));
   const group = (rows: any[], k: (r: any) => string) => { const m = new Map<string, any[]>(); for (const r of rows) { const x = k(r); (m.get(x) ?? m.set(x, []).get(x)!).push(r); } return m; };
   const inPlace = (rows: any[]) => [...rows].sort((a, b) => a.word_position - b.word_position);

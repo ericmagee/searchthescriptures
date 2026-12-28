@@ -18,6 +18,7 @@ node --experimental-strip-types --no-warnings debate_simulator/sim.mts debate_si
 | `compare.mts <run A> <run B>` | old against new: each decision and each page that differs |
 | `set.mts <old commit> <new commit> [part of a name]` | plays every kept situation on both versions, about four minutes, and prints which are the same and which differ. Run it after each repair |
 | `check.mts [part of a name]` | proves the simulator true: it plays two live debates (12-26 08:49 on 41b6c6bc0, 12-27 06:56 on a66f18d1f) with the replies they stored, and sets 89 pages beside the live ones, letter for letter |
+| `add_words.mts <rows> <name>` | adds verses and words to the simulator's own data (part 4, a debate written by hand) |
 | `make_material.mts <record> <replies> <date_time>` | makes starting material and proof out of a stored debate (part 7) |
 
 `--engine` plays the same situation on another version of the engine. A commit must be in your copy of git; if it is not, fetch its branch.
@@ -56,6 +57,7 @@ A situation is one JSON file in `situations/`.
 | `start.state` | any field of the debate's record to set by hand before play |
 | `start.edits` | words changed in a round before play: `[{"round":"CR3","find":"...","put":"..."}]`; see `escaped_quote` |
 | `start.entries` | lines already entered as bad testimony; see `bad_testimony_counts` |
+| `start.made` | a debate written by hand, a file in `material/`; see below |
 | `stop` | the step to stop before |
 | `values` | what each role decides |
 | `faults` | replies that go wrong |
@@ -63,6 +65,8 @@ A situation is one JSON file in `situations/`.
 | `recorded` | the replies a live debate stored, given again by the same seats. With `"recorded_else": "made"` a made reply stands in where that debate has none, and the result counts them. So one debate can be played on many versions with the judges' words held fixed: what then changes is the work of the engine; see `collapse_12-25` and `all_undecided_12-27` |
 | `expected` | `{"result":"...","rule":"...","by":"..."}`: what must come out, the rule or ruling it rests on, and the seat that wrote it before the run. That seat did not build the change |
 | `switches` | engine settings to turn on or off, for example `{"PRESS_CHECK_MARKS_ENABLED":"true"}` |
+
+**What to run for what:** `situations/INDEX.md` lists every kept situation with one line on what it is for. After you add one, run `python3 -I make_index.py` in this folder.
 
 Everything before `start.step` is starting material. Every decision from that step on is new.
 
@@ -119,6 +123,14 @@ A value for one item goes before the default for its kind, and a judge's own val
 | `faults` | by stage: `bad_pin`, `omit_layers`, `drop_press`, `missing_link_format`, `bar_violation`, `name_oracle` |
 
 `node --experimental-strip-types debate_simulator/test_debaters.mts` proves it. The Oracle's round is sent back once for its witnesses: a made Oracle does not lay them, and the engine is right to ask.
+
+In `rounds` the key is the number of the round. A press may stand without `assumes`.
+
+### A debate written by hand
+
+`"start": {"material": "start_2026-12-27_0656.json.gz", "step": "PANEL_BUILD", "made": "made_saul.txt", "sign_again": true}` lays eight whole rounds of your own before the judges; see `made_saul`. The file stands in `material/`: its first line is `TOPIC: ...`, then each round follows under its own head, `=== CR1` to `=== DR4`. Write `{{1 Samuel 31:4|}}` for the reference, a colon and the verse in quotation marks, and `{{1 Samuel 31:4}}` for the same without the colon; the verse is filled from the material as it stands in the record. The stored debate named under `material` then gives only the models, the order of the judges and the agreements; nothing else of it stays. The Dashboard is empty, so no line is entered and no link is conceded by it.
+
+If a verse is missing, the run stops and names it. A word that is missing is named at the end of the run. To add them, read the rows from the live record by hand (`kjv_verses`, `original_words`, `kjv_word_map`, `lexicon_words`, and the function `kjv_renderings`), save them as one file `{"verses":[...],"original_words":[...],"kjv_word_map":[...],"lexicon":[...],"renderings":[...]}`, and run `node --experimental-strip-types debate_simulator/add_words.mts <file> <short name>`. H9030 to H9034 are marks for endings; the live lexicon has no row for them either.
 
 ### Before the panel: the `dashboard` values
 
@@ -180,6 +192,22 @@ Use a model only where new wording or a new argument is what you are testing.
 
 **A judge must sign the rules it is tested on.** The material holds the agreement a judge signed on the version of that debate. Where the version played has other words in the agreement, put `"sign_again": true` under `start`: every judge and enforcer then signs the agreement of the version played before anything else, and the run prints whether the words are the same.
 
+### The Dashboard step with the words of a live debate
+
+`"recorded_dashboard": true`, with a start at `BAD_TESTIMONY_DASHBOARD`, plays the step after Round 4 with the replies its readers gave in the debate of the material: the two admins, and the two readers of the facts and of the keystone lines. No model is called. The run prints the facts as sorted, the links entered as conceded and the entries with their counts. See `dashboard_12-25` and `dashboard_12-27`. To ask what one reply decided, plug another in its place, as `dashboard_12-25_fact_sorted_other` does.
+
+A fault that changes nothing in the reply it is laid on stops the run, for such a run tests nothing.
+
+### A test change laid on a copy
+
+`"patch": "name"` in a situation, or `--patch name`, lays `patches/name.patch` on this simulator's own copy of the version and plays that. No branch and no version of the engine holds it, and every run says so in its first line. A change that does not fit exactly stops the run. `--switches A=true,B=false` sets settings for one run. Play a situation with and without the change and compare the pages: with a change that sits behind a setting, the pages must be equal while the setting is off.
+
+`held_words_on_live` holds the words on undecided presses of bc3e9d09e joined to a66f18d1f; its setting is `UNDECIDED_PRESSES_FINAL_ENABLED`. `charge_sentence` holds the three places of Wall 20257 and 20260.
+
+### The sides changed
+
+`charge_sides_changed` plays a whole debate with the plain debater as Defender and the Oracle as Challenger: put `request` with the two profiles under `start`.
+
 ## 5. How to read a result
 
 The result opens with the items the operator reads first: the word of each judge, the challenges each left undecided, the links the Dashboard conceded and those taken back, whether the entries of bad testimony that count stand on each judge's page, and whether every decision shows all four layers. `compare.mts` prints the same head, old beside new. It ends with what is not proved and not played.
@@ -211,7 +239,7 @@ Read in this order: `ended` and `ERROR`; `OUTCOME` and the three judges; `sent b
 
 ## 7. How to copy it
 
-Copy the folder under a new name, for example `debate_simulator_<your seat>/`, and work there. A copy shares nothing with another: its own engines, runs and situations. To keep a situation that others should have, put it back in the template's `situations/` with its `about` line.
+The copy must stand in a clone of the repository that holds the commits you play, since the engine is taken out of git. Copy the folder under a new name, for example `debate_simulator_<your seat>/`, and work there. A copy shares nothing with another: its own engines, runs and situations. To keep a situation that others should have, put it back in the template's `situations/` with its `about` line.
 
 New starting material: read two pieces of the stored record by hand, `record` and `replies`, save each as a file, and run `make_material.mts`. `record` is `debate_checkpoints.checkpoint` without `panel_judgments`, `panel_prompts`, `panel_prompt`, `panel_meta`, `conversation_history`, `enforcer_log`, `central_enforcer_ref` and `call_costs`. `replies` holds `conv` (each judge's conversation from the fifth message on), `p6`, `central`, `first` (check sums of the first pages), `costs` (step, seat, end, error of each call) and `debaters` (`conversation_history`). Then play it; the result names each verse and word that `material/words.json.gz` lacks.
 
@@ -234,19 +262,3 @@ New starting material: read two pieces of the stored record by hand, `record` an
 | `the live site runs vercel-dashboard/engine, and there these files differ` | the commit changed one copy of the engine and not the other |
 | `NOT SENT` | the planned calls to a model pass the budget |
 | `NOT TRUE TO THE ENGINE` | do not trust any run until it is mended |
-
-## The Dashboard step with the words of a live debate
-
-`"recorded_dashboard": true`, with a start at `BAD_TESTIMONY_DASHBOARD`, plays the step after Round 4 with the replies its readers gave in the debate of the material: the two admins, and the two readers of the facts and of the keystone lines. No model is called. The run prints the facts as sorted, the links entered as conceded and the entries with their counts. See `dashboard_12-25` and `dashboard_12-27`. To ask what one reply decided, plug another in its place, as `dashboard_12-25_fact_sorted_other` does.
-
-A fault that changes nothing in the reply it is laid on stops the run, for such a run tests nothing.
-
-## A test change laid on a copy
-
-`"patch": "name"` in a situation, or `--patch name`, lays `patches/name.patch` on this simulator's own copy of the version and plays that. No branch and no version of the engine holds it, and every run says so in its first line. A change that does not fit exactly stops the run. `--switches A=true,B=false` sets settings for one run. Play a situation with and without the change and compare the pages: with a change that sits behind a setting, the pages must be equal while the setting is off.
-
-`held_words_on_live` holds the words on undecided presses of bc3e9d09e joined to a66f18d1f; its setting is `UNDECIDED_PRESSES_FINAL_ENABLED`. `charge_sentence` holds the three places of Wall 20257 and 20260.
-
-## The sides changed
-
-`charge_sides_changed` plays a whole debate with the plain debater as Defender and the Oracle as Challenger: put `request` with the two profiles under `start`.

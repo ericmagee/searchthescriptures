@@ -1,10 +1,11 @@
 {
- "name": "model_terra_run_a3_sheet3",
- "about": "PAID, about half a dollar. Run A3 again, sheet 3 from a new start: the held words on the live version, WITHOUT the sentence of Wall 20275 B. It is the control for point P1 of run A4 (Wall 20300, 2). Terra 6.1 alone, first pass. Sheets 2 and 3 together stop at $1.50; sheet 3 only if P1 is UNDERDETERMINED on sheet 2.",
+ "name": "model_terra_rows_made",
+ "about": "PAID. The four made cases in one short debate written by hand (Wall 20329), with the words of Wall 20325 and 20327 A. Terra 6.1 alone, first pass. With the two sheets it stops at $1.50. It waits for the word of W1 (Wall 20327 D).",
  "engine": "a66f18d1f",
  "start": {
   "material": "start_2026-12-27_0656.json.gz",
   "step": "PANEL_BUILD",
+  "made": "made_saul.txt",
   "sign_again": true
  },
  "stop": "PANEL_CURING",
@@ -21,5 +22,5 @@
  "switches": {
   "UNDECIDED_PRESSES_FINAL_ENABLED": "true"
  },
- "patch": "held_words_on_live"
+ "patch": "rows_of_a_break"
 }
