@@ -1468,10 +1468,13 @@ test('DP-12 (Rule 11 v4 DEF-R9-V3-1: multi-verse keystone P1 {V1,V2} with siblin
         const f = makeFixture(side, { v1JudgeGrade: 'MISSES', targetKeystone: true });
         // Make P1 press TWO verses: Matthew 1:23 (V1) and Luke 1:35 (V2)
         f.checklist.collisions[0].verse = 'Matthew 1:23; Luke 1:35';
+        (f.checklist.collisions[0] as any).verses = ['Matthew 1:23', 'Luke 1:35'];
         f.solSeat.verdict_ledger.collisions[0].verse = 'Matthew 1:23; Luke 1:35';
+        (f.solSeat.verdict_ledger.collisions[0] as any).verses = ['Matthew 1:23', 'Luke 1:35'];
         f.solSeat.verdict_ledger.collisions[0].pressed_verse =
           'Luke 1:35 "The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God."';
         f.solSeat.verdict_ledger.collisions[0].quoted_answer = ANS_LUKE135;
+        f.solSeat.verdict_ledger.collisions[0].layers = GOOD_LAYERS_LUKE135;
 
         // Add V2 (Luke 1:35) initially MISSES, Enforcer ref = MEETS
         f.checklist.pressed_verses.push({
