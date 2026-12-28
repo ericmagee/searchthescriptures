@@ -3869,10 +3869,19 @@ function premiseOfHead(annot: string | undefined, linkNum: number): number {
   return Number.isInteger(named) && named >= 1 && named <= 12 ? named : linkNum;
 }
 
+/** The declared link that the gloss of a head names, `LINK <n> (chain C<k>)` or `(chain D<k>)`; a range names none. */
+function chainLinkOfHead(gloss: string, side: LedgerSide, declared: { has(id: string): boolean }): string | null {
+  const p = side === 'DEFENDER' ? 'D' : 'C';
+  const id = gloss
+    .match(new RegExp(`\\bchain\\s+(${p}(?:\\d+|K))\\b(?!\\s*(?:to|through|thru|-|\\u2013|\\u2014)\\s*${p}(?:\\d+|K)\\b)`, 'i'))?.[1]
+    .toUpperCase();
+  return id && declared.has(id) ? id : null;
+}
+
 /**
  * Wall 20663 D: a close that heads a number which the declared chain does not have, and the list of pressed premises
- * has, counts by the premises in all its heads. The map gives each premise its one link; a premise that the list sets
- * under two links has none. `null` where the close counts by the chain. Both sides alike.
+ * has, counts by the premises in all its heads, whether they read `C<n>`, `D<n>` or `LINK <n>`. The map gives each
+ * premise its one link; a premise that the list sets under two links has none. `null` where the close counts by the chain. Both sides alike.
  */
 function closeHeadsByPremise(
   rounds: Record<string, string | null | undefined>,
@@ -3888,11 +3897,13 @@ function closeHeadsByPremise(
     if (id && Number.isInteger(c.premise) && c.premise >= 1) links.set(c.premise, (links.get(c.premise) || new Set()).add(id));
   }
   // A gloss may stand between the number and its mark, as in the head of a narrowing; a round tag there quotes the other side.
-  const headRe = new RegExp(`^(?:LINK\\s+)?${p}(\\d+)((?:\\s*(?:\\[[^\\]\\n]*\\]|\\([^)\\n]*\\)))*)\\s*(?:(?::|\\.|--|\\u2014|\\u2013)\\s*(.*)|$)`, 'i');
+  const headRe = new RegExp(`^(?:LINK\\s+(\\d+)|(?:LINK\\s+)?${p}(\\d+))((?:\\s*(?:\\[[^\\]\\n]*\\]|\\([^)\\n]*\\)))*)\\s*(?:(?::|\\.|--|\\u2014|\\u2013)\\s*(.*)|$)`, 'i');
   let byPremise = false;
   forEachOwnRoundLine(rounds, side, (line, _clean, rk) => {
     const m = rk === (side === 'DEFENDER' ? 'CR4' : 'DR4') ? line.match(headRe) : null;
-    if (m && !/\[\s*[CD]R[1-4]\s*\]/i.test(m[2]) && !/^\[\s*[CD]R[1-4]\s*\]/i.test(m[3] || '') && links.has(Number(m[1])) && !declared.has(`${p}${Number(m[1])}`)) byPremise = true;
+    if (!m || /\[\s*[CD]R[1-4]\s*\]/i.test(m[3]) || /^\[\s*[CD]R[1-4]\s*\]/i.test(m[4] || '')) return;
+    const num = m[1] ? premiseOfHead(m[3], Number(m[1])) : Number(m[2]);
+    if (links.has(num) && !declared.has(`${p}${num}`)) byPremise = true;
   });
   if (!byPremise) return null;
   return new Map([...links].filter(([, ids]) => ids.size === 1).map(([n, ids]) => [n, [...ids][0]]));
@@ -4060,18 +4071,10 @@ export function extractDeclaredNarrowedLinkIds(
     }
     const linkNum = Number(m[1]);
     let resolved: string | null = null;
-    if (side === 'CHALLENGER' && chalDeclared) {
-      // WALL-20324 B: where a Challenger LINK head explicitly names "chain C<n>" (or "chain CK")
-      // and that link was declared in [DR1], take that declared link before the premise map.
-      const chainHeadM = headingStripped.match(
-        /\bchain\s+(C\d+|CK)\b(?!\s*(?:to|through|thru|-|\u2013|\u2014)\s*C(?:\d+|K)\b)/i,
-      );
-      if (chainHeadM) {
-        const namedChainId = chainHeadM[1].toUpperCase();
-        if (getRound1LinkMap().has(namedChainId)) {
-          resolved = namedChainId;
-        }
-      }
+    if (side === 'DEFENDER' || chalDeclared) {
+      // WALL-20324 B, WALL-20717 E 1: where a LINK head explicitly names "chain C<n>" or "chain D<n>" of its own side
+      // and that link was declared in Round 1, take that declared link before the premise map or the number.
+      resolved = chainLinkOfHead(m[3] || '', side, getRound1LinkMap());
     }
     if (!resolved && rk === closeRoundKey && closeByPremise) {
       addByPremise(closeByPremise, premiseOfHead(m[3], linkNum), keptNorm);
@@ -4283,13 +4286,15 @@ export function findLastRoundOfOwnLinks(
   const chalDeclaredLast = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
   const chalPremMapLast = chalDeclaredLast ? challengerPremiseMapForRounds(rounds) : null;
   const closeByPremise = closeHeadsByPremise(rounds, side);
+  const checklist = closeByPremise ? extractCanonicalChecklist(rounds) : null;
+  const declared = new Set((checklist ? (side === 'DEFENDER' ? checklist.defender_links : checklist.challenger_links) : []).map(l => l.id.toUpperCase()));
   forEachOwnRoundLine(rounds, side, (line, _clean, rk) => {
     const n = Number(rk[2]);
     const lm = line.match(linkHeadRe);
     if (lm) {
       const resolved =
         n === 4 && closeByPremise
-          ? closeByPremise.get(premiseOfHead(lm[2], Number(lm[1])))
+          ? chainLinkOfHead(lm[2] || '', side, declared) || closeByPremise.get(premiseOfHead(lm[2], Number(lm[1])))
           : ownLinkId(side, Number(lm[1]), lm[2], {
               chalDeclaredInDr1: chalDeclaredLast,
               premiseToLink: chalPremMapLast,

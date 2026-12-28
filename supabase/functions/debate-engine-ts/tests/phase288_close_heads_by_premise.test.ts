@@ -92,19 +92,20 @@ const bothSides = (heads: string[], list = CR3): [string[], string[]] => [
 ];
 const alike = (heads: string[], want: string[], list = CR3): void => assert.deepEqual(bothSides(heads, list), [want, want], heads[0]);
 
-for (const head of ['C', 'LINK ']) {
-  test(`head "${head}<n>": premise and link of one number are the keystone: it is held, whatever the kept words`, () => {
-    alike([`### ${head}4: ${OWN_WORDS}`, '### C6: SUPPORTED.'], ['C4'], SAME_NUMBER);
-    alike([`### ${head}4: ${KEPT}`, '### C6: SUPPORTED.'], ['C4'], SAME_NUMBER);
+// Wall 20722: the head that turns the reading may itself be a bare LINK head.
+for (const [head, turn] of [['C', '### C6: SUPPORTED.'], ['LINK ', '### C6: SUPPORTED.'], ['LINK ', '### LINK 6: SUPPORTED.'], ['C', '### LINK 6: SUPPORTED.']]) {
+  test(`head "${head}<n>", turned by "${turn}": premise and link of one number are the keystone: it is held, whatever the kept words`, () => {
+    alike([`### ${head}4: ${OWN_WORDS}`, turn], ['C4'], SAME_NUMBER);
+    alike([`### ${head}4: ${KEPT}`, turn], ['C4'], SAME_NUMBER);
   });
-  test(`head "${head}<n>": the premise of the keystone under another number: only the keystone's own words hold it`, () => {
-    alike([`### ${head}1: ${OWN_WORDS}`, '### C6: SUPPORTED.'], ['C4']);
-    alike([`### ${head}1: ${KEPT}`, '### C6: SUPPORTED.'], []);
-    alike([`### ${head}3: ${KEPT}`, '### C6: SUPPORTED.'], []);
+  test(`head "${head}<n>", turned by "${turn}": the premise of the keystone under another number: only the keystone's own words hold it`, () => {
+    alike([`### ${head}1: ${OWN_WORDS}`, turn], ['C4']);
+    alike([`### ${head}1: ${KEPT}`, turn], []);
+    alike([`### ${head}3: ${KEPT}`, turn], []);
   });
-  test(`head "${head}<n>": a premise under two links holds nothing, a premise of another link holds that link`, () => {
-    alike([`### ${head}1: ${OWN_WORDS}`, '### C6: SUPPORTED.'], [], TWO_LINKS);
-    alike([`### ${head}2: ${KEPT}`, '### C6: SUPPORTED.'], ['C3']);
+  test(`head "${head}<n>", turned by "${turn}": a premise under two links holds nothing, a premise of another link holds that link`, () => {
+    alike([`### ${head}1: ${OWN_WORDS}`, turn], [], TWO_LINKS);
+    alike([`### ${head}2: ${KEPT}`, turn], ['C3']);
   });
 }
 test('a gloss in the head, or a head that stands alone, turns the reading; a round tag there does not', () => {
@@ -122,4 +123,33 @@ test('the last round of a link follows a LINK head of such a close by the same m
 test('Round 3 is read as before: a LINK head there is not turned by the close', () => {
   const r = { CR1: '', CR2: '', CR3, CR4: '', DR1, DR2: '', DR3: `# Link round\n\n### LINK 3: ${KEPT}`, DR4: '# Close\n\n### C6: SUPPORTED.' };
   assert.deepEqual([...extractDeclaredNarrowedLinkIds(r, 'CHALLENGER')], ['C4']);
+});
+
+test('Wall 20722: a close of LINK heads alone gives no link that was never declared, both sides', () => {
+  const heads = ['# Close', '', '### LINK 5: SUPPORTED.', '', '### LINK 6: SUPPORTED.'].join('\n');
+  const c = findLastRoundOfOwnLinks({ CR1: '', CR2: '', CR3, CR4: '', DR1, DR2: '', DR3: '', DR4: heads }, 'CHALLENGER');
+  const d = findLastRoundOfOwnLinks({ CR1: swapped(DR1), CR2: '', CR3: '', CR4: heads, DR1: '', DR2: swapped(CR3), DR3: '', DR4: '' }, 'DEFENDER');
+  assert.deepEqual([...c].sort(), [['C2', 4], ['C3', 4]]);
+  assert.deepEqual([...d].sort(), [['D2', 4], ['D3', 4]]);
+});
+test('LINK heads: the premise named in the head goes before the number, and a round tag turns nothing', () => {
+  alike([`### LINK 2: ${OWN_WORDS}`, '### LINK 2 [premise 6]: SUPPORTED.'], ['C3']);
+  const d = (turn: string): string[] => bothSides([`### LINK 2: ${KEPT}`, turn])[1];
+  assert.deepEqual(d('### LINK 6 [premise 2]: SUPPORTED.'), ['C2']);
+  assert.deepEqual(d('LINK 6 [CR4]: "a line"'), ['C2']);
+  assert.deepEqual(d('LINK 6: [CR4] "a line"'), ['C2']);
+});
+test('Wall 20717 E 1: a LINK head that names its chain link is that link, both sides, and its number still shows the count', () => {
+  alike([`### LINK 3 (chain C1): ${KEPT}`], ['C1']);
+  alike([`### LINK 3 (chain C1): ${KEPT}`, '### LINK 6: SUPPORTED.'], ['C1']);
+  alike([`### LINK 1: ${KEPT}`, '### LINK 6 (chain C3): SUPPORTED.'], []);
+  alike([`### LINK 2: ${KEPT}`, '### LINK 6 (chain C3): SUPPORTED.'], ['C3']);
+  assert.deepEqual(bothSides([`### LINK 3 (chain C9): ${KEPT}`])[1], ['C3']);
+  assert.deepEqual(bothSides([`### LINK 3 (chain C1 to C4): ${KEPT}`])[1], ['C3']);
+  alike([`### LINK 2: ${KEPT} It stands with chain C1.`, '### LINK 6: SUPPORTED.'], ['C3']); // named in the kept words, not in the head
+  const heads = ['# Close', '', '### LINK 5: SUPPORTED.', '', '### LINK 6 (chain C1): SUPPORTED.'].join('\n');
+  const c = findLastRoundOfOwnLinks({ CR1: '', CR2: '', CR3, CR4: '', DR1, DR2: '', DR3: '', DR4: heads }, 'CHALLENGER');
+  const d = findLastRoundOfOwnLinks({ CR1: swapped(DR1), CR2: '', CR3: '', CR4: swapped(heads), DR1: '', DR2: swapped(CR3), DR3: '', DR4: '' }, 'DEFENDER');
+  assert.deepEqual([...c].sort(), [['C1', 4], ['C2', 4]]);
+  assert.deepEqual([...d].sort(), [['D1', 4], ['D2', 4]]);
 });
