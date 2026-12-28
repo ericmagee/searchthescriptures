@@ -50,7 +50,13 @@ export interface ReconPrint extends Omit<Asked, 'ref'> {
 
 const refsOf = (s: string): string[] => extractAllCanonicalKjvRefs(s).map(r => r.key);
 const plain = (s: string): string =>
-  s.replace(/\[(?:[CD]R[1-4]|L[1-4])\]/gi, ' ').toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9']+/g, ' ').trim();
+  s
+    .replace(/\[(?:[CD]R[1-4]|L[1-4])\]/gi, ' ')
+    .toLowerCase()
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/(?<![a-z0-9])'|'(?![a-z0-9])/g, ' ')
+    .replace(/[^a-z0-9']+/g, ' ')
+    .trim();
 const prefix = (side: LedgerSide): string => (side === 'DEFENDER' ? 'CR' : 'DR');
 const upper = (s: string): string => s.trim().toUpperCase();
 
@@ -319,6 +325,104 @@ function stands(quote: string, texts: string[]): boolean {
   return holds([quote]) || holds([...quote.matchAll(/["\u201C]([^"\u201C\u201D]+)["\u201D]/g)].map(m => m[1]));
 }
 
+/** Small/function words and form/boilerplate words that carry no part-name weight (WALL-20337 B, WALL-20338, WALL-20339, WALL-20340 B). */
+const PART_IGNORE_WORDS = new Set([
+  // Small/function words (WALL-20338 FUNC)
+  'a', 'an', 'the', 'and', 'or', 'of', 'to', 'in', 'on', 'for', 'by', 'with', 'at', 'from', 'as',
+  'is', 'are', 'was', 'were', 'be', 'been', 'being',
+  'that', 'this', 'these', 'those', 'it', 'its', 'he', 'she', 'his', 'her', 'they', 'their', 'them',
+  'who', 'whom', 'which', 'what', 'whether', 'how', 'when', 'where', 'why',
+  'not', 'no', 'nor', 'so', 'but', 'if', 'then', 'than', 'all', 'any', 'each', 'both',
+  'into', 'upon', 'about', 'over', 'under', 'up', 'out',
+  'does', 'did', 'do', 'has', 'have', 'had', 'can', 'could', 'will', 'would', 'may', 'might', 'must', 'shall', 'should',
+  'other', 'such', 'same', 'own', 'here', 'there', 'while', 'also', 'only', 'still', 'yet',
+  // Form/boilerplate words (WALL-20338 BOILER + WALL-20337 B form list)
+  'means', 'meaning', 'line', 'press', 'answer', 'answers', 'answered', 'side', 'defender', 'challenger', 'round', 'block',
+  'quote', 'quotes', 'quoted', 'sentence', 'word', 'words', 'meets', 'meet', 'met', 'misses', 'miss', 'missed',
+  'accepts', 'accept', 'accepted', 'addresses', 'address', 'addressed', 'stands', 'stand',
+  'part', 'parts', 'point', 'points', 'claim', 'claims', 'clause', 'clauses', 'component', 'components',
+  'verse', 'link', 'row', 'first', 'second', 'third',
+  'none', 'null', 'undefined', 'whole', 'entire', 'full', 'directly', 'fully', 'clearly', 'plainly', 'expressly', 'explicitly', 'n', 'na',
+]);
+
+const carryingWords = (s: string): string[] => {
+  const seen = new Set<string>();
+  for (const w of plain(s).replace(/'/g, ' ').split(/\s+/)) {
+    if (w.length >= 2 && !PART_IGNORE_WORDS.has(w)) seen.add(w);
+  }
+  return [...seen];
+};
+
+/**
+ * Symmetric named-part check for BOTH MEETS and MISSES (WALL-20337 B, WALL-20338, WALL-20339, WALL-20340 B):
+ * 1. part's words stand verbatim in the MEANS line (live rule); OR
+ * 2. part has at least 2 DIFFERENT carrying words (outside PART_IGNORE_WORDS); OR
+ * 3. part has 1 carrying word (>= 4 letters) sharing its first 4 letters with a word in the MEANS line.
+ */
+export function partNamed(part: string | undefined, means: string[]): boolean {
+  const raw = String(part || '').trim();
+  if (!raw || means.length === 0) return false;
+  if (stands(raw, means)) return true;
+  const cw = carryingWords(raw);
+  if (cw.length >= 2) return true;
+  if (cw.length === 1 && cw[0].length >= 4) {
+    const p4 = cw[0].slice(0, 4);
+    const meansWords = carryingWords(means.join(' '));
+    if (meansWords.some(w => w.length >= 4 && w.slice(0, 4) === p4)) return true;
+  }
+  return false;
+}
+
+/**
+ * Extracts a `ReconShown[]` record from a Reconsideration return-page `statement` on an `answer_check`
+ * graded `MEETS` when the return schema omitted `shown` (Repair 3 / D 1, WALL-20338 / WALL-20339 / WALL-20340 B).
+ * Validated through the exact same `reconShownFaults` checks (including symmetric `partNamed`).
+ */
+export function reconShownFromReturnStatement(p: ReconPrint, said: string): ReconShown[] {
+  if (p.kind !== 'answer_check') return [];
+  const text = String(said || '').trim();
+  if (!text) return [];
+  if (/\bNO\s+SENTENCE\b/i.test(text)) {
+    return [{ means: '', part: '', words: 'NO SENTENCE' }];
+  }
+  const quotes = [...text.matchAll(/["\u201C]([^"\u201C\u201D]+)["\u201D]/g)]
+    .map(m => m[1].trim())
+    .filter(Boolean);
+  if (quotes.length === 0) return [];
+  const means = p.means.map(m => m.text);
+  const own = p.blocks.map(b => b.text);
+  const meansIdx = means.length > 0 ? quotes.findIndex(q => stands(q, means)) : -1;
+  const meansQuote = meansIdx >= 0 ? quotes[meansIdx] : '';
+  const nonMeans = quotes
+    .map((q, idx) => ({ q, idx }))
+    .filter(e => e.idx !== meansIdx);
+  const ansStanding = nonMeans.filter(e => stands(e.q, own));
+  const ansEntry = ansStanding.find(e => means.length === 0 || !stands(e.q, means)) ?? null;
+  const words = ansEntry
+    ? ansEntry.q
+    : (nonMeans.find(e => means.length === 0 || !stands(e.q, means))?.q ?? '');
+  let part = '';
+  if (means.length > 0) {
+    // Priority 1: a second verbatim MEANS quotation inside statement.
+    const quotedPart = quotes.find(
+      (q, idx) => idx !== meansIdx && idx !== ansEntry?.idx && stands(q, means),
+    );
+    if (quotedPart) {
+      part = quotedPart;
+    } else {
+      // Priority 2: prose outside quotes carrying a named part (checked by partNamed in reconShownFaults).
+      const outside = text
+        .replace(/["\u201C][^"\u201C\u201D]*["\u201D]/g, ' ')
+        .replace(/\[(?:[CD]R[1-4]|L[1-4])\]/gi, ' ');
+      const proseWords = carryingWords(outside);
+      if (proseWords.length > 0) {
+        part = proseWords.join(' ');
+      }
+    }
+  }
+  return [{ means: meansQuote, part, words }];
+}
+
 /** What the judge has not shown for the grade it ends on. */
 export function reconShownFaults(p: ReconPrint, finalGrade: string, shown: ReconShown[], rounds: Rounds): string[] {
   const grade = upper(finalGrade);
@@ -330,7 +434,7 @@ export function reconShownFaults(p: ReconPrint, finalGrade: string, shown: Recon
     if (shown.length === 0) faults.add('`shown` is not given');
     for (const s of shown) {
       if (means.length > 0 && !stands(s.means || '', means)) faults.add('the MEANS line is not quoted');
-      if (means.length > 0 && !stands(s.part || '', means)) faults.add('no part of the MEANS line is named');
+      if (means.length > 0 && !partNamed(s.part, means)) faults.add('no part of the MEANS line is named');
       if (NO_SENTENCE.test(s.words || '')) {
         if (grade === 'MEETS') faults.add('MEETS is given, and no sentence of the answer is quoted');
         continue;
