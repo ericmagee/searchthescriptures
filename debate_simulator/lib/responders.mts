@@ -52,7 +52,7 @@ export function makeResponders(engine: any, data: any, values: any) {
       return { id: l.id, side: l.side, status, reason: `${l.id} ${status === 'STANDS' ? 'is laid on rows that hold together' : `is graded ${status} on the rows laid`}.`, layers: layersFor(refs[0] || 'Romans 1:3', refs.slice(1), `${l.id} ${status}`), statement: `${l.id} is ${status} because the rows it lays ${status === 'STANDS' ? 'lead to it' : 'do not lead to it'}.`, ...(own.words ? { quoted_line: own.words } : {}), ...(l.is_keystone && page ? { keystone_lines: keystoneLines(cp, page, l) } : {}) };
     });
     const answer_checks = cl.pressed_verses.filter((v: any) => want(v.id)).map((v: any) => {
-      const grade = pick(g, seat, v.id, 'answer') ?? GRADE.answer; const own = ownWords(cp, v.side, v.verse, true, true);
+      const grade = pick(g, seat, v.id, 'answer') ?? GRADE.answer; const own = ownWords(cp, v.side, v.verse, true, true); own.words = pick(g, seat, `quote ${v.id}`, 'quote') ?? own.words; // `quote V2`: the words the judge gives as that side's answer
       const base: any = { id: v.id, side: v.side, verse: v.verse, grade, reason: grade === 'MEETS' ? `The answer takes up ${v.verse}: "${own.words}"` : `The answer leaves ${v.verse} without its rows.`, quoted_answer: own.words };
       if (grade !== 'MEETS') { base.layers = layersFor(v.verse, [...(v.defender_laid_rows || []), ...(v.challenger_laid_rows || [])], `${v.verse} is left unanswered`); base.missed_half = v.means; }
       base.statement = grade === 'MEETS' ? `It meets the press, for it says "${own.words}"` : `It misses the press at ${v.verse}.`;

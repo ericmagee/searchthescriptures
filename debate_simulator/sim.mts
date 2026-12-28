@@ -40,6 +40,8 @@ if (D && before('BAD_TESTIMONY_DASHBOARD')) {
 }
 for (const n of [2, 3]) if (before(`MID_DEBATE_GRANTS_R${n}`) && cp.mid_debate_grants) delete cp.mid_debate_grants[`after_r${n}`];
 merge(cp, S.start.state);
+// Words changed in a round before the start: start.edits = [{ round, find, put }]. The first place where `find` stands is taken.
+for (const e of S.start.edits || []) { const t = String(cp.rounds?.[e.round] || ''); if (!t.includes(e.find)) throw new Error(`SIMULATOR: the words to change do not stand in ${e.round}: ${e.find.slice(0, 80)}`); cp.rounds[e.round] = t.replace(e.find, () => e.put); for (const r of cp.round_records || []) if (r.round_key === e.round) r.text = cp.rounds[e.round]; }
 // Lines entered as bad testimony before the start: start.entries = [{ side, round, quote, class, link_id, entered_after_round }].
 for (const e of S.start.entries || []) {
   if (!String(cp.rounds?.[e.round] || '').includes(e.quote)) throw new Error(`SIMULATOR: the quote of an entry does not stand in ${e.round}: ${e.quote.slice(0, 80)}`);

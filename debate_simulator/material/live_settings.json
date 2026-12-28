@@ -1,5 +1,5 @@
 {
- "about": "Settings that stand in the live deployment and not in working_builds.ts, as they stood in the debate of 12-26 08:49. Proved by check.mts: with these, 45 pages are the live pages letter for letter; each one turned the other way changes pages, except the BAD_TESTIMONY, ORDER7 and ADMIN ones, which stand in the stored configuration of that debate. The not_known ones change none of those 45 pages; they touch only pages the live debate did not store.",
+ "about": "Settings that stand in the live deployment and not in working_builds.ts, as they stood in the debate of 12-26 08:49. With these check.mts builds 45 pages of that debate letter for letter. READERS_ENFORCERS_LAYERS_RULE is proved on, and the five marked false are proved off: turned the other way, pages differ. The other true ones come from the stored configuration of that debate. The not_known ones change none of the 45 pages.",
  "BAD_TESTIMONY_DASHBOARD_ENABLED": "true",
  "BAD_TESTIMONY_STATEMENT_ENABLED": "true",
  "BAD_TESTIMONY_ACKNOWLEDGMENT_ENABLED": "true",

@@ -1,1 +1,0 @@
-{ "name": "page_check", "about": "The proof that the simulator is true to the engine: the version that ran the debate of 12-26 08:49, on its own rounds, must build the judge page that debate stored. Run by check.mts.", "engine": "41b6c6bc0", "start": { "material": "start_2026-12-26_0849.json.gz", "step": "PANEL_BUILD" }, "max_steps": 2, "values": {} }

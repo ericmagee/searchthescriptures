@@ -1,0 +1,23 @@
+{
+ "name": "escaped_quote",
+ "about": "The Defender quotes the Challenger, and the quotation holds an inner quotation with a backslash before its marks. The judges then give the Challenger's words after that inner quotation as the Defender's own answer. Are they told so? Before 92facd515 they are not.",
+ "engine": "92facd515",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD",
+  "edits": [
+   {
+    "round": "CR3",
+    "find": "### ANSWER: Luke 1:34 and Luke 1:35 -- D1 --\n",
+    "put": "### ANSWER: Luke 1:34 and Luke 1:35 -- D1 --\n[DR2] \"Mary said \\\"I know not a man\\\" to the angel, and so no human father stands behind the child.\" Her words are in the present and tell her state at that hour.\n"
+   }
+  ]
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "quote V2": "to the angel, and so no human father stands behind the child."
+   }
+  }
+ }
+}

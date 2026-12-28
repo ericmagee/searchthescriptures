@@ -16,7 +16,7 @@ node --experimental-strip-types --no-warnings debate_simulator/sim.mts debate_si
 |---|---|
 | `sim.mts <situation> [--engine <commit>] [--quiet] [--exact]` | plays one situation |
 | `compare.mts <run A> <run B>` | old against new: each decision and each page that differs |
-| `check.mts` | proves the simulator true: it builds a judge page of a live debate and sets it beside the page that debate stored |
+| `check.mts` | proves the simulator true, in about 25 seconds: it plays the debate of 12-26 08:49 with the replies that debate stored, and sets 45 pages beside the live ones, letter for letter: all eight debater pages, all 35 pages of the three judges, the Central Enforcer and Final Oversight |
 
 `--engine` plays the same situation on another version of the engine. A commit must be in your copy of git; if it is not, fetch its branch.
 
@@ -52,6 +52,8 @@ A situation is one JSON file in `situations/`.
 | `start.material` | the file that gives what came before: rounds, verses served, signed agreements |
 | `start.step` | the step where play begins, for example `PANEL_BUILD` |
 | `start.state` | any field of the debate's record to set by hand before play |
+| `start.edits` | words changed in a round before play: `[{"round":"CR3","find":"...","put":"..."}]`; see `escaped_quote` |
+| `start.entries` | lines already entered as bad testimony; see `bad_testimony_counts` |
 | `stop` | the step to stop before |
 | `values` | what each role decides |
 | `faults` | replies that go wrong |
@@ -86,6 +88,10 @@ A value for one item goes before the default for its kind, and a judge's own val
 | `fault DEFENDER`, or `faults` | `NONE`, `CHANGED`, `OWN WORDS`, `UNFOOTED`, `CIRCULAR` |
 | `reconsider P1`, or `reconsiders` | `ACCEPT`, `HOLD`, where the Enforcer graded otherwise |
 | `regrade P7`, or `regrades` | a grade, where the page gives an item back to the judge as its own |
+| `alarm P9` | a grade the judge changes of its own accord when the 0 against 0 alarm rings; see `alarm_own_change` |
+| `after oversight V8` | the grade it gives when Final Oversight finds against it; left out, it keeps its own |
+| `quote V2` | the words it gives as that side's answer |
+| `leave_out` | a list of items it forgets on its sheet, for example `["V3","P2"]`; see `alternate_refused` |
 
 `approvers`: `all`, `btd_admin` (the Dashboard admin) or `sol62` (the Enforcer), each with `answers`: `SHOWN` or `NOT SHOWN`. An override needs both.
 
@@ -186,6 +192,7 @@ Read in this order: `ended` and `ERROR`; `OUTCOME` and the three judges; `sent b
 5. The engine is never edited here. `.engines/` is a copy out of git, made anew whenever it is missing.
 6. The plain debater is never given sights, conclusions or guards, in a made reply or to a plugged in model.
 7. Run `check.mts` after any change to the simulator itself.
+8. A go-live is tried on its own commit and on that commit's parent (`<commit>^`), with a situation that reaches it. “Nothing changed” in a situation that does not reach it proves nothing.
 
 ## 7. How to copy it
 
@@ -197,7 +204,8 @@ New starting material: a record of a finished debate, without its judges' part, 
 
 - [ ] An override of a keystone conceded by a side's own words: only the concede by count is made up in full.
 - [ ] Situations of the team's own past faults. **For the team:** each seat adds the faults it knows, one file each.
-- [ ] **For the team:** which settings of the live deployment are on. `material/live_settings.json` lists those that are proved and those not known.
+- [ ] **For the team:** five settings of the live deployment are still not known (`not_known` in `material/live_settings.json`). They change none of the 45 proved pages.
+- [ ] The pages of the Dashboard readers, of the grants, assumption, forfeit and closing checks and of the summary writer are built by the same engine code, but no live debate stored them, so they are not proved.
 
 ## 9. When something looks wrong
 
