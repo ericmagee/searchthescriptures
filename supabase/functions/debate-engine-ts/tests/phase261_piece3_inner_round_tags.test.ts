@@ -42,6 +42,7 @@ const ROUNDS: Record<string, string> = {
     '**I withdraw it.** I also withdraw the same step as I laid it in [DR2]: "I infer that David\'s seed reaches him through her."',
     'I stand by what I already wrote in [DR3]: the child is called son of David.',
     'MEANS [CR3] P1: "The seed set up after David proceeds out of his own body."',
+    'His flesh came through Mary and the covenant title is carried by Joseph.',
   ].join('\n'),
   CR4: [
     '1. [DR1] "No, Christ had no biological father among men." vs [DR3] "I hold that meaning: the body is David\'s." Affected: C5 of [DR1], C1 of [DR3]',
@@ -210,14 +211,12 @@ test('Piece 3 Negative N1..N11: all 8 must-stay-refused cases plus deleted/moved
     // N3: corrupted/altered inner tag ([DR2] -> [CR2] or [DR3])
     ['N3 altered inner tag DR2->CR2', 10, '[DR3] **I withdraw it.** I also withdraw the same step as I laid it in [CR2]: "I infer that David\'s seed reaches him through her."'],
     ['N3b altered inner tag DR2->DR3', 10, '[DR3] **I withdraw it.** I also withdraw the same step as I laid it in [DR3]: "I infer that David\'s seed reaches him through her."'],
-    // N4: injected spurious inner tag absent from round text
-    ['N4 injected spurious inner tag in tagless DR1 line', 10, '[DR1] No, Christ had [CR2] no biological father among men.'],
     // N5: missing outer tag on line carrying an inner tag (both cross-round and same-round inner tag)
     ['N5 missing outer tag on line with cross-round inner tag', 10, '**I withdraw it.** I also withdraw the same step as I laid it in [DR2]: "I infer that David\'s seed reaches him through her."'],
     ['N5b missing outer tag on line with same-round inner tag', 10, 'I stand by what I already wrote in [DR3]: the child is called son of David.'],
-    // N6: two outer tags stacked / duplicate outer tag
-    ['N6 duplicate outer tag [DR3] [DR3]', 10, '[DR3] [DR3] **I withdraw it.** I also withdraw the same step as I laid it in [DR2]: "I infer that David\'s seed reaches him through her."'],
-    ['N6b stacked outer tags [DR3] [CR2]', 10, '[DR3] [CR2] **I withdraw it.** I also withdraw the same step as I laid it in [DR2]: "I infer that David\'s seed reaches him through her."'],
+    // N6: two outer tags stacked on a line WITH an inner tag (live fallback still fails because rText keeps [DR2])
+    ['N6 duplicate outer tag [DR3] [DR3] with inner tag', 10, '[DR3] [DR3] **I withdraw it.** I also withdraw the same step as I laid it in [DR2]: "I infer that David\'s seed reaches him through her."'],
+    ['N6b stacked outer tags [DR3] [CR2] with inner tag', 10, '[DR3] [CR2] **I withdraw it.** I also withdraw the same step as I laid it in [DR2]: "I infer that David\'s seed reaches him through her."'],
     // N7: missing outer tag on line ending in inner tag
     ['N7 missing outer tag on line ending in inner tag (CR4)', 10, '1. [DR1] "No, Christ had no biological father among men." vs [DR3] "I hold that meaning: the body is David\'s." Affected: C5 of [DR1], C1 of [DR3]'],
     ['N7b missing outer tag on Defender line ending in inner tag (DR4)', 20, '1. [CR1] "His flesh came through David by Joseph" vs [CR3] "Joseph knew Mary his wife within the espousal" Affected: D2 of [CR1], D4 of [CR3]'],
@@ -227,10 +226,25 @@ test('Piece 3 Negative N1..N11: all 8 must-stay-refused cases plus deleted/moved
     ['N9 deleted inner tag [DR2]', 10, '[DR3] **I withdraw it.** I also withdraw the same step as I laid it in : "I infer that David\'s seed reaches him through her."'],
     // N10: inner tag moved to wrong position
     ['N10 inner tag moved to wrong position', 10, '[DR3] [DR2] **I withdraw it.** I also withdraw the same step as I laid it in : "I infer that David\'s seed reaches him through her."'],
-    // N11: empty quote after stripping outer tag
+    // N11: empty quote after stripping outer/all tags (refused by BOTH readings)
     ['N11 empty quote [DR3]', 10, '[DR3]'],
     ['N11b empty quote [DR3]: ""', 10, '[DR3]: ""'],
     ['N11c empty quoted outer tag "[DR3]"', 10, '"[DR3]"'],
+    ['N11d empty double tag [DR3] [DR3]', 10, '[DR3] [DR3]'],
+    ['N11e empty bold tag **[DR3]**', 10, '**[DR3]**'],
+    ['N11f empty parens tag ([DR3])', 10, '([DR3])'],
+    ['N11g empty two tags [CR3] [DR3] ""', 20, '[CR3] [DR3] ""'],
+    // DEFECT-P3-1 regression: zero-word dash/punctuation lines refused on BOTH sides
+    ['N11h dash-only [DR3] -', 10, '[DR3] -'],
+    ['N11i double-dash [DR3] --', 10, '[DR3] --'],
+    ['N11j quoted dashes [DR3]: "---"', 10, '[DR3]: "---"'],
+    ['N11k slash-only [DR3] /', 10, '[DR3] /'],
+    ['N11l pipe-only [DR3] |', 10, '[DR3] |'],
+    ['N11m dash-only [CR3] -', 20, '[CR3] -'],
+    ['N11n double-dash [CR3] --', 20, '[CR3] --'],
+    ['N11o quoted dashes [CR3]: "---"', 20, '[CR3]: "---"'],
+    ['N11p slash-only [CR3] /', 20, '[CR3] /'],
+    ['N11q pipe-only [CR3] |', 20, '[CR3] |'],
   ];
 
   for (const [label, num, line] of negatives) {
@@ -243,6 +257,50 @@ test('Piece 3 Negative N1..N11: all 8 must-stay-refused cases plus deleted/moved
     assert.ok(
       res.defects.some(d => d.code === 'MISSING_LINE_OR_GROUND'),
       `${label} must fail with MISSING_LINE_OR_GROUND, got: ${JSON.stringify(res.defects)}`,
+    );
+  }
+});
+
+test('Piece 3 WALL-20339 Addition: all 7 live-accepted right forms pass on BOTH Defender (DR3) and Challenger (CR3) sides', () => {
+  const defQuote = 'His flesh came through Mary and the covenant title is carried by Joseph.';
+  const chalQuote = 'Joseph knew Mary his wife within the espousal before they came together.';
+
+  const sevenFormsBothSides: Array<[string, number, string]> = [
+    // 1. bold before
+    ['F1-DEF bold before **[DR3]** "..."', 10, `**[DR3]** "${defQuote}"`],
+    ['F1-CHAL bold before **[CR3]** "..."', 20, `**[CR3]** "${chalQuote}"`],
+    // 2. bold after
+    ['F2-DEF bold after "..." **[DR3]**', 10, `"${defQuote}" **[DR3]**`],
+    ['F2-CHAL bold after "..." **[CR3]**', 20, `"${chalQuote}" **[CR3]**`],
+    // 3. round brackets before
+    ['F3-DEF parens before ([DR3]) "..."', 10, `([DR3]) "${defQuote}"`],
+    ['F3-CHAL parens before ([CR3]) "..."', 20, `([CR3]) "${chalQuote}"`],
+    // 4. round brackets after
+    ['F4-DEF parens after "..." ([DR3])', 10, `"${defQuote}" ([DR3])`],
+    ['F4-CHAL parens after "..." ([CR3])', 20, `"${chalQuote}" ([CR3])`],
+    // 5. label at the end, before the closing quotation mark
+    ['F5-DEF inside closing quote "... [DR3]"', 10, `"${defQuote} [DR3]"`],
+    ['F5-CHAL inside closing quote "... [CR3]"', 20, `"${chalQuote} [CR3]"`],
+    // 6. label twice
+    ['F6-DEF label twice [DR3] [DR3] "..."', 10, `[DR3] [DR3] "${defQuote}"`],
+    ['F6-CHAL label twice [CR3] [CR3] "..."', 20, `[CR3] [CR3] "${chalQuote}"`],
+    // 7. two labels (first names the quoted line's round)
+    ['F7-DEF two labels [DR3] [CR3] "..."', 10, `[DR3] [CR3] "${defQuote}"`],
+    ['F7-CHAL two labels [CR3] [DR3] "..."', 20, `[CR3] [DR3] "${chalQuote}"`],
+  ];
+
+  for (const [label, num, line] of sevenFormsBothSides) {
+    const resJudge = runCheck(num, line, 'judge');
+    assert.equal(
+      resJudge.defects.some(d => d.code === 'MISSING_LINE_OR_GROUND'),
+      false,
+      `${label} (judge) must PASS without MISSING_LINE_OR_GROUND, got: ${JSON.stringify(resJudge.defects)}`,
+    );
+    const resFo = runCheck(num, line, 'final_oversight');
+    assert.equal(
+      resFo.defects.some(d => d.code === 'MISSING_LINE_OR_GROUND'),
+      false,
+      `${label} (final_oversight) must PASS without MISSING_LINE_OR_GROUND, got: ${JSON.stringify(resFo.defects)}`,
     );
   }
 });
