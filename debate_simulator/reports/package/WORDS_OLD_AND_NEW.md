@@ -291,7 +291,7 @@ P1 and Matthew 1:20 stand here as an example.
 
 **New words**
 
-> On a judge's sheet the entry also carries `statement`, which shows the TEST: it quotes that side's own answer to the topic, sets it aside, names the rows quoted in the blocks of this link that are left, and says why those rows, read together, do not support the [L4]. Where they still support it, the step is not circular. Where the ground is quoted from another link of that side, `statement` also quotes the words of this link that rest it on that link. The Central Enforcer and Final Oversight show the same in `reason`. The grade of one link is no ground against another.
+> 
 
 ### 30. The first request, on the weakest point, at the end of its rule
 
@@ -309,7 +309,7 @@ P1 and Matthew 1:20 stand here as an example.
 
 **New words**
 
-> so has a link that gives a `reason`; a link struck as circular gives both.
+> so has a link that gives a `reason`.
 
 ### 32. The form of the judges' sheet, on a struck link
 
@@ -321,7 +321,7 @@ P1 and Matthew 1:20 stand here as an example.
 
 ### 33. The pages that ask for items again or in parts
 
-**NOT IN THE TEST.** W4 and AG named this place for the build; the words are of Worker_E and wait for the mark of W4. In the test the page still held the old words.
+**NOT IN THE TEST.** W4 and AG named this place for the build. The words are of Worker_E, with the YES of W4, W1 and AG. In the test the pages still held the old words.
 
 **Old words**
 
