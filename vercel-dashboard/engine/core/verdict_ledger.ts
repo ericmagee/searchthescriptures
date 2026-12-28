@@ -3861,18 +3861,19 @@ export function extractDeclaredNarrowedLinkIds(
   const chalPremMap = chalDeclared ? challengerPremiseMapForRounds(rounds) : null;
   const r3Narrowed: Array<{ linkNum: number; resolvedId: string | null; keptNorm: string }> = [];
   let r1ClaimMap: Map<string, string> | null = null;
-  const getRound1LinkClaim = (linkId: string): string => {
+  const getRound1LinkMap = (): Map<string, string> => {
     if (r1ClaimMap === null) {
       r1ClaimMap = new Map<string, string>();
       const cl = extractCanonicalChecklist(rounds);
       const list = side === 'DEFENDER' ? cl.defender_links : cl.challenger_links;
       for (const item of list || []) {
         const idUp = String(item.id || '').trim().toUpperCase();
-        if (idUp && item.claim) r1ClaimMap.set(idUp, item.claim);
+        if (idUp) r1ClaimMap.set(idUp, item.claim || '');
       }
     }
-    return r1ClaimMap.get(linkId) || '';
+    return r1ClaimMap;
   };
+  const getRound1LinkClaim = (linkId: string): string => getRound1LinkMap().get(linkId) || '';
   forEachOwnRoundLine(rounds, side, (headingStripped, clean, rk) => {
     const m = headingStripped.match(narrowedHeadRe);
     if (!m) return;
@@ -3950,11 +3951,27 @@ export function extractDeclaredNarrowedLinkIds(
       return;
     }
     const linkNum = Number(m[1]);
-    const resolved = ownLinkId(side, linkNum, m[3], {
-      chalDeclaredInDr1: chalDeclared,
-      premiseToLink: chalPremMap,
-      roundKey: rk,
-    });
+    let resolved: string | null = null;
+    if (side === 'CHALLENGER' && chalDeclared) {
+      // WALL-20324 B: where a Challenger LINK head explicitly names "chain C<n>" (or "chain CK")
+      // and that link was declared in [DR1], take that declared link before the premise map.
+      const chainHeadM = headingStripped.match(
+        /\bchain\s+(C\d+|CK)\b(?!\s*(?:to|through|thru|-|\u2013|\u2014)\s*C(?:\d+|K)\b)/i,
+      );
+      if (chainHeadM) {
+        const namedChainId = chainHeadM[1].toUpperCase();
+        if (getRound1LinkMap().has(namedChainId)) {
+          resolved = namedChainId;
+        }
+      }
+    }
+    if (!resolved) {
+      resolved = ownLinkId(side, linkNum, m[3], {
+        chalDeclaredInDr1: chalDeclared,
+        premiseToLink: chalPremMap,
+        roundKey: rk,
+      });
+    }
     if (rk === linkRoundKey) {
       r3Narrowed.push({ linkNum, resolvedId: resolved, keptNorm });
     }
