@@ -1,0 +1,1769 @@
+--- a/supabase/functions/debate-engine-ts/core/break_rule.ts
++++ b/supabase/functions/debate-engine-ts/core/break_rule.ts
+@@ -7,13 +7,16 @@
+ 
+ const isOn = (v: unknown): boolean => /^(?:1|true|yes|on)$/i.test(String(v ?? '').trim());
+ 
+-/** Weigh First puts its own rule in the place that Text 1 takes: the two never run together. */
++/** Weigh First and Undecided Presses Final Text put their own rules in Text 1's place: they never run together. */
+ export function breakRuleSignedWordsEnabled(env?: Record<string, string | undefined>): boolean {
+   const e = env ?? ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {});
+   if (!isOn(e.BREAK_RULE_SIGNED_WORDS_ENABLED)) return false;
+   if (isOn(e.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED)) {
+     throw new Error('BREAK_RULE_SIGNED_WORDS_ENABLED and JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED are both on: only one of them may run.');
+   }
++  if (isOn(e.UNDECIDED_PRESSES_FINAL_ENABLED)) {
++    throw new Error('BREAK_RULE_SIGNED_WORDS_ENABLED and UNDECIDED_PRESSES_FINAL_ENABLED are both on: only one of them may run.');
++  }
+   return true;
+ }
+ 
+--- a/supabase/functions/debate-engine-ts/core/circular_ground.ts
++++ b/supabase/functions/debate-engine-ts/core/circular_ground.ts
+@@ -20,10 +20,10 @@
+   'the words of that side for that link in which the matter in dispute is taken as given, or, where the step rests on another link of that side, the words of that other link that take it so, or that rest back on this one. What the [L4] concludes is not its ground. Where no such words can be quoted, the step is not circular';
+ 
+ /** B 1: the weakest point of the first request. */
+-export const CIRCULAR_GROUND_STATEMENT_RULE = `TEST: set that side's own answer to the topic aside. If the quoted rows still support the [L4], it is not circular. With CIRCULAR, \`circular_ground\` quotes, whole with its round tag, ${THE_GROUND}, and \`fault\` does not read CIRCULAR.`;
++export const CIRCULAR_GROUND_STATEMENT_RULE = `TEST: set that side's own answer to the topic aside. If the quoted rows still support the [L4], it is not circular. With CIRCULAR, \`circular_ground\` quotes, whole with its round tag, ${THE_GROUND}, and \`fault\` does not read CIRCULAR. \`l4\` names the quoted rows that are left when that answer is set aside, and says why they do not support the step.`;
+ 
+ /** B 2: the grade, in both forms of the rule. */
+-export const CIRCULAR_GROUND_GRADE_RULE = `For a circular step, the \`reason\` of the strike begins with CIRCULAR and quotes its ground: ${THE_GROUND}.`;
++export const CIRCULAR_GROUND_GRADE_RULE = `For a circular step, the \`reason\` of the strike begins with CIRCULAR and quotes its ground: ${THE_GROUND}. The entry also carries \`statement\`, which shows the TEST: it quotes that side's own answer to the topic, sets it aside, names the rows quoted in the blocks of this link that are left, and says why those rows, read together, do not support the [L4]. Where they still support it, the step is not circular. Where the ground is quoted from another link of that side, \`statement\` also quotes the words of this link that rest it on that link. The grade of one link is no ground against another.`;
+ 
+ /** The same two with draft 3 of the rule: no TEST, and the ground is the reason that is that side's answer (Wall 19489, 4). */
+ export const circularGroundStatementRule = (): string =>
+--- a/supabase/functions/debate-engine-ts/core/decision_statements.ts
++++ b/supabase/functions/debate-engine-ts/core/decision_statements.ts
+@@ -12,7 +12,7 @@
+ }
+ 
+ export const JUDGE_STATEMENT_RULE =
+-  'A STATEMENT FOR EVERY DECISION. Each entry of `links`, `answer_checks`, `concede_answers` and `statement_answers` holds `statement`, after its `layers`: how the words and rows in those layers lead to this decision. It rests on them and on nothing else. The grade said again is not a statement. A collision has its `reason`, which is its statement; so has a link that gives a `reason`.';
++  'A STATEMENT FOR EVERY DECISION. Each entry of `links`, `answer_checks`, `concede_answers` and `statement_answers` holds `statement`, after its `layers`: how the words and rows in those layers lead to this decision. It rests on them and on nothing else. The grade said again is not a statement. A collision has its `reason`, which is its statement; so has a link that gives a `reason`; a link struck as circular gives both.';
+ export const RESULT_STATEMENT_RULE =
+   '`result_statement`: for each side, by the grades you gave: which of its links stand and which do not, its keystone first, and the rows and words, from the layers you gave, that decided it. It changes no grade.';
+ export const READER_STATEMENT_RULE =
+@@ -62,5 +62,5 @@
+   return form.replace(
+     /("l4":"[^"]*"\})(,"(?:status|grade)":"(?:STANDS|MEETS|MISSES)")(?!,"reason")/g,
+     (_, layers: string, grade: string) => `${layers},${STATEMENT_FORM}${grade}`,
+-  );
++  ).replace(/("l4":"[^"]*"\})(,"status":"UNFOOTED_L4","reason")/g, (_, layers: string, rest: string) => `${layers},"statement":"<on a link struck as circular>"${rest}`);
+ }
+--- a/supabase/functions/debate-engine-ts/core/panel_cure_audit.ts
++++ b/supabase/functions/debate-engine-ts/core/panel_cure_audit.ts
+@@ -11,6 +11,7 @@
+  * Rulings 382/383: strictly neutral over transcript and judgment text only; zero corpus text.
+  */
+ 
++import { undecidedPressesFinalEnabled } from './undecided_presses.ts';
+ import {
+   ANSWER_CHECK_CATCHALL_RE,
+   b7Scan,
+@@ -2933,6 +2934,39 @@
+ 
+ export const L4_BAR_RESTATEMENT_RES: readonly RegExp[] = BARRED_L4_PHRASE_ENTRIES.map(e => e.pattern);
+ 
++/**
++ * Split barred `[L4]` list under `UNDECIDED_PRESSES_FINAL_ENABLED` (`WALL-20020 A Point 4 & C`):
++ * - All 10 entries stay on a link-breaking line.
++ * - On a `STANDS` or `UNDERDETERMINED` line, ONLY the kept part of Entry 8 (`none of ... follows /
++ *   does not follow / no single verse states / text nowhere narrates / no witness's own words state`)
++ *   and Entry 9 (`standalone grade-only tails`) stay.
++ */
++export const BARRED_L4_NON_BREAKING_ENTRIES: ReadonlyArray<{ label: string; pattern: RegExp }> = [
++  {
++    label: '"none of ... follows / does not follow / no single verse states / text nowhere narrates / no witness\'s own words state"',
++    pattern: /\b(?:none\s+of\s+[^.;]{1,40}\s+follows?|does\s+not\s+follow|do\s+not\s+follow|no\s+(?:single\s+)?verse\s+states|the\s+text\s+nowhere\s+narrates|no\s+witness'?s?\s+own\s+words\s+state)\b/i,
++  },
++  BARRED_L4_PHRASE_ENTRIES[9],
++];
++
++export const L4_BAR_NON_BREAKING_RES: readonly RegExp[] = BARRED_L4_NON_BREAKING_ENTRIES.map(e => e.pattern);
++
++const BARRED_L4_BREAKING_ONLY_LABELS: readonly string[] = [
++  ...BARRED_L4_PHRASE_ENTRIES.slice(0, 8).map(e => e.label),
++  '"survives the burden / shows no conflict / cannot stand because / withdraws or rests on ... rather than ..."',
++];
++
++export function getEffectiveBarredL4PhrasesText(): string {
++  if (!undecidedPressesFinalEnabled()) return BARRED_L4_PHRASES_TEXT;
++  return (
++    'Barred [L4] restatement phrases (code-checked): on every line, ' +
++    BARRED_L4_NON_BREAKING_ENTRIES.map(e => e.label).join('; ') +
++    '; and on a line that breaks a link, also ' +
++    BARRED_L4_BREAKING_ONLY_LABELS.join('; ') +
++    '.'
++  );
++}
++
+ // Wave AE v3 (`WALL-15548` Item 1, Follow the Precepts Ch. 2, 100% topic-neutral):
+ // Generic English function + debate-meta stopwords excluded from two-lower-layer content matching.
+ // Grammatical descriptors (`feminine`, `passive`, `imperfect`, `aorist`, etc.) are intentionally
+@@ -3721,6 +3755,7 @@
+   exhibitedVerseCount = 2,
+   layers?: FourLayerWhy | null,
+   maxL4Chars: number = L4_MAX_CHARS,
++  nonBreakingLine = false,
+ ): { ok: boolean; reason: string } {
+   let s = String(l4Text || '')
+     .replace(/[\u2018\u2019\u201b\u2032]/g, "'")
+@@ -3743,7 +3778,11 @@
+     return { ok: false, reason: ruleCountHit.reason };
+   }
+   let evalS = s;
+-  const hasBarRestatement = L4_BAR_RESTATEMENT_RES.some(re => re.test(s));
++  const activeBarRes =
++    nonBreakingLine && undecidedPressesFinalEnabled()
++      ? L4_BAR_NON_BREAKING_RES
++      : L4_BAR_RESTATEMENT_RES;
++  const hasBarRestatement = activeBarRes.some(re => re.test(s));
+   if (hasBarRestatement) {
+     // Wave AH (`v0.44.0`) + Wave AM Option A (`#3461`): strip ONLY a trailing concluding
+     // bar-restatement sentence/clause (plus any trailing witness-answered note), and accept ONLY
+@@ -3761,13 +3800,13 @@
+           end--;
+         }
+         let peeledBar = 0;
+-        while (end > 0 && L4_BAR_RESTATEMENT_RES.some(re => re.test(sents[end - 1]))) {
++        while (end > 0 && activeBarRes.some(re => re.test(sents[end - 1]))) {
+           end--;
+           peeledBar++;
+         }
+         if (peeledBar > 0 && end >= 1) {
+           const prefix = sents.slice(0, end).join(' ').trim();
+-          const prefixHasBar = L4_BAR_RESTATEMENT_RES.some(re => re.test(prefix));
++          const prefixHasBar = activeBarRes.some(re => re.test(prefix));
+           const prefixWordCount = prefix.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length;
+           if (!prefixHasBar && prefixWordCount >= 1) {
+             // Wave AH v2 (`DEF-WAH-2`): strip quoted spans alongside verse refs/book names BEFORE
+@@ -3988,6 +4027,7 @@
+ function layL4Ok(
+   line: string,
+   kjvMap?: Map<string, string> | Record<string, string> | null,
++  nonBreakingLine = false,
+ ): { ok: boolean; why?: string } {
+   const s = String(line || '');
+   const l4Text = extractLayL4Text(s);
+@@ -3996,7 +4036,7 @@
+   const l3Refs = layTags(s, 3);
+   const exhibitedCount = new Set([...l1Refs, ...l3Refs]).size;
+   const parsed = parseFourLayerWhy(s);
+-  const sub = checkSubstantiveL4Inference(l4Text, exhibitedCount, parsed, JUDGE_L4_MAX_CHARS);
++  const sub = checkSubstantiveL4Inference(l4Text, exhibitedCount, parsed, JUDGE_L4_MAX_CHARS, nonBreakingLine);
+   if (!sub.ok) return { ok: false, why: sub.reason };
+   // Wave AE v3 (`WALL-15548` Item 1) + Wave AF (`WALL-15564` K1): verify `[L4]` actually draws on
+   // `>= 2` shown lower layers AND every verse-bound quote in `[L4]` stands verbatim in `kjvMap`.
+@@ -4290,7 +4330,7 @@
+         // Wave AF (`WALL-15568` B3): when a STANDS collision line states `[L4]` / `DECIDES [L4]`,
+         // enforce the same substantive [L4] + N1 + K1 + both-readings check symmetrically.
+         if (/[\[(]L4[\])]|--\s*DECIDES\s*\[L4\]/i.test(lc)) {
+-          const l4Chk = layL4Ok(lc, kjvMap);
++          const l4Chk = layL4Ok(lc, kjvMap, true);
+           if (!l4Chk.ok) {
+             out.push({
+               kind: 'STANDS-L1',
+@@ -4318,7 +4358,7 @@
+         continue;
+       }
+       if (/[\[(]L4[\])]|--\s*DECIDES\s*\[L4\]/i.test(lc)) {
+-        const l4Chk = layL4Ok(lc, kjvMap);
++        const l4Chk = layL4Ok(lc, kjvMap, true);
+         if (!l4Chk.ok) {
+           out.push({
+             kind: 'STANDS-L1',
+@@ -4335,7 +4375,8 @@
+       if (hasRounds) {
+         const c = layRun6(l, sC);
+         const d = layRun6(l, sD);
+-        if (!c || !d) {
++        const undecidedOn = undecidedPressesFinalEnabled();
++        if (undecidedOn ? (!c && !d) : (!c || !d)) {
+           out.push({
+             kind: 'UND-SIDES',
+             trial: true,
+@@ -4343,7 +4384,9 @@
+             link: lab,
+             pair: lab,
+             line: l,
+-            why: `an UNDERDETERMINED line that does not quote 6 words in a row from each side (${!c && !d ? 'neither side' : !c ? 'not the defender' : 'not the challenger'}) (Commitment 13)`,
++            why: undecidedOn
++              ? 'an UNDERDETERMINED line that does not quote 6 words in a row of the open step or unmet press (Commitment 13)'
++              : `an UNDERDETERMINED line that does not quote 6 words in a row from each side (${!c && !d ? 'neither side' : !c ? 'not the defender' : 'not the challenger'}) (Commitment 13)`,
+           });
+         }
+       }
+--- a/supabase/functions/debate-engine-ts/core/panel_pipeline.ts
++++ b/supabase/functions/debate-engine-ts/core/panel_pipeline.ts
+@@ -14,6 +14,7 @@
+ 
+ import { evaluateOption1ChainSurvival } from './contracts.ts';
+ import { displaySeatName } from './model_display_names.ts';
++import { isNonBreakingEnforcerLine, undecidedPressesFinalEnabled } from './undecided_presses.ts';
+ import {
+   b7Diff,
+   b7ScanZeroUnmetPresses,
+@@ -2414,16 +2415,18 @@
+   // `>= 2` distinct shown lower layers among `[L1]`, `[L2]` (when shown & valid), and `[L3]`.
+   const exhibitedCount = l1Keys.size + matchedL3Keys.size;
+   const l4Primary = String(layers.l4 || '');
+-  const l4Sub = checkSubstantiveL4Inference(l4Primary, exhibitedCount, layers);
++  const nonBreakingLine =
++    undecidedPressesFinalEnabled() && isNonBreakingEnforcerLine(_rule, why, opts);
++  const l4Sub = checkSubstantiveL4Inference(l4Primary, exhibitedCount, layers, undefined, nonBreakingLine);
+   if (!l4Sub.ok) {
+     missing.push(l4Sub.reason);
+   } else {
+     const l4Blocks = layers.l4Blocks && layers.l4Blocks.length > 0 ? layers.l4Blocks : [l4Primary];
+     const barFailOther = l4Blocks.find(
+-      blk => blk !== l4Primary && !checkSubstantiveL4Inference(blk, exhibitedCount, layers).ok,
++      blk => blk !== l4Primary && !checkSubstantiveL4Inference(blk, exhibitedCount, layers, undefined, nonBreakingLine).ok,
+     );
+     if (barFailOther) {
+-      missing.push(checkSubstantiveL4Inference(barFailOther, exhibitedCount, layers).reason);
++      missing.push(checkSubstantiveL4Inference(barFailOther, exhibitedCount, layers, undefined, nonBreakingLine).reason);
+     } else {
+       const l4Joined = l4Blocks.join(' ');
+       // Wave AF (`WALL-15564` K1): verify EVERY verse-bound quote inside `[L4]` stands verbatim in
+@@ -2453,9 +2456,12 @@
+     String(opts?.right || '').trim().toUpperCase() === 'UNDERDETERMINED'
+   ) {
+     const openMatch = String(why || '').match(/\bOPEN\s*:\s*([\s\S]+)$/i);
++    const undecidedOn = undecidedPressesFinalEnabled();
+     if (!openMatch || !openMatch[1].trim()) {
+       missing.push(
+-        'E-COL RIGHT: UNDERDETERMINED lacks -- OPEN: stating what the record leaves open (quoting at least 6 words from each side)',
++        undecidedOn
++          ? 'E-COL RIGHT: UNDERDETERMINED lacks -- OPEN: naming the step of the link that the rows conflict with or the part of the press left unmet (quoting at least 6 words in a row of it)'
++          : 'E-COL RIGHT: UNDERDETERMINED lacks -- OPEN: stating what the record leaves open (quoting at least 6 words from each side)',
+       );
+     } else {
+       const openQuotes = [
+@@ -2485,9 +2491,12 @@
+             .filter(norm => norm.split(/\s+/).filter(Boolean).length >= 6),
+         ),
+       ];
+-      if (distinctSixWordQuotes.length < 2) {
++      const minQuotes = undecidedOn ? 1 : 2;
++      if (distinctSixWordQuotes.length < minQuotes) {
+         missing.push(
+-          'E-COL RIGHT: UNDERDETERMINED OPEN: must quote at least 6 words from each side (2 distinct >=6-word quotes)',
++          undecidedOn
++            ? 'E-COL RIGHT: UNDERDETERMINED OPEN: must quote at least 6 words in a row of the open step or unmet press (at least 1 >=6-word quote)'
++            : 'E-COL RIGHT: UNDERDETERMINED OPEN: must quote at least 6 words from each side (2 distinct >=6-word quotes)',
+         );
+       }
+     }
+@@ -9864,14 +9873,16 @@
+ export function judgesWeighFirstOverrideEnabled(
+   env?: Record<string, string | undefined>,
+ ): boolean {
+-  try {
+-    const e = env ?? (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+-    const wf = /^(?:1|true|yes|on)$/i.test(String(e?.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED ?? '').trim());
+-    const jl = /^(?:1|true|yes|on)$/i.test(String(e?.JUDGES_LAYERS_RULE_ENABLED ?? '').trim());
+-    return wf && jl;
+-  } catch {
+-    return false;
++  const e = env ?? (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
++  const wf = /^(?:1|true|yes|on)$/i.test(String(e?.JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED ?? '').trim());
++  const up = /^(?:1|true|yes|on)$/i.test(String(e?.UNDECIDED_PRESSES_FINAL_ENABLED ?? '').trim());
++  if (wf && up) {
++    throw new Error(
++      'UNDECIDED_PRESSES_FINAL_ENABLED cannot run with JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: only one of them may run.',
++    );
+   }
++  const jl = /^(?:1|true|yes|on)$/i.test(String(e?.JUDGES_LAYERS_RULE_ENABLED ?? '').trim());
++  return wf && jl;
+ }
+ 
+ /** An OVERRIDE of a concede that names a fact is checked, and counts only with its ground shown (Wall 18545 B). */
+--- a/supabase/functions/debate-engine-ts/core/recon_shown.ts
++++ b/supabase/functions/debate-engine-ts/core/recon_shown.ts
+@@ -8,6 +8,7 @@
+ import { challengerPremiseMapForRounds, findDr1KeystoneL4Block, hasDeclaredChallengerChain, ownLinkId, type CanonicalChecklist, type LedgerSide } from './verdict_ledger.ts';
+ import { TAKES_BACK_VERB } from './entry_reply.ts';
+ import { belongsTo, isRuleLine, wordsWithdrawn } from './withdrawn_answer.ts';
++import { applyUndecidedToReconShownWords } from './undecided_presses.ts';
+ 
+ type Rounds = Record<string, string | null | undefined>;
+ 
+@@ -26,6 +27,10 @@
+ A broken link: quote the side's whole answer at the pressed verse, and for each step of it the words of the verse, read together with the verses laid, with its meaning as shown in the rounds, that the step cannot agree with. A step left unmet makes the collision UNDERDETERMINED at most.
+ NEVER grade "MISSES" or a collision break by treating the opposing side's contested [L4] reading as bare [L1] text, and apply the identical scrutiny to Defender and Challenger alike.`;
+ 
++export function getEffectiveReconShownWords(): string {
++  return applyUndecidedToReconShownWords(RECON_SHOWN_WORDS);
++}
++
+ /** Word for word from Wall 19150 A; the second sentence stands signed in Commitment 2. */
+ export const LIFT_WORDS =
+   "To change CONCEDED or UNFOOTED_L4 to STANDS, quote that side's own words that carry the Round 1 sentence without the part it dropped, or that answer the fault you named. Without them your earlier grade stands. A labeled [L4] inference is tested by whether its stated lower layers support it, not rejected as an unstated fact.";
+--- a/supabase/functions/debate-engine-ts/core/sendback.ts
++++ b/supabase/functions/debate-engine-ts/core/sendback.ts
+@@ -1,5 +1,6 @@
+ import { checkKTally, cureUnwrap, isPureTallyLine } from './cure.ts';
+ import { __RL, STAND } from './rl.ts';
++import { undecidedPressesFinalEnabled } from './undecided_presses.ts';
+ 
+ export interface ParsedReplyEntry {
+   ans: 'KEEP' | 'CHANGE' | 'DIFFERENT_POINT';
+@@ -2218,9 +2219,12 @@
+   }
+   const hasOpenInLine = UND_OPEN_RE.test(L);
+   const hasOpen = hasOpenInLine || UND_OPEN_RE.test(W);
++  const undecidedOn = undecidedPressesFinalEnabled();
+   if (!hasOpen) {
+     faults.push(
+-      'the line lacks OPEN: stating what the record leaves open (with at least 6 quoted words from each side)',
++      undecidedOn
++        ? 'the line lacks OPEN: naming the step of the link that the rows conflict with or the part of the press left unmet (with at least 6 quoted words in a row of it)'
++        : 'the line lacks OPEN: stating what the record leaves open (with at least 6 quoted words from each side)',
+     );
+   }
+   const uorL1 = !hasL1InLine && hasL1;
+@@ -2232,7 +2236,9 @@
+     faults,
+     why: faults.length
+       ? faults.join(' | ')
+-      : `[L1] COUNTED; states what the record leaves open${uorL1 || uorOpen ? ' (pkgUOR)' : ''}`,
++      : undecidedOn
++        ? `[L1] COUNTED; names the open step or unmet press${uorL1 || uorOpen ? ' (pkgUOR)' : ''}`
++        : `[L1] COUNTED; states what the record leaves open${uorL1 || uorOpen ? ' (pkgUOR)' : ''}`,
+   };
+ }
+ 
+--- a/supabase/functions/debate-engine-ts/core/undecided_presses.ts
++++ b/supabase/functions/debate-engine-ts/core/undecided_presses.ts
+@@ -0,0 +1,700 @@
++/**
++ * Undecided Presses, Final Text (WALL-20020 B-C, WALL-20021 A-B, WALL-19998 Text 7, WALL-20030 B).
++ * One switch: `UNDECIDED_PRESSES_FINAL_ENABLED` (default OFF; NOT in WORKING_BUILDS).
++ * When OFF, every prompt and validator path stays byte-for-byte identical to live `5f1322e87`.
++ * When ON, refuses to run alongside `JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED`,
++ * `JUDGES_NEW_SIGNED_WORDS_ENABLED`, or `BREAK_RULE_SIGNED_WORDS_ENABLED`.
++ * No code changes any grade.
++ */
++import { POSTURE_PART2 as INTAKE_POSTURE_PART2, POSTURE_PROMPT as INTAKE_POSTURE_PROMPT } from '../prompts/intake_prompts.ts';
++import { hasValidDecisionLayers, layersNotGiven } from './readers_layers_rule.ts';
++import type {
++  CanonicalChecklist,
++  LedgerCollisionEntry,
++  LedgerDefect,
++  LedgerSide,
++  VerdictLedger,
++} from './verdict_ledger.ts';
++
++export const UNDECIDED_PRESSES_SWITCH = 'UNDECIDED_PRESSES_FINAL_ENABLED';
++
++export const UNDECIDED_PRESSES_INCOMPATIBLE_SWITCHES = [
++  'JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED',
++  'JUDGES_NEW_SIGNED_WORDS_ENABLED',
++  'BREAK_RULE_SIGNED_WORDS_ENABLED',
++] as const;
++
++type EnvMap = Record<string, string | undefined>;
++
++const isOn = (v: unknown): boolean => /^(?:1|true|yes|on)$/i.test(String(v ?? '').trim());
++
++const readEnv = (env?: EnvMap): EnvMap =>
++  env ?? ((globalThis as { process?: { env?: EnvMap } }).process?.env || {});
++
++/**
++ * Throws if `UNDECIDED_PRESSES_FINAL_ENABLED` is paired with any of the three mutually
++ * exclusive switches (WEIGH FIRST, the new signed words, or the break rule).
++ */
++export function assertUndecidedPressesCompatible(env?: EnvMap): void {
++  const e = readEnv(env);
++  if (!isOn(e[UNDECIDED_PRESSES_SWITCH])) return;
++  const conflicts = UNDECIDED_PRESSES_INCOMPATIBLE_SWITCHES.filter(k => isOn(e[k]));
++  if (conflicts.length > 0) {
++    throw new Error(
++      `${UNDECIDED_PRESSES_SWITCH} cannot run with ${conflicts.join(', ')}: only one of them may run.`,
++    );
++  }
++}
++
++export function undecidedPressesFinalEnabled(env?: EnvMap): boolean {
++  const e = readEnv(env);
++  if (!isOn(e[UNDECIDED_PRESSES_SWITCH])) return false;
++  assertUndecidedPressesCompatible(e);
++  return true;
++}
++
++/**
++ * Strict exact-once replacement: throws if the old anchor is not found or matches more than once
++ * (WALL-20041 B check 1).
++ */
++export function swapExact(text: string, oldStr: string, newStr: string, label: string): string {
++  const parts = text.split(oldStr);
++  if (parts.length !== 2) {
++    throw new Error(
++      `UNDECIDED_PRESSES_FINAL anchor error for ${label}: expected exactly 1 match, found ${parts.length - 1}.`,
++    );
++  }
++  return `${parts[0]}${newStr}${parts[1]}`;
++}
++
++/** Strict exact-once insertion right after an anchor sentence. */
++export function insertAfterExact(text: string, anchor: string, insertion: string, label: string): string {
++  return swapExact(text, anchor, `${anchor}${insertion}`, label);
++}
++
++// ============================================================================
++// Exact verbatim texts (WALL-20020 B, WALL-20021 A, WALL-19998 Text 7, WALL-20030 B)
++// ============================================================================
++
++export const TEXT_1_OLD = 'a link that agrees with all of them stands.';
++export const TEXT_1_NEW =
++  "a link that agrees with the meaning of every verse pressed there STANDS, also where the other side's link agrees with it: such a press has shown no fault in the link.";
++
++export const TEXT_2_OLD =
++  "A collision is UNDERDETERMINED only when, after that weighing, both links agree with every pressed verse's meaning, and I then quote the words of the verse each link agrees with.";
++export const TEXT_2_NEW =
++  'A collision is UNDERDETERMINED only in two cases: (a) rows laid there, read together, conflict with a step of the link that I name, and after that weighing I cannot rule whether they exclude the link; (b) the answer of the side that holds the link, read whole across its later rounds and without what it withdrew, misses the press, and no rows exclude the link. I lay that ground in its layers. Another reading that leaves the link agreeing with the meaning of every pressed verse is neither case. A press with no answer is ruled by Commitment 5.';
++
++export const TEXT_3_PANEL_OLD = 'A break that leaves a laid step unmet is UNDERDETERMINED at most.';
++export const TEXT_3_PANEL_NEW =
++  'A break that leaves a laid step unmet is no break, and the collision is graded again by Commitment 7.';
++
++export const TEXT_3_RECON_OLD = 'A step left unmet makes the collision UNDERDETERMINED at most.';
++export const TEXT_3_RECON_NEW =
++  'A step left unmet is no break, and the collision is graded again by Commitment 7.';
++
++export const TEXT_4_OLD = ' (when both readings remain open on the quoted text, grade "UNDERDETERMINED").';
++export const TEXT_4_NEW =
++  '. Where they do not, weigh each step of the answer laid there. Where the link agrees with the meaning of the pressed verses, read together, the link "STANDS" at that point, also where the other side\'s link agrees with them. The ground is that fit, shown in the layers; a "MEETS" is not the ground by itself. "STANDS" says that this press has shown no fault in the link; it does not say that the link is proved. Grade "UNDERDETERMINED" only in two cases. (a) Rows laid there, read together, conflict with a step of the link that you name, and you cannot rule whether they exclude the link. (b) The answer of the side that holds the link, read whole across its later rounds and without what it withdrew, misses the press, and no rows exclude the link. Another reading that leaves the link agreeing with the meaning of every pressed verse is neither case. A press with no answer is ruled by Commitment 5. Then `reason` begins with OPEN: and names that step, or the part of the press left unmet, and `layers` lay that ground whole, with the link from each lower layer. A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. One verse alone is no such ground. That no verse states the link is no such ground either.';
++
++export const TEXT_5A_PANEL_OLD =
++  '-- OPEN: <what the record leaves open> with at least 6 words in a row from each side, and the verse words that leave the point open.';
++export const TEXT_5A_PANEL_NEW =
++  '-- OPEN: <the step of the link that the rows conflict with, or the part of the press left unmet> with at least 6 words in a row of it, and the verse words that bear on it.';
++
++export const TEXT_5A_INTAKE_OLD =
++  'for UNDERDETERMINED, at least 6 words in a row from each side, and the verse words that leave the point open.';
++export const TEXT_5A_INTAKE_NEW =
++  'for UNDERDETERMINED, at least 6 words in a row of the step of the link that the rows conflict with, or of the part of the press left unmet, and the verse words that bear on it.';
++
++export const TEXT_5B_OLD =
++  '"<the KJV words both readings rest on>" -- OPEN: <what the record leaves open> (quoting at least 6 words from each side)';
++export const TEXT_5B_NEW =
++  '"<the KJV words that bear on the open step or press>" -- OPEN: <the step of the link that the rows conflict with, or the part of the press left unmet> (quoting at least 6 words in a row of it)';
++
++export const TEXT_5C_OLD =
++  'Grade UNDERDETERMINED only when the witnesses and the answers, read together, still leave the point open; an answer that names a witness without showing a fit does not leave the point open (md_notes_rulings 419).';
++export const TEXT_5C_NEW =
++  'Grade UNDERDETERMINED only in the two cases of Commitment 7; an answer that names a witness without showing a fit does not meet the press, and does not save the link from a break that the rows show (md_notes_rulings 419).';
++
++export const TEXT_6A_OLD =
++  "a collision is UNDERDETERMINED only when, after that weighing across all four layers, both links agree with every pressed verse's meaning; and when they do, Commitment 7 requires UNDERDETERMINED, not LINK BROKEN.";
++export const TEXT_6A_NEW =
++  "a link that agrees with the meaning of every pressed verse STANDS there, also where the other side's link agrees with it, and a collision is UNDERDETERMINED only in the two cases of Commitment 7.";
++
++export const TEXT_6B_1_OLD = 'DISAGREE with RIGHT: UNDERDETERMINED when a LINK BROKEN or FORCED grade';
++export const TEXT_6B_1_NEW =
++  'DISAGREE with RIGHT: STANDS or RIGHT: UNDERDETERMINED, whichever Commitment 7 gives, when a LINK BROKEN or FORCED grade';
++
++export const TEXT_6B_2_OLD =
++  "or strictly when, after weighing each verse's own layers across all four layers, BOTH links agree with every pressed verse's meaning (Commitment 7);";
++export const TEXT_6B_2_NEW = 'or when the link agrees with the meaning of every pressed verse, read together;';
++
++export const TEXT_6C_OLD = '-- OPEN: <what the record leaves open> (quoting at least 6 words from each side)';
++export const TEXT_6C_NEW =
++  '-- OPEN: <the step of the link that the rows conflict with, or the part of the press left unmet> (quoting at least 6 words in a row of it)';
++
++export const TEXT_6D_OLD =
++  '(never write "does not establish", "leaves room", "without showing", "do not break", "both readings remain possible", or "none follows")';
++export const TEXT_6D_NEW =
++  '(never write "no verse states it", "the text nowhere narrates it" or "none follows"; and on a line that breaks a link never "does not establish", "leaves room", "without showing", "do not break" or "both readings remain possible")';
++
++export const TEXT_7_INSERT =
++  'An answer that only repeats the pressed words, or says that both stand or hold together, grades "MISSES" where it leaves unanswered the point or operative half of the verse that the press rests on, or where the step its link needs there was withdrawn and no chain for that step was laid in its place. A step is shown by the chain of verses laid for it, read together with their layers; no one verse is asked to state it.';
++
++export const TEXT_7_JUDGE_ANCHOR = 'grade "MISSES" -- never "MEETS".';
++export const TEXT_7_ENFORCER_ANCHOR = 'is a misreading and NEVER a failed link.';
++
++export const TEXT_8_JUDGE_OLD = 'is "UNDERDETERMINED", not a break';
++export const TEXT_8_ENFORCER_OLD = 'is `UNDERDETERMINED`, not a break';
++export const TEXT_8_NEW = 'is not a break';
++
++export const TEXT_9_PLAIN_ANCHOR =
++  '"why_not_fit":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]';
++export const TEXT_9_PLAIN_ADD =
++  ',{"id":"P3","def_link":"D2","chal_link":null,"verse":"Book Ch:V","grade":"STANDS","reason":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"...","l3":"...","l4":"..."}}]';
++
++export const TEXT_9_LAYERS_ANCHOR =
++  '"quoted_answer":"verbatim substring from answer block","why_not_fit":"..."}]';
++export const TEXT_9_LAYERS_ADD =
++  ',{"id":"P3","def_link":"D2","chal_link":null,"verse":"Book Ch:V","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"STANDS","reason":"..."}]';
++
++export const TEXT_11_OLD = 'what in that layer leaves the link open';
++export const TEXT_11_NEW = 'what in that layer the step conflicts with, or what of the press the answer leaves unmet';
++
++export const TEXT_12A_OLD =
++  'OVERSIGHT APPROVE [L4] uses barred "both-readings" or restatement prose that fails to prove the override grade; prove the override grade directly from [L1]-[L3]';
++export const TEXT_12A_NEW =
++  'OVERSIGHT APPROVE [L4] on a link-breaking override uses barred "both-readings" or restatement prose that fails to prove the break; prove the break directly from [L1]-[L3]';
++
++export const TEXT_12B_OLD =
++  'On OVERSIGHT APPROVE, [L4] also may not use "does not exclude/force/settle", "leaves open", or "both readings".';
++export const TEXT_12B_NEW =
++  'On OVERSIGHT APPROVE of a link-breaking override, [L4] also may not use "does not exclude/force/settle", "leaves open", or "both readings".';
++
++export const TEXT_12C_OLD_PREFIX =
++  'Where your OVERSIGHT APPROVE [L4] used barred "both-readings" or restatement prose (e.g., "does not exclude/force/settle", "leaves open", "both readings") that fails to reach the override grade, either prove the override grade directly from [L1]-[L3]';
++export const TEXT_12C_NEW_PREFIX =
++  'Where your OVERSIGHT APPROVE [L4] on a link-breaking override used barred "both-readings" or restatement prose (e.g., "does not exclude/force/settle", "leaves open", "both readings") that fails to prove the break, either prove the break directly from [L1]-[L3]';
++
++// ============================================================================
++// Prompt transformers (byte-identical when switch is OFF; strict throw on missing anchor when ON)
++// ============================================================================
++
++export function applyUndecidedToPanelPostureText(text: string, label: string): string {
++  if (!undecidedPressesFinalEnabled()) return text;
++  let out = swapExact(text, TEXT_1_OLD, TEXT_1_NEW, `${label}:Text1`);
++  out = swapExact(out, TEXT_2_OLD, TEXT_2_NEW, `${label}:Text2`);
++  out = swapExact(out, TEXT_3_PANEL_OLD, TEXT_3_PANEL_NEW, `${label}:Text3`);
++  out = swapExact(out, TEXT_5A_PANEL_OLD, TEXT_5A_PANEL_NEW, `${label}:Text5a`);
++  return out;
++}
++
++export function applyUndecidedToIntakePostureText(text: string, label: string): string {
++  if (!undecidedPressesFinalEnabled()) return text;
++  let out = swapExact(text, TEXT_1_OLD, TEXT_1_NEW, `${label}:Text1`);
++  out = swapExact(out, TEXT_2_OLD, TEXT_2_NEW, `${label}:Text2`);
++  out = swapExact(out, TEXT_5A_INTAKE_OLD, TEXT_5A_INTAKE_NEW, `${label}:Text5a-intake`);
++  return out;
++}
++
++export function getEffectiveIntakePosturePart2(): string {
++  return applyUndecidedToIntakePostureText(INTAKE_POSTURE_PART2, 'intake_prompts.POSTURE_PART2');
++}
++
++export function getEffectiveIntakePosturePrompt(): string {
++  return applyUndecidedToIntakePostureText(INTAKE_POSTURE_PROMPT, 'intake_prompts.POSTURE_PROMPT');
++}
++
++export function applyUndecidedToPanelJudgeSysBase(text: string): string {
++  if (!undecidedPressesFinalEnabled()) return text;
++  let out = swapExact(text, TEXT_3_PANEL_OLD, TEXT_3_PANEL_NEW, 'PANEL_JUDGE_SYS_BASE:Text3');
++  out = swapExact(out, TEXT_5B_OLD, TEXT_5B_NEW, 'PANEL_JUDGE_SYS_BASE:Text5b');
++  out = swapExact(out, TEXT_5C_OLD, TEXT_5C_NEW, 'PANEL_JUDGE_SYS_BASE:Text5c');
++  return out;
++}
++
++export function applyUndecidedToReconShownWords(text: string): string {
++  if (!undecidedPressesFinalEnabled()) return text;
++  return swapExact(text, TEXT_3_RECON_OLD, TEXT_3_RECON_NEW, 'recon_shown.RECON_SHOWN_WORDS:Text3');
++}
++
++export function applyUndecidedToFootingRule(text: string): string {
++  if (!undecidedPressesFinalEnabled()) return text;
++  return swapExact(text, TEXT_4_OLD, TEXT_4_NEW, 'WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE:Text4');
++}
++
++export function applyUndecidedToJudgeEnforcerRules(text: string): string {
++  if (!undecidedPressesFinalEnabled()) return text;
++  let out = swapExact(text, TEXT_6A_OLD, TEXT_6A_NEW, 'JUDGE_ENFORCER_RULES:Text6a');
++  out = swapExact(out, TEXT_6B_1_OLD, TEXT_6B_1_NEW, 'JUDGE_ENFORCER_RULES:Text6b-1');
++  out = swapExact(out, TEXT_6B_2_OLD, TEXT_6B_2_NEW, 'JUDGE_ENFORCER_RULES:Text6b-2');
++  out = swapExact(out, TEXT_6C_OLD, TEXT_6C_NEW, 'JUDGE_ENFORCER_RULES:Text6c');
++  out = swapExact(out, TEXT_6D_OLD, TEXT_6D_NEW, 'JUDGE_ENFORCER_RULES:Text6d');
++  return out;
++}
++
++export function applyUndecidedToJudgeHalfAnswerRule(text: string): string {
++  if (!undecidedPressesFinalEnabled()) return text;
++  return insertAfterExact(text, TEXT_7_JUDGE_ANCHOR, ` ${TEXT_7_INSERT}`, 'judge_HALF_ANSWER_RULE:Text7');
++}
++
++export function applyUndecidedToEnforcerHalfAnswerRule(text: string): string {
++  if (!undecidedPressesFinalEnabled()) return text;
++  return insertAfterExact(text, TEXT_7_ENFORCER_ANCHOR, ` ${TEXT_7_INSERT}`, 'central_enforcer_HALF_ANSWER_RULE:Text7');
++}
++
++export function applyUndecidedToTextualBreaksOnly(text: string, tick: '"' | '`'): string {
++  if (!undecidedPressesFinalEnabled()) return text;
++  return swapExact(
++    text,
++    tick === '"' ? TEXT_8_JUDGE_OLD : TEXT_8_ENFORCER_OLD,
++    TEXT_8_NEW,
++    tick === '"' ? 'judge_TEXTUAL_BREAKS_ONLY:Text8' : 'central_enforcer_TEXTUAL_BREAKS_ONLY:Text8',
++  );
++}
++
++export function applyUndecidedToLedgerJsonFields(text: string, withLayers: boolean): string {
++  if (!undecidedPressesFinalEnabled()) return text;
++  if (withLayers) {
++    return swapExact(
++      text,
++      TEXT_9_LAYERS_ANCHOR,
++      `${TEXT_9_LAYERS_ANCHOR.slice(0, -1)}${TEXT_9_LAYERS_ADD}`,
++      'WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS:Text9',
++    );
++  }
++  return swapExact(
++    text,
++    TEXT_9_PLAIN_ANCHOR,
++    `${TEXT_9_PLAIN_ANCHOR.slice(0, -1)}${TEXT_9_PLAIN_ADD}`,
++    'WAVE_BJ_LEDGER_JSON_FIELDS:Text9',
++  );
++}
++
++export function applyUndecidedToTempLayerPrompt(text: string): string {
++  if (!undecidedPressesFinalEnabled()) return text;
++  return swapExact(text, TEXT_11_OLD, TEXT_11_NEW, 'buildTempLayerStatementPrompt:Text11');
++}
++
++export function applyUndecidedToOversightUserPrompt(text: string): string {
++  if (!undecidedPressesFinalEnabled()) return text;
++  return swapExact(text, TEXT_12B_OLD, TEXT_12B_NEW, 'runErgoOversightGate.userPrompt:Text12b');
++}
++
++export function applyUndecidedToOversightRetryPrompt(text: string): string {
++  if (!undecidedPressesFinalEnabled()) return text;
++  if (!text.includes(TEXT_12C_OLD_PREFIX)) return text;
++  return swapExact(text, TEXT_12C_OLD_PREFIX, TEXT_12C_NEW_PREFIX, 'runErgoOversightGate.retryUserPrompt:Text12c');
++}
++
++// ============================================================================
++// Text 10 (WALL-19998 Text 7 (a) and (b)): the return, ONCE, for that press alone,
++// judge and Central Enforcer. NO CODE CHANGES A GRADE.
++// ============================================================================
++
++export function formatText10CaseA(collisionId: string, verse: string): string {
++  return `COLLISION ${collisionId}: you graded the answer at ${verse} "MEETS" and left the collision "UNDERDETERMINED", and no ground against the link is laid. Grade this collision again by Commitment 7, the same grade or another, with its layers. This return asks for no particular grade.`;
++}
++
++export function formatText10CaseB(collisionId: string): string {
++  return `COLLISION ${collisionId}: \`reason\` says what is left open, and its \`layers\` are not whole. Lay them, or grade again by Commitment 7. This return asks for no particular grade.`;
++}
++
++const normRef = (v: unknown): string =>
++  String(v || '')
++    .trim()
++    .toLowerCase()
++    .replace(/\s+/g, ' ');
++
++/**
++ * Checks whether a collision's `reason` begins with `OPEN:` followed by non-empty ground text.
++ */
++export function hasOpenGroundInReason(reason: unknown): boolean {
++  const s = String(reason || '').trim();
++  const m = s.match(/^OPEN\s*:\s*(.+)$/is);
++  return Boolean(m && m[1].trim().length >= 3);
++}
++
++/**
++ * Checks whether a collision's `layers` (and `links` when required) are whole.
++ * Does not judge scriptural truth or alter any grade.
++ */
++export function hasWholeCollisionLayers(
++  layers: unknown,
++  requireLinks: boolean,
++): boolean {
++  if (requireLinks) return hasValidDecisionLayers(layers, false);
++  if (!layers || typeof layers !== 'object' || Array.isArray(layers)) return false;
++  if (layersNotGiven(layers).length > 0) return false;
++  const l = layers as Record<string, unknown>;
++  const nonEmpty = (v: unknown) =>
++    typeof v === 'string' && v.trim().length > 0 && !/^(?:none|n\/a|not laid|\.\.\.)$/i.test(v.trim());
++  const lowerCount = (['l1', 'l2', 'l3'] as const).filter(k => nonEmpty(l[k])).length;
++  return lowerCount >= 2 && nonEmpty(l.l4);
++}
++
++function collisionSideForCheck(
++  col: { id?: string; def_link?: string | null; chal_link?: string | null; target_side?: LedgerSide | null },
++  checklist?: CanonicalChecklist | null,
++): LedgerSide | null {
++  if (col.target_side === 'DEFENDER' || col.target_side === 'CHALLENGER') return col.target_side;
++  if (col.def_link && !col.chal_link) return 'DEFENDER';
++  if (col.chal_link && !col.def_link) return 'CHALLENGER';
++  const id = String(col.id || '').trim().toUpperCase();
++  const cl = checklist?.collisions?.find(c => String(c.id || '').trim().toUpperCase() === id) as
++    | (NonNullable<CanonicalChecklist['collisions']>[number] & { target_side?: LedgerSide | null })
++    | undefined;
++  if (cl?.target_side === 'DEFENDER' || cl?.target_side === 'CHALLENGER') return cl.target_side;
++  if (cl?.def_link && !cl?.chal_link) return 'DEFENDER';
++  if (cl?.chal_link && !cl?.def_link) return 'CHALLENGER';
++  return null;
++}
++
++function collisionVersesForCheck(
++  col: { id?: string; verse?: string | null; pressed_verse?: string | null; verses?: string[] | null },
++  checklist?: CanonicalChecklist | null,
++): string[] {
++  const id = String(col.id || '').trim().toUpperCase();
++  const cl = checklist?.collisions?.find(c => String(c.id || '').trim().toUpperCase() === id) as
++    | (NonNullable<CanonicalChecklist['collisions']>[number] & { verses?: string[] | null })
++    | undefined;
++  const raw: string[] = [];
++  if (Array.isArray(cl?.verses)) {
++    for (const v of cl.verses) {
++      if (String(v || '').trim()) raw.push(String(v).trim());
++    }
++  }
++  if (Array.isArray(col.verses)) {
++    for (const v of col.verses) {
++      if (String(v || '').trim()) raw.push(String(v).trim());
++    }
++  }
++  for (const fallback of [cl?.verse, col.verse, col.pressed_verse]) {
++    if (String(fallback || '').trim()) raw.push(String(fallback).trim());
++  }
++  const seen = new Set<string>();
++  const out: string[] = [];
++  for (const v of raw) {
++    const k = normRef(v);
++    if (!k || seen.has(k)) continue;
++    seen.add(k);
++    out.push(v);
++  }
++  return out;
++}
++
++function recordGradeMap(map: Map<string, Set<string>>, key: string, grade: string): void {
++  let set = map.get(key);
++  if (!set) {
++    set = new Set<string>();
++    map.set(key, set);
++  }
++  set.add(grade);
++}
++
++/**
++ * Returns true ONLY when every pressed verse attached to a collision is graded `MEETS`
++ * (zero `MISSES`, `UNANSWERED`, `UNREADABLE`, or missing expected pressed-verse grades).
++ */
++function allCollisionAnswersMeet(
++  verses: string[],
++  side: LedgerSide | null,
++  gradesBySideVerse: Map<string, Set<string>>,
++  gradesByVerse: Map<string, Set<string>>,
++  expectedBySideVerse: Set<string>,
++): boolean {
++  if (verses.length === 0) return false;
++  let meetsCount = 0;
++  for (const v of verses) {
++    const vNorm = normRef(v);
++    if (!vNorm) continue;
++    const grades = side ? gradesBySideVerse.get(`${side}|${vNorm}`) : gradesByVerse.get(vNorm);
++    if (grades && grades.size > 0) {
++      for (const g of grades) {
++        if (g !== 'MEETS') return false;
++      }
++      meetsCount++;
++    } else if (side && expectedBySideVerse.has(`${side}|${vNorm}`)) {
++      return false;
++    }
++  }
++  return meetsCount > 0;
++}
++
++export interface UndecidedReturnItem {
++  id: string;
++  verse: string;
++  caseKind: 'a' | 'b';
++  line: string;
++}
++
++/**
++ * Judge Text 10 check (WALL-19998 Text 7 (a)-(b)):
++ * Finds any UNDERDETERMINED collision that qualifies for the ONE targeted return:
++ *   (a) all answers at the collision's pressed verse(s) are graded `MEETS` and collision `<id>`
++ *       is `UNDERDETERMINED` with no `OPEN:` ground;
++ *   (b) collision `<id>` is `UNDERDETERMINED`, `reason` begins with `OPEN:`, and `layers` (or `links` when required) are not whole.
++ * Returns `LedgerDefect[]` with code `UNDECIDED_PRESSES_RETURN`. Never mutates any grade.
++ */
++export function findUndecidedPressesJudgeDefects(
++  ledger: VerdictLedger,
++  checklist: CanonicalChecklist | null | undefined,
++  requireLinks: boolean,
++): LedgerDefect[] {
++  if (!undecidedPressesFinalEnabled()) return [];
++  const gradesBySideVerse = new Map<string, Set<string>>();
++  const gradesByVerse = new Map<string, Set<string>>();
++  const expectedBySideVerse = new Set<string>();
++  for (const pv of checklist?.pressed_verses || []) {
++    const vNorm = normRef(pv.verse);
++    if (vNorm && pv.side) expectedBySideVerse.add(`${pv.side}|${vNorm}`);
++  }
++  for (const ac of ledger.answer_checks || []) {
++    const grade = String(ac.grade || '').trim().toUpperCase();
++    const v = normRef(ac.verse);
++    if (!v || !grade) continue;
++    recordGradeMap(gradesByVerse, v, grade);
++    if (ac.side) recordGradeMap(gradesBySideVerse, `${ac.side}|${v}`, grade);
++  }
++
++  const out: LedgerDefect[] = [];
++  for (const c of ledger.collisions || []) {
++    if (String(c.grade || '').trim().toUpperCase() !== 'UNDERDETERMINED') continue;
++    const id = String(c.id || '').trim().toUpperCase();
++    if (!id) continue;
++    const verses = collisionVersesForCheck(c, checklist);
++    const verseLabel = verses.join(', ');
++    const side = collisionSideForCheck(c, checklist);
++    const answerMeets = allCollisionAnswersMeet(
++      verses,
++      side,
++      gradesBySideVerse,
++      gradesByVerse,
++      expectedBySideVerse,
++    );
++    const hasOpen = hasOpenGroundInReason(c.reason);
++    const wholeLayers = hasWholeCollisionLayers(c.layers, requireLinks);
++
++    if (hasOpen) {
++      if (!wholeLayers) {
++        const line = formatText10CaseB(id);
++        out.push({
++          item_id: id,
++          code: 'UNDECIDED_PRESSES_RETURN',
++          reason: line,
++          send_line: line,
++        });
++      }
++    } else if (answerMeets) {
++      const line = formatText10CaseA(id, verseLabel || id);
++      out.push({
++        item_id: id,
++        code: 'UNDECIDED_PRESSES_RETURN',
++        reason: line,
++        send_line: line,
++      });
++    }
++  }
++  return out;
++}
++
++export function isUndecidedPressesReturnDefect(d: LedgerDefect): boolean {
++  return d.code === 'UNDECIDED_PRESSES_RETURN';
++}
++
++/**
++ * Central Enforcer Text 10 check (WALL-19998 Text 7 (a)-(b)):
++ * Inspects raw Central Enforcer `items[]` for UNDERDETERMINED collisions qualifying for the ONE return.
++ */
++export function findUndecidedPressesEnforcerReturns(
++  rawItems: unknown,
++  checklist: CanonicalChecklist | null | undefined,
++  requireLinks: boolean,
++): UndecidedReturnItem[] {
++  if (!undecidedPressesFinalEnabled() || !Array.isArray(rawItems)) return [];
++  const pvById = new Map<string, { side: LedgerSide; verse: string }>();
++  const expectedBySideVerse = new Set<string>();
++  for (const pv of checklist?.pressed_verses || []) {
++    pvById.set(String(pv.id || '').trim().toUpperCase(), { side: pv.side, verse: pv.verse });
++    const vNorm = normRef(pv.verse);
++    if (vNorm && pv.side) expectedBySideVerse.add(`${pv.side}|${vNorm}`);
++  }
++  const gradesBySideVerse = new Map<string, Set<string>>();
++  const gradesByVerse = new Map<string, Set<string>>();
++  for (const raw of rawItems) {
++    if (!raw || typeof raw !== 'object') continue;
++    const o = raw as Record<string, unknown>;
++    const id = String(o.id || '').trim().toUpperCase();
++    const kind = String(o.kind || '').trim().toLowerCase();
++    const grade = String(o.grade || '').trim().toUpperCase();
++    if ((kind === 'answer_check' || /^V\d+$/i.test(id)) && grade) {
++      const pv = pvById.get(id);
++      const verse = String(pv?.verse || o.verse || '').trim();
++      const vNorm = normRef(verse);
++      const rawSide = String(pv?.side || o.side || '').trim().toUpperCase();
++      const side: LedgerSide | null = rawSide === 'DEFENDER' || rawSide === 'CHALLENGER' ? rawSide : null;
++      if (vNorm) {
++        recordGradeMap(gradesByVerse, vNorm, grade);
++        if (side) recordGradeMap(gradesBySideVerse, `${side}|${vNorm}`, grade);
++      }
++    }
++  }
++
++  const out: UndecidedReturnItem[] = [];
++  for (const raw of rawItems) {
++    if (!raw || typeof raw !== 'object') continue;
++    const o = raw as Record<string, unknown>;
++    const id = String(o.id || '').trim().toUpperCase();
++    const kind = String(o.kind || '').trim().toLowerCase();
++    const grade = String(o.grade || '').trim().toUpperCase();
++    if (!(kind === 'collision' || /^P\d+$/i.test(id)) || grade !== 'UNDERDETERMINED') continue;
++    const verses = collisionVersesForCheck(
++      {
++        id,
++        verse: typeof o.verse === 'string' ? o.verse : null,
++        pressed_verse: typeof o.pressed_verse === 'string' ? o.pressed_verse : null,
++        verses: Array.isArray(o.verses) ? (o.verses as string[]) : null,
++      },
++      checklist,
++    );
++    const verseLabel = verses.join(', ');
++    const side = collisionSideForCheck({ id }, checklist);
++    const answerMeets = allCollisionAnswersMeet(
++      verses,
++      side,
++      gradesBySideVerse,
++      gradesByVerse,
++      expectedBySideVerse,
++    );
++    const reasonText = String(o.reason || o.statement || '').trim();
++    const hasOpen = hasOpenGroundInReason(reasonText);
++    const wholeLayers = hasWholeCollisionLayers(o.layers, requireLinks);
++
++    if (hasOpen) {
++      if (!wholeLayers) {
++        out.push({ id, verse: verseLabel || id, caseKind: 'b', line: formatText10CaseB(id) });
++      }
++    } else if (answerMeets) {
++      out.push({ id, verse: verseLabel || id, caseKind: 'a', line: formatText10CaseA(id, verseLabel || id) });
++    }
++  }
++  return out;
++}
++
++/**
++ * Builds the Central Enforcer targeted ONE-TIME Text 10 return prompt asking ONLY for the flagged
++ * collision press(es). Never names a target grade.
++ */
++export function buildCentralEnforcerUndecidedReturnPrompt(
++  items: UndecidedReturnItem[],
++  requireLinks: boolean,
++): string {
++  const layersShape = requireLinks
++    ? '{"l1":"...","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}'
++    : '{"l1":"...","l2":"... or NOT LAID","l3":"...","l4":"..."}';
++  const ids = items.map(x => x.id).join(', ');
++  return [
++    items.map(x => x.line).join('\n'),
++    '',
++    `Return STRICT JSON holding ONLY these collision item(s) (${ids}) and nothing else:`,
++    `{"items":[{"id":"${items[0]?.id || 'P1'}","kind":"collision","grade":"...","layers":${layersShape},"reason":"..."}]}`,
++    'Your other items stay as given. Do not repeat them or change them.',
++  ].join('\n');
++}
++
++const VALID_COLLISION_GRADES = new Set<string>([
++  'STANDS',
++  'UNDERDETERMINED',
++  'DEFENDER_LINK_BROKEN',
++  'CHALLENGER_LINK_BROKEN',
++]);
++
++/**
++ * Merges a Central Enforcer Text 10 return reply onto `rawItems` for ONLY the asked collision IDs.
++ * Accepts ONLY the four valid collision grades of the form (`STANDS`, `UNDERDETERMINED`,
++ * `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`); any other word leaves the item untouched.
++ * Never alters any untouched item and never overwrites a grade if the reply is missing or unreadable.
++ */
++export function mergeCentralEnforcerUndecidedReturn(
++  rawItems: unknown[],
++  replyObj: Record<string, unknown> | null,
++  askedIds: string[],
++): { items: unknown[]; updatedIds: string[] } {
++  if (!replyObj || !Array.isArray(replyObj.items) || askedIds.length === 0) {
++    return { items: rawItems, updatedIds: [] };
++  }
++  const wanted = new Set(askedIds.map(s => s.trim().toUpperCase()));
++  const byId = new Map<string, Record<string, unknown>>();
++  for (const r of replyObj.items) {
++    if (!r || typeof r !== 'object') continue;
++    const o = r as Record<string, unknown>;
++    const id = String(o.id || '').trim().toUpperCase();
++    const grade = String(o.grade || '').trim().toUpperCase();
++    if (!id || !wanted.has(id) || !VALID_COLLISION_GRADES.has(grade)) continue;
++    byId.set(id, { ...o, id, kind: 'collision', grade });
++  }
++  if (byId.size === 0) return { items: rawItems, updatedIds: [] };
++  const updatedIds: string[] = [];
++  const merged = rawItems.map(raw => {
++    if (!raw || typeof raw !== 'object') return raw;
++    const o = raw as Record<string, unknown>;
++    const id = String(o.id || '').trim().toUpperCase();
++    const rep = byId.get(id);
++    if (!rep) return raw;
++    updatedIds.push(id);
++    return {
++      ...o,
++      ...rep,
++      kind: 'collision',
++    };
++  });
++  return { items: merged, updatedIds };
++}
++
++/**
++ * Helper to determine whether an Oversight item is a link-breaking override
++ * (WALL-20020 A Point 5 / C + WALL-20030 B).
++ */
++export function isLinkBreakingOversightOverride(item: {
++  rule?: string;
++  right?: string;
++  why?: string;
++}): boolean {
++  const right = String(item.right || '').trim().toUpperCase();
++  if (right) {
++    return /\b(?:BROKEN|FORCED|CONCEDED|UNFOOTED|MISSES|FAILS)\b/.test(right);
++  }
++  const why = String(item.why || '');
++  const rm = why.match(/\bRIGHT\s*:\s*([A-Z0-9_\s-]{3,40})/i);
++  if (rm) {
++    return /\b(?:BROKEN|FORCED|CONCEDED|UNFOOTED|MISSES|FAILS)\b/i.test(rm[1]);
++  }
++  return true;
++}
++
++/**
++ * Helper to determine whether an Enforcer line is a non-breaking (`STANDS` or `UNDERDETERMINED`)
++ * line for the split barred-L4 list (`WALL-20020 A Point 4 / C`).
++ */
++export function isNonBreakingEnforcerLine(
++  rule: string,
++  why: string,
++  opts?: { right?: string | null; flaggedLine?: string | null; verdict?: string | null },
++): boolean {
++  const right = String(opts?.right || '').trim().toUpperCase();
++  if (right === 'STANDS' || right === 'UNDERDETERMINED') return true;
++  if (/\b(?:BROKEN|FORCED)\b/.test(right)) return false;
++  const rm = String(why || '').match(/\bRIGHT\s*:\s*(STANDS|UNDERDETERMINED)\b/i);
++  if (rm) return true;
++  const r = String(rule || '').trim().toUpperCase();
++  if (r === 'E-COL' && String(opts?.verdict || '').toUpperCase() === 'AGREE') {
++    const fl = String(opts?.flaggedLine || '');
++    if (/\b(?:STANDS|UNDERDETERMINED)\b/i.test(fl) && !/\b(?:BROKEN|FORCED)\b/i.test(fl)) {
++      return true;
++    }
++  }
++  return false;
++}
++
++export type UndecidedPressesCollisionRef = Pick<LedgerCollisionEntry, 'id' | 'grade' | 'verse' | 'reason' | 'layers'>;
+--- a/supabase/functions/debate-engine-ts/core/verdict_ledger.ts
++++ b/supabase/functions/debate-engine-ts/core/verdict_ledger.ts
+@@ -10,6 +10,7 @@
+ import type { ReconShown } from './recon_shown.ts';
+ import { keystoneStatementEnabled, parseKeystoneEntries, type KeystoneEntry } from './keystone_statement.ts';
+ import { breakRuleSignedWordsEnabled, NO_OTHER_LINK_NAMED, openCollisionsWithoutOtherLink } from './break_rule.ts';
++import { findUndecidedPressesJudgeDefects, undecidedPressesFinalEnabled } from './undecided_presses.ts';
+ import { decisionsGroundedOnSilence, silenceNotAGroundEnabled } from './silence_ground.ts';
+ import { linkIdNow } from './concede_repairs.ts';
+ import { circularGroundQuoted, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from './circular_ground.ts';
+@@ -886,6 +887,7 @@
+     | 'CIRCULAR_GROUND_NOT_QUOTED'
+     | 'OVERRIDE_GROUND_NOT_SHOWN'
+     | 'OTHER_LINK_NOT_NAMED'
++    | 'UNDECIDED_PRESSES_RETURN'
+     | 'SILENCE_IS_THE_ONLY_GROUND'
+     | 'INTERNAL_CONTRADICTION'
+     | 'NARROWED_BROKEN_CONTRADICTION'
+@@ -4904,6 +4906,14 @@
+   }
+ 
+   defects.push(...openCollisionsWithoutOtherLink(ledger.collisions || [], checklist));
++  if (undecidedPressesFinalEnabled()) {
++    const layersRuleRaw = readTempStatementEnv('JUDGES_LAYERS_RULE_ENABLED');
++    const requireLinks = Boolean(
++      (layersRuleRaw != null && /^(?:1|true|yes|on)$/i.test(layersRuleRaw.trim())) ||
++      judgesLeftOutLayersConsequenceEnabled(),
++    );
++    defects.push(...findUndecidedPressesJudgeDefects(ledger, checklist, requireLinks));
++  }
+   if (silenceNotAGroundEnabled()) defects.push(...decisionsGroundedOnSilence(ledger));
+   if (circularGroundQuoted()) defects.push(...validateCircularGrounds(ledger.links || [], rounds, checklist, kjvCheckFn));
+ 
+--- a/supabase/functions/debate-engine-ts/orchestrator/stages_intake.ts
++++ b/supabase/functions/debate-engine-ts/orchestrator/stages_intake.ts
+@@ -271,18 +271,12 @@
+   const maxTok = postureMaxTokens(m);
+   const btdCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+   const n5Active = btdCfg.violationStatementsEnabled && btdCfg.statementHeldAgainstGradesEnabled;
+-  const postureText =
+-    btdCfg.statementHeldAgainstGradesEnabled ||
+-    btdCfg.concedeByCountEnabled ||
+-    btdCfg.acknowledgmentEnabled ||
+-    n5Active
+-      ? buildPanelPosturePrompt(
+-          btdCfg.statementHeldAgainstGradesEnabled,
+-          n5Active,
+-          btdCfg.concedeByCountEnabled,
+-          btdCfg.acknowledgmentEnabled,
+-        )
+-      : PANEL_POSTURE_PROMPT;
++  const postureText = buildPanelPosturePrompt(
++    btdCfg.statementHeldAgainstGradesEnabled,
++    n5Active,
++    btdCfg.concedeByCountEnabled,
++    btdCfg.acknowledgmentEnabled,
++  );
+   const firstUserMsg = { role: 'user', content: postureText };
+   const acceptSessionId = `${cp.run_token}:accept:${m.seat}`.slice(0, 128);
+   const acceptConvId = `odv1-${cp.run_token}`;
+--- a/supabase/functions/debate-engine-ts/orchestrator/stages_panel.ts
++++ b/supabase/functions/debate-engine-ts/orchestrator/stages_panel.ts
+@@ -143,12 +143,24 @@
+ } from '../core/exit_interview.ts';
+ import {
+   BARRED_L4_PHRASES_TEXT,
++  getEffectiveBarredL4PhrasesText,
+   L4_BAR_RESTATEMENT_RES,
+   type CloseConConfirmedMeta,
+   type DeterministicCureAuditOptions,
+   type PressedWitnessMeta,
+ } from '../core/panel_cure_audit.ts';
+ import {
++  applyUndecidedToOversightRetryPrompt,
++  applyUndecidedToOversightUserPrompt,
++  applyUndecidedToTempLayerPrompt,
++  buildCentralEnforcerUndecidedReturnPrompt,
++  findUndecidedPressesEnforcerReturns,
++  isLinkBreakingOversightOverride,
++  isUndecidedPressesReturnDefect,
++  mergeCentralEnforcerUndecidedReturn,
++  undecidedPressesFinalEnabled,
++} from '../core/undecided_presses.ts';
++import {
+   applyAuxiliaryNarrowingCap,
+   buildRuling176SeatTrail,
+   checkEnforcerFourLayerSubstance,
+@@ -2664,6 +2676,8 @@
+         j.step2_pending_defects.every(d => isB3Defect(d) || isS4Defect(d));
+       const besideKeystoneStatement = j.step2_pending_defects.filter(d => d.phase2_part !== 'KEYSTONE_STATEMENT');
+       const onlyKeystoneStatement = besideKeystoneStatement.length === 0;
++      const besideUndecidedReturn = j.step2_pending_defects.filter(d => !isUndecidedPressesReturnDefect(d));
++      const onlyUndecidedReturn = besideUndecidedReturn.length === 0;
+       const retryPrompt = onlyPhase2AnswerDefects
+         ? buildPhase2Call2SendBackPrompt(
+             j.step2_pending_defects.map(d => d.send_line || d.reason.replace(/^\[[^\]]+\]\s*/, '').trim()),
+@@ -2671,11 +2685,12 @@
+             dashCfg,
+           )
+         : buildVerdictLedgerRetryUserPrompt(j.step2_pending_defects, phase2Active, {
+-            includeConcedeAnswers: hasConcedeDefects || (!j.sheet_given_in_parts && dashCfg.concedeByCountEnabled),
++            includeConcedeAnswers: hasConcedeDefects || (!j.sheet_given_in_parts && !onlyUndecidedReturn && dashCfg.concedeByCountEnabled),
+             includeStatementAnswers:
+-              hasStatementDefects || (!j.sheet_given_in_parts && dashCfg.statementHeldAgainstGradesEnabled),
++              hasStatementDefects || (!j.sheet_given_in_parts && !onlyUndecidedReturn && dashCfg.statementHeldAgainstGradesEnabled),
+             n5Active,
+-            ...(j.sheet_given_in_parts || onlyKeystoneStatement ? { onlyItemsAtFault: true } : {}),
++            ...(j.sheet_given_in_parts || onlyKeystoneStatement || onlyUndecidedReturn ? { onlyItemsAtFault: true } : {}),
++            ...(onlyUndecidedReturn ? { resultStatement: false } : {}),
+           });
+       const retryMsgs = [...baseThread, { role: 'user', content: retryPrompt }];
+       const overridesBack = overridesSentBack(j.step2_pending_defects);
+@@ -2762,7 +2777,7 @@
+               };
+             }
+           }
+-          if (parsedRetry && j.sheet_given_in_parts) {
++          if (parsedRetry && (j.sheet_given_in_parts || onlyUndecidedReturn)) {
+             // Only the items at fault were asked for: an item that no fault names keeps its grade.
+             const named = new Set(
+               j.step2_pending_defects!
+@@ -2936,8 +2951,9 @@
+       if (besideKeystoneStatement.length < j.step2_pending_defects.length) {
+         logs.push(...keystoneStatementLogs(cp, ledger || j.verdict_ledger || null, seatCfg, j.role, nowIso));
+       }
+-      const nonWeighFirstDefects = defects.filter(d => !isWeighFirstFormDefect(d));
++      const nonWeighFirstDefects = defects.filter(d => !isWeighFirstFormDefect(d) && !isUndecidedPressesReturnDefect(d));
+       const weighFirstDefects = defects.filter(d => isWeighFirstFormDefect(d));
++      const undecidedReturnDefects = defects.filter(d => isUndecidedPressesReturnDefect(d));
+       if (ledger && nonWeighFirstDefects.length === 0) {
+         if (weighFirstDefects.length > 0) {
+           stampUnresolvedWeighFirstLacks(ledger, weighFirstDefects);
+@@ -2955,6 +2971,21 @@
+             ...cutEnforcerLogReply(retryRaw),
+             at: nowIso,
+           });
++        } else if (undecidedReturnDefects.length > 0) {
++          logs.push({
++            run_token: cp.run_token,
++            seat: seatCfg.seat,
++            seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
++            judge_model: seatCfg.api_model,
++            kind: 'enforcer_check',
++            rule: 'STEP2-VALIDATE',
++            item: undecidedReturnDefects.map(d => `${d.item_id}:${d.code}`).join(',').slice(0, 200),
++            cure_status: 'RECORD-ONLY',
++            cure_reason: `After 1 undecided-presses return, grade stands as cast on: ${undecidedReturnDefects.map(d => d.item_id).join(', ')}`,
++            ...cutEnforcerLogPrompt(retryPrompt),
++            ...cutEnforcerLogReply(retryRaw),
++            at: nowIso,
++          });
+         } else {
+           logSlotProgress(stageLabel, seatCfg.seat, 'step2_retry', Date.now() - rT0, true, 'pass');
+           logs.push({
+@@ -3124,6 +3155,44 @@
+         });
+       }
+ 
++      if (!ledger && j.verdict_ledger && onlyUndecidedReturn) {
++        const preservedLedger: VerdictLedger = {
++          ...j.verdict_ledger,
++          answer_checks: (j.verdict_ledger.answer_checks || []).map(a => ({ ...a })),
++          collisions: (j.verdict_ledger.collisions || []).map(c => ({ ...c })),
++        };
++        logSlotProgress(stageLabel, seatCfg.seat, 'step2_retry', Date.now() - rT0, false, 'undecided_return_kept');
++        logs.push({
++          run_token: cp.run_token,
++          seat: seatCfg.seat,
++          seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
++          judge_model: seatCfg.api_model,
++          kind: 'enforcer_check',
++          rule: 'STEP2-VALIDATE',
++          item: (j.step2_pending_defects || []).map(d => `${d.item_id}:${d.code}`).join(',').slice(0, 200),
++          cure_status: 'RECORD-ONLY',
++          cure_reason: `After 1 undecided-presses return (reply unavailable/unparseable), grade stands as cast on: ${(j.step2_pending_defects || []).map(d => d.item_id).join(', ')}`,
++          ...cutEnforcerLogPrompt(retryPrompt),
++          ...cutEnforcerLogReply(retryRaw || j.raw_text),
++          at: nowIso,
++        });
++        const preservedStmt =
++          cp.bad_testimony_dashboard?.phase2_sealed_statements?.[j.seat] ??
++          j.judge_statement ??
++          preservedLedger.statement ??
++          null;
++        const built = buildWaveBjSeatOutcome(
++          cp,
++          seatCfg as ModelSeatConfig,
++          j.role,
++          preservedLedger,
++          finalThread,
++          j.finish_reason,
++          preservedStmt ? { judge_statement: preservedStmt } : undefined,
++        );
++        return preservePhase2OutcomeFields({ ...built, step2_retry_raw_text: retryRaw || null, ...retryAsGivenKept });
++      }
++
+       // Draft 7 s3.5-3.6: when Call 1's ONLY pending defects were Weigh First form defects and the one
+       // send-back fails (transport error or unparseable reply), keep Call 1's verdict_ledger as cast,
+       // stamp ROWS NOT ANSWERED / RULING AND GRADE DIFFER, log RECORD-ONLY, and NEVER disqualify or alter the vote.
+@@ -3529,7 +3598,7 @@
+     '`grade`: the grade is yours. Keep it or change it. A changed grade carries every field its own rule orders. A collision or link grade of yours that rests on a changed line may be changed in the same reply.\n\n' +
+     'RETURN STRICT JSON AND NOTHING ELSE (no markdown fences, no prose before or after):\n' +
+     `{"statements":[{"id":"<id>","quoted_answer":"<whole answer with [ROUND] tag, or NONE>","layers":{"l1":"<pressed verse, whole>","l2":"<Hebrew/Greek as laid, or NOT LAID>","l3":"<supporting verses laid in the record>","links":{"l1":"<one sentence>","l2":"<one sentence if l2 laid>","l3":"<one sentence if l3 laid>"},"l4":"<decision, <=${TEMP_LAYER_STATEMENT_L4_MAX_CHARS} char>"},"grade":"<MEETS|MISSES|FAILS|UNANSWERED or UNDERDETERMINED|STANDS|DEFENDER_LINK_BROKEN|CHALLENGER_LINK_BROKEN>","pressed_verse":"<required if collision changed to BROKEN>","why_not_fit":"<required if collision changed to BROKEN>","reason":"<optional>"}],"coupled_changes":{"collisions":[{"id":"<id>","grade":"<grade>","pressed_verse":"<if BROKEN>","quoted_answer":"<if BROKEN>","why_not_fit":"<if BROKEN>","reason":"<one sentence>","layers":{"l1":"","l2":"","l3":"","l4":""}}],"links":[{"id":"<id>","status":"<STANDS|NARROWED_SPARED|CONCEDED|UNFOOTED_L4>","reason":"<one sentence>","layers":{"l1":"","l2":"","l3":"","l4":""}}]}}\nIn coupled_changes, collisions and links are [] where you change no tied grade.`;
+-  return `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5Active)}\n\n${body}`;
++  return `${JUDGES_NOTICE}\n\n${buildJudgesInspectionBlock(n5Active)}\n\n${applyUndecidedToTempLayerPrompt(body)}`;
+ }
+ 
+ /** The judge's statement of its result is asked for once more with the layers that are missing; blank again, it is printed so. */
+@@ -6164,6 +6233,88 @@
+           }
+         }
+       }
++      // Text 10 (WALL-19998 Text 7 (a)-(b)): ONE targeted return on Central Enforcer for
++      // UNDERDETERMINED collision press(es) alone when UNDECIDED_PRESSES_FINAL_ENABLED is ON.
++      // No code changes any grade; untouched items stay as given.
++      if (undecidedPressesFinalEnabled() && obj && Array.isArray(obj.items)) {
++        const ceRequireLinks = readersLayersRuleEnabled() || leftOutLayersConsequenceEnabled();
++        const ceUndReturns = findUndecidedPressesEnforcerReturns(
++          obj.items,
++          checklist,
++          ceRequireLinks,
++        );
++        if (ceUndReturns.length > 0) {
++          filterNotes.push(
++            `undecided_presses_return=[${ceUndReturns.map(x => `${x.id}(${x.caseKind})`).join(',')}]`,
++          );
++          if (stepDeadlineMs && Date.now() >= stepDeadlineMs - 30_000) {
++            filterNotes.push('undecided_presses_return=NOT_SENT(out_of_step_time)');
++          } else {
++            const upPrompt = buildCentralEnforcerUndecidedReturnPrompt(
++              ceUndReturns,
++              ceRequireLinks,
++            );
++            const upT0 = Date.now();
++            try {
++              const upRes = await transports.llm.call({
++                stage: 'WAVE_BJ_CENTRAL_ENFORCER_UNDECIDED_RETURN',
++                seat: enfSeat.seat,
++                fam: enfSeat.fam,
++                model: enfSeat.api_model,
++                max_tokens: seatMaxTokens(enfSeat),
++                timeout_ms: PANEL_CALL_TIMEOUT_MS,
++                stepDeadlineMs,
++                cache_key: `${cp.run_token}:central_enforcer_undecided_ret:${enfSeat.seat}`,
++                conv_id: `${cp.run_token}:central_enforcer:${enfSeat.seat}`,
++                messages: [
++                  ...msgs,
++                  { role: 'assistant', content: res.text },
++                  ...lastWordsTurns,
++                  { role: 'user', content: upPrompt },
++                ],
++              });
++              newCosts.push(
++                toCallCostEntry(
++                  'WAVE_BJ_CENTRAL_ENFORCER_UNDECIDED_RETURN',
++                  enfSeat.seat,
++                  enfSeat.api_model,
++                  upRes,
++                ),
++              );
++              const upFr = upRes.finish_reason ?? upRes.normalized_finish_reason ?? null;
++              const upTrunc = upFr === 'length' || upFr === 'max_tokens' || upFr === 'MAX_TOKENS';
++              const upObj = upTrunc ? null : withPlainItemIds(parseWaveBjJsonObject(upRes.text));
++              if (!upObj) {
++                filterNotes.push(
++                  `undecided_presses_return=${upTrunc ? `truncated:${String(upFr)}` : 'unparseable'}`,
++                );
++              } else {
++                const mergedUp = mergeCentralEnforcerUndecidedReturn(
++                  obj.items as unknown[],
++                  upObj,
++                  ceUndReturns.map(x => x.id),
++                );
++                obj.items = mergedUp.items;
++                if (mergedUp.updatedIds.length > 0) {
++                  filterNotes.push(`undecided_presses_return_updated=[${mergedUp.updatedIds.join(',')}]`);
++                }
++              }
++            } catch (upErr) {
++              const upMsg = upErr instanceof Error ? upErr.message : String(upErr);
++              newCosts.push(
++                toFailedCallCostEntry(
++                  'WAVE_BJ_CENTRAL_ENFORCER_UNDECIDED_RETURN',
++                  enfSeat.seat,
++                  enfSeat.api_model,
++                  Date.now() - upT0,
++                  upMsg,
++                ),
++              );
++              filterNotes.push('undecided_presses_return=CALL_FAILED');
++            }
++          }
++        }
++      }
+       const rawItems = Array.isArray(obj?.items) ? obj.items : [];
+       const mappedRaw: EnforcerReferenceItem[] = rawItems
+         .filter(x => x && typeof x === 'object')
+@@ -9513,7 +9664,9 @@
+     ? ` For any item marked (KEEP format cap trim ONLY), KEEP your exact substantive grade (${prefix}: <id> || KEEP || ...) unchanged and trim ONLY the mechanical cap (${L3_MAX_VERSES_RULE} ${JUDGE_L4_MAX_CHARS_RULE}) -- do not change a grade over a length or verse-count cap.`
+     : '';
+   const undOpenClause = hasUndOpen
+-    ? ' For any UNDERDETERMINED item, include [L1] and -- OPEN: <what the record leaves open> with at least 6 quoted words from each side.'
++    ? undecidedPressesFinalEnabled()
++      ? ' For any UNDERDETERMINED item, include [L1] and -- OPEN: <the step of the link that the rows conflict with, or the part of the press left unmet> with at least 6 quoted words in a row of it.'
++      : ' For any UNDERDETERMINED item, include [L1] and -- OPEN: <what the record leaves open> with at least 6 quoted words from each side.'
+     : '';
+   return (
+     `MECHANICAL FORMAT RETRY (${prefix}): Fix these violations. Do not change a grade over a length or verse-count cap. ` +
+@@ -14288,10 +14441,17 @@
+  * in "both-readings" boilerplate form that fail to prove the override grade. Triggers
+  * `E-ERGO-OVERSIGHT-RETRY` and fails closed to `VETO`/`HELD` if still uncured.
+  */
+-export function detectErgoApproveBothReadingsBoilerplate(why: string): {
++export function detectErgoApproveBothReadingsBoilerplate(
++  why: string,
++  isLinkBreaking = true,
++): {
+   matched: boolean;
+   reason: string;
+ } {
++  const undecidedOn = undecidedPressesFinalEnabled();
++  if (undecidedOn && !isLinkBreaking) {
++    return { matched: false, reason: '' };
++  }
+   const spans = extractLineL4Spans(why);
+   const parsed = parseFourLayerWhy(why);
+   const l4Candidates = [
+@@ -14302,8 +14462,9 @@
+     if (ERGO_APPROVE_BOTH_READINGS_RE.test(l4) || L4_BAR_RESTATEMENT_RES.some(re => re.test(l4))) {
+       return {
+         matched: true,
+-        reason:
+-          `OVERSIGHT APPROVE [L4] uses barred "both-readings" or restatement prose that fails to prove the override grade; prove the override grade directly from [L1]-[L3] (${L4_MAX_CHARS_RULE}) or VETO the override`,
++        reason: undecidedOn
++          ? `OVERSIGHT APPROVE [L4] on a link-breaking override uses barred "both-readings" or restatement prose that fails to prove the break; prove the break directly from [L1]-[L3] (${L4_MAX_CHARS_RULE}) or VETO the override`
++          : `OVERSIGHT APPROVE [L4] uses barred "both-readings" or restatement prose that fails to prove the override grade; prove the override grade directly from [L1]-[L3] (${L4_MAX_CHARS_RULE}) or VETO the override`,
+       };
+     }
+   }
+@@ -14398,23 +14559,24 @@
+   // and `WALL-15642 item 1` scope sentence with the explicit `E-LAY RE-EVALUATE` branch so
+   // Oversight checks ONLY whether the flagged line lacks/carries the named layer on `E-LAY` items
+   // instead of applying substantive scriptural-override Checks 1-3 (fixing TS55 `38/38` `E-LAY` vetoes).
+-  const userPrompt =
++  const userPrompt = applyUndecidedToOversightUserPrompt(
+     'SECOND-ENFORCER OVERSIGHT GATE (E-ERGO-OVERSIGHT): A Primary Enforcer issued DISAGREE override(s) below. ' +
+-    'Audit EACH Primary Enforcer override strictly against the DEBATE ROUNDS record above (suspend all outside training knowledge, creeds, commentaries, and external sources). ' +
+-    `Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] Inference: ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char. ` +
+-    'A scope or a reading that the record does not state is not an inference. ' +
+-    `${BARRED_L4_PHRASES_TEXT} On OVERSIGHT APPROVE, [L4] also may not use "does not exclude/force/settle", "leaves open", or "both readings". Nor does a rule-only, count-only, or commitment-only [L4] (citing a rule, Commitment number, or premise/tally count without textual [L1]-[L3] exclusion or support). This binds every non-E-LAY override, send-back, APPROVAL, and VETO alike.\n` +
+-    'An E-LAY RE-EVALUATE item claims only that the flagged judge line lacks a layer. APPROVE it when the flagged line, as quoted, lacks the layer it names; VETO it only when the flagged line does carry that layer. Do not judge the merits of the judge\'s grade on an E-LAY item.\n' +
+-    'A MECHANICAL CONTRADICTION item (E-GATE, E-GATE B7, E-RECHK, K-V) flags a direct internal contradiction or mechanical rule defect between the judge\'s own lines (for example, an ANSWER CHECK line saying MEETS / "spared" while CONCEDED LINKS still counts that premise UNEXHIBITED, or a bare VOID without quoting beyond-quote words). APPROVE it whenever the flagged lines contradict each other or violate the mechanical rule checked; VETO it ONLY when the flagged lines do NOT contradict each other. NEVER veto a mechanical self-contradiction by re-litigating outside scriptural merits.\n' +
+-    'Otherwise, for all remaining substantive items -- For EACH non-E-LAY item, verify ALL THREE checks:\n' +
+-    `1. Does the Primary Enforcer [L4] step meet this rule strictly from the DEBATE ROUNDS record without importing any unstated scope or reading: "${CHAPTER2_LAYER4_RULE_VERBATIM}"?\n` +
+-    '2. Does the Primary Enforcer override weigh the collective witness honestly (Isaiah 28:10) with zero outside training defaults or self-contradiction?\n' +
+-    '3. Do the Primary Enforcer layers satisfy at most 6 supporting [L3] verses (6 verses MAX) and L4 field length MAX is 130 char.?\n\n' +
+-    'Reply with ONE line per REPLY LINE DUE in exact form:\n' +
+-    '- If the Primary Enforcer override passes (for an E-LAY RE-EVALUATE item: the flagged line lacks the named layer; for a non-E-LAY item: passes all three checks): OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; for E-LAY, cite the record verses from [L1]/[L3] and confirm the flagged line lacks the named layer; for non-E-LAY, state what [L1]-[L3] establish from the record.>\n' +
+-    '- If the Primary Enforcer override fails (for an E-LAY RE-EVALUATE item: the flagged line already carries the named layer; for a non-E-LAY item: fails ANY check): OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; for E-LAY, cite the record verses from [L1]/[L3] and confirm the flagged line already carries the named layer; for non-E-LAY, state from [L1]-[L3] why the primary override fails.>' +
+-    `${opts?.withLinks ? enforcerLinksForm() : ''}\n\n` +
+-    itemsText;
++      'Audit EACH Primary Enforcer override strictly against the DEBATE ROUNDS record above (suspend all outside training knowledge, creeds, commentaries, and external sources). ' +
++      `Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] Inference: ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char. ` +
++      'A scope or a reading that the record does not state is not an inference. ' +
++      `${getEffectiveBarredL4PhrasesText()} On OVERSIGHT APPROVE, [L4] also may not use "does not exclude/force/settle", "leaves open", or "both readings". Nor does a rule-only, count-only, or commitment-only [L4] (citing a rule, Commitment number, or premise/tally count without textual [L1]-[L3] exclusion or support). This binds every non-E-LAY override, send-back, APPROVAL, and VETO alike.\n` +
++      'An E-LAY RE-EVALUATE item claims only that the flagged judge line lacks a layer. APPROVE it when the flagged line, as quoted, lacks the layer it names; VETO it only when the flagged line does carry that layer. Do not judge the merits of the judge\'s grade on an E-LAY item.\n' +
++      'A MECHANICAL CONTRADICTION item (E-GATE, E-GATE B7, E-RECHK, K-V) flags a direct internal contradiction or mechanical rule defect between the judge\'s own lines (for example, an ANSWER CHECK line saying MEETS / "spared" while CONCEDED LINKS still counts that premise UNEXHIBITED, or a bare VOID without quoting beyond-quote words). APPROVE it whenever the flagged lines contradict each other or violate the mechanical rule checked; VETO it ONLY when the flagged lines do NOT contradict each other. NEVER veto a mechanical self-contradiction by re-litigating outside scriptural merits.\n' +
++      'Otherwise, for all remaining substantive items -- For EACH non-E-LAY item, verify ALL THREE checks:\n' +
++      `1. Does the Primary Enforcer [L4] step meet this rule strictly from the DEBATE ROUNDS record without importing any unstated scope or reading: "${CHAPTER2_LAYER4_RULE_VERBATIM}"?\n` +
++      '2. Does the Primary Enforcer override weigh the collective witness honestly (Isaiah 28:10) with zero outside training defaults or self-contradiction?\n' +
++      '3. Do the Primary Enforcer layers satisfy at most 6 supporting [L3] verses (6 verses MAX) and L4 field length MAX is 130 char.?\n\n' +
++      'Reply with ONE line per REPLY LINE DUE in exact form:\n' +
++      '- If the Primary Enforcer override passes (for an E-LAY RE-EVALUATE item: the flagged line lacks the named layer; for a non-E-LAY item: passes all three checks): OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; for E-LAY, cite the record verses from [L1]/[L3] and confirm the flagged line lacks the named layer; for non-E-LAY, state what [L1]-[L3] establish from the record.>\n' +
++      '- If the Primary Enforcer override fails (for an E-LAY RE-EVALUATE item: the flagged line already carries the named layer; for a non-E-LAY item: fails ANY check): OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; for E-LAY, cite the record verses from [L1]/[L3] and confirm the flagged line already carries the named layer; for non-E-LAY, state from [L1]-[L3] why the primary override fails.>' +
++      `${opts?.withLinks ? enforcerLinksForm() : ''}\n\n` +
++      itemsText,
++  );
+ 
+   const p2CommitFlags: Phase2CommitmentFlags | undefined = (() => {
+     const btdCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
+@@ -14556,10 +14718,10 @@
+       'E-ERGO-OVERSIGHT',
+       roundsText,
+       ovKjvMap,
+-      { verdict: hit.decision === 'VETO' ? 'DISAGREE' : 'AGREE', flaggedLine: item.flagged_line },
++      { verdict: hit.decision === 'VETO' ? 'DISAGREE' : 'AGREE', flaggedLine: item.flagged_line, right: item.right },
+     );
+     if (chk.ok && hit.decision === 'APPROVE') {
+-      const bp = detectErgoApproveBothReadingsBoilerplate(hit.why);
++      const bp = detectErgoApproveBothReadingsBoilerplate(hit.why, isLinkBreakingOversightOverride(item));
+       if (bp.matched) {
+         chk = { ...chk, ok: false, missing: [...chk.missing, bp.reason], reason: bp.reason };
+       }
+@@ -14575,14 +14737,15 @@
+   if (retryTargets.length > 0) {
+     const hasBoilerplateTarget = retryTargets.some(r => /both-readings/i.test(r.reason));
+     const retryLines = retryTargets.map(r => `- ${r.promptId} (${r.item.rule}): ${r.reason}`).join('\n');
+-    const retryUserPrompt =
++    const retryUserPrompt = applyUndecidedToOversightRetryPrompt(
+       'MECHANICAL OVERSIGHT FORMAT RETRY (E-ERGO-OVERSIGHT-RETRY): Fix these violations. Do not change a grade over a length or verse-count cap. ' +
+-      `Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] Inference: ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char. ${BARRED_L4_PHRASES_TEXT} Nor does a rule-only, count-only, or commitment-only [L4] (citing a rule, Commitment number, or premise/tally count without textual [L1]-[L3] exclusion or support). This binds every override, send-back, APPROVAL, and VETO alike. ` +
+-      (hasBoilerplateTarget
+-        ? `Where your OVERSIGHT APPROVE [L4] used barred "both-readings" or restatement prose (e.g., "does not exclude/force/settle", "leaves open", "both readings") that fails to reach the override grade, either prove the override grade directly from [L1]-[L3] (${L4_MAX_CHARS_RULE}) OR switch your decision to VETO. `
+-        : 'Keep your own APPROVE/VETO decision unchanged; ') +
+-      `Fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | ${L3_MAX_VERSES_RULE}${opts?.withLinks ? enforcerLinksRetryClause() : ''} | ${L4_MAX_CHARS_RULE}) and reply with ONE OVERSIGHT: <id> -- APPROVE|VETO -- ... line per listed ID:\n\n` +
+-      retryLines;
++        `Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] Inference: ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char. ${getEffectiveBarredL4PhrasesText()} Nor does a rule-only, count-only, or commitment-only [L4] (citing a rule, Commitment number, or premise/tally count without textual [L1]-[L3] exclusion or support). This binds every override, send-back, APPROVAL, and VETO alike. ` +
++        (hasBoilerplateTarget
++          ? `Where your OVERSIGHT APPROVE [L4] used barred "both-readings" or restatement prose (e.g., "does not exclude/force/settle", "leaves open", "both readings") that fails to reach the override grade, either prove the override grade directly from [L1]-[L3] (${L4_MAX_CHARS_RULE}) OR switch your decision to VETO. `
++          : 'Keep your own APPROVE/VETO decision unchanged; ') +
++        `Fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | ${L3_MAX_VERSES_RULE}${opts?.withLinks ? enforcerLinksRetryClause() : ''} | ${L4_MAX_CHARS_RULE}) and reply with ONE OVERSIGHT: <id> -- APPROVE|VETO -- ... line per listed ID:\n\n` +
++        retryLines,
++    );
+     const retryMsgs = [
+       ...messages,
+       { role: 'assistant', content: replyText },
+@@ -14621,10 +14784,10 @@
+             'E-ERGO-OVERSIGHT',
+             roundsText,
+             ovKjvMap,
+-            { verdict: rh.decision === 'VETO' ? 'DISAGREE' : 'AGREE', flaggedLine: t.item.flagged_line },
++            { verdict: rh.decision === 'VETO' ? 'DISAGREE' : 'AGREE', flaggedLine: t.item.flagged_line, right: t.item.right },
+           );
+           if (rChk.ok && rh.decision === 'APPROVE') {
+-            const rBp = detectErgoApproveBothReadingsBoilerplate(rh.why);
++            const rBp = detectErgoApproveBothReadingsBoilerplate(rh.why, isLinkBreakingOversightOverride(t.item));
+             if (rBp.matched) {
+               rChk = { ...rChk, ok: false, missing: [...rChk.missing, rBp.reason], reason: rBp.reason };
+             }
+@@ -14996,7 +15159,7 @@
+     'No send-back or Gate item may be sent to a judge without four-layer proof grounded in the exact words and verses at issue in THAT flagged line from the DEBATE ROUNDS record above. ' +
+     `Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] Inference: ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char. ` +
+     'A scope or a reading that the record does not state is not an inference. ' +
+-    `${BARRED_L4_PHRASES_TEXT} ([L4]: never restating the evidentiary bar.)\n` +
++    `${getEffectiveBarredL4PhrasesText()} ([L4]: never restating the evidentiary bar.)\n` +
+     'For EACH REPLY LINE DUE below, read the flagged line (and any paired lines) against the DEBATE ROUNDS record and reply with ONE line in exact ENFORCER form:\n' +
+     '- To send this line back (four layers from the record back sending it back): ENFORCER: <id> -- DISAGREE -- RIGHT: <grade> -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>\n' +
+     '- Allowed RIGHT: tokens: for E-LAY missing-layer items, use RIGHT: RE-EVALUATE (never DOES NOT FOLLOW, SPARED, COUNTED, or a grade flip); for mechanical self-contradiction items (E-GATE, E-GATE B7, E-RECHK, K-V), use RIGHT: DOES NOT FOLLOW or RIGHT: RE-EVALUATE (or RIGHT: NOT VOID on K-V); for AGREE (not sending back), use RIGHT: FOLLOWS.\n' +
+@@ -20911,7 +21074,7 @@
+   const JCC_FOUR_LAYER_APPENDIX =
+     '\n\nFOUR-LAYER REASONING REQUIREMENT: Every CONFIRMED or NOT A CONTRADICTION line must carry all four layers in its trailing reason (drawn ONLY from the quoted debate record): ' +
+     `[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong's) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX) | [L4] Inference: ${CHAPTER2_LAYER4_RULE_VERBATIM} Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. L4 field length MAX is 130 char. ` +
+-    `${BARRED_L4_PHRASES_TEXT} ([L4]: never restating the evidentiary bar.)`;
++    `${getEffectiveBarredL4PhrasesText()} ([L4]: never restating the evidentiary bar.)`;
+   const buildJccCopyMessages = (copySpec: (typeof build.copies)[number], targetSeat: ModelSeatConfig) => {
+     const withAppendix = copySpec.messages.map((m, idx) =>
+       idx === copySpec.messages.length - 1 && m.role === 'user'
+--- a/supabase/functions/debate-engine-ts/prompts/panel_prompts.ts
++++ b/supabase/functions/debate-engine-ts/prompts/panel_prompts.ts
+@@ -24,7 +24,7 @@
+   lastWordsCheckEnabled,
+   type LastWordsTable,
+ } from '../core/last_words.ts';
+-import { formatReconPrints, LIFT_WORDS, RECON_SHOWN_WORDS, reconShownForms, type ReconPrint } from '../core/recon_shown.ts';
++import { formatReconPrints, getEffectiveReconShownWords, LIFT_WORDS, RECON_SHOWN_WORDS, reconShownForms, type ReconPrint } from '../core/recon_shown.ts';
+ import { WITHDRAWN_ANSWER_MARKS, WITHDRAWN_ANSWER_REPLY, type AskedWithdrawnAnswer } from '../core/withdrawn_answer.ts';
+ import {
+   JUDGE_L4_MAX_CHARS_RULE,
+@@ -40,7 +40,18 @@
+ import { faultWordsDraft3, gradeWordsDraft3, reconWordsDraft3 } from '../core/circular_draft3.ts';
+ import { answersWordsWithGround, circularGroundQuoted, circularGroundStatementRule, gradeWordsWithGround, statementWordsWithGround } from '../core/circular_ground.ts';
+ import { acceptWords, collisionWords, enforcerIsNoGround, findingWords, linkGradeWords, meetsWords, otherCollisionWords, otherLinkWords, oversightVetoWords, silenceWords } from '../core/break_rule.ts';
+-import { BARRED_L4_PHRASES_TEXT } from '../core/panel_cure_audit.ts';
++import { BARRED_L4_PHRASES_TEXT, getEffectiveBarredL4PhrasesText } from '../core/panel_cure_audit.ts';
++import {
++  applyUndecidedToEnforcerHalfAnswerRule,
++  applyUndecidedToFootingRule,
++  applyUndecidedToJudgeEnforcerRules,
++  applyUndecidedToJudgeHalfAnswerRule,
++  applyUndecidedToLedgerJsonFields,
++  applyUndecidedToPanelJudgeSysBase,
++  applyUndecidedToPanelPostureText,
++  applyUndecidedToTextualBreaksOnly,
++  undecidedPressesFinalEnabled,
++} from '../core/undecided_presses.ts';
+ import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
+ import {
+   applyReadersLayersRule,
+@@ -109,6 +120,7 @@
+ } from './intake_prompts.ts';
+ export {
+   BARRED_L4_PHRASES_TEXT,
++  getEffectiveBarredL4PhrasesText,
+   CHAPTER2_LAYER4_RULE_VERBATIM,
+   JUDGE_ENFORCER_OPERATOR_MANTRA,
+   JUDGE_L4_MAX_CHARS_RULE,
+@@ -388,11 +400,14 @@
+   concedeByCountEnabled = false,
+   acknowledgmentEnabled = false,
+ ): string {
+-  return applyPhase2CommitmentEdits(
+-    POSTURE_PART2,
+-    statementHeldAgainstGradesEnabled,
+-    concedeByCountEnabled,
+-    acknowledgmentEnabled,
++  return applyUndecidedToPanelPostureText(
++    applyPhase2CommitmentEdits(
++      POSTURE_PART2,
++      statementHeldAgainstGradesEnabled,
++      concedeByCountEnabled,
++      acknowledgmentEnabled,
++    ),
++    'panel_prompts.POSTURE_PART2',
+   );
+ }
+ 
+@@ -406,11 +421,14 @@
+   concedeByCountEnabled = false,
+   acknowledgmentEnabled = false,
+ ): string {
+-  return applyPhase2CommitmentEdits(
+-    JUDGE_ENFORCER_JAGR,
+-    statementHeldAgainstGradesEnabled,
+-    concedeByCountEnabled,
+-    acknowledgmentEnabled,
++  return applyUndecidedToPanelPostureText(
++    applyPhase2CommitmentEdits(
++      JUDGE_ENFORCER_JAGR,
++      statementHeldAgainstGradesEnabled,
++      concedeByCountEnabled,
++      acknowledgmentEnabled,
++    ),
++    'panel_prompts.JUDGE_ENFORCER_JAGR',
+   );
+ }
+ 
+@@ -429,7 +447,8 @@
+     !statementHeldAgainstGradesEnabled &&
+     !n5Active &&
+     !concedeByCountEnabled &&
+-    !acknowledgmentEnabled
++    !acknowledgmentEnabled &&
++    !undecidedPressesFinalEnabled()
+   ) {
+     return PANEL_POSTURE_PROMPT;
+   }
+@@ -749,10 +768,11 @@
+ export function buildNeutralPanelJudgeMessages(
+   input: PanelPromptBuildInput,
+ ): Array<{ role: string; content: string }> {
+-  let sysBase =
++  let sysBase = applyUndecidedToPanelJudgeSysBase(
+     input.servedLabelsHeader && input.servedLabelsHeader.trim()
+       ? PANEL_JUDGE_SYS_BASE.replace(DEFAULT_SERVED_LABELS_PREFIX, () => input.servedLabelsHeader!.trim())
+-      : PANEL_JUDGE_SYS_BASE;
++      : PANEL_JUDGE_SYS_BASE,
++  );
+ 
+   // Exact n8n Panel Build SYS placement:
+   // 1) preCheckBlock(F) injected directly before COUNTING RULE -- BINDING
+@@ -933,12 +953,12 @@
+         Boolean(phase2Flags.concedeByCountEnabled),
+         Boolean(phase2Flags.acknowledgmentEnabled),
+       )
+-    : JUDGE_ENFORCER_JAGR;
++    : getPhase2EnforcerJagrText(false, false, false);
+   return (
+     JUDGE_ENFORCER_SYS +
+     jagr +
+     '\n\n' +
+-    JUDGE_ENFORCER_RULES +
++    applyUndecidedToJudgeEnforcerRules(JUDGE_ENFORCER_RULES) +
+     '\n\n' +
+     buildJudgeEnforcerRoundsPrefix(rounds)
+   );
+@@ -975,7 +995,7 @@
+         Boolean(phase2Flags.concedeByCountEnabled),
+         Boolean(phase2Flags.acknowledgmentEnabled),
+       )
+-    : JUDGE_ENFORCER_JAGR;
++    : getPhase2EnforcerJagrText(false, false, false);
+   return [
+     { role: 'system', content: ENFORCER_FOLLOWUP_SYS + jagr },
+     { role: 'user', content: ENFORCER_FOLLOWUP_RULES + '\n\n' + itemsText },
+@@ -1147,12 +1167,14 @@
+   'Grade "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" ONLY when the pressed 1611 KJV witnesses read together actually contradict or exclude the link -- never merely because a verse does not state the link or leaves an inferred act unstated (when both readings remain open on the quoted text, grade "UNDERDETERMINED").';
+ 
+ export function getWaveBjL4FootingAndExclusionRule(): string {
+-  return collisionWords(
+-    gradeWordsDraft3(
+-      gradeWordsWithGround(
+-        commit12GroundADraft5Enabled() ? WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5 : WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
++  return applyUndecidedToFootingRule(
++    collisionWords(
++      gradeWordsDraft3(
++        gradeWordsWithGround(
++          commit12GroundADraft5Enabled() ? WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5 : WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
++        ),
++        circularAnswerRule(),
+       ),
+-      circularAnswerRule(),
+     ),
+   );
+ }
+@@ -1171,6 +1193,11 @@
+   forEnforcerOrOversight = false,
+   readersLayersOn = readersLayersRuleEnabled(),
+ ): string {
++  if (enabled && undecidedPressesFinalEnabled()) {
++    throw new Error(
++      'UNDECIDED_PRESSES_FINAL_ENABLED cannot run with JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: only one of them may run.',
++    );
++  }
+   const baseRule = getWaveBjL4FootingAndExclusionRule();
+   if (!enabled) return baseRule;
+   const enforcerFormSuffix =
+@@ -1283,9 +1310,13 @@
+   weighFirstOn = judgesWeighFirstOverrideEnabled(),
+ ): string {
+   const statementsOn = judgesLayersOn && decisionStatementsEnabled();
+-  const form = weighFirstOn ? WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS_DRAFT7 : WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS;
+-  if (judgesLayersOn) return statementsOn ? withCheckCondition(withStatementFields(form)) : form;
+-  return weighFirstOn ? WAVE_BJ_LEDGER_JSON_FIELDS_DRAFT7 : WAVE_BJ_LEDGER_JSON_FIELDS;
++  const baseForm = weighFirstOn
++    ? WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS_DRAFT7
++    : applyUndecidedToLedgerJsonFields(WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS, true);
++  if (judgesLayersOn) return statementsOn ? withCheckCondition(withStatementFields(baseForm)) : baseForm;
++  return weighFirstOn
++    ? WAVE_BJ_LEDGER_JSON_FIELDS_DRAFT7
++    : applyUndecidedToLedgerJsonFields(WAVE_BJ_LEDGER_JSON_FIELDS, false);
+ }
+ 
+ /**
+@@ -1343,7 +1374,7 @@
+   );
+ 
+   const brokenBarLine =
+-    '   - 4-PART BROKEN BAR & STRICT [L1] RULE: Every "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" entry MUST include all four parts: (a) `pressed_verse` with Book Ch:V and exact KJV words, (b) `quoted_answer` verbatim substring copied from that side\'s laid answer block at that pressed verse (never a conclusion-only paraphrase; may be empty ONLY when no answer block exists at that verse), (c) `why_not_fit` explaining why the quoted answer fails to fit the pressed verse, and (d) `layers`' + (judgesLayersOn && conseqOn ? ', with `links`' : '') + ' (`l1`..`l4` with at least two lower layers `[L1]-[L3]` plus `[L4]`). STRICT LAYER 1 RULE: `layers.l1` MUST quote the collision\'s own `pressed_verse` (put all supporting verses in `layers.l3`).';
++    '   - 4-PART BROKEN BAR & STRICT [L1] RULE: Every "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" entry MUST include all four parts: (a) `pressed_verse` with Book Ch:V and exact KJV words, (b) `quoted_answer` verbatim substring copied from that side\'s laid answer block at that pressed verse (never a conclusion-only paraphrase; may be empty ONLY when no answer block exists at that verse), (c) `why_not_fit` explaining why the quoted answer fails to fit the pressed verse, and (d) `layers`' + (judgesLayersOn && conseqOn ? ', with `links`' : '') + ' (`l1`..`l4` with at least two lower layers `[L1]-[L3]` plus `[L4]`). STRICT LAYER 1 RULE: `layers.l1` MUST quote the collision\'s own `pressed_verse` (put all supporting verses in `layers.l3`). ROWS OF A BREAK (both sides alike): a break rests on the pressed verse and on each verse in `layers.l3`. For each of them, read what the side that holds the link answered in its blocks for that link, in any round, and did not withdraw. An answer says how the verse agrees with the link; a verse only quoted is not yet answered. For each verse so answered, `why_not_fit` gives its reference, quotes the deciding words of that answer with their round tag, names the lower layer they cannot agree with, and says from the words of that layer why they cannot. A verse whose answer is not shown to fail carries nothing for the break. The break stands only where the verses that are left, read together, contradict or exclude the link; else it is no break, and the collision is graded again by Commitment 7.';
+ 
+   return [
+     rule1Line,
+@@ -1352,9 +1383,12 @@
+     '   - ' + getEffectiveWaveBjL4FootingRule(),
+     meetsWords('3. ANSWER CHECKS (`answer_checks[]`): Grade every pressed verse ID in the checklist as exactly one of: "MEETS", "MISSES", or "UNANSWERED".'),
+     '   - STRICT UNANSWERED RULE: Grade "UNANSWERED" ONLY when NO answer block exists at that pressed verse. Whenever an answer block exists at that verse, grade "MEETS" or "MISSES" (never "UNANSWERED") and quote verbatim from that laid answer block in `quoted_answer` when grading "MISSES".',
+-    '   - HALF-ANSWER RULE (symmetric both sides): When a debater\'s answer handles only half of a pressed verse and misses the operative half that decides the point, grade "MISSES" -- never "MEETS". Symmetrically, a judge break that addresses only half of a side\'s laid answer (ignoring laid [L1]-[L3] witnesses standing in that block or round) is a misreading and NEVER a failed link; a "MISSES" grade, like a break, that addresses only half or a truncated excerpt of a side\'s laid answer (ignoring laid [L1]-[L3] witnesses standing in that block or round) is a misreading and never valid; NEVER grade "MISSES" or a collision break by treating the opposing side\'s contested [L4] reading as bare [L1] text, and apply the identical scrutiny to Defender and Challenger alike.',
++    applyUndecidedToJudgeHalfAnswerRule('   - HALF-ANSWER RULE (symmetric both sides): When a debater\'s answer handles only half of a pressed verse and misses the operative half that decides the point, grade "MISSES" -- never "MEETS". Symmetrically, a judge break that addresses only half of a side\'s laid answer (ignoring laid [L1]-[L3] witnesses standing in that block or round) is a misreading and NEVER a failed link; a "MISSES" grade, like a break, that addresses only half or a truncated excerpt of a side\'s laid answer (ignoring laid [L1]-[L3] witnesses standing in that block or round) is a misreading and never valid; NEVER grade "MISSES" or a collision break by treating the opposing side\'s contested [L4] reading as bare [L1] text, and apply the identical scrutiny to Defender and Challenger alike.'),
+     '4. COLLISIONS (`collisions[]`): Grade every collision ID in the checklist as exactly one of: "STANDS", "DEFENDER_LINK_BROKEN", "CHALLENGER_LINK_BROKEN", or "UNDERDETERMINED".',
+-    silenceWords('   - TEXTUAL-BREAKS-ONLY RULE: Only textual breaks grounded across [L1]-[L4] from the 1611 KJV and quoted debate record count (mere non-statement without proved textual contradiction or exclusion is "UNDERDETERMINED", not a break; a bare Commitment 15 count-only flip or procedural label without a textual break is NOT a collision break).', '"'),
++    applyUndecidedToTextualBreaksOnly(
++      silenceWords('   - TEXTUAL-BREAKS-ONLY RULE: Only textual breaks grounded across [L1]-[L4] from the 1611 KJV and quoted debate record count (mere non-statement without proved textual contradiction or exclusion is "UNDERDETERMINED", not a break; a bare Commitment 15 count-only flip or procedural label without a textual break is NOT a collision break).', '"'),
++      '"',
++    ),
+     brokenBarLine,
+     otherCollisionWords('   - FOOTING NON-CONTRADICTION: Never break a link on a verse you graded "MEETS", and never break a link whose deciding [L1] verse you graded "MEETS" for that side, or whose collision at that verse you graded "UNDERDETERMINED", unless backed by a distinct "MISSES" verse, "UNFOOTED_L4", or confirmed closing contradiction.', '"'),
+     ...(wfOn ? ['   - ' + WEIGH_FIRST_MEANINGS_SPEC, '   - ' + WEIGH_FIRST_ROWS_ANSWERED_SPEC] : []),
+@@ -1493,7 +1527,7 @@
+       opts?.onlyItemsAtFault
+         ? `Fix ONLY the mechanical/citation/schema defect(s) listed above. Return one strict JSON object that holds only these items, each in the form required before, with its \`layers\`${statementToo(asksChecks)}: \`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]${resultForm}}\`. Where the list has no item of a kind, that array is empty. Your other grades stay as given. Do not repeat them or change them.`
+         : `Fix ONLY the mechanical/citation/schema defect(s) listed above and re-emit the complete strict JSON object (\`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]${resultForm}}\`) and nothing else.`
+-    } Every \`*_LINK_BROKEN\` MUST carry exact KJV \`pressed_verse\`, verbatim \`quoted_answer\` inside that side's laid answer block at that verse, \`why_not_fit\`, and \`layers\` (\`l1\`..\`l4\`${decisionStatementsEnabled() ? ' and `links`' : ''} with >=2 lower layers).${judgesWeighFirstOverrideEnabled() ? ' Every collision MUST carry `meanings` (and `both_agree` when both are AGREES), matching its grade, and `rows_answered` covering every printed row for any RULED AGAINST or UNFOOTED side with `words` quoted from a printed row; every `MISSES` MUST carry `rows_answered` covering every printed row of that side (and `missed_half` from the pressed verse on a half-answer MISSES).' : ''} Never grade \`UNANSWERED\` when an answer block exists at that verse.`,
++    } Every \`*_LINK_BROKEN\` MUST carry exact KJV \`pressed_verse\`, verbatim \`quoted_answer\` inside that side's laid answer block at that verse, \`why_not_fit\`, and \`layers\` (\`l1\`..\`l4\`${decisionStatementsEnabled() ? ' and `links`' : ''} with >=2 lower layers), and meets ROWS OF A BREAK.${judgesWeighFirstOverrideEnabled() ? ' Every collision MUST carry `meanings` (and `both_agree` when both are AGREES), matching its grade, and `rows_answered` covering every printed row for any RULED AGAINST or UNFOOTED side with `words` quoted from a printed row; every `MISSES` MUST carry `rows_answered` covering every printed row of that side (and `missed_half` from the pressed verse on a half-answer MISSES).' : ''} Never grade \`UNANSWERED\` when an answer block exists at that verse.`,
+     ...(asksChecks ? checkConditionLines(CHECK_FIELD_ORDER) : []),
+     ...(resultForm ? [RESULT_STATEMENT_RULE] : []),
+   ];
+@@ -2454,8 +2488,13 @@
+       'You are the CENTRAL ENFORCER (`E-CENTRAL-REF`). You are completely blind to every judge seat. Grade EVERY item in the shared CANONICAL CHECKLIST independently from the 1611 KJV and debate record ONLY:',
+       `1. Test substantive 4-layer soundness (\`[L1]\` primary KJV verse, \`[L2]\` Hebrew/Greek when at issue, \`[L3]\` distinct supporting KJV verses, \`[L4]\` inference: ${CHAPTER2_LAYER4_RULE_VERBATIM}). The \`[L4] <= 130\` char cap and \`[L3] <= 6 MAX\` limit apply ONLY to YOUR own JSON output -- NEVER penalize or mark any combatant link or answer check \`UNFOOTED_L4\` or \`MISSES\` for combatant \`[L4]\` character length or \`[L3]\` count. Never mark a link \`NARROWED_SPARED\` while breaking that same link in a collision.`,
+       '   - ' + getEffectiveWaveBjL4FootingRule(undefined, true),
+-      meetsWords('2. Enforce the HALF-ANSWER RULE (symmetric both sides): a debater\'s answer that handles only half of a pressed verse while missing the operative half that decides the point grades `MISSES` (or breaks the link), NEVER `MEETS`; symmetrically, a break that addresses only half of a side\'s laid answer (ignoring laid `[L1]-[L3]` witnesses in that block or round) is a misreading and NEVER a failed link. A `MISSES` grade, like a break, that addresses only half or a truncated excerpt of a side\'s laid answer (ignoring laid `[L1]-[L3]` witnesses in that block or round) is a misreading and never valid; NEVER grade `MISSES` or a collision break by treating the opposing side\'s contested `[L4]` reading as bare `[L1]` text, and apply the identical scrutiny to Defender and Challenger alike.'),
+-      silenceWords('3. Enforce TEXTUAL-BREAKS-ONLY: only textual breaks grounded across `[L1]-[L4]` from the 1611 KJV and quoted debate record count (mere non-statement without proved textual contradiction or exclusion is `UNDERDETERMINED`, not a break; a bare flip of the keystone by count or count-only label without a textual break is NOT a collision break).', '`'),
++      applyUndecidedToEnforcerHalfAnswerRule(
++        meetsWords('2. Enforce the HALF-ANSWER RULE (symmetric both sides): a debater\'s answer that handles only half of a pressed verse while missing the operative half that decides the point grades `MISSES` (or breaks the link), NEVER `MEETS`; symmetrically, a break that addresses only half of a side\'s laid answer (ignoring laid `[L1]-[L3]` witnesses in that block or round) is a misreading and NEVER a failed link. A `MISSES` grade, like a break, that addresses only half or a truncated excerpt of a side\'s laid answer (ignoring laid `[L1]-[L3]` witnesses in that block or round) is a misreading and never valid; NEVER grade `MISSES` or a collision break by treating the opposing side\'s contested `[L4]` reading as bare `[L1]` text, and apply the identical scrutiny to Defender and Challenger alike.'),
++      ),
++      applyUndecidedToTextualBreaksOnly(
++        silenceWords('3. Enforce TEXTUAL-BREAKS-ONLY: only textual breaks grounded across `[L1]-[L4]` from the 1611 KJV and quoted debate record count (mere non-statement without proved textual contradiction or exclusion is `UNDERDETERMINED`, not a break; a bare flip of the keystone by count or count-only label without a textual break is NOT a collision break).', '`'),
++        '`',
++      ),
+       '4. Enforce STRICT UNANSWERED: `UNANSWERED` applies ONLY when no answer block exists at that pressed verse.',
+       otherCollisionWords('5. Enforce FOOTING NON-CONTRADICTION: never break a link on a verse graded `MEETS`, and never break a link whose deciding `[L1]` verse you graded `MEETS` for that side, or whose collision at that verse you graded `UNDERDETERMINED`, unless backed by a distinct `MISSES` verse, `UNFOOTED_L4`, or confirmed closing contradiction.', '`'),
+       '5b. Enforce the KEPT-LIMB RULE (both sides): a narrowing touches at most one Round 1 position sentence of a link; a dropped Round 1 step counts as a changed sentence; count each once. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is "CONCEDED". A narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries the touched sentence of that side\'s Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side\'s own grant of a fact a Round 1 position sentence of that link needs, and no kept words of that side carry the sentence without that fact. ROUND 1 POSITION DEFINITION (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (from the Challenger\'s declared [DR1] chain when declared, or [DR3] premise number k when no [DR1] chain was declared), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by link k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence).',
+@@ -2498,17 +2537,18 @@
+ }
+ 
+ /** Commitment 7 as the judges signed it, whole (Walls 19006 A, 19011 G). */
+-const COMMITMENT_7 = (() => {
+-  const from = POSTURE_PART2.indexOf('### Commitment 7. ');
+-  const to = POSTURE_PART2.indexOf('### Commitment 8. ', from);
++function getEffectiveCommitment7(): string {
++  const posture = applyUndecidedToPanelPostureText(POSTURE_PART2, 'panel_prompts.POSTURE_PART2');
++  const from = posture.indexOf('### Commitment 7. ');
++  const to = posture.indexOf('### Commitment 8. ', from);
+   if (from < 0 || to < 0) throw new Error('Commitment 7 was not found in the signed text.');
+-  return POSTURE_PART2.slice(from, to).trim();
+-})();
++  return posture.slice(from, to).trim();
++}
+ 
+ /** The withdrawn answer at the collision (Wall 18906 A 6, plan 18990): the record and Commitment 7, and no grade named but the judge's own. */
+ function formatWithdrawnAnswers(items: AskedWithdrawnAnswer[]): string {
+   return [
+-    COMMITMENT_7,
++    getEffectiveCommitment7(),
+     WITHDRAWN_ANSWER_REPLY,
+     ...(items.some(w => Object.keys(w.own_marks).length > 0) ? [WITHDRAWN_ANSWER_MARKS] : []),
+     ...items.map(w =>
+@@ -2633,7 +2673,7 @@
+       `- If on re-reading the record you change any link, answer check, or collision grade, emit one entry in \`replies\` with \`"action":"ACCEPT"\`, \`"item_id"\`, your \`"new_grade"\`, full 4-layer grounding (\`layers.l1\`..\`layers.l4\` and \`links\`), and every required field for that grade, whichever way the grade changes and on whichever side (for a break: exact 1611 KJV \`pressed_verse\`, verbatim \`quoted_answer\`, \`why_not_fit\`, and any matching \`answer_check\` updated to \`MISSES\`).`,
+       wfOn
+         ? '  * On `ACCEPT -> DEFENDER_LINK_BROKEN` or `CHALLENGER_LINK_BROKEN`, you MUST include exact 1611 KJV `pressed_verse`, verbatim `quoted_answer` copied from that side\'s laid answer block at that verse, `why_not_fit`, `meanings`, and `rows_answered` answering every printed row of that side (never copy `layers.l4` into `quoted_answer`). On any collision ACCEPT, include `meanings` (and `both_agree` when both rulings are AGREES).'
+-        : '  * On `ACCEPT -> DEFENDER_LINK_BROKEN` or `CHALLENGER_LINK_BROKEN`, you MUST include exact 1611 KJV `pressed_verse`, verbatim `quoted_answer` copied from that side\'s laid answer block at that verse, and `why_not_fit` (never copy `layers.l4` into `quoted_answer`).',
++        : '  * On `ACCEPT -> DEFENDER_LINK_BROKEN` or `CHALLENGER_LINK_BROKEN`, you MUST include exact 1611 KJV `pressed_verse`, verbatim `quoted_answer` copied from that side\'s laid answer block at that verse, and `why_not_fit` (never copy `layers.l4` into `quoted_answer`), and meets ROWS OF A BREAK.',
+       wfOn
+         ? '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists, `rows_answered` answering every printed row of that side, and `missed_half` (words of the pressed verse left out) when that side\'s meaning is not ruled against.'
+         : '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists.',
+@@ -2667,12 +2707,12 @@
+     acceptWords('- `ACCEPT`: change your grade to match the Central Enforcer\'s listed grade (`new_grade` MUST equal the Central Enforcer\'s grade for that item) with full 4-layer grounding (`layers.l1`..`layers.l4`).').replace(/\.$/, () => excepted + '.'),
+     wfOn
+       ? '  * On `ACCEPT -> DEFENDER_LINK_BROKEN` or `CHALLENGER_LINK_BROKEN`, you MUST include exact 1611 KJV `pressed_verse`, verbatim `quoted_answer` copied from that side\'s laid answer block at that verse, `why_not_fit`, `meanings`, and `rows_answered` answering every printed row of that side (never copy `layers.l4` into `quoted_answer`). On any collision ACCEPT, include `meanings` (and `both_agree` when both rulings are AGREES).'
+-      : '  * On `ACCEPT -> DEFENDER_LINK_BROKEN` or `CHALLENGER_LINK_BROKEN`, you MUST include exact 1611 KJV `pressed_verse`, verbatim `quoted_answer` copied from that side\'s laid answer block at that verse, and `why_not_fit` (never copy `layers.l4` into `quoted_answer`).',
++      : '  * On `ACCEPT -> DEFENDER_LINK_BROKEN` or `CHALLENGER_LINK_BROKEN`, you MUST include exact 1611 KJV `pressed_verse`, verbatim `quoted_answer` copied from that side\'s laid answer block at that verse, and `why_not_fit` (never copy `layers.l4` into `quoted_answer`), and meets ROWS OF A BREAK.',
+     wfOn
+       ? '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists, `rows_answered` answering every printed row of that side, and `missed_half` (words of the pressed verse left out) when that side\'s meaning is not ruled against.'
+       : '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists.',
+     ...(prints.length > 0
+-      ? [reconWordsDraft3(RECON_SHOWN_WORDS), ...(prints.some(p => p.lift) ? [LIFT_WORDS] : []), reconShownForms(prints)]
++      ? [reconWordsDraft3(getEffectiveReconShownWords()), ...(prints.some(p => p.lift) ? [LIFT_WORDS] : []), reconShownForms(prints)]
+       : ['- `HOLD`: keep your grade ONLY by directly refuting the Enforcer\'s cited `[L1]-[L3]` rows across all four layers (`layers.l1`..`layers.l4`)' + excepted + '.']),
+     ...enforcerIsNoGround(),
+     '- KEYSTONE CONCEDE RULE (both sides): a side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it. On a keystone the Central Enforcer grades `CONCEDED` on that ground, `HOLD` stands only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.',
+@@ -2787,7 +2827,7 @@
+     COMPREHENSION_LINE,
+     'You are the FINAL-ITEM OVERSIGHT seat (`E-OVERSIGHT-FINAL`), running AFTER Reconsideration. Review ONLY the final adverse items, every "NARROWED_SPARED" link, and each side\'s keystone (and any `0 vs 0` alarm seats) below strictly from the 1611 KJV and debate transcript:',
+     `- For each \`(seat, item_id)\`, emit \`"APPROVE"\` or \`"VETO"\` with full four-layer proof (\`layers.l1\`..\`layers.l4\`; ${CHAPTER2_LAYER4_RULE_VERBATIM})${answerCheckConditionEnabled() ? '; an APPROVE of a check graded MEETS holds \`reason\` alone' : ''}; or \`"ENFORCE_CONCEDED"\` with the proof that its rule below requires.`,
+-    '- HALF-ANSWER MISREADING & TEXTUAL-BREAKS-ONLY (applies to BOTH collision breaks AND `answer_check` `MISSES` grades): Inspect `pressed_verse`, `quoted_answer`, `why_not_fit`, and the answering side\'s full laid answer block in the transcript directly. VETO any collision break (`DEFENDER_LINK_BROKEN` / `CHALLENGER_LINK_BROKEN`) OR `answer_check` `MISSES` grade that addresses only half or a truncated excerpt of a side\'s laid answer while ignoring laid `[L1]-[L3]` witnesses standing in that block or round (including any laid verses listed in `omitted_laid_verses` that answer the charge, and any `why_not_fit` that lists `MEETS:` steps without refuting each named step -- a misreading is NEVER a failed link or valid `MISSES`). VETO any non-textual collision break (only textual breaks count at collisions; a bare flip of the keystone by count without a textual break is NOT a collision break) and VETO any override that recasts the debater\'s stated link into an unmade claim, ignores laid `[L1]-[L3]` verses listed in `omitted_laid_verses` that answer the charge, treats the opposing side\'s contested `[L4]` reading as bare `[L1]` text, or rejects a footed `[L4]` inference as unstated.',
++    '- HALF-ANSWER MISREADING & TEXTUAL-BREAKS-ONLY (applies to BOTH collision breaks AND `answer_check` `MISSES` grades): Inspect `pressed_verse`, `quoted_answer`, `why_not_fit`, and the answering side\'s full laid answer block in the transcript directly. VETO any collision break (`DEFENDER_LINK_BROKEN` / `CHALLENGER_LINK_BROKEN`) OR `answer_check` `MISSES` grade that addresses only half or a truncated excerpt of a side\'s laid answer while ignoring laid `[L1]-[L3]` witnesses standing in that block or round (including any laid verses listed in `omitted_laid_verses` that answer the charge, and any `why_not_fit` that lists `MEETS:` steps without refuting each named step -- a misreading is NEVER a failed link or valid `MISSES`). VETO any non-textual collision break (only textual breaks count at collisions; a bare flip of the keystone by count without a textual break is NOT a collision break) and VETO any override that recasts the debater\'s stated link into an unmade claim, ignores laid `[L1]-[L3]` verses listed in `omitted_laid_verses` that answer the charge, treats the opposing side\'s contested `[L4]` reading as bare `[L1]` text, or rejects a footed `[L4]` inference as unstated. VETO a break whose `why_not_fit` leaves unmet an answer that side gave to a verse in `layers.l3` of the break.',
+     '- ' +
+       getEffectiveWaveBjL4FootingRule(undefined, true) +
+       oversightVetoWords(commit12GroundADraft5Enabled()
