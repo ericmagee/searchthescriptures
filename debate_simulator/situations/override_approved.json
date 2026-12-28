@@ -1,0 +1,42 @@
+{
+ "name": "override_approved",
+ "about": "The judge spark answers OVERRIDE to a concede by count; the Dashboard admin and the Enforcer both find its ground shown. The approved ground then goes to the other judges: sol takes it, chatgpt keeps the concede.",
+ "engine": "425793367",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "SYNTHESIS",
+  "entries": [
+   {
+    "side": "CHALLENGER",
+    "round": "DR1",
+    "quote": "The verse speaks of a begetting in the womb and names its origin.",
+    "class": "CLASS 1",
+    "link_id": "C1",
+    "entered_after_round": 2
+   },
+   {
+    "side": "CHALLENGER",
+    "round": "DR2",
+    "quote": "The same word is used of husband and wife in the marriage act.",
+    "class": "CLASS 1",
+    "link_id": "C4",
+    "entered_after_round": 2
+   }
+  ]
+ },
+ "values": {
+  "judges": {
+   "spark": {
+    "concedes": "OVERRIDE"
+   },
+   "sol": {
+    "approveds": "OVERRIDE"
+   }
+  },
+  "approvers": {
+   "all": {
+    "answers": "SHOWN"
+   }
+  }
+ }
+}

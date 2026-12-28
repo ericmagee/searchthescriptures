@@ -82,9 +82,12 @@ A value for one item goes before the default for its kind, and a judge's own val
 | `P1`, or `collisions` | `STANDS`, `UNDERDETERMINED`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN` |
 | `line 42`, or `lines` | `YES`, `NO`: whether that numbered line speaks against its side |
 | `concede C4`, or `concedes` | `AGREE`, `OVERRIDE`: the answer where the Dashboard entered a link conceded |
+| `approved C4`, or `approveds` | `AGREE`, `OVERRIDE`: what a judge does when another judge's override was approved |
 | `fault DEFENDER`, or `faults` | `NONE`, `CHANGED`, `OWN WORDS`, `UNFOOTED`, `CIRCULAR` |
 | `reconsider P1`, or `reconsiders` | `ACCEPT`, `HOLD`, where the Enforcer graded otherwise |
 | `regrade P7`, or `regrades` | a grade, where the page gives an item back to the judge as its own |
+
+`approvers`: `all`, `btd_admin` (the Dashboard admin) or `sol62` (the Enforcer), each with `answers`: `SHOWN` or `NOT SHOWN`. An override needs both.
 
 `oversight`: `<judge> <item>` or `decisions`: `APPROVE`, `VETO`, `ENFORCE_CONCEDED`.
 
@@ -166,7 +169,7 @@ New starting material: a record of a finished debate, without its judges' part, 
 ## 8. Not built yet
 
 - [ ] The debaters' rounds: until then a situation starts after a round, not at the opening.
-- [ ] The approvers of an override, and the checks that run only after one.
+- [ ] An override of a keystone conceded by a side's own words: only the concede by count is made up in full.
 - [ ] The final save into a test database of its own. Today the save calls are recorded with their size, not played.
 - [ ] Situations of the team's own past faults. **For the team:** each seat adds the faults it knows, one file each.
 - [ ] **For the team:** which settings of the live deployment are on. `material/live_settings.json` lists those that are proved and those not known.
