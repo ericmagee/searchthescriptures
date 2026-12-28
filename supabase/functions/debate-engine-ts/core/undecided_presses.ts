@@ -305,7 +305,7 @@ export function hasWholeCollisionLayers(
   return lowerCount >= 2 && nonEmpty(l.l4);
 }
 
-function collisionSideForCheck(
+export function collisionSideForCheck(
   col: { id?: string; def_link?: string | null; chal_link?: string | null; target_side?: LedgerSide | null },
   checklist?: CanonicalChecklist | null,
 ): LedgerSide | null {
@@ -322,7 +322,7 @@ function collisionSideForCheck(
   return null;
 }
 
-function collisionVersesForCheck(
+export function collisionVersesForCheck(
   col: { id?: string; verse?: string | null; pressed_verse?: string | null; verses?: string[] | null },
   checklist?: CanonicalChecklist | null,
 ): string[] {

@@ -163,6 +163,8 @@ import {
   applyUndecidedToOversightUserPrompt,
   applyUndecidedToTempLayerPrompt,
   buildCentralEnforcerUndecidedReturnPrompt,
+  collisionSideForCheck,
+  collisionVersesForCheck,
   findUndecidedPressesEnforcerReturns,
   isLinkBreakingOversightOverride,
   isUndecidedPressesReturnDefect,
@@ -6482,6 +6484,8 @@ function settledConcedes(cp: DebateCheckpoint, ledger: VerdictLedger): Set<strin
   return out;
 }
 
+const refKey = (v: unknown): string => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
 /**
  * Wave BJ Hotfix 5 (`v0.73.5`, Item 1) + Hotfix 16 (`v0.73.16`, symmetric, zero-corpus):
  * Filters `E-CENTRAL-REF` diffs before Reconsideration (`E-RECON`) so:
@@ -6493,6 +6497,10 @@ function settledConcedes(cp: DebateCheckpoint, ledger: VerdictLedger): Set<strin
  * `CONCEDED`, `UNFOOTED_L4`, and de-escalations (`MISSES -> MEETS`, `*_LINK_BROKEN -> UNDERDETERMINED`).
  * STANDS on a link that its side headed NARROWED TO is not asked for either: the sheet check refuses it
  * (UNREPORTED_NARROWING), so a judge would accept what the engine then drops (Wall 20457 A).
+ * Two more returns of a press are not sent, for either side (Wall 20478, 20480):
+ *  - STANDS to UNDERDETERMINED, where the misses that the Enforcer found on the answers to that press are all kept back
+ *    above: the judge would get the grade without its ground;
+ *  - any grade of a press on a link whose concede stands: it cannot change the count.
  */
 export function filterWaveBjReconDiffs(
   seated: JudgeSeatOutcome[],
@@ -6501,7 +6509,7 @@ export function filterWaveBjReconDiffs(
 ): {
   diffsBySeat: Map<string, ReturnType<typeof diffLedgerAgainstReference>>;
   disagreeCountById: Map<string, number>;
-  blockedZeroBlindBreaks: Array<{ item_id: string; enforcer_grade: string }>;
+  blockedZeroBlindBreaks: Array<{ item_id: string; enforcer_grade: string; press?: boolean }>;
 } {
   const blindBreakCountByKey = new Map<string, number>();
   const blindAdverseAnswerCountById = new Map<string, number>();
@@ -6525,12 +6533,35 @@ export function filterWaveBjReconDiffs(
   const disagreeCountById = new Map<string, number>();
   const diffsBySeat = new Map<string, ReturnType<typeof diffLedgerAgainstReference>>();
   const blockedSeen = new Set<string>();
-  const blockedZeroBlindBreaks: Array<{ item_id: string; enforcer_grade: string }> = [];
+  const blockedZeroBlindBreaks: Array<{ item_id: string; enforcer_grade: string; press?: boolean }> = [];
   const headedNarrowed = new Set<string>(
     cp?.rounds
       ? [...extractDeclaredNarrowedLinkIds(cp.rounds, 'DEFENDER'), ...extractDeclaredNarrowedLinkIds(cp.rounds, 'CHALLENGER')]
       : [],
   );
+
+  const checklist = cp?.canonical_checklist;
+  const enforcerMisses = (ref.items || []).flatMap(i => {
+    const grade = String(i.grade || '').trim().toUpperCase();
+    if (i.kind !== 'answer_check' || (grade !== 'MISSES' && grade !== 'UNANSWERED')) return [];
+    const id = i.id.trim().toUpperCase();
+    const v = (checklist?.pressed_verses || []).find(x => String(x.id || '').trim().toUpperCase() === id);
+    if (!v) return [];
+    return [{ side: v.side, verse: refKey(v.verse), keptBack: grade === 'MISSES' && (blindAdverseAnswerCountById.get(id) || 0) === 0 }];
+  });
+  const keepBackPress = (d: ReturnType<typeof diffLedgerAgainstReference>[number], ledger: VerdictLedger, settled: Set<string>): boolean => {
+    const id = d.item_id.trim().toUpperCase();
+    const col = ledger.collisions.find(c => c.id.trim().toUpperCase() === id);
+    const side = col ? collisionSideForCheck(col, checklist) : null;
+    if (!col || !side) return false;
+    const listed = checklist?.collisions?.find(c => String(c.id || '').trim().toUpperCase() === id);
+    const link = side === 'DEFENDER' ? col.def_link || listed?.def_link : col.chal_link || listed?.chal_link;
+    if (link && settled.has(link.trim().toUpperCase())) return true;
+    if (d.judge_grade !== 'STANDS' || d.enforcer_grade !== 'UNDERDETERMINED') return false;
+    const verses = new Set(collisionVersesForCheck(col, checklist).map(refKey));
+    const misses = enforcerMisses.filter(m => m.side === side && verses.has(m.verse));
+    return misses.length > 0 && misses.every(m => m.keptBack);
+  };
 
   for (const j of seated) {
     const rawDiffs = diffLedgerAgainstReference(j.verdict_ledger!, ref);
@@ -6542,6 +6573,14 @@ export function filterWaveBjReconDiffs(
         if (!blockedSeen.has(bk)) {
           blockedSeen.add(bk);
           blockedZeroBlindBreaks.push({ item_id: d.item_id, enforcer_grade: 'STANDS' });
+        }
+        return false;
+      }
+      if (d.kind === 'collision' && keepBackPress(d, j.verdict_ledger!, settled)) {
+        const bk = `${d.item_id.trim().toUpperCase()}|${d.enforcer_grade}`;
+        if (!blockedSeen.has(bk)) {
+          blockedSeen.add(bk);
+          blockedZeroBlindBreaks.push({ item_id: d.item_id, enforcer_grade: d.enforcer_grade, press: true });
         }
         return false;
       }
@@ -6643,7 +6682,9 @@ export async function runWaveBjReconPhaseForOutcomes(
       rule: 'E-RECON-GUARD',
       item: blk.item_id,
       cure_status: 'RECORD-ONLY',
-      cure_reason: blk.enforcer_grade === 'STANDS'
+      cure_reason: blk.press
+        ? `Not returned: E-CENTRAL-REF ${blk.item_id}=${blk.enforcer_grade}; its link stands conceded, or the misses it rests on are kept back`
+        : blk.enforcer_grade === 'STANDS'
         ? `Not returned: E-CENTRAL-REF ${blk.item_id}=STANDS; its own side headed ${blk.item_id} NARROWED TO, and the sheet check refuses STANDS for such a link`
         : `Blocked 0/${seated.length}-blind E-CENTRAL-REF ${kindLabel} (${blk.item_id}=${blk.enforcer_grade}) from pushing into E-RECON`,
       at: new Date().toISOString(),
