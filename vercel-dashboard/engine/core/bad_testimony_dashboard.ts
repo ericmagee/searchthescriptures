@@ -10442,18 +10442,29 @@ export function validateJudgeAcknowledgment(
     const requiresLayers = meta ? meta.requires_layers : Boolean(e.layers);
     if (requiresLayers) {
       const lineStr = String(e.line || '').trim();
-      const roundTagM = lineStr.match(/\[(CR[1-4]|DR[1-4])\]/i);
+      const leadUnq = lineStr.match(/^\s*\[(CR[1-4]|DR[1-4])\](?:\s*[:\-])?\s*/i);
+      const trailUnq = !leadUnq ? lineStr.match(/\s*\[(CR[1-4]|DR[1-4])\][\s.,;:]*$/i) : null;
+      const leadQ = !leadUnq && !trailUnq ? lineStr.match(/^["'\u201C\s]+\[(CR[1-4]|DR[1-4])\](?:\s*[:\-])?\s*/i) : null;
+      const roundTagM = leadUnq || trailUnq || leadQ;
       let lineMissingOrNotInRound = !lineStr || !roundTagM;
       if (!lineMissingOrNotInRound && rounds && roundTagM) {
         const rk = roundTagM[1].toUpperCase();
         const rText = String(rounds[rk] || '');
         if (rText.trim()) {
-          const strippedQuote = lineStr
-            .replace(/\[(?:CR|DR)[1-4]\]/gi, '')
+          // Strip ONLY one outer round tag (leading unquoted -> trailing unquoted -> leading quoted);
+          // never strip inner round tags from lineStr or rText.
+          const withoutOuterTag = leadUnq
+            ? lineStr.slice(leadUnq[0].length)
+            : trailUnq
+              ? lineStr.slice(0, trailUnq.index)
+              : leadQ
+                ? lineStr.slice(leadQ[0].length)
+                : lineStr;
+          const strippedQuote = withoutOuterTag
             .replace(/^["'\u201C\s:]+|["'\u201D\s]+$/g, '')
             .trim();
           const normLine = normalizeOverlapText(strippedQuote);
-          if (normLine.length >= 12 && !normalizeOverlapText(rText).includes(normLine)) {
+          if (!normLine || (normLine.length >= 12 && !normalizeOverlapText(rText).includes(normLine))) {
             lineMissingOrNotInRound = true;
           }
         }
