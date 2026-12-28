@@ -4,7 +4,7 @@ import {
   CHAIN_CLOSING, DIFFERS_OPENING, HEADING_OPENING, MARK_OPENING, ONE_SENTENCE_OPENING,
   afterRoundKeystoneLine, keystoneLinePage, stageKeystoneLine, topicOpening, topicQuestion,
 } from '../orchestrator/stages_keystone_line.ts';
-import { FROZEN_BLOCK, readerWordsFrozen } from '../core/frozen_keystone_words.ts';
+import { FROZEN_BLOCK, FROZEN_BLOCK_DEBATERS, readerWordsFrozen } from '../core/frozen_keystone_words.ts';
 import { PHASE2_KEYSTONE_P4_PROMPT, applyPhase2DebaterSystemPrompt, buildKeystoneVsGrantsEntries, getEffectiveOrder7KeystoneSystemPrompt } from '../core/bad_testimony_dashboard.ts';
 import type { DebateCheckpoint, OrchestratorTransports, RoundKey } from '../orchestrator/types.ts';
 
@@ -81,7 +81,10 @@ test('P286-2: round 1 goes back once, with every opening on one page, and only t
     const out = await stageKeystoneLine(wait, answers(`DECLARED CHAIN\n${s.d}1: Another claim.\n${s.d}2: KEYSTONE: Joseph is the father.`, seen));
     assert.equal(seen[0], [MARK_OPENING, ONE_SENTENCE_OPENING, CHAIN_CLOSING].join('\n'));
     assert.equal(out.rounds[s.first], bad.replace('Joseph is the father. He is of David.', 'KEYSTONE: Joseph is the father.'));
-    assert.deepEqual([out.stage_cursor, out.keystone_lines?.[0].state, out.pending_keystone_line], ['NEXT', 'RETYPED', null]);
+    // Another keystone than before is read by the two readers again, and then the round goes on.
+    assert.deepEqual([out.stage_cursor, out.keystone_lines?.[0].state], ['KEYSTONE_LINE', 'RETYPED']);
+    const on = await stageKeystoneLine(out, answers('unasked', seen));
+    assert.deepEqual([on.stage_cursor, on.keystone_lines?.[0].state, on.pending_keystone_line, seen.length], ['NEXT', 'RETYPED', null, 1]);
     // Not right the second time either: it stands as sent, and nothing goes back again.
     const still = await stageKeystoneLine(wait, answers('No.'));
     assert.deepEqual([still.stage_cursor, still.keystone_lines?.[0].state, still.rounds[s.first]], ['NEXT', 'STANDS_AS_SENT', bad]);
@@ -111,7 +114,12 @@ test('P286-4: a second different line is kept beside the first for the readers; 
   for (const s of SIDES) {
     const round = 'MY KEYSTONE, AS DECLARED: Christ had a legal father, Joseph.\nLINK 1';
     const wait = afterRoundKeystoneLine(cpOf(s, { [s.first]: chain(s.d), [s.third]: round }, `${s.d}3`, FIRST(s)), `${s.d}3`);
-    const out = await stageKeystoneLine(wait, answers('Christ had an adoptive father, Joseph.'));
+    const out = await stageKeystoneLine(wait, answers('MY KEYSTONE, AS DECLARED: Christ had an adoptive father, Joseph.'));
+    // A reply that is no such line comes into no round: the first line stands for the readers.
+    for (const reply of ['I will comply with this request.', 'Christ had an adoptive father, Joseph.']) {
+      const none = await stageKeystoneLine(wait, answers(reply));
+      assert.deepEqual([none.keystone_lines?.at(-1)?.state, none.keystone_lines?.at(-1)?.wrote_again, none.rounds[s.third]], ['DIFFERENT_AGAIN', undefined, round]);
+    }
     const rec = out.keystone_lines?.at(-1);
     assert.deepEqual([rec?.state, rec?.wrote, rec?.wrote_again], ['DIFFERENT_AGAIN', 'Christ had a legal father, Joseph.', 'Christ had an adoptive father, Joseph.']);
     // Its last word stands in the round, and only there the readers read it.
@@ -166,7 +174,10 @@ test('P286-6: each page has the frozen keystone words once with the setting on, 
     applyPhase2DebaterSystemPrompt('S', 'plain', true),
   ];
   const on = pages();
-  for (const p of on) assert.equal(p.split(FROZEN_BLOCK).length, 2);
+  for (const p of on.slice(0, 2)) assert.equal(p.split(FROZEN_BLOCK).length, 2);
+  // The debaters' page has the same words without the name of a rule it does not explain.
+  assert.equal(on[2].split(FROZEN_BLOCK_DEBATERS).length, 2);
+  assert.equal(on[2].includes('the KEPT-LIMB RULE governs it'), false);
   for (const p of on.slice(0, 2)) assert.match(p, /or narrow, change or take back its declared sentence\?/);
   process.env.KEYSTONE_FROZEN_ENABLED = 'false';
   for (const p of pages()) assert.ok(!/FROZEN|MY KEYSTONE/.test(p));

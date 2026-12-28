@@ -6,7 +6,7 @@ import {
   lastPartANumber, resolveBadTestimonyDashboardConfig,
 } from '../core/bad_testimony_dashboard.ts';
 import type { BadTestimonyDashboardState } from '../core/bad_testimony_dashboard.ts';
-import { quoteFault, parseKeystoneChanges, wholeRoundsPage } from '../core/keystone_rounds_whole.ts';
+import { quoteFault, parseKeystoneChanges, wholeRoundsPage, withMendedChanges } from '../core/keystone_rounds_whole.ts';
 import { FROZEN_BLOCK } from '../core/frozen_keystone_words.ts';
 import { runOrder7AfterRound4 } from '../orchestrator/stages_dashboard.ts';
 import type { DebateCheckpoint, OrchestratorTransports } from '../orchestrator/types.ts';
@@ -149,4 +149,40 @@ test('P289-7: with the setting off, and in a debate begun before it, no such cal
   const off = await run(s, roundsOf(s), {});
   process.env.KEYSTONE_FROZEN_ENABLED = 'true';
   for (const r of [before, off]) assert.ok(!r.stages.some(x => x.startsWith('KEYSTONE_ROUNDS_WHOLE')));
+});
+
+// Walls 20716 and 20718 D: the same cases for both sides.
+test('P289-8: half of the keystone given for the whole is taken; half of an unchanged line quoted is not', () => {
+  const two = 'Christ had a biological father, Joseph, and he was of the seed of David.';
+  const half = 'Christ had a biological father, Joseph';
+  const itself = 'THE DECLARED SENTENCE ITSELF';
+  for (const s of SIDES) {
+    const head = 'MY KEYSTONE, AS DECLARED: ';
+    const base = roundsOf(s);
+    const first = base[`${s.k}1`].replace(CLAIM, two);
+    const at = (third: string, quote: string): string =>
+      quoteFault({ num: 1, round: `${s.k}3`, quote, act: 'CHANGES', layers: {} } as never, s.side, { ...base, [`${s.k}1`]: first, [`${s.k}3`]: third });
+    const whole = `${head}${two}\nText.`;
+    const dropped = `${head}${half}.\nText.`;
+    assert.equal(at(dropped, `${half}.`), '');
+    assert.equal(at(dropped, `${head}${half}.`), '');
+    assert.equal(at(`${whole}\nWhat I hold is this: ${half}.`, `${half}.`), '');
+    assert.equal(at(whole, `${half}.`), itself);
+    assert.equal(at(whole, two), itself);
+    assert.equal(at(whole, `${head}${two}`), itself);
+    assert.equal(at(whole, `KEYSTONE: ${two}`), 'NOT IN THAT ROUND');
+    assert.equal(at(`${head}${two} That is, before the law.`, `${head}${two} That is, before the law.`), '');
+  }
+});
+
+test('P289-9: a returned entry finds its own number, an empty field takes nothing away, and an entry not given again stands as it was', () => {
+  const list = parseKeystoneChanges({ changes: [{ ...change('CR3', 'not there at all'), num: 1 }, { ...change('CR3', LESSER, {}), num: 2 }] });
+  const layersOf = (n: number, obj: unknown) => withMendedChanges(list, list, obj as never)[n - 1];
+  assert.deepEqual(withMendedChanges(list, list, { changes: [{ layers: LAYERS }] }), list); // one of two, and no number
+  assert.equal(layersOf(2, { changes: [{ num: 2, layers: LAYERS }] }).layers.l1, LAYERS.l1);
+  assert.equal(layersOf(1, { changes: [{ num: 2, layers: LAYERS }] }).quote, 'not there at all');
+  const empty = layersOf(2, { changes: [{ num: 2, round: '', quote: '', act: '', layers: LAYERS }] });
+  assert.deepEqual([empty.round, empty.quote, empty.act, empty.layers.l1], ['CR3', LESSER, 'CHANGES', LAYERS.l1]);
+  assert.equal(layersOf(2, { changes: [{ quote: LESSER }, { layers: LAYERS }] }).layers.l1, LAYERS.l1); // both, in their order
+  assert.deepEqual(withMendedChanges(list, list, { changes: [] }), list);
 });

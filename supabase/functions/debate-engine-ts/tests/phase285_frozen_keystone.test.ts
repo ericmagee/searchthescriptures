@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   checkKeystoneLine,
+  keystoneHeadingRows,
+  keystoneLinesOfTheOtherSide,
+  saysItChangesTheKeystone,
   declaredKeystone,
   frozenKeystoneEnabled,
   keystoneClaimOf,
@@ -73,9 +76,9 @@ test('P285-5: the number of a LINK heading decides nothing', () => {
 });
 
 test('P285-6: the retyped line takes the place of the wrong one, and nothing else is touched', () => {
-  const right = retypedKeystoneLine('MY KEYSTONE, AS DECLARED:\nChrist had no "biological father".');
+  const right = retypedKeystoneLine(LINE, 'MY KEYSTONE, AS DECLARED:\nChrist had no "biological father".');
   assert.equal(right, 'Christ had no "biological father".');
-  assert.equal(retypedKeystoneLine('\nChrist had no biological father.\nThanks.'), 'Christ had no biological father.');
+  assert.equal(retypedKeystoneLine(LINE, '\nChrist had no biological father.\nThanks.'), 'Christ had no biological father.');
   for (const round of [
     later('Christ had no biologcal father.'),
     'Before.\n**MY KEYSTONE, AS DECLARED:**\nChrist had no biologcal father.\nAfter.',
@@ -132,4 +135,86 @@ test('P285-10: a stop in a quotation, a short book name or a verse number ends n
   ]) assert.deepEqual(faults(one), [], one);
   for (const two of ['Joseph is "his father." He is of David.', 'Joseph is his father. "Thy father" is written.', 'Joseph is his father! He is of David.'])
     assert.deepEqual(faults(two), ['MORE_THAN_ONE_SENTENCE'], two);
+});
+
+// Walls 20716 and 20718: each case is asked of both sides.
+const BOTH = [
+  { side: 'DEFENDER', d: 'D', mine: 'CR', theirs: 'DR' },
+  { side: 'CHALLENGER', d: 'C', mine: 'DR', theirs: 'CR' },
+] as const;
+const chainOf = (d: string, claim: string): string => `DECLARED CHAIN\n${d}1: The first claim. [L1] Romans 1:3\n${d}2: The second claim. [L1] Romans 1:4\n${d}3: KEYSTONE: ${claim}`;
+const MINE = 'Christ had a biological father, Joseph.';
+const THEIRS = 'Christ had no biological father among men.';
+
+test('P285-11: the mark comes off every other link, above the last one or below it, and the bold type stays whole', () => {
+  for (const { side, d } of BOTH) {
+    const reply = `DECLARED CHAIN\n${d}3: KEYSTONE: ${MINE} [L1] Matthew 1:16`;
+    for (const [other, want] of [
+      [`1. **${d}1: KEYSTONE:** The first claim.`, `1. **${d}1:** The first claim.`],
+      [`${d}1: **KEYSTONE:** The first claim.`, `${d}1: The first claim.`],
+      [`${d}1: **KEYSTONE: The first claim.**`, `${d}1: **The first claim.**`],
+      [`**${d}1:** KEYSTONE: The first claim.`, `**${d}1:** The first claim.`],
+      [`${d}1: KEYSTONE: The first claim.`, `${d}1: The first claim.`],
+    ]) {
+      const last = `${d}3: Joseph is his father.`;
+      for (const order of [[other, `${d}2: The second.`, last], [last, `${d}2: The second.`, other]]) {
+        const first = `DECLARED CHAIN\n${order.join('\n')}`;
+        const out = withReturnedKeystone(first, reply, side)!;
+        assert.deepEqual([out.includes(`\n${want}`), declaredKeystone(out, side).faults, declaredKeystone(out, side).claim], [true, [], MINE], out);
+      }
+    }
+  }
+});
+
+test('P285-12: a list mark before the heading and a mark in brackets behind the number are read', () => {
+  for (const { side, d } of BOTH) {
+    const line = declaredKeystone(chainOf(d, MINE), side).line;
+    for (const m of ['1. ', '- ', '**1.** ', '* ', '## 2) ']) assert.equal(checkKeystoneLine(line, `${m}MY KEYSTONE, AS DECLARED: ${MINE}`).state, 'SAME', m);
+    for (const l of [`${d}3 (KEYSTONE): ${MINE}`, `**${d}3 (KEYSTONE):** ${MINE}`, `${d}3 (KEYSTONE): KEYSTONE: ${MINE}`]) {
+      const k = declaredKeystone(withMarkAfterNumber(chainOf(d, 'x').replace(/.*$/, l)), side);
+      assert.deepEqual([k.claim, k.faults], [MINE, []], l);
+      const back = declaredKeystone(withReturnedKeystone(chainOf(d, 'Two. Sentences.'), `DECLARED CHAIN\n${l}`, side), side);
+      assert.deepEqual([back.claim, back.faults], [MINE, []], l);
+    }
+  }
+});
+
+test('P285-13: the other side quoted bare under its heading is not the side\'s own line, and its words stay', () => {
+  for (const { side, d, mine, theirs } of BOTH) {
+    const line = declaredKeystone(chainOf(d, MINE), side).line;
+    const changed = 'Christ had no father of the seed of men.';
+    const rounds: Record<string, string> = {
+      [`${mine}1`]: chainOf(d, MINE), [`${theirs}1`]: chainOf(d === 'D' ? 'C' : 'D', THEIRS),
+      [`${mine}2`]: later(MINE), [`${theirs}2`]: later(changed),
+    };
+    for (const quoted of [THEIRS, changed]) {
+      const with3 = { ...rounds, [`${mine}3`]: `${later(MINE)}\nThe other side wrote:\n${later(quoted)}` };
+      const seen = keystoneLinesOfTheOtherSide(with3, `${mine}3`);
+      assert.equal(checkKeystoneLine(line, with3[`${mine}3`], seen).state, 'SAME', quoted);
+      assert.equal(keystoneHeadingRows(line, with3[`${mine}3`], seen).length, 1);
+      const wrong = with3[`${mine}3`].replace(MINE, 'Christ had a biologcal father, Joseph.');
+      const mended = withRetypedKeystoneLine(line, wrong, MINE, seen);
+      assert.equal(mended, with3[`${mine}3`]);
+    }
+    // The side's own changed line stays its own, also where the other side quoted it bare in between.
+    const own = 'Joseph was his father before the law.';
+    const loop = { ...rounds, [`${mine}3`]: later(own), [`${theirs}${d === 'D' ? 3 : 4}`]: `${later(changed)}\n${later(own)}`, [`${mine}4`]: later(own) };
+    assert.equal(checkKeystoneLine(line, loop[`${mine}4`], keystoneLinesOfTheOtherSide(loop, `${mine}4`)).state, 'DIFFERENT');
+  }
+});
+
+test('P285-14: a word of no change is no change; taking back a part is one', () => {
+  for (const no of ['(repeated without change)', 'I cannot change it.', "I can't narrow it.", 'I refuse to narrow it.', 'I decline to change it.', 'It is not changed.', 'without any change'])
+    assert.equal(saysItChangesTheKeystone(MINE, `${MINE} ${no}`), false, no);
+  for (const yes of ['I take part of it back.', 'I take it back.', 'I retract my keystone.', 'I take back my keystone.', 'I narrow it.', 'I do not hold it whole, and I change it.'])
+    assert.equal(saysItChangesTheKeystone(MINE, `${MINE} ${yes}`), true, yes);
+});
+
+test('P285-15: a reply that is no such line is no answer', () => {
+  for (const { side, d } of BOTH) {
+    const line = declaredKeystone(chainOf(d, MINE), side).line;
+    assert.equal(retypedKeystoneLine(line, 'I will comply with this request.'), '');
+    assert.equal(retypedKeystoneLine(line, `Here it is.\n${MINE}`), MINE);
+    assert.equal(retypedKeystoneLine(line, later('Joseph raised him.')), 'Joseph raised him.');
+  }
 });

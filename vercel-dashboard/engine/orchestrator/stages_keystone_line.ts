@@ -8,6 +8,8 @@ import {
   saysItChangesTheKeystone,
   withHeadingSetByTheEngine,
   declaredKeystone,
+  keystoneLinesOfTheOtherSide,
+  keystoneWords,
   frozenKeystoneEnabled,
   retypedKeystoneLine,
   withMarkAfterNumber,
@@ -74,21 +76,33 @@ const withRecord = (cp: DebateCheckpoint, rec: KeystoneLineRecord): DebateCheckp
   keystone_lines: [...(cp.keystone_lines || []).filter(r => r.round_key !== rec.round_key), rec],
 });
 
+const keystoneFaultOpenings = (faults: string[]): string[] => [
+  ...(faults.some(f => f !== 'MORE_THAN_ONE_SENTENCE') ? [MARK_OPENING] : []),
+  ...(faults.includes('MORE_THAN_ONE_SENTENCE') ? [ONE_SENTENCE_OPENING] : []),
+];
+
+/** The keystone lines of the other side that stood before this round. */
+const others = (cp: DebateCheckpoint, roundKey: RoundKey): string[] => keystoneLinesOfTheOtherSide(cp.rounds as Record<string, string>, MAP_KEY[roundKey]);
+
+/** The sides whose keystone gave no answer to the topic, also after the one return for it. */
+export const sidesWithoutTopicAnswer = (cp: Pick<DebateCheckpoint, 'keystone_lines'>): KeystoneSide[] =>
+  (cp.keystone_lines || []).filter(r => r.no_topic_answer).map(r => upper(sideOf(r.round_key)));
+
 /** What the page of this round says; '' where the line stands as it should, or there is nothing to compare. */
 export function keystoneLinePage(cp: DebateCheckpoint, roundKey: RoundKey, answersNoTopic = false): string {
   const side = sideOf(roundKey);
   const text = String(cp.rounds[MAP_KEY[roundKey]] || '');
   const declared = declaredKeystone(firstRound(cp, side), upper(side));
   if (roundKey[1] === '1') {
+    const once = cp.pending_keystone_line?.chain_sent === true;
     const openings = [
-      ...(declared.faults.some(f => f !== 'MORE_THAN_ONE_SENTENCE') ? [MARK_OPENING] : []),
-      ...(declared.faults.includes('MORE_THAN_ONE_SENTENCE') ? [ONE_SENTENCE_OPENING] : []),
+      ...(once ? [] : keystoneFaultOpenings(declared.faults)),
       ...(answersNoTopic ? [topicOpening(topicOf(cp))] : []),
     ];
     return openings.length > 0 ? [...openings, CHAIN_CLOSING].join('\n') : '';
   }
   if (!declared.line) return '';
-  const c = checkKeystoneLine(declared.line, text);
+  const c = checkKeystoneLine(declared.line, text, others(cp, roundKey));
   if (c.state === 'SAME') return '';
   return [
     c.state === 'MISSING' ? HEADING_OPENING : DIFFERS_OPENING,
@@ -111,7 +125,7 @@ export function afterRoundKeystoneLine(cp: DebateCheckpoint, roundKey: RoundKey)
     const { claim, line } = declaredKeystone(firstRound(out, side), upper(side));
     if (!keystoneLinePage(out, roundKey)) return withRecord(out, { round_key: roundKey, state: 'SAME', declared: claim });
     // A side that says it narrows, changes or takes back its keystone has made no miss type: its own word stands (2c).
-    const { wrote } = checkKeystoneLine(line, String(out.rounds[MAP_KEY[roundKey]] || ''));
+    const { wrote } = checkKeystoneLine(line, String(out.rounds[MAP_KEY[roundKey]] || ''), others(out, roundKey));
     if (wrote && saysItChangesTheKeystone(claim, wrote)) return withRecord(out, { round_key: roundKey, state: 'OWN_WORD_STANDS', declared: claim, wrote });
   }
   return { ...out, pending_keystone_line: { round_key: roundKey, next_stage: cp.stage_cursor }, stage_cursor: 'KEYSTONE_LINE' as StageId };
@@ -158,6 +172,7 @@ async function askWhetherItAnswersTheTopic(
       const answer = String(it.answer || '').trim().toUpperCase();
       return {
         seat,
+        line,
         answer: answer === 'YES' || answer === 'NO' ? answer : 'NO_ANSWER',
         quote: String(it.quote || '').trim(),
         unanswered: String(it.unanswered || '').trim(),
@@ -177,7 +192,10 @@ export async function stageKeystoneLine(cpIn: DebateCheckpoint, transports: Orch
   const text = String(cp.rounds[MAP_KEY[roundKey]] || '');
   const declared = declaredKeystone(firstRound(cp, side), upper(side));
   const isFirst = roundKey[1] === '1';
-  const before = isFirst ? null : checkKeystoneLine(declared.line, text);
+  const theirs = isFirst ? [] : others(cp, roundKey);
+  const before = isFirst ? null : checkKeystoneLine(declared.line, text, theirs);
+  /** Round 1, read again after a return that changed its keystone. */
+  const earlier = pending.chain_sent || pending.topic_sent ? cp.keystone_lines?.find(r => r.round_key === roundKey) : undefined;
   const on = (c: DebateCheckpoint): DebateCheckpoint => ({ ...c, pending_keystone_line: null, stage_cursor: pending.next_stage });
   const stepDeadlineMs = Date.now() + ROUND_STEP_DEADLINE_MS;
   let readings: TopicAnswerReading[] = [];
@@ -192,10 +210,17 @@ export async function stageKeystoneLine(cpIn: DebateCheckpoint, transports: Orch
   const base = {
     round_key: roundKey,
     ...(before?.wrote ? { wrote: before.wrote } : {}),
-    ...(readings.length > 0 ? { answers_topic: readings } : {}),
+    ...(earlier?.wrote ? { wrote: earlier.wrote } : {}),
+    ...(readings.length > 0 || earlier?.answers_topic ? { answers_topic: [...(earlier?.answers_topic || []), ...readings] } : {}),
   };
-  const page = keystoneLinePage(cp, roundKey, readings.length === 2 && readings.every(r => r.answer === 'NO'));
-  if (!page) return on(withRecord(cp, { ...base, state: 'SAME', declared: declared.claim }));
+  const answersNot = readings.length === 2 && readings.every(r => r.answer === 'NO');
+  const page = keystoneLinePage(cp, roundKey, answersNot && !pending.topic_sent);
+  if (!page) {
+    return on(withRecord(cp, {
+      ...base, state: earlier?.state ?? 'SAME', declared: declared.claim,
+      ...(answersNot ? { no_topic_answer: true } : {}), ...(earlier?.note ? { note: earlier.note } : {}),
+    }));
+  }
 
   /** A heading that is missing still is set by the engine, and nothing is conceded for that alone (2b2). */
   const headed = (c: DebateCheckpoint): DebateCheckpoint =>
@@ -228,15 +253,24 @@ export async function stageKeystoneLine(cpIn: DebateCheckpoint, transports: Orch
     const mended = withReturnedKeystone(text, reply, upper(side));
     const next = mended == null ? paid : withRoundText(paid, roundKey, mended);
     const now = declaredKeystone(firstRound(next, side), upper(side));
-    return on(withRecord(next, {
-      ...base, declared: now.claim, wrote: declared.claim,
-      state: now.faults.length === 0 ? 'RETYPED' : 'STANDS_AS_SENT', ...(mended == null ? { note: 'the reply held no DECLARED CHAIN' } : {}),
-    }));
+    const changed = keystoneWords(now.claim) !== keystoneWords(declared.claim);
+    const done = withRecord(next, {
+      ...base, declared: now.claim, wrote: earlier?.wrote ?? declared.claim,
+      state: now.faults.length === 0 && (changed || declared.faults.length > 0 || earlier?.state === 'RETYPED') ? 'RETYPED' : 'STANDS_AS_SENT',
+      // The same sentence again is no answer either; nobody is asked about it twice.
+      ...(answersNot && !changed ? { no_topic_answer: true } : {}),
+      ...(mended == null ? { note: 'the reply held no DECLARED CHAIN' } : {}),
+    });
+    // Another keystone than the one the readers read goes to them again: it may answer the topic now, or no longer.
+    return changed && now.claim
+      ? { ...done, pending_keystone_line: { ...pending, chain_sent: true, topic_sent: pending.topic_sent || answersNot }, stage_cursor: 'KEYSTONE_LINE' as StageId }
+      : on(done);
   }
-  const retyped = retypedKeystoneLine(reply);
+  const retyped = retypedKeystoneLine(declared.line, reply, theirs);
   const right = checkKeystoneLine(declared.line, `MY KEYSTONE, AS DECLARED: ${retyped}`).state === 'SAME';
+  // A reply that is no such line comes into no round: the line the side wrote first stands for the readers.
   // The side's last word stands in the round, right or not: the readers get that line beside the declared one.
-  return on(withRecord(retyped ? withRoundText(paid, roundKey, withRetypedKeystoneLine(declared.line, text, retyped)) : headed(paid), {
-    ...base, declared: declared.claim, state: right ? 'RETYPED' : retyped ? 'DIFFERENT_AGAIN' : 'MISSING_AGAIN', ...(right || !retyped ? {} : { wrote_again: retyped }),
+  return on(withRecord(retyped ? withRoundText(paid, roundKey, withRetypedKeystoneLine(declared.line, text, retyped, theirs)) : headed(paid), {
+    ...base, declared: declared.claim, state: right ? 'RETYPED' : retyped || before?.state === 'DIFFERENT' ? 'DIFFERENT_AGAIN' : 'MISSING_AGAIN', ...(right || !retyped ? {} : { wrote_again: retyped }),
   }));
 }

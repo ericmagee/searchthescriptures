@@ -590,7 +590,8 @@ function brokenKeystones(judges: JudgeSeatOutcome[]): string[] {
       const m = /^(?:([CD]\d+)|CK)?(?: -- )?BROKEN$/.exec([...text.matchAll(re)].pop()?.[1] || '');
       if (m) byLink.set(m[1] || '', [...(byLink.get(m[1] || '') || []), formatTranscriptSeat(j.seat, j.api_model)]);
     }
-    return [...byLink].map(([link, by]) => `- ${side === 'DEFENDER' ? 'Defender' : 'Challenger'}${link && `, ${link}`}: ${by.join(', ')}`);
+    const silent = judges.some(j => j.derived_outcome?.no_topic_answer?.some(k => k.side === side)) ? '. It gave no answer to the topic, also when it was sent back once' : '';
+    return [...byLink].map(([link, by]) => `- ${side === 'DEFENDER' ? 'Defender' : 'Challenger'}${link && `, ${link}`}: ${by.join(', ')}${silent}`);
   });
   return rows.length > 0 ? [`**KEYSTONE BROKEN:**\n${rows.join('\n')}`] : [];
 }

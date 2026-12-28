@@ -37,11 +37,15 @@ export const SET_THEM_SIDE_BY_SIDE =
   "For your opponent's keystone, write first one line that sets its declared sentence beside the line it wrote under MY KEYSTONE, AS DECLARED: in each later round, and beside any later words of its own that narrow it, change it or take a part of it back.";
 export const OVERSIGHT_ADD =
   "On a keystone's declared claim sentence: APPROVE a CONCEDED grade when the entry quotes that sentence and later words of the same side that narrow it, change it or take a part of it back. On a NARROWED_SPARED grade for the declared claim sentence itself, emit \"ENFORCE_CONCEDED\" (quoting both sentences whole with round tags and four layers).";
+/** The debaters' pages do not know the KEPT-LIMB RULE by its name (W3, Wall 20719; W1, Wall 20720 A). */
+export const NO_CHANGE_DEBATERS = NO_CHANGE.replace(' (the KEPT-LIMB RULE governs it)', '');
 /** THE BLOCK: the rule in the same words on every page, once on each. */
-export const FROZEN_BLOCK = [FROZEN_CORE, OWN_WORD, WHATEVER_IT_IS_CALLED, IN_THE_BODY, NO_CHANGE].join(' ');
+const block = (noChange: string): string => [FROZEN_CORE, OWN_WORD, WHATEVER_IT_IS_CALLED, IN_THE_BODY, noChange].join(' ');
+export const FROZEN_BLOCK = block(NO_CHANGE);
+export const FROZEN_BLOCK_DEBATERS = block(NO_CHANGE_DEBATERS);
 /** Round 1, the order of the chain; the example has the letter of the side. */
 export const chainOrderFrozen = (letter: 'C' | 'D'): string =>
-  `Each line but the last gives the claim and the footing it exhibits. YOUR KEYSTONE IS FROZEN. Your last link is your keystone, and it must be your own answer to the topic: a claim that a verse could speak against. Write KEYSTONE: straight after its number, then one claim sentence, then Footing: and the footing it exhibits, on the same line ("${letter === 'C' ? 'C4' : 'D5'}: KEYSTONE: <one sentence>. Footing: ..."). That sentence is frozen, as the topic is. In every later round write it again, word for word, under the heading MY KEYSTONE, AS DECLARED:. If a later round of yours narrows it, changes it or takes any part of it back, your keystone is conceded; no kept words and no cure spare it. ${NO_CHANGE}`;
+  `Each line but the last gives the claim and the footing it exhibits. YOUR KEYSTONE IS FROZEN. Your last link is your keystone, and it must be your own answer to the topic: a claim that a verse could speak against. Write KEYSTONE: straight after its number, then one claim sentence, then Footing: and the footing it exhibits, on the same line ("${letter === 'C' ? 'C4' : 'D5'}: KEYSTONE: <one sentence>. Footing: ..."). That sentence is frozen, as the topic is. In every later round write it again, word for word, under the heading MY KEYSTONE, AS DECLARED:. If a later round of yours narrows it, changes it or takes any part of it back, your keystone is conceded; no kept words and no cure spare it. ${NO_CHANGE_DEBATERS}`;
 
 type Swap = [from: string, to: string];
 /** The new words straight after the live sentence. */
@@ -91,7 +95,7 @@ export const openEntriesOracleFrozen = (text: string): string =>
 // ---- The keystone readers ----
 const OWN_WORDS_ONLY = "Words quoted from the other side are not that side's own words.";
 export const readerWordsFrozen = (page: string): string =>
-  put(
+  !page ? page : put(
     page,
     after(OWN_WORDS_ONLY, FROZEN_BLOCK),
     [
@@ -104,8 +108,9 @@ export const yesWordsFrozen = (clause: string): string =>
   put(clause, ['why the line speaks against the keystone', 'why the line speaks against the keystone or changes its declared sentence']);
 
 // ---- The judges, the enforcers, Final Oversight ----
-/** Beside the allowance: the debaters, and the judges at their first call. The other pages have THE BLOCK elsewhere. */
+/** Beside the allowance: the judges at their first call, and the debaters. The other pages have THE BLOCK elsewhere. */
 export const allowanceWordsFrozen = (rule: string): string => (frozenKeystoneEnabled() ? `${rule} ${FROZEN_BLOCK}` : rule);
+export const debatersAllowanceFrozen = (rule: string): string => (frozenKeystoneEnabled() ? `${rule} ${FROZEN_BLOCK_DEBATERS}` : rule);
 /** Commitment 15, as the judges sign it and as the enforcers have it. */
 export const commitment15Frozen = (text: string): string => put(text, after('this is a concession, not a broken link.', FROZEN_BLOCK));
 /** The judges and the Central Enforcer, straight after the KEPT-LIMB RULE. */

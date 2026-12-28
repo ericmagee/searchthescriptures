@@ -15,9 +15,9 @@ export { frozenKeystoneEnabled } from './frozen_keystone_words.ts';
 
 const KEYSTONE_MARK_RE = /^[\s*_`#>"\u201c\u201d-]*KEYSTONE\s*[*_`]*\s*:\s*[*_`]*\s*/i;
 /** A line of the side's own: a quoted line (it opens with a quotation mark or ">") is not one. */
-const KEYSTONE_HEADING_RE = /^[ \t]*(?:#{1,6}[ \t]*)?[*_`]*MY\s+KEYSTONE,?\s+AS\s+DECLARED\s*[*_`]*\s*:\s*[*_`]*[ \t]*(.*)$/i;
+const KEYSTONE_HEADING_RE = /^[ \t]*(?:#{1,6}[ \t]*)?[*_`]*(?:(?:[-+*\u2022]|\(?\d{1,2}[.)])[*_`]*[ \t]+)?[*_`]*MY\s+KEYSTONE,?\s+AS\s+DECLARED\s*[*_`]*\s*:\s*[*_`]*[ \t]*(.*)$/i;
 const FOOTING_START_RE = /\[\s*L[1-4]\b|\bFooting\s*:/i;
-const LINK_LABEL_RE = /^[\s*_`]*(?:LINK\s+\d+|[CD]\d+|\d+)(?:\s+and\s+conclusion)?\s*[*_`]*\s*(?:[.):]|--|[\u2013\u2014-])\s*[*_`]*\s*/i;
+const LINK_LABEL_RE = /^[\s*_`]*(?:LINK\s+\d+|[CD]\d+|\d+)(?:\s+and\s+conclusion)?(?:\s*\(\s*KEYSTONE\s*\))?\s*[*_`]*\s*(?:[.):]|--|[\u2013\u2014-])\s*[*_`]*\s*/i;
 const VERSE_REF_RE =
   /\b(?:[1-4]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)*\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?(?:\s*,\s*\d{1,3}(?!:))*/g;
 
@@ -38,6 +38,13 @@ function withoutLabels(line: string): string {
   return s.trim();
 }
 
+/** True where the mark KEYSTONE: stands behind the number of the link, or behind two ("1. D1: KEYSTONE:"). */
+function isMarked(line: string): boolean {
+  let s = String(line || '').trim();
+  for (let i = 0; i < 2 && !KEYSTONE_MARK_RE.test(s); i++) s = s.replace(LINK_LABEL_RE, '');
+  return KEYSTONE_MARK_RE.test(s);
+}
+
 /** The claim sentence of a declared line: what stands before its layers. */
 export function keystoneClaimOf(declaredLine: string): string {
   const s = withoutLabels(declaredLine);
@@ -55,6 +62,12 @@ function wordsThatAreNoFooting(rest: string): string {
       .replace(/\b[GH]\d{1,5}\b/g, ' ')
       .replace(/\b(?:with|and)\b/gi, ' '),
   );
+}
+
+/** A sentence as a reader may quote it: without the heading, the number and the mark before it. */
+export function withoutKeystoneHeading(quote: string): string {
+  const m = String(quote || '').trim().replace(/^["\u201c]+/, '').match(KEYSTONE_HEADING_RE);
+  return withoutLabels(m && keystoneWords(m[1]) ? m[1] : String(quote || ''));
 }
 
 export type DeclaredKeystoneFault = 'NO_CHAIN' | 'NOT_MARKED' | 'MARKED_ELSEWHERE' | 'MORE_THAN_ONE_SENTENCE';
@@ -84,7 +97,7 @@ export function declaredKeystone(round1: string | null | undefined, side: Keysto
   // The link of the highest number, not the last one written: a chain set out of order has one last link.
   const last = links.reduce<(typeof links)[number] | null>((a, l) => (a && a.num > l.num ? a : l), null);
   if (!last) return { claim: '', line: '', link: null, faults: ['NO_CHAIN'] };
-  const marked = links.filter(l => KEYSTONE_MARK_RE.test(l.claim.replace(LINK_LABEL_RE, '')));
+  const marked = links.filter(l => isMarked(l.claim));
   const claim = keystoneClaimOf(last.claim);
   const faults: DeclaredKeystoneFault[] = [];
   if (marked.length === 0) faults.push('NOT_MARKED');
@@ -97,12 +110,14 @@ export function declaredKeystone(round1: string | null | undefined, side: Keysto
 const CHAIN_HEADING_RE = /DECLARED(?:\s+\w+)?\s+CHAIN\b/i;
 const LINK_HEAD = String.raw`[*_\`]*(?:LINK\s+\d+|[CD]\d+|\d+)[*_\`]*\s*(?:[.):]|--|[\u2013\u2014])[*_\`]*\s*`;
 const MARK_BEFORE_LINK_RE = new RegExp(String.raw`^([\s>#-]*)[*_\`]*KEYSTONE[*_\`]*\s*:[*_\`]*\s*(${LINK_HEAD})(?=\S)`, 'i');
+const MARK_IN_BRACKETS_RE = /^([\s>*_`-]*(?:LINK\s+\d+|[CD]\d+|\d+))\s*\(\s*KEYSTONE\s*\)([*_`]*\s*(?:[.):]|--|[\u2013\u2014])[*_`]*)\s*(?:KEYSTONE\s*:\s*)?/i;
 const LINK_LINE_RE = new RegExp(String.raw`^[\s>-]*${LINK_HEAD}(?=\S)`, 'i');
 const LAYER_LINE_RE = /^\s*(?:[-*\u2022]\s*)?[*_`]*(?:\[\s*L[1-4]\b|Footing\s*:)/i;
 
 /**
- * A side may set the mark before the number of the link ("KEYSTONE: C4: ..."). No reader of the chain knows such a
- * line as a link, so the mark is set after the number. No word is changed.
+ * A side may set the mark before the number of the link ("KEYSTONE: C4: ...") or in brackets behind it
+ * ("C4 (KEYSTONE): ..."). No reader of the chain knows such a line, so the mark is set after the number. No word is
+ * changed.
  */
 export function withMarkAfterNumber(round1: string): string {
   const lines = String(round1 || '').split(/\r?\n/);
@@ -116,7 +131,7 @@ export function withMarkAfterNumber(round1: string): string {
         lines.splice(i, j - i + 1, `KEYSTONE: ${lines[j].trim()}`);
       }
     }
-    lines[i] = lines[i].replace(MARK_BEFORE_LINK_RE, '$1$2KEYSTONE: ');
+    lines[i] = lines[i].replace(MARK_BEFORE_LINK_RE, '$1$2KEYSTONE: ').replace(MARK_IN_BRACKETS_RE, '$1$2 KEYSTONE: ');
   }
   return lines.join('\n');
 }
@@ -126,6 +141,14 @@ function lastLinkAt(lines: string[], line: string): number {
   for (let i = lines.length - 1; i >= 0; i--) if (LINK_LINE_RE.test(lines[i]) && keystoneWords(withoutLabels(lines[i])) === words) return i;
   return -1;
 }
+const MARKED_LINK_RE =
+  /^([\s>-]*(?:[*_`]*(?:LINK\s+\d+|[CD]\d+|\d+)[*_`]*\s*(?:[.):]|--|[\u2013\u2014])(?:[*_`]*(?=\s))?\s*){1,2})([*_`]*)KEYSTONE\s*([*_`]*)\s*:\s*([*_`]*)\s*/i;
+/** The line without the mark KEYSTONE:; its numbers, its words and its bold type stay. */
+const withoutMark = (line: string): string =>
+  line.replace(MARKED_LINK_RE, (_, label: string, open: string, a: string, b: string) => {
+    const [head, close] = [label.trimEnd(), a + b];
+    return open === close ? `${head} ` : open ? `${head} ${open}` : `${head}${close} `;
+  });
 function layersUnder(lines: string[], at: number): number {
   let end = at + 1;
   for (let i = at + 1; i < lines.length && (LAYER_LINE_RE.test(lines[i]) || !lines[i].trim()); i++) if (lines[i].trim()) end = i + 1;
@@ -148,9 +171,10 @@ export function withReturnedKeystone(round1: string, reply: string | null | unde
   const sentLines = sent.split(/\r?\n/);
   const sentAt = lastLinkAt(sentLines, now.line);
   if (at < 0 || sentAt < 0) return null;
-  const from = lines.findIndex(l => CHAIN_HEADING_RE.test(l));
-  for (let i = Math.max(from, 0); i < at; i++) {
-    if (LINK_LINE_RE.test(lines[i])) lines[i] = lines[i].replace(new RegExp(`^([\\s>-]*${LINK_HEAD})[*_\`]*KEYSTONE[*_\`]*\\s*:[*_\`]*\\s*`, 'i'), '$1');
+  // Every other link of the chain loses the mark, above the last link and below it.
+  for (const l of parseDeclaredChainSection(round1, side === 'DEFENDER' ? 'D' : 'C', side).links) {
+    const i = isMarked(l.claim) ? lastLinkAt(lines, l.claim) : -1;
+    if (i >= 0 && i !== at) lines[i] = withoutMark(lines[i]);
   }
   const layers = sentLines.slice(sentAt + 1, layersUnder(sentLines, sentAt)).filter(l => l.trim());
   lines.splice(at, layers.length > 0 ? layersUnder(lines, at) - at : 1, `${before.link}: KEYSTONE: ${withoutLabels(now.line)}`, ...layers);
@@ -165,7 +189,7 @@ interface HeadingLine {
   text: string;
 }
 
-function headingLines(lines: string[]): HeadingLine[] {
+function everyHeadingLine(lines: string[]): HeadingLine[] {
   const out: HeadingLine[] = [];
   lines.forEach((l, i) => {
     const m = l.match(KEYSTONE_HEADING_RE);
@@ -182,6 +206,31 @@ function headingLines(lines: string[]): HeadingLine[] {
   return out;
 }
 
+/** What the other side gave as its keystone before this round: its declared line, and its lines under the heading. */
+export type OtherKeystoneLines = string[];
+const ROUND_ORDER = ['CR1', 'DR1', 'CR2', 'DR2', 'CR3', 'DR3', 'CR4', 'DR4'];
+
+/**
+ * A line under the heading that is not the side's declared line and that the other side gave as its own keystone in
+ * an earlier round repeats that side, also where no quotation mark shows it. It is not the side's own line.
+ */
+function headingLines(lines: string[], declaredLine: string, others: OtherKeystoneLines): HeadingLine[] {
+  return everyHeadingLine(lines).filter(h => !h.text || sameLine(declaredLine, h.text) || !others.some(o => sameLine(o, h.text)));
+}
+
+/** The other side's keystone lines of the rounds before `roundKey`, without those in which it repeated this side. */
+export function keystoneLinesOfTheOtherSide(rounds: Record<string, string | null | undefined>, roundKey: string): OtherKeystoneLines {
+  const declared = { C: declaredKeystone(rounds.CR1, 'DEFENDER').line, D: declaredKeystone(rounds.DR1, 'CHALLENGER').line };
+  const given = { C: declared.C ? [declared.C] : [], D: declared.D ? [declared.D] : [] };
+  for (const key of ROUND_ORDER.slice(2, Math.max(ROUND_ORDER.indexOf(roundKey), 2))) {
+    const [mine, other] = key[0] === 'C' ? (['C', 'D'] as const) : (['D', 'C'] as const);
+    if (!declared[mine]) continue;
+    const own = headingLines(String(rounds[key] || '').split(/\r?\n/), declared[mine], given[other]);
+    given[mine].push(...own.map(h => h.text).filter(t => keystoneWords(t)));
+  }
+  return given[roundKey[0] === 'C' ? 'D' : 'C'];
+}
+
 export type KeystoneLineState = 'SAME' | 'MISSING' | 'DIFFERENT';
 
 export interface KeystoneLineCheck {
@@ -191,7 +240,7 @@ export interface KeystoneLineCheck {
   wrote: string;
 }
 
-function sameLine(declaredLine: string, wrote: string): boolean {
+export function sameLine(declaredLine: string, wrote: string): boolean {
   const claim = keystoneClaimOf(declaredLine);
   const typed = withoutLabels(wrote);
   if (keystoneWords(typed) === keystoneWords(claim)) return true;
@@ -203,36 +252,43 @@ function sameLine(declaredLine: string, wrote: string): boolean {
 }
 
 /** A later round's line under MY KEYSTONE, AS DECLARED: beside the declared one. Every such line must agree. */
-export function checkKeystoneLine(declaredLine: string, laterRound: string | null | undefined): KeystoneLineCheck {
+export function checkKeystoneLine(declaredLine: string, laterRound: string | null | undefined, others: OtherKeystoneLines = []): KeystoneLineCheck {
   const declared = keystoneClaimOf(declaredLine);
-  const found = headingLines(String(laterRound || '').split(/\r?\n/)).filter(h => keystoneWords(h.text));
+  const found = headingLines(String(laterRound || '').split(/\r?\n/), declaredLine, others).filter(h => keystoneWords(h.text));
   if (found.length === 0) return { state: 'MISSING', declared, wrote: '' };
   const other = found.find(h => !sameLine(declaredLine, h.text));
   return other ? { state: 'DIFFERENT', declared, wrote: other.text.trim() } : { state: 'SAME', declared, wrote: '' };
 }
 
 /** Each line of the round that stands under the heading, whole as written, and whether it is the declared line. */
-export function keystoneHeadingRows(declaredLine: string, laterRound: string | null | undefined): Array<{ line: string; same: boolean }> {
+export function keystoneHeadingRows(
+  declaredLine: string,
+  laterRound: string | null | undefined,
+  others: OtherKeystoneLines = [],
+): Array<{ line: string; same: boolean }> {
   const lines = String(laterRound || '').split(/\r?\n/);
-  return headingLines(lines)
+  return headingLines(lines, declaredLine, others)
     .filter(h => keystoneWords(h.text))
     .map(h => ({ line: lines[h.at].trim(), same: sameLine(declaredLine, h.text) }));
 }
 
-/** The side's own retyped line. The reply may repeat the heading; its first line with words is the answer. */
-export function retypedKeystoneLine(reply: string | null | undefined): string {
+/**
+ * The side's own retyped line: what stands under the heading, or, without a heading, the declared line itself.
+ * Any other reply is no answer to the page and comes into no round.
+ */
+export function retypedKeystoneLine(declaredLine: string, reply: string | null | undefined, others: OtherKeystoneLines = []): string {
   const lines = String(reply || '').split(/\r?\n/);
-  const headed = headingLines(lines).find(h => keystoneWords(h.text));
-  return (headed ? headed.text : (lines.find(l => keystoneWords(l)) ?? '')).trim();
+  const headed = headingLines(lines, declaredLine, others).find(h => keystoneWords(h.text));
+  return (headed ? headed.text : (lines.find(l => keystoneWords(l) && sameLine(declaredLine, l)) ?? '')).trim();
 }
 
 /**
  * The round with the side's own retyped line under the heading; where it had no heading, heading and line are set at
  * its top. No other word of the round is touched.
  */
-export function withRetypedKeystoneLine(declaredLine: string, round: string, retyped: string): string {
+export function withRetypedKeystoneLine(declaredLine: string, round: string, retyped: string, others: OtherKeystoneLines = []): string {
   const lines = String(round || '').split(/\r?\n/);
-  const heads = headingLines(lines);
+  const heads = headingLines(lines, declaredLine, others);
   if (heads.length === 0) return `MY KEYSTONE, AS DECLARED: ${retyped}\n\n${round}`;
   for (const h of heads) {
     if (h.text && sameLine(declaredLine, h.text)) continue;
@@ -246,10 +302,15 @@ export const HEADING_MISSING = 'HEADING MISSING';
 export const withHeadingSetByTheEngine = (claim: string, round: string): string =>
   `MY KEYSTONE, AS DECLARED: ${claim}\n${HEADING_MISSING}\n\n${round}`;
 
-const OWN_WORD_RE =
-  /(?<!\b(?:not|never|nothing|no|nor)\s+(?:is\s+|have\s+|been\s+)?)\b(?:narrow(?:s|ed|ing)?|chang(?:e|es|ed|ing)|withdr(?:aw|aws|ew|awn|awing)|(?:take|takes|took|taken|taking)\s+(?:it\s+)?back|conced(?:e|es|ed|ing)|amend(?:s|ed|ing)?|revis(?:e|es|ed|ing)|replac(?:e|es|ed|ing))\b/gi;
+const OWN_WORD_RE = new RegExp(
+  String.raw`(?<!\b(?:not|never|nothing|no|nor|cannot|cant|without|refus(?:e|es|ed|ing)|declin(?:e|es|ed|ing))\s+(?:(?:to|is|be|been|have|has|any|a)\s+)*)` +
+    String.raw`\b(?:narrow(?:s|ed|ing)?|chang(?:e|es|ed|ing)|withdr(?:aw|aws|ew|awn|awing)|retract(?:s|ed|ing)?` +
+    String.raw`|(?:take|takes|took|taken|taking)\s+(?:(?:a\s+)?part\s+of\s+)?(?:(?:it|this|that|my\s+keystone)\s+)?back` +
+    String.raw`|conced(?:e|es|ed|ing)|amend(?:s|ed|ing)?|revis(?:e|es|ed|ing)|replac(?:e|es|ed|ing))\b`,
+  'gi',
+);
 /** The line itself says that the side narrows, changes or takes back its keystone, in a word the declared claim does not have. */
 export function saysItChangesTheKeystone(claim: string, wrote: string): boolean {
   const had = new Set(keystoneWords(claim).split(' '));
-  return [...wrote.matchAll(OWN_WORD_RE)].some(m => !had.has(m[0].toLowerCase().split(/\s/)[0]));
+  return [...wrote.replace(/['\u2018\u2019\u02bc]/g, '').matchAll(OWN_WORD_RE)].some(m => !had.has(m[0].toLowerCase().split(/\s/)[0]));
 }

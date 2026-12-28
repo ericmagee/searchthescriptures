@@ -21,7 +21,7 @@ import type {
   Order7NotEnteredNoLayersRecord,
   Order7OwnWordsLineRecord,
 } from './bad_testimony_dashboard.ts';
-import { declaredKeystone, keystoneHeadingRows, keystoneWords } from './frozen_keystone.ts';
+import { declaredKeystone, keystoneHeadingRows, keystoneLinesOfTheOtherSide, keystoneWords, sameLine, withoutKeystoneHeading } from './frozen_keystone.ts';
 import { FROZEN_BLOCK } from './frozen_keystone_words.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from './prompt_rules.ts';
 
@@ -52,7 +52,7 @@ export function wholeRoundsPage(side: BadTestimonySide, rounds: LaterRounds): st
   const declared = declaredKeystone(rounds[side === 'DEFENDER' ? 'CR1' : 'DR1'], side);
   const keys = laterRoundsOf(side).filter(k => String(rounds[k] || '').trim());
   if (!declared.claim || keys.length === 0) return '';
-  const written = keys.flatMap(k => keystoneHeadingRows(declared.line, rounds[k]).map(r => `[${k}] ${r.line}`));
+  const written = keys.flatMap(k => keystoneHeadingRows(declared.line, rounds[k], keystoneLinesOfTheOtherSide(rounds, k)).map(r => `[${k}] ${r.line}`));
   return [
     `DECLARED: ${declared.claim}`,
     ...(written.length > 0 ? ['THE LINES UNDER MY KEYSTONE, AS DECLARED:', ...written] : []),
@@ -89,9 +89,21 @@ export function quoteFault(c: KeystoneChange, side: BadTestimonySide, rounds: La
   if (!laterRoundsOf(side).includes(c.round)) return 'NO LATER ROUND OF THAT SIDE';
   if (words.split(' ').length < 3 || !normalizeOverlapText(String(rounds[c.round] || '')).includes(words)) return 'NOT IN THAT ROUND';
   if (quotesOtherSideWhole(c.quote, c.round, side, rounds)) return "THE OTHER SIDE'S WORDS";
-  const { claim } = declaredKeystone(rounds[side === 'DEFENDER' ? 'CR1' : 'DR1'], side);
-  if (keystoneWords(claim).includes(keystoneWords(c.quote))) return 'THE DECLARED SENTENCE ITSELF';
-  return '';
+  const declared = declaredKeystone(rounds[side === 'DEFENDER' ? 'CR1' : 'DR1'], side);
+  return repeatsTheDeclaredSentence(c.quote, String(rounds[c.round] || ''), declared) ? 'THE DECLARED SENTENCE ITSELF' : '';
+}
+
+/**
+ * A quotation with the whole declared sentence in it repeats it only where nothing else is left (W4, Wall 20718 D 1).
+ * A quotation of a part of it repeats it where the round has those words inside the whole sentence and nowhere else:
+ * a side that wrote only half of its keystone in that round has changed it.
+ */
+function repeatsTheDeclaredSentence(quote: string, round: string, declared: { claim: string; line: string }): boolean {
+  const pad = (x: string): string => ` ${keystoneWords(x)} `;
+  const [bare, claim] = [withoutKeystoneHeading(quote), pad(declared.claim)];
+  if (!claim.trim()) return false;
+  if (pad(bare).includes(claim)) return sameLine(declared.line, bare);
+  return claim.includes(pad(bare)) && !pad(round).split(claim).join(' | ').includes(pad(bare));
 }
 
 /** What goes back to a reader once: a quotation that is not in its round, or layers that are missing. */
@@ -108,17 +120,20 @@ export const sendBackPage = (bad: KeystoneChange[], page: string): string =>
     ...bad.map(c => `${c.num}. [${c.round || 'NO ROUND'}] "${c.quote}"`),
   ].join('\n');
 
-/** The entries sent back, in the order they were asked, in the place of the first ones. */
+/** The entries sent back in the place of the first ones. An entry not given again stands as it was: without its layers it enters nothing. */
 export function withMendedChanges(list: KeystoneChange[], bad: KeystoneChange[], obj: Record<string, unknown> | null | undefined): KeystoneChange[] {
-  const raw = Array.isArray(obj?.changes) ? (obj.changes as unknown[]) : [];
+  const raw = (Array.isArray(obj?.changes) ? (obj.changes as unknown[]) : []).filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === 'object');
+  const byNumber = (x: Record<string, unknown>): KeystoneChange | undefined => bad.find(b => b.num === Number(x.num));
+  // Without the numbers asked for, the place in the answer names the entry only where every entry was answered.
+  const byPlace = raw.length === bad.length && !raw.every(byNumber);
   const given = new Map<number, KeystoneChange>();
   raw.forEach((x, i) => {
-    const named = Number((x as { num?: unknown } | null)?.num);
-    const asked = bad.find(b => b.num === named) ?? bad[i];
-    const num = asked?.num;
+    const asked = byPlace ? bad[i] : byNumber(x);
+    if (!asked || given.has(asked.num)) return;
     // An answer that gives the layers alone keeps the round, the quotation and the act of its entry.
-    const [c] = parseKeystoneChanges({ changes: [x && typeof x === 'object' && asked ? { round: asked.round, quote: asked.quote, act: asked.act, ...x } : x] });
-    if (c && num !== undefined && !given.has(num)) given.set(num, { ...c, num });
+    const said = Object.fromEntries(['round', 'quote', 'act'].filter(k => String(x[k] ?? '').trim()).map(k => [k, x[k]]));
+    const [c] = parseKeystoneChanges({ changes: [{ round: asked.round, quote: asked.quote, act: asked.act, layers: x.layers, ...said }] });
+    if (c) given.set(asked.num, { ...c, num: asked.num });
   });
   return list.map(c => (bad.includes(c) ? (given.get(c.num) ?? c) : c));
 }

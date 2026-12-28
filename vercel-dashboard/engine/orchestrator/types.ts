@@ -292,6 +292,8 @@ export interface TopicAnswerReading {
   quote: string;
   /** On NO: what of the topic the line leaves unanswered. */
   unanswered: string;
+  /** The declared claim sentence that was read. */
+  line?: string;
 }
 
 /** One round's line under MY KEYSTONE, AS DECLARED: (in round 1, its declared keystone). */
@@ -304,6 +306,8 @@ export interface KeystoneLineRecord {
   wrote_again?: string;
   /** Round 1: the two readers on whether the line is the side's own answer to the topic. */
   answers_topic?: TopicAnswerReading[];
+  /** Round 1: no answer to the topic, also after the one return for it. The line is frozen and its side cannot prevail by it. */
+  no_topic_answer?: boolean;
   note?: string;
 }
 
@@ -710,7 +714,14 @@ export interface DebateCheckpoint {
   round_records: RoundRecord[];
   pending_round_retry?: PendingRoundRetry | null;
   /** The round whose keystone line goes back to its side; then `next_stage`. Only with KEYSTONE_FROZEN_ENABLED. */
-  pending_keystone_line?: { round_key: RoundKey; next_stage: StageId } | null;
+  pending_keystone_line?: {
+    round_key: RoundKey;
+    next_stage: StageId;
+    /** Round 1: it was sent back for its mark or its one sentence. */
+    chain_sent?: boolean;
+    /** Round 1: it was sent back because its keystone did not answer the topic. */
+    topic_sent?: boolean;
+  } | null;
   keystone_lines?: KeystoneLineRecord[];
   /** The two keystone readers sign once; their later readings go on from it. */
   keystone_reader_posture?: Order7PostureSignState | null;

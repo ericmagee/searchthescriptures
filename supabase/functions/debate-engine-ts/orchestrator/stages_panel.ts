@@ -1,3 +1,4 @@
+import { sidesWithoutTopicAnswer } from './stages_keystone_line.ts';
 import {
   auditStatementsOnlyInSendBack,
   buildAuditAccount,
@@ -265,6 +266,7 @@ import {
   countSubstantiveLowerLayers,
   hasFourValidLayers,
   deriveSeatOutcome,
+  NO_TOPIC_ANSWER_LINE,
   diffLedgerAgainstReference,
   extractDeclaredNarrowedLinkIds,
   expandVerseRangesInText,
@@ -1926,23 +1928,34 @@ export function buildWaveBjKjvCheckFn(
   };
 }
 
+/** The keystone link of a side that gave no answer to the topic says so in the list of links that every judge and enforcer reads. */
+function withTopicAnswers(checklist: CanonicalChecklist, silent: Array<'DEFENDER' | 'CHALLENGER'>): CanonicalChecklist {
+  if (silent.length === 0) return checklist;
+  const mark = <T extends { is_keystone?: boolean }>(links: T[], side: 'DEFENDER' | 'CHALLENGER'): T[] =>
+    silent.includes(side) ? links.map(l => (l.is_keystone ? { ...l, topic_answer: NO_TOPIC_ANSWER_LINE } : l)) : links;
+  return { ...checklist, defender_links: mark(checklist.defender_links, 'DEFENDER'), challenger_links: mark(checklist.challenger_links, 'CHALLENGER') };
+}
+
 function buildWaveBjDeriveSeatOptions(
   cp: DebateCheckpoint,
   ledger?: VerdictLedger | null,
 ): DeriveSeatOptions {
+  const silent = sidesWithoutTopicAnswer(cp);
   const cfo_sides = collectWaveBjCfoSides(cp);
+  const topic = silent.length > 0 ? { no_topic_answer_sides: silent } : {};
   const cfg = cp.bad_testimony_dashboard?.config || resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   if (!cfg.concedeByCountEnabled && !cfg.order7KeystoneConcedeEnabled) {
-    return { cfo_sides };
+    return { cfo_sides, ...topic };
   }
   const entered = cp.bad_testimony_dashboard?.phase2_entered_conceded || [];
   if (entered.length === 0) {
-    return { cfo_sides };
+    return { cfo_sides, ...topic };
   }
   const checklist = cp.canonical_checklist || (cp.rounds ? extractCanonicalChecklist(cp.rounds) : null);
   const links = [...(checklist?.defender_links || []), ...(checklist?.challenger_links || [])];
   return {
     cfo_sides,
+    ...topic,
     entered_conceded_links: withFacts(entered, cp.bad_testimony_dashboard),
     concede_answers: ledger?.concede_answers || [],
     keystone_ids: links.filter(l => l.is_keystone).map(l => l.id),
@@ -10747,7 +10760,7 @@ async function cureSingleSeat(
  */
 export function stagePanelBuild(cp: DebateCheckpoint): DebateCheckpoint {
   if (!cp.seats) throw new Error('PANEL_BUILD: seats not resolved');
-  const checklist = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
+  const checklist = withTopicAnswers(cp.canonical_checklist || extractCanonicalChecklist(cp.rounds), sidesWithoutTopicAnswer(cp));
   const unlinkedLogs: EnforcerLogEntry[] = [];
   const unlinkedNotes: string[] = [];
   if (Array.isArray(checklist.skipped_unlinked) && checklist.skipped_unlinked.length > 0) {

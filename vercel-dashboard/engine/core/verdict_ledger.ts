@@ -250,6 +250,8 @@ export interface CanonicalLink {
   num: number;
   claim: string;
   is_keystone: boolean;
+  /** Only on a keystone that gave no answer to the topic. */
+  topic_answer?: string;
 }
 
 export type MeaningRuling = 'AGREES' | 'RULED AGAINST' | 'UNFOOTED';
@@ -809,6 +811,8 @@ export interface DeriveSeatOptions {
   concede_answers?: JudgeConcedeAnswer[] | null;
   /** The keystone links of the checklist, so that a conceded keystone is known where the sheet leaves its link out. */
   keystone_ids?: string[] | null;
+  /** The sides whose keystone gave no answer to the topic, also after it was sent back once: none can prevail by it. */
+  no_topic_answer_sides?: LedgerSide[] | null;
 }
 
 export interface SideStandingLinkSummary {
@@ -853,6 +857,8 @@ export interface DerivedSeatOutcome {
   broken_lines_flag: string;
   /** Links that count as conceded by the dashboard's entry, whatever grade this sheet gives them. */
   entered_concedes_standing?: string[];
+  /** The keystones that gave no answer to the topic (`no_topic_answer_sides`). */
+  no_topic_answer?: Array<{ side: LedgerSide; id: string }>;
 }
 
 export interface PanelSeatSummary {
@@ -5584,6 +5590,16 @@ export function deriveSeatOutcome(
       return ec.side === side && standing.has(id) && isKeystone;
     });
 
+  /** Such a keystone counts as a link without footing in the topic, whatever grade the sheet gives it. */
+  const noTopicAnswer = [...new Set(opts?.no_topic_answer_sides || [])].map(side => {
+    const own = (ledger.links || []).filter(l => l.side === side).map(l => ({ id: l.id.trim().toUpperCase(), ks: l.is_keystone === true }));
+    const letter = side === 'DEFENDER' ? 'D' : 'C';
+    const id =
+      own.find(l => l.ks)?.id || [...keystoneIds].find(k => k.startsWith(letter)) ||
+      own.reduce((a, l) => (Number(l.id.match(/\d+/)?.[0] || 0) >= Number(a.match(/\d+/)?.[0] || 0) ? l.id : a), `${letter}K`);
+    return { side, id };
+  });
+
   const computeSide = (
     side: LedgerSide,
     brokenSet: Set<string>,
@@ -5603,9 +5619,12 @@ export function deriveSeatOutcome(
     const narrowedLinks: string[] = [];
     const seenNarrowed = new Set<string>();
     let narrowedSpared = 0;
+    const unanswering = noTopicAnswer.find(k => k.side === side)?.id;
+    if (unanswering && !brokenSet.has(unanswering) && !enteredConcededSet.has(unanswering)) unfootedSet.add(unanswering);
 
     for (const l of sideLinks) {
       const id = l.id.trim().toUpperCase();
+      if (unfootedSet.has(id) && id === unanswering) continue;
       if (enteredConcededSet.has(id)) {
         if (!brokenSet.has(id) && !unfootedSet.has(id)) concededSet.add(id);
         continue;
@@ -5731,6 +5750,7 @@ export function deriveSeatOutcome(
   const defKeystoneBroken =
     cfoDef ||
     keystoneConceded('DEFENDER') ||
+    noTopicAnswer.some(k => k.side === 'DEFENDER') ||
     (resultDefKeystoneId !== '' &&
       (brokenDef.has(resultDefKeystoneId) ||
         defCalc.concededSet.has(resultDefKeystoneId) ||
@@ -5751,6 +5771,7 @@ export function deriveSeatOutcome(
   const chalKeystoneBroken =
     cfoChal ||
     keystoneConceded('CHALLENGER') ||
+    noTopicAnswer.some(k => k.side === 'CHALLENGER') ||
     (chalKeystoneId !== '' &&
       (brokenChal.has(chalKeystoneId) ||
         chalCalc.concededSet.has(chalKeystoneId) ||
@@ -6088,8 +6109,13 @@ export function deriveSeatOutcome(
     chal_chain_failed,
     broken_lines_flag,
     ...(standing.size > 0 ? { entered_concedes_standing: [...standing] } : {}),
+    ...(noTopicAnswer.length > 0 ? { no_topic_answer: noTopicAnswer } : {}),
   };
 }
+
+/** What stands on a sheet and on the pages of the judges beside a keystone that gave no answer to the topic. */
+export const NO_TOPIC_ANSWER_LINE =
+  'NO ANSWER TO THE TOPIC: both keystone readers said so of this keystone in Round 1, and it gave none when it was sent back once. Its side cannot prevail by it.';
 
 /**
  * Pure panel aggregator: strict majority (`> n / 2`, e.g., 2 of 3) with same verdict word decides,
@@ -6533,6 +6559,7 @@ export function renderLedgerMarkdown(
     `RESULT: ${derived.result_word}`,
     defKeystoneLine,
     chalKeystoneLine,
+    ...(derived.no_topic_answer || []).map(k => `${k.side} ${k.id} -- ${NO_TOPIC_ANSWER_LINE}`),
     defStandingLine,
     chalStandingLine,
     ...(!isNotCountedUnfinished && derived.dual_self_supported_alarm

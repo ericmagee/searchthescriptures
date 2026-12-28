@@ -45,8 +45,8 @@ import {
   sharedRuleDraft3,
 } from './circular_draft3.ts';
 import { notesForPage } from './side_by_side.ts';
-import { frozenKeystoneEnabled, keystoneHeadingRows } from './frozen_keystone.ts';
-import { allowanceWordsFrozen, openEntriesFrozen, openEntriesOracleFrozen, readerWordsFrozen, statementWordsFrozen, yesWordsFrozen } from './frozen_keystone_words.ts';
+import { frozenKeystoneEnabled, keystoneHeadingRows, keystoneLinesOfTheOtherSide } from './frozen_keystone.ts';
+import { debatersAllowanceFrozen, openEntriesFrozen, openEntriesOracleFrozen, readerWordsFrozen, statementWordsFrozen, yesWordsFrozen } from './frozen_keystone_words.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
 import { buildGrantsLists, extractNormalizedVerseRefs } from './panel_artifacts.ts';
 import {
@@ -2886,7 +2886,7 @@ function withHeadingLines(
   found: { stated: LaterLine[]; asked: LaterLine[] },
 ): { stated: LaterLine[]; asked: LaterLine[] } {
   if (!frozenKeystoneEnabled()) return found;
-  const rows = SIDE_ROUNDS[side].slice(1).flatMap(round => keystoneHeadingRows(declaredLine, rounds[round]).map(r => ({ round, ...r })));
+  const rows = SIDE_ROUNDS[side].slice(1).flatMap(round => keystoneHeadingRows(declaredLine, rounds[round], keystoneLinesOfTheOtherSide(rounds, round)).map(r => ({ round, ...r })));
   const at = (l: LaterLine): string => `${l.round}:${normText(l.line)}`;
   const compared = new Set(rows.map(at));
   const others = (ls: LaterLine[]): LaterLine[] => ls.filter(l => !compared.has(at(l)));
@@ -9968,7 +9968,7 @@ export function applyPhase2DebaterSystemPrompt(
     '\n\n' +
     getEffectivePhase2BadTestimonyRule() +
     '\n\n' +
-    allowanceWordsFrozen(PHASE2_B2_KEYSTONE_CONCEDE_RULE) +
+    debatersAllowanceFrozen(PHASE2_B2_KEYSTONE_CONCEDE_RULE) +
     '\n\n' +
     PHASE2_C1_DEBATERS_ADD;
   const addition = isOracle ? common + '\n\n' + openEntriesOracleFrozen(PHASE2_C3_ORACLE_ONLY) : common;
