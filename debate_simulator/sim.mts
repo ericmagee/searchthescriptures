@@ -18,6 +18,8 @@ const name = S.name || basename(file, '.json'); const commit = arg('--engine') |
 if (S.models?.length && process.env.HTTPS_PROXY && !process.env.NODE_USE_ENV_PROXY) process.exit(spawnSync(process.execPath, [...process.execArgv, ...process.argv.slice(1)], { stdio: 'inherit', env: { ...process.env, NODE_USE_ENV_PROXY: '1' } }).status ?? 1);
 // Before the first paid call the whole run is played once for free and priced. If it does not fit the budget, nothing is sent.
 const planning = process.argv.includes('--plan');
+// A situation that asks a paid model is sent only where the command says --pay. A loop over the folder once sent two of them unseen (28 December, 11 calls, $0.64).
+if (S.models?.length && !planning && !process.argv.includes('--pay')) { process.stderr.write(`SIMULATOR: ${name} asks a paid model (${S.models.map((m: any) => m.model || m.stage).join(', ')}). Nothing is sent. Add --plan for the price, or --pay to send it.\n`); process.exit(3); }
 if (S.models?.length && !planning) { const r = spawnSync(process.execPath, [...process.execArgv, ...process.argv.slice(1), '--plan', '--quiet'], { encoding: 'utf8', maxBuffer: 1 << 28 }); process.stdout.write(r.stdout); if (r.status) { process.stderr.write(r.stderr.slice(-600)); process.exit(r.status); } }
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (u: any) => { throw new Error(`SIMULATOR: the road to ${String(u?.url ?? u).slice(0, 60)} is closed`); }) as any;
