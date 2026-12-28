@@ -1,0 +1,47 @@
+SAME     after_the_rounds
+SAME     alarm_own_change
+SAME     all_undecided_12-27
+SAME     alternate_refused
+SAME     bad_testimony_counts
+SAME     challenger_link_broken
+SAME     charge_oracle_round3
+SAME     charge_plain_round2
+SAME     charge_sides_changed
+SAME     circular_test_asked
+SAME     circular_test_never_shown
+SAME     collapse_12-25
+SAME     dashboard_12-25
+SAME     dashboard_12-25_fact_sorted_other
+SAME     dashboard_12-27
+SAME     defender_loses
+SAME     escaped_quote
+SAME     fault_inner_round_tag
+SAME     first_panel
+SAME     judge_lost
+SAME     late_and_cut
+SAME     link2_narrowed_c5_named
+SAME     made_saul
+SAME     one_judge_against
+SAME     override_approved
+SAME     override_refused
+SAME     p6_bracket_short
+SAME     p6_bracket_wrong
+SAME     p6_cut
+SAME     p6_live_form
+SAME     p6_live_open_quote
+SAME     p6_live_two_short
+SAME     p6_two_violations_dropped
+DIFFERS  step_again_after_closes_12-27: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 4 pages
+DIFFERS  step_again_readers_12-27: outcome the same, null ; the head is the same; 4 pages
+DIFFERS  step_again_readers_part_12-27: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 4 pages
+DIFFERS  step_cured_12-27: outcome the same, null ; the head is the same; 4 pages; ENDED PANEL_BUILD and PANEL_BUILD
+DIFFERS  step_no_cure_12-27: outcome the same, null ; the head is the same; 4 pages; ENDED PANEL_BUILD and PANEL_BUILD
+DIFFERS  step_no_cure_verdict_12-27: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 4 pages
+DIFFERS  step_override_approved_12-27: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 16 pages
+DIFFERS  step_override_refused_12-27: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 16 pages
+DIFFERS  step_reader_lost_12-27: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 5 pages
+DIFFERS  step_readers_part_12-27: outcome the same, null ; the head is the same; 4 pages; ENDED PANEL_BUILD and PANEL_BUILD
+SAME     whole_debate
+SAME     with_the_save
+
+65bfcce60 and 6bd6e6801: 35 the same, 10 differ: step_again_after_closes_12-27, step_again_readers_12-27, step_again_readers_part_12-27, step_cured_12-27, step_no_cure_12-27, step_no_cure_verdict_12-27, step_override_approved_12-27, step_override_refused_12-27, step_reader_lost_12-27, step_readers_part_12-27

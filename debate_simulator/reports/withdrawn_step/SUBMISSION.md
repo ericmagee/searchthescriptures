@@ -11,7 +11,7 @@
 
 **One setting:** `WITHDRAWN_STEP_RULE_ENABLED`, off where nothing sets it, not on the live list.
 
-**The live version has moved** to d682159db. The build is not joined onto it yet. After the grade it is joined, together with the repair of the closing's numbers when that has passed, and everything runs again on the joined commit.
+**The live version has moved** to df926a278 (10:59 CST, 28 December). The build is not joined onto it yet. After the grade it is joined, together with the repair of the closing's numbers when that has passed, and everything runs again on the joined commit.
 
 **Objective:** a step that a side takes back in open words concedes its link, a cure does not, and a later use of what was taken back forfeits the debate. Both sides alike.
 
@@ -25,6 +25,8 @@
 6. **Every rule broken on purpose.** Piece 2: 19 of 19 caught. Piece 3: 25 of 26. The one missed is the call that starts the second forfeit check in the Dashboard step: no engine test plays it, only the simulator does (`step_again_readers_12-27`).
 7. Both engine copies equal. Type check: no new kind of line. Integrity audit against b03528129: one line, the locked `intake_prompts.ts`; its changes are the five places of entries 26 and 27, one import, and one empty comment line taken out so that line 224 stays where a test looks for it.
 8. **Ten new situations**, `step_...`, on 12-27: entered, cured, readers part, a reader lost, AGREE, OVERRIDE approved, OVERRIDE refused, forfeit after the closes, forfeit after the readers, and disputed. Each ends as the rule says.
+
+9. **The repair of 6bd6e6801.** Test set in three modes: the same failing names as the head before (89, 345, 359). The new case WE-7b, both sides, fails when the fault is put back. Simulator, head before beside this one (`repair_beside_head_before.txt`): 35 kept situations SAME; the ten `step_` ones keep outcome and head, and only the pages of the readers and of the approvers that listed those entries differ. On the 12-27 debate the Oracle's page now says NONE before every round; the Challenger's names one entry, before Round 4 alone.
 
 ## What it adds to the price of a debate
 
