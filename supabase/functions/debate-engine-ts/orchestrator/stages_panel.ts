@@ -1486,13 +1486,9 @@ function cutEnforcerLogPrompt(
   return raw.length > cut.length ? { prompt_sent: cut, prompt_sent_full_md5: md5Hex(raw) } : { prompt_sent: cut };
 }
 
-function cutEnforcerLogReply(
-  full: string | null | undefined,
-  limit = 4000,
-): { full_reply: string; full_reply_full_md5?: string } {
-  const raw = String(full || '');
-  const cut = raw.slice(0, limit);
-  return raw.length > cut.length ? { full_reply: cut, full_reply_full_md5: md5Hex(raw) } : { full_reply: cut };
+/** The reply of a model as the log keeps it: whole, so that no reason or layer in it is cut (BUG-TS86-7, Wall 20611 item 7). */
+function wholeLogReply(full: string | null | undefined): { full_reply: string } {
+  return { full_reply: String(full || '') };
 }
 
 function formatWaveBjPromptForLog(
@@ -2026,7 +2022,7 @@ function mendedLog(
     item: 'CLOSING_MARK_MENDED',
     cure_status: 'RECORD-ONLY',
     cure_reason: mendedLine(marks),
-    ...cutEnforcerLogReply(asGiven),
+    ...wholeLogReply(asGiven),
     at,
   };
 }
@@ -2095,7 +2091,7 @@ export async function parseAndValidateWaveBjPass1(
       item: `TRUNCATED:${frNorm}`,
       cure_status: 'RETRY_PENDING',
       cure_reason: `Pass 1 ${truncReason}; queued for dedicated fresh-step whole-sheet retry`,
-      ...cutEnforcerLogReply(rawText),
+      ...wholeLogReply(rawText),
       at: nowIso,
     });
     const sealedCall1Stmt = cp.bad_testimony_dashboard?.phase2_sealed_statements?.[seatCfg.seat] ?? null;
@@ -2170,7 +2166,7 @@ export async function parseAndValidateWaveBjPass1(
       item: 'NON_JSON',
       cure_status: 'DISQUALIFIED',
       cure_reason: reason,
-      ...cutEnforcerLogReply(rawText),
+      ...wholeLogReply(rawText),
       at: nowIso,
     });
     return {
@@ -2397,7 +2393,7 @@ export async function parseAndValidateWaveBjPass1(
     item: defectSummary.slice(0, 200),
     cure_status: 'RETRY_PENDING',
     cure_reason: `Pass 1 failed Step 2; queued for dedicated fresh-step retry: ${validation.defects.map(d => `${d.item_id}:${d.reason}`).join(' ; ')}`,
-    ...cutEnforcerLogReply(rawText),
+    ...wholeLogReply(rawText),
     at: nowIso,
   });
 
@@ -2602,7 +2598,7 @@ async function runSheetPartsStep(
       cure_status,
       cure_reason,
       ...cutEnforcerLogPrompt(words),
-      ...(callError ? { reply_error: callError } : cutEnforcerLogReply(rawReply)),
+      ...(callError ? { reply_error: callError } : wholeLogReply(rawReply)),
       at: new Date().toISOString(),
     });
   };
@@ -3095,7 +3091,7 @@ export async function runWaveBjStep2RetryInFreshStep(
             cure_status: 'RECORD-ONLY',
             cure_reason: `After 1 send-back, grade stands as cast with Weigh First form lack(s) on: ${weighFirstDefects.map(d => `${d.item_id}(${d.code})`).join(', ')}`,
             ...cutEnforcerLogPrompt(retryPrompt),
-            ...cutEnforcerLogReply(retryRaw),
+            ...wholeLogReply(retryRaw),
             at: nowIso,
           });
         } else if (undecidedReturnDefects.length > 0) {
@@ -3110,7 +3106,7 @@ export async function runWaveBjStep2RetryInFreshStep(
             cure_status: 'RECORD-ONLY',
             cure_reason: `After 1 undecided-presses return, grade stands as cast on: ${undecidedReturnDefects.map(d => d.item_id).join(', ')}`,
             ...cutEnforcerLogPrompt(retryPrompt),
-            ...cutEnforcerLogReply(retryRaw),
+            ...wholeLogReply(retryRaw),
             at: nowIso,
           });
         } else {
@@ -3126,7 +3122,7 @@ export async function runWaveBjStep2RetryInFreshStep(
             cure_status: 'PASS',
             cure_reason: `Step 2 retry passed cleanly in ${Date.now() - rT0}ms`,
             ...cutEnforcerLogPrompt(retryPrompt),
-            ...cutEnforcerLogReply(retryRaw),
+            ...wholeLogReply(retryRaw),
             at: nowIso,
           });
         }
@@ -3255,7 +3251,7 @@ export async function runWaveBjStep2RetryInFreshStep(
           cure_status: 'RECORD-ONLY',
           cure_reason: `V3 readable sheet preserved (NOT disqualified; vote stands as cast): ${reason}`,
           ...cutEnforcerLogPrompt(retryPrompt),
-          ...cutEnforcerLogReply(retryRaw || j.raw_text),
+          ...wholeLogReply(retryRaw || j.raw_text),
           at: nowIso,
         });
         const preservedStmt =
@@ -3300,7 +3296,7 @@ export async function runWaveBjStep2RetryInFreshStep(
           cure_status: 'RECORD-ONLY',
           cure_reason: `After 1 undecided-presses return (reply unavailable/unparseable), grade stands as cast on: ${(j.step2_pending_defects || []).map(d => d.item_id).join(', ')}`,
           ...cutEnforcerLogPrompt(retryPrompt),
-          ...cutEnforcerLogReply(retryRaw || j.raw_text),
+          ...wholeLogReply(retryRaw || j.raw_text),
           at: nowIso,
         });
         const preservedStmt =
@@ -3345,7 +3341,7 @@ export async function runWaveBjStep2RetryInFreshStep(
           cure_status: 'RECORD-ONLY',
           cure_reason: `After 1 send-back (retry unavailable/unparseable), grade stands as cast with Weigh First form lack(s) on: ${priorWeighFirstDefects.map(d => `${d.item_id}(${d.code})`).join(', ')}`,
           ...cutEnforcerLogPrompt(retryPrompt),
-          ...cutEnforcerLogReply(retryRaw || j.raw_text),
+          ...wholeLogReply(retryRaw || j.raw_text),
           at: nowIso,
         });
         const preservedStmt =
@@ -3386,7 +3382,7 @@ export async function runWaveBjStep2RetryInFreshStep(
         cure_status: 'DISQUALIFIED',
         cure_reason: reason,
         ...cutEnforcerLogPrompt(retryPrompt),
-        ...cutEnforcerLogReply(retryRaw || j.raw_text),
+        ...wholeLogReply(retryRaw || j.raw_text),
         at: nowIso,
       });
       disqualifiedSlots.push({ slot_idx: idx, seat: j.seat, reason });
@@ -3612,7 +3608,7 @@ export async function runWaveBjStatementRetryForOutcomes(
           ? `Statement-only S5 retry passed cleanly in ${Date.now() - rT0}ms (0 grades altered)`
           : `Passive statement defect recorded after 1 S5 retry (judge NOT disqualified, 0 grades altered): ${finalDefects.map(d => `${d.slot}[${d.code}]`).join(', ')}`,
         ...cutEnforcerLogPrompt(stmtPrompt),
-        ...cutEnforcerLogReply(retryRaw),
+        ...wholeLogReply(retryRaw),
         at: nowIso,
       });
 
@@ -4059,7 +4055,7 @@ export async function runWaveBjLayersSendBackForOutcomes(
             (callError ? `, error=${callError.slice(0, 200)}` : '') +
             (conseq.notCountedLine ? ` | ${conseq.notCountedLine}` : ''),
           ...cutEnforcerLogPrompt(prompt),
-          ...cutEnforcerLogReply(rawReply),
+          ...wholeLogReply(rawReply),
           at: new Date().toISOString(),
         });
         return {
@@ -4112,7 +4108,7 @@ export async function runWaveBjLayersSendBackForOutcomes(
           `targets=${applied.report.target_ids.length}, filled=${applied.report.filled_ids.length}, still_missing=${applied.report.still_missing_ids.length}` +
           (callError ? `, error=${callError.slice(0, 200)}` : ''),
         ...cutEnforcerLogPrompt(prompt),
-        ...cutEnforcerLogReply(rawReply),
+        ...wholeLogReply(rawReply),
         at: new Date().toISOString(),
       });
 
@@ -4842,7 +4838,7 @@ export async function runUnfinishedSheetAskForOutcomes(
       const pushLog = (
         cure_status: string,
         cure_reason: string,
-        extra: Partial<EnforcerLogEntry> = cutEnforcerLogReply(rawReply),
+        extra: Partial<EnforcerLogEntry> = wholeLogReply(rawReply),
       ): void => {
         logs.push({
           run_token: cp.run_token,
@@ -5092,7 +5088,7 @@ async function showApprovedGrounds(cp: DebateCheckpoint, transports: Orchestrato
         logs.push({
           run_token: cp.run_token, seat: j.seat, seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate', judge_model: j.api_model,
           kind: 'sendback', rule: 'E-APPROVED-GROUND', item: links.join(','), cure_status, cure_reason,
-          ...cutEnforcerLogPrompt(prompt), ...cutEnforcerLogReply(reply), at: new Date().toISOString(),
+          ...cutEnforcerLogPrompt(prompt), ...wholeLogReply(reply), at: new Date().toISOString(),
         });
       };
       const convKey = `${cp.run_token}:${j.second_judging_used ? 'judge2' : 'judge'}:${j.seat}`;
@@ -5753,7 +5749,7 @@ export async function stagePanelTempLayerStatements(
           `targets=${targets.length}, changed=${changedCount}, coupled_applied=${coupledAppliedCount}, flagged=${flaggedCount}` +
           (callError ? `, error=${callError.slice(0, 200)}` : ''),
         ...cutEnforcerLogPrompt(prompt),
-        ...cutEnforcerLogReply(rawReply),
+        ...wholeLogReply(rawReply),
         at: new Date().toISOString(),
       });
 
@@ -7158,7 +7154,7 @@ export async function runWaveBjReconPhaseForOutcomes(
                 cure_status: linksById.size > 0 ? 'FILLED' : 'NO_LINKS_RETURNED',
                 cure_reason: `Sent 1-shot links send-back for ${targetIds.length} item(s); filled=${linksById.size}`,
                 ...cutEnforcerLogPrompt(linksPrompt),
-                ...cutEnforcerLogReply(String(linksRes.text || '')),
+                ...wholeLogReply(String(linksRes.text || '')),
                 at: new Date().toISOString(),
               });
             } catch (linksErr) {
@@ -7323,7 +7319,7 @@ export async function runWaveBjReconPhaseForOutcomes(
               cure_status: ownRefused.length === 0 && notShown().length === 0 && sentenceFaults().length === 0 ? 'FILLED' : 'NOT_ENTERED',
               cure_reason: toReturn.map(d => `${d.item_id}[${d.code}]: ${d.reason}`).join(' ; '),
               ...cutEnforcerLogPrompt(returnPrompt),
-              ...cutEnforcerLogReply(String(again.text || '')),
+              ...wholeLogReply(String(again.text || '')),
               at: new Date().toISOString(),
             });
           } catch (err) {
@@ -9145,7 +9141,7 @@ export async function stagePanelOversightAnswers(
           `V5 answers: corrected=[${applied.corrected_ids.join(',')}], kept=[${applied.kept_ids.join(',')}], ` +
           `form_invalid=${applied.form_invalid_items.length}, unanswered=${applied.unanswered_findings.length}`,
         ...cutEnforcerLogPrompt(prompt),
-        ...cutEnforcerLogReply(rawReply),
+        ...wholeLogReply(rawReply),
         at: new Date().toISOString(),
       });
 
@@ -12164,7 +12160,7 @@ export async function stagePanelCall1SendBack(
             ? `Call 1 pass ${seatPass} send-back resolved all faults`
             : `Call 1 pass ${seatPass} left ${remainingFaults.length} fault(s): ${remainingFaults.join(' ; ')}`,
         ...cutEnforcerLogPrompt(prompt),
-        ...cutEnforcerLogReply(replyText),
+        ...wholeLogReply(replyText),
         at: new Date().toISOString(),
       });
       const finalThread = threadAfter;
@@ -13726,7 +13722,7 @@ export async function stagePanelV2ViolationReply(
           `; corrected=${appliedV2.updatedViols.filter(v => v.judge_action === 'CORRECTED IT').length}, ` +
           `taken_back=${appliedV2.updatedViols.filter(v => v.judge_action === 'TOOK BACK ITS POINT').length}`,
         ...cutEnforcerLogPrompt(prompt),
-        ...cutEnforcerLogReply(rawReply),
+        ...wholeLogReply(rawReply),
         at: new Date().toISOString(),
       });
 

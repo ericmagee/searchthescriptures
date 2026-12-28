@@ -262,3 +262,13 @@ test('no stored or printed reason is cut in the code', () => {
   for (const cut of ['hit.why.slice(', 'primaryWhy.slice(', 'v.line.slice(', 'cure_reason.slice(', 'refused_reasons.join(\'; \').slice(', 'remainingFaults.join(\' ; \').slice(', 'reasonText.slice(', 'so.note.trim().slice(', 'rawReply.slice(0, 1500)', 'flaggedDisp.slice(', "whyStr || 'uncured').slice(", 'notes.join(\' | \').slice(', '`${d.item_id}:${d.reason}`).join(\' ; \').slice(', '${d.reason}`).join(\' ; \').slice('])
     assert.ok(!all.includes(cut), cut);
 });
+
+test('P279-6: the log keeps each reply of a model whole (Wall 20611 item 7)', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'orchestrator/stages_panel.ts'), 'utf8');
+  const body = /function wholeLogReply\([^]*?\n\}\n/.exec(src)?.[0] || '';
+  const wholeLogReply = new Function(`${body.replace(/\(full: [^)]*\): \{ full_reply: string \}/, '(full)')} return wholeLogReply;`)() as (t: string) => { full_reply: string };
+  const reply = `${'A reason that runs on. '.repeat(2000)}THE LAST LAYER.`;
+  assert.deepEqual(wholeLogReply(reply), { full_reply: reply });
+  assert.equal(/full_reply: [^\n]*\.(?:slice|substring|substr)\(/.test(src), false);
+  assert.ok((src.match(/\.\.\.wholeLogReply\(/g) || []).length > 15);
+});
