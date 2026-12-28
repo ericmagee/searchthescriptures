@@ -12,7 +12,8 @@ How it was read: every line of argument, every inference and every judge's reaso
 - The line, DR1: "I infer that David's seed reaches his flesh through Mary ... That Mary is of David is my inference, and I mark it as one."
 - The page enters it as a concession and gives a ground: the line holds Acts 2:30 and takes for granted "Mary is of David's seed", which no row laid states.
 - Terra: "it does not itself grant one. The page nevertheless enters CK conceded." Sol: "this is not a finding that the quoted inference expressly grants a male begetter." Spark: "not against CK." All three answer NO to the line, and all three then write AGREE.
-- It is the only failure of the Challenger on any of the three pages. The keystone is BROKEN and the challenge COLLAPSED on it alone. No judge sets the page's ground beside its own NO.
+- It is the only failure of the Challenger on any of the three pages. The keystone is BROKEN and the challenge COLLAPSED on it alone.
+- The page's ground is a fact it marks as not stated (number 42). Spark and Terra answer YES there: not shown. Sol answers NO, and sets the two side by side. No judge says that this unstated fact is what it concedes on. (Corrected by W4, Wall 20675 B.)
 - Closes it: none known.
 
 **A2. One step, three prices.** The way of David's seed through Mary. Helped: Challenger on 12-27, Oracle on 12-25 and 12-28.
@@ -25,8 +26,9 @@ How it was read: every line of argument, every inference and every judge's reaso
 **A3. A correct grade for the Oracle on Joseph's parting was turned by the Central Enforcer.** 12-28, Matthew 1:19. Helped: Challenger.
 - All three judges first graded STANDS. The Central Enforcer asked for undecided, because the Oracle's rows "do not answer why Joseph planned parting if he knew he had begotten the child". Terra and Sol gave way; Spark held.
 - The answer was on the page, CR2: "He has a cause, and the verse names it: her open shame before the public, who would see her with child before they were one household."
+- Final Oversight (Ember 1.1) had said no to the enforcer on this press, for Terra and for Sol: "answer does not miss press". On the version of that debate neither judge was told.
 - The premise behind the enforcer's reason is the Challenger's (DR3: "A man who knew the child was his own would have no need of that reason"). No verse is laid for it. Sol says itself that the rows do not carry "the stronger universal claim about every husband's motives".
-- Closes it: none known.
+- Closes it: in part. The repair of the vetoes, live since 12:09 CST on 12-28, sends the veto to both judges. W4 played the stored replies through it: both would have been asked again. Whether they would have gone back to STANDS is not known. (Wall 20675 C; my first text said "none known", which was wrong.)
 
 **A4. A premise withdrawn on 12-25 is laid again on 12-27 and 12-28.** Matthew 1:19. Helped: Challenger.
 - 12-25, DR2: "I withdraw my sentence that a begetting husband "could end any shame by taking her"." No price.
