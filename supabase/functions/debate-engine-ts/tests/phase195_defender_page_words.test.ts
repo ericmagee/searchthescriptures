@@ -25,6 +25,12 @@ const AGAIN = 'and, where the block before it stands under an ANSWER: head, with
 const before9 = (t: string): string => t.replaceAll(AGAIN, 'and with no heading');
 /** Wall 20547 A, the Oracle's round pages: the sentence on link numbers without its untrue reason. */
 const before265 = (t: string): string => t.replace('a link number by itself does not carry its words.', 'a link number by itself does not point to it, because the C numbers change meaning after Round 2.');
+/** Wall 20624 A (draft 2, marks 20630 and 20645), on the Defender's pages alone: the law of reckoning in Part 4, and what stands first in Part 7. */
+const DRAFT2 = [
+  " Then lay the law of reckoning in a further block: [L1] Numbers 1:18; [L2] bayith (H1004) and 'ab (H1), with their lexicon lines whole; [L3] Numbers 1:2, Ezra 2:59, Hebrews 7:14, Luke 1:27, Luke 2:4; [L4] your step, marked as yours, with its footing shown: pedigree is declared by the house of the fathers, and the man of the house of David whom the account names is Joseph.",
+  " Where that line brings the seed of David by the mother, Hebrews 7:14, Numbers 1:2 and Numbers 1:18 stand first under PRESSED WITH: in this premise, before any row of your own choice. Where the line that the question charges is that keystone, this premise is the premise of the question, and no second premise is written for it.",
+];
+const beforeDraft2 = (t: string): string => DRAFT2.reduce((s, w) => s.replace(w, ''), t);
 const PART9 = [P.ORACLE_DEF_WITH_CHILD_BY, P.ORACLE_DEF_GODS_PART_TOLD, P.ORACLE_DEF_OF_WHOM_WAS_BORN, P.ORACLE_DEF_WHOSE_HOUSE, P.ORACLE_DEF_EIGHT_REPLIES].map(p => `\n\n${p}`).join('');
 const ROUNDS = ['D1', 'D2', 'D3', 'D4', 'C1', 'C2', 'C3', 'C4'];
 const page = (k: string, isOracle: boolean, father = true): string =>
@@ -75,7 +81,12 @@ const BEFORE: Record<string, string> = {
 const times = (t: string, part: string): number => t.split(part).length - 1;
 
 test('P195-1: every text is the approved one', () => {
-  for (const [t, sum] of [...PARTS, ...SYSTEM]) assert.equal(md5(before9(before10(t))), sum, t.slice(0, 60));
+  for (const [t, sum] of [...PARTS, ...SYSTEM]) assert.equal(md5(beforeDraft2(before9(before10(t)))), sum, t.slice(0, 60));
+  // The two sentences by string, once each and in their own text, and on no page of the plain debater.
+  assert.equal(times(P.ORACLE_DEF_SEED_PRESS, DRAFT2[0]), 1);
+  assert.ok(P.ORACLE_DEF_KEYSTONE_PREMISE.endsWith(DRAFT2[1]));
+  for (const k of ROUNDS) for (const w of DRAFT2) assert.equal(times(page(k, false), w), 0);
+  for (const k of ROUNDS.slice(4)) for (const w of DRAFT2) assert.equal(times(page(k, true), w), 0);
   for (const [t] of [...PARTS, ...SYSTEM]) assert.equal(t.includes('$'), false);
 });
 test('P195-2: each round part stands once on its own pages and on no other', () => {
