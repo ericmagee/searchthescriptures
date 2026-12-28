@@ -13,5 +13,13 @@
    "seat": "p6_glm_chatgpt",
    "kind": "short"
   }
- ]
+ ],
+ "expected": {
+  "by": "W4, Wall 20745 D (20242 A 2 renewed)",
+  "rule": "an audit reply with one closing mark too few is mended",
+  "must": [
+   "outcome = DEFENDER PREVAILS 3-0",
+   "all count MEETS = 28"
+  ]
+ }
 }

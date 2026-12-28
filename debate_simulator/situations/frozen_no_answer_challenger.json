@@ -1,6 +1,6 @@
 {
  "name": "frozen_no_answer_challenger",
- "about": "As frozen_kept, but the keystone of the CHALLENGER does not answer the topic, also after its one return: that side cannot win by it.",
+ "about": "As frozen_kept, but the keystone of the CHALLENGER takes no position on the topic, also after its one return: NULL. The Defender's chain stands: it wins.",
  "engine": "65d05fa20193c09cbdc48c196b0a10af4d69e643",
  "start": {
   "material": "start_2026-12-26_0849.json.gz",
@@ -179,5 +179,17 @@
  },
  "switches": {
   "KEYSTONE_FROZEN_ENABLED": "true"
+ },
+ "expected": {
+  "by": "W1, Wall 20740 B, from the words of the operator; count by W3 (20742)",
+  "rule": "a keystone without a firm position is NULL: not evaluated, not counted, its side cannot win, and a Challenger wins against it only if its own keystone was pressed and held (Wall 20740 B, 20742 3, 20743 A)",
+  "must": [
+   "outcome = DEFENDER PREVAILS 3-0",
+   "page says = CHAL KEYSTONE NULL",
+   "page never says = CHAL KEYSTONE BROKEN",
+   "text says = ^CHALLENGER KEYSTONE: C5 -- (KEYSTONE )?NULL",
+   "text never says = ^CHALLENGER KEYSTONE: C5 -- (BROKEN|HELD|NOT CHALLENGED)",
+   "page says = OTHER LINKS SUSTAINED"
+  ]
  }
 }

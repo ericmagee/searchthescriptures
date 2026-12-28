@@ -8,5 +8,20 @@
  },
  "recorded": "live_debate_2026-12-27_0656.json.gz",
  "values": {},
- "recorded_else": "made"
+ "recorded_else": "made",
+ "expected": {
+  "by": "W4, Wall 20745 D (20242 A 1 renewed on live 9b0d80aef)",
+  "rule": "the same replies end as they ended live",
+  "must": [
+   "outcome = DEFENDER PREVAILS 3-0",
+   "spark count MEETS = 46",
+   "sol count MEETS = 35",
+   "sol count MISSES = 11",
+   "chatgpt count MEETS = 46",
+   "spark count UNDERDETERMINED = 12",
+   "sol count UNDERDETERMINED = 7",
+   "chatgpt count UNDERDETERMINED = 12"
+  ]
+ },
+ "known_bad": "8bd665ec94eecc3325f8df5bad4bc989a2b32b45"
 }

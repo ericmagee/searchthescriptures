@@ -1,1 +1,26 @@
-{ "name": "collapse_12-25", "about": "The debate of 12-25 20:39, in which all three judges found the Challenger collapsed. Its judges and enforcers say on every version what they said live, so a change in the result is the work of the engine alone, not of a model. The override approvers were not stored: they are made, and refuse.", "engine": "c389019c2", "start": { "material": "start_2026-12-25_2039.json.gz", "step": "PANEL_BUILD" }, "recorded": "live_debate_2026-12-25_2039.json.gz", "recorded_else": "made", "values": { "approvers": { "all": { "answers": "NOT SHOWN" } } } }
+{
+ "name": "collapse_12-25",
+ "about": "The debate of 12-25 20:39, in which all three judges found the Challenger collapsed. Its judges and enforcers say on every version what they said live, so a change in the result is the work of the engine alone, not of a model. The override approvers were not stored: they are made, and refuse.",
+ "engine": "c389019c2",
+ "start": {
+  "material": "start_2026-12-25_2039.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "recorded": "live_debate_2026-12-25_2039.json.gz",
+ "recorded_else": "made",
+ "values": {
+  "approvers": {
+   "all": {
+    "answers": "NOT SHOWN"
+   }
+  }
+ },
+ "expected": {
+  "by": "W4, Wall 20745 D",
+  "rule": "the same replies end as they ended live",
+  "must": [
+   "outcome = DEFENDER PREVAILS 3-0"
+  ]
+ },
+ "known_bad": "8bd665ec94eecc3325f8df5bad4bc989a2b32b45"
+}
