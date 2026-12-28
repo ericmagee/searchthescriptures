@@ -108,8 +108,8 @@ export function stripOuterQuotesAndTrim(s: string): string {
 
 /**
  * Normalizes a quoted span for Section 2 containment checks:
- * ignores case, straight/curly quotes, KJV translator-supplied brackets `[...]`, and boundary/collapse spaces,
- * while preserving exact contiguous word sequence (so two far sentences joined fail, FA14).
+ * ignores case, straight/curly quotes, markdown asterisks (`*`), KJV translator-supplied brackets `[...]`,
+ * and boundary/collapse spaces, while preserving exact contiguous word sequence (so two far sentences joined fail, FA14).
  */
 export function normalizeSection2Containment(s: string): string {
   return String(s || '')
@@ -117,6 +117,7 @@ export function normalizeSection2Containment(s: string): string {
     .replace(/[\u2018\u2019\u2032`]/g, "'")
     .replace(/[\u201C\u201D]/g, '"')
     .replace(/["']/g, '')
+    .replace(/\*/g, '')
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase();
