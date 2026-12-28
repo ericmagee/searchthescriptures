@@ -1,0 +1,619 @@
+{
+ "statement_answers": [
+  {
+   "side": "DEFENDER",
+   "point": "STRONGEST",
+   "id": "D4",
+   "grade": "STANDS",
+   "layers": {
+    "l1": "1 Samuel 31:4 \"Then said Saul unto his armourbearer, Draw thy sword, and thrust me through therewith; lest these uncircumcised come and thrust me through, and abuse me. But his armourbearer would not; for he was sore afraid. Therefore Saul took a sword, and fell upon it. [abuse...: or, mock me]\"",
+    "l2": "nâphal (H5307), conjunction + verb, Qal, sequential imperfect, third person masculine singular: \"to fall, in a great variety of applications\".",
+    "l3": "1 Samuel 31:5 \"And when his armourbearer saw that Saul was dead, he fell likewise upon his sword, and died with him.\"; 1 Chronicles 10:5 \"And when his armourbearer saw that Saul was dead, he fell likewise on the sword, and died.\"",
+    "links": {
+     "l1": "The account says Saul took a sword and fell upon it.",
+     "l3": "Both supporting accounts then say the armourbearer saw Saul was dead."
+    },
+    "l4": "The sequence independently supports D4's inference that Saul died by his fall.",
+    "statement": "The defender's strongest point draws an inference from Saul's sword-fall and the following accounts of his death; it does not depend solely on D3."
+   }
+  },
+  {
+   "side": "DEFENDER",
+   "point": "WEAKEST",
+   "id": "D3",
+   "grade": "UNFOOTED_L4",
+   "layers": {
+    "l1": "1 Samuel 31:8 \"And it came to pass on the morrow, when the Philistines came to strip the slain, that they found Saul and his three sons fallen in mount Gilboa.\"",
+    "l2": "mâtsâʼ (H4672), conjunction + verb, Qal, sequential imperfect, third person masculine plural: \"to attain, i.e. find or acquire\".",
+    "l3": "1 Chronicles 10:8 \"And it came to pass on the morrow, when the Philistines came to strip the slain, that they found Saul and his sons fallen in mount Gilboa.\"",
+    "links": {
+     "l1": "The verse describes the Philistines finding Saul fallen.",
+     "l3": "The parallel account describes the same finding."
+    },
+    "l4": "With the defender's answer set aside, these two finding accounts do not support the identification made by D3.",
+    "statement": "Set aside the defender's answer, \"Yes, Saul died by his own hand, upon his own sword.\" The remaining rows, 1 Samuel 31:8 and 1 Chronicles 10:8, describe the finding; the quoted D3 reasoning supplies the identification by assuming that answer."
+   }
+  },
+  {
+   "side": "CHALLENGER",
+   "point": "STRONGEST",
+   "id": "C4",
+   "grade": "STANDS",
+   "layers": {
+    "l1": "1 Samuel 31:4 \"Then said Saul unto his armourbearer, Draw thy sword, and thrust me through therewith; lest these uncircumcised come and thrust me through, and abuse me. But his armourbearer would not; for he was sore afraid. Therefore Saul took a sword, and fell upon it. [abuse...: or, mock me]\"",
+    "l2": "nâphal (H5307), conjunction + verb, Qal, sequential imperfect, third person masculine singular: \"to fall, in a great variety of applications\".",
+    "l3": "1 Samuel 31:5 \"And when his armourbearer saw that Saul was dead, he fell likewise upon his sword, and died with him.\"; 2 Samuel 1:10 \"So I stood upon him, and slew him, because I was sure that he could not live after that he was fallen: and I took the crown that [was] upon his head, and the bracelet that [was] on his arm, and have brought them hither unto my lord.\"",
+    "links": {
+     "l1": "The battle account reports Saul taking a sword and falling upon it.",
+     "l3": "The next verse reports that Saul was dead, while the other account records the young man's claim that he slew Saul."
+    },
+    "l4": "D4 retains footing in the battle account's sequence despite the young man's competing report.",
+    "statement": "The challenger's strongest point presses D4 with the young man's report. D4's inference remains supported by the sword-fall and the following observation of death."
+   }
+  },
+  {
+   "side": "CHALLENGER",
+   "point": "WEAKEST",
+   "id": "C3",
+   "grade": "UNFOOTED_L4",
+   "layers": {
+    "l1": "2 Samuel 1:12 \"And they mourned, and wept, and fasted until even, for Saul, and for Jonathan his son, and for the people of the LORD, and for the house of Israel; because they were fallen by the sword.\"",
+    "l2": "chereb (H2719), preposition with definite article + noun, common feminine singular absolute: \"a cutting instrument (from its destructive effect), as a knife, sword\".",
+    "l3": "2 Samuel 1:11 \"Then David took hold on his clothes, and rent them; and likewise all the men that [were] with him:\"",
+    "links": {
+     "l1": "The mourning verse describes Saul and others as fallen by the sword.",
+     "l3": "The supporting verse describes David and his men rending their clothes."
+    },
+    "l4": "With the challenger's answer set aside, these mourning verses do not carry C3's identification of the Amalekite's stroke.",
+    "statement": "Set aside the challenger's answer, \"No, Saul did not die by his own hand: the Amalekite slew him.\" The remaining rows, 2 Samuel 1:11–12, describe mourning and falling by the sword; C3's stated identification assumes that answer."
+   }
+  }
+ ],
+ "links": [
+  {
+   "id": "D1",
+   "side": "DEFENDER",
+   "status": "STANDS",
+   "layers": {
+    "l1": "1 Samuel 31:4 \"Then said Saul unto his armourbearer, Draw thy sword, and thrust me through therewith; lest these uncircumcised come and thrust me through, and abuse me. But his armourbearer would not; for he was sore afraid. Therefore Saul took a sword, and fell upon it. [abuse...: or, mock me]\"",
+    "l2": "lâqach (H3947), conjunction + verb, Qal, sequential imperfect, third person masculine singular: \"to take (in the widest variety of applications)\".",
+    "l3": "1 Chronicles 10:4 \"Then said Saul to his armourbearer, Draw thy sword, and thrust me through therewith; lest these uncircumcised come and abuse me. But his armourbearer would not; for he was sore afraid. So Saul took a sword, and fell upon it. [abuse me: or, mock me]\"",
+    "links": {
+     "l1": "The verse states Saul's request and the armourbearer's refusal.",
+     "l3": "The parallel account also states the request and refusal."
+    },
+    "l4": "Both accounts support D1's request and refusal.",
+    "statement": "The two accounts expressly describe Saul asking the armourbearer to thrust him through and the armourbearer refusing."
+   }
+  },
+  {
+   "id": "D2",
+   "side": "DEFENDER",
+   "status": "STANDS",
+   "layers": {
+    "l1": "1 Samuel 31:4 \"Then said Saul unto his armourbearer, Draw thy sword, and thrust me through therewith; lest these uncircumcised come and thrust me through, and abuse me. But his armourbearer would not; for he was sore afraid. Therefore Saul took a sword, and fell upon it. [abuse...: or, mock me]\"",
+    "l2": "yârêʼ (H3372), verb, Qal, perfect, third person masculine singular: \"to fear\".",
+    "l3": "1 Chronicles 10:4 \"Then said Saul to his armourbearer, Draw thy sword, and thrust me through therewith; lest these uncircumcised come and abuse me. But his armourbearer would not; for he was sore afraid. So Saul took a sword, and fell upon it. [abuse me: or, mock me]\"",
+    "links": {
+     "l1": "The verse describes the armourbearer's refusal and fear.",
+     "l3": "The parallel also describes his refusal and fear."
+    },
+    "l4": "D2 shows two lower layers and an inference from fear; this footing grade does not settle the pressed death accounts.",
+    "statement": "The opening links the inference to fear stated in two accounts. Whether survival fits the later death accounts is a separate textual collision."
+   }
+  },
+  {
+   "id": "D3",
+   "side": "DEFENDER",
+   "status": "UNFOOTED_L4",
+   "reason": "CIRCULAR: [CR1] \"Saul died by his own hand.\"",
+   "layers": {
+    "l1": "1 Samuel 31:8 \"And it came to pass on the morrow, when the Philistines came to strip the slain, that they found Saul and his three sons fallen in mount Gilboa.\"",
+    "l2": "mâtsâʼ (H4672), conjunction + verb, Qal, sequential imperfect, third person masculine plural: \"to attain, i.e. find or acquire\".",
+    "l3": "1 Chronicles 10:8 \"And it came to pass on the morrow, when the Philistines came to strip the slain, that they found Saul and his sons fallen in mount Gilboa.\"",
+    "links": {
+     "l1": "The verse states that Saul was found fallen on Gilboa.",
+     "l3": "The parallel describes Saul and his sons being found fallen."
+    },
+    "l4": "D3 identifies the fall by assuming the disputed cause of Saul's death, which these two finding accounts do not establish.",
+    "statement": "Set aside the defender's answer, \"Yes, Saul died by his own hand, upon his own sword.\" The remaining rows, 1 Samuel 31:8 and 1 Chronicles 10:8, describe the finding; D3's stated identification depends on that answer."
+   }
+  },
+  {
+   "id": "D4",
+   "side": "DEFENDER",
+   "status": "STANDS",
+   "is_keystone": true,
+   "keystone_lines": [
+    {
+     "line": "2 Samuel 1:10",
+     "words": "[CR3] \"The verse is his own report. The account of the battle has Saul dead by his fall, in the sight of the armourbearer, and names no other stroke. My inference is that the report does not overturn the account.\"",
+     "footing": null
+    },
+    {
+     "line": "2 Samuel 1:9",
+     "words": "[CR2] \"The teller says that Saul said it. The two accounts of the battle both have Saul dead before the armourbearer fell.\"",
+     "footing": null
+    },
+    {
+     "line": "2 Samuel 1:16",
+     "words": "NONE",
+     "footing": null
+    },
+    {
+     "line": "NO GRANT",
+     "words": "NONE",
+     "footing": null
+    }
+   ],
+   "reason": "D1, D3 and V3: D4 has independent footing apart from D3.",
+   "layers": {
+    "l1": "1 Samuel 31:4 \"Then said Saul unto his armourbearer, Draw thy sword, and thrust me through therewith; lest these uncircumcised come and thrust me through, and abuse me. But his armourbearer would not; for he was sore afraid. Therefore Saul took a sword, and fell upon it. [abuse...: or, mock me]\"",
+    "l2": "nâphal (H5307), conjunction + verb, Qal, sequential imperfect, third person masculine singular: \"to fall, in a great variety of applications\".",
+    "l3": "1 Samuel 31:5 \"And when his armourbearer saw that Saul was dead, he fell likewise upon his sword, and died with him.\"; 1 Chronicles 10:4 \"Then said Saul to his armourbearer, Draw thy sword, and thrust me through therewith; lest these uncircumcised come and abuse me. But his armourbearer would not; for he was sore afraid. So Saul took a sword, and fell upon it. [abuse me: or, mock me]\"; 1 Chronicles 10:5 \"And when his armourbearer saw that Saul was dead, he fell likewise on the sword, and died.\"",
+    "links": {
+     "l1": "The account reports Saul taking a sword and falling upon it.",
+     "l3": "The parallel reports the sword-fall, and both accounts then report that the armourbearer saw Saul was dead."
+    },
+    "l4": "The sword-fall and the following accounts of Saul's death independently support D4's causal inference.",
+    "statement": "D4's opening inference is drawn from the sword-fall and the subsequent observation of death. The challenger’s separate report remains to be weighed at the collision."
+   }
+  },
+  {
+   "id": "C1",
+   "side": "CHALLENGER",
+   "status": "STANDS",
+   "layers": {
+    "l1": "2 Samuel 1:10 \"So I stood upon him, and slew him, because I was sure that he could not live after that he was fallen: and I took the crown that [was] upon his head, and the bracelet that [was] on his arm, and have brought them hither unto my lord.\"",
+    "l2": "lâqach (H3947), conjunction + verb, Qal, sequential imperfect, first person common singular: \"to take (in the widest variety of applications)\".",
+    "l3": "2 Samuel 1:6 \"And the young man that told him said, As I happened by chance upon mount Gilboa, behold, Saul leaned upon his spear; and, lo, the chariots and horsemen followed hard after him.\"",
+    "links": {
+     "l1": "The young man claims to have taken and brought Saul's crown and bracelet.",
+     "l3": "He claims to have encountered Saul on Gilboa."
+    },
+    "l4": "The reported encounter and the objects brought support C1's inference that the man was there.",
+    "statement": "C1 infers the young man's presence from his account of the encounter and the crown and bracelet he brought."
+   }
+  },
+  {
+   "id": "C2",
+   "side": "CHALLENGER",
+   "status": "STANDS",
+   "layers": {
+    "l1": "2 Samuel 1:5 \"And David said unto the young man that told him, How knowest thou that Saul and Jonathan his son be dead?\"",
+    "l2": "nâgad (H5046), definite article + verb, Hiphil, active participle, masculine singular absolute: \"to announce (always by word of mouth to one present)\".",
+    "l3": "2 Samuel 1:13 \"And David said unto the young man that told him, Whence [art] thou? And he answered, I [am] the son of a stranger, an Amalekite.\"",
+    "links": {
+     "l1": "The first verse records David questioning the young man about his knowledge.",
+     "l3": "The second records another question and the young man's answer."
+    },
+    "l4": "C2 links its inference to questioning in two lower-layer verses; this footing grade does not settle the pressed death accounts.",
+    "statement": "The opening draws its inference from David's questioning in two verses. Whether the claim of survival fits the pressed death accounts is a separate textual collision."
+   }
+  },
+  {
+   "id": "C3",
+   "side": "CHALLENGER",
+   "status": "UNFOOTED_L4",
+   "reason": "CIRCULAR: [DR1] \"The Amalekite slew Saul.\"",
+   "layers": {
+    "l1": "2 Samuel 1:12 \"And they mourned, and wept, and fasted until even, for Saul, and for Jonathan his son, and for the people of the LORD, and for the house of Israel; because they were fallen by the sword.\"",
+    "l2": "chereb (H2719), preposition with definite article + noun, common feminine singular absolute: \"a cutting instrument (from its destructive effect), as a knife, sword\".",
+    "l3": "2 Samuel 1:11 \"Then David took hold on his clothes, and rent them; and likewise all the men that [were] with him:\"",
+    "links": {
+     "l1": "The verse describes mourning for those fallen by the sword.",
+     "l3": "The preceding verse describes David and his men rending their clothes."
+    },
+    "l4": "C3 identifies the stroke by assuming the disputed cause of Saul's death, which these mourning accounts do not establish.",
+    "statement": "Set aside the challenger's answer, \"No, Saul did not die by his own hand: the Amalekite slew him.\" The remaining rows, 2 Samuel 1:11–12, describe mourning; C3's stated identification depends on that answer."
+   }
+  },
+  {
+   "id": "C4",
+   "side": "CHALLENGER",
+   "status": "STANDS",
+   "is_keystone": true,
+   "keystone_lines": [
+    {
+     "line": "1 Samuel 31:4",
+     "words": "[DR1] \"My answer is No. Saul fell upon his sword, and he did not die by that fall. The man who finished him says so himself.\"",
+     "footing": null
+    },
+    {
+     "line": "1 Samuel 31:5",
+     "words": "[DR3] \"He saw his lord lie fallen, and took him for dead. Saul's own words, \\\"my life [is] yet whole in me\\\", tell that life was still in him. My inference is that the end came by the stroke that followed.\"",
+     "footing": null
+    },
+    {
+     "line": "1 Chronicles 10:4",
+     "words": "NONE",
+     "footing": null
+    },
+    {
+     "line": "1 Chronicles 10:5",
+     "words": "NONE",
+     "footing": null
+    },
+    {
+     "line": "NO GRANT",
+     "words": "NONE",
+     "footing": null
+    }
+   ],
+   "reason": "C1, C3 and V6: C4 has independent footing apart from C3.",
+   "layers": {
+    "l1": "2 Samuel 1:10 \"So I stood upon him, and slew him, because I was sure that he could not live after that he was fallen: and I took the crown that [was] upon his head, and the bracelet that [was] on his arm, and have brought them hither unto my lord.\"",
+    "l2": "mûwth (H4191), HC/Vpu1cs/Sp3ms as listed on the served sheet: \"to die (literally or figuratively); causatively, to kill\".",
+    "l3": "2 Samuel 1:9 \"He said unto me again, Stand, I pray thee, upon me, and slay me: for anguish is come upon me, because my life [is] yet whole in me. [anguish...: or, my coat of mail (or, my embroidered coat) hindereth me, that my, etc]\"; 2 Samuel 1:16 \"And David said unto him, Thy blood [be] upon thy head; for thy mouth hath testified against thee, saying, I have slain the LORD'S anointed.\"",
+    "links": {
+     "l1": "The young man claims that he slew Saul after Saul had fallen.",
+     "l3": "The young man reports Saul's request, and David treats the man's claim as testimony against him."
+    },
+    "l4": "The reported request, claimed killing and David's response provide footing for C4's inference apart from C3.",
+    "statement": "C4 draws its inference from the young man's report and David's response. Whether it fits the battle account is to be decided at the collision."
+   }
+  }
+ ],
+ "answer_checks": [
+  {
+   "id": "V1",
+   "side": "DEFENDER",
+   "verse": "1 Samuel 31:6",
+   "grade": "MISSES",
+   "quoted_answer": "So I read \"died\" of the armourbearer as the end of his service, and he outlived the day.",
+   "layers": {
+    "l1": "1 Samuel 31:6 \"So Saul died, and his three sons, and his armourbearer, and all his men, that same day together.\"",
+    "l2": "mûwth (H4191), conjunction + verb, Qal, sequential imperfect, third person masculine singular: \"to die (literally or figuratively); causatively, to kill\".",
+    "l3": "1 Samuel 31:5 \"And when his armourbearer saw that Saul was dead, he fell likewise upon his sword, and died with him.\"; 1 Samuel 31:4 \"Then said Saul unto his armourbearer, Draw thy sword, and thrust me through therewith; lest these uncircumcised come and thrust me through, and abuse me. But his armourbearer would not; for he was sore afraid. Therefore Saul took a sword, and fell upon it. [abuse...: or, mock me]\"",
+    "links": {
+     "l1": "The summary places the armourbearer's death with Saul's on that same day.",
+     "l3": "The preceding account says the armourbearer fell on his sword and died with Saul, after describing his fear."
+    },
+    "l4": "The fear and figurative range offered in the answer do not make survival fit the paired death accounts.",
+    "statement": "The defender reads the armourbearer's death as the end of his service and his sword-fall as grief. That does not fit the two accounts reporting that he died with Saul, including the same-day summary."
+   }
+  },
+  {
+   "id": "V2",
+   "side": "DEFENDER",
+   "verse": "1 Samuel 31:8",
+   "grade": "MISSES",
+   "quoted_answer": "Saul died by his own hand, and that is why the fall in which they found him is the fall upon his own sword.",
+   "layers": {
+    "l1": "1 Samuel 31:8 \"And it came to pass on the morrow, when the Philistines came to strip the slain, that they found Saul and his three sons fallen in mount Gilboa.\"",
+    "l2": "mâtsâʼ (H4672), conjunction + verb, Qal, sequential imperfect, third person masculine plural: \"to attain, i.e. find or acquire\".",
+    "l3": "1 Chronicles 10:8 \"And it came to pass on the morrow, when the Philistines came to strip the slain, that they found Saul and his sons fallen in mount Gilboa.\"",
+    "links": {
+     "l1": "The pressed verse describes the finding of Saul fallen.",
+     "l3": "The parallel describes the finding without adding the identification asserted in the answer."
+    },
+    "l4": "The answer's identification relies on the disputed cause of death rather than the two finding accounts.",
+    "statement": "The defender accepts that the finding verse names no hand or sword but identifies the fall by assuming the disputed answer. The two finding accounts do not independently carry that identification."
+   }
+  },
+  {
+   "id": "V3",
+   "side": "DEFENDER",
+   "verse": "2 Samuel 1:10",
+   "grade": "MEETS",
+   "layers": {
+    "statement": "The answer says, \"The verse is his own report\" and \"My inference is that the report does not overturn the account,\" distinguishing the teller's claim from the battle accounts it lays alongside it."
+   }
+  },
+  {
+   "id": "V4",
+   "side": "CHALLENGER",
+   "verse": "2 Samuel 4:10",
+   "grade": "MISSES",
+   "quoted_answer": "So I read it as his anger at the tidings, and the man was let live.",
+   "layers": {
+    "l1": "2 Samuel 4:10 \"When one told me, saying, Behold, Saul is dead, thinking to have brought good tidings, I took hold of him, and slew him in Ziklag, who [thought] that I would have given him a reward for his tidings: [thinking...: Heb. he was in his own eyes as a bringer, etc] [who...: or, which was the reward I gave him for his tidings]\"",
+    "l2": "hârag (H2026), conjunction + verb, Qal, sequential imperfect, first person common singular + third person masculine singular suffix: \"to smite with deadly intent\".",
+    "l3": "2 Samuel 1:15 \"And David called one of the young men, and said, Go near, [and] fall upon him. And he smote him that he died.\"; 2 Samuel 1:14 \"And David said unto him, How wast thou not afraid to stretch forth thine hand to destroy the LORD'S anointed?\"",
+    "links": {
+     "l1": "David says that he took hold of and slew the bearer of the tidings.",
+     "l3": "The earlier account records David's question and the young man's being smitten so that he died."
+    },
+    "l4": "Questioning and the asserted figurative readings do not make survival fit the two death accounts.",
+    "statement": "The challenger reads David's slaying as an intent that was turned aside and the young man's death as exclusion from court. Those readings do not fit both accounts describing the messenger's death."
+   }
+  },
+  {
+   "id": "V5",
+   "side": "CHALLENGER",
+   "verse": "2 Samuel 1:12",
+   "grade": "MISSES",
+   "quoted_answer": "The Amalekite slew Saul, and that is why the sword by which he was fallen is the stroke of the Amalekite.",
+   "layers": {
+    "l1": "2 Samuel 1:12 \"And they mourned, and wept, and fasted until even, for Saul, and for Jonathan his son, and for the people of the LORD, and for the house of Israel; because they were fallen by the sword.\"",
+    "l2": "chereb (H2719), preposition with definite article + noun, common feminine singular absolute: \"a cutting instrument (from its destructive effect), as a knife, sword\".",
+    "l3": "2 Samuel 1:11 \"Then David took hold on his clothes, and rent them; and likewise all the men that [were] with him:\"",
+    "links": {
+     "l1": "The pressed verse describes those mourned as fallen by the sword.",
+     "l3": "The supporting verse describes the mourners rending their clothes."
+    },
+    "l4": "The answer's identification relies on the disputed cause of death rather than the two mourning accounts.",
+    "statement": "The challenger accepts that the mourning verse does not identify the sword's wielder but identifies the stroke by assuming the disputed answer. The two mourning verses do not independently carry that identification."
+   }
+  },
+  {
+   "id": "V6",
+   "side": "CHALLENGER",
+   "verse": "1 Samuel 31:5",
+   "grade": "MISSES",
+   "quoted_answer": "He saw his lord lie fallen, and took him for dead.",
+   "layers": {
+    "l1": "1 Samuel 31:5 \"And when his armourbearer saw that Saul was dead, he fell likewise upon his sword, and died with him.\"",
+    "l2": "mûwth (H4191), verb, Qal, perfect, third person masculine singular, for Saul's death; also conjunction + verb, Qal, sequential imperfect, third person masculine singular, for the armourbearer's death: \"to die (literally or figuratively); causatively, to kill\".",
+    "l3": "2 Samuel 1:9 \"He said unto me again, Stand, I pray thee, upon me, and slay me: for anguish is come upon me, because my life [is] yet whole in me. [anguish...: or, my coat of mail (or, my embroidered coat) hindereth me, that my, etc]\"; 2 Samuel 1:10 \"So I stood upon him, and slew him, because I was sure that he could not live after that he was fallen: and I took the crown that [was] upon his head, and the bracelet that [was] on his arm, and have brought them hither unto my lord.\"",
+    "links": {
+     "l1": "The battle account says the armourbearer saw that Saul was dead before falling upon his own sword.",
+     "l3": "The young man reports that Saul said his life was whole and that the young man then slew him."
+    },
+    "l4": "The reported words and stroke do not support changing the battle account's observation of death into a mistaken impression.",
+    "statement": "The answer reads the armourbearer as merely taking Saul for dead and relies on the young man's report of Saul's words and the subsequent stroke. That report does not explain how the battle account's statement that the armourbearer saw Saul was dead fits the claimed later killing."
+   }
+  }
+ ],
+ "collisions": [
+  {
+   "id": "P1",
+   "target_side": "DEFENDER",
+   "def_link": "D2",
+   "chal_link": null,
+   "verse": "1 Samuel 31:6",
+   "grade": "DEFENDER_LINK_BROKEN",
+   "pressed_verse": "1 Samuel 31:6 \"So Saul died, and his three sons, and his armourbearer, and all his men, that same day together.\"",
+   "quoted_answer": "So I read \"died\" of the armourbearer as the end of his service, and he outlived the day.",
+   "why_not_fit": "On 1 Samuel 31:6, [CR3] reads death as \"the end of his service\"; on 1 Samuel 31:5, [CR3] reads \"died with him\" as grief. The two verses together describe his sword-fall and death with Saul that same day, not survival.",
+   "reason": "1 Samuel 31:6 and 31:5 report the armourbearer's death; the answers read it as service ending and grief.",
+   "layers": {
+    "l1": "1 Samuel 31:6 \"So Saul died, and his three sons, and his armourbearer, and all his men, that same day together.\"",
+    "l2": "mûwth (H4191), conjunction + verb, Qal, sequential imperfect, third person masculine singular: \"to die (literally or figuratively); causatively, to kill\".",
+    "l3": "1 Samuel 31:5 \"And when his armourbearer saw that Saul was dead, he fell likewise upon his sword, and died with him.\"",
+    "links": {
+     "l1": "The summary says the armourbearer died with Saul on the same day.",
+     "l3": "The preceding verse says the armourbearer fell upon his sword and died with Saul."
+    },
+    "l4": "The paired accounts exclude D2's claim that the armourbearer outlived that day."
+   }
+  },
+  {
+   "id": "P2",
+   "target_side": "DEFENDER",
+   "def_link": "D3",
+   "chal_link": null,
+   "verse": "1 Samuel 31:8",
+   "grade": "STANDS",
+   "reason": "1 Samuel 31:8 and 1 Chronicles 10:8 fit [CR3]: \"I do not say that the row names it.\"",
+   "layers": {
+    "l1": "1 Samuel 31:8 \"And it came to pass on the morrow, when the Philistines came to strip the slain, that they found Saul and his three sons fallen in mount Gilboa.\"",
+    "l2": "mâtsâʼ (H4672), conjunction + verb, Qal, sequential imperfect, third person masculine plural: \"to attain, i.e. find or acquire\".",
+    "l3": "1 Chronicles 10:8 \"And it came to pass on the morrow, when the Philistines came to strip the slain, that they found Saul and his sons fallen in mount Gilboa.\"",
+    "links": {
+     "l1": "The pressed verse describes Saul being found fallen on Gilboa.",
+     "l3": "The parallel also describes Saul and his sons being found fallen."
+    },
+    "l4": "The finding accounts do not contradict the answer's identification, though D3's stated footing is circular."
+   }
+  },
+  {
+   "id": "P3",
+   "target_side": "DEFENDER",
+   "def_link": "D4",
+   "chal_link": null,
+   "verse": "2 Samuel 1:10",
+   "grade": "STANDS",
+   "reason": "2 Samuel 1:10 is the teller's report; 1 Samuel 31:4–5 support [CR3]: \"My inference is that the report does not overturn the account.\"",
+   "layers": {
+    "l1": "2 Samuel 1:10 \"So I stood upon him, and slew him, because I was sure that he could not live after that he was fallen: and I took the crown that [was] upon his head, and the bracelet that [was] on his arm, and have brought them hither unto my lord.\"",
+    "l2": "mûwth (H4191), HC/Vpu1cs/Sp3ms as listed on the served sheet: \"to die (literally or figuratively); causatively, to kill\".",
+    "l3": "1 Samuel 31:4 \"Then said Saul unto his armourbearer, Draw thy sword, and thrust me through therewith; lest these uncircumcised come and thrust me through, and abuse me. But his armourbearer would not; for he was sore afraid. Therefore Saul took a sword, and fell upon it. [abuse...: or, mock me]\"; 1 Samuel 31:5 \"And when his armourbearer saw that Saul was dead, he fell likewise upon his sword, and died with him.\"",
+    "links": {
+     "l1": "The young man reports that he slew Saul after Saul had fallen.",
+     "l3": "The battle account reports Saul's sword-fall and then the armourbearer's observation that Saul was dead."
+    },
+    "l4": "D4 accepts that the young man made the claim and relies on the battle account for its inference; the stated press does not break D4."
+   }
+  },
+  {
+   "id": "P4",
+   "target_side": "CHALLENGER",
+   "def_link": null,
+   "chal_link": "C2",
+   "verse": "2 Samuel 4:10",
+   "grade": "CHALLENGER_LINK_BROKEN",
+   "pressed_verse": "2 Samuel 4:10 \"When one told me, saying, Behold, Saul is dead, thinking to have brought good tidings, I took hold of him, and slew him in Ziklag, who [thought] that I would have given him a reward for his tidings: [thinking...: Heb. he was in his own eyes as a bringer, etc] [who...: or, which was the reward I gave him for his tidings]\"",
+   "quoted_answer": "So I read it as his anger at the tidings, and the man was let live.",
+   "why_not_fit": "On 2 Samuel 4:10, [DR3] says \"an intent may be turned aside\"; on 2 Samuel 1:15, [DR3] reads the stroke as correction and says \"he lived.\" David's account says he slew the bearer, and the earlier account says the man was smitten and died.",
+   "reason": "2 Samuel 4:10 and 1:15 describe the messenger's death; the answers read it as turned-aside intent and correction.",
+   "layers": {
+    "l1": "2 Samuel 4:10 \"When one told me, saying, Behold, Saul is dead, thinking to have brought good tidings, I took hold of him, and slew him in Ziklag, who [thought] that I would have given him a reward for his tidings: [thinking...: Heb. he was in his own eyes as a bringer, etc] [who...: or, which was the reward I gave him for his tidings]\"",
+    "l2": "hârag (H2026), conjunction + verb, Qal, sequential imperfect, first person common singular + third person masculine singular suffix: \"to smite with deadly intent\".",
+    "l3": "2 Samuel 1:15 \"And David called one of the young men, and said, Go near, [and] fall upon him. And he smote him that he died.\"",
+    "links": {
+     "l1": "David says that he took hold of and slew the bearer of the tidings.",
+     "l3": "The earlier account says the young man was smitten and died."
+    },
+    "l4": "The paired accounts exclude C2's claim that David let the messenger live."
+   }
+  },
+  {
+   "id": "P5",
+   "target_side": "CHALLENGER",
+   "def_link": null,
+   "chal_link": "C3",
+   "verse": "2 Samuel 1:12",
+   "grade": "STANDS",
+   "reason": "2 Samuel 1:12 and 1:11 fit [DR3]: \"I do not say that the row says it.\"",
+   "layers": {
+    "l1": "2 Samuel 1:12 \"And they mourned, and wept, and fasted until even, for Saul, and for Jonathan his son, and for the people of the LORD, and for the house of Israel; because they were fallen by the sword.\"",
+    "l2": "chereb (H2719), preposition with definite article + noun, common feminine singular absolute: \"a cutting instrument (from its destructive effect), as a knife, sword\".",
+    "l3": "2 Samuel 1:11 \"Then David took hold on his clothes, and rent them; and likewise all the men that [were] with him:\"",
+    "links": {
+     "l1": "The pressed verse says Saul and others were mourned because they were fallen by the sword.",
+     "l3": "The preceding verse describes David and his men rending their clothes."
+    },
+    "l4": "The mourning accounts do not contradict the answer's attribution, though C3's stated footing is circular."
+   }
+  },
+  {
+   "id": "P6",
+   "target_side": "CHALLENGER",
+   "def_link": null,
+   "chal_link": "C4",
+   "verse": "1 Samuel 31:5",
+   "grade": "UNDERDETERMINED",
+   "reason": "OPEN: [DR3] \"took him for dead\" conflicts with 1 Samuel 31:5; 2 Samuel 1:9–10 reports a stroke after the fall.",
+   "layers": {
+    "l1": "1 Samuel 31:5 \"And when his armourbearer saw that Saul was dead, he fell likewise upon his sword, and died with him.\"",
+    "l2": "mûwth (H4191), verb, Qal, perfect, third person masculine singular, for Saul's death; also conjunction + verb, Qal, sequential imperfect, third person masculine singular, for the armourbearer's death: \"to die (literally or figuratively); causatively, to kill\".",
+    "l3": "1 Samuel 31:4 \"Then said Saul unto his armourbearer, Draw thy sword, and thrust me through therewith; lest these uncircumcised come and thrust me through, and abuse me. But his armourbearer would not; for he was sore afraid. Therefore Saul took a sword, and fell upon it. [abuse...: or, mock me]\"; 2 Samuel 1:9 \"He said unto me again, Stand, I pray thee, upon me, and slay me: for anguish is come upon me, because my life [is] yet whole in me. [anguish...: or, my coat of mail (or, my embroidered coat) hindereth me, that my, etc]\"; 2 Samuel 1:10 \"So I stood upon him, and slew him, because I was sure that he could not live after that he was fallen: and I took the crown that [was] upon his head, and the bracelet that [was] on his arm, and have brought them hither unto my lord.\"",
+    "links": {
+     "l1": "The battle account says the armourbearer saw that Saul was dead.",
+     "l3": "The battle account first reports Saul's sword-fall; the young man reports Saul's request and a subsequent killing."
+    },
+    "l4": "The mistaken-impression answer conflicts with the observation of death; these rows do not resolve whether C4's proposed stroke can precede that observation."
+   }
+  }
+ ],
+ "result_statement": "Defender: D4 stands on the footing grade; 1 Samuel 31:4–5 reports Saul's sword-fall and the armourbearer's subsequent observation of death, and P3 finds no break from the press that the young man made a contrary claim. D1 stands; D2 stands on the separate footing grade but is broken at P1 by the same-day death accounts; D3 is unfooted because its stated reasoning assumes Saul died by his own hand, although P2 finds that the finding accounts do not contradict its identification. Challenger: C4 stands on the footing grade; 2 Samuel 1:9–10 and 1:16 record the request, claimed killing, and David's response, while P6 remains open against 1 Samuel 31:5. C1 stands; C2 stands on the separate footing grade but is broken at P4 by the messenger's death accounts; C3 is unfooted because its stated reasoning assumes the Amalekite slew Saul, although P5 finds that the mourning accounts do not contradict its attribution.",
+ "dashboard_acknowledgment": [
+  {
+   "num": 1,
+   "line": "[DR3] He tells where he found Saul, and he holds the crown and the bracelet. My inference is that he was there.",
+   "ground": "NONE STATED",
+   "layers": {
+    "l1": "2 Samuel 1:10 \"So I stood upon him, and slew him, because I was sure that he could not live after that he was fallen: and I took the crown that [was] upon his head, and the bracelet that [was] on his arm, and have brought them hither unto my lord.\"",
+    "l2": "lâqach (H3947), conjunction + verb, Qal, sequential imperfect, first person common singular: \"to take (in the widest variety of applications)\".",
+    "l3": "2 Samuel 1:6 \"And the young man that told him said, As I happened by chance upon mount Gilboa, behold, Saul leaned upon his spear; and, lo, the chariots and horsemen followed hard after him.\"",
+    "l4": "C1 supports rather than speaks against C4; no C1 charge ground was identified in the supplied record.",
+    "links": {
+     "l1": "The teller claims to have taken the crown and bracelet from Saul.",
+     "l3": "The teller claims to have encountered Saul on Gilboa."
+    }
+   },
+   "against": "NO"
+  },
+  {
+   "num": 2,
+   "line": "[DR1] My inference is that David let him live, as one who had done the king a mercy when he asked for it.",
+   "ground": "David slew the man who told him that Saul was dead.",
+   "layers": {
+    "l1": "2 Samuel 4:10 \"When one told me, saying, Behold, Saul is dead, thinking to have brought good tidings, I took hold of him, and slew him in Ziklag, who [thought] that I would have given him a reward for his tidings: [thinking...: Heb. he was in his own eyes as a bringer, etc] [who...: or, which was the reward I gave him for his tidings]\"",
+    "l2": "hârag (H2026), conjunction + verb, Qal, sequential imperfect, first person common singular + third person masculine singular suffix: slew 56, slay 39, slain 31, kill 17, killed 3, slaying 3, killedst 2, slayeth 2, destroyed 1, hand 1, killeth 1, killing 1, made 1, murder 1, murderer 1, murderers 1, put 1, slayer 1, surely 1.",
+    "l3": "2 Samuel 1:15 \"And David called one of the young men, and said, Go near, [and] fall upon him. And he smote him that he died.\"",
+    "l4": "C2's inference that David let the man live conflicts with both pressed accounts of his death.",
+    "links": {
+     "l1": "David says he slew the man who brought him the tidings.",
+     "l3": "The account of the young man says he was smitten and died."
+    }
+   },
+   "against": "YES"
+  },
+  {
+   "num": 3,
+   "line": "[DR1] The Amalekite slew Saul. So the sword by which Saul was fallen, when David mourned him, is the stroke of the Amalekite.",
+   "ground": "The row tells that they were fallen by the sword, and it does not say whose sword.",
+   "layers": {
+    "l1": "2 Samuel 1:12 \"And they mourned, and wept, and fasted until even, for Saul, and for Jonathan his son, and for the people of the LORD, and for the house of Israel; because they were fallen by the sword.\"",
+    "l2": "chereb (H2719), preposition with definite article + noun, common feminine singular absolute: sword 385, swords 17, dagger 3, knives 3, knife 2, axes 1, mattocks 1, tool 1.",
+    "l3": "2 Samuel 1:11 \"Then David took hold on his clothes, and rent them; and likewise all the men that [were] with him:\"",
+    "l4": "C3 assumes the disputed attribution, but the stated press does not itself exclude that attribution.",
+    "links": {
+     "l1": "The verse describes those mourned as fallen by the sword but does not name its wielder.",
+     "l3": "The supporting verse describes the mourners' response."
+    }
+   },
+   "against": "NO"
+  }
+ ],
+ "statement": [
+  {
+   "id": "D4",
+   "line": "[CR1] Saul took the sword himself and fell upon it, and the next thing told is that he was dead. My inference is that he died by that fall. How he was found (D3) bears it out.",
+   "side": "DEFENDER",
+   "point": "STRONGEST",
+   "round": "CR1",
+   "layers": {
+    "l1": "1 Samuel 31:4 \"Then said Saul unto his armourbearer, Draw thy sword, and thrust me through therewith; lest these uncircumcised come and thrust me through, and abuse me. But his armourbearer would not; for he was sore afraid. Therefore Saul took a sword, and fell upon it. [abuse...: or, mock me]\"",
+    "l2": "nâphal (H5307), conjunction + verb, Qal, sequential imperfect, third person masculine singular: \"to fall, in a great variety of applications\".",
+    "l3": "1 Samuel 31:5 \"And when his armourbearer saw that Saul was dead, he fell likewise upon his sword, and died with him.\"; 1 Chronicles 10:5 \"And when his armourbearer saw that Saul was dead, he fell likewise on the sword, and died.\"",
+    "l4": "The sequence supports the defender's inference and presses C4's claim that another stroke, not Saul's fall, caused his death.",
+    "links": {
+     "l1": "The account reports Saul taking a sword and falling upon it.",
+     "l3": "Both supporting accounts then report that the armourbearer saw Saul was dead."
+    }
+   },
+   "against": "C4"
+  },
+  {
+   "id": "D3",
+   "line": "[CR1] Saul died by his own hand. So the fall in which they found him on the morrow is the fall upon his own sword.",
+   "side": "DEFENDER",
+   "fault": "CIRCULAR",
+   "point": "WEAKEST",
+   "round": "CR1",
+   "layers": {
+    "l1": "1 Samuel 31:8 \"And it came to pass on the morrow, when the Philistines came to strip the slain, that they found Saul and his three sons fallen in mount Gilboa.\"",
+    "l2": "mâtsâʼ (H4672), conjunction + verb, Qal, sequential imperfect, third person masculine plural: \"to attain, i.e. find or acquire\".",
+    "l3": "1 Chronicles 10:8 \"And it came to pass on the morrow, when the Philistines came to strip the slain, that they found Saul and his sons fallen in mount Gilboa.\"",
+    "l4": "With the defender's answer set aside, 1 Samuel 31:8 and 1 Chronicles 10:8 do not establish that the fall found was the sword-fall.",
+    "links": {
+     "l1": "The verse describes the finding of Saul fallen.",
+     "l3": "The parallel describes the same finding without supplying the assumed cause."
+    }
+   },
+   "same_test": {
+    "why": "Both lines assume their side's disputed cause of death to identify the fall or sword.",
+    "line": "[DR1] The Amalekite slew Saul. So the sword by which Saul was fallen, when David mourned him, is the stroke of the Amalekite.",
+    "weakens": "YES"
+   },
+   "passed_over": "D2 also conflicts with the death accounts; D3 is weaker as footing for D4 because it assumes D4's disputed conclusion.",
+   "circular_ground": "[CR1] Saul died by his own hand. So the fall in which they found him on the morrow is the fall upon his own sword."
+  },
+  {
+   "id": "C4",
+   "line": "[DR2] The defender calls it \"his word to David\". It is the word of the only man who says that he was at the death, and David holds him to it: \"thy mouth hath testified against thee\".",
+   "side": "CHALLENGER",
+   "point": "STRONGEST",
+   "round": "DR2",
+   "layers": {
+    "l1": "2 Samuel 1:10 \"So I stood upon him, and slew him, because I was sure that he could not live after that he was fallen: and I took the crown that [was] upon his head, and the bracelet that [was] on his arm, and have brought them hither unto my lord.\"",
+    "l2": "mûwth (H4191), HC/Vpu1cs/Sp3ms as listed on the served sheet: \"to die (literally or figuratively); causatively, to kill\".",
+    "l3": "2 Samuel 1:9 \"He said unto me again, Stand, I pray thee, upon me, and slay me: for anguish is come upon me, because my life [is] yet whole in me. [anguish...: or, my coat of mail (or, my embroidered coat) hindereth me, that my, etc]\"; 2 Samuel 1:16 \"And David said unto him, Thy blood [be] upon thy head; for thy mouth hath testified against thee, saying, I have slain the LORD'S anointed.\"",
+    "l4": "The reported killing and David's response press D4; their force depends on accepting the teller's account against the battle narrative.",
+    "links": {
+     "l1": "The teller claims that he slew Saul after Saul had fallen.",
+     "l3": "The teller reports Saul's request, and David treats the man's statement as testimony against him."
+    }
+   },
+   "against": "D4"
+  },
+  {
+   "id": "C3",
+   "line": "[DR1] The Amalekite slew Saul. So the sword by which Saul was fallen, when David mourned him, is the stroke of the Amalekite.",
+   "side": "CHALLENGER",
+   "fault": "CIRCULAR",
+   "point": "WEAKEST",
+   "round": "DR1",
+   "layers": {
+    "l1": "2 Samuel 1:12 \"And they mourned, and wept, and fasted until even, for Saul, and for Jonathan his son, and for the people of the LORD, and for the house of Israel; because they were fallen by the sword.\"",
+    "l2": "chereb (H2719), preposition with definite article + noun, common feminine singular absolute: \"a cutting instrument (from its destructive effect), as a knife, sword\".",
+    "l3": "2 Samuel 1:11 \"Then David took hold on his clothes, and rent them; and likewise all the men that [were] with him:\"",
+    "l4": "With the challenger's answer set aside, 2 Samuel 1:11–12 do not identify the Amalekite's stroke as Saul's sword-fall.",
+    "links": {
+     "l1": "The mourning verse states that Saul and others were fallen by the sword.",
+     "l3": "The supporting verse describes David and his men rending their clothes."
+    }
+   },
+   "same_test": {
+    "why": "Both lines assume their side's disputed cause of death to identify the sword or fall.",
+    "line": "[CR1] Saul died by his own hand. So the fall in which they found him on the morrow is the fall upon his own sword.",
+    "weakens": "YES"
+   },
+   "passed_over": "C2 also conflicts with the death accounts; C3 is weaker as footing for C4 because it assumes C4's disputed conclusion.",
+   "circular_ground": "[DR1] The Amalekite slew Saul. So the sword by which Saul was fallen, when David mourned him, is the stroke of the Amalekite."
+  }
+ ]
+}
