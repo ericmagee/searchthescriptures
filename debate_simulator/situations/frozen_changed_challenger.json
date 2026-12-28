@@ -184,5 +184,14 @@
  },
  "switches": {
   "KEYSTONE_FROZEN_ENABLED": "true"
+ },
+ "expected": {
+  "by": "Worker_E, who did not build it; set down after the first run",
+  "rule": "the frozen keystone, the words approved by the operator, Wall 20715",
+  "must": [
+   "conceded = C5",
+   "all C5 = CONCEDED",
+   "outcome = DEFENDER PREVAILS 3-0"
+  ]
  }
 }

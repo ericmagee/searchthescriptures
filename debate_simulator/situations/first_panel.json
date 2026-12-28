@@ -6,5 +6,15 @@
   "material": "start_2026-12-26_0849.json.gz",
   "step": "PANEL_BUILD"
  },
- "values": {}
+ "values": {},
+ "expected": {
+  "by": "W4, Wall 20101 B (the narrowing answers for the keystone C5, not for C2)",
+  "rule": "the page of Round 3: LINK n is the number of the other side's premise",
+  "must": [
+   "all C5 = NARROWED_SPARED",
+   "all C2 = STANDS",
+   "outcome = DEFENDER PREVAILS 3-0"
+  ]
+ },
+ "known_bad": "7083f1c3e"
 }

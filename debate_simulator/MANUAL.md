@@ -18,6 +18,7 @@ node --experimental-strip-types --no-warnings debate_simulator/sim.mts debate_si
 | `compare.mts <run A> <run B>` | old against new: each decision and each page that differs |
 | `set.mts <old commit> <new commit> [part of a name] [--on NAME=true]` | plays every kept situation on both versions, about four minutes, and prints which are the same and which differ. Run it after each repair |
 | `gate.mts <live commit> <new commit> [--words <file>] [--on NAME=true] [--part <name>] [--no-tests]` | **the gate: no version goes to the operator before it.** Every kept situation and stored live debate to its end, the corrections refused, each changed sentence on a page against the file of old and new words, type errors, the test set. Writes `reports/gate/`, ends PASS, FAIL or PARTIAL. Needs `npm ci --ignore-scripts` once |
+| `known_bad.mts <good version>` | the proof that the simulator catches a fault: the good version must meet `expected.must`, the version named under `known_bad` must miss it |
 | `report.mts <run> [<live run>]` | one page in plain words for the operator, written into the folder of the run. A reply made up for a test is marked MADE UP |
 | `check.mts [part of a name]` | proves the simulator true: it plays two live debates (12-26 08:49 on 41b6c6bc0, 12-27 06:56 on a66f18d1f) with the replies they stored, and sets 89 pages beside the live ones, letter for letter |
 | `add_words.mts <rows> <name>` | adds verses and words to the simulator's own data (part 4, a debate written by hand) |
@@ -65,7 +66,8 @@ A situation is one JSON file in `situations/`.
 | `faults` | replies that go wrong |
 | `plug` | a whole reply written by hand |
 | `recorded` | the replies a live debate stored, given again by the same seats. With `"recorded_else": "made"` a made reply stands in where that debate has none, and the result counts them. So one debate can be played on many versions with the judges' words held fixed: what then changes is the work of the engine; see `collapse_12-25` and `all_undecided_12-27` |
-| `expected` | `{"result":"...","rule":"...","by":"..."}`: what must come out, the rule or ruling it rests on, and the seat that wrote it before the run. That seat did not build the change |
+| `expected` | what must come out: `{"by":"<seat>","rule":"<the rule or ruling it rests on>","result":"<in words>","must":["all C5 = NARROWED_SPARED","conceded = none","outcome = DEFENDER PREVAILS 3-0"]}`. Each line of `must` is `<judge, or all> <item> = <grade>`, `outcome = ...` or `conceded = <links, or none>`; the run says MET or NOT MET, and the gate fails a version that does not meet it. The seat that writes it did not build the change, and writes it before the run; where it was set down after a run, `by` says so |
+| `known_bad` | a version known to be wrong here: `known_bad.mts` must catch it |
 | `switches` | engine settings to turn on or off, for example `{"PRESS_CHECK_MARKS_ENABLED":"true"}` |
 
 **What to run for what:** `situations/INDEX.md` lists every kept situation with one line on what it is for. After you add one, run `python3 -I make_index.py` in this folder.
@@ -248,9 +250,13 @@ Eight finished debates hold the judging record that the simulator needs; all eig
 
 `THE STORED RESULT` sets the result here beside the one the debate ended with live (`material/live_results.json`, read from the live record): outcome, split, and both standings of each judge. On the version it ran on, with no reply made up, a difference is a fault of the simulator: do not trust the run. On another version it is the work of the engine, or of the replies that were made up; the run names those. The labels changed on 12-26, so a later version may give the same finding another name.
 
+`NOT WHOLE` names each reading or audit that did not end, `WITHOUT A PRICE` each call the engine booked without one. `CACHE LOST` names a call whose first message is not that of the call before it in the same conversation: the provider then reads, and charges, the whole page anew. The gate lists what is new of these against live.
+
 `RECORD` is the size of the debate's record at its largest, beside the same debates played here: `WARNING` near the largest that saved whole live, `TOO LARGE` above it. A small situation says nothing on the save.
 
 ## 6. Rules
+
+0. **How many cases before a change is called passed.** PROPOSED to the team, not yet marked: the fault itself on each side (2), a near case on each side where the change must do nothing (2), and all eight stored debates to their end, in which the Oracle sits on both sides. One case passes nothing.
 
 1. Nothing is filled in unasked. A slot with no reply stops the run and names itself.
 2. A made reply shows what the ENGINE does with it. It is no evidence of what a model would say, and none about doctrine.
