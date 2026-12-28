@@ -58,6 +58,8 @@ export function makeResponders(engine: any, data: any, values: any) {
     if (other.length) throw Object.assign(new Error(`SIMULATOR: ITEM CHANGED ON THE PAGE of ${who}: ${other.join(', ')} reads otherwise there than in the engine's record`), { simStop: true });
   };
 
+  /** `strike D3`: the reason a judge writes for a link graded UNFOOTED_L4, given without a `statement`; `test D3` is the statement it gives when that is asked for. */
+  const struck = (seat: string, id: string, status: string) => status === 'UNFOOTED_L4' ? pick(values.judges, seat, `strike ${id}`, 'strike') : undefined;
   const sheet = (cp: any, seat: string, only: Set<string> | null, last: boolean, page = '') => {
     if (page) itemsOnPage(cp, page, seat);
     const cl = cp.canonical_checklist; const g = values.judges; const conceded = concededNow(cp); const want = (id: string) => !only || only.has(id);
@@ -66,7 +68,7 @@ export function makeResponders(engine: any, data: any, values: any) {
       const asked = pick(g, seat, l.id, 'link') ?? GRADE.link; const agreed = conceded.includes(l.id) && (pick(g, seat, `concede ${l.id}`, 'concede') ?? 'AGREE') === 'AGREE';
       const status = asked !== 'STANDS' ? asked : agreed ? 'CONCEDED' : narrowed(cp, l, page) ? 'NARROWED_SPARED' : asked;
       const own = ownWords(cp, l.side, refs[0] || '');
-      return { id: l.id, side: l.side, status, reason: `${l.id} ${status === 'STANDS' ? 'is laid on rows that hold together' : `is graded ${status} on the rows laid`}.`, layers: layersFor(refs[0] || A, refs.slice(1), `${l.id} ${status}`), statement: `${l.id} is ${status} because the rows it lays ${status === 'STANDS' ? 'lead to it' : 'do not lead to it'}.`, ...(own.words ? { quoted_line: own.words } : {}), ...(l.is_keystone && page ? { keystone_lines: keystoneLines(cp, page, l) } : {}) };
+      return { id: l.id, side: l.side, status, reason: `${l.id} ${status === 'STANDS' ? 'is laid on rows that hold together' : `is graded ${status} on the rows laid`}.`, layers: layersFor(refs[0] || A, refs.slice(1), `${l.id} ${status}`), statement: `${l.id} is ${status} because the rows it lays ${status === 'STANDS' ? 'lead to it' : 'do not lead to it'}.`, ...(struck(seat, l.id, status) ? { reason: struck(seat, l.id, status), statement: undefined } : {}), ...(own.words ? { quoted_line: own.words } : {}), ...(l.is_keystone && page ? { keystone_lines: keystoneLines(cp, page, l) } : {}) };
     });
     const answer_checks = cl.pressed_verses.filter((v: any) => want(v.id)).map((v: any) => {
       const grade = pick(g, seat, v.id, 'answer') ?? GRADE.answer; const own = ownWords(cp, v.side, v.verse, true, true); own.words = pick(g, seat, `quote ${v.id}`, 'quote') ?? own.words; // `quote V2`: the words the judge gives as that side's answer
@@ -239,7 +241,7 @@ export function makeResponders(engine: any, data: any, values: any) {
       return { concede_answers: ids.map(id => ({ id, answer: over.includes(id) ? 'OVERRIDE' : 'AGREE', ...(over.includes(id) ? { counts: lifted(cp, page, id) } : {}), lines: [], layers: layersFor(A, [B], over.includes(id) ? `${id} is not conceded` : `${id} stays conceded`), statement: `The answer on ${id} was given with the approved ground in view.` })),
         links: over.length ? sheet(cp, seat, new Set(over), false).links.map((l: any) => ({ ...l, status: l.status === 'CONCEDED' ? 'STANDS' : l.status })) : [], result_statement: 'The result follows from the grades given, link by link.' };
     }
-    if (/^PANEL_LAYERS_SENDBACK/.test(st)) return { items: [...String(req.messages.at(-1).content).matchAll(/\b([DCVP]\d+|CK)\b/g)].map(m => m[1]).filter((x, i, a) => a.indexOf(x) === i).map(id => ({ id, layers: layersFor(A, [B], `${id} is graded`) })) };
+    if (/^PANEL_LAYERS_SENDBACK/.test(st)) return { items: [...String(req.messages.at(-1).content).matchAll(/\b([DCVP]\d+|CK)\b/g)].map(m => m[1]).filter((x, i, a) => a.indexOf(x) === i).map(id => ({ id, layers: layersFor(A, [B], `${id} is graded`), ...(pick(values.judges, seat, `test ${id}`, 'test') ? { layers: undefined, statement: pick(values.judges, seat, `test ${id}`, 'test') } : {}) })) };
     if (/^PANEL_OVERSIGHT_ANSWERS/.test(st)) return { oversight_answers: [...lastAsk(req).matchAll(/^ITEM ([DCVP]\d+|CK) \([^\n]*YOUR GRADE: ([A-Z_0-9]+)/gm)].map(m => { // `after oversight V8`: the grade the judge gives when Final Oversight finds against it; left out, it keeps its own
       const grade = pick(values.judges, seat, `after oversight ${m[1]}`, 'afteroversight') ?? m[2]; const side = m[1][0] === 'C' ? 'CHALLENGER' : 'DEFENDER'; const own = ownWords(cp, side, A, true);
       return { item_id: m[1], answer: grade === m[2] ? 'KEPT' : 'CORRECTED', grade, pressed_verse: quote(A), quoted_answer: own.words, why_not_fit: null, words: `${m[1]} is graded ${grade} on the rows laid: ${quote(A)}`, layers: layersFor(A, [B], `${m[1]} is graded ${grade}`) }; }) };

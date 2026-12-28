@@ -1,0 +1,24 @@
+{
+ "name": "circular_test_asked",
+ "about": "Free. In the debate written by hand each judge strikes D3 and C3 as circular and gives no statement. It is asked once and gives the TEST: both strikes stand, with their reason. On a version without the words of Wall 20325 nothing is asked.",
+ "engine": "a66f18d1f",
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "PANEL_BUILD",
+  "made": "made_saul.txt",
+  "sign_again": true
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "D3": "UNFOOTED_L4",
+    "C3": "UNFOOTED_L4",
+    "strike D3": "CIRCULAR: [CR1] \"Saul died by his own hand.\"",
+    "strike C3": "CIRCULAR: [DR1] \"The Amalekite slew Saul.\"",
+    "test D3": "Set aside the defender's answer, \"Yes, Saul died by his own hand, upon his own sword.\" The remaining rows, 1 Samuel 31:8 and 1 Chronicles 10:8, describe the finding; the stated identification of D3 depends on that answer.",
+    "test C3": "Set aside the challenger's answer, \"No, Saul did not die by his own hand: the Amalekite slew him.\" The remaining rows, 2 Samuel 1:11-12, describe mourning; the stated identification of C3 depends on that answer.",
+    "collisions": "STANDS"
+   }
+  }
+ }
+}

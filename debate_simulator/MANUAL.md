@@ -99,6 +99,8 @@ A value for one item goes before the default for its kind, and a judge's own val
 | `alarm P9` | a grade the judge changes of its own accord when the 0 against 0 alarm rings; see `alarm_own_change` |
 | `after oversight V8` | the grade it gives when Final Oversight finds against it; left out, it keeps its own |
 | `quote V2` | the words it gives as that side's answer |
+| `strike D3` | the reason a judge writes for a link that you grade `UNFOOTED_L4`; it is given without a `statement` |
+| `test D3` | the `statement` it gives when that is asked for; see `circular_test_asked` |
 | `leave_out` | a list of items it forgets on its sheet, for example `["V3","P2"]`; see `alternate_refused` |
 
 `approvers`: `all`, `btd_admin` (the Dashboard admin) or `sol62` (the Enforcer), each with `answers`: `SHOWN` or `NOT SHOWN`. An override needs both.

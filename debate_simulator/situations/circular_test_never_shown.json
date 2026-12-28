@@ -1,0 +1,23 @@
+{
+ "name": "circular_test_never_shown",
+ "about": "Free. As circular_test_asked, but the judge still gives no statement when it is asked: on both sides alike the strike is not entered, and by the live rule for every decision without its statement the judge judges the whole debate once more. The run ends before that second judging.",
+ "engine": "a66f18d1f",
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "PANEL_BUILD",
+  "made": "made_saul.txt",
+  "sign_again": true
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "D3": "UNFOOTED_L4",
+    "C3": "UNFOOTED_L4",
+    "strike D3": "CIRCULAR: [CR1] \"Saul died by his own hand.\"",
+    "strike C3": "CIRCULAR: [DR1] \"The Amalekite slew Saul.\"",
+    "collisions": "STANDS"
+   }
+  }
+ },
+ "stop": "PANEL_LAYERS_SECOND_JUDGING"
+}
