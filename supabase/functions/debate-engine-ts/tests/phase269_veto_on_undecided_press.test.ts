@@ -11,9 +11,9 @@ import { buildPhase2OversightFindingPrompt } from '../prompts/panel_prompts.ts';
 type Side = 'DEFENDER' | 'CHALLENGER';
 const layers = {
   l1: 'Matthew 1:19 "Then Joseph her husband, being a just man, and not willing to make her a publick example, was minded to put her away privily."',
-  l2: 'NOT LAID',
+  l2: 'paradeigmatisai (G3856), to make a publick example',
   l3: 'Hebrews 6:6 "seeing they crucify to themselves the Son of God afresh, and put him to an open shame."',
-  links: { l1: 'Matthew 1:19 names his purpose.', l3: 'Hebrews 6:6 uses the same word.' },
+  links: { l1: 'Matthew 1:19 names his purpose.', l2: 'G3856 is the word behind publick example.', l3: 'Hebrews 6:6 uses the same word.' },
   l4: 'The quoted rows carry the link.',
 };
 const sheet = (side: Side, grade: string): any => {
