@@ -1331,7 +1331,66 @@ function extractBalancedJsonObjectsInArray(raw: string, arrayStartIdx: number): 
   return out;
 }
 
-export function parseWaveBjJsonObject(raw: string): Record<string, unknown> | null {
+export interface WaveBjJsonParseResult {
+  obj: Record<string, unknown> | null;
+  /** True when outer JSON failed and only the `"decisions"` array was salvaged (dropping sibling top-level keys). */
+  decisions_only_fallback: boolean;
+  /** Extra trailing closing brackets stripped (e.g. `"}"`), or null when none were stripped. */
+  trimmed_trailing_brackets: string | null;
+}
+
+function trimExtraTrailingClosingBrackets(
+  candidate: string,
+  trailingAfterSlice: string,
+): { trimmed: string; stripped: string } | null {
+  if (!candidate.startsWith('{')) return null;
+  if (!/^[}\]\s]*$/.test(trailingAfterSlice)) return null;
+  const stack: Array<'}' | ']'> = [];
+  let inStr = false;
+  let esc = false;
+  let closeIdx = -1;
+  for (let i = 0; i < candidate.length; i++) {
+    const ch = candidate[i];
+    if (inStr) {
+      if (esc) {
+        esc = false;
+      } else if (ch === '\\') {
+        esc = true;
+      } else if (ch === '"') {
+        inStr = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inStr = true;
+      continue;
+    }
+    if (ch === '{') {
+      stack.push('}');
+    } else if (ch === '[') {
+      stack.push(']');
+    } else if (ch === '}' || ch === ']') {
+      if (stack.length === 0 || stack.pop() !== ch) return null;
+      if (stack.length === 0) {
+        closeIdx = i;
+        break;
+      }
+    }
+  }
+  if (inStr || closeIdx < 0 || closeIdx >= candidate.length - 1) return null;
+  const rest = candidate.slice(closeIdx + 1);
+  if (!/^[}\]\s]+$/.test(rest)) return null;
+  const stripped = (rest + trailingAfterSlice).replace(/\s/g, '');
+  if (!stripped) return null;
+  return { trimmed: candidate.slice(0, closeIdx + 1), stripped };
+}
+
+export function parseWaveBjJsonObjectDetailed(raw: string): WaveBjJsonParseResult {
+  const empty: WaveBjJsonParseResult = {
+    obj: null,
+    decisions_only_fallback: false,
+    trimmed_trailing_brackets: null,
+  };
   const cleaned = String(raw || '')
     .replace(/<think>[\s\S]*?<\/think>/gi, '')
     .replace(/^\s*```(?:json)?\s*/i, '')
@@ -1339,42 +1398,83 @@ export function parseWaveBjJsonObject(raw: string): Record<string, unknown> | nu
     .trim();
   const s = cleaned.indexOf('{');
   const e = cleaned.lastIndexOf('}');
-  if (s < 0 || e <= s) return null;
+  if (s < 0 || e <= s) return empty;
   const slice = cleaned.slice(s, e + 1);
-  try {
-    const parsed = JSON.parse(slice);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null;
-  } catch {
-    // Hotfix 13 (`BUG-TS72-1` / `A1`): narrow brace-repair for missing closing `}` on `"layers":{...}`
-    // before sibling keys (e.g. `,"reason":` as emitted by Meta Muse Ember 1.1 on Run 72 row 100994)
-    // plus harmless trailing commas, with per-decision salvage fallback if outer JSON still fails.
-    const repaired = slice
-      .replace(
-        /("l[1-4]"\s*:\s*"(?:\\.|[^"\\])*")\s*,\s*("(?:reason|verdict|why_not_fit|quoted_answer|pressed_verse|grade|action)"\s*:)/gi,
-        '$1},$2',
-      )
-      .replace(/,(\s*[}\]])/g, '$1');
+  const trailingAfterSlice = cleaned.slice(e + 1);
+  const parseObj = (text: string): Record<string, unknown> | null => {
     try {
-      const parsed = JSON.parse(repaired);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        return parsed as Record<string, unknown>;
-      }
+      const parsed = JSON.parse(text);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : null;
     } catch {
-      const decMatch = repaired.match(/"decisions"\s*:\s*\[/i);
-      if (decMatch && decMatch.index !== undefined) {
-        const salvaged = extractBalancedJsonObjectsInArray(
-          repaired,
-          decMatch.index + decMatch[0].length,
-        ).filter(o => typeof o.seat === 'string' && typeof o.item_id === 'string');
-        if (salvaged.length > 0) {
-          return { decisions: salvaged };
-        }
-      }
+      return null;
     }
-    return null;
+  };
+  const direct = parseObj(slice);
+  if (direct) return { obj: direct, decisions_only_fallback: false, trimmed_trailing_brackets: null };
+
+  // BUG-TS86-6 (WALL-20494 C 1 / WALL-20502 C): when extra trailing closing bracket(s) `}`/`]`
+  // end an otherwise valid JSON object (e.g. `...}]}}`), trim ONLY those extra trailing closing
+  // brackets so the whole reply (acknowledgments, concede_answers, violation_reviews, decisions)
+  // parses intact instead of falling through to decisions-only salvage.
+  const trimmedDirect = trimExtraTrailingClosingBrackets(slice, trailingAfterSlice);
+  if (trimmedDirect) {
+    const parsedTrimmed = parseObj(trimmedDirect.trimmed);
+    if (parsedTrimmed) {
+      return {
+        obj: parsedTrimmed,
+        decisions_only_fallback: false,
+        trimmed_trailing_brackets: trimmedDirect.stripped,
+      };
+    }
   }
+
+  // Hotfix 13 (`BUG-TS72-1` / `A1`): narrow brace-repair for missing closing `}` on `"layers":{...}`
+  // before sibling keys (e.g. `,"reason":` as emitted by Meta Muse Ember 1.1 on Run 72 row 100994)
+  // plus harmless trailing commas, with per-decision salvage fallback if outer JSON still fails.
+  const repaired = slice
+    .replace(
+      /("l[1-4]"\s*:\s*"(?:\\.|[^"\\])*")\s*,\s*("(?:reason|verdict|why_not_fit|quoted_answer|pressed_verse|grade|action)"\s*:)/gi,
+      '$1},$2',
+    )
+    .replace(/,(\s*[}\]])/g, '$1');
+  const parsedRepaired = parseObj(repaired);
+  if (parsedRepaired) {
+    return { obj: parsedRepaired, decisions_only_fallback: false, trimmed_trailing_brackets: null };
+  }
+
+  const trimmedRepaired = trimExtraTrailingClosingBrackets(repaired, trailingAfterSlice);
+  if (trimmedRepaired) {
+    const parsedTrimmedRepaired = parseObj(trimmedRepaired.trimmed);
+    if (parsedTrimmedRepaired) {
+      return {
+        obj: parsedTrimmedRepaired,
+        decisions_only_fallback: false,
+        trimmed_trailing_brackets: trimmedRepaired.stripped,
+      };
+    }
+  }
+
+  const decMatch = repaired.match(/"decisions"\s*:\s*\[/i);
+  if (decMatch && decMatch.index !== undefined) {
+    const salvaged = extractBalancedJsonObjectsInArray(
+      repaired,
+      decMatch.index + decMatch[0].length,
+    ).filter(o => typeof o.seat === 'string' && typeof o.item_id === 'string');
+    if (salvaged.length > 0) {
+      return {
+        obj: { decisions: salvaged },
+        decisions_only_fallback: true,
+        trimmed_trailing_brackets: null,
+      };
+    }
+  }
+  return empty;
+}
+
+export function parseWaveBjJsonObject(raw: string): Record<string, unknown> | null {
+  return parseWaveBjJsonObjectDetailed(raw).obj;
 }
 
 function cutEnforcerLogPrompt(
@@ -7769,7 +7869,8 @@ async function runWaveBjOversightPhaseForOutcomes(
       addedCosts.push(toCallCostEntry('WAVE_BJ_OVERSIGHT_FINAL', oversightSeat.seat, oversightSeat.api_model, res));
       let finalReplyText = res.text;
       let recoveredViaRetry = false;
-      oversightDecisions = extractOversightDecisionsFromObj(parseWaveBjJsonObject(res.text));
+      let parsedOvDetail = parseWaveBjJsonObjectDetailed(res.text);
+      oversightDecisions = extractOversightDecisionsFromObj(parsedOvDetail.obj);
 
       // Hotfix 13 (`BUG-TS72-1` / `A1`): 1-shot format retry when brace-repair still yields 0 decisions
       // on a non-empty reply with adverse items to review.
@@ -7804,10 +7905,12 @@ async function runWaveBjOversightPhaseForOutcomes(
           addedCosts.push(
             toCallCostEntry('WAVE_BJ_OVERSIGHT_FINAL_FORMAT_RETRY', oversightSeat.seat, oversightSeat.api_model, retryRes),
           );
-          const retryDecs = extractOversightDecisionsFromObj(parseWaveBjJsonObject(retryRes.text));
+          const retryDetail = parseWaveBjJsonObjectDetailed(retryRes.text);
+          const retryDecs = extractOversightDecisionsFromObj(retryDetail.obj);
           if (retryDecs.length > 0) {
             oversightDecisions = retryDecs;
             finalReplyText = retryRes.text;
+            parsedOvDetail = retryDetail;
             recoveredViaRetry = true;
           }
         } catch (retryErr) {
@@ -7824,7 +7927,16 @@ async function runWaveBjOversightPhaseForOutcomes(
         }
       }
 
-      const parsedOvObj = parseWaveBjJsonObject(finalReplyText);
+      const parsedOvObj = parsedOvDetail.obj;
+      const ovParseNotes: string[] = [];
+      if (parsedOvDetail.trimmed_trailing_brackets) {
+        ovParseNotes.push(`trailing_brackets_trimmed=${JSON.stringify(parsedOvDetail.trimmed_trailing_brackets)}`);
+      }
+      if (parsedOvDetail.decisions_only_fallback) {
+        ovParseNotes.push(
+          'parse_fallback=DECISIONS_ONLY (outer JSON unparseable; sibling keys dropped: dashboard_acknowledgment, concede_answers, violation_reviews)',
+        );
+      }
       let ovLayersMissingAfter: string[] = [];
       let ovLayersSendBackFailed = false;
       let ovLayersSendBackNote = '';
@@ -7879,7 +7991,14 @@ async function runWaveBjOversightPhaseForOutcomes(
               );
               const lsbFr = ovLsbRes.finish_reason ?? ovLsbRes.normalized_finish_reason ?? null;
               const lsbTruncated = lsbFr === 'length' || lsbFr === 'max_tokens' || lsbFr === 'MAX_TOKENS';
-              const ovLsbObj = lsbTruncated ? null : parseWaveBjJsonObject(ovLsbRes.text);
+              const ovLsbDetail = lsbTruncated ? null : parseWaveBjJsonObjectDetailed(ovLsbRes.text);
+              const ovLsbObj = ovLsbDetail?.obj ?? null;
+              if (ovLsbDetail?.trimmed_trailing_brackets) {
+                ovParseNotes.push(`layers_sendback_trailing_brackets_trimmed=${JSON.stringify(ovLsbDetail.trimmed_trailing_brackets)}`);
+              }
+              if (ovLsbDetail?.decisions_only_fallback) {
+                ovParseNotes.push('layers_sendback_parse_fallback=DECISIONS_ONLY');
+              }
               if (!ovLsbObj) {
                 ovLayersSendBackFailed = true;
                 ovLayersSendBackNote = `; layers_sendback=HELD_SEND_BACK_CALL_FAILED(${lsbTruncated ? `truncated:${String(lsbFr)}` : 'unparseable'})`;
@@ -8253,7 +8372,14 @@ async function runWaveBjOversightPhaseForOutcomes(
                 ),
               );
               ovSendbackReached = true;
-              const ovSbObj = parseWaveBjJsonObject(ovSbRes.text);
+              const ovSbDetail = parseWaveBjJsonObjectDetailed(ovSbRes.text);
+              const ovSbObj = ovSbDetail.obj;
+              if (ovSbDetail.trimmed_trailing_brackets) {
+                ovParseNotes.push(`phase2_sendback_trailing_brackets_trimmed=${JSON.stringify(ovSbDetail.trimmed_trailing_brackets)}`);
+              }
+              if (ovSbDetail.decisions_only_fallback) {
+                ovParseNotes.push('phase2_sendback_parse_fallback=DECISIONS_ONLY');
+              }
               if (Array.isArray(ovSbObj?.dashboard_acknowledgment)) {
                 const sbAck = parseAcknowledgmentArray(ovSbObj.dashboard_acknowledgment);
                 const byNum = new Map(ovAck.map(x => [x.num, x]));
@@ -8393,6 +8519,13 @@ async function runWaveBjOversightPhaseForOutcomes(
             dashMutated = true;
           }
         }
+        if (parsedOvDetail.decisions_only_fallback) {
+          nextDash.warnings = [
+            ...(nextDash.warnings || []),
+            'FINAL OVERSIGHT PARSE FALLBACK: decisions-only salvage used (outer JSON unparseable; dashboard_acknowledgment, concede_answers, and violation_reviews were dropped).',
+          ];
+          dashMutated = true;
+        }
         if (dashMutated) updatedDashboard = nextDash;
       }
 
@@ -8425,7 +8558,8 @@ async function runWaveBjOversightPhaseForOutcomes(
             ovLayersSendBackNote +
             (ovLayersMissingAfter.length > 0
               ? `; decisions_without_layers=[${ovLayersMissingAfter.join(',')}]`
-              : ''),
+              : '') +
+            (ovParseNotes.length > 0 ? `; ${ovParseNotes.join('; ')}` : ''),
         ...ovPromptForLog,
         full_reply: finalReplyText,
         at: new Date().toISOString(),
