@@ -1,0 +1,19 @@
+{
+ "name": "defender_loses",
+ "about": "All judges and the Enforcer break the Defender's keystone D5 where it is pressed. The defeat must reach the stored verdict.",
+ "engine": "425793367",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "P6": "DEFENDER_LINK_BROKEN"
+   }
+  },
+  "enforcer": {
+   "P6": "DEFENDER_LINK_BROKEN"
+  }
+ }
+}

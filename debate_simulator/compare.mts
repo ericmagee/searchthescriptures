@@ -5,6 +5,8 @@ import { SIM_ROOT } from './lib/engine.mts';
 const dir = (x: string) => (x.includes('/') ? resolve(x) : join(SIM_ROOT, 'runs', x));
 const [A, B] = [dir(process.argv[2]), dir(process.argv[3])]; const [a, b] = [A, B].map(d => JSON.parse(readFileSync(join(d, 'result.json'), 'utf8')));
 console.log(`SIMULATION, NOT A LIVE DEBATE\nA  ${a.name}  engine ${a.engine.slice(0, 9)}\nB  ${b.name}  engine ${b.engine.slice(0, 9)}\n`);
+for (const [k, what] of [['result', 'RESULT'], ['undecided', 'CHALLENGES LEFT UNDECIDED'], ['conceded_by_count', 'LINKS CONCEDED BY THE DASHBOARD'], ['taken_back', 'TAKEN BACK'], ['report_reached', 'BAD TESTIMONY REPORT'], ['four_layers', 'FOUR LAYERS']]) { const show = (h: any) => (Array.isArray(h?.[k]) ? h[k].join(', ') || 'none' : Object.entries(h?.[k] || {}).filter(([, v]: any) => v.length).map(([s, v]) => `${s} ${v}`).join(' | ') || 'none'); console.log(`${what}\n   A ${show(a.head)}\n   B ${show(b.head)}`); }
+console.log(`OUTCOME\n   A ${a.outcome} ${a.split ?? ''}\n   B ${b.outcome} ${b.split ?? ''}\n\nEACH DIFFERENCE`);
 let n = 0; const row = (what: string, x: any, y: any) => { const [p, q] = [x, y].map(v => JSON.stringify(v ?? null)); if (p !== q) { n++; console.log(`${what}\n   A ${p.slice(0, 300)}\n   B ${q.slice(0, 300)}`); } };
 row('OUTCOME', a.outcome, b.outcome); row('SPLIT', a.split, b.split); row('ERROR', a.error, b.error); row('SENT BACK', a.returns, b.returns); row('SAVES', a.saves, b.saves);
 if (a.saved?.load && b.saved?.load) { // what the save carries: the first four do not depend on the machine

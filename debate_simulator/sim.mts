@@ -5,6 +5,8 @@ import { loadEngine, SIM_ROOT } from './lib/engine.mts';
 import { makeData, readMaterial } from './lib/data.mts';
 import { makeResponders } from './lib/responders.mts';
 import { makeModels } from './lib/models.mts';
+import { copiesDiffer } from './lib/engine.mts';
+import { headLines, headOf, NOT_PROVED } from './lib/head.mts';
 import { spawnSync } from 'node:child_process';
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -18,6 +20,7 @@ if (process.argv.includes('--quiet')) { console.warn = () => {}; console.error =
 const say = console.log.bind(console); console.log = () => {};
 
 const t0 = Date.now(); const engine = await loadEngine(commit, S.switches);
+const differ = copiesDiffer(engine.sha); if (differ.length && !process.argv.includes('--one-copy')) { process.stderr.write(`SIMULATOR: the live site runs vercel-dashboard/engine, and there these files differ from the copy played here: ${differ.slice(0, 6).join(', ')}. Mend the commit, or add --one-copy to play it all the same.\n`); process.exit(2); }
 const given: any = readMaterial(S.start.material); let cp: any = { ...engine.runner.createInitialCheckpoint(given.request), ...given };
 // The start: the material gives what came before the step; every decision from that step on is new.
 cp = { ...cp, run_token: `SIM-${name}`, stage_cursor: S.start.step, done: false, error: null, cancelled: false, debate_id: null, panel_judgments: [], panel_prompts: [], call_costs: [], enforcer_log: [], central_enforcer_ref: null, score_result: null, wave_bj_phase: null, exit_interview: null, panel_substitution: null, pending_panel_sub: null, phase2_call1_pass: null, stage_times: {}, completed_stages: [], conversation_history: cp.conversation_history || { defender: [], challenger: [] }, panel_meta: { prompts_sent: [], panel_effective: [], panel_expected: [], pass_count: 0, alt_needed: false, panel_failed: null, derived_outcome: null } };
@@ -28,6 +31,7 @@ const merge = (a: any, b: any): any => { for (const [k, v] of Object.entries(b |
 const ORDER = ['ROUND_D1', 'ROUND_C1', 'ROUND_D2', 'ROUND_C2', 'MID_DEBATE_GRANTS_R2', 'PHASE2_READINGS_R2_STEP1', 'PHASE2_READINGS_R2_STEP2', 'ROUND_D3', 'ROUND_D3B', 'ROUND_C3', 'ROUND_C3B', 'MID_DEBATE_GRANTS_R3', 'PHASE2_READINGS_R3_STEP1', 'PHASE2_READINGS_R3_STEP2', 'ROUND_D4', 'ROUND_D4B', 'ROUND_C4', 'SYNTHESIS', 'GROUNDING', 'PRE_PANEL_ASSUME_AND_SYN', 'PRE_PANEL_CLOSE_DEF', 'PRE_PANEL_CLOSE_CHAL', 'EARLY_SAVE', 'BAD_TESTIMONY_DASHBOARD', 'BAD_TESTIMONY_DASHBOARD_STEP2', 'PANEL_BUILD'];
 const at = ORDER.indexOf(S.start.step), before = (s: string) => at >= 0 && at <= ORDER.indexOf(s);
 for (const [k, step] of [['CR1', 'ROUND_D1'], ['DR1', 'ROUND_C1'], ['CR2', 'ROUND_D2'], ['DR2', 'ROUND_C2'], ['CR3', 'ROUND_D3'], ['DR3', 'ROUND_C3'], ['CR4', 'ROUND_D4'], ['DR4', 'ROUND_C4']]) if (before(step)) { cp.rounds[k] = null; cp.round_records = (cp.round_records || []).filter((r: any) => r.round_key !== k); if (cp.l2_sheets) delete cp.l2_sheets[k]; if (cp.verse_sheets) delete cp.verse_sheets[k]; }
+if (before('PANEL_BUILD')) delete cp.canonical_checklist;
 if (before('SYNTHESIS')) { cp.synthesis = null; if (cp.assume_check && before('MID_DEBATE_GRANTS_R3')) cp.assume_check = null; }
 if (before('GROUNDING')) { cp.grounding_full = null; cp.grounding_summary = null; } if (before('PRE_PANEL_CLOSE_DEF')) { cp.close_enforcer = null; cp.close_enforcer_partial = null; }
 const D = cp.bad_testimony_dashboard;
@@ -56,9 +60,9 @@ const responders = makeResponders(engine, data, values);
 const out = join(SIM_ROOT, 'runs', `${name}__${engine.sha.slice(0, 9)}${process.argv.includes('--exact') ? '_exact' : ''}`); rmSync(join(out, 'pages'), { recursive: true, force: true }); mkdirSync(join(out, 'pages'), { recursive: true });
 const models = S.models?.length ? makeModels(engine, realFetch, data.prices, out, S.budget_usd) : null; if (models) rmSync(join(out, 'paid.jsonl'), { force: true });
 const seen: Record<string, number> = {}; const calls: any[] = [];
-// `recorded`: the replies a live debate stored, each seat's own in order. It is for the proof of the pages, not for tests of a change.
+// `recorded`: the replies a live debate stored, each seat's own in order; of an auditor asked again, the final text alone. It is for the proof of the pages, not for tests of a change.
 const recorded: Record<string, string[]> | null = S.recorded ? structuredClone(readMaterial(S.recorded).replies) : null;
-let halted: string | null = null; const play = async (req: any) => {
+const lastSaid: Record<string, string> = {}; let halted: string | null = null; const play = async (req: any) => {
   const id = `${req.stage}/${req.seat}`; const nth = seen[id] = (seen[id] || 0) + 1; const n = calls.length + 1;
   const fault = (S.faults || []).find((f: any) => new RegExp(`^(?:${f.stage})$`).test(req.stage) && (!f.seat || f.seat === req.seat) && (!f.time || f.time === nth));
   const row: any = { n, step: cp.stage_cursor, stage: req.stage, seat: req.seat, nth, by: 'values', fault: fault?.kind }; calls.push(row);
@@ -71,7 +75,7 @@ let halted: string | null = null; const play = async (req: any) => {
   if (fault?.kind === 'late') { save('(timeout)'); throw new Error(`Provider ${req.fam}/${req.model} timed out after ${req.timeout_ms || 720000}ms (simulated)`); }
   if (fault?.kind === 'refused') { save('(refused)'); throw new Error(`Provider ${req.fam}/${req.model} HTTP ${fault.code || 429}: simulated`); }
   let reply: string;
-  if (recorded && !plugged) { row.by = 'live reply'; const r = recorded[req.seat]?.shift(); if (r === undefined) { save('(none)'); throw Object.assign(new Error(`SIMULATOR: the live debate stored no further reply for ${id}.`), { simStop: true }); } reply = r; }
+  if (recorded && !plugged) { row.by = 'live reply'; let r = recorded[req.seat]?.shift(); if (r !== undefined) lastSaid[req.seat] = r; else if (/^p6_/.test(req.seat)) r = lastSaid[req.seat]; if (r === undefined) { save('(none)'); throw Object.assign(new Error(`SIMULATOR: the live debate stored no further reply for ${id}.`), { simStop: true }); } reply = r; }
   else if (plugged) { row.by = 'plugged reply'; reply = typeof plugged.reply === 'string' ? plugged.reply : JSON.stringify(plugged.reply); }
   else { const r = responders.respond(cp, req); if (r === null) { save('(none)'); throw Object.assign(new Error(`SIMULATOR: no value for ${id}. Plug one in under "plug".`), { simStop: true }); } reply = typeof r === 'string' ? r : JSON.stringify(r); }
   let finish = 'stop';
@@ -115,12 +119,14 @@ if (testdb) {
   saved = { load, limit_ms: testdb.statementTimeoutMs, row: row ?? 'NO ROW SAVED', judgments: (await q('select judge_seat, verdict_tag, defense_standing, challenge_standing, truncated from public.debate_judgments order by 1')), checkpoint: (await q('select status, stage_cursor, length(checkpoint::text) as chars from public.debate_checkpoints'))[0], enforcer_rows: ((await q('select count(*)::int as n from public.debate_enforcer_log'))[0] as any).n, slowest: [...testdb.timings].sort((a: any, b: any) => b.elapsed_ms - a.elapsed_ms).slice(0, 4), refused: testdb.timings.filter((t: any) => !t.ok), note: testdb.timingDisclaimer };
   await testdb.close();
 }
-const result = { banner: 'SIMULATION, NOT A LIVE DEBATE', name, engine: engine.sha, settings_not_known: engine.not_known, situation: S, ended: halted ? 'STOPPED BY THE SIMULATOR' : cp.stage_cursor, error: cp.error, outcome: cp.score_result?.outcome ?? null, split: cp.score_result?.panel_split ?? null, seats, returns: calls.filter(c => /SENDBACK|RETRY|AGAIN|UNFINISHED/.test(c.stage)).map(c => `${c.stage}/${c.seat}`), log: (cp.enforcer_log || []).filter((l: any) => l.cure_reason).map((l: any) => `${l.rule} ${l.seat} ${l.item ?? ''} ${l.cure_status}: ${String(l.cure_reason).slice(0, 260)}`), saved, saves: data.writes.map((w: any) => w.rpc), record_bytes: Math.max(0, ...sizes), missing: [...missing], cost_usd: models?.spent() ?? 0, steps, calls };
+const result = { banner: 'SIMULATION, NOT A LIVE DEBATE', name, engine: engine.sha, settings_not_known: engine.not_known, situation: S, ended: halted ? 'STOPPED BY THE SIMULATOR' : cp.stage_cursor, error: cp.error, outcome: cp.score_result?.outcome ?? null, split: cp.score_result?.panel_split ?? null, head: headOf(cp), not_covered: NOT_PROVED, seats, returns: calls.filter(c => /SENDBACK|RETRY|AGAIN|UNFINISHED/.test(c.stage)).map(c => `${c.stage}/${c.seat}`), log: (cp.enforcer_log || []).filter((l: any) => l.cure_reason).map((l: any) => `${l.rule} ${l.seat} ${l.item ?? ''} ${l.cure_status}: ${String(l.cure_reason).slice(0, 260)}`), saved, saves: data.writes.map((w: any) => w.rpc), record_bytes: Math.max(0, ...sizes), missing: [...missing], cost_usd: models?.spent() ?? 0, steps, calls };
 writeFileSync(join(out, 'result.json'), JSON.stringify(result, null, 1)); writeFileSync(join(out, 'state.json'), JSON.stringify(cp)); if (drive.files[0]) writeFileSync(join(out, 'transcript.md'), drive.files.at(-1).content);
 say(`SIMULATION, NOT A LIVE DEBATE   ${name}   engine ${engine.sha.slice(0, 9)}   ${engine.on.length} switches on`);
-if (engine.not_known.length) say(`live settings NOT KNOWN, left off here: ${engine.not_known.join(', ')}`);
+say(`OUTCOME ${result.outcome} ${result.split ?? ''}`); for (const l of headLines(result.head)) say(l);
+if (S.expected) say(`EXPECTED, written before the run by ${S.expected.by || 'NO NAME'} (${S.expected.rule || 'NO RULE NAMED'}): ${S.expected.result}`);
+if (engine.not_known.length) say(`settings with NO GO-LIVE ON RECORD, left off here: ${engine.not_known.join(', ')}`);
 say(`ended ${result.ended}${result.error ? '  ERROR ' + String(result.error).slice(0, 300) : ''}   ${steps.length} steps, ${calls.length} replies, ${Date.now() - t0} ms, model cost $${(models?.spent() ?? 0).toFixed(4)}`);
 const byModel = calls.filter(c => c.by.startsWith('model')); say(byModel.length ? `TESTED BY A MODEL: ${byModel.map(c => `${c.stage}/${c.seat} (${c.by.slice(6)})`).join(', ')}; every other reply is made` : 'NO MODEL WAS ASKED: this shows what the engine does with made replies, not what a model would write');
-say(`OUTCOME ${result.outcome} ${result.split ?? ''}`); for (const s of seats) say(`  ${s.seat}: ${s.result} | defense ${s.defense} | challenge ${s.challenge}`);
+
 if (testdb) say(`SAVED in the test database: ${typeof saved.row === 'string' ? saved.row : `${saved.row.outcome} ${saved.row.panel_split}, ${saved.judgments.length} judgments, ${saved.enforcer_rows} enforcer rows`}; record ${saved.checkpoint?.chars} characters; ${saved.load.writes} writes, ${saved.load.chars} characters sent, largest ${saved.load.largest}, ${saved.load.trigger_runs} trigger runs; slowest ${saved.slowest[0]?.op} ${saved.slowest[0]?.elapsed_ms} ms of ${saved.limit_ms} here, which is not the live server's time${saved.refused.length ? `; REFUSED ${saved.refused.map((r: any) => `${r.op}: ${String(r.error).slice(0, 160)}`).join(' | ')}` : ''}`);
-if (result.returns.length) say(`sent back: ${result.returns.join(', ')}`); if (missing.size) say(`not in the material: ${missing.size} (see result.json)`); say(`result: ${join(out, 'result.json')}`);
+if (result.returns.length) say(`sent back: ${result.returns.join(', ')}`); if (missing.size) say(`not in the material: ${missing.size} (see result.json)`); say(`result: ${join(out, 'result.json')}`); say(NOT_PROVED);

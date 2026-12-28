@@ -1,6 +1,6 @@
 // Loads the engine of one commit into .engines/<commit>, with the switches of that same commit. Nothing is copied into a simulation.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const SIM_ROOT = join(import.meta.dirname, '..');
@@ -30,12 +30,21 @@ export function engineDir(commit: string): { dir: string; sha: string } {
   catch { throw new Error(`Engine version ${commit} is not in this copy of git. Fetch its branch first.`); }
   const dir = join(SIM_ROOT, '.engines', sha.slice(0, 12) + (EXACT ? '_exact' : ''));
   if (!existsSync(join(dir, PATHS[0], 'orchestrator'))) {
-    mkdirSync(dir, { recursive: true });
+    // Unpacked and patched aside, then put in place whole: two runs that start together cannot spoil it.
+    const aside = `${dir}.${process.pid}`; mkdirSync(aside, { recursive: true });
     const have = PATHS.filter(p => { try { git('cat-file', '-e', `${sha}:${p}`); return true; } catch { return false; } });
-    execFileSync('bash', ['-c', `git archive ${sha} ${have.join(' ')} | tar x -C "${dir}"`], { cwd: repo });
-    if (!EXACT && existsSync(join(dir, PATHS[0], 'core/cure.ts'))) remember(join(dir, PATHS[0], 'core/cure.ts'));
+    execFileSync('bash', ['-c', `git archive ${sha} ${have.join(' ')} | tar x -C "${aside}"`], { cwd: repo });
+    if (!EXACT && existsSync(join(aside, PATHS[0], 'core/cure.ts'))) remember(join(aside, PATHS[0], 'core/cure.ts'));
+    try { renameSync(aside, dir); } catch { rmSync(aside, { recursive: true, force: true }); }
   }
   return { dir, sha };
+}
+
+/** The live site runs the copy in vercel-dashboard/engine. A file that differs there from the copy played here is named, tests left out. */
+export function copiesDiffer(sha: string): string[] {
+  const tree = (path: string) => { try { return new Map(execFileSync('git', ['ls-tree', '-r', `${sha}:${path}`], { cwd: join(SIM_ROOT, '..'), encoding: 'utf8', maxBuffer: 1 << 26 }).trim().split('\n').map(l => { const [a, f] = l.split('\t'); return [f, a.split(' ')[2]] as const; }).filter(([f]) => /^(core|prompts|orchestrator|handlers)\/.*\.ts$/.test(f))); } catch { return null; } };
+  const a = tree(PATHS[0]), b = tree('vercel-dashboard/engine'); if (!a || !b) return ['vercel-dashboard/engine is not in this commit'];
+  return [...new Set([...a.keys(), ...b.keys()])].filter(f => a.get(f) !== b.get(f));
 }
 
 export async function loadEngine(commit: string, switches: Record<string, string> = {}) {

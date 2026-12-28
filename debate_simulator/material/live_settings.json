@@ -1,5 +1,5 @@
 {
- "about": "Settings that stand in the live deployment and not in working_builds.ts, as they stood in the debate of 12-26 08:49. With these check.mts builds 45 pages of that debate letter for letter. READERS_ENFORCERS_LAYERS_RULE is proved on, and the five marked false are proved off: turned the other way, pages differ. The other true ones come from the stored configuration of that debate. The not_known ones change none of the 45 pages.",
+ "about": "Settings that stand in the live deployment and not in working_builds.ts, as they stood in the debate of 12-26 08:49. With these check.mts builds 45 pages of that debate letter for letter. READERS_ENFORCERS_LAYERS_RULE is proved on, and the five marked false are proved off: turned the other way, pages differ. The other true ones come from the stored configuration of that debate. TEMP_LAYER_STATEMENTS was set on at 13:10 CST 12-23 (audit 50206, 50208; Wall 20227). For the not_known ones no go-live stands on record (Wall 20227), and they change none of the 45 pages.",
  "BAD_TESTIMONY_DASHBOARD_ENABLED": "true",
  "BAD_TESTIMONY_STATEMENT_ENABLED": "true",
  "BAD_TESTIMONY_ACKNOWLEDGMENT_ENABLED": "true",
@@ -19,11 +19,11 @@
  "JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED": "false",
  "LAST_WORDS_CHECK_ENABLED": "false",
  "PRESS_CHECK_MARKS_ENABLED": "false",
+ "TEMP_LAYER_STATEMENTS_ENABLED": "true",
  "not_known": [
   "CIRCULAR_THREE_CHECKS_ENABLED",
   "PRESSED_VERSE_LINES_KEPT_ENABLED",
   "PRESS_WORD_QUESTION_ENABLED",
-  "READER_NAMES_LINK_ENABLED",
-  "TEMP_LAYER_STATEMENTS_ENABLED"
+  "READER_NAMES_LINK_ENABLED"
  ]
 }

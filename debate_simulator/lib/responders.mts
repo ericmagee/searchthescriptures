@@ -42,7 +42,17 @@ export function makeResponders(engine: any, data: any, values: any) {
     return { round: '', words: '' };
   };
 
+  /** The items a judge can see are those its page prints. One that the engine keeps and the page leaves out, or the other way, stops the run. */
+  const itemsOnPage = (cp: any, page: string, who: string) => {
+    const at = page.indexOf('SHARED CANONICAL CHECKLIST:\n{'); if (at < 0) throw Object.assign(new Error(`SIMULATOR: no checklist on the page of ${who}`), { simStop: true });
+    const from = page.indexOf('{', at), end = page.indexOf('\n}', from) + 2; let list: any; try { list = JSON.parse(page.slice(from, end)); } catch { throw Object.assign(new Error(`SIMULATOR: the checklist on the page of ${who} cannot be read`), { simStop: true }); }
+    const ids = (c: any) => new Set<string>(['defender_links', 'challenger_links', 'pressed_verses', 'collisions'].flatMap(k => (c[k] || []).map((x: any) => String(x.id)))); const seen = ids(list), kept = ids(cp.canonical_checklist);
+    const lost = [...kept].filter(i => !seen.has(i)), more = [...seen].filter(i => !kept.has(i));
+    if (lost.length || more.length) throw Object.assign(new Error(`SIMULATOR: ITEM NOT ON THE PAGE of ${who}: ${lost.join(', ') || 'none'}; on the page and not in the engine's record: ${more.join(', ') || 'none'}`), { simStop: true });
+  };
+
   const sheet = (cp: any, seat: string, only: Set<string> | null, last: boolean, page = '') => {
+    if (page) itemsOnPage(cp, page, seat);
     const cl = cp.canonical_checklist; const g = values.judges; const conceded = concededNow(cp); const want = (id: string) => !only || only.has(id);
     const links = [...cl.defender_links, ...cl.challenger_links].filter((l: any) => want(l.id)).map((l: any) => {
       const refs = [...new Set(refsIn(l.claim).concat(cl.collisions.filter((c: any) => c.def_link === l.id || c.chal_link === l.id).flatMap((c: any) => c.verses?.length ? c.verses : [c.verse])))];
@@ -149,9 +159,9 @@ export function makeResponders(engine: any, data: any, values: any) {
   };
 
   const itemsAsked = (cp: any) => (cp.canonical_checklist ? cp : cp);
-  const asCentral = (cp: any) => {
+  const asCentral = (cp: any, page: string) => {
     const saved = values.judges; values.judges = { all: { ...(values.enforcer || {}) } };
-    try { const s = sheet(itemsAsked(cp), 'enforcer', null, true); const { links, answer_checks, collisions, concede_answers } = s;
+    try { const s = sheet(itemsAsked(cp), 'enforcer', null, true, page); const { links, answer_checks, collisions, concede_answers } = s;
       return { concede_answers, items: [...links.map((x: any) => ({ ...x, kind: 'link', grade: x.status })), ...answer_checks.map((x: any) => ({ ...x, kind: 'answer_check' })), ...collisions.map((x: any) => ({ ...x, kind: 'collision' }))] };
     } finally { values.judges = saved; }
   };
@@ -210,7 +220,7 @@ export function makeResponders(engine: any, data: any, values: any) {
       if (out && /^(PANEL|RESERVE)_JUDGING/.test(st)) for (const k of ['links', 'answer_checks', 'collisions']) if ((full as any)[k]) (full as any)[k] = (full as any)[k].filter((x: any) => !out.includes(x.id)); // `leave_out`: items the judge forgets on its sheet; it gives them when it is asked again
       return full;
     }
-    if (/^WAVE_BJ_CENTRAL_ENFORCER/.test(st)) return asCentral(cp);
+    if (/^WAVE_BJ_CENTRAL_ENFORCER/.test(st)) return asCentral(cp, textOf(req));
     if (/^WAVE_BJ_RECONSIDERATION_OWN_SENDBACK/.test(st)) { const ids = new Set([...lastAsk(req).matchAll(/^\d+\. ([DCVP]\d+|CK)\b/gm)].map(m => m[1])); const saved = values.judges; const kept = Object.fromEntries([...ids].map(id => [id, pick(saved, seat, `alarm ${id}`, 'alarm')]).filter(x => x[1])); // a grade it changed at the alarm, it keeps when asked again
       values.judges = { ...(saved || {}), [seat]: { ...(saved?.[seat] || {}), ...kept } }; try { return sheet(cp, seat, ids, true, textOf(req)); } finally { values.judges = saved; } }
     if (/^WAVE_BJ_RECONSIDERATION/.test(st)) return { replies: reconsider(cp, seat, lastAsk(req)), result_statement: 'The result follows from the grades above, link by link: each stands on the rows its layers quote.' };
@@ -225,6 +235,7 @@ export function makeResponders(engine: any, data: any, values: any) {
     if (/^PANEL_OVERSIGHT_ANSWERS/.test(st)) return { oversight_answers: [...lastAsk(req).matchAll(/^ITEM ([DCVP]\d+|CK) \([^\n]*YOUR GRADE: ([A-Z_0-9]+)/gm)].map(m => { // `after oversight V8`: the grade the judge gives when Final Oversight finds against it; left out, it keeps its own
       const grade = pick(values.judges, seat, `after oversight ${m[1]}`, 'afteroversight') ?? m[2]; const side = m[1][0] === 'C' ? 'CHALLENGER' : 'DEFENDER'; const own = ownWords(cp, side, 'Romans 1:3', true);
       return { item_id: m[1], answer: grade === m[2] ? 'KEPT' : 'CORRECTED', grade, pressed_verse: quote('Romans 1:3'), quoted_answer: own.words, why_not_fit: null, words: `${m[1]} is graded ${grade} on the rows laid: ${quote('Romans 1:3')}`, layers: layersFor('Romans 1:3', ['Acts 2:30'], `${m[1]} is graded ${grade}`) }; }) };
+    if (/^PANEL_EXIT_INTERVIEW/.test(st)) return 'A made reply. It changes nothing: the verdict is stored.';
     return debaters.respond(cp, req) ?? admins.respond(cp, req);
   };
   const debaters = makeDebaters(engine, data, values);
