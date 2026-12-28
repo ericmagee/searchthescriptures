@@ -1,0 +1,27 @@
+{
+ "name": "model_terra_step_readers",
+ "about": "PAID, not released. Terra 6.1 stands in for both readers of a withdrawal, on both sides of the debate of 12-27 0656.",
+ "engine": "1bff99564",
+ "switches": {
+  "WITHDRAWN_STEP_RULE_ENABLED": "true"
+ },
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "values": {
+  "dashboard": {}
+ },
+ "models": [
+  {
+   "stage": "STEP_TAKEN_BACK_.*",
+   "fam": "openai",
+   "model": "gpt-6.1-terra",
+   "max_tokens": 16000,
+   "expect_tokens": 6000
+  }
+ ],
+ "budget_usd": 0.9,
+ "stop": "PANEL_BUILD"
+}

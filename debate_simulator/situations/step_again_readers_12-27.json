@@ -1,7 +1,7 @@
 {
  "name": "step_again_readers_12-27",
  "about": "As dashboard_12-27: both readers find a step taken back in [DR3] whose words the search does not know; both enforcers confirm that the side rests on it again. The debate ends before the judges.",
- "engine": "5d5b537b7",
+ "engine": "1bff99564",
  "switches": {
   "WITHDRAWN_STEP_RULE_ENABLED": "true"
  },

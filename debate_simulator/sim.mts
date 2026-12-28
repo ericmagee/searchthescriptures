@@ -58,7 +58,7 @@ if (D && before('BAD_TESTIMONY_DASHBOARD')) {
 for (const n of [2, 3]) if (before(`MID_DEBATE_GRANTS_R${n}`) && cp.mid_debate_grants) delete cp.mid_debate_grants[`after_r${n}`];
 // `start.made`: a debate written by hand, material/<name>.txt: TOPIC, then each round under its head `=== CR1`. {{1 Samuel 31:4|}} is filled as reference: "verse", {{1 Samuel 31:4}} without the colon. The material gives the models, the judge order and the agreements; all that belongs to its own debate goes.
 if (S.start.made) {
-  if (S.start.step !== 'PANEL_BUILD') throw new Error('SIMULATOR: a debate written by hand starts at PANEL_BUILD.');
+  if (!['PANEL_BUILD', 'SYNTHESIS'].includes(S.start.step)) throw new Error('SIMULATOR: a debate written by hand starts after its last round, at SYNTHESIS, or at PANEL_BUILD.');
   const text = readFileSync(join(SIM_ROOT, 'material', S.start.made), 'utf8'), topic = /^TOPIC: (.+)$/m.exec(text)?.[1], known = makeData(cp, new Set()).verses; if (!topic) throw new Error('SIMULATOR: the written debate names no TOPIC.');
   const fill = (t: string) => t.replace(/\{\{([^|}]+)(\|?)\}\}/g, (_, ref, colon) => { const m = /^(.+) (\d+):(\d+)$/.exec(ref); const v: any = m && known.get(`${m[1]}|${m[2]}|${m[3]}`); if (!v) throw new Error(`SIMULATOR: ${ref} is not in the material. Add it with add_words.mts.`); return `${ref}${colon ? ':' : ''} "${v.text}"`; });
   const rounds: any = {}; for (const p of text.split(/^=== /m).slice(1)) { const [head, ...body] = p.split('\n'); rounds[head.trim()] = fill(body.join('\n').replace(/\n$/, '')); }

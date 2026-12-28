@@ -1,0 +1,28 @@
+{
+ "name": "model_terra_step_forfeit",
+ "about": "PAID, not released, about 10 cents. Terra 6.1 stands in for both enforcers of the forfeit check on a made debate. F1 (Defender, Matthew 1:25) and F3 (Challenger, Matthew 1:18) are used again and must be CONFIRMED; F2 (Defender, Acts 2:30, only quoted for a press) and F4 (Challenger, a granted fact that stays open) must not.",
+ "engine": "1bff99564",
+ "switches": {
+  "WITHDRAWN_STEP_RULE_ENABLED": "true"
+ },
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "SYNTHESIS",
+  "made": "made_step_again.txt",
+  "sign_again": true
+ },
+ "stop": "EARLY_SAVE",
+ "values": {
+  "dashboard": {}
+ },
+ "models": [
+  {
+   "stage": "FORFEIT_CHECK_R4.*",
+   "fam": "openai",
+   "model": "gpt-6.1-terra",
+   "max_tokens": 8000,
+   "expect_tokens": 2500
+  }
+ ],
+ "budget_usd": 0.4
+}

@@ -1,7 +1,7 @@
 {
  "name": "step_reader_lost_12-27",
  "about": "As step_no_cure_verdict_12-27, but one of the two readers never answers for the Challenger: the check is not complete, nothing is conceded, and the report says so.",
- "engine": "5d5b537b7",
+ "engine": "1bff99564",
  "switches": {
   "WITHDRAWN_STEP_RULE_ENABLED": "true"
  },
