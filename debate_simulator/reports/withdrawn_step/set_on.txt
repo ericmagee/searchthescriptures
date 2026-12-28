@@ -1,0 +1,47 @@
+DIFFERS  after_the_rounds: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 35 pages
+DIFFERS  alarm_own_change: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  all_undecided_12-27: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 44 pages
+DIFFERS  alternate_refused: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 36 pages
+DIFFERS  bad_testimony_counts: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 35 pages
+DIFFERS  challenger_link_broken: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 35 pages
+DIFFERS  charge_oracle_round3: outcome the same, null ; the head is the same; 2 pages; ENDED ROUND_C3 and ROUND_C3
+DIFFERS  charge_plain_round2: outcome the same, null ; the head is the same; 1 pages; ENDED MID_DEBATE_GRANTS_R2 and MID_DEBATE_GRANTS_R2
+DIFFERS  charge_sides_changed: outcome the same, null ; the head is the same; 11 pages; ENDED SYNTHESIS and SYNTHESIS
+DIFFERS  circular_test_asked: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 34 pages
+DIFFERS  circular_test_never_shown: outcome the same, null ; the head is the same; 22 pages; ENDED PANEL_LAYERS_SECOND_JUDGING and PANEL_LAYERS_SECOND_JUDGING
+DIFFERS  collapse_12-25: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 62 pages
+DIFFERS  dashboard_12-25: outcome the same, null ; the head is the same; 2 pages; ENDED PANEL_BUILD and PANEL_BUILD
+DIFFERS  dashboard_12-25_fact_sorted_other: outcome the same, null ; the head is the same; 2 pages; ENDED PANEL_BUILD and PANEL_BUILD
+DIFFERS  dashboard_12-27: outcome the same, null ; the head is the same; 4 pages; ENDED PANEL_BUILD and PANEL_BUILD
+DIFFERS  defender_loses: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 38 pages
+DIFFERS  escaped_quote: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  fault_inner_round_tag: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  first_panel: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  judge_lost: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  late_and_cut: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  link2_narrowed_c5_named: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  made_saul: outcome the same, null ; the head is the same; 13 pages; ENDED PANEL_CURING and PANEL_CURING
+DIFFERS  one_judge_against: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  override_approved: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 53 pages
+DIFFERS  override_refused: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 49 pages
+DIFFERS  p6_bracket_short: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  p6_bracket_wrong: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  p6_cut: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  p6_live_form: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 44 pages
+DIFFERS  p6_live_open_quote: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 45 pages
+DIFFERS  p6_live_two_short: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 45 pages
+DIFFERS  p6_two_violations_dropped: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 44 pages
+DIFFERS  step_again_after_closes_12-27: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 40 pages
+DIFFERS  step_again_readers_12-27: OUTCOME DEFENDER PREVAILS 3-0 to null ; result, undecided, conceded_by_count, taken_back, report_reached, four_layers; 40 pages
+DIFFERS  step_again_readers_part_12-27: outcome the same, DEFENDER PREVAILS 3-0; result, conceded_by_count; 40 pages
+DIFFERS  step_cured_12-27: outcome the same, null ; the head is the same; 4 pages; ENDED PANEL_BUILD and PANEL_BUILD
+DIFFERS  step_no_cure_12-27: outcome the same, null ; conceded_by_count; 4 pages; ENDED PANEL_BUILD and PANEL_BUILD
+DIFFERS  step_no_cure_verdict_12-27: outcome the same, DEFENDER PREVAILS 3-0; result, conceded_by_count; 38 pages
+DIFFERS  step_override_approved_12-27: outcome the same, DEFENDER PREVAILS 3-0; conceded_by_count, taken_back; 68 pages
+DIFFERS  step_override_refused_12-27: outcome the same, DEFENDER PREVAILS 3-0; result, conceded_by_count, taken_back; 68 pages
+DIFFERS  step_reader_lost_12-27: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 39 pages
+DIFFERS  step_readers_part_12-27: outcome the same, null ; the head is the same; 4 pages; ENDED PANEL_BUILD and PANEL_BUILD
+DIFFERS  whole_debate: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 41 pages
+DIFFERS  with_the_save: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 35 pages
+
+b03528129 and 65bfcce60: 0 the same, 45 differ: after_the_rounds, alarm_own_change, all_undecided_12-27, alternate_refused, bad_testimony_counts, challenger_link_broken, charge_oracle_round3, charge_plain_round2, charge_sides_changed, circular_test_asked, circular_test_never_shown, collapse_12-25, dashboard_12-25, dashboard_12-25_fact_sorted_other, dashboard_12-27, defender_loses, escaped_quote, fault_inner_round_tag, first_panel, judge_lost, late_and_cut, link2_narrowed_c5_named, made_saul, one_judge_against, override_approved, override_refused, p6_bracket_short, p6_bracket_wrong, p6_cut, p6_live_form, p6_live_open_quote, p6_live_two_short, p6_two_violations_dropped, step_again_after_closes_12-27, step_again_readers_12-27, step_again_readers_part_12-27, step_cured_12-27, step_no_cure_12-27, step_no_cure_verdict_12-27, step_override_approved_12-27, step_override_refused_12-27, step_reader_lost_12-27, step_readers_part_12-27, whole_debate, with_the_save
