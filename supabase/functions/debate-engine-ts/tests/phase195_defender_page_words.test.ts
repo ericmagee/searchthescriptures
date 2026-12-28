@@ -23,6 +23,8 @@ const SYSTEM: Array<[string, string]> = [
 /** Wall 19612 A, on the Defender's system page alone: the words of three older lines, and Part 9. */
 const AGAIN = 'and, where the block before it stands under an ANSWER: head, with that head written again above it; where it does not, with no heading';
 const before9 = (t: string): string => t.replaceAll(AGAIN, 'and with no heading');
+/** Wall 20547 A, the Oracle's round pages: the sentence on link numbers without its untrue reason. */
+const before265 = (t: string): string => t.replace('a link number by itself does not carry its words.', 'a link number by itself does not point to it, because the C numbers change meaning after Round 2.');
 const PART9 = [P.ORACLE_DEF_WITH_CHILD_BY, P.ORACLE_DEF_GODS_PART_TOLD, P.ORACLE_DEF_OF_WHOM_WAS_BORN, P.ORACLE_DEF_WHOSE_HOUSE, P.ORACLE_DEF_EIGHT_REPLIES].map(p => `\n\n${p}`).join('');
 const ROUNDS = ['D1', 'D2', 'D3', 'D4', 'C1', 'C2', 'C3', 'C4'];
 const page = (k: string, isOracle: boolean, father = true): string =>
@@ -105,7 +107,7 @@ test('P195-5: the pages without the parts are the pages that stood before', () =
   const bare = (t: string, k: string): string =>
     PARTS.filter(([p]) => k.startsWith('D') || p === P.ORACLE_NO_MAN_BEGAT_HIM).reduce((s, [p]) => s.replace(`\n\n${p}`, '').replace(`\n${p}`, ''), t);
   const sums: Record<string, string> = BEFORE;
-  for (const k of ROUNDS) for (const o of [true, false]) for (const f of [true, false]) assert.equal(md5(before10(bare(page(k, o, f), k), o)), sums[`${k}|${o}|${f}`], `${k} ${o} ${f}`);
+  for (const k of ROUNDS) for (const o of [true, false]) for (const f of [true, false]) assert.equal(md5(before265(before10(bare(page(k, o, f), k), o))), sums[`${k}|${o}|${f}`], `${k} ${o} ${f}`);
   const own = system('oracle', 'plain');
   const bareSystem = before10(own.dsys, true).replace(` ${P.ORACLE_DEF_HOW_SHALL_THIS_BE}`, '').replace(`\n\n${P.ORACLE_DEF_JOINED_STEP}\n\n${before10(P.ORACLE_DEF_HEAD_OF_EACH_BLOCK)}\n\n${before10(P.ORACLE_DEF_OF_THE_HOLY_GHOST)}${before10(PART9)}`, '');
   assert.equal(md5(before9(bareSystem)), sums['sys|od']);
