@@ -1,4 +1,11 @@
 import {
+  extractCanonicalChecklist,
+  hasChallengerCr3PremiseList,
+  hasDeclaredChallengerChain,
+  parseDeclaredChainSection,
+  resolveChallengerLabelMapRows,
+} from '../core/verdict_ledger.ts';
+import {
   applyReadersLayersRuleToSystemMessage,
   blankGrantLayersLine,
   buildGrantsLayersSendBackPrompt,
@@ -2429,6 +2436,52 @@ export function extractCr3DefenderAuditBlock(cr3Text: string, cr1Text = ''): str
   return out.join('\n');
 }
 
+/**
+ * Wall 20480 item 2 (a) to (c) and Wall 20482 item 1: the closing pages carry the challenger's round 1 DECLARED
+ * CHAIN as the judges' sheets read it, and for each LINK of [DR3] the chain link that the sheets count it on, from
+ * the one map that both use. A LINK that the map gives no C<n>, or two, has no line. Returns '' where round 1
+ * declared no chain; the page then stays as it was.
+ */
+export function challengerDeclaredChainPageBlock(rounds: DebateCheckpoint['rounds'], page: 'D4' | 'C4'): string {
+  if (!hasDeclaredChallengerChain(rounds)) return '';
+  const chain = parseDeclaredChainSection(rounds.DR1 || '', 'C', 'CHALLENGER').links;
+  const own = page === 'C4';
+  const out = [
+    own
+      ? 'YOUR DECLARED CHAIN -- your round 1 DECLARED CHAIN, read by the system. Keep these numbers in this round: C<n> is link n of this list and no other link; do not renumber, relabel or reorder the links:'
+      : "THE CHALLENGER'S DECLARED CHAIN -- the challenger's round 1 DECLARED CHAIN, read by the system; C<n> is link n of this list and no other link:",
+    // A line that already carries its own number ("1. C1: ...") is not given it twice.
+    ...chain.map(l => (new RegExp(`^[*_\`]*${l.id}\\b`).test(l.claim) ? l.claim : `${l.id}. ${l.claim}`)),
+  ];
+  // With no premise list in [CR3], LINK n is C<n> itself and there is nothing to tell apart.
+  if (!hasChallengerCr3PremiseList(rounds)) return out.join('\n');
+  const checklist = extractCanonicalChecklist(rounds);
+  const linksOfPremise = new Map<number, Set<string>>();
+  for (const c of checklist.collisions || []) {
+    if (c.target_side !== 'CHALLENGER' || !c.chal_link) continue;
+    const ids = linksOfPremise.get(c.premise) || new Set<string>();
+    linksOfPremise.set(c.premise, ids.add(String(c.chal_link).trim().toUpperCase()));
+  }
+  const targets = new Map<number, Set<string>>();
+  for (const row of resolveChallengerLabelMapRows(rounds, checklist)) {
+    if (row.round !== 'DR3') continue;
+    const ids = targets.get(row.linkNum) || new Set<string>();
+    ids.add(row.targetId || '');
+    for (const id of linksOfPremise.get(row.usedPremise ?? row.linkNum) || []) ids.add(id);
+    targets.set(row.linkNum, ids);
+  }
+  const lines = [...targets]
+    .filter(([, ids]) => ids.size === 1 && /^C\d+$/.test([...ids][0]))
+    .map(([n, ids]) => `LINK ${n}: on ${[...ids][0]}`);
+  if (lines.length > 0) {
+    out.push(
+      `The LINK numbers of ${own ? 'your' : "the challenger's"} Link Examination [DR3] follow the defender's premise list and are not the numbers of this chain:`,
+      ...lines,
+    );
+  }
+  return out.join('\n');
+}
+
 export function computeRoundPromptExtras(
   roundKey: RoundKey,
   rounds: DebateCheckpoint['rounds'],
@@ -2481,12 +2534,13 @@ export function computeRoundPromptExtras(
       ? "YOUR DECLARED CHAIN -- your round 1 DECLARED CHAIN, copied verbatim by the system. Keep these numbers in this round: D<n> is link n of this list and no other link; do not renumber, relabel or reorder the links:\n" +
         dLinks.map(l => `D${l.n}. ${l.text}`).join('\n')
       : 'YOUR DECLARED CHAIN: the system found no DECLARED CHAIN heading in your round 1.';
+    const declaredChain = challengerDeclaredChainPageBlock(rounds, 'D4');
     const cBlocks = parseChallengerLinkBlocks(rounds.DR3 || '');
     const cDecl = parseDeclaredLinks(rounds.DR1 || '', 'C');
-    extras.g1cl = cBlocks.length
+    extras.g1cl = declaredChain || (cBlocks.length
       ? `THE C NUMBERS -- the LINK blocks of the challenger's Link Examination [DR3], in its order, read by the system; C<j> is the j-th block and no other${cDecl.length ? ` (the challenger also declared C1..C${cDecl.length} in [DR1]; judges grade C1..Cm by [DR3] LINK blocks)` : ''}:\n` +
         cBlocks.map(b => b.head).join('\n')
-      : '';
+      : '');
     const openPresses = isOracle
       ? computeOpenPressesWithR3([rounds.DR1, rounds.DR2, rounds.DR3], rounds.CR3 || '', rounds.CR3 || '')
       : extractPressedVerses([rounds.DR1, rounds.DR2]).filter(
@@ -2533,12 +2587,13 @@ export function computeRoundPromptExtras(
       ? "THE DEFENDER'S DECLARED CHAIN -- the defender's round 1 DECLARED CHAIN, copied verbatim by the system. Name the defender's links only by these numbers: D<n> is link n of this list and no other:\n" +
         dLinks.map(l => `D${l.n}. ${l.text}`).join('\n')
       : '';
+    const declaredChain = challengerDeclaredChainPageBlock(rounds, 'C4');
     const cBlocks = parseChallengerLinkBlocks(rounds.DR3 || '');
     const cDecl = parseDeclaredLinks(rounds.DR1 || '', 'C');
-    extras.g1cl = cBlocks.length
+    extras.g1cl = declaredChain || (cBlocks.length
       ? `YOUR C NUMBERS -- the LINK blocks of your Link Examination [DR3], in its order, read by the system. Keep these numbers in this round: C<j> is the j-th block and no other${cDecl.length ? ` (or keep your round 1 DECLARED CHAIN C1..C${cDecl.length} consistently; judges grade by [DR3] LINK blocks)` : ''}:\n` +
         cBlocks.map(b => b.head).join('\n')
-      : '';
+      : '');
     grants = harvestSideGrants([
       ['CR1', rounds.CR1],
       ['CR2', rounds.CR2],
