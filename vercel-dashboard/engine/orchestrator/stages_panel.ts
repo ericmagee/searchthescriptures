@@ -254,6 +254,7 @@ import {
   hasFourValidLayers,
   deriveSeatOutcome,
   diffLedgerAgainstReference,
+  extractDeclaredNarrowedLinkIds,
   expandVerseRangesInText,
   extractCanonicalChecklist,
   extractWholeLedgerReconFallback,
@@ -6490,6 +6491,8 @@ function settledConcedes(cp: DebateCheckpoint, ledger: VerdictLedger): Set<strin
  *    item adverse (`MISSES` or `UNANSWERED`, i.e. unanimous blind `MEETS`).
  * Keeps `E-RECON` active for `>=1`-blind breaks/`MISSES`, `UNANSWERED`, `NARROWED_SPARED`,
  * `CONCEDED`, `UNFOOTED_L4`, and de-escalations (`MISSES -> MEETS`, `*_LINK_BROKEN -> UNDERDETERMINED`).
+ * STANDS on a link that its side headed NARROWED TO is not asked for either: the sheet check refuses it
+ * (UNREPORTED_NARROWING), so a judge would accept what the engine then drops (Wall 20457 A).
  */
 export function filterWaveBjReconDiffs(
   seated: JudgeSeatOutcome[],
@@ -6523,12 +6526,25 @@ export function filterWaveBjReconDiffs(
   const diffsBySeat = new Map<string, ReturnType<typeof diffLedgerAgainstReference>>();
   const blockedSeen = new Set<string>();
   const blockedZeroBlindBreaks: Array<{ item_id: string; enforcer_grade: string }> = [];
+  const headedNarrowed = new Set<string>(
+    cp?.rounds
+      ? [...extractDeclaredNarrowedLinkIds(cp.rounds, 'DEFENDER'), ...extractDeclaredNarrowedLinkIds(cp.rounds, 'CHALLENGER')]
+      : [],
+  );
 
   for (const j of seated) {
     const rawDiffs = diffLedgerAgainstReference(j.verdict_ledger!, ref);
     const settled = cp ? settledConcedes(cp, j.verdict_ledger!) : new Set<string>();
     const filteredDiffs = rawDiffs.filter(d => {
       if (d.kind === 'link' && settled.has(d.item_id.trim().toUpperCase()) && d.enforcer_grade !== 'CONCEDED') return false;
+      if (d.kind === 'link' && d.enforcer_grade === 'STANDS' && headedNarrowed.has(d.item_id.trim().toUpperCase())) {
+        const bk = `${d.item_id.trim().toUpperCase()}|STANDS`;
+        if (!blockedSeen.has(bk)) {
+          blockedSeen.add(bk);
+          blockedZeroBlindBreaks.push({ item_id: d.item_id, enforcer_grade: 'STANDS' });
+        }
+        return false;
+      }
       if (d.kind === 'collision') {
         const eg = String(d.enforcer_grade || '').trim().toUpperCase();
         if (WAVE_BJ_BREAK_COLLISION_GRADES.has(eg)) {
@@ -6627,7 +6643,9 @@ export async function runWaveBjReconPhaseForOutcomes(
       rule: 'E-RECON-GUARD',
       item: blk.item_id,
       cure_status: 'RECORD-ONLY',
-      cure_reason: `Blocked 0/${seated.length}-blind E-CENTRAL-REF ${kindLabel} (${blk.item_id}=${blk.enforcer_grade}) from pushing into E-RECON`,
+      cure_reason: blk.enforcer_grade === 'STANDS'
+        ? `Not returned: E-CENTRAL-REF ${blk.item_id}=STANDS; its own side headed ${blk.item_id} NARROWED TO, and the sheet check refuses STANDS for such a link`
+        : `Blocked 0/${seated.length}-blind E-CENTRAL-REF ${kindLabel} (${blk.item_id}=${blk.enforcer_grade}) from pushing into E-RECON`,
       at: new Date().toISOString(),
     });
   }

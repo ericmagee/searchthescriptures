@@ -21,6 +21,7 @@ export type QrSide = 'defender' | 'challenger';
 export type QrForm = 'MEANING' | 'FIT' | 'AGREE';
 
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from './prompt_rules.ts';
+import { challengerDeclaredChainPageBlock, challengerLinkMap, type ChallengerLinkMap } from './challenger_chain.ts';
 import { buildCloseEnforcerMessages, closeEnforcerLayoutForSeat } from '../prompts/intake_prompts.ts';
 
 export interface DebateRoundsInput {
@@ -78,14 +79,18 @@ const JUDGE_CONTRADICTION_SYSTEM_PROMPT =
   '\n\n' +
   "You check each debater against its own earlier words. You bring nothing from outside the words given to you: no doctrine, no training knowledge, no reading of your own. You do not judge who is right, and you do not judge one side by the other side's words.";
 
-const JUDGE_CONTRADICTION_PROMPT =
+const judgeContradictionPrompt = (chainDeclared: boolean): string =>
   "You are the closing enforcer. A debater's Closing Statement may not contradict what the same debater stated in its earlier rounds.\n" +
   "Read each side's Closing Statement against that side's own earlier rounds. The Closing Statements were already read once before the judges sat. Answer every candidate listed below; each was named by a judge after it read the debate. Give each candidate its link.\n" +
   'A contradiction is two statements that cannot both be true. Two sentences of the same Closing Statement that cannot both be true are also a contradiction: quote the first as EARLIER [<CR4 or DR4>] and the second as CLOSING [<CR4 or DR4>]. A closing sentence that asserts again, as the debater\'s own, what it withdrew, dropped or gave up in an earlier round IS a contradiction.\n' +
   'It is NOT a contradiction when the closing sentence: grants, concedes, narrows or withdraws something WITHOUT still asserting a conflicting claim (a lawful withdrawal, narrowing, or compatible grant that drops any conflicting limb is NOT a contradiction; a closing grant or concession that affirms a point that cannot be true together with a claim or link the same side still asserts unwithdrawn, or while keeping a conflicting link, IS CONFIRMED); states or quotes the other side\'s position; answers a press with a further reason the earlier sentence leaves room for; differs only in wording; or differs only by an added reference: the closing sentence quotes words, the whole quotation stands, word for word, in one verse it cites as the rounds of this debate quote that verse, and another verse cited with it, as the rounds quote it, does not hold the whole quotation. Read such a sentence with that added reference removed; if it then agrees with the earlier sentence, it is not a contradiction. A sentence whose own words or point cannot be true with the earlier sentence is still a contradiction, whatever its references. Check the quotation only against the verse text the rounds quote, never against your own reading or memory of a verse.\n' +
   'Read a withdrawal by its meaning, not its words: a closing sentence that says again in other words what the earlier sentence withdrew, dropped or gave up, or rests its reason on it, asserts it again. "Differs only in wording" clears two sentences that make the same claim; it never clears a closing sentence that makes again a claim the debater withdrew. A closing sentence that states only what the debater kept, or rests the same conclusion on other rows, does not assert it again. When the earlier sentence rests no weight on a verse or row, a closing sentence that uses that verse or row as a footing for the same link or the same purpose asserts it again.\n' +
   'Read each candidate\'s closing sentence together with the rows of its CLOSING BLOCK: a closing sentence that draws its point from a row ("So", "Therefore", "Thus") asserts what that row says, so if the earlier sentence withdrew, dropped or rested nothing on that row, the close asserts it again.\n' +
-  "For each contradiction, quote both sentences word for word, each from the round it stands in, and name the link it belongs to: the link whose block in the Closing Statement holds the closing sentence, or, where the block names no link, the link the earlier sentence supports. The defender's links are the numbers of its DECLARED CHAIN in [CR1]; the challenger's links are the numbers of its LINK blocks in [DR3].\n" +
+  "For each contradiction, quote both sentences word for word, each from the round it stands in, and name the link it belongs to: the link whose block in the Closing Statement holds the closing sentence, or, where the block names no link, the link the earlier sentence supports. The defender's links are the numbers of its DECLARED CHAIN in [CR1]; the challenger's links are the numbers of its DECLARED CHAIN in [DR1] (only where it declared none, of its LINK blocks in [DR3])." +
+  (chainDeclared
+    ? ' In your reply LINK <n> is the number of the link in that chain, never the number of a LINK heading in [DR3]; the lines LINK <m>: on C<n> below, where given, name the chain link that a [DR3] heading belongs to.'
+    : '') +
+  '\n' +
   `MANDATORY EXPLICIT ACKNOWLEDGMENT & FOUR-LAYER PROOF: Answer EVERY listed candidate ID with CONFIRMED or NOT A CONTRADICTION plus four-layer proof from the quoted record ONLY ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek word (Strong's) when at issue | [L3] distinct supporting KJV verses, at most 6 verses MAX | [L4] Inference: ${CHAPTER2_LAYER4_RULE_VERBATIM} Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. L4 field length MAX is 130 char.) Do not skip any candidate ID, leave any statement blank, or write NO ANSWER.\n` +
   'Reply with one line per contradiction and per candidate, and nothing else:\n' +
   'CLOSE-CONTRADICTION: <candidate id or NEW> -- <DEFENDER|CHALLENGER> -- LINK <n> -- CONFIRMED | NOT A CONTRADICTION -- EARLIER [<round>] "<words>" -- CLOSING [<CR4 or DR4>] "<words>" -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word (Strong\'s) when at issue> | [L3] <distinct Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>\n' +
@@ -344,7 +349,8 @@ function cecExtractLinks(rounds: DebateRoundsInput): {
 } {
   return {
     DEFENDER: [...new Set(cecExtractDefenderLinks(rounds).map(x => x.n))],
-    CHALLENGER: [...new Set(cecExtractChallengerLinks(rounds).map(x => x.n))],
+    CHALLENGER:
+      challengerLinkMap(rounds)?.declared ?? [...new Set(cecExtractChallengerLinks(rounds).map(x => x.n))],
   };
 }
 
@@ -533,6 +539,36 @@ function cecR4Owner(sd: DebateSide, idx: number, L: string[]): number | null {
     if (n != null) return n;
   }
   return null;
+}
+
+/**
+ * Wall 20500 C 2: the chain link that a `LINK n` heading of [DR3] belongs to, by the one map. No link, or two: null,
+ * and no refusal rests on it.
+ */
+function cecR3ChainOwner(sd: DebateSide, idx: number, L: string[], map: ChallengerLinkMap | null): number | null {
+  const n = cecR3Owner(idx, L);
+  if (n == null || sd !== 'CHALLENGER' || !map) return n;
+  return map.onlyLinkOf(n);
+}
+
+/** A close that heads a link with a number the declared chain does not hold keeps the numbers of the [DR3] headings. */
+export function closeKeepsDr3Numbers(dr4Lines: string[], map: ChallengerLinkMap): boolean {
+  return dr4Lines.some(l => {
+    const h = cecHdr('CHALLENGER', l);
+    return h != null && !map.declared.includes(h);
+  });
+}
+
+/**
+ * Wall 20500 C 3 and C 4: the links that a closing heading can stand for. In a close that keeps the numbers of [DR3]
+ * it can be the link of that number or the link the map gives it. Empty: the heading is no ground to refuse.
+ */
+function cecR4ChainOwners(sd: DebateSide, idx: number, L: string[], map: ChallengerLinkMap | null): number[] {
+  const n = cecR4Owner(sd, idx, L);
+  if (n == null) return [];
+  if (sd !== 'CHALLENGER' || !map) return [n];
+  if (!map.declared.includes(n)) return [];
+  return closeKeepsDr3Numbers(L, map) ? [...new Set([n, ...map.ofHeading(n)])] : [n];
 }
 
 function cecStem(w: string): string {
@@ -988,9 +1024,10 @@ export function buildJudgeContradictionRequests(
     '- Check both sides (DEFENDER [CR1]-[CR4] and CHALLENGER [DR1]-[DR4] statements in the cached transcript above).\n' +
     '- Answer only CONFIRMED or NOT A CONTRADICTION (do not output REVERSED READING).\n\n';
 
+  const chalChainBlock = challengerDeclaredChainPageBlock(F, 'D4');
   const customFinalUser =
     JUDGE_CONTRADICTION_OVERRIDE_HEADER +
-    JUDGE_CONTRADICTION_PROMPT +
+    judgeContradictionPrompt(Boolean(chalChainBlock)) +
     '\n\nCANDIDATES ALREADY NAMED (answer each one by its id):\n' +
     cl +
     "\n\nThe defender's links: " +
@@ -998,7 +1035,9 @@ export function buildJudgeContradictionRequests(
     ' (its DECLARED CHAIN in [CR1]). Its closing round is [CR4].' +
     "\nThe challenger's links: " +
     renderLinks('CHALLENGER') +
-    ' (its LINK blocks in [DR3]). Its closing round is [DR4].' +
+    (chalChainBlock
+      ? ` (its DECLARED CHAIN in [DR1]). Its closing round is [DR4].\n${chalChainBlock}`
+      : ' (its LINK blocks in [DR3]). Its closing round is [DR4].') +
     '\n\nAll eight debate rounds ([CR1]-[CR4], [DR1]-[DR4]) are already provided in the transcript above.';
 
   const roundsMap = {
@@ -1146,6 +1185,7 @@ export function recordJudgeContradictionResults(
   }
 
   const links = build.links || cecExtractLinks(rounds);
+  const chalMap = challengerLinkMap(rounds);
   const cands = build.cands || [];
   const prompt = build.user_prompt || null;
   const RP = replies.map((rep, idx) => {
@@ -1434,7 +1474,7 @@ export function recordJudgeContradictionResults(
       const eHits = cecSrcLine(row.earlier_q, eRaw).filter(i => !cecIsOpp(L_E[i], row.earlier_q));
       if (eHits.length) {
         const o = /3$/.test(row.earlier_round)
-          ? eHits.map(i => cecR3Owner(i, L_E))
+          ? eHits.map(i => cecR3ChainOwner(row.side!, i, L_E, chalMap))
           : eHits.map(i => cecR1Owner(row.side!, i, L_E));
         if (
           o.every(m => m != null && m !== row.link) &&
@@ -1448,8 +1488,8 @@ export function recordJudgeContradictionResults(
     if (L_C && typeof cRaw === 'string' && /4$/.test(row.closing_round)) {
       const cHits = cecSrcLine(row.closing_q, cRaw);
       if (cHits.length) {
-        const o = cHits.map(i => cecR4Owner(row.side!, i, L_C));
-        if (o.every(m => m != null && m !== row.link)) cOwn = [...new Set(o as number[])];
+        const o = cHits.map(i => cecR4ChainOwners(row.side!, i, L_C, chalMap));
+        if (o.every(ns => ns.length > 0 && !ns.includes(row.link!))) cOwn = [...new Set(o.flat())];
       }
     }
     if (eOwn || cOwn) {
@@ -1612,10 +1652,18 @@ export function recordJudgeContradictionResults(
           if (typeof cRaw === 'string' && x.closing_q) {
             const cLines = cRaw.split(/\r?\n/);
             const hits = cecSrcLine(x.closing_q, cRaw);
-            const owners = hits.map(i => cecR4Owner(x.side!, i, cLines)).filter((n): n is number => n != null);
-            if (owners.length > 0 && (links[x.side] || []).includes(owners[0])) {
-              resolvedLink = owners[0];
-            }
+            const owners = hits
+              .map(i => cecR4ChainOwners(x.side!, i, cLines, chalMap))
+              .find(ns => ns.length > 0);
+            // Where the heading can be two links, the block of [DR3] that holds the earlier words tells which.
+            const eRaw = x.earlier_round === 'DR3' ? rounds.DR3 : null;
+            const earlier = eRaw && owners && owners.length > 1
+              ? cecSrcLine(x.earlier_q, eRaw)
+                  .map(i => cecR3ChainOwner(x.side!, i, eRaw.split(/\r?\n/), chalMap))
+                  .find(m => m != null && owners.includes(m))
+              : null;
+            const pick = earlier ?? owners?.[0];
+            if (pick != null && (links[x.side] || []).includes(pick)) resolvedLink = pick;
           }
           x.link = resolvedLink;
           x.note = (x.note ? x.note + '; ' : '') + `resolved consensus link across copies -> LINK ${resolvedLink} (BUG-TS23-8a)`;
