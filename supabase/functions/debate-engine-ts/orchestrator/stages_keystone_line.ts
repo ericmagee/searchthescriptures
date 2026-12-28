@@ -29,12 +29,14 @@ import type { CallCostEntry, DebateCheckpoint, KeystoneLineRecord, OrchestratorT
 export const MARK_OPENING = 'Your DECLARED CHAIN does not bear the mark KEYSTONE: before its last link and before no other.';
 export const ONE_SENTENCE_OPENING =
   'Your keystone holds more than one sentence. Write it as one claim sentence, then Footing: and the footing it exhibits, on the same line.';
+/** A topic or a claim that has its own mark at the end gets no second one. */
+const withStop = (s: string): string => (/[.?!]["\u201d]?$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
 export const topicOpening = (topic: string): string =>
-  `Your last link does not answer the topic. The topic is: ${topic}. Your last link must be your own answer to it: a claim that a verse could speak against.`;
+  `Your last link does not answer the topic. The topic is: ${withStop(topic)} Your last link must be your own answer to it: a claim that a verse could speak against.`;
 /** The question is W3's (draft 7, 3a); the form of the answer is W2's (Wall 20642 C 2). */
 export const topicQuestion = (topic: string, line: string): string =>
   [
-    `The topic is: ${topic}. The side's keystone is: ${line}. Is this line the side's own answer to the topic? A line that hedges, leaves the topic undecided, or states only that scripture is true is NO. Quote the words of the line that answer it, or write NONE. On NO, one sentence says what of the topic the line leaves unanswered.`,
+    `The topic is: ${withStop(topic)} The side's keystone is: ${withStop(line)} Is this line the side's own answer to the topic? A line that hedges, leaves the topic undecided, or states only that scripture is true is NO. Quote the words of the line that answer it, or write NONE. On NO, one sentence says what of the topic the line leaves unanswered.`,
     'Return strict JSON and nothing else: {"items":[{"num":1,"answer":"YES|NO","quote":"<the words of the line, or NONE>","unanswered":"<on NO, the sentence; on YES, NONE>"}]}',
   ].join('\n');
 export const CHAIN_CLOSING =

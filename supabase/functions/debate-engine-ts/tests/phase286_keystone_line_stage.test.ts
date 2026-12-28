@@ -184,3 +184,10 @@ test('P286-6: each page has the frozen keystone words once with the setting on, 
   process.env.KEYSTONE_FROZEN_ENABLED = 'true';
   assert.throws(() => readerWordsFrozen('another page'), /not on this page/);
 });
+
+test('P286-7: the topic and the line keep their own end mark, and get no second one', () => {
+  const q = topicQuestion('Did Christ have a biological father?', 'No man begot him.');
+  assert.ok(q.startsWith("The topic is: Did Christ have a biological father? The side's keystone is: No man begot him. Is this line"), q);
+  assert.ok(topicQuestion('The seed of David', 'He is the seed').startsWith("The topic is: The seed of David. The side's keystone is: He is the seed. Is"));
+  assert.ok(topicOpening('Did Christ have a biological father?').includes('The topic is: Did Christ have a biological father? Your last link'));
+});

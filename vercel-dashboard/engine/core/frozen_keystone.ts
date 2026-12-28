@@ -17,7 +17,7 @@ const KEYSTONE_MARK_RE = /^[\s*_`#>"\u201c\u201d-]*KEYSTONE\s*[*_`]*\s*:\s*[*_`]
 /** A line of the side's own: a quoted line (it opens with a quotation mark or ">") is not one. */
 const KEYSTONE_HEADING_RE = /^[ \t]*(?:#{1,6}[ \t]*)?[*_`]*(?:(?:[-+*\u2022]|\(?\d{1,2}[.)])[*_`]*[ \t]+)?[*_`]*MY\s+KEYSTONE,?\s+AS\s+DECLARED\s*[*_`]*\s*:\s*[*_`]*[ \t]*(.*)$/i;
 const FOOTING_START_RE = /\[\s*L[1-4]\b|\bFooting\s*:/i;
-const LINK_LABEL_RE = /^[\s*_`]*(?:LINK\s+\d+|[CD]\d+|\d+)(?:\s+and\s+conclusion)?(?:\s*\(\s*KEYSTONE\s*\))?\s*[*_`]*\s*(?:[.):]|--|[\u2013\u2014-])\s*[*_`]*\s*/i;
+const LINK_LABEL_RE = /^[\s>*_`\u2022-]*(?:LINK\s+\d+|[CD]\d+|\d+)(?:\s+and\s+conclusion)?(?:\s*\(\s*KEYSTONE\s*\))?\s*[*_`]*\s*(?:[.):]|--|[\u2013\u2014-])\s*[*_`]*\s*/i;
 const VERSE_REF_RE =
   /\b(?:[1-4]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)*\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?(?:\s*,\s*\d{1,3}(?!:))*/g;
 
@@ -109,21 +109,30 @@ export function declaredKeystone(round1: string | null | undefined, side: Keysto
 
 const CHAIN_HEADING_RE = /DECLARED(?:\s+\w+)?\s+CHAIN\b/i;
 const LINK_HEAD = String.raw`[*_\`]*(?:LINK\s+\d+|[CD]\d+|\d+)[*_\`]*\s*(?:[.):]|--|[\u2013\u2014])[*_\`]*\s*`;
-const MARK_BEFORE_LINK_RE = new RegExp(String.raw`^([\s>#-]*)[*_\`]*KEYSTONE[*_\`]*\s*:[*_\`]*\s*(${LINK_HEAD})(?=\S)`, 'i');
-const MARK_IN_BRACKETS_RE = /^([\s>*_`-]*(?:LINK\s+\d+|[CD]\d+|\d+))\s*\(\s*KEYSTONE\s*\)([*_`]*\s*(?:[.):]|--|[\u2013\u2014])[*_`]*)\s*(?:KEYSTONE\s*:\s*)?/i;
-const LINK_LINE_RE = new RegExp(String.raw`^[\s>-]*${LINK_HEAD}(?=\S)`, 'i');
+const MARK_BEFORE_LINK_RE = new RegExp(String.raw`^([\s>#\u2022-]*)[*_\`]*KEYSTONE[*_\`]*\s*:[*_\`]*\s*(${LINK_HEAD})(?=\S)`, 'i');
+const MARK_IN_BRACKETS_RE = /^([\s>*_`\u2022-]*(?:LINK\s+\d+|[CD]\d+|\d+))\s*\(\s*KEYSTONE\s*\)([*_`]*\s*(?:[.):]|--|[\u2013\u2014])[*_`]*)\s*(?:KEYSTONE\s*:\s*)?/i;
+/** "D5 and conclusion:", "C4 (my keystone):": words that only say which link it is, between the number and its mark. */
+const GLOSS = String.raw`(?:and|as|of|or|my|our|the|its|this|chain|final|last|conclusion|keystone|link)`;
+const LINK_GLOSS_RE = new RegExp(
+  String.raw`^([\s>*_\`\u2022-]*(?:\d+\s*[.)]\s*[*_\`]*)?(?:LINK\s+\d+|[CD]\d+)[*_\`]*)\s*(?:\(\s*(${GLOSS}(?:\s+${GLOSS})*)\s*\)|,?\s+(${GLOSS}(?:\s+${GLOSS})*))([*_\`]*\s*(?:[.:]|--|[\u2013\u2014])[*_\`]*)\s*(?:KEYSTONE\s*:\s*)?`,
+  'i',
+);
+const LINK_LINE_RE = new RegExp(String.raw`^[\s>\u2022-]*${LINK_HEAD}(?=\S)`, 'i');
 const LAYER_LINE_RE = /^\s*(?:[-*\u2022]\s*)?[*_`]*(?:\[\s*L[1-4]\b|Footing\s*:)/i;
 
 /**
  * A side may set the mark before the number of the link ("KEYSTONE: C4: ...") or in brackets behind it
- * ("C4 (KEYSTONE): ..."). No reader of the chain knows such a line, so the mark is set after the number. No word is
- * changed.
+ * ("C4 (KEYSTONE): ..."). No reader of the chain knows such a line, so the mark is set after the number. In the chain
+ * itself a gloss of the number ("D5 and conclusion:") is left out, since a line with it is not read as a link and the
+ * link above it would pass for the keystone. No word of a claim is changed.
  */
 export function withMarkAfterNumber(round1: string): string {
   const lines = String(round1 || '').split(/\r?\n/);
   const from = lines.findIndex(l => CHAIN_HEADING_RE.test(l));
   if (from < 0) return round1;
+  let inChain = true;
   for (let i = from; i < lines.length; i++) {
+    if (i > from && /^\s*#{1,6}\s/.test(lines[i])) inChain = false;
     if (/^[\s*_`>#-]*KEYSTONE[\s*_`]*:[\s*_`]*$/i.test(lines[i])) {
       let j = i + 1;
       while (j < lines.length && !lines[j].trim()) j++;
@@ -132,6 +141,12 @@ export function withMarkAfterNumber(round1: string): string {
       }
     }
     lines[i] = lines[i].replace(MARK_BEFORE_LINK_RE, '$1$2KEYSTONE: ').replace(MARK_IN_BRACKETS_RE, '$1$2 KEYSTONE: ');
+    if (inChain) {
+      // "* **D5:**" is not read as a link either; "- **D5:**" is.
+      lines[i] = lines[i].replace(/^(\s*)\*(\s+)(?=[*_`]*(?:LINK\s+\d+|[CD]\d+)\b)/i, '$1-$2');
+      lines[i] = lines[i].replace(LINK_GLOSS_RE, (whole: string, head: string, a: string | undefined, b: string | undefined, end: string) =>
+        `${head}${end} ${/keystone/i.test(a || b || '') || /KEYSTONE\s*:\s*$/i.test(whole) ? 'KEYSTONE: ' : ''}`);
+    }
   }
   return lines.join('\n');
 }
@@ -142,7 +157,7 @@ function lastLinkAt(lines: string[], line: string): number {
   return -1;
 }
 const MARKED_LINK_RE =
-  /^([\s>-]*(?:[*_`]*(?:LINK\s+\d+|[CD]\d+|\d+)[*_`]*\s*(?:[.):]|--|[\u2013\u2014])(?:[*_`]*(?=\s))?\s*){1,2})([*_`]*)KEYSTONE\s*([*_`]*)\s*:\s*([*_`]*)\s*/i;
+  /^([\s>\u2022-]*(?:[*_`]*(?:LINK\s+\d+|[CD]\d+|\d+)[*_`]*\s*(?:[.):]|--|[\u2013\u2014])(?:[*_`]*(?=\s))?\s*){1,2})([*_`]*)KEYSTONE\s*([*_`]*)\s*:\s*([*_`]*)\s*/i;
 /** The line without the mark KEYSTONE:; its numbers, its words and its bold type stay. */
 const withoutMark = (line: string): string =>
   line.replace(MARKED_LINK_RE, (_, label: string, open: string, a: string, b: string) => {
@@ -165,6 +180,8 @@ export function withReturnedKeystone(round1: string, reply: string | null | unde
   const now = declaredKeystone(sent, side);
   if (!now.link) return null;
   const before = declaredKeystone(round1, side);
+  // A chain that breaks off above the last link brings no keystone: its lower link is not taken for one.
+  if (before.link && Number(now.link.slice(1)) < Number(before.link.slice(1)) && !isMarked(now.line)) return null;
   if (!before.link) return `${round1.trimEnd()}\n\n${sent.slice(sent.search(CHAIN_HEADING_RE))}`;
   const lines = round1.split(/\r?\n/);
   const at = lastLinkAt(lines, before.line);

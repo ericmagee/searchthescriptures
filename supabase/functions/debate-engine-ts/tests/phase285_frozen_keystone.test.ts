@@ -218,3 +218,28 @@ test('P285-15: a reply that is no such line is no answer', () => {
     assert.equal(retypedKeystoneLine(line, later('Joseph raised him.')), 'Joseph raised him.');
   }
 });
+
+test('P285-16: a gloss of the number or a list mark hides no last link, in Round 1 and in the returned chain; both sides', () => {
+  for (const [L, side] of [['D', 'DEFENDER'], ['C', 'CHALLENGER']] as const) {
+    for (const label of ['5. **#5 and conclusion:** @', '**#5 and conclusion:** @', '#5 and conclusion: @', '**#5 (conclusion):** @', '**#5, my conclusion:** @',
+      '- #5 (my keystone): @', '- **#5:** @', '\u2022 #5: @', '* **#5:** @', '**#5 (KEYSTONE and conclusion):** @', '5. #5 (and conclusion): @', '**#5 and my keystone** \u2014 @']) {
+      const chain = (claim: string): string => withMarkAfterNumber(
+        `## DECLARED CHAIN\n${L}1: One thing is so. Footing: Luke 1:1\n${L}4: The rows name Joseph. Footing: Luke 2:48\n${label.replace('#', L).replace('@', claim)}`);
+      const round = `${chain('Christ had a father. Footing: Acts 2:30')}\n\n### Proof for ${L}5 and conclusion: Christ had a father`;
+      const first = declaredKeystone(round, side);
+      assert.deepEqual([first.link, first.claim], [`${L}5`, 'Christ had a father.'], label);
+      const back = withReturnedKeystone(round, chain('KEYSTONE: Christ had a father. Footing: Acts 2:30'), side);
+      const now = declaredKeystone(back, side);
+      assert.deepEqual([now.link, now.claim, now.faults], [`${L}5`, 'Christ had a father.', []], label);
+      assert.ok(back!.includes(`### Proof for ${L}5 and conclusion: Christ had a father`), label);
+      assert.ok(back!.includes(`${L}4: The rows name Joseph.`), label);
+    }
+  }
+});
+test('P285-17: a returned chain that breaks off above the last link brings no keystone; both sides', () => {
+  for (const [L, side] of [['D', 'DEFENDER'], ['C', 'CHALLENGER']] as const) {
+    const round = `## DECLARED CHAIN\n${L}1: One thing is so. Footing: Luke 1:1\n${L}2: The rows name Joseph. Footing: Luke 2:48\n${L}3: Christ had a father. Footing: Acts 2:30`;
+    assert.equal(withReturnedKeystone(round, `DECLARED CHAIN\n${L}1: One thing is so. Footing: Luke 1:1\n${L}2: The rows name Joseph. Foot`, side), null);
+    assert.equal(declaredKeystone(withReturnedKeystone(round, `${L}3: KEYSTONE: Christ had a father. Footing: Acts 2:30`, side), side).claim, 'Christ had a father.');
+  }
+});
