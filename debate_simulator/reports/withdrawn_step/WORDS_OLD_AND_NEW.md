@@ -4,6 +4,10 @@ NOT LIVE. For your yes by name before it goes live. Printed by a program from th
 
 **What the rule does.** A side that takes back a whole step in its own words loses each link that step stood under, the keystone included. Where it takes back a line to cure its own bad testimony, the link is kept and the entry still counts. Where it uses that line again later, it forfeits the debate. Both sides alike.
 
+**On the keystone, for you to see by name.** In part B: 2 (Commitment 15, when a keystone reads WITHDRAWN); 4 (The rule itself, whole, before the rule on kept words, for the judges); 5 (The same for the Central Enforcer); 6 (The same for Final Oversight); 11 (The Enforcer on a withdrawal, the rule before it); 22 (A cure concedes no link); 24 (NEW BLOCK, after the line on the keystone, in every round); 32 (The two approvers, when a judge overrides a concede for a withdrawn step). In part C: K1 to K8, the places where a keystone graded WITHDRAWN is checked. All say one thing: a keystone counts as withdrawn when its own side took back the keystone itself or a whole step of it, in any round; the cure of a bad testimony line is no such withdrawal.
+
+**What the paid test showed, and what it did not.** One model (Terra 6.1), one stored debate (27 December), and one short made debate for the forfeit check; the readers' page was run twice, the other two once; $1.52 in all. The forfeit check answered all four of its items rightly. The readers read every line rightly on their second run. The judge saw that a withdrawal was a cure and rightly kept the link. The same judge also conceded another link, C3, for a verse that had been laid under no link; that was wrong. The line A5 is written against it, and no model has read that line yet. How the debaters, the other judges and the enforcers use these words, only a live debate can show.
+
 ## PART A. NEW SINCE YOUR YES
 
 The first paid test showed that a reader could take an old line, where a step was only laid, for its withdrawal. These words close that, and a cure that is only said again in a later round no longer costs the link.
@@ -46,7 +50,15 @@ The rest of that page stays as you approved it.
 
 > WEAKEST quotes a line withdrawn or narrowed away from that took no step of the link with it, or a line withdrawn or narrowed as a CURE.
 
-### A5. How two cases are settled
+### A5. The report, where a step was laid under no link
+
+**Old words:** none
+
+**New words:**
+
+> Both readings find that this line takes back or narrows a step that was laid under no link. It concedes no link by itself.
+
+### A6. How two cases are settled
 
 1. What a cure only narrowed can still be withdrawn later. That later withdrawal concedes the link.
 2. A step narrowed a second time concedes nothing by this rule. The judges grade it by the rule on kept words.
@@ -496,5 +508,47 @@ Written by the team after your yes, so that the same rule stands wherever a keys
 > WITHDRAWN STEP CHECK AFTER ROUND 4 (<side>): NOT COMPLETE. Nothing is conceded from it.
 > WITHDRAWN STEP NOT ENTERED: A READING DID NOT PASS ITS CHECKS
 > This line concedes nothing by itself.
+> Both readings find that this line takes back or narrows a step that was laid under no link. It concedes no link by itself.
 > FORFEIT CHECK DISPUTED (<side>)
 > One enforcer confirms that this side later rests a link again on what it took back or gave up. The other does not. It is no forfeit, and the later line concedes nothing by itself. What the earlier words concede is not changed by this.
+
+## PART D. THE HEADINGS AND REPLY FORMS OF THE NEW PAGES
+
+They tell a model where each thing stands and in what form to answer. They carry no rule.
+
+### The page of the two readers
+
+**Old words:** none
+
+**New words:**
+
+> THE LINKS OF THIS SIDE:
+> THE ROUNDS OF THIS SIDE, each block with the links it stands under:
+> NUMBERED LINES OF THIS SIDE:
+> THAT SIDE'S OPEN ENTRIES SHOWN BEFORE THAT ROUND:
+> YOUR ANSWER WAS NOT WHOLE:
+> {"items":[{"num":<n>,"kind":"WITHDRAWN|NARROWED|NONE","step":"[<round>] ...","laid_under":["<link>"],"cure":"YES|NO","layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"statement":"..."}]}
+
+### The page of the two approvers
+
+**Old words:** none
+
+**New words:**
+
+> THE LINK (WHOLE):
+> THE WORDS THAT TAKE IT BACK (WHOLE):
+> THE STEP WHERE IT WAS LAID (WHOLE):
+> "taken_back":"<the step, in its words; then what the words keep of it, or NOTHING>"
+> the verse on which the step stood, whole
+
+### The page of the forfeit check
+
+**Old words:** none
+
+**New words:**
+
+> WHERE IT MAY HAVE BEEN LAID:
+> LATER LINES FOUND BY THE SEARCH:
+> Reply with ONE line per item in exact form, one of these two:
+> FORFEIT: <id> -- CONFIRMED -- LINE [<round>] "<that line, whole>" --
+> FORFEIT: <id> -- NOT CONFIRMED --
