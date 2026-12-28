@@ -153,3 +153,26 @@ test('Wall 20717 E 1: a LINK head that names its chain link is that link, both s
   assert.deepEqual([...c].sort(), [['C1', 4], ['C2', 4]]);
   assert.deepEqual([...d].sort(), [['D1', 4], ['D2', 4]]);
 });
+
+test('Wall 20737 A: both readers take the chain link that a LINK head names, in Rounds 3 and 4, turned or not, both sides', () => {
+  const at = (round: 'R3' | 'R4', lines: string[]): Array<[string[], Array<[string, number]>]> => (['CHALLENGER', 'DEFENDER'] as const).map(side => {
+    const own = side === 'CHALLENGER' ? 'D' : 'C';
+    const text = ['# Round', '', ...lines].join('\n\n');
+    const r: Record<string, string> = side === 'CHALLENGER'
+      ? { CR1: '', CR2: '', CR3, CR4: '', DR1, DR2: '', DR3: '', DR4: '' }
+      : { CR1: swapped(DR1), CR2: '', CR3: '', CR4: '', DR1: '', DR2: swapped(CR3), DR3: '', DR4: '' };
+    r[`${own}${round}`] = side === 'CHALLENGER' ? text : swapped(text);
+    const c = (id: string): string => id.replace('D', 'C');
+    return [[...extractDeclaredNarrowedLinkIds(r, side)].map(c).sort(), [...findLastRoundOfOwnLinks(r, side)].map(([id, n]): [string, number] => [c(id), n]).sort()];
+  });
+  for (const [round, n] of [['R3', 3], ['R4', 4]] as const) {
+    for (const head of [`### LINK 3 (chain C1): ${KEPT}`, `### LINK 3 [premise 3, chain C1]: ${KEPT}`, `### LINK 3: ${KEPT} (premise 3, chain C1)`, `### LINK 3: ${KEPT} (premise 3, chain C1).`]) {
+      for (const [ids, last] of at(round, [head])) assert.deepEqual([ids, last], [['C1'], [['C1', n]]], `${round} ${head}`);
+    }
+    // No gloss names the link: both readers fall back to the same number, and a sentence that speaks of a chain names none.
+    for (const [ids, last] of at(round, [`### LINK 3: ${KEPT} It stands with chain C1.`])) assert.deepEqual(last.map(([id]) => id), ids);
+  }
+  for (const head of [`### LINK 2 (chain C1): ${KEPT}`, `### LINK 2: ${KEPT} (premise 2, chain C1)`]) {
+    for (const [ids, last] of at('R4', [head, '### LINK 6: SUPPORTED.'])) assert.deepEqual([ids, last], [['C1'], [['C1', 4], ['C3', 4]]], head);
+  }
+});

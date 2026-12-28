@@ -3869,13 +3869,20 @@ function premiseOfHead(annot: string | undefined, linkNum: number): number {
   return Number.isInteger(named) && named >= 1 && named <= 12 ? named : linkNum;
 }
 
-/** The declared link that a head names in words, `LINK <n> (chain C<k>)` or `(chain D<k>)`; a range names none. */
-function chainLinkOfHead(head: string, side: LedgerSide, declared: { has(id: string): boolean }): string | null {
+/**
+ * The declared link that the line of a `LINK <n>` head names in words, `(chain C<k>)` or `(chain D<k>)`: in the gloss
+ * behind the number, else in the gloss that ends the line. A range names none, and a sentence that speaks of a chain
+ * is no gloss. Every reader of these heads asks here, in every round, before the premise map and before the number.
+ */
+function chainLinkOfHead(line: string, side: LedgerSide, declared: { has(id: string): boolean }): string | null {
   const p = side === 'DEFENDER' ? 'D' : 'C';
-  const id = head
-    .match(new RegExp(`\\bchain\\s+(${p}(?:\\d+|K))\\b(?!\\s*(?:to|through|thru|-|\\u2013|\\u2014)\\s*${p}(?:\\d+|K)\\b)`, 'i'))?.[1]
-    .toUpperCase();
-  return id && declared.has(id) ? id : null;
+  const named = new RegExp(`\\bchain\\s+(${p}(?:\\d+|K))\\b(?!\\s*(?:to|through|thru|-|\\u2013|\\u2014)\\s*${p}(?:\\d+|K)\\b)`, 'i');
+  const gloss = '(?:\\s*(?:\\[[^\\]\\n]*\\]|\\([^()\\n]*\\)))+';
+  for (const where of [`^LINK\\s+\\d+(${gloss})`, `(${gloss})\\s*[.;,]?\\s*$`]) {
+    const id = line.match(new RegExp(where, 'i'))?.[1].match(named)?.[1].toUpperCase();
+    if (id && declared.has(id)) return id;
+  }
+  return null;
 }
 
 /**
@@ -4286,20 +4293,21 @@ export function findLastRoundOfOwnLinks(
   const chalDeclaredLast = side === 'CHALLENGER' && hasDeclaredChallengerChain(rounds);
   const chalPremMapLast = chalDeclaredLast ? challengerPremiseMapForRounds(rounds) : null;
   const closeByPremise = closeHeadsByPremise(rounds, side);
-  const checklist = closeByPremise ? extractCanonicalChecklist(rounds) : null;
+  const checklist = side === 'DEFENDER' || chalDeclaredLast ? extractCanonicalChecklist(rounds) : null;
   const declared = new Set((checklist ? (side === 'DEFENDER' ? checklist.defender_links : checklist.challenger_links) : []).map(l => l.id.toUpperCase()));
   forEachOwnRoundLine(rounds, side, (line, _clean, rk) => {
     const n = Number(rk[2]);
     const lm = line.match(linkHeadRe);
     if (lm) {
       const resolved =
-        n === 4 && closeByPremise
-          ? chainLinkOfHead(lm[2] || '', side, declared) || closeByPremise.get(premiseOfHead(lm[2], Number(lm[1])))
+        chainLinkOfHead(line, side, declared) ||
+        (n === 4 && closeByPremise
+          ? closeByPremise.get(premiseOfHead(lm[2], Number(lm[1])))
           : ownLinkId(side, Number(lm[1]), lm[2], {
               chalDeclaredInDr1: chalDeclaredLast,
               premiseToLink: chalPremMapLast,
               roundKey: rk,
-            });
+            }));
       if (resolved) out.set(resolved, n);
       return;
     }
