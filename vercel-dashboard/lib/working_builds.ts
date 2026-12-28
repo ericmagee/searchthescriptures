@@ -83,6 +83,9 @@ export const WORKING_BUILDS: readonly string[] = [
   // The words on undecided presses; a break meets the answer to every verse it rests on; a link struck as circular shows
   // the TEST in its statement. Both sides alike.
   'UNDECIDED_PRESSES_FINAL_ENABLED',
+  // Where both Dashboard readers found a violation and the statement of the first cannot be sent, the statement of the
+  // second is sent in its place, and the report says so. Both sides alike.
+  'SECOND_ADMIN_STATEMENT_ENABLED',
 ];
 
 /**
