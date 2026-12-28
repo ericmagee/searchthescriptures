@@ -243,3 +243,26 @@ test('P285-17: a returned chain that breaks off above the last link brings no ke
     assert.equal(declaredKeystone(withReturnedKeystone(round, `${L}3: KEYSTONE: Christ had a father. Footing: Acts 2:30`, side), side).claim, 'Christ had a father.');
   }
 });
+
+test('P285-18: a no holds for each word joined by "or" or "nor", not for one after a comma alone (Wall 20731 C 2, C 4)', () => {
+  const claim = 'Christ had a father.';
+  for (const no of ['I have not narrowed, changed or withdrawn it.', '(neither narrowed nor changed)', 'neither narrowed, changed, nor withdrawn', 'I concede nothing in it.',
+    "I haven't changed it.", 'No part of it is withdrawn.', 'I will not give it up.', 'never narrowed, never changed']) assert.equal(saysItChangesTheKeystone(claim, `${claim} ${no}`), false, no);
+  for (const yes of ['It is not withdrawn, narrowed to this.', 'not changed but narrowed', 'I do not change it and narrow it', 'I concede nothing but the last word', 'I limit it to this.',
+    'I give up the rest.', 'I give the rest up.', 'I drop the rest.', 'I restrict it.', 'I abandon it.']) assert.equal(saysItChangesTheKeystone(claim, `${claim} ${yes}`), true, yes);
+});
+test('P285-19: the retyped line is read in quotation marks, behind ">" and beside the wrong one it corrects (Wall 20731 C 1)', () => {
+  const [declared, right, wrong] = ['D2: KEYSTONE: Christ had a father. Footing: Luke 2:48', 'MY KEYSTONE, AS DECLARED: Christ had a father.', 'MY KEYSTONE, AS DECLARED: Joseph was a just man.'];
+  for (const reply of [`"${right}"`, `\u201c${right}\u201d`, `> ${right}`, `> "${right}"`, `I had written:\n${wrong}\nCorrected:\n${right}`, `MY KEYSTONE, AS DECLARED:\n"Christ had a father."`]) {
+    assert.equal(checkKeystoneLine(declared, `MY KEYSTONE, AS DECLARED: ${retypedKeystoneLine(declared, reply)}`).state, 'SAME', reply);
+  }
+  assert.equal(retypedKeystoneLine(declared, `> ${wrong}`), 'Joseph was a just man.');
+  assert.equal(checkKeystoneLine(declared, 'MY KEYSTONE, AS DECLARED: Christ had ~~a father~~.').state, 'DIFFERENT');
+});
+
+test('P285-20: words before a verse in the footing are no name of a book (Wall 20731 X14)', () => {
+  const declared = 'D2: KEYSTONE: Christ had a father. Footing: Luke 2:48';
+  const state = (footing: string): string => checkKeystoneLine(declared, `MY KEYSTONE, AS DECLARED: Christ had a father. ${footing}`).state;
+  for (const same of ['Footing: Luke 2:48', '[L1] 2 Samuel 7:12', '[L1] Song of Solomon 1:1, 2', '[L1 Matthew 1:16; L3 Romans 1:3]', 'Footing: Wisdom of Solomon 2:13']) assert.equal(state(same), 'SAME', same);
+  for (const other of ['[L1] Before The Law Only Matthew 1:16', '[L1] Only Matthew 1:16', 'Footing: By Name Luke 2:48']) assert.equal(state(other), 'DIFFERENT', other);
+});

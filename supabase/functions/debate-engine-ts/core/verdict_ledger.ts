@@ -6190,7 +6190,7 @@ export function deriveSeatOutcome(
 
 /** What stands on a sheet and on the pages of the judges beside a keystone that gave no answer to the topic. */
 export const NO_TOPIC_ANSWER_LINE =
-  'NO ANSWER TO THE TOPIC: both keystone readers said so of this keystone in Round 1, and it gave none when it was sent back once. Its side cannot prevail by it.';
+  'NO ANSWER TO THE TOPIC: both keystone readers said so of this keystone in Round 1, and it gave none when it was sent back once. Its side cannot win by it.';
 
 /**
  * Pure panel aggregator: strict majority (`> n / 2`, e.g., 2 of 3) with same verdict word decides,

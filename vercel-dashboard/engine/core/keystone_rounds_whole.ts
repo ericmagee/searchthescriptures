@@ -89,8 +89,28 @@ export function quoteFault(c: KeystoneChange, side: BadTestimonySide, rounds: La
   if (!laterRoundsOf(side).includes(c.round)) return 'NO LATER ROUND OF THAT SIDE';
   if (words.split(' ').length < 3 || !normalizeOverlapText(String(rounds[c.round] || '')).includes(words)) return 'NOT IN THAT ROUND';
   if (quotesOtherSideWhole(c.quote, c.round, side, rounds)) return "THE OTHER SIDE'S WORDS";
+  if (standsOnlyInQuotationMarks(words, String(rounds[c.round] || '')) && otherSideWroteBefore(words, c.round, side, rounds)) return "THE OTHER SIDE'S WORDS";
   const declared = declaredKeystone(rounds[side === 'DEFENDER' ? 'CR1' : 'DR1'], side);
   return repeatsTheDeclaredSentence(c.quote, String(rounds[c.round] || ''), declared) ? 'THE DECLARED SENTENCE ITSELF' : '';
+}
+
+/** True where each place of the words in the round is inside quotation marks (They wrote: "..."). */
+function standsOnlyInQuotationMarks(words: string, round: string): boolean {
+  let quoted = false;
+  const rest = round
+    .split(/\r?\n/)
+    .map(l => l.replace(/\u201c([^\u201c\u201d]*)\u201d|"([^"]*)"/g, (whole, a?: string, b?: string) => {
+      if (!normalizeOverlapText(a ?? b ?? '').includes(words)) return whole;
+      quoted = true;
+      return ' | ';
+    }))
+    .join('\n');
+  return quoted && !normalizeOverlapText(rest).includes(words);
+}
+
+function otherSideWroteBefore(words: string, round: BadTestimonyRoundKey, side: BadTestimonySide, rounds: LaterRounds): boolean {
+  const order: BadTestimonyRoundKey[] = ['CR1', 'DR1', 'CR2', 'DR2', 'CR3', 'DR3', 'CR4', 'DR4'];
+  return order.slice(0, order.indexOf(round)).some(k => k.startsWith(side === 'DEFENDER' ? 'DR' : 'CR') && normalizeOverlapText(String(rounds[k] || '')).includes(words));
 }
 
 /**

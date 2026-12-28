@@ -186,3 +186,16 @@ test('P289-9: a returned entry finds its own number, an empty field takes nothin
   assert.equal(layersOf(2, { changes: [{ quote: LESSER }, { layers: LAYERS }] }).layers.l1, LAYERS.l1); // both, in their order
   assert.deepEqual(withMendedChanges(list, list, { changes: [] }), list);
 });
+
+test("P289-10: the other side's sentence inside quotation marks enters nothing, also where the reader leaves the marks out; said bare it enters (Wall 20731 C 3)", () => {
+  const theirs = 'Joseph was no man of the loins of Christ.';
+  for (const s of SIDES) {
+    const fault = (third: string, more: Record<string, string> = {}): string => quoteFault(
+      { num: 1, round: `${s.k}3` as never, quote: theirs, act: 'CHANGES', layers: LAYERS as never }, s.side, { ...roundsOf(s, third), [`${s.o}2`]: `They speak. ${theirs}`, ...more });
+    assert.equal(fault(`They wrote: "${theirs}"`), "THE OTHER SIDE'S WORDS");
+    assert.equal(fault(`They wrote: \u201c${theirs}\u201d and more.`), "THE OTHER SIDE'S WORDS");
+    assert.equal(fault(`They wrote: "${theirs}"\nI say it too: ${theirs}`), '');
+    assert.equal(fault(theirs), '');
+    assert.equal(fault(`My own words: "${theirs}"`, { [`${s.o}2`]: 'They speak of another thing.', [`${s.o}4`]: theirs }), '', 'words the other side did not write before stay its own');
+  }
+});

@@ -246,6 +246,12 @@ export async function stageKeystoneLine(cpIn: DebateCheckpoint, transports: Orch
     });
     reply = res.text;
     paid = { ...cp, call_costs: [...cp.call_costs, toCallCostEntry('KEYSTONE_LINE', seat.seat, seat.api_model, res)] };
+    cp = paid;
+    // An empty reply, or one cut by its length, is a call that failed, as in the other steps of the engine.
+    const finish = String(res.normalized_finish_reason || res.finish_reason || '').toLowerCase();
+    if (!String(reply || '').trim() || finish === 'length' || finish === 'max_tokens') {
+      throw new Error(`the reply was ${String(reply || '').trim() ? 'cut by its length' : 'empty'} (finish_reason=${finish || 'unknown'})`);
+    }
   } catch (e) {
     // A call that failed is no word of the side: nothing is held against it.
     return on(withRecord(headed(cp), { ...base, state: 'NOT_ASKED', declared: declared.claim, note: String((e as Error)?.message || e).slice(0, 300) }));

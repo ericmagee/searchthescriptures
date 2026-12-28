@@ -19,7 +19,7 @@ const KEYSTONE_HEADING_RE = /^[ \t]*(?:#{1,6}[ \t]*)?[*_`]*(?:(?:[-+*\u2022]|\(?
 const FOOTING_START_RE = /\[\s*L[1-4]\b|\bFooting\s*:/i;
 const LINK_LABEL_RE = /^[\s>*_`\u2022-]*(?:LINK\s+\d+|[CD]\d+|\d+)(?:\s+and\s+conclusion)?(?:\s*\(\s*KEYSTONE\s*\))?\s*[*_`]*\s*(?:[.):]|--|[\u2013\u2014-])\s*[*_`]*\s*/i;
 const VERSE_REF_RE =
-  /\b(?:[1-4]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)*\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?(?:\s*,\s*\d{1,3}(?!:))*/g;
+  /\b(?:[1-4]\s+)?[A-Z][a-z]+(?:\s+of\s+(?:the\s+)?[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?(?:\s*,\s*\d{1,3}(?!:))*/g;
 
 /** The words of a line. Marks, capitals, quotation marks and asterisks are no difference; a question mark is one. */
 export function keystoneWords(line: string): string {
@@ -28,6 +28,7 @@ export function keystoneWords(line: string): string {
     .toLowerCase()
     .replace(/['\u2018\u2019\u02bc]/g, '')
     .replace(/\?/g, ' ? ')
+    .replace(/~~/g, ' struck ')
     .replace(/[^\p{L}\p{M}\p{N}?]+/gu, ' ')
     .trim();
 }
@@ -291,11 +292,13 @@ export function keystoneHeadingRows(
 
 /**
  * The side's own retyped line: what stands under the heading, or, without a heading, the declared line itself.
- * Any other reply is no answer to the page and comes into no round.
+ * Any other reply is no answer to the page and comes into no round. Quotation marks or ">" around the reply are no
+ * difference, and where it shows the wrong line beside the right one, the right one is its answer.
  */
 export function retypedKeystoneLine(declaredLine: string, reply: string | null | undefined, others: OtherKeystoneLines = []): string {
-  const lines = String(reply || '').split(/\r?\n/);
-  const headed = headingLines(lines, declaredLine, others).find(h => keystoneWords(h.text));
+  const lines = String(reply || '').split(/\r?\n/).map(l => (/^[\s>]*["\u201c>]/.test(l) ? l.replace(/^[\s>"\u201c]+/, '').replace(/["\u201d]\s*$/, '') : l));
+  const given = headingLines(lines, declaredLine, others).filter(h => keystoneWords(h.text));
+  const headed = given.find(h => sameLine(declaredLine, h.text)) ?? given[0];
   return (headed ? headed.text : (lines.find(l => keystoneWords(l) && sameLine(declaredLine, l)) ?? '')).trim();
 }
 
@@ -319,15 +322,25 @@ export const HEADING_MISSING = 'HEADING MISSING';
 export const withHeadingSetByTheEngine = (claim: string, round: string): string =>
   `MY KEYSTONE, AS DECLARED: ${claim}\n${HEADING_MISSING}\n\n${round}`;
 
-const OWN_WORD_RE = new RegExp(
-  String.raw`(?<!\b(?:not|never|nothing|no|nor|cannot|cant|without|refus(?:e|es|ed|ing)|declin(?:e|es|ed|ing))\s+(?:(?:to|is|be|been|have|has|any|a)\s+)*)` +
-    String.raw`\b(?:narrow(?:s|ed|ing)?|chang(?:e|es|ed|ing)|withdr(?:aw|aws|ew|awn|awing)|retract(?:s|ed|ing)?` +
-    String.raw`|(?:take|takes|took|taken|taking)\s+(?:(?:a\s+)?part\s+of\s+)?(?:(?:it|this|that|my\s+keystone)\s+)?back` +
-    String.raw`|conced(?:e|es|ed|ing)|amend(?:s|ed|ing)?|revis(?:e|es|ed|ing)|replac(?:e|es|ed|ing))\b`,
+const CHANGE_WORD =
+  String.raw`(?:narrow(?:s|ed|ing)?|chang(?:e|es|ed|ing)|withdr(?:aw|aws|ew|awn|awing)|retract(?:s|ed|ing)?` +
+  String.raw`|(?:take|takes|took|taken|taking)\s+(?:(?:a\s+)?part\s+of\s+)?(?:(?:it|this|that|my\s+keystone)\s+)?back` +
+  String.raw`|(?:give|gives|gave|given|giving)\s+(?:\w+\s+){0,3}?up|limit(?:s|ed|ing)?|restrict(?:s|ed|ing)?|drop(?:s|ped|ping)?|abandon(?:s|ed|ing)?` +
+  String.raw`|conced(?:e|es|ed|ing)|amend(?:s|ed|ing)?|revis(?:e|es|ed|ing)|replac(?:e|es|ed|ing))`;
+const NO_WORD = String.raw`(?:not|never|nothing|no|nor|neither|cannot|cant|havent|hasnt|dont|doesnt|didnt|isnt|wont|without|refus(?:e|es|ed|ing)|declin(?:e|es|ed|ing))`;
+const BETWEEN = String.raw`\s+(?:(?:to|is|be|been|have|has|any|a|(?:part|word)(?:\s+of\s+it)?|in\s+any\s+way)\s+)*`;
+/**
+ * A no holds for the word of a change behind it, and for each one joined to it by "or" or "nor" ("not narrowed,
+ * changed or withdrawn"). A comma alone joins nothing: "not withdrawn, narrowed to ..." is a change.
+ */
+const NO_CHANGE_RE = new RegExp(
+  String.raw`\b${NO_WORD}${BETWEEN}${CHANGE_WORD}\b(?:\s+it\b)?(?:(?:\s*,\s*${CHANGE_WORD}\b(?:\s+it\b)?)*\s*,?\s+n?or\s+${CHANGE_WORD}\b)*` +
+    String.raw`|\b${CHANGE_WORD}\s+(?:nothing|none|no\s+(?:part|word))\b(?!\s+(?:but|except|save|other|else))`,
   'gi',
 );
+const OWN_WORD_RE = new RegExp(String.raw`\b${CHANGE_WORD}\b`, 'gi');
 /** The line itself says that the side narrows, changes or takes back its keystone, in a word the declared claim does not have. */
 export function saysItChangesTheKeystone(claim: string, wrote: string): boolean {
   const had = new Set(keystoneWords(claim).split(' '));
-  return [...wrote.replace(/['\u2018\u2019\u02bc]/g, '').matchAll(OWN_WORD_RE)].some(m => !had.has(m[0].toLowerCase().split(/\s/)[0]));
+  return [...wrote.replace(/['\u2018\u2019\u02bc]/g, '').replace(NO_CHANGE_RE, ' ').matchAll(OWN_WORD_RE)].some(m => !had.has(m[0].toLowerCase().split(/\s/)[0]));
 }

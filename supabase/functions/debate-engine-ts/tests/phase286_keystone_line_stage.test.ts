@@ -146,7 +146,7 @@ test('P286-4b: a side that says it narrows its keystone gets no page; its own wo
 test('P286-4c: a heading still missing, or a call that failed, is set by the engine and marked', async () => {
   for (const s of SIDES) {
     const wait = afterRoundKeystoneLine(cpOf(s, { [s.first]: chain(s.d), [s.third]: 'LINK 1\nText.' }, `${s.d}3`, FIRST(s)), `${s.d}3`);
-    for (const [reply, state] of [['', 'MISSING_AGAIN'], [new Error('timeout'), 'NOT_ASKED']] as const) {
+    for (const [reply, state] of [['I will comply.', 'MISSING_AGAIN'], ['', 'NOT_ASKED'], [new Error('timeout'), 'NOT_ASKED']] as const) {
       const out = await stageKeystoneLine(wait, answers(reply));
       assert.equal(out.keystone_lines?.at(-1)?.state, state);
       assert.equal(out.rounds[s.third], 'MY KEYSTONE, AS DECLARED: Christ had a biological father, Joseph.\nHEADING MISSING\n\nLINK 1\nText.');
@@ -190,4 +190,21 @@ test('P286-7: the topic and the line keep their own end mark, and get no second 
   assert.ok(q.startsWith("The topic is: Did Christ have a biological father? The side's keystone is: No man begot him. Is this line"), q);
   assert.ok(topicQuestion('The seed of David', 'He is the seed').startsWith("The topic is: The seed of David. The side's keystone is: He is the seed. Is"));
   assert.ok(topicOpening('Did Christ have a biological father?').includes('The topic is: Did Christ have a biological father? Your last link'));
+});
+
+test('P286-8: an empty reply, or one cut by its length, is a failed call and no word of the side (Wall 20731 B); both sides', async () => {
+  const cut = (finish_reason: string, text: string, no = false): OrchestratorTransports => ({ llm: { call: async (r: { seat: string; messages: Array<{ content: string }> }) =>
+    /^terra-/.test(r.seat)
+      ? { text: r.messages.at(-1)!.content.startsWith('The topic is:') ? readerSays(no ? 'NO' : 'YES') : 'I accept.', usage: {}, cost_usd: 0 }
+      : { text, finish_reason, usage: {}, cost_usd: 0 } } }) as unknown as OrchestratorTransports;
+  for (const s of SIDES) {
+    for (const [finish, text] of [['stop', ''], ['length', 'DECLARED CH'], ['max_tokens', `MY KEYSTONE, AS DECLARED: Christ had`]]) {
+      const one = await stageKeystoneLine(afterRoundKeystoneLine(cpOf(s, { [s.first]: chain(s.d) }, `${s.d}1`), `${s.d}1`), cut(finish, text, true));
+      assert.deepEqual([one.keystone_lines?.at(-1)?.state, one.keystone_lines?.at(-1)?.no_topic_answer], ['NOT_ASKED', undefined]);
+      assert.equal(one.call_costs.filter(c => c.stage === 'KEYSTONE_LINE').length, 1, 'the call is paid for all the same');
+      const third = await stageKeystoneLine(afterRoundKeystoneLine(cpOf(s, { [s.first]: chain(s.d), [s.third]: 'MY KEYSTONE, AS DECLARED: Joseph was a just man.' }, `${s.d}3`, FIRST(s)), `${s.d}3`), cut(finish, text));
+      assert.equal(third.keystone_lines?.at(-1)?.state, 'NOT_ASKED');
+      assert.equal(third.rounds[s.third], 'MY KEYSTONE, AS DECLARED: Joseph was a just man.');
+    }
+  }
 });
