@@ -1,6 +1,6 @@
 # The live package of 28 December
 
-Commit **9bd9b7c157d1b3987b93f2b3a67016ef83e14e70**, nine commits on the live version a66f18d1f. Nothing here is live.
+Commit **b03528129a495e96c0136ca1df703fb412635c6a**, ten commits on the live version a66f18d1f. It takes the place of 9bd9b7c15, which was withdrawn: its later steps refused right corrections. Nothing here is live.
 
 | File | What it is |
 |---|---|
