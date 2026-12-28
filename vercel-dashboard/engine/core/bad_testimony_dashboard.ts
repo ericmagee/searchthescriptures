@@ -26,6 +26,7 @@ import {
 } from './circular_checks.ts';
 import { concededByBoth, enteredConcedeStands, latestWithdrawalOf, withdrawalLine } from './record_repairs.ts';
 import type { CircularChecks } from './circular_checks.ts';
+import type { AuditAccount } from './audit_account.ts';
 import { declaredLinksBlock, linkOf, linkOfTwo, linkSaid, withLinkField } from './reader_link.ts';
 import { bindsNoGrade } from './circular_ground.ts';
 import { agreeWithNoLine, concedeRepairsEnabled } from './concede_repairs.ts';
@@ -10072,6 +10073,8 @@ export interface Phase2P6SeatAuditRecord {
   glm?: Phase2P6ReaderAuditRecord;
   luna?: Phase2P6ReaderAuditRecord;
   complete: boolean;
+  /** Issue 9 (Wall 20397): what became of each violation that a reader named. */
+  account?: AuditAccount;
 }
 
 export interface Phase2P6AuditReply {
@@ -11829,6 +11832,50 @@ export function parseP6AuditReply(rawObj: Record<string, unknown> | null): Phase
   };
 }
 
+export const P6_POINT_FOR_FLAG: Record<string, 'STRONGEST' | 'WEAKEST'> = {
+  named: 'WEAKEST',
+  void_ground: 'WEAKEST',
+  none_unanswered: 'WEAKEST',
+  taken_back: 'WEAKEST',
+  passed_over: 'WEAKEST',
+  unanswered: 'STRONGEST',
+};
+
+/** The side a named violation speaks of, from its number alone (WALL-17702 E, #5950 #7): never from the prose of `why`. */
+export function p6ViolationSide(
+  id: string,
+  expectedPoint: 'STRONGEST' | 'WEAKEST' | null,
+  sealedStatement?: JudgeStatementEntry[] | null,
+  pageItems?: Phase2PageNumberedItem[] | null,
+): BadTestimonySide | null {
+  const idUp = String(id || '').trim().toUpperCase();
+  if (/^D\d+\b/.test(idUp) || /\bDEFENDER\b/.test(idUp)) return 'DEFENDER';
+  if (/^(?:C\d+|CK)\b/.test(idUp) || /\bCHALLENGER\b/.test(idUp)) return 'CHALLENGER';
+  // Fallback 1: resolve against sealedStatement entry for expectedPoint
+  if (sealedStatement && idUp) {
+    const matchedStmt = sealedStatement.filter(
+      st =>
+        st.point === expectedPoint &&
+        (String(st.id || '').trim().toUpperCase() === idUp ||
+          String(st.against || '').trim().toUpperCase() === idUp),
+    );
+    if (matchedStmt.length === 1) return matchedStmt[0].side;
+  }
+  // Fallback 2: resolve numbered page line against pageItems
+  const numM = idUp.match(/^(?:LINE[_\s]*)?(\d+)$/);
+  if (numM) {
+    const it = new Map((pageItems || []).map(x => [x.num, x])).get(Number(numM[1]));
+    if (it) return it.side;
+  }
+  return null;
+}
+
+/** What became of one of GLM's statements in the matching: the violation it became, or why it became none. */
+export interface P6MatchFate {
+  violation?: Phase2ViolationStatement;
+  why?: 'NO_LAYERS' | 'NOT_AGREED' | 'NO_SIDE' | 'NO_COMMITMENT' | 'NO_JUDGE_WORDS';
+}
+
 /**
  * Draft 11 P6: matches GLM and Luna P6 replies for one judge.
  * - A reading-based violation enters ONLY when BOTH GLM and Luna answer YES on the same point/flag.
@@ -11845,6 +11892,8 @@ export function matchDualP6Violations(params: {
   sealedStatement?: JudgeStatementEntry[] | null;
   pageItems?: Phase2PageNumberedItem[] | null;
   startNum?: number;
+  /** Filled with one fate for each of GLM's statements, in order. */
+  fates?: P6MatchFate[];
 }): Phase2ViolationStatement[] {
   if (!params.glm || !params.luna) return [];
   const normCommit = normalizeOverlapText(params.commitmentsText);
@@ -11861,14 +11910,6 @@ export function matchDualP6Violations(params: {
 
   // Rev 2 Item 11 (B-5a): key per-point P6 agreement STRICTLY by `(side, expectedPoint, flag)` with
   // ZERO `agreedFlagAny` fallback. Reject any per-point violation whose side cannot be resolved!
-  const POINT_FOR_FLAG: Record<string, 'STRONGEST' | 'WEAKEST'> = {
-    named: 'WEAKEST',
-    void_ground: 'WEAKEST',
-    none_unanswered: 'WEAKEST',
-    taken_back: 'WEAKEST',
-    passed_over: 'WEAKEST',
-    unanswered: 'STRONGEST',
-  };
   const pointFlags = ['named', 'void_ground', 'none_unanswered', 'taken_back', 'passed_over', 'unanswered'] as const;
   const pointFlagSet = new Set<string>(pointFlags);
   for (const gIt of params.glm.items) {
@@ -11881,62 +11922,31 @@ export function matchDualP6Violations(params: {
     }
   }
 
-  const pageItemByNum = new Map<number, Phase2PageNumberedItem>(
-    (params.pageItems || []).map(it => [it.num, it]),
-  );
-
-  const inferViolationSide = (
-    gv: Phase2P6ViolationDraft,
-    expectedPoint: 'STRONGEST' | 'WEAKEST',
-  ): BadTestimonySide | null => {
-    const idUp = String(gv.id || '').trim().toUpperCase();
-    // WALL-17702 E (#5950 #7): infer side ONLY from structured `id`, `sealedStatement`, or `pageItems`
-    // -- never from free prose in `why` (which can mention the opposite side).
-    if (/^D\d+\b/.test(idUp) || /\bDEFENDER\b/.test(idUp)) return 'DEFENDER';
-    if (/^(?:C\d+|CK)\b/.test(idUp) || /\bCHALLENGER\b/.test(idUp)) return 'CHALLENGER';
-    // Fallback 1: resolve against sealedStatement entry for expectedPoint
-    if (params.sealedStatement && idUp) {
-      const matchedStmt = params.sealedStatement.filter(
-        st =>
-          st.point === expectedPoint &&
-          (String(st.id || '').trim().toUpperCase() === idUp ||
-            String(st.against || '').trim().toUpperCase() === idUp),
-      );
-      if (matchedStmt.length === 1) return matchedStmt[0].side;
-    }
-    // Fallback 2: resolve numbered page line against pageItems
-    const numM = idUp.match(/^(?:LINE[_\s]*)?(\d+)$/);
-    if (numM) {
-      const it = pageItemByNum.get(Number(numM[1]));
-      if (it) return it.side;
-    }
-    return null;
-  };
-
   const requireP6Layers = readersLayersRuleEnabled() && leftOutLayersConsequenceEnabled();
   const out: Phase2ViolationStatement[] = [];
   let nextNum = params.startNum ?? 1;
-  const seenKey = new Set<string>();
+  const seenKey = new Map<string, Phase2ViolationStatement>();
+  const drop = (why: P6MatchFate['why']): void => void params.fates?.push({ why });
   for (const gv of params.glm.violations) {
-    if (requireP6Layers && !hasValidDecisionLayers(gv.layers, true)) continue;
+    if (requireP6Layers && !hasValidDecisionLayers(gv.layers, true)) { drop('NO_LAYERS'); continue; }
     const isGlobal = agreedGlobalKinds.has(gv.kind);
     if (!isGlobal) {
-      if (!pointFlagSet.has(gv.kind)) continue;
-      const expectedPoint = POINT_FOR_FLAG[gv.kind];
-      const side = inferViolationSide(gv, expectedPoint);
-      if (!side) continue;
-      if (!agreedPointKeys.has(`${side}|${expectedPoint}|${gv.kind}`)) continue;
+      if (!pointFlagSet.has(gv.kind)) { drop('NOT_AGREED'); continue; }
+      const expectedPoint = P6_POINT_FOR_FLAG[gv.kind];
+      const side = p6ViolationSide(gv.id, expectedPoint, params.sealedStatement, params.pageItems);
+      if (!side) { drop('NO_SIDE'); continue; }
+      if (!agreedPointKeys.has(`${side}|${expectedPoint}|${gv.kind}`)) { drop('NOT_AGREED'); continue; }
     }
     const dedupKey = `${gv.kind}|${gv.id.toUpperCase()}`;
-    if (seenKey.has(dedupKey)) continue;
+    const first = seenKey.get(dedupKey);
+    if (first) { params.fates?.push({ violation: first }); continue; }
     // B-5b (Draft 11 line 336): enforce minimum length on both `sentence` (>=12 chars) and
     // `judge_words` (>=6 chars, NEVER skipping quote verification on blank/<6 chars!).
     const normSent = normalizeOverlapText(gv.sentence);
     const normWords = normalizeOverlapText(gv.judge_words);
-    if (!normSent || normSent.length < 12 || !normCommit.includes(normSent)) continue;
-    if (!normWords || normWords.length < 6 || !normJudge.includes(normWords)) continue;
-    seenKey.add(dedupKey);
-    out.push({
+    if (!normSent || normSent.length < 12 || !normCommit.includes(normSent)) { drop('NO_COMMITMENT'); continue; }
+    if (!normWords || normWords.length < 6 || !normJudge.includes(normWords)) { drop('NO_JUDGE_WORDS'); continue; }
+    const violation: Phase2ViolationStatement = {
       num: nextNum++,
       seat: params.seat,
       source: 'P6_DUAL_READER',
@@ -11949,7 +11959,10 @@ export function matchDualP6Violations(params: {
       layers: gv.layers,
       item_id: gv.id || undefined,
       judge_action: 'DID NOT ANSWER',
-    });
+    };
+    seenKey.set(dedupKey, violation);
+    params.fates?.push({ violation });
+    out.push(violation);
   }
   return out;
 }

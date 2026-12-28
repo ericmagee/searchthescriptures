@@ -1,3 +1,10 @@
+import {
+  auditStatementsOnlyInSendBack,
+  buildAuditAccount,
+  type AuditReaderSaid,
+  type AuditReaderTag,
+} from '../core/audit_account.ts';
+import { displayModelName } from '../core/model_display_names.ts';
 import { answerCheckConditionEnabled, checkConditionLines, checkStatementIs, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from '../core/answer_check_condition.ts';
 import { answerBesideAnotherGrade, answerBesideGradeLine, approvedKey, concedeRepairsEnabled, linkIdOf } from '../core/concede_repairs.ts';
 import { reasonIsCircular } from '../core/break_words.ts';
@@ -59,6 +66,7 @@ import {
   isPhase2JudgesActive,
   isPhase2TwoCallActive,
   matchDualP6Violations,
+  type P6MatchFate,
   parseP6AuditReply,
   PHASE2_A4_SEND_BACK_TAIL,
   PHASE2_P6_AUDIT_PROMPT,
@@ -12361,7 +12369,7 @@ export async function stagePanelP6Audit(
           readerTag: 'GLM' | 'LUNA',
           model: string,
           fam: ModelSeatConfig['fam'],
-        ): Promise<{ parsed: ReturnType<typeof parseP6AuditReply>; audit: Phase2P6ReaderAuditRecord; droppedNoLayers: boolean }> => {
+        ): Promise<{ parsed: ReturnType<typeof parseP6AuditReply>; audit: Phase2P6ReaderAuditRecord; droppedNoLayers: boolean; said: Pick<AuditReaderSaid, 'obj' | 'noLayers' | 'late'> }> => {
           const rT0 = Date.now();
           const stageName = `PANEL_P6_AUDIT_${readerTag}`;
           const baseP6Messages: Array<{ role: string; content: string }> = [
@@ -12469,6 +12477,7 @@ export async function stagePanelP6Audit(
               }
             }
             let droppedNoLayers = false;
+            const said: Pick<AuditReaderSaid, 'obj' | 'noLayers' | 'late'> = { obj: p6Obj, noLayers: [], late: [] };
             if (p6Obj && readersLayersRuleEnabled()) {
               let noLayers = listDecisionsWithoutLayers(p6Obj);
               if (leftOutLayersConsequenceEnabled() && noLayers.length > 0) {
@@ -12504,7 +12513,9 @@ export async function stagePanelP6Audit(
                       p6SendBackFailed = true;
                     } else {
                       const merged = mergeLayersSendBackReply(p6Obj, sbObj, noLayers);
+                      said.late = auditStatementsOnlyInSendBack(p6Obj, sbObj);
                       p6Obj = merged.mergedObj;
+                      said.obj = p6Obj;
                       noLayers = merged.stillMissingIds;
                     }
                   } catch (sbErr) {
@@ -12523,6 +12534,7 @@ export async function stagePanelP6Audit(
                 }
                 if (noLayers.length > 0) {
                   droppedNoLayers = true;
+                  said.noLayers = noLayers;
                   const missingSet = new Set(noLayers);
                   const sanitized: Record<string, unknown> = { ...p6Obj };
                   if (Array.isArray(sanitized.items)) {
@@ -12565,6 +12577,7 @@ export async function stagePanelP6Audit(
             return {
               parsed: parsedOk ? parsed : null,
               droppedNoLayers,
+              said,
               audit: {
                 model,
                 finish_reason: fr,
@@ -12592,6 +12605,7 @@ export async function stagePanelP6Audit(
             return {
               parsed: null,
               droppedNoLayers: false,
+              said: { obj: null, noLayers: [], late: [] },
               audit: {
                 model,
                 finish_reason: 'error',
@@ -12643,6 +12657,8 @@ export async function stagePanelP6Audit(
           j.raw_text || '',
           j.step2_retry_raw_text || '',
         ].join('\n');
+        const pageItems = collectPageNumberedItems(cp.bad_testimony_dashboard).all_items;
+        const fates: P6MatchFate[] = [];
         const rawP6Viols = matchDualP6Violations({
           seat: j.seat,
           glm: glmRes.parsed,
@@ -12650,11 +12666,29 @@ export async function stagePanelP6Audit(
           commitmentsText,
           judgeReplyText: judgeReplyCorpus,
           sealedStatement: sealedStmt,
-          pageItems: collectPageNumberedItems(cp.bad_testimony_dashboard).all_items,
+          pageItems,
           startNum: codeViols.length + 1,
+          fates,
         });
         // B-5c (Draft 11 L336): deduplicate P6 reading violations against code-proved violations.
         p6Viols = dedupP6AgainstCodeViolations(rawP6Viols, codeViols);
+        // Issue 9 (Wall 20397): what became of each violation that either reader named.
+        const saidBy = (reader: AuditReaderTag, res: typeof glmRes): AuditReaderSaid => ({
+          reader,
+          name: displayModelName(res.audit.model),
+          taken: res.parsed,
+          lost: res.audit.truncated ? 'it was cut off at its limit' : res.audit.error,
+          ...res.said,
+        });
+        p6AuditRecords[j.seat].account = buildAuditAccount({
+          glm: saidBy('GLM', glmRes),
+          luna: saidBy('LUNA', lunaRes),
+          fates,
+          codeViolations: codeViols,
+          sentP6: p6Viols,
+          sealedStatement: sealedStmt,
+          pageItems,
+        });
       }
 
       alreadyAudited.add(j.seat);

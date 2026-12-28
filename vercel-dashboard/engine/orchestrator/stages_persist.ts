@@ -7,6 +7,7 @@ import {
   resolveBadTestimonyDashboardConfig,
   type StudentBadTestimonyReportPayload,
 } from '../core/bad_testimony_dashboard.ts';
+import { formatAuditAccount } from '../core/audit_account.ts';
 import { krulText, unwrapJudgeTextForDisplay } from '../core/cure.ts';
 export { unwrapJudgeTextForDisplay };
 import { formatJudgeExitInterviewSection } from '../core/exit_interview.ts';
@@ -1006,6 +1007,16 @@ export function formatDebateMarkdown(
       .filter(l => !/^\s*\[AUDIT\b/i.test(l) && !/^\s*\(AUDIT v61:/i.test(l) && !/^\s*\[REMOVED SEAT:/i.test(l))
       .join('\n')
       .trim();
+  // Issue 9 (Wall 20397, 20399 A 1): printed here only. It never enters raw_text or verdict_raw, so no model and no
+  // reader of the RESULT line meets it.
+  const auditAccountBlock = (j: JudgeSeatOutcome, head: string): string => {
+    const dash = cp.bad_testimony_dashboard;
+    const lines = formatAuditAccount(
+      dash?.phase2_p6_audit_records?.[j.seat],
+      dash?.phase2_judge_violations?.[j.seat] || j.phase2_violations || [],
+    );
+    return lines ? `${head} THE JUDGE'S RECORD, EACH VIOLATION NAMED BY THE AUDIT\n\n${lines}` : '';
+  };
   const formatJudgeBody = (j: JudgeSeatOutcome): string => {
     const raw = unwrapJudgeTextForDisplay(j.raw_text || '');
     const cureLogs = cp.enforcer_log.filter(e => e.seat === j.seat && e.kind === 'cure');
@@ -1040,8 +1051,10 @@ export function formatDebateMarkdown(
         ? '### FIRST JUDGING SHEET, NOT COUNTED\n\n' +
           noMarkers(unwrapJudgeTextForDisplay(j.first_judging_sheet))
         : '';
+    const auditBlock = auditAccountBlock(j, '###');
     return (
       cleaned +
+      (auditBlock ? '\n\n' + auditBlock : '') +
       (cureNotes.length ? '\n\n' + cureNotes.join('\n') : '') +
       tieNotice +
       (exitInterviewBlock ? '\n\n' + exitInterviewBlock : '') +
@@ -1070,7 +1083,8 @@ export function formatDebateMarkdown(
               ? '\n\n#### FIRST JUDGING SHEET, NOT COUNTED\n\n' +
                 noMarkers(unwrapJudgeTextForDisplay(j.first_judging_sheet))
               : '';
-          return `### ${formatTranscriptSeat(j.seat, j.api_model)} (${j.api_model}) -- ${j.removed_reason || 'removed'}\n\n${stripLegacyPartialPrefix(noMarkers(disp), disp)}${firstSheetBlock}`;
+          const auditBlock = auditAccountBlock(j, '####');
+          return `### ${formatTranscriptSeat(j.seat, j.api_model)} (${j.api_model}) -- ${j.removed_reason || 'removed'}\n\n${stripLegacyPartialPrefix(noMarkers(disp), disp)}${auditBlock ? '\n\n' + auditBlock : ''}${firstSheetBlock}`;
         })
         .join('\n\n')
     : '';
