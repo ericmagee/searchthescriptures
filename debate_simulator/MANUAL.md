@@ -6,7 +6,7 @@ A simulation is never a debate. Every result says `SIMULATION, NOT A LIVE DEBATE
 
 ## 1. Quick start
 
-Node 22 or later, and git. Nothing to install, except to play the save: once, `cd debate_simulator && npm ci --ignore-scripts`. From the root of the repository:
+Node 22 or later, and git. Nothing to install, except for `with_the_save` and `whole_debate`, which play the save: once, `cd debate_simulator && npm ci --ignore-scripts`. From the root of the repository:
 
 ```
 node --experimental-strip-types --no-warnings debate_simulator/sim.mts debate_simulator/situations/first_panel.json --quiet
