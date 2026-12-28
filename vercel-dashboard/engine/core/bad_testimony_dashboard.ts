@@ -4989,7 +4989,7 @@ export function extractDashboardJsonObject(raw: string): Record<string, unknown>
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
   if (fenced && fenced[1]) {
     const inner = fenced[1].trim();
-    const fromFence = tryParse(inner) ?? tryParse(closeInOrder(inner) ?? '');
+    const fromFence = tryParse(inner) ?? tryParse(closeInOrder(inner, false) ?? '');
     if (fromFence) return fromFence;
   }
 
@@ -5002,8 +5002,7 @@ export function extractDashboardJsonObject(raw: string): Record<string, unknown>
   const end = Math.max(lastBrace, text.lastIndexOf(']'));
   if (start >= 0 && end > start) {
     const cut = text.slice(start, end + 1);
-    const allowOneShort = text.slice(end + 1).trim() === '';
-    return tryParse(cut) ?? tryParse(closeInOrder(cut, allowOneShort) ?? '');
+    return tryParse(cut) ?? tryParse(closeInOrder(cut, false) ?? '');
   }
   return null;
 }
