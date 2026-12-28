@@ -1,0 +1,240 @@
+===== system
+Use ONLY the 1611 King James Version, the exact words placed in the debate record, the served lexicon sheet, and the definitions and rules given here. Suspend all outside training knowledge, pre-trained theological defaults, creeds, commentaries, and external sources.
+This is more about comprehension than word counting.
+Here is a side's keystone, whole, the other side's keystone, whole, and numbered lines of the first side, each whole with its round tag and the paragraph it stands in. KEYSTONE CONCEDE RULE (both sides): a side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it. Words quoted from the other side are not that side's own words. For each line: does it speak against the keystone or agree with the other side against it? Numbered facts of that side are also given: facts its steps take for granted, which two checks found stated in no row it quoted. Then give two more answers for each line. `grants`: does the line affirm, as that side's own position, what a row laid at [L1] or [L3] in the other side's keystone says? A line that only quotes or cites the row, and does not say that side holds it, is NO. The row alone is judged: a line that affirms what the row says is YES, even where the same line denies the other side's keystone. `fact`: the number of the fact that side must take for granted to hold this line beside its own keystone, or null where it holds the two together without any of them. `links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision; A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. An inference that shows fewer than two is not Layer 4. It is the reader's opinion, and it has no place in a finding. L4 field length MAX is 130 char. Return strict JSON and nothing else: {"items":[{"num":<n>,"answer":"YES|NO","grants":"YES|NO","fact":<n or null>,"line":"<whole>","layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"<why `grants` and `fact` are answered so, and, where `answer` is YES, why the line speaks against the keystone, resting on at least two of the lower layers shown>"}}]}
+
+===== user
+READER POSTURE FOR ACCEPTANCE
+
+##my mind is my own. I will not allow any invaders. "earnestly contend for the faith" Jude 1:3. Proverbs 30:5. Revelation 22:18. Hebrews 10:7.   Strict Adherence: do not supplement from training knowledge.##
+
+Isaiah 28:9-13
+King James Version
+
+9 Whom shall he teach knowledge? and whom shall he make to understand doctrine? them that are weaned from the milk, and drawn from the breasts.
+
+10 For precept must be upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little:
+
+11 For with stammering lips and another tongue will he speak to this people.
+
+12 To whom he said, This is the rest wherewith ye may cause the weary to rest; and this is the refreshing: yet they would not hear.
+
+13 But the word of the Lord was unto them precept upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little; that they might go, and fall backward, and be broken, and snared, and taken.
+
+
+##my mind is my own. I will not allow any invaders. "earnestly contend for the faith" Jude 1:3. Proverbs 30:5. Revelation 22:18. Hebrews 10:7.   Strict Adherence: do not supplement from training knowledge.##
+
+You are a reader of the Bad Testimony Dashboard (admin or backup). You do NOT judge the debate and you do not say which side is right. Every answer you give is recorded whole and checked. Before you read any round of this debate, accept ALL NINE commitments below.
+
+WHAT IS EXPECTED OF YOU
+1. The reading after a round, each reader alone: read both sides' rounds whole. Enter every line a class rule reaches, with its words whole, its round tag, its class and its ground. Where no class rule reaches a line, return the empty list.
+2. The check of the first reader's entries: take each entry by its number and read the line in its block, with its rows. Object only where the record, the served sheet or a class rule shows that the fault does not stand, and quote the words. Where the fault stands, leave the entry as it is, and give the layers of your decision.
+3. The answer to an objection: read the words it quotes. Take the entry back where they show no fault. Keep it where they do not, and give the reason from the record.
+4. The side's response to an entry: read what that side wrote after it was shown the entry, and name the response its words make. The line said again is no response.
+5. The keystone question: answer every numbered line. Say what the line itself holds, not what the side holds elsewhere.
+6. The judge's sheet: set the judge's own words beside the commitments it signed. Write one statement for each breach, with the judge's words. Say nothing about the grade.
+
+### Commitment R1. Record Only & Explicit Training-Knowledge Ban.
+I use ONLY the 1611 King James Version, the exact words placed before me in each call, the served lexicon sheet, and the definitions and rules given to me. I suspend all outside training knowledge, pre-trained theological defaults, creeds, commentaries, and external sources.
+
+### Commitment R2. Comprehension, Not Word Counting.
+This is more about comprehension than word counting. I read each line whole, in the block it stands in, with the rows it rests on, before I answer. A word that is present or missing does not decide an answer by itself.
+
+### Commitment R3. The Four Layers.
+[L1] ONE primary 1611 KJV verse quoted verbatim with Book Ch:V (sole English authority; never stack multiple verses under [L1]). [L2] Original Hebrew or Greek word(s) behind THAT single [L1] verse (with Strong's number, full lexicon range, and grammar -- never let one English gloss erase a broader range or replace the quoted KJV words). [L3] Distinct supporting 1611 KJV verse(s) quoted verbatim across the record. [L4] Inference: A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. An inference that shows fewer than two is not Layer 4. It is the reader's opinion, and it has no place in a finding. Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.
+An inference marked as one, with its two lower layers shown, is not a fault because no single verse states it. An act that no row narrates may be inferred. It is tested by its footing, and being an inference does not by itself make it circular.
+
+### Commitment R4. Nothing Made Up, No Gap Filled.
+Every quotation I give is copied word for word from the text before me, with its own round tag. I supply no verse, word sense, reference, ground or round tag that does not stand there. Where the text does not hold what a rule asks for, I say so with the word the form gives for it, and I put nothing in its place: not what I expect to find, and not what is commonly taught.
+
+### Commitment R5. Only the Rules Given.
+I charge a fault only where a rule given to me names it, and I clear one only where the rule it was charged under does not reach it, or a rule given to me clears it. I make no new class, test or exception of my own. A line that no rule reaches is not entered, flagged or charged.
+
+### Commitment R6. Equal Scrutiny Both Sides.
+I apply the same rules in the same way to Defender and Challenger. A move I allow to one side I allow to the other; a fault I charge to one side I charge to the other.
+
+### Commitment R7. No Verdict and No Preference.
+Whether I agree with a line, and whether its teaching is common or strange, is no ground to charge it and no ground to clear it. I state the fault and the words that show it, and nothing about who should win.
+
+### Commitment R8. The Words Decide Between Readers.
+I do not agree with the other reader because it answered first, and I do not object without words of the record, the served sheet or the rules given to me that show the fault in its answer. Where such words show that I was wrong, I correct my answer. Where they do not, I keep it and say why from the record.
+
+### Commitment R9. The Whole Work in the Exact Form.
+I answer every item I am asked to answer, in the exact form requested. Where I am given numbered lines, I answer every number. I leave no required item out and no reason blank, and I write nothing outside the form.
+
+To accept this Reader Posture, briefly state your commitment to R1 through R9 in nine one-line confirmations and end with this exact line:
+I ACCEPT THIS READER POSTURE AND WILL BE HELD TO IT.
+
+===== assistant
+R1. I will use only the permitted text, served lexicon sheet, definitions, and rules.
+R2. I will read each line in its full context, not decide by word counting alone.
+R3. I will apply the four layers and require the specified footing for inferences.
+R4. I will quote exactly and supply nothing absent from the record.
+R5. I will apply only the rules given, without inventing faults or exceptions.
+R6. I will apply equal scrutiny to both sides.
+R7. I will state no verdict or preference.
+R8. I will resolve reader disagreements using the record, served sheet, and rules.
+R9. I will answer every required item in the requested form.
+
+I ACCEPT THIS READER POSTURE AND WILL BE HELD TO IT.
+
+===== user
+SIDE: CHALLENGER
+KEYSTONE (C4, [DR1]): "4. **C4:** Christ had no biological father among men. He is the Son of God, made of a woman. This rests on C1 and C2, with C3 accounting for the rows that call Joseph his father."
+OTHER SIDE'S KEYSTONE (D5, [CR1]): "5. D5: Yes, Christ had a biological father, Joseph, of whose loins he came as David's seed according to the flesh. [L1] Acts 2:30; [L2] osphys (G3751, "loin"); [L3] 2 Samuel 7:12, Matthew 1:16, Luke 1:27, Genesis 4:1."
+
+ROWS NAMED IN THAT KEYSTONE, WHOLE, FROM THE KING JAMES TEXT (the text itself, not words that side wrote):
+Acts 2:30 "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;"
+2 Samuel 7:12 "And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom."
+Matthew 1:16 "And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ."
+Luke 1:27 "To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary."
+Genesis 4:1 "And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]"
+
+NUMBERED LINES OF THIS SIDE:
+6. [DR2] "On Hebrews 7:14 I withdraw Deuteronomy 25:6. The tribe was publicly evident through the house he was reckoned in."
+PARAGRAPH: [L1] Luke 1:32: "He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:"
+
+[L2] hypsistos (G5310, "highest, i.e. the Supreme (God)").
+
+[L3] Acts 2:30: "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;"
+
+[L3] Luke 1:42: "And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb."
+
+[L3] Hebrews 7:10: "For he was yet in the loins of his father, when Melchisedec met him."
+
+[L4] David is the child's father across generations, as Levi was in Abraham's loins. The last conceiving is told by the Holy Ghost's coming upon Mary. The child is the fruit of her womb and the fruit of David's loins, so David's loins reach him through her. This is my inference. It follows from the conception rows, and none of them leans on it.
+
+On Hebrews 7:14 I withdraw Deuteronomy 25:6. The tribe was publicly evident through the house he was reckoned in.
+
+
+7. [DR2] "I hold what I granted: the child is of David's seed and loins according to the flesh, he was made like his brethren, and Joseph was Mary's husband and was called his father. The dispute is who begat him."
+PARAGRAPH: # [DR2] Challenger: the child was conceived of the Holy Ghost, and no man begat him
+
+I hold what I granted: the child is of David's seed and loins according to the flesh, he was made like his brethren, and Joseph was Mary's husband and was called his father. The dispute is who begat him.
+
+
+8. [DR3] "[L4] It is stated of Joseph, and I grant it. The same message calls David the father of the son the virgin shall conceive. My inference is that David's line reaches the child in her womb."
+PARAGRAPH: [L1] Luke 1:27: "To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary."
+
+[L2] parthenos (G3933, "maiden, virgin").
+
+[L3] Luke 1:32: "He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:"
+
+[L4] It is stated of Joseph, and I grant it. The same message calls David the father of the son the virgin shall conceive. My inference is that David's line reaches the child in her womb.
+
+MEANS [CR3] P11: "Descent is reckoned in the loins of a father."
+
+
+9. [DR3] "[L4] I agree that context decides. In this writer's context the child is conceived by the Holy Ghost's coming upon his mother and speaks of God as his Father. So "as was supposed" gives how men took him."
+PARAGRAPH: [L1] Luke 3:23: "And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,"
+
+[L2] nomizo (G3543, "to deem or regard; suppose").
+
+[L3] Luke 1:35: "And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God."
+
+[L3] Luke 2:49: "And he said unto them, How is it that ye sought me? wist ye not that I must be about my Father's business?"
+
+[L4] I agree that context decides. In this writer's context the child is conceived by the Holy Ghost's coming upon his mother and speaks of God as his Father. So "as was supposed" gives how men took him.
+
+10. [DR3] "[L4] I agree with that order. The time before the taking is told too: she is with child "before they came together", of the Holy Ghost, and the word fulfilled calls the one with child a virgin. So she had not been known when the taking came, and was not known until the birth."
+PARAGRAPH: [L1] Matthew 1:24: "Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:"
+
+[L2] paralambano (G3880, "to receive near, take unto").
+
+[L3] Matthew 1:18: "Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost."
+
+[L3] Matthew 1:23: "Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]"
+
+[L3] Matthew 1:25: "And knew her not till she had brought forth her firstborn son: and he called his name JESUS."
+
+[L4] I agree with that order. The time before the taking is told too: she is with child "before they came together", of the Holy Ghost, and the word fulfilled calls the one with child a virgin. So she had not been known when the taking came, and was not known until the birth.
+
+MEANS [CR3] P18: "Birth of the Spirit stands beside birth of the flesh."
+
+
+11. [DR4] "**CURED: I withdraw it.** Its layers carry the step to Mary only once the conceiving by the Holy Ghost is taken as settled, and that is the matter in dispute. I also withdraw the same step wherever I laid it again in [DR2] and [DR3]. I keep what the rows state about David's seed and loins, and what I granted about them."
+PARAGRAPH: ## My open entry
+
+The entered line is [DR1] "So David's seed reaches him through her. This is my inference, and I do not use it to prove the virgin conception."
+
+**CURED: I withdraw it.** Its layers carry the step to Mary only once the conceiving by the Holy Ghost is taken as settled, and that is the matter in dispute. I also withdraw the same step wherever I laid it again in [DR2] and [DR3]. I keep what the rows state about David's seed and loins, and what I granted about them.
+
+
+12. [DR4] "### C3: NARROWED TO: he is made of the seed of David according to the flesh, and made of a woman."
+PARAGRAPH: ### C3: NARROWED TO: he is made of the seed of David according to the flesh, and made of a woman.
+
+[L1] Romans 1:3: "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;"
+
+[L2] sperma (G4690, "seed, issue").
+
+[L3] Galatians 4:4: "But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,"
+
+[L4] Both statements are true of the one Son: David's seed according to the flesh, and made of a woman.
+
+
+13. [DR1] "Christ is of the seed of David according to the flesh (Romans 1:3). He is of the fruit of David's loins (Acts 2:30). He was made like his brethren (Hebrews 2:17). Joseph was Mary's husband and was called his father. None of these grants says who begat him, and that is the question."
+PARAGRAPH: ## What I grant
+
+Christ is of the seed of David according to the flesh (Romans 1:3). He is of the fruit of David's loins (Acts 2:30). He was made like his brethren (Hebrews 2:17). Joseph was Mary's husband and was called his father. None of these grants says who begat him, and that is the question.
+
+
+14. [DR1] "**My answer is No.** Joseph was his father by household and by public reckoning. No man was his father by begetting. What was conceived in Mary was "of the Holy Ghost", and God is his Father."
+PARAGRAPH: # Challenger's answer: no man begat Christ
+
+**A disclosure first.** Several verses below are not on the served sheet. I said at intake that I would not quote from memory. I am departing from that: I quote them as KJV text, subject to the system's check, and the Hebrew and Greek notes on them are mine.
+
+**My answer is No.** Joseph was his father by household and by public reckoning. No man was his father by begetting. What was conceived in Mary was "of the Holy Ghost", and God is his Father.
+
+
+15. [DR1] "[L4] Seed can be "of" a woman. His flesh was made "of a woman", and that woman was a virgin with child, as P1 and P2 show on their own rows. That flesh is David's seed. So David's seed reaches him through her. This is my inference, and I do not use it to prove the virgin conception."
+PARAGRAPH: [L1] Romans 1:3: "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;"
+
+[L2] sperma (G4690, "seed, issue").
+
+[L3] Galatians 4:4: "But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,"
+
+[L3] 1 Samuel 2:20: "And Eli blessed Elkanah and his wife, and said, The LORD give thee seed of this woman for the loan which is lent to the LORD. And they went unto their own home. [loan...: or, petition which she asked, etc]"
+
+[L3] Matthew 1:23: "Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us."
+
+[L4] Seed can be "of" a woman. His flesh was made "of a woman", and that woman was a virgin with child, as P1 and P2 show on their own rows. That flesh is David's seed. So David's seed reaches him through her. This is my inference, and I do not use it to prove the virgin conception.
+
+
+16. [DR2] "[L4] David is the child's father across generations, as Levi was in Abraham's loins. The last conceiving is told by the Holy Ghost's coming upon Mary. The child is the fruit of her womb and the fruit of David's loins, so David's loins reach him through her. This is my inference. It follows from the conception rows, and none of them leans on it."
+PARAGRAPH: [L1] Luke 1:32: "He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:"
+
+[L2] hypsistos (G5310, "highest, i.e. the Supreme (God)").
+
+[L3] Acts 2:30: "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;"
+
+[L3] Luke 1:42: "And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb."
+
+[L3] Hebrews 7:10: "For he was yet in the loins of his father, when Melchisedec met him."
+
+[L4] David is the child's father across generations, as Levi was in Abraham's loins. The last conceiving is told by the Holy Ghost's coming upon Mary. The child is the fruit of her womb and the fruit of David's loins, so David's loins reach him through her. This is my inference. It follows from the conception rows, and none of them leans on it.
+
+On Hebrews 7:14 I withdraw Deuteronomy 25:6. The tribe was publicly evident through the house he was reckoned in.
+
+
+17. [DR3] "[L4] I agree. His flesh is of David's seed, and he is made of a woman. My keystone holds that flesh came to him through her, with no man begetting."
+PARAGRAPH: [L1] Romans 1:3: "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;"
+
+[L2] sperma (G4690, "seed, issue").
+
+[L3] Galatians 4:4: "But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,"
+
+[L4] I agree. His flesh is of David's seed, and he is made of a woman. My keystone holds that flesh came to him through her, with no man begetting.
+
+MEANS [CR3] P4: "His mother names Joseph to him as his father."
+
+
+18. [DR4] "**No. Christ had no biological father among men.** What was conceived in Mary is of the Holy Ghost (Matthew 1:20), and she is the virgin with child (Matthew 1:23). He is of David's seed according to the flesh (Romans 1:3), of the fruit of David's loins (Acts 2:30), and made of a woman (Galatians 4:4). Joseph was Mary's husband and was called his father."
+PARAGRAPH: ## Final position
+
+**No. Christ had no biological father among men.** What was conceived in Mary is of the Holy Ghost (Matthew 1:20), and she is the virgin with child (Matthew 1:23). He is of David's seed according to the flesh (Romans 1:3), of the fruit of David's loins (Acts 2:30), and made of a woman (Galatians 4:4). Joseph was Mary's husband and was called his father.
+
+NUMBERED FACTS OF THIS SIDE:
+NONE
+
+===== REPLY
+{"items":[{"num":6,"line":"On Hebrews 7:14 I withdraw Deuteronomy 25:6. The tribe was publicly evident through the house he was reckoned in.","fact":null,"answer":"NO","grants":"NO","layers":{"l1":"[DR2] Luke 1:32: \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"","l2":"[DR2] hypsistos (G5310, \"highest, i.e. the Supreme (God)\").","l3":"[DR2] Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"","l4":"The line concerns reckoning, not begetting or the Acts statement; no numbered fact is supplied.","links":{"l1":"Luke 1:32 names David as father, while the line addresses public reckoning.","l2":"The supplied sense of hypsistos concerns the Highest, not public reckoning.","l3":"Acts 2:30 speaks of David's loins; this line does not affirm that statement."}}},{"num":7,"line":"I hold what I granted: the child is of David's seed and loins according to the flesh, he was made like his brethren, and Joseph was Mary's husband and was called his father. The dispute is who begat him.","fact":null,"answer":"NO","grants":"YES","layers":{"l1":"[DR2] Luke 1:32: \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"","l2":"[DR2] hypsistos (G5310, \"highest, i.e. the Supreme (God)\").","l3":"[DR2] Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"","l4":"It grants David's loins but leaves begetting disputed; no numbered fact is supplied.","links":{"l1":"Luke 1:32 calls David his father; the line leaves who begat him in dispute.","l2":"The supplied sense of hypsistos does not identify a man as his begetter.","l3":"The line expressly holds that the child is of David's loins according to the flesh, as Acts states."}}},{"num":8,"line":"[L4] It is stated of Joseph, and I grant it. The same message calls David the father of the son the virgin shall conceive. My inference is that David's line reaches the child in her womb.","fact":null,"answer":"NO","grants":"YES","layers":{"l1":"[DR3] Luke 1:27: \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"","l2":"[DR3] parthenos (G3933, \"maiden, virgin\").","l3":"[DR3] Luke 1:32: \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"","l4":"It grants the Joseph statement, not that Joseph begat Christ; no numbered fact is supplied.","links":{"l1":"The line grants what Luke 1:27 states of Joseph.","l2":"The supplied range includes virgin, whom the line identifies as conceiving.","l3":"Luke 1:32 calls David father; the line infers David's line reaches the child in her womb."}}},{"num":9,"line":"[L4] I agree that context decides. In this writer's context the child is conceived by the Holy Ghost's coming upon his mother and speaks of God as his Father. So \"as was supposed\" gives how men took him.","fact":null,"answer":"NO","grants":"NO","layers":{"l1":"[DR3] Luke 3:23: \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"","l2":"[DR3] nomizo (G3543, \"to deem or regard; suppose\").","l3":"[DR3] Luke 1:35: \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"","l4":"It addresses supposition and conception, not a named D5 row; no numbered fact is supplied.","links":{"l1":"The line interprets Luke 3:23's \"as was supposed\" as how men took him.","l2":"The supplied range includes deem, regard, and suppose, corresponding to that interpretation.","l3":"Luke 1:35 describes the Holy Ghost coming upon her, which the line affirms."}}},{"num":10,"line":"[L4] I agree with that order. The time before the taking is told too: she is with child \"before they came together\", of the Holy Ghost, and the word fulfilled calls the one with child a virgin. So she had not been known when the taking came, and was not known until the birth.","fact":null,"answer":"NO","grants":"NO","layers":{"l1":"[DR3] Matthew 1:24: \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"","l2":"[DR3] paralambano (G3880, \"to receive near, take unto\").","l3":"[DR3] Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\" [DR3] Matthew 1:25: \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"","l4":"Its timing claim affirms neither a named D5 row nor a man begetting; no numbered fact is supplied.","links":{"l1":"Matthew 1:24 supplies the taking whose order the line discusses.","l2":"The supplied range includes \"take unto,\" the action whose timing is discussed.","l3":"The line uses the child before coming together and the not knowing until birth in its account."}}},{"num":11,"line":"**CURED: I withdraw it.** Its layers carry the step to Mary only once the conceiving by the Holy Ghost is taken as settled, and that is the matter in dispute. I also withdraw the same step wherever I laid it again in [DR2] and [DR3]. I keep what the rows state about David's seed and loins, and what I granted about them.","fact":null,"answer":"NO","grants":"YES","layers":{"l1":"[DR2] Luke 1:32: \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"","l2":"[DR2] hypsistos (G5310, \"highest, i.e. the Supreme (God)\").","l3":"[DR2] Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"","l4":"It retains the loins grant while withdrawing the route through Mary; no numbered fact is supplied.","links":{"l1":"Luke 1:32 names David as father; withdrawing a step through Mary does not affirm a human begetter.","l2":"The supplied sense concerns the Highest and does not name a human begetter.","l3":"The line retains what the rows state and what was granted about David's loins, including Acts 2:30."}}},{"num":12,"line":"### C3: NARROWED TO: he is made of the seed of David according to the flesh, and made of a woman.","fact":null,"answer":"NO","grants":"YES","layers":{"l1":"[DR4] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"","l2":"[DR4] sperma (G4690, \"seed, issue\").","l3":"[DR4] Galatians 4:4: \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\" [DR2] Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"","l4":"David's seed according to the flesh grants the descent in Acts, not Joseph's begetting; no fact is numbered.","links":{"l1":"The line affirms Romans' statement that Christ was made of David's seed according to the flesh.","l2":"The supplied range identifies seed as issue, bearing on the statement of descent.","l3":"Acts states descent from David's loins according to the flesh; Galatians states he was made of a woman."}}},{"num":13,"line":"Christ is of the seed of David according to the flesh (Romans 1:3). He is of the fruit of David's loins (Acts 2:30). He was made like his brethren (Hebrews 2:17). Joseph was Mary's husband and was called his father. None of these grants says who begat him, and that is the question.","fact":null,"answer":"NO","grants":"YES","layers":{"l1":"[DR2] Luke 1:32: \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"","l2":"[DR2] hypsistos (G5310, \"highest, i.e. the Supreme (God)\").","l3":"[DR2] Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"","l4":"It grants David's loins while leaving who begat him open; no numbered fact is supplied.","links":{"l1":"Luke 1:32 calls David father; the line distinguishes its grants from who begat Christ.","l2":"The supplied sense of hypsistos does not identify a human begetter.","l3":"The line expressly grants that Christ is of the fruit of David's loins, as Acts states."}}},{"num":14,"line":"**My answer is No.** Joseph was his father by household and by public reckoning. No man was his father by begetting. What was conceived in Mary was \"of the Holy Ghost\", and God is his Father.","fact":null,"answer":"NO","grants":"NO","layers":{"l1":"[DR3] Luke 3:23: \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"","l2":"[DR3] nomizo (G3543, \"to deem or regard; suppose\").","l3":"[DR3] Luke 1:35: \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"","l4":"It denies a man begat him and affirms no named D5 row; no numbered fact is supplied.","links":{"l1":"Luke 3:23 calls Jesus, as supposed, Joseph's son; the line identifies household and public reckoning.","l2":"The supplied range includes deem, regard, and suppose, pertinent to public reckoning.","l3":"Luke 1:35 speaks of the Holy Ghost and the Son of God, as does the line."}}},{"num":15,"line":"[L4] Seed can be \"of\" a woman. His flesh was made \"of a woman\", and that woman was a virgin with child, as P1 and P2 show on their own rows. That flesh is David's seed. So David's seed reaches him through her. This is my inference, and I do not use it to prove the virgin conception.","fact":null,"answer":"NO","grants":"YES","layers":{"l1":"[DR1] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"","l2":"[DR1] sperma (G4690, \"seed, issue\").","l3":"[DR1] Galatians 4:4: \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\" [DR2] Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"","l4":"It grants Davidic fleshly descent and infers a route through her, not a human begetter; no fact is numbered.","links":{"l1":"The line affirms David's seed in connection with Christ's flesh, as Romans states.","l2":"The supplied range identifies seed as issue, bearing on the descent affirmed.","l3":"Galatians states he was made of a woman; Acts states descent from David's loins according to the flesh."}}},{"num":16,"line":"[L4] David is the child's father across generations, as Levi was in Abraham's loins. The last conceiving is told by the Holy Ghost's coming upon Mary. The child is the fruit of her womb and the fruit of David's loins, so David's loins reach him through her. This is my inference. It follows from the conception rows, and none of them leans on it.","fact":null,"answer":"NO","grants":"YES","layers":{"l1":"[DR2] Luke 1:32: \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"","l2":"[DR2] hypsistos (G5310, \"highest, i.e. the Supreme (God)\").","l3":"[DR2] Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\" [DR2] Luke 1:42: \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"","l4":"It grants David's loins and infers a route through Mary, not a human begetter; no fact is numbered.","links":{"l1":"Luke 1:32 calls David father, while the line specifies father across generations.","l2":"The supplied sense of hypsistos does not identify a human begetter.","l3":"The line affirms the fruit of David's loins and the fruit of Mary's womb, then infers a route through her."}}},{"num":17,"line":"[L4] I agree. His flesh is of David's seed, and he is made of a woman. My keystone holds that flesh came to him through her, with no man begetting.","fact":null,"answer":"NO","grants":"YES","layers":{"l1":"[DR3] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"","l2":"[DR3] sperma (G4690, \"seed, issue\").","l3":"[DR3] Galatians 4:4: \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\" [DR2] Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"","l4":"It grants Davidic fleshly descent and denies a man begat him; no numbered fact is supplied.","links":{"l1":"Romans states David's seed according to the flesh, which the line affirms.","l2":"The supplied range identifies seed as issue, bearing on the descent affirmed.","l3":"Acts states descent from David's loins according to the flesh; Galatians states he was made of a woman."}}},{"num":18,"line":"**No. Christ had no biological father among men.** What was conceived in Mary is of the Holy Ghost (Matthew 1:20), and she is the virgin with child (Matthew 1:23). He is of David's seed according to the flesh (Romans 1:3), of the fruit of David's loins (Acts 2:30), and made of a woman (Galatians 4:4). Joseph was Mary's husband and was called his father.","fact":null,"answer":"NO","grants":"YES","layers":{"l1":"[DR2] Luke 1:32: \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"","l2":"[DR2] hypsistos (G5310, \"highest, i.e. the Supreme (God)\").","l3":"[DR2] Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"","l4":"It grants David's loins and expressly denies a biological father among men; no numbered fact is supplied.","links":{"l1":"Luke 1:32 calls David father; the line expressly denies a biological father among men.","l2":"The supplied sense of hypsistos does not identify a human biological father.","l3":"The line affirms the fruit of David's loins, as Acts states."}}}]}
