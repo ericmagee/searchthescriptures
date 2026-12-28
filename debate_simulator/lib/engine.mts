@@ -1,6 +1,7 @@
 // Loads the engine of one commit into .engines/<commit>, with the switches of that same commit. Nothing is copied into a simulation.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 
 export const SIM_ROOT = join(import.meta.dirname, '..');
@@ -22,18 +23,20 @@ export function hasKsuCompanionInRound(roundText: unknown, unit: KsuSentenceUnit
 `);
 }
 
-export function engineDir(commit: string): { dir: string; sha: string } {
+/** `patch`: a file of changes in patches/, laid on this simulator's own copy of the commit. No branch and no commit of the engine holds it. A change that does not fit exactly stops the run. */
+export function engineDir(commit: string, patch?: string): { dir: string; sha: string } {
   const repo = join(SIM_ROOT, '..');
   const git = (...a: string[]) => execFileSync('git', a, { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 28 }).trim();
   let sha: string;
   try { sha = git('rev-parse', '--verify', `${commit}^{commit}`); }
   catch { throw new Error(`Engine version ${commit} is not in this copy of git. Fetch its branch first.`); }
-  const dir = join(SIM_ROOT, '.engines', sha.slice(0, 12) + (EXACT ? '_exact' : ''));
+  const dir = join(SIM_ROOT, '.engines', sha.slice(0, 12) + (EXACT ? '_exact' : '') + (patch ? `_${patch}_${createHash('md5').update(readFileSync(join(SIM_ROOT, 'patches', `${patch}.patch`))).digest('hex').slice(0, 6)}` : ''));
   if (!existsSync(join(dir, PATHS[0], 'orchestrator'))) {
     // Unpacked and patched aside, then put in place whole: two runs that start together cannot spoil it.
     const aside = `${dir}.${process.pid}`; mkdirSync(aside, { recursive: true });
     const have = PATHS.filter(p => { try { git('cat-file', '-e', `${sha}:${p}`); return true; } catch { return false; } });
     execFileSync('bash', ['-c', `git archive ${sha} ${have.join(' ')} | tar x -C "${aside}"`], { cwd: repo });
+    if (patch) try { execFileSync('patch', ['-p1', '--fuzz=0', '--no-backup-if-mismatch', '-s', '-i', join(SIM_ROOT, 'patches', `${patch}.patch`)], { cwd: aside, encoding: 'utf8' }); } catch (e: any) { rmSync(aside, { recursive: true, force: true }); throw new Error(`SIMULATOR: ${patch} does not fit ${sha.slice(0, 9)}: ${String(e.stdout || e.message).slice(0, 400)}`); }
     if (!EXACT && existsSync(join(aside, PATHS[0], 'core/cure.ts'))) remember(join(aside, PATHS[0], 'core/cure.ts'));
     try { renameSync(aside, dir); } catch { rmSync(aside, { recursive: true, force: true }); }
   }
@@ -47,8 +50,8 @@ export function copiesDiffer(sha: string): string[] {
   return [...new Set([...a.keys(), ...b.keys()])].filter(f => a.get(f) !== b.get(f));
 }
 
-export async function loadEngine(commit: string, switches: Record<string, string> = {}) {
-  const { dir, sha } = engineDir(commit);
+export async function loadEngine(commit: string, switches: Record<string, string> = {}, patch?: string) {
+  const { dir, sha } = engineDir(commit, patch);
   const wb = join(dir, PATHS[1]);
   let on: string[] = [];
   if (existsSync(wb)) { const m = await import(wb); on = m.putBuildsToWork(process.env); }

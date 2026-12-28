@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process';
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const file = resolve(process.argv[2]); const S = JSON.parse(readFileSync(file, 'utf8'));
+if (arg('--patch')) S.patch = arg('--patch'); for (const x of (arg('--switches') || '').split(',').filter(Boolean)) (S.switches ??= {})[x.split('=')[0]] = x.split('=')[1];
 const name = S.name || basename(file, '.json'); const commit = arg('--engine') || S.engine;
 // A model is reached through this machine's proxy, which Node uses only when it is started so.
 if (S.models?.length && process.env.HTTPS_PROXY && !process.env.NODE_USE_ENV_PROXY) process.exit(spawnSync(process.execPath, [...process.execArgv, ...process.argv.slice(1)], { stdio: 'inherit', env: { ...process.env, NODE_USE_ENV_PROXY: '1' } }).status ?? 1);
@@ -23,7 +24,7 @@ globalThis.fetch = (async (u: any) => { throw new Error(`SIMULATOR: the road to 
 if (process.argv.includes('--quiet')) { console.warn = () => {}; console.error = () => {}; }
 const say = console.log.bind(console); console.log = () => {};
 
-const t0 = Date.now(); const engine = await loadEngine(commit, S.switches);
+const t0 = Date.now(); const engine = await loadEngine(commit, S.switches, S.patch);
 const differ = copiesDiffer(engine.sha); if (differ.length && !process.argv.includes('--one-copy')) { process.stderr.write(`SIMULATOR: the live site runs vercel-dashboard/engine, and there these files differ from the copy played here: ${differ.slice(0, 6).join(', ')}. Mend the commit, or add --one-copy to play it all the same.\n`); process.exit(2); }
 // `recorded_dashboard`: the Dashboard step is played with the replies its readers gave in the debate of the material; a call it did not make then gets a made reply, and the result names it.
 const given: any = readMaterial(S.start.material); const boardReplies: Record<string, string> = S.recorded_dashboard ? dashboardReplies(given.bad_testimony_dashboard) : {};
@@ -67,7 +68,7 @@ for (const e of S.start.entries || []) {
 if (S.start.step === 'INIT_SEATS') { cp = engine.runner.createInitialCheckpoint({ ...given.request, ...(S.start.request || {}) }); cp.run_token = `SIM-${name}`; merge(cp, S.start.state); }
 const missing = new Set<string>(); const data = makeData(S.start.step === 'INIT_SEATS' ? given : cp, missing, engine.transports); const values = structuredClone(S.values || {});
 const responders = makeResponders(engine, data, values);
-const out = join(SIM_ROOT, 'runs', `${name}__${engine.sha.slice(0, 9)}${process.argv.includes('--exact') ? '_exact' : ''}${planning ? '_plan' : ''}`); rmSync(join(out, 'pages'), { recursive: true, force: true }); mkdirSync(join(out, 'pages'), { recursive: true });
+const out = join(SIM_ROOT, 'runs', `${name}__${engine.sha.slice(0, 9)}${S.patch ? `_${S.patch}${arg('--switches') ? '_on' : ''}` : ''}${process.argv.includes('--exact') ? '_exact' : ''}${planning ? '_plan' : ''}`); rmSync(join(out, 'pages'), { recursive: true, force: true }); mkdirSync(join(out, 'pages'), { recursive: true });
 const models = S.models?.length ? makeModels(engine, realFetch, data.prices, out, S.budget_usd) : null; if (models) rmSync(join(out, 'paid.jsonl'), { force: true });
 const plan: any[] = []; const seen: Record<string, number> = {}; const calls: any[] = [];
 // `recorded`: the replies a live debate stored, each seat's own in order; of an auditor asked again, the final text alone. It is for the proof of the pages, not for tests of a change.
@@ -153,7 +154,7 @@ if (planning) { // what is sent before a call is counted at its likely price, th
 }
 const result = { banner: 'SIMULATION, NOT A LIVE DEBATE', name, engine: engine.sha, settings_not_known: engine.not_known, situation: S, ended: halted ? 'STOPPED BY THE SIMULATOR' : cp.stage_cursor, error: cp.error, outcome: cp.score_result?.outcome ?? null, split: cp.score_result?.panel_split ?? null, head: headOf(cp), not_covered: NOT_PROVED, seats, returns: calls.filter(c => /SENDBACK|RETRY|AGAIN|UNFINISHED/.test(c.stage)).map(c => `${c.stage}/${c.seat}`), log: (cp.enforcer_log || []).filter((l: any) => l.cure_reason).map((l: any) => `${l.rule} ${l.seat} ${l.item ?? ''} ${l.cure_status}: ${String(l.cure_reason).slice(0, 260)}`), saved, saves: data.writes.map((w: any) => w.rpc), record_bytes: Math.max(0, ...sizes), missing: [...missing], cost_usd: models?.spent() ?? 0, steps, calls };
 writeFileSync(join(out, 'result.json'), JSON.stringify(result, null, 1)); writeFileSync(join(out, 'state.json'), JSON.stringify(cp)); if (drive.files[0]) writeFileSync(join(out, 'transcript.md'), drive.files.at(-1).content);
-say(`SIMULATION, NOT A LIVE DEBATE   ${name}   engine ${engine.sha.slice(0, 9)}   ${engine.on.length} switches on`);
+say(`SIMULATION, NOT A LIVE DEBATE   ${name}   engine ${engine.sha.slice(0, 9)}${S.patch ? ` WITH THE TEST CHANGE ${S.patch}, which no version of the engine holds` : ''}   ${engine.on.length} switches on`);
 say(`OUTCOME ${result.outcome} ${result.split ?? ''}`); for (const l of headLines(result.head)) say(l);
 if (S.expected) say(`EXPECTED, written before the run by ${S.expected.by || 'NO NAME'} (${S.expected.rule || 'NO RULE NAMED'}): ${S.expected.result}`);
 if (engine.not_known.length) say(`settings with NO GO-LIVE ON RECORD, left off here: ${engine.not_known.join(', ')}`);
