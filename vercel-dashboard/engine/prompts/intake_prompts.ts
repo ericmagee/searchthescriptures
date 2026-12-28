@@ -8,7 +8,6 @@
  * - Oracle system prompt (`dsys`) carries verbatim Rev 50 `GUARDHOLD` (incl. REV50-6), `TEXTPROOF`,
  *   `WINPANEL`, `__ORACLE_R41`, `__DEF_R22`, and private guarded arsenal ONLY for `profile === 'oracle'`.
  */
-
 import { chalChainFrozen, cumulativeNoteFrozen, howItFallsFrozen, linkChangesFrozen, pressTheChangeFrozen, roundPageFrozen } from '../core/frozen_keystone_words.ts';
 import {
   buildChallengerR3RoleAnchor,
