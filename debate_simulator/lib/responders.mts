@@ -153,14 +153,17 @@ export function makeResponders(engine: any, data: any, values: any) {
     } finally { values.judges = saved; }
   };
 
-  /** Each item the page lists: the plugged in value ACCEPT or HOLD; by default the judge takes the Enforcer's grade. */
+  /** Each item the page lists. Beside the Enforcer's grade: ACCEPT or HOLD, ACCEPT by default. An item that is the judge's own to grade again: `regrade P7`, the grade it had by default. */
   const reconsider = (cp: any, seat: string, ask: string) => {
-    const at = ask.indexOf('DISAGREEING ITEMS:'); if (at < 0) return []; const block = ask.slice(at).split('\n\nIf you change')[0];
-    const heads = [...block.matchAll(/^\W*(?:ITEM\s+)?([DCVP]\d+|CK|DK)\b.*$/gm)];
-    return heads.map((m, i) => { const body = block.slice(m.index!, heads[i + 1]?.index); const id = m[1]; const action = pick(values.judges, seat, `reconsider ${id}`, 'reconsider') ?? 'ACCEPT';
-      const grade = (/Central Enforcer[^A-Z]*?\b([A-Z][A-Z_0-9]{3,})\b/.exec(body) || /ENFORCER[^:]*:\s*([A-Z_0-9]{4,})/.exec(body) || [])[1]; const refs = refsIn(body); const ref = refs.find(r => verse(r)) || 'Romans 1:3';
-      const it = [...cp.canonical_checklist.collisions, ...cp.canonical_checklist.pressed_verses].find((x: any) => x.id === id); const own = it ? ownWords(cp, it.target_side || it.side, it.verse) : { words: '' };
-      return { item_id: id, action, new_grade: grade, pressed_verse: quote(it?.verse || ref), quoted_answer: own.words, why_not_fit: `${it?.verse || ref} does not carry the words quoted.`, layers: layersFor(it?.verse || ref, refs.filter(r => r !== ref), `${id} is graded ${grade}`), reason: `${action} on ${id}: ${quote(it?.verse || ref)}` }; });
+    const heads = [...ask.matchAll(/^(?:\d+\. )?ITEM ([DCVP]\d+|CK) \([^\n]*YOUR GRADE = ([A-Z_0-9]+)(?: \| CENTRAL ENFORCER = ([A-Z_0-9]+))?/gm)].map(m => [m[1], m[2], m[3]]);
+    const marks = [...ask.matchAll(/^- (V\d+) [^\n]*-- YOUR GRADE = ([A-Z_]+)$/gm)].map(m => [m[1], m[2], undefined]);
+    const all = [...cp.canonical_checklist.collisions, ...cp.canonical_checklist.pressed_verses, ...cp.canonical_checklist.defender_links, ...cp.canonical_checklist.challenger_links];
+    return [...heads, ...marks].map(([id, mine, theirs]) => {
+      const it = all.find((x: any) => x.id === id) || {}; const side = it.target_side || it.side || 'DEFENDER'; const ref = it.verse || refsIn(it.claim || '')[0] || 'Romans 1:3'; const own = ownWords(cp, side, ref, true);
+      const action = theirs ? pick(values.judges, seat, `reconsider ${id}`, 'reconsider') ?? 'ACCEPT' : undefined; const grade = theirs ? (action === 'ACCEPT' ? theirs : mine) : pick(values.judges, seat, `regrade ${id}`, 'regrade') ?? mine;
+      const says = `${id} is graded ${grade} on ${ref}`;
+      return { item_id: id, ...(action ? { action } : {}), new_grade: grade, pressed_verse: quote(ref), quoted_answer: own.words, why_not_fit: `${ref} does not carry the words quoted.`, layers: layersFor(ref, [...(it.verses || []), ...refsIn(it.claim || '')], says), reason: `${says}. The answer reads "${own.words}"` };
+    });
   };
   const oversight = (cp: any, seat: string, req: any) => {
     const ask = lastAsk(req), whole = textOf(req); let items: any[] = [];
@@ -187,6 +190,7 @@ export function makeResponders(engine: any, data: any, values: any) {
       return sheet(cp, seat, p ? new Set(p.items.map((i: any) => i.id)) : null, !p || +part![1] === parts.length, textOf(req));
     }
     if (/^WAVE_BJ_CENTRAL_ENFORCER/.test(st)) return asCentral(cp);
+    if (/^WAVE_BJ_RECONSIDERATION_OWN_SENDBACK/.test(st)) { const ids = new Set([...lastAsk(req).matchAll(/^\d+\. ([DCVP]\d+|CK)\b/gm)].map(m => m[1])); return sheet(cp, seat, ids, true, textOf(req)); }
     if (/^WAVE_BJ_RECONSIDERATION/.test(st)) return { replies: reconsider(cp, seat, lastAsk(req)), result_statement: 'The result follows from the grades above, link by link: each stands on the rows its layers quote.' };
     if (/^WAVE_BJ_OVERSIGHT_FINAL/.test(st)) return oversight(cp, seat, req);
     if (/^PANEL_P6_AUDIT/.test(st)) return { items: ['DEFENDER', 'CHALLENGER'].flatMap(side => ['STRONGEST', 'WEAKEST'].map(point => ({ side, point, named: 'NO', void_ground: 'NO', none_unanswered: 'NO', taken_back: 'NO', passed_over: 'NO', unanswered: 'NO' }))), unequal: 'NO', nearer_line: null, outside: 'NO', outside_quote: null, taken_as_given: 'NO', taken_quote: null, violations: [] };

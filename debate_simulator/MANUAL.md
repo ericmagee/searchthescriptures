@@ -82,7 +82,8 @@ A value for one item goes before the default for its kind, and a judge's own val
 | `P1`, or `collisions` | `STANDS`, `UNDERDETERMINED`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN` |
 | `line 42`, or `lines` | `YES`, `NO`: whether that numbered line speaks against its side |
 | `fault DEFENDER`, or `faults` | `NONE`, `CHANGED`, `OWN WORDS`, `UNFOOTED`, `CIRCULAR` |
-| `reconsider P1`, or `reconsiders` | `ACCEPT`, `HOLD` |
+| `reconsider P1`, or `reconsiders` | `ACCEPT`, `HOLD`, where the Enforcer graded otherwise |
+| `regrade P7`, or `regrades` | a grade, where the page gives an item back to the judge as its own |
 
 `oversight`: `<judge> <item>` or `decisions`: `APPROVE`, `VETO`, `ENFORCE_CONCEDED`.
 
