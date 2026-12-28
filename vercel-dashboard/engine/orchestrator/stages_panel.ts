@@ -69,7 +69,7 @@ import {
   type P6MatchFate,
   parseP6AuditReply,
   PHASE2_A4_SEND_BACK_TAIL,
-  PHASE2_P6_AUDIT_PROMPT,
+  phase2P6AuditPrompt,
   PHASE2_V3_STEP2_CODE_VIOLATION,
   recordAdminReaderPostureFallbackWarning,
   recordBackupReaderPostureFallbackWarning,
@@ -12748,7 +12748,7 @@ async function auditNextSeat(
             {
               role: 'system',
               content: applyBackupReaderSystemAdditions(
-                applyReadersLayersRule(PHASE2_P6_AUDIT_PROMPT, 'P6', undefined, warnings),
+                applyReadersLayersRule(phase2P6AuditPrompt(), 'P6', undefined, warnings),
               ),
             },
             { role: 'user', content: userPrompt },

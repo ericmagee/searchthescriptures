@@ -11903,6 +11903,19 @@ export const secondAdminStatementEnabled = (): boolean =>
   );
 
 /**
+ * The form of the judge audit names the page part a violation's sentence is copied from (F1 step 2, Walls 20428 A, 20429 C,
+ * 20433). Off where nothing sets it.
+ */
+export const auditFormNamesCommitmentsEnabled = (): boolean =>
+  /^(?:1|true|yes|on)$/i.test(
+    String((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.AUDIT_FORM_NAMES_COMMITMENTS_ENABLED ?? '').trim(),
+  );
+export const phase2P6AuditPrompt = (): string =>
+  auditFormNamesCommitmentsEnabled()
+    ? PHASE2_P6_AUDIT_PROMPT.replace('"sentence":"<whole>"', '"sentence":"<whole, from the SIGNED COMMITMENTS>"')
+    : PHASE2_P6_AUDIT_PROMPT;
+
+/**
  * Draft 11 P6: matches GLM and Luna P6 replies for one judge.
  * - A reading-based violation enters ONLY when BOTH GLM and Luna answer YES on the same point/flag.
  * - Uses GLM's written violation statement (Draft 11 line 336). With SECOND_ADMIN_STATEMENT_ENABLED, Luna's where none of GLM's on that point can be sent.

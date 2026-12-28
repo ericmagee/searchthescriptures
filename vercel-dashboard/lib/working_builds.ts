@@ -86,6 +86,8 @@ export const WORKING_BUILDS: readonly string[] = [
   // Where both Dashboard readers found a violation and the statement of the first cannot be sent, the statement of the
   // second is sent in its place, and the report says so. Both sides alike.
   'SECOND_ADMIN_STATEMENT_ENABLED',
+  // The form the Dashboard readers fill in names where a violation's sentence is copied from: the signed Commitments.
+  'AUDIT_FORM_NAMES_COMMITMENTS_ENABLED',
   // 4. Shorter debates: work that waited for a result it never reads runs beside it.
   // The audits of the judges' statements run at one time.
   'AUDITS_SIDE_BY_SIDE_ENABLED',

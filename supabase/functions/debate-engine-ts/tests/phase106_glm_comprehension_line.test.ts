@@ -13,6 +13,7 @@ import {
   PHASE2_BACKUP_P2_PROMPT,
   PHASE2_KEYSTONE_P4_PROMPT,
   PHASE2_P6_AUDIT_PROMPT,
+  phase2P6AuditPrompt,
   PHASE2_READER_P1_PROMPT,
   PHASE2_RESPONSE_P5_PROMPT,
   PHASE2_SENDBACK_P3_PROMPT,
@@ -208,7 +209,7 @@ test('GLC-3: stagePanelP6Audit sends exact training-ban + comprehension head lin
   const glmCall = captured.find(c => c.stage === 'PANEL_P6_AUDIT_GLM');
   const lunaCall = captured.find(c => c.stage === 'PANEL_P6_AUDIT_LUNA');
   assert.ok(glmCall && lunaCall);
-  const expectedP6 = applyBackupReaderSystemAdditions(applyReadersLayersRule(PHASE2_P6_AUDIT_PROMPT, 'P6'));
+  const expectedP6 = applyBackupReaderSystemAdditions(applyReadersLayersRule(phase2P6AuditPrompt(), 'P6'));
   assert.equal(glmCall.messages[0].content, expectedP6);
   assert.equal(lunaCall.messages[0].content, expectedP6);
 });
