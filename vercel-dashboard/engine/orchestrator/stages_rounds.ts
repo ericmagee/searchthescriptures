@@ -1,10 +1,8 @@
 import {
-  extractCanonicalChecklist,
-  hasChallengerCr3PremiseList,
-  hasDeclaredChallengerChain,
-  parseDeclaredChainSection,
-  resolveChallengerLabelMapRows,
-} from '../core/verdict_ledger.ts';
+  challengerDeclaredChainPageBlock,
+  challengerLinkMap,
+  challengerLinksForCloseEnforcer,
+} from '../core/challenger_chain.ts';
 import {
   applyReadersLayersRuleToSystemMessage,
   blankGrantLayersLine,
@@ -54,7 +52,7 @@ import {
   extractAllCanonicalKjvRefs,
   extractFourLayerVerseRefs,
 } from '../core/panel_pipeline.ts';
-import { closeRoundPairFault, isOpponentGapTrackingLine } from '../core/qr_and_contradiction.ts';
+import { closeKeepsDr3Numbers, closeRoundPairFault, isOpponentGapTrackingLine } from '../core/qr_and_contradiction.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 import {
   auditCloseNewVerses,
@@ -2432,52 +2430,6 @@ export function extractCr3DefenderAuditBlock(cr3Text: string, cr1Text = ''): str
     for (const q of it.quotes) {
       out.push(`  [CR3] "${q}"`);
     }
-  }
-  return out.join('\n');
-}
-
-/**
- * Wall 20480 item 2 (a) to (c) and Wall 20482 item 1: the closing pages carry the challenger's round 1 DECLARED
- * CHAIN as the judges' sheets read it, and for each LINK of [DR3] the chain link that the sheets count it on, from
- * the one map that both use. A LINK that the map gives no C<n>, or two, has no line. Returns '' where round 1
- * declared no chain; the page then stays as it was.
- */
-export function challengerDeclaredChainPageBlock(rounds: DebateCheckpoint['rounds'], page: 'D4' | 'C4'): string {
-  if (!hasDeclaredChallengerChain(rounds)) return '';
-  const chain = parseDeclaredChainSection(rounds.DR1 || '', 'C', 'CHALLENGER').links;
-  const own = page === 'C4';
-  const out = [
-    own
-      ? 'YOUR DECLARED CHAIN -- your round 1 DECLARED CHAIN, read by the system. Keep these numbers in this round: C<n> is link n of this list and no other link; do not renumber, relabel or reorder the links:'
-      : "THE CHALLENGER'S DECLARED CHAIN -- the challenger's round 1 DECLARED CHAIN, read by the system; C<n> is link n of this list and no other link:",
-    // A line that already carries its own number ("1. C1: ...") is not given it twice.
-    ...chain.map(l => (new RegExp(`^[*_\`]*${l.id}\\b`).test(l.claim) ? l.claim : `${l.id}. ${l.claim}`)),
-  ];
-  // With no premise list in [CR3], LINK n is C<n> itself and there is nothing to tell apart.
-  if (!hasChallengerCr3PremiseList(rounds)) return out.join('\n');
-  const checklist = extractCanonicalChecklist(rounds);
-  const linksOfPremise = new Map<number, Set<string>>();
-  for (const c of checklist.collisions || []) {
-    if (c.target_side !== 'CHALLENGER' || !c.chal_link) continue;
-    const ids = linksOfPremise.get(c.premise) || new Set<string>();
-    linksOfPremise.set(c.premise, ids.add(String(c.chal_link).trim().toUpperCase()));
-  }
-  const targets = new Map<number, Set<string>>();
-  for (const row of resolveChallengerLabelMapRows(rounds, checklist)) {
-    if (row.round !== 'DR3') continue;
-    const ids = targets.get(row.linkNum) || new Set<string>();
-    ids.add(row.targetId || '');
-    for (const id of linksOfPremise.get(row.usedPremise ?? row.linkNum) || []) ids.add(id);
-    targets.set(row.linkNum, ids);
-  }
-  const lines = [...targets]
-    .filter(([, ids]) => ids.size === 1 && /^C\d+$/.test([...ids][0]))
-    .map(([n, ids]) => `LINK ${n}: on ${[...ids][0]}`);
-  if (lines.length > 0) {
-    out.push(
-      `The LINK numbers of ${own ? 'your' : "the challenger's"} Link Examination [DR3] follow the defender's premise list and are not the numbers of this chain:`,
-      ...lines,
-    );
   }
   return out.join('\n');
 }
@@ -7791,7 +7743,17 @@ export function harvestCloseEnforcerCandidates(
 
   // Declared link numbers per side (cecLinks)
   const defLinks = [...new Set([...String(rounds.CR1 || '').matchAll(/^\s*(?:#+\s*)?[*_]*\s*D?(\d+)[*_]*(?:[.:)](?!\d)|\s+[-]{1,3}\s)/gmi)].map(m => Number(m[1])))];
-  const chalLinks = [...new Set([...String(rounds.DR3 || '').matchAll(/^[ \t>*#_-]*LINK\s+(\d+)\b/gmi)].map(m => Number(m[1])))];
+  // Wall 20500 C 5: where round 1 declared a chain, its numbers are the link numbers, and a `LINK n` heading of
+  // [DR3] belongs to the chain link that the one map gives it.
+  const chalMap = challengerLinkMap(rounds);
+  const chalLinks = chalMap
+    ? chalMap.declared
+    : [...new Set([...String(rounds.DR3 || '').matchAll(/^[ \t>*#_-]*LINK\s+(\d+)\b/gmi)].map(m => Number(m[1])))];
+  // The chain links that a heading of round 2 or 3 belongs to; the number itself where no map governs that round.
+  const linksOfHeading = (side: 'DEFENDER' | 'CHALLENGER', round: string, n: number): number[] =>
+    side === 'CHALLENGER' && chalMap && round === 'DR3' ? chalMap.ofHeading(n) : [n];
+  // In such a close `C<n>` can also mean the `LINK n` heading of [DR3].
+  const closeByDr3 = chalMap != null && closeKeepsDr3Numbers(String(rounds.DR4 || '').split(/\r?\n/), chalMap);
   const linksBySide: Record<'DEFENDER' | 'CHALLENGER', number[]> = {
     DEFENDER: defLinks.length ? defLinks : [1],
     CHALLENGER: chalLinks.length ? chalLinks : [1],
@@ -7961,25 +7923,30 @@ export function harvestCloseEnforcerCandidates(
     for (const m of cl.matchAll(new RegExp(`\\b${T}(\\d+)(?:\\s*(?:to|through|-)\\s*${T}?(\\d+))?`, 'gi'))) {
       for (let i = Number(m[1]); i <= Number(m[2] || m[1]); i++) nm.add(i);
     }
-    const last: Record<number, [string, string]> = {};
+    const last = new Map<number, [string, string]>();
     sp.r.slice(0, 2).forEach((txt, j) => {
       for (const l of txt.split('\n')) {
         const m = st(l).match(/^LINK\s+(\d+)\s*(?:\[[^\]\n]*\]|\([^)\n]*\))?\s*:\s*(NARROWED TO|CONCEDED?|WITHDRAWN|DROPPED)\b.*$/i);
-        if (m) last[Number(m[1])] = [`${sp.P}${j + 2}`, m[0].split(SE)[0]];
+        if (m) last.set(Number(m[1]), [`${sp.P}${j + 2}`, m[0].split(SE)[0]]);
       }
     });
-    for (const n of linksBySide[sp.sd].filter(n => last[n] && (!nm.size || nm.has(n)))) {
-      cands.push({
-        id: 'X' + ++seq,
-        side: sp.sd,
-        kind: 'LINK',
-        n: String(n),
-        earlier_round: last[n][0],
-        earlier_q: last[n][1],
-        closing_round: `${sp.P}4`,
-        closing_q: q,
-        by: 'the code (pkgRCL)',
-      });
+    for (const n of linksBySide[sp.sd]) {
+      for (const [heading, [round, words]] of last) {
+        if (!linksOfHeading(sp.sd, round, heading).includes(n)) continue;
+        const byHeading = sp.sd === 'CHALLENGER' && closeByDr3 && nm.has(heading);
+        if (nm.size && !nm.has(n) && !byHeading) continue;
+        cands.push({
+          id: 'X' + ++seq,
+          side: sp.sd,
+          kind: 'LINK',
+          n: String(n),
+          earlier_round: round,
+          earlier_q: words,
+          closing_round: `${sp.P}4`,
+          closing_q: q,
+          by: 'the code (pkgRCL)',
+        });
+      }
     }
   }
 
@@ -8001,11 +7968,12 @@ export function harvestCloseEnforcerCandidates(
       for (const l of txt.split('\n')) {
         const m = st(l).match(/^LINK\s+(\d+)\s*(?:\[[^\]\n]*\]|\([^)\n]*\))?\s*:\s*(NARROWED TO|CONCEDED?|WITHDRAWN|DROPPED)\b.*$/i);
         if (m) {
+          const of = linksOfHeading(sp.sd, `${sp.P}${j + 2}`, Number(m[1]));
           cands.push({
             id: 'X' + ++seq,
             side: sp.sd,
             kind: 'LINK',
-            n: m[1],
+            n: of.length === 1 ? String(of[0]) : m[1],
             earlier_round: `${sp.P}${j + 2}`,
             earlier_q: m[0].split(SE)[0],
             closing_round: `${sp.P}4`,
@@ -8091,7 +8059,13 @@ export function harvestCloseEnforcerCandidates(
       const lm = xu.match(/\b(?:LINK\s+|D|C)(\d+)\b/i);
       const n = lm ? lm[1] : String(linksBySide[sp.sd][0] || 1);
       const r3Lines = sp.r[1].split(/\r?\n/);
-      const hitIdx = r3Lines.findIndex(l => new RegExp(`\\bLINK\\s+${n}\\b`, 'i').test(l));
+      const hitIdx =
+        sp.sd === 'CHALLENGER' && chalMap && !closeByDr3
+          ? r3Lines.findIndex(l => {
+              const h = st(l).match(/^LINK\s+(\d+)\b/i);
+              return h != null && chalMap.ofHeading(Number(h[1])).includes(Number(n));
+            })
+          : r3Lines.findIndex(l => new RegExp(`\\bLINK\\s+${n}\\b`, 'i').test(l));
       if (hitIdx >= 0) {
         let earlierLine = st(r3Lines[hitIdx]);
         // Never emit a bare `LINK N: SUPPORTED` status head alone; advance to the claim body line.
@@ -10661,9 +10635,11 @@ export async function stagePrePanelCloseDef(
   const defLinksList = parseDeclaredLinks(cp.rounds.CR1 || '', 'D')
     .map(l => `D${l.n}: ${l.text.slice(0, 120)}`)
     .join('; ');
-  const chalLinksList = parseChallengerLinkBlocks(cp.rounds.DR3 || '')
-    .map(b => b.head)
-    .join('; ');
+  const chalLinksList =
+    challengerLinksForCloseEnforcer(cp.rounds) ||
+    parseChallengerLinkBlocks(cp.rounds.DR3 || '')
+      .map(b => b.head)
+      .join('; ');
 
   const defCands = cands.filter(c => c.side === 'DEFENDER');
 
@@ -10830,7 +10806,8 @@ export async function stagePrePanelCloseChal(
   const chalLinksList =
     typeof rawPartial?.chal_links === 'string'
       ? rawPartial.chal_links
-      : parseChallengerLinkBlocks(cp.rounds.DR3 || '')
+      : challengerLinksForCloseEnforcer(cp.rounds) ||
+        parseChallengerLinkBlocks(cp.rounds.DR3 || '')
           .map(b => b.head)
           .join('; ');
 

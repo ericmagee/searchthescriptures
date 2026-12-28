@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveChallengerLabelMapRows } from '../core/verdict_ledger.ts';
-import { challengerDeclaredChainPageBlock, computeRoundPromptExtras } from '../orchestrator/stages_rounds.ts';
+import { challengerDeclaredChainPageBlock } from '../core/challenger_chain.ts';
+import { computeRoundPromptExtras } from '../orchestrator/stages_rounds.ts';
 
 const CR1 = `# Opening
 
