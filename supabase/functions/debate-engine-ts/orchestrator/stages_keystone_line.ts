@@ -39,6 +39,9 @@ export const notApprovedOpening = (topic: string, undecided: string): string =>
     ...(undecided ? [`What it leaves undecided: "${withStop(undecided)}"`] : []),
     'If the line you return is not approved, your keystone is NULL and your side cannot win.',
   ].join(' ');
+/** The page back to a side that declared no keystone (W4, Wall 20769 C 4). */
+export const NONE_DECLARED_OPENING =
+  'You declared no keystone: your DECLARED CHAIN is missing, or its last link has no words. If the chain you return has none, your keystone is NULL and your side cannot win.';
 /** The question and the form of its answer: W3, Walls 20746 (2) and 20748 (1), with the sentence of W4, Wall 20749 A 1. */
 export const approvalQuestion = (topic: string, line: string, footing: string): string =>
   [
@@ -99,6 +102,7 @@ export function keystoneLinePage(cp: DebateCheckpoint, roundKey: RoundKey, refus
   const declared = declaredKeystone(firstRound(cp, side), upper(side));
   if (roundKey[1] === '1') {
     const once = cp.pending_keystone_line?.chain_sent === true;
+    if (!keystoneWords(declared.claim)) return text.trim() ? [NONE_DECLARED_OPENING, CHAIN_CLOSING].join('\n') : '';
     const openings = [
       ...(once ? [] : keystoneFaultOpenings(declared.faults)),
       ...(refused ? [notApprovedOpening(topicOf(cp), refused.undecided)] : []),
@@ -203,6 +207,13 @@ async function askForApproval(
   };
 }
 
+/** What the record holds of a side that declared no keystone, also after its return: a last link without words is taken out with it. */
+const noneDeclared = (link: string | null): Partial<KeystoneLineRecord> => ({
+  none_declared: true,
+  ...(link ? { null_link: link } : {}),
+  approvals: [{ seat: 'NONE', answer: 'NO KEYSTONE DECLARED', line: '', quote: '', statement: 'No line stood to be read, also after the one return.', undecided: '' }],
+});
+
 export async function stageKeystoneLine(cpIn: DebateCheckpoint, transports: OrchestratorTransports): Promise<DebateCheckpoint> {
   let cp = cpIn;
   const pending = cp.pending_keystone_line;
@@ -229,11 +240,13 @@ export async function stageKeystoneLine(cpIn: DebateCheckpoint, transports: Orch
     ...(earlier?.wrote ? { wrote: earlier.wrote } : {}),
     ...(approval || earlier?.approvals ? { approvals: [...(earlier?.approvals || []), ...(approval ? [approval] : [])] } : {}),
   };
+  /** There is no line to read, so nobody is asked (W1, Wall 20765 A). */
+  const none = isFirst && !approval;
   const refused = approval?.answer === 'NOT APPROVED' ? approval : undefined;
   const page = keystoneLinePage(cp, roundKey, pending.topic_sent ? undefined : refused);
   if (!page) {
     return on(withRecord(cp, {
-      ...base, state: earlier?.state ?? 'SAME', declared: declared.claim,
+      ...base, state: earlier?.state ?? (none ? 'NOT_ASKED' : 'SAME'), declared: declared.claim,
       ...(refused && declared.link ? { null_link: declared.link } : {}), ...(earlier?.note ? { note: earlier.note } : {}),
     }));
   }
@@ -281,6 +294,7 @@ export async function stageKeystoneLine(cpIn: DebateCheckpoint, transports: Orch
       state: now.faults.length === 0 && (changed || declared.faults.length > 0 || earlier?.state === 'RETYPED') ? 'RETYPED' : 'STANDS_AS_SENT',
       // The same sentence again is no answer either; nobody is asked about it twice.
       ...(refused && !changed && now.link ? { null_link: now.link } : {}),
+      ...(none && !changed ? noneDeclared(now.link) : {}),
       ...(mended == null ? { note: 'the reply held no DECLARED CHAIN' } : {}),
     });
     // Another keystone than the one the enforcer read goes to it again: it may take a position now, or no longer.

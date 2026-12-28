@@ -1,7 +1,7 @@
 /** Phase 293 -- the Central Enforcer approves the keystone of either side; one that is refused twice is NULL (Walls 20740, 20741, 20743). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAIN_CLOSING, MARK_OPENING, afterRoundKeystoneLine, approvalQuestion, notApprovedOpening, stageKeystoneLine } from '../orchestrator/stages_keystone_line.ts';
+import { CHAIN_CLOSING, MARK_OPENING, NONE_DECLARED_OPENING, afterRoundKeystoneLine, approvalQuestion, notApprovedOpening, stageKeystoneLine } from '../orchestrator/stages_keystone_line.ts';
 import { nullKeystones } from '../core/frozen_keystone.ts';
 import { aggregatePanelOutcomes, checklistWithNullKeystones, deriveSeatOutcome, extractCanonicalChecklist, renderLedgerMarkdown } from '../core/verdict_ledger.ts';
 import type { LedgerSide, NullKeystone, VerdictLedger } from '../core/verdict_ledger.ts';
@@ -184,4 +184,36 @@ test('P293-10: a conclusion under the chain is no second keystone; an older deba
   process.env.KEYSTONE_FROZEN_ENABLED = '';
   assert.deepEqual(keystone({ DR1 }), ['CK']);
   process.env.KEYSTONE_FROZEN_ENABLED = 'true';
+});
+
+test('P293-11: a side that declares no keystone, also after its one return, is NULL; nobody is asked (Wall 20765 A)', async () => {
+  const none = [NONE_DECLARED_OPENING, CHAIN_CLOSING].join('\n');
+  const cut = { text: 'I have', finish_reason: 'length' };
+  for (const s of SIDES) {
+    const blank = [{ side: s.up, ids: [`${s.d}2`], none_declared: true }];
+    for (const last of ['KEYSTONE:', 'KEYSTONE: Footing: [L1] Romans 1:3']) {
+      for (const reply of ['I stand on it.', chain(s.d, 'KEYSTONE:')]) {
+        const r = await play(s, last, [reply]);
+        assert.deepEqual([r.pages, r.asked.length, r.answers, r.nulls, r.cp.stage_cursor], [[none], 0, ['NO KEYSTONE DECLARED'], blank, 'NEXT'], `${last} / ${reply}`);
+      }
+      const back = await play(s, last, [chain(s.d, `KEYSTONE: ${GOOD}`)]);
+      assert.deepEqual([back.asked.length, back.answers, back.nulls, back.rec.declared], [1, ['APPROVED'], [], GOOD]);
+      // It comes back without its blank link: the last link that has words is its keystone.
+      const shorter = await play(s, last, [`DECLARED CHAIN\n${s.d}1: KEYSTONE: ${GOOD}`]);
+      assert.deepEqual([shorter.answers, shorter.nulls, shorter.cp.rounds[s.first]!.includes(`${s.d}2`)], [['APPROVED'], [], false]);
+      for (const bad of [new Error('timeout'), '', cut] as never[]) assert.deepEqual((await play(s, last, [bad])).nulls, [], String(bad));
+    }
+  }
+});
+
+test('P293-12: a side without a keystone keeps all its links in the count, and the line says that it declared none', () => {
+  for (const s of SIDES) {
+    const nulls: NullKeystone[] = [{ side: s.up, ids: [], none_declared: true }];
+    const d = deriveSeatOutcome(ledger([], undefined, [press('C3')]), { null_keystones: nulls });
+    assert.equal(d.result_word, s.d === 'D' ? 'CHALLENGER WINS' : 'DEFENDER WINS');
+    const page = renderLedgerMarkdown('sol', ledger([], undefined, [press('C3')]), d);
+    assert.match(page, /KEYSTONE NULL, \d\/3 OTHER LINKS SUSTAINED/);
+    assert.ok(page.includes(`${s.up} -- KEYSTONE NULL: this side declared no keystone, also after it was sent back once. Its side cannot win.`));
+    assert.ok(!page.includes('undefined') && !page.includes('this keystone takes no firm position'));
+  }
 });

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { declaredFooting, declaredKeystone, saysItChangesTheKeystone, withReturnedKeystone, withoutKeystoneHeading } from '../core/frozen_keystone.ts';
+import { checkKeystoneLine, declaredFooting, declaredKeystone, keystoneClaimOf, saysItChangesTheKeystone, withReturnedKeystone, withoutKeystoneHeading } from '../core/frozen_keystone.ts';
 import { quoteFault, withMendedChanges } from '../core/keystone_rounds_whole.ts';
 import { FROZEN_BLOCK, FROZEN_BLOCK_DEBATERS } from '../core/frozen_keystone_words.ts';
 
@@ -83,4 +83,28 @@ test('P294-8: every file that knows the standing KEYSTONE BROKEN knows KEYSTONE 
     }
   }
   assert.ok(seen >= 10, String(seen));
+});
+
+test('P294-9: a layer mark inside the sentence cuts nothing: the whole sentence is the claim, and all of it is frozen (Wall 20769 A)', () => {
+  const FOOT = 'Footing: [L1] Romans 1:3 with [L3] Acts 2:30';
+  for (const s of SIDES) {
+    for (const claim of [`By my inference [L4], ${CLAIM}`, `Conclusion [L4]: ${CLAIM}`, `[L4] ${CLAIM}`, `As the text says [L1], ${CLAIM}`]) {
+      const line = `KEYSTONE: ${claim} ${FOOT}`;
+      const { claim: read } = declaredKeystone(chain(s.d, line), s.up);
+      assert.equal(read, claim);
+      assert.equal(declaredFooting(chain(s.d, line), s.up), FOOT.replace('Footing: ', ''));
+      const state = (typed: string): string => checkKeystoneLine(line, `MY KEYSTONE, AS DECLARED: ${typed}`).state;
+      assert.deepEqual([claim, `${claim} ${FOOT}`, claim.replace(/\s*\[L\d\]/, '')].map(state), ['SAME', 'SAME', 'SAME'], claim);
+      assert.deepEqual([`${claim} So it is written.`, claim.replace('father, Joseph', 'line'), claim.slice(0, claim.length / 2)].map(state), ['DIFFERENT', 'DIFFERENT', 'DIFFERENT'], claim);
+    }
+    // Behind the sentence the mark opens the footing, as before.
+    for (const foot of ['[L4]', '[L4] (grounded on Acts 2:30 with 2 Samuel 7:12)', '([L1] Romans 1:3; [L2] G4690)', '[L1 Acts 2:30; L3 Luke 1:27]']) assert.equal(keystoneClaimOf(`KEYSTONE: ${CLAIM} ${foot}`), CLAIM, foot);
+  }
+});
+
+test('P294-10: a quoted heading over two lines is no change of the line', () => {
+  for (const q of ['> MY KEYSTONE, AS DECLARED:\n> #', '> MY KEYSTONE, AS DECLARED:\n#', '> **MY KEYSTONE, AS DECLARED:**\n#', '"MY KEYSTONE, AS DECLARED:\n#']) {
+    assert.equal(withoutKeystoneHeading(q.replace('#', CLAIM)), CLAIM, q);
+    assert.notEqual(withoutKeystoneHeading(q.replace('#', 'Christ was of the seed of David.')), CLAIM, q);
+  }
 });

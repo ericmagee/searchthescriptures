@@ -40,7 +40,7 @@ var OD_STAND_DEF={
  'KEYSTONE HELD':'one link failed, the side won, and its keystone was challenged and held.',
  'KEYSTONE NOT CHALLENGED':'one link failed, the side won, and no listed press reached its keystone.',
  'KEYSTONE BROKEN':'only the keystone failed.',
- 'KEYSTONE NULL':'its keystone takes no firm position on the topic, and the side cannot win.',
+ 'KEYSTONE NULL':'its keystone takes no firm position on the topic, or it declared none, and the side cannot win.',
  'ONE LINK FAILED':'one link failed, not the keystone, and the side did not win.',
  'COLLAPSED':'two or more links failed.',
  'UNPROVEN':'no link broken, but a judge left at least one challenge undecided.',

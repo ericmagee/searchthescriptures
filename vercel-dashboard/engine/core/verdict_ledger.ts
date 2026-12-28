@@ -117,7 +117,7 @@ export const STANDING_DEFINITIONS: Record<StandingLabel, string> = {
   [STANDING_KEYSTONE_HELD]: 'one link failed, the side won, and its keystone was challenged and held.',
   [STANDING_KEYSTONE_NOT_CHALLENGED]: 'one link failed, the side won, and no listed press reached its keystone.',
   [STANDING_KEYSTONE_BROKEN]: 'only the keystone failed.',
-  [STANDING_KEYSTONE_NULL]: 'its keystone takes no firm position on the topic, and the side cannot win.',
+  [STANDING_KEYSTONE_NULL]: 'its keystone takes no firm position on the topic, or it declared none, and the side cannot win.',
   [STANDING_ONE_LINK_FAILED]: 'one link failed, not the keystone, and the side did not win.',
   [STANDING_COLLAPSED]: 'two or more links failed.',
   [STANDING_LEGACY_UNPROVEN]: 'no link broken, but a judge left at least one challenge undecided.',
@@ -304,13 +304,17 @@ export interface CanonicalCollision {
 /** The keystone of a side that takes no firm position on the topic, also after its one return (`stages_keystone_line.ts`). */
 export interface NullKeystone {
   side: LedgerSide;
-  /** The declared keystone link. */
+  /** The declared keystone link; empty where the side declared none. */
   ids: string[];
+  none_declared?: boolean;
 }
 
 /** What stands on a sheet, on the first page and on the pages of the judges and enforcers in the place of such a keystone. */
 export const KEYSTONE_NULL_LINE =
   'KEYSTONE NULL: this keystone takes no firm position on the topic, also after it was sent back once. It is not evaluated. Its side cannot win.';
+/** W1, Wall 20765 A 2. */
+export const KEYSTONE_NONE_LINE = 'KEYSTONE NULL: this side declared no keystone, also after it was sent back once. Its side cannot win.';
+export const nullKeystoneLine = (k: NullKeystone): string => (k.none_declared ? KEYSTONE_NONE_LINE : KEYSTONE_NULL_LINE);
 
 export interface CanonicalChecklist {
   /** Such a keystone and the presses on it are in no list below: they are not evaluated. */
@@ -5641,7 +5645,7 @@ export function checklistWithNullKeystones(checklist: CanonicalChecklist, nulls:
     return c ? (c.def_link ?? c.chal_link) : null;
   };
   return {
-    null_keystones: nulls.map(k => ({ ...k, line: KEYSTONE_NULL_LINE })),
+    null_keystones: nulls.map(k => ({ ...k, line: nullKeystoneLine(k) })),
     ...checklist,
     defender_links: checklist.defender_links.filter(l => !isNullLink(nulls, l.id)),
     challenger_links: checklist.challenger_links.filter(l => !isNullLink(nulls, l.id)),
@@ -6724,7 +6728,7 @@ export function renderLedgerMarkdown(
     `RESULT: ${derived.result_word}`,
     defKeystoneLine,
     chalKeystoneLine,
-    ...(derived.null_keystones || []).map(k => `${[k.side, k.ids[0]].filter(Boolean).join(' ')} -- ${KEYSTONE_NULL_LINE}`),
+    ...(derived.null_keystones || []).map(k => `${[k.side, k.ids[0]].filter(Boolean).join(' ')} -- ${nullKeystoneLine(k)}`),
     defStandingLine,
     chalStandingLine,
     ...(!isNotCountedUnfinished && derived.dual_self_supported_alarm

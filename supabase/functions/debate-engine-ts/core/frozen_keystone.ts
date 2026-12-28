@@ -17,7 +17,22 @@ export { frozenKeystoneEnabled } from './frozen_keystone_words.ts';
 const KEYSTONE_MARK_RE = /^[\s*_`#>"\u201c\u201d-]*KEYSTONE\s*[*_`]*\s*:\s*[*_`]*\s*/i;
 /** A line of the side's own: a quoted line (it opens with a quotation mark or ">") is not one. */
 const KEYSTONE_HEADING_RE = /^[ \t]*(?:#{1,6}[ \t]*)?[*_`]*(?:(?:[-+*\u2022]|\(?\d{1,2}[.)])[*_`]*[ \t]+)?[*_`]*MY\s+KEYSTONE,?\s+AS\s+DECLARED\s*[*_`]*\s*:\s*[*_`]*[ \t]*(.*)$/i;
-const FOOTING_START_RE = /\[\s*L[1-4]\b|\bFooting\s*:/i;
+const FOOTING_WORD_RE = /\bFooting\s*:/i;
+const LAYER_MARK_RE = /\[\s*L([1-4])\b[^\]]*\]?/gi;
+/**
+ * Where the footing of a declared line begins; -1 where it has none. A layer mark with words of the claim behind it is
+ * no beginning: "By my inference [L4], Christ ..." is one claim, whole (W4, Wall 20769 A). Without "Footing:" that holds
+ * for [L4] alone, since [L1] to [L3] name the rows themselves.
+ */
+function footingStart(s: string): number {
+  const m = FOOTING_WORD_RE.exec(s);
+  const end = m ? m.index : s.length;
+  for (const k of s.slice(0, end).matchAll(LAYER_MARK_RE)) {
+    const behind = s.slice(k.index + k[0].length, end).replace(LAYER_MARK_RE, ' ').replace(/\b(?:grounded|rest(?:s|ing)?|based|stand(?:s|ing)?)?\s*\b(?:on|from)\b/gi, ' ');
+    if (!wordsThatAreNoFooting(behind) || (!m && k[1] !== '4')) return k.index;
+  }
+  return m ? m.index : -1;
+}
 const LINK_LABEL_RE = /^[\s>*_`\u2022-]*(?:LINK\s+\d+|[CD]\d+|\d+)(?:\s+and\s+conclusion)?(?:\s*\(\s*KEYSTONE\s*\))?\s*[*_`]*\s*(?:[.):]|--|[\u2013\u2014-])\s*[*_`]*\s*/i;
 const VERSE_REF_RE =
   /\b(?:[1-4]\s+)?[A-Z][a-z]+(?:\s+of\s+(?:the\s+)?[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?(?:\s*,\s*\d{1,3}(?!:))*/g;
@@ -27,6 +42,7 @@ export function keystoneWords(line: string): string {
   return String(line || '')
     .normalize('NFKC')
     .toLowerCase()
+    .replace(/\[\s*l[1-4]\s*\]/g, ' ')
     .replace(/['\u2018\u2019\u02bc]/g, '')
     .replace(/\?/g, ' ? ')
     .replace(/~~/g, ' struck ')
@@ -50,7 +66,7 @@ function isMarked(line: string): boolean {
 /** The claim sentence of a declared line: what stands before its layers. */
 export function keystoneClaimOf(declaredLine: string): string {
   const s = withoutLabels(declaredLine);
-  const at = s.search(FOOTING_START_RE);
+  const at = footingStart(s);
   if (/^[*_`]*Footing\s*:/i.test(s)) return '';
   // "... through Mary ([L1] ...)": the bracket that opens before the footing is no part of the claim.
   return (at > 0 ? s.slice(0, at).replace(/[\s*_`]*[(\[]+\s*$/, '') : s).trim();
@@ -63,7 +79,7 @@ export function declaredFooting(round1: string | null | undefined, side: Keyston
   const lines = String(round1 || '').split(/\r?\n/);
   const at = lastLinkAt(lines, line);
   const own = withoutLabels(line);
-  const from = own.search(FOOTING_START_RE);
+  const from = footingStart(own);
   const below = at < 0 ? [] : lines.slice(at + 1, layersUnder(lines, at));
   const behind = from >= 0 ? own.slice(from) : '';
   const open = behind.split('(').length < behind.split(')').length;
@@ -84,7 +100,7 @@ function wordsThatAreNoFooting(rest: string): string {
 
 /** A sentence as a reader may quote it: without the heading, the number and the mark before it. */
 export function withoutKeystoneHeading(quote: string): string {
-  const [first, ...rest] = String(quote || '').trim().replace(/^["\u201c]+/, '').split(/\r?\n/);
+  const [first, ...rest] = String(quote || '').split(/\r?\n/).map(l => l.replace(/^[\s>"\u201c]+/, '')).filter((l, i) => i > 0 || l);
   const m = first.match(KEYSTONE_HEADING_RE);
   const said = m ? [m[1], ...rest].filter(l => keystoneWords(l)).join('\n') : '';
   return withoutLabels(said || String(quote || ''));
@@ -200,6 +216,12 @@ export function withReturnedKeystone(round1: string, reply: string | null | unde
   const now = declaredKeystone(sent, side);
   if (!now.link || !keystoneWords(now.claim)) return null;
   const before = declaredKeystone(round1, side);
+  // A last link without words is no link: a chain that comes back without it is held against what stands above it.
+  if (before.link && !keystoneWords(before.claim) && Number(now.link.slice(1)) < Number(before.link.slice(1))) {
+    const own = round1.split(/\r?\n/);
+    const blank = lastLinkAt(own, before.line);
+    if (blank >= 0) return withReturnedKeystone([...own.slice(0, blank), ...own.slice(layersUnder(own, blank))].join('\n'), reply, side);
+  }
   // A chain that breaks off above the last link brings no keystone: its lower link is not taken for one.
   if (before.link && Number(now.link.slice(1)) < Number(before.link.slice(1)) && !isMarked(now.line)) return null;
   if (!before.link) return `${round1.trimEnd()}\n\n${sent.slice(sent.search(CHAIN_HEADING_RE))}`;
@@ -283,7 +305,7 @@ export function sameLine(declaredLine: string, wrote: string): boolean {
   if (keystoneWords(typed) === keystoneWords(claim)) return true;
   if (keystoneWords(typed) === keystoneWords(withoutLabels(declaredLine))) return true;
   // The claim with its footing behind it. Any other word there is a difference: nothing is hidden behind a mark.
-  const at = typed.search(FOOTING_START_RE);
+  const at = footingStart(typed);
   if (at <= 0) return false;
   return keystoneWords(typed.slice(0, at)) === keystoneWords(claim) && !wordsThatAreNoFooting(typed.slice(at));
 }
@@ -365,6 +387,13 @@ export function saysItChangesTheKeystone(claim: string, wrote: string): boolean 
   return [...wrote.replace(/['\u2018\u2019\u02bc]/g, '').replace(NO_CHANGE_RE, ' ').matchAll(OWN_WORD_RE)].some(m => !had.includes(` ${keystoneWords(m[0])} `));
 }
 
-/** The keystones that took no firm position, also after their one return. They are not evaluated, and their sides cannot win. */
-export const nullKeystones = (cp: { keystone_lines?: Array<{ round_key: string; null_link?: string }> }): NullKeystone[] =>
-  (cp.keystone_lines || []).flatMap(r => (r.null_link ? [{ side: r.round_key[0] === 'D' ? 'DEFENDER' : 'CHALLENGER', ids: [r.null_link] } as NullKeystone] : []));
+/**
+ * The keystones that are NULL: one that took no firm position, or none declared, also after the one return. They are not
+ * evaluated, and their sides cannot win. Where none was declared, only a last link without words is taken out.
+ */
+export const nullKeystones = (cp: { keystone_lines?: Array<{ round_key: string; null_link?: string; none_declared?: boolean }> }): NullKeystone[] =>
+  (cp.keystone_lines || []).flatMap(r =>
+    r.null_link || r.none_declared
+      ? [{ side: r.round_key[0] === 'D' ? 'DEFENDER' : 'CHALLENGER', ids: r.null_link ? [r.null_link] : [], ...(r.none_declared ? { none_declared: true } : {}) } as NullKeystone]
+      : [],
+  );

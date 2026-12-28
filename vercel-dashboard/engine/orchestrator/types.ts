@@ -289,7 +289,7 @@ export interface MidDebateGrantsCheckpoint {
 /** The Central Enforcer on one question: does the declared line take a firm position on the topic? */
 export interface KeystoneApproval {
   seat: string;
-  answer: 'APPROVED' | 'NOT APPROVED' | 'NOT ASKED';
+  answer: 'APPROVED' | 'NOT APPROVED' | 'NOT ASKED' | 'NO KEYSTONE DECLARED';
   /** The declared claim sentence that was read. */
   line: string;
   /** The words of the line that take the position. */
@@ -313,6 +313,8 @@ export interface KeystoneLineRecord {
   approvals?: KeystoneApproval[];
   /** Round 1: the link of a keystone that was not approved, also after its one return. It is NULL. */
   null_link?: string;
+  /** Round 1: the side declared no keystone, also after its one return. It is NULL as well. */
+  none_declared?: boolean;
   note?: string;
 }
 

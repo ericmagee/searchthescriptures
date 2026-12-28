@@ -23,7 +23,7 @@ import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 import { commit12GroundADraft5Enabled } from '../prompts/panel_prompts.ts';
 import { auditHeldRecordCap, parseDeclaredLinks } from '../core/round_audit.ts';
 import {
-  KEYSTONE_NULL_LINE,
+  nullKeystoneLine,
   STANDING_DEFINITIONS,
   formatStandingDisplay,
   parseLedgerDetailLine,
@@ -603,7 +603,7 @@ const SIDE_NAME = { DEFENDER: 'Defender', CHALLENGER: 'Challenger' } as const;
 const nullKeystoneRows = (cp: DebateCheckpoint): string[] => {
   const nulls = nullKeystones(cp);
   return nulls.length === 0 ? [] : [
-    `**KEYSTONE NULL:**\n${nulls.map(k => `- ${SIDE_NAME[k.side]}, ${k.ids[0]}: ${KEYSTONE_NULL_LINE.replace(/^KEYSTONE NULL: /, '')}`).join('\n')}`,
+    `**KEYSTONE NULL:**\n${nulls.map(k => `- ${[SIDE_NAME[k.side], ...(k.none_declared ? [] : k.ids)].join(', ')}: ${nullKeystoneLine(k).replace(/^KEYSTONE NULL: /, '')}`).join('\n')}`,
   ];
 };
 /** The answers of the Central Enforcer on the keystone of round 1, under that round. */
@@ -612,7 +612,7 @@ function keystoneApprovals(cp: DebateCheckpoint, roundKey: 'D1' | 'C1'): string 
   const given = cp.keystone_lines?.find(r => r.round_key === roundKey)?.approvals || [];
   return given
     .map(a => `\n\n**KEYSTONE (${side}): ${a.answer}**\n${[
-      `- Line: ${a.line}`,
+      ...(a.line ? [`- Line: ${a.line}`] : []),
       `- Statement: ${a.statement || 'NONE'}`,
       ...(a.answer === 'NOT APPROVED' && a.undecided ? [`- What it leaves undecided: ${a.undecided}`] : []),
       ...(a.layers ? [`- Layers of the declared footing: ${Object.entries(a.layers).map(([k, v]) => `[${k.toUpperCase()}] ${v}`).join(' ')}`] : []),
