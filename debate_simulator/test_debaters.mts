@@ -219,7 +219,7 @@ async function runGoodCase(engine: any, baseMaterial: any) {
       const book = m[1] === 'Psalm' ? 'Psalms' : m[1];
       const vRow = data.verses.get(`${book}|${m[2]}|${m[3]}`);
       assert(vRow, `[L1] ref ${book} ${m[2]}:${m[3]} in ${rk} not found in data.verses`);
-      const normExpected = String(vRow.text).replace(/\[.*?\]/g, '').replace(/\s+/g, ' ').trim();
+      const normExpected = String(vRow.text).replace(/\s*\[[^\]]*:[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
       assert(m[4] === normExpected, `[L1] quote mismatch for ${book} ${m[2]}:${m[3]} in ${rk}`);
       verifiedL1Count++;
     }

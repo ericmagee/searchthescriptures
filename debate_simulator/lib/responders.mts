@@ -1,4 +1,5 @@
 import { makeAdmins } from './admins.mts';
+import { makeDebaters } from './debaters.mts';
 // Each role's responder: it reads what the engine asks now and writes a new reply from the plugged in values. No model.
 const parseRef = (s: string) => { const m = /(?<![A-Za-z0-9])((?:[1-3] )?[A-Z][A-Za-z]+(?: of [A-Z][a-z]+)?) (\d+):(\d+)/.exec(s || ''); return m ? { book: m[1] === 'Psalm' ? 'Psalms' : m[1], chapter: +m[2], verse: +m[3] } : null; };
 
@@ -217,8 +218,9 @@ export function makeResponders(engine: any, data: any, values: any) {
     }
     if (/^PANEL_LAYERS_SENDBACK/.test(st)) return { items: [...String(req.messages.at(-1).content).matchAll(/\b([DCVP]\d+|CK)\b/g)].map(m => m[1]).filter((x, i, a) => a.indexOf(x) === i).map(id => ({ id, layers: layersFor('Romans 1:3', ['Acts 2:30'], `${id} is graded`) })) };
     if (/^PANEL_OVERSIGHT_ANSWERS/.test(st)) return { answers: [] };
-    return admins.respond(cp, req);
+    return debaters.respond(cp, req) ?? admins.respond(cp, req);
   };
+  const debaters = makeDebaters(engine, data, values);
   const admins = makeAdmins({ layersFor, quote, verse, refsIn, pick, roundsOf, lastAsk, textOf, wholeLine, values });
   return { respond };
 }

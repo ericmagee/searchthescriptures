@@ -18,7 +18,7 @@ if (process.argv.includes('--quiet')) { console.warn = () => {}; console.error =
 const say = console.log.bind(console); console.log = () => {};
 
 const t0 = Date.now(); const engine = await loadEngine(commit, S.switches);
-let cp: any = readMaterial(S.start.material);
+const given: any = readMaterial(S.start.material); let cp: any = given;
 // The start: the material gives what came before the step; every decision from that step on is new.
 cp = { ...cp, run_token: `SIM-${name}`, stage_cursor: S.start.step, done: false, error: null, cancelled: false, debate_id: null, panel_judgments: [], panel_prompts: [], call_costs: [], enforcer_log: [], central_enforcer_ref: null, score_result: null, wave_bj_phase: null, exit_interview: null, panel_substitution: null, pending_panel_sub: null, phase2_call1_pass: null, stage_times: {}, completed_stages: [], conversation_history: cp.conversation_history || { defender: [], challenger: [] }, panel_meta: { prompts_sent: [], panel_effective: [], panel_expected: [], pass_count: 0, alt_needed: false, panel_failed: null, derived_outcome: null } };
 if (cp.bad_testimony_dashboard) for (const k of Object.keys(cp.bad_testimony_dashboard)) if (/^phase2_(judge_|p6_|oversight_|sealed_)|^sign_offs$/.test(k)) delete cp.bad_testimony_dashboard[k];
@@ -44,7 +44,9 @@ for (const e of S.start.entries || []) {
   L.push({ ...structuredClone(pattern), num: Math.max(0, ...L.map((x: any) => x.num)) + 1, side: e.side, round: e.round, quote: e.quote, class: e.class || 'CLASS 1', status: 'OPEN', count: 1, link_id: e.link_id ?? null, dispute_kind: null, response_quote: null, response_round: null, entered_after_round: e.entered_after_round ?? 2, laid_quotes: [e.quote], laid_in_rounds: [e.round], laid_sightings: [{ quote: e.quote, round: e.round }], line_pos_in_round: cp.rounds[e.round].indexOf(e.quote), laid_line_positions: [cp.rounds[e.round].indexOf(e.quote)], glm_reading: `OPEN (${e.class || 'CLASS 1'}): plugged in`, luna_reading: `OPEN (${e.class || 'CLASS 1'}): plugged in` });
 }
 
-const missing = new Set<string>(); const data = makeData(cp, missing); const values = structuredClone(S.values || {});
+// A whole debate: a new record at the opening. The material serves only what the live engine reads from the database: models, judge order, guards and sights.
+if (S.start.step === 'INIT_SEATS') { cp = engine.runner.createInitialCheckpoint({ ...given.request, ...(S.start.request || {}) }); cp.run_token = `SIM-${name}`; merge(cp, S.start.state); }
+const missing = new Set<string>(); const data = makeData(S.start.step === 'INIT_SEATS' ? given : cp, missing); const values = structuredClone(S.values || {});
 const responders = makeResponders(engine, data, values);
 const out = join(SIM_ROOT, 'runs', `${name}__${engine.sha.slice(0, 9)}${process.argv.includes('--exact') ? '_exact' : ''}`); rmSync(join(out, 'pages'), { recursive: true, force: true }); mkdirSync(join(out, 'pages'), { recursive: true });
 const models = S.models?.length ? makeModels(engine, realFetch, data.prices, out, S.budget_usd) : null; if (models) rmSync(join(out, 'paid.jsonl'), { force: true });
@@ -88,7 +90,7 @@ const asStored = (v: any): any => Array.isArray(v) ? v.map(asStored) : v && type
 const steps: any[] = [];
 for (let i = 0; i < (S.max_steps || 90) && !cp.done; i++) {
   if (S.stop && cp.stage_cursor === S.stop) break;
-  const from = cp.stage_cursor, t = Date.now(), c0 = calls.length; if (cp.score_result) cp.__score = cp.score_result;
+  const from = cp.stage_cursor, t = Date.now(), c0 = calls.length; if (cp.score_result) cp.__score = given.__score = cp.score_result;
   cp = await engine.runner.stepDebate(asStored(cp), { db: data.db, llm, drive, checkpoints });
   if (halted) { cp.error = halted; cp.score_result = null; }
   steps.push({ step: from, next: cp.stage_cursor, ms: Date.now() - t, calls: calls.length - c0 });

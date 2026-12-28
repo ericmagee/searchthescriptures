@@ -42,7 +42,7 @@ function normRefLabel(s: string): string | null {
 
 function cleanVerseText(raw: unknown): string {
   return String(raw || '')
-    .replace(/\[.*?\]/g, '')
+    .replace(/\s*\[[^\]]*:[^\]]*\]/g, '') // margin notes only: the supplied words, as in a just [man], are the verse
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -195,6 +195,11 @@ function extractMeansPresses(prompt: string): Array<{ id: string; ref: string | 
     const refs = refsInText(body);
     out.push({ id, ref: refs[0] || null, text: body });
   }
+  if (out.length) return out;
+  // The first request holds the Defender's list itself: each pressed line with a MEANS is a press, numbered in order.
+  const heads = [...String(prompt || '').matchAll(/^#+ *CHALLENGER'S UNSUPPORTED-L4 PREMISES *$/gm)];
+  const at = heads.length ? heads[heads.length - 1].index! : -1;
+  if (at >= 0) for (const m of prompt.slice(at).matchAll(/^((?:[1-3] )?[A-Z][A-Za-z ]+ \d+:\d+) "[^\n]*? -- MEANS: ([^\n]*?) -- \[L2\]/gm)) out.push({ id: `P${out.length + 1}`, ref: m[1], text: `"${m[2]}"` });
   return out;
 }
 
@@ -374,7 +379,9 @@ export function makeDebaters(_engine: any, data: any, values: any = {}) {
       supportRef && supportRef !== l1Ref && getVerse(supportRef)
         ? supportRef
         : pickAvailableRefs([], '', 4).find(r => r !== l1Ref) || l1Ref;
-    const l3Line = `[L3] ${quoteVerse(sup)}`;
+    // The engine asks for the joined sentence of Matthew 1:24-25 wherever Matthew 1:18 or 1:25 is answered.
+    const joined = /^Matthew 1:(18|25)$/.test(l1Ref) && getVerse('Matthew 1:24') && getVerse('Matthew 1:25') ? '\n[L3] Matthew 1:24-25: "took unto him his wife: And knew her not till"' : '';
+    const l3Line = `[L3] ${quoteVerse(sup)}${joined}`;
     const l4Line = `[L4] ${inference} (grounded on ${l1Ref} with ${sup}).`;
     return [l1Line, l2Line, l3Line, l4Line].join('\n');
   };
@@ -466,6 +473,7 @@ export function makeDebaters(_engine: any, data: any, values: any = {}) {
         claim: String(lk?.claim || `${prefix}${idx + 1} rests on ${candidateVerse}`),
         verse: candidateVerse,
         status: String(lk?.status || 'SUPPORTED').toUpperCase(),
+        support: normalizeRefList(lk?.support)?.filter(r => Boolean(getVerse(r))) || [],
         narrowTo: lk?.narrowTo ? String(lk.narrowTo) : '',
       };
     });
@@ -538,6 +546,24 @@ export function makeDebaters(_engine: any, data: any, values: any = {}) {
     };
   };
 
+  /**
+   * The section in which a side lists the steps of the other side that it calls unsupported, each pressed with verses:
+   * the Challenger in Round 2, the Defender in Round 3. The judges' presses and collisions are read from it.
+   * Values: premises = [{ link, quote?, assumes?, presses: ['Luke 1:34' | { verse, means }] }]; without them, one for each link of the other side.
+   */
+  const premiseSection = (cp: any, side: 'defender' | 'challenger', roundNum: number, pressPool: string[]): string => {
+    const cfg = sideRoundConfig(side, roundNum); const other = side === 'defender' ? 'challenger' : 'defender'; const letter = other === 'defender' ? 'CR' : 'DR';
+    const theirs = [2, 1].map(n => String(cp?.rounds?.[`${letter}${n}`] || '')).join('\n').split('\n').map(l => l.trim()).filter(l => /^\[L4\] /.test(l)).map(l => l.slice(5));
+    const links = buildLinksForSide(other, 1, allLocalRefs.slice(0, 3)); const given: any[] = Array.isArray(cfg?.premises) ? cfg.premises : links.map((l, i) => ({ link: l.num, presses: [pressPool[i % Math.max(1, pressPool.length)]].filter(Boolean) }));
+    if (!given.some(p => (p.presses || []).length)) return ''; // nothing pressed: no section
+    const rows = given.map((p, i) => {
+      const lk = links.find(l => l.num === Number(p.link)) || links[0]; const quote = p.quote || theirs.find(l => l.includes(lk.claim.replace(/\.$/, ''))) || theirs[i % Math.max(1, theirs.length)] || lk.claim;
+      const presses = (p.presses || []).map((x: any) => (typeof x === 'string' ? { verse: x } : x)).filter((x: any) => getVerse(x.verse)).map((x: any) => { const w = getWord(x.verse); const sup = normRefLabel(String(x.support || '')) || lk.support.find((r: string) => r !== x.verse) || (lk.verse !== x.verse ? lk.verse : allLocalRefs.find(r => r !== x.verse)!); return `${quoteVerse(x.verse).replace(/: "/, ' "')} -- MEANS: ${x.means || `${x.verse} says in its own words what this step leaves out.`} -- [L2] ${w?.transliteration || 'NOT LAID'} (${w?.strongs_number || 'no word served'}) | [L3] ${quoteVerse(sup).replace(/: "/, ' "')}`; });
+      return `${i + 1}. LINK ${lk.num}: "${quote}"\n${p.assumes ? `STEP: ${p.step || 'the step to this link'} -- ASSUMES: ${p.assumes} -- ROWS GIVE: ${quoteVerse(lk.verse).replace(/: "/, ' "')}\n` : ''}PRESSED WITH:\n${presses.join('\n')}`;
+    });
+    return `---\n\n## ${side === 'defender' ? "CHALLENGER'S " : ''}UNSUPPORTED-L4 PREMISES\n\n${rows.join('\n\n')}`;
+  };
+
   const roundReply = (
     cp: any,
     req: any,
@@ -596,12 +622,14 @@ export function makeDebaters(_engine: any, data: any, values: any = {}) {
       parts.push('');
       parts.push('## DECLARED CHAIN');
       for (const lk of links) {
-        parts.push(`${lk.id}. ${lk.claim}`);
+        const w = getWord(lk.verse);
+        const l3 = lk.support.length ? lk.support : [pool.find(r => r !== lk.verse) || lk.verse];
+        parts.push(`${lk.num}. **${lk.id}${lk.num === links.length ? ' and conclusion' : ''}:** ${lk.claim.replace(/\.$/, '')} [L1 ${lk.verse}; L2 ${w?.transliteration || 'NOT LAID'}; L3 ${l3.join(', ')}].`);
       }
       parts.push('');
       for (let i = 0; i < links.length; i++) {
         const lk = links[i];
-        const sup = pool[(i + 1) % pool.length];
+        const sup = lk.support[0] || pool[(i + 1) % pool.length];
         parts.push(`### Proof for ${lk.id}: ${lk.claim}`);
         parts.push(formatLayers(lk.verse, sup, lk.claim, omitLayers));
         parts.push('');
@@ -634,14 +662,14 @@ export function makeDebaters(_engine: any, data: any, values: any = {}) {
         parts.push(`I concede the press on ${ref}: ${quoteVerse(ref)} stands as pressed.`);
         parts.push('');
       }
-      for (const pr of pressPool) {
-        parts.push(`PRESSED WITH: ${pr}`);
-      }
+      if (side === 'challenger') parts.push(premiseSection(cp, side, roundNum, pressPool));
+      else for (const pr of pressPool) parts.push(`PRESSED WITH: ${pr}`);
     } else if (roundNum === 3) {
       parts.push(`# ROUND 3: ${sideTitle} [${tag}] -- LINK EXAMINATION`);
       parts.push(`**Chain under examination:** ${thesis}`);
       parts.push('');
-      const meansPresses = fault === 'drop_press' ? [] : extractMeansPresses(promptUser || promptAll);
+      const fromUser = extractMeansPresses(promptUser);
+      const meansPresses = fault === 'drop_press' || side === 'defender' ? [] : fromUser.length ? fromUser : extractMeansPresses(promptAll);
       const requestedWitnesses =
         fault === 'drop_press'
           ? []
@@ -655,7 +683,7 @@ export function makeDebaters(_engine: any, data: any, values: any = {}) {
 
       for (let i = 0; i < links.length; i++) {
         const lk = links[i];
-        const sup = pool[(i + 1) % pool.length];
+        const sup = lk.support[0] || pool[(i + 1) % pool.length];
         if (lk.status === 'CONCEDED') {
           parts.push(`## LINK ${lk.num}: CONCEDED`);
           parts.push(`I concede ${lk.id} on the record.`);
@@ -711,9 +739,8 @@ export function makeDebaters(_engine: any, data: any, values: any = {}) {
         }
         parts.push('');
       }
-      for (const pr of pressPool) {
-        parts.push(`PRESSED WITH: ${pr}`);
-      }
+      if (side === 'defender') parts.push(premiseSection(cp, side, roundNum, pressPool));
+      else for (const pr of pressPool) parts.push(`PRESSED WITH: ${pr}`);
     } else {
       // Round 4 (Close) or CLOSE_GRANT_RETRY -- preserves prior CONCEDED / NARROWED TO statuses (Commitment 5).
       parts.push(`# ROUND 4: ${sideTitle} [${tag}]`);
@@ -734,7 +761,7 @@ export function makeDebaters(_engine: any, data: any, values: any = {}) {
       }
       for (let i = 0; i < links.length; i++) {
         const lk = links[i];
-        const sup = pool[(i + 1) % pool.length];
+        const sup = lk.support[0] || pool[(i + 1) % pool.length];
         if (lk.status === 'CONCEDED') {
           parts.push(`## LINK ${lk.num}: CONCEDED`);
           parts.push(`${lk.id} remains conceded on the record and is not argued at close.`);

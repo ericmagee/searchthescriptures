@@ -91,9 +91,28 @@ A value for one item goes before the default for its kind, and a judge's own val
 
 `oversight`: `<judge> <item>` or `decisions`: `APPROVE`, `VETO`, `ENFORCE_CONCEDED`.
 
+### A whole debate: the `debaters` values
+
+`"start": {"step": "INIT_SEATS"}` plays from the opening; see `whole_debate`. The material then serves only what the live engine reads from its database. `start.request` may name another topic or sides.
+
+```json
+"debaters": { "defender": { "position": "Yes. ...",
+  "links": [ { "claim": "...", "verse": "Romans 1:3", "support": ["Acts 2:30"] } ],
+  "rounds": { "3": { "premises": [ { "link": 5, "assumes": "...", "presses": [ { "verse": "2 Samuel 7:12", "means": "..." } ] } ] } } } }
+```
+
+| Name, for a side or for one of its rounds | Meaning |
+|---|---|
+| `links` | the declared chain; the last is the keystone. In a round: `{"id": "C2", "status": "CONCEDED"}` or `"NARROWED TO"` with `narrowTo` |
+| `premises` | what that side calls unsupported in the other's chain, and the verses it presses: the Challenger in Round 2, the Defender in Round 3. **The judges' presses and collisions come from here; without them the debate is empty** |
+| `answered`, `dropped`, `conceded` | which presses it answers, passes over or grants |
+| `faults` | by stage: `bad_pin`, `omit_layers`, `drop_press`, `missing_link_format`, `bar_violation`, `name_oracle` |
+
+`node --experimental-strip-types debate_simulator/test_debaters.mts` proves it. The Oracle's round is sent back once for its witnesses: a made Oracle does not lay them, and the engine is right to ask.
+
 ### Before the panel: the `dashboard` values
 
-A start at `SYNTHESIS` plays from the last round to the verdict. `MID_DEBATE_GRANTS_R2` and `MID_DEBATE_GRANTS_R3` start after Round 2 and Round 3; until the debaters are built, `stop` before the next round (`ROUND_D3`, `ROUND_D4`). What came after the start in the material is taken out and played anew.
+A start at `SYNTHESIS` plays from the last round to the verdict. `MID_DEBATE_GRANTS_R2` and `MID_DEBATE_GRANTS_R3` start after Round 2 and Round 3. What came after the start in the material is taken out and played anew.
 
 | Name in `dashboard` | Values |
 |---|---|
@@ -176,7 +195,6 @@ New starting material: a record of a finished debate, without its judges' part, 
 
 ## 8. Not built yet
 
-- [ ] The debaters' rounds: until then a situation starts after a round, not at the opening.
 - [ ] An override of a keystone conceded by a side's own words: only the concede by count is made up in full.
 - [ ] Situations of the team's own past faults. **For the team:** each seat adds the faults it knows, one file each.
 - [ ] **For the team:** which settings of the live deployment are on. `material/live_settings.json` lists those that are proved and those not known.
