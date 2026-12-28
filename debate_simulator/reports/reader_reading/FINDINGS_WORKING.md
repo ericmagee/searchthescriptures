@@ -45,3 +45,40 @@
 - Same verse, same judges: P11 STANDS for the Challenger, P5 open against the Oracle.
 - Spark P5 STANDS: "shame with just ground allows husband shielding child".
 - The other pairs of J6 (P3, P4, P6) are to be read again against the sights before they are called unanswered.
+
+## 12-28, TERRA'S PAGE NOW READ WHOLE (acknowledgment, statement, answers, collisions, record)
+- J11 TWO GRADES FOR ONE PRESS. Record, violations 5, 6, 7, 9 (L170-L213): "P3 (STANDS)", "P4 (STANDS)", "P5 (STANDS)", "P7 (STANDS)", "P9 (STANDS)", and the judge answers "I keep P3 / P4 / P5 / P7 / P9". COLLISIONS L83, L84, L85, L87, L89: the same five are UNDERDETERMINED. No line on the page tells why they changed. P3, P4, P5 are against the ORACLE (hurt it), P7, P9 the Challenger. CAUSE TO CHECK in conversation_messages.
+- J12 violation 2: "WHAT THE JUDGE DID: CORRECTED IT" beside "the fault still stands". Violation 1: judge answered with the ground quoted, yet page keeps "NO GROUND QUOTED" and "its circular fault does not bind this grade" (L66, L136): label no reader can follow.
+- J13 acknowledgment 42 against=YES: the Challenger's rule that birth in the house and naming make a wife's child reckoned in her husband's line is NOT ESTABLISHED by its rows. Nothing follows from it: V32, V33 MEETS, P9 open, C4 not charged for it. Helped Challenger.
+- J14 acknowledgment 23, note on the five verses: judged as "neither withdraws": fine.
+- J15 C4 statement: 'against=YES' at 17 for the narrowed heading, 'NO' at 18, 25, 26: consistent. OK.
+- P12 L4: "The withdrawal concerns the maternal route, not the challenger's virgin-with-child answer": no word of the Oracle's Rebekah sequence (V40 MEETS, "accepts the sequence"): the Challenger accepts that one named virgin at one hour conceives later as a wife, and P12 STANDS for it. Helped Challenger. CHECK DR3 words.
+
+## 12-28, SOL'S PAGE NOW READ WHOLE
+- S1 result statement: "C1, C2, and C3 retain STANDS" against LINKS "CHALLENGER C1: CONCEDED" and summary "2 FAILED: C1, C4". Same fault as J2.
+- S2 (supports the operator's word on Matt 1:19): Sol acknowledgment 44: the angel's reason and Joseph's reversal "carry the inference, though not the stronger universal claim about every husband's motives". So Sol itself says the Challenger's premise (a man who knew would not part) is not carried, and still leaves P5 open on "proposed parting reversed". V16 MEETS: "rather than leaving the proposed parting unexplained". Three lines of one judge, two of them for the Oracle, grade against it. Hurt ORACLE.
+- S3 OVERSIGHT ANSWERS V22-V26 "CORRECTED -> MEETS": Sol had NOT graded them MEETS, for the way through Mary was withdrawn; the oversight sent them back and all five turned for the Challenger. V23 and V25 are printed with the withdrawn words as the ANSWER ("my inference is that the last step of this descent is Christ's mother"; "the descent comes down to him through Mary"). Helped Challenger. And the record line says "VIOLATIONS: 0 | CORRECTED: 0".
+- S4 the three judges on one press: P4 Luke 1:35 Sol STANDS, Terra UNDERDETERMINED; P6 Matt 1:23 Sol UNDERDETERMINED, Terra and Spark STANDS; P9 Heb 7:14 Sol STANDS, Terra UNDERDETERMINED. Nothing on the page tells a reader why.
+- S5 acknowledgment 42 (house rule): Sol NO ("a marked inference"), Terra YES (not established).
+- S6 the statement shows an inner correction to the reader: "I retract CIRCULAR", "The corrected signed fault is NONE", "The signed OWN WORDS fault requires CONCEDED": form words of the engine.
+- S7 acknowledgment 28 [L2] for G1078 garbled: "from the same as genesis is identified in the record by its range nativity, nature, generation".
+
+## 12-28, SPARK'S PAGE NOW READ WHOLE
+- K1 acknowledgment 44 against=YES: "Matthew 1:20 gives reason to take, not stated cause of parting ... No row states source caused parting". So Spark finds the Challenger's step on Joseph's parting UNPROVEN, and still V38 MEETS "with parting turned by source" and P11 STANDS "source reason reverses parting". Helped Challenger. Same at 43 ("No row states this supposing is mistaken, YES") against P10 STANDS, and 42 (house rule, YES) against P9 STANDS "Plain by Joseph house". Three steps found bad, three presses won with them.
+- K2 the reasons at 42, 43, 44 are "No row states": one stating verse asked, which the method refuses (Isaiah 28:10; guard 61). Falls on the Challenger here, on the Oracle in other debates. CHECK 12-27, 12-25.
+- K3 all of P7 to P12 are set on C4 and all STANDS, while C4 is CONCEDED by the same page.
+- K4 lexicon entries cut without a mark: G1080 "to procreate properly of the father" (the cut part: "but by extension of the mother"), L18, L42, C1, C3. The cut word carries the point in dispute.
+- K5 wrong row: acknowledgment 6 "2 Samuel 7:14 has Solomon thy son and my son together": those words are 1 Chronicles 28:6.
+- K6 violation 2: "C6 is not a declared link": Spark took the number from the closing (see C1): the number trap caught a judge.
+- K7 statement of a side's strongest: CHALLENGER STRONGEST (C1): CONCEDED: a side's best point entered as given up, through the number fault J1.
+- K8 one result, two names: "SELF-SUPPORTED" (Spark) and "UNBROKEN" (Terra, Sol).
+12-28 IS NOW READ WHOLE, judges' pages included. OPEN: cause of J11.
+NEXT: d1227.txt from line 1.
+
+## 12-28, THE CAUSE OF J11 (stored messages of the judges, debate_checkpoints, panel_judgments; read by me)
+- J11 CAUSE: the CENTRAL ENFORCER (sol62). It sent its own grade back to each judge. On P5 (Matt 1:19, Joseph's parting) ALL THREE judges had graded STANDS for the Oracle. Terra ACCEPTED the enforcer (P3, P4, P5, P7 changed, and P9 with them), Sol accepted on P5 and HELD on P4 with STANDS, Spark HELD on all.
+  Enforcer's reason on P5: "do not answer why Joseph planned parting if he knew he had begotten the child". The Oracle's answer [CR2] stands whole on the same page sent to the judge: "He has a cause, and the verse names it: her open shame before the public, who would see her with child before they were one household." So the enforcer's reason is against the record. Hurt ORACLE. No build that I know closes it (Final Oversight sent back only five Challenger checks of Sol, none of these).
+  The page shows nothing of this: a reader sees "STANDS ... I keep P5" and "UNDERDETERMINED".
+- J1 CAUSE, second half: Terra (message 37) and Sol (message 23) both took the enforcer's correction and returned C1 to STANDS; the engine told Sol "These grades stand on your sheet: C1 STANDS" (message 26) and "no grade of yours is changed by anyone but you" (message 28). The printed page has CONCEDED for both. Helped ORACLE. KNOWN; repair live, unexercised.
+- J16 the three judges' MISSES of the Challenger: Sol's V22-V26 were lifted by the enforcer, then by Final Oversight (VETO). See S3.
+- THE ENFORCER IN THE THREE DEBATES (its grade beside the judges'; accepted almost always): 12-28 asked UNDERDETERMINED for STANDS on P3, P4, P5 (Oracle) and P7 (Challenger); 12-27 (Sol): two broken links P1, P4 -> open, and five STANDS (P5, P6, P10, P11, P12) -> open, all accepted; 12-25: Spark's five DEFENDER_LINK_BROKEN -> open or STANDS, Terra's and Sol's five open -> STANDS. So it works in both directions: helped the Oracle on 12-25, both ways on 12-27, hurt it on 12-28. SIDES of the 12-27 presses: to be set when read.
