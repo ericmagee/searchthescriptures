@@ -45,7 +45,7 @@ export function engineDir(commit: string, patch?: string): { dir: string; sha: s
 
 /** The live site runs the copy in vercel-dashboard/engine. A file that differs there from the copy played here is named, tests left out. */
 export function copiesDiffer(sha: string): string[] {
-  const tree = (path: string) => { try { return new Map(execFileSync('git', ['ls-tree', '-r', `${sha}:${path}`], { cwd: join(SIM_ROOT, '..'), encoding: 'utf8', maxBuffer: 1 << 26 }).trim().split('\n').map(l => { const [a, f] = l.split('\t'); return [f, a.split(' ')[2]] as const; }).filter(([f]) => /^(core|prompts|orchestrator|handlers)\/.*\.ts$/.test(f))); } catch { return null; } };
+  const tree = (path: string) => { try { return new Map(execFileSync('git', ['ls-tree', '-r', `${sha}:${path}`], { cwd: join(SIM_ROOT, '..'), encoding: 'utf8', maxBuffer: 1 << 26 }).trim().split('\n').map(l => { const [a, f] = l.split('\t'); return [f, a.split(' ')[2]] as const; }).filter(([f]) => /\.ts$/.test(f) && !/^(tests|migrations)\//.test(f))); } catch { return null; } };
   const a = tree(PATHS[0]), b = tree('vercel-dashboard/engine'); if (!a || !b) return ['vercel-dashboard/engine is not in this commit'];
   return [...new Set([...a.keys(), ...b.keys()])].filter(f => a.get(f) !== b.get(f));
 }
@@ -54,9 +54,9 @@ export async function loadEngine(commit: string, switches: Record<string, string
   const { dir, sha } = engineDir(commit, patch);
   const wb = join(dir, PATHS[1]);
   let on: string[] = [];
-  if (existsSync(wb)) { const m = await import(wb); on = m.putBuildsToWork(process.env); }
   const { about, not_known = [], ...live } = JSON.parse(readFileSync(join(SIM_ROOT, 'material/live_settings.json'), 'utf8'));
-  Object.assign(process.env, live, switches);
+  Object.assign(process.env, live); if (existsSync(wb)) { const m = await import(wb); on = m.putBuildsToWork(process.env); } // as on the live site: the build puts its own switches on, over the settings of the host
+  Object.assign(process.env, switches);
   const base = join(dir, PATHS[0]);
   const runner = await import(join(base, 'orchestrator/runner.ts'));
   const parts = await import(join(base, 'core/sheet_parts.ts'));
