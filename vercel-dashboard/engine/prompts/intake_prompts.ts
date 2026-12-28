@@ -262,7 +262,7 @@ export const ORACLE_BLOCK_D_CONCLUSION_GRANTS =
     'MY OPPONENT GRANTS OF IT: [<round>] "<your opponent\'s words>" | [<round>] "<your opponent\'s words>"',
     'MY OPPONENT STILL DENIES: [<round>] "<your opponent\'s words>"',
     'FOOTING GIVEN FOR THE DENIAL: <the rows your opponent quotes for it, or your opponent\'s own words that call it an inference, with the grounds it gave, quoted>',
-    'Quote your conclusion in words in every round; a link number by itself does not point to it, because the C numbers change meaning after Round 2. Carry every grant forward and add the new ones. In Close write the four lines as quotes, with no verdict.',
+    'Quote your conclusion in words in every round; a link number by itself does not carry its words. Carry every grant forward and add the new ones. In Close write the four lines as quotes, with no verdict.',
   ].join('\n');
 
 export const ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION =
