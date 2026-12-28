@@ -1,7 +1,7 @@
 /** Phase 293 -- the Central Enforcer approves the keystone of either side; one that is refused twice is NULL (Walls 20740, 20741, 20743). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAIN_CLOSING, MARK_OPENING, NONE_DECLARED_OPENING, afterRoundKeystoneLine, approvalQuestion, notApprovedOpening, stageKeystoneLine } from '../orchestrator/stages_keystone_line.ts';
+import { CHAIN_CLOSING, MARK_OPENING, NONE_DECLARED_OPENING, WHOLE_CHAIN_CLOSING, afterRoundKeystoneLine, approvalQuestion, notApprovedOpening, stageKeystoneLine } from '../orchestrator/stages_keystone_line.ts';
 import { nullKeystones } from '../core/frozen_keystone.ts';
 import { aggregatePanelOutcomes, checklistWithNullKeystones, deriveSeatOutcome, extractCanonicalChecklist, renderLedgerMarkdown } from '../core/verdict_ledger.ts';
 import type { LedgerSide, NullKeystone, VerdictLedger } from '../core/verdict_ledger.ts';
@@ -14,8 +14,9 @@ type Side = (typeof SIDES)[number];
 const GOOD = 'Christ had a biological father, Joseph.';
 const TRUE_WORD = 'Scripture is true.';
 const chain = (d: string, last: string): string => `DECLARED CHAIN\n${d}1: The first claim. [L1] Romans 1:3\n${d}2: ${last}`;
+const NO_CHAIN = 'NO CHAIN';
 const waiting = (s: Side, last: string): DebateCheckpoint => {
-  const text = chain(s.d, last);
+  const text = last === NO_CHAIN ? 'My case is plain.' : chain(s.d, last);
   return afterRoundKeystoneLine({
     run_token: 'T', flags: {}, request: { topic: TOPIC }, call_costs: [], rounds: { [s.first]: text }, stage_cursor: 'NEXT',
     round_records: [{ round_key: `${s.d}1`, side: s.side, text }],
@@ -203,6 +204,11 @@ test('P293-11: a side that declares no keystone, also after its one return, is N
       assert.deepEqual([shorter.answers, shorter.nulls, shorter.cp.rounds[s.first]!.includes(`${s.d}2`)], [['APPROVED'], [], false]);
       for (const bad of [new Error('timeout'), '', cut] as never[]) assert.deepEqual((await play(s, last, [bad])).nulls, [], String(bad));
     }
+    // No chain at all: the page does not speak of other links, and no link is taken out.
+    const without = await play(s, NO_CHAIN, ['My case is plain.']);
+    assert.deepEqual([without.pages, without.asked.length, without.nulls], [[[NONE_DECLARED_OPENING, WHOLE_CHAIN_CLOSING].join('\n')], 0, [{ side: s.up, ids: [], none_declared: true }]]);
+    assert.ok(!WHOLE_CHAIN_CLOSING.includes('other links'));
+    assert.deepEqual((await play(s, NO_CHAIN, [chain(s.d, `KEYSTONE: ${GOOD}`)])).nulls, []);
   }
 });
 
@@ -213,7 +219,7 @@ test('P293-12: a side without a keystone keeps all its links in the count, and t
     assert.equal(d.result_word, s.d === 'D' ? 'CHALLENGER WINS' : 'DEFENDER WINS');
     const page = renderLedgerMarkdown('sol', ledger([], undefined, [press('C3')]), d);
     assert.match(page, /KEYSTONE NULL, \d\/3 OTHER LINKS SUSTAINED/);
-    assert.ok(page.includes(`${s.up} -- KEYSTONE NULL: this side declared no keystone, also after it was sent back once. Its side cannot win.`));
+    assert.ok(page.includes(`${s.up} -- KEYSTONE NULL: this side declared no keystone, also after it was sent back once. This side cannot win.`));
     assert.ok(!page.includes('undefined') && !page.includes('this keystone takes no firm position'));
   }
 });

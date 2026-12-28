@@ -97,6 +97,11 @@ test('P294-9: a layer mark inside the sentence cuts nothing: the whole sentence 
       assert.deepEqual([claim, `${claim} ${FOOT}`, claim.replace(/\s*\[L\d\]/, '')].map(state), ['SAME', 'SAME', 'SAME'], claim);
       assert.deepEqual([`${claim} So it is written.`, claim.replace('father, Joseph', 'line'), claim.slice(0, claim.length / 2)].map(state), ['DIFFERENT', 'DIFFERENT', 'DIFFERENT'], claim);
     }
+    // The same without the word Footing:, also with the row inside the mark.
+    for (const line of ['By my inference [L4], Christ had a father, Joseph.', 'Christ had a father [L1: Romans 1:3], Joseph by name.', 'As the text says [L1], Christ had a father.']) {
+      assert.equal(keystoneClaimOf(`KEYSTONE: ${line}`), line);
+      assert.equal(checkKeystoneLine(`KEYSTONE: ${line}`, 'MY KEYSTONE, AS DECLARED: Christ had a father.').state, 'DIFFERENT');
+    }
     // Behind the sentence the mark opens the footing, as before.
     for (const foot of ['[L4]', '[L4] (grounded on Acts 2:30 with 2 Samuel 7:12)', '([L1] Romans 1:3; [L2] G4690)', '[L1 Acts 2:30; L3 Luke 1:27]']) assert.equal(keystoneClaimOf(`KEYSTONE: ${CLAIM} ${foot}`), CLAIM, foot);
   }

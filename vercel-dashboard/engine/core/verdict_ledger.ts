@@ -312,8 +312,8 @@ export interface NullKeystone {
 /** What stands on a sheet, on the first page and on the pages of the judges and enforcers in the place of such a keystone. */
 export const KEYSTONE_NULL_LINE =
   'KEYSTONE NULL: this keystone takes no firm position on the topic, also after it was sent back once. It is not evaluated. Its side cannot win.';
-/** W1, Wall 20765 A 2. */
-export const KEYSTONE_NONE_LINE = 'KEYSTONE NULL: this side declared no keystone, also after it was sent back once. Its side cannot win.';
+/** W1, Wall 20771, 3 a. */
+export const KEYSTONE_NONE_LINE = 'KEYSTONE NULL: this side declared no keystone, also after it was sent back once. This side cannot win.';
 export const nullKeystoneLine = (k: NullKeystone): string => (k.none_declared ? KEYSTONE_NONE_LINE : KEYSTONE_NULL_LINE);
 
 export interface CanonicalChecklist {

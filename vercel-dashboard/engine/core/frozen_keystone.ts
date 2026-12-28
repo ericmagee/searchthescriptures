@@ -19,23 +19,31 @@ const KEYSTONE_MARK_RE = /^[\s*_`#>"\u201c\u201d-]*KEYSTONE\s*[*_`]*\s*:\s*[*_`]
 const KEYSTONE_HEADING_RE = /^[ \t]*(?:#{1,6}[ \t]*)?[*_`]*(?:(?:[-+*\u2022]|\(?\d{1,2}[.)])[*_`]*[ \t]+)?[*_`]*MY\s+KEYSTONE,?\s+AS\s+DECLARED\s*[*_`]*\s*:\s*[*_`]*[ \t]*(.*)$/i;
 const FOOTING_WORD_RE = /\bFooting\s*:/i;
 const LAYER_MARK_RE = /\[\s*L([1-4])\b[^\]]*\]?/gi;
+const LINK_LABEL_RE = /^[\s>*_`\u2022-]*(?:LINK\s+\d+|[CD]\d+|\d+)(?:\s+and\s+conclusion)?(?:\s*\(\s*KEYSTONE\s*\))?\s*[*_`]*\s*(?:[.):]|--|[\u2013\u2014-])\s*[*_`]*\s*/i;
+const VERSE_REF_RE =
+  /\b(?:[1-4]\s+)?[A-Z][a-z]+(?:\s+of\s+(?:the\s+)?[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?(?:\s*,\s*\d{1,3}(?!:))*/g;
 /**
  * Where the footing of a declared line begins; -1 where it has none. A layer mark with words of the claim behind it is
- * no beginning: "By my inference [L4], Christ ..." is one claim, whole (W4, Wall 20769 A). Without "Footing:" that holds
- * for [L4] alone, since [L1] to [L3] name the rows themselves.
+ * no beginning: "By my inference [L4], Christ ..." is one claim, whole (W4, Wall 20769 A). A line without "Footing:" may
+ * lay its rows with the marks alone; there [L1] to [L3] begin the footing where a row stands with them.
  */
 function footingStart(s: string): number {
   const m = FOOTING_WORD_RE.exec(s);
   const end = m ? m.index : s.length;
   for (const k of s.slice(0, end).matchAll(LAYER_MARK_RE)) {
-    const behind = s.slice(k.index + k[0].length, end).replace(LAYER_MARK_RE, ' ').replace(/\b(?:grounded|rest(?:s|ing)?|based|stand(?:s|ing)?)?\s*\b(?:on|from)\b/gi, ' ');
-    if (!wordsThatAreNoFooting(behind) || (!m && k[1] !== '4')) return k.index;
+    const behind = s.slice(k.index + k[0].length, end);
+    const glue = /\b(?:grounded|rest(?:s|ing)?|based|stand(?:s|ing)?)?\s*\b(?:on|from)\b/gi;
+    if (!wordsThatAreNoFooting(behind.replace(LAYER_MARK_RE, ' ').replace(glue, ' '))) return k.index;
+    if (m || k[1] === '4') continue;
+    const next = behind.split(/\[\s*L[1-4]\b/i)[0];
+    const rowInside = keystoneWords(k[0].replace(/\bL[1-4]\b/i, ' ')) !== '';
+    const laysRow = rowInside
+      ? !wordsThatAreNoFooting(next) || /^\s*[-:]*\s*["\u201c]/.test(next)
+      : !/^\s*[,;]/.test(next) && (k[1] === '2' || next.search(VERSE_REF_RE) >= 0);
+    if (laysRow) return k.index;
   }
   return m ? m.index : -1;
 }
-const LINK_LABEL_RE = /^[\s>*_`\u2022-]*(?:LINK\s+\d+|[CD]\d+|\d+)(?:\s+and\s+conclusion)?(?:\s*\(\s*KEYSTONE\s*\))?\s*[*_`]*\s*(?:[.):]|--|[\u2013\u2014-])\s*[*_`]*\s*/i;
-const VERSE_REF_RE =
-  /\b(?:[1-4]\s+)?[A-Z][a-z]+(?:\s+of\s+(?:the\s+)?[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?(?:\s*,\s*\d{1,3}(?!:))*/g;
 
 /** The words of a line. Marks, capitals, quotation marks and asterisks are no difference; a question mark is one. */
 export function keystoneWords(line: string): string {

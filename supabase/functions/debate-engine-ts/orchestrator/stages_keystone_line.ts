@@ -39,9 +39,9 @@ export const notApprovedOpening = (topic: string, undecided: string): string =>
     ...(undecided ? [`What it leaves undecided: "${withStop(undecided)}"`] : []),
     'If the line you return is not approved, your keystone is NULL and your side cannot win.',
   ].join(' ');
-/** The page back to a side that declared no keystone (W4, Wall 20769 C 4). */
+/** The page back to a side that declared no keystone (W4, W3 and W1, Wall 20771, 3 b). */
 export const NONE_DECLARED_OPENING =
-  'You declared no keystone: your DECLARED CHAIN is missing, or its last link has no words. If the chain you return has none, your keystone is NULL and your side cannot win.';
+  'You declared no keystone: your DECLARED CHAIN is missing, or its last link has no words. If the chain you return has no keystone, your keystone is NULL and your side cannot win.';
 /** The question and the form of its answer: W3, Walls 20746 (2) and 20748 (1), with the sentence of W4, Wall 20749 A 1. */
 export const approvalQuestion = (topic: string, line: string, footing: string): string =>
   [
@@ -50,6 +50,8 @@ export const approvalQuestion = (topic: string, line: string, footing: string): 
   ].join('\n');
 export const CHAIN_CLOSING =
   'Write your DECLARED CHAIN section again, and nothing else. Change only what this page names; your other links stay word for word. The rest of your round is not asked for again.';
+/** Where the whole chain is missing there are no other links to keep (W3, Wall 20770, 3). */
+export const WHOLE_CHAIN_CLOSING = CHAIN_CLOSING.replace(' Change only what this page names; your other links stay word for word.', '');
 export const HEADING_OPENING = 'Your round does not bear the heading MY KEYSTONE, AS DECLARED:.';
 export const DIFFERS_OPENING =
   'The line under MY KEYSTONE, AS DECLARED: differs from the line you declared in Round 1.';
@@ -102,7 +104,7 @@ export function keystoneLinePage(cp: DebateCheckpoint, roundKey: RoundKey, refus
   const declared = declaredKeystone(firstRound(cp, side), upper(side));
   if (roundKey[1] === '1') {
     const once = cp.pending_keystone_line?.chain_sent === true;
-    if (!keystoneWords(declared.claim)) return text.trim() ? [NONE_DECLARED_OPENING, CHAIN_CLOSING].join('\n') : '';
+    if (!keystoneWords(declared.claim)) return text.trim() ? [NONE_DECLARED_OPENING, declared.link ? CHAIN_CLOSING : WHOLE_CHAIN_CLOSING].join('\n') : '';
     const openings = [
       ...(once ? [] : keystoneFaultOpenings(declared.faults)),
       ...(refused ? [notApprovedOpening(topicOf(cp), refused.undecided)] : []),
