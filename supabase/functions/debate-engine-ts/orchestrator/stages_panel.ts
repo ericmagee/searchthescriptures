@@ -156,6 +156,8 @@ import {
   applyUndecidedToTempLayerPrompt,
   buildCentralEnforcerUndecidedReturnPrompt,
   findUndecidedPressesEnforcerReturns,
+  findUndecidedPressesJudgeDefects,
+  hasOpenGroundInReason,
   isLinkBreakingOversightOverride,
   isUndecidedPressesReturnDefect,
   mergeCentralEnforcerUndecidedReturn,
@@ -6837,6 +6839,62 @@ export async function runWaveBjReconPhaseForOutcomes(
             return [{ item_id: r.item_id, code: 'MISSING_FOUR_PARTS' as const, reason: said ? `\`statement\` quotes no words that stand in the rounds of the ${side}` : `missing \`${kind === 'collision' ? 'reason' : 'statement'}\`${!isMeets && reconConseqOn && linksAreMissing(r) ? '; `links` are missing in `layers`' : ''}` }];
           });
         const shownFaultsAtFirst = new Set(notShown().map(d => d.item_id.trim().toUpperCase()));
+        // Partner repair of Repair 3 (WALL-20516): where an ACCEPT ends on UNDERDETERMINED with no ground
+        // after OPEN: (so applyReconsiderationAndOversight would refuse it as UNDECIDED_PRESSES_RETURN),
+        // include it in the same one return (`toReturn`) with the exact Text 10 words the page already has.
+        // Computed before `repliesMissingOnlyLinks` so an item lacking both `links` and `OPEN:` gets ONE
+        // send-back only (Text 10 asks for "with its layers"). No second return is added; no grade is written by code.
+        const undecidedOpenFaults = (excludeIds?: Set<string>): LedgerDefect[] => {
+          if (!undecidedPressesFinalEnabled() || !j.verdict_ledger) return [];
+          const replyById = new Map(parsedReplies.map(r => [r.item_id.trim().toUpperCase(), r]));
+          const acceptedToUndecided = new Set<string>();
+          const projectedChecks = (j.verdict_ledger.answer_checks || []).map(a => {
+            const idUp = a.id.trim().toUpperCase();
+            const r = replyById.get(idUp);
+            if (!r || r.action !== 'ACCEPT') return a;
+            const fg = finalGrade(r);
+            if (!r.own_grade) {
+              const d = diffById.get(idUp);
+              const refGrade = d ? normalizeWaveBjGradeByKind('answer_check', d.enforcer_grade) : null;
+              if (refGrade !== fg) return a;
+            }
+            return fg === 'MEETS' || fg === 'MISSES' || fg === 'UNANSWERED' ? { ...a, grade: fg as typeof a.grade } : a;
+          });
+          const projectedCollisions = (j.verdict_ledger.collisions || []).map(c => {
+            const idUp = c.id.trim().toUpperCase();
+            if (c.grade === 'UNDERDETERMINED') return c;
+            const r = replyById.get(idUp);
+            if (!r || r.action !== 'ACCEPT') return c;
+            if (finalKind(r) !== 'collision' || finalGrade(r) !== 'UNDERDETERMINED') return c;
+            if (!r.own_grade) {
+              const d = diffById.get(idUp);
+              const refGrade = d ? normalizeWaveBjGradeByKind('collision', d.enforcer_grade) : null;
+              if (refGrade !== 'UNDERDETERMINED') return c;
+            }
+            if (hasOpenGroundInReason(r.reason)) return c;
+            acceptedToUndecided.add(idUp);
+            return {
+              ...c,
+              grade: 'UNDERDETERMINED' as const,
+              pressed_verse: undefined,
+              quoted_answer: undefined,
+              why_not_fit: undefined,
+              reason: r.reason || '',
+              layers: r.layers ?? c.layers,
+            };
+          });
+          if (acceptedToUndecided.size === 0) return [];
+          const projected: VerdictLedger = {
+            ...j.verdict_ledger,
+            answer_checks: projectedChecks,
+            collisions: projectedCollisions,
+          };
+          return findUndecidedPressesJudgeDefects(projected, cp.canonical_checklist, reconConseqOn).filter(d => {
+            const idUp = d.item_id.trim().toUpperCase();
+            return acceptedToUndecided.has(idUp) && !(excludeIds && excludeIds.has(idUp));
+          });
+        };
+        const undecidedOpenAtFirst = new Set(undecidedOpenFaults().map(d => d.item_id.trim().toUpperCase()));
         // WALL-17705 #4: when consequence switch is ON, send back ONCE for missing `links` on E-RECON replies
         // whose lower layers + l4 are already present, before refusal.
         const returnedForLinks = new Set<string>();
@@ -6846,6 +6904,7 @@ export async function runWaveBjReconPhaseForOutcomes(
               r.layers &&
               !needsNoLayers(finalKind(r), finalGrade(r)) &&
               !shownFaultsAtFirst.has(r.item_id.trim().toUpperCase()) &&
+              !undecidedOpenAtFirst.has(r.item_id.trim().toUpperCase()) &&
               saidIn(r) !== null && // asked for below, with its links
               linksAreMissing(r),
           );
@@ -6928,10 +6987,12 @@ export async function runWaveBjReconPhaseForOutcomes(
         }
         // An own grade that cannot be entered goes back once, with the reason; the judge learns which of its grades was refused (Wall 19016 B 1).
         const refusedOwn = async (): Promise<LedgerDefect[]> => {
-          const hasAlarmOwn =
-            dualAlarm &&
-            parsedReplies.some(r => Boolean(r.own_grade) && alarmOwnItems.has(r.item_id.trim().toUpperCase()));
-          if (withdrawn.length === 0 && !hasAlarmOwn) return [];
+          const hasExtraOwn = parsedReplies.some(r => {
+            if (!r.own_grade) return false;
+            const idUp = r.item_id.trim().toUpperCase();
+            return (dualAlarm && alarmOwnItems.has(idUp)) || undecidedOpenAtFirst.has(idUp);
+          });
+          if (withdrawn.length === 0 && !hasExtraOwn) return [];
           const breaks = reconBreakCollisions(j.verdict_ledger, parsedReplies, new Map());
           const hydrated = await hydrateWaveBjKjvMap(cp, [{ links: [], answer_checks: [], collisions: breaks }], transports);
           const left = withdrawn
@@ -6989,7 +7050,10 @@ export async function runWaveBjReconPhaseForOutcomes(
           }
         }
         const marksBeside = [...marksBesideWithdrawn, ...marksBesideAlarm];
-        const toReturn = [...faults, ...marksBeside, ...notShown(), ...sentenceFaults()];
+        const alreadyAskedUndecided = new Set(
+          faults.filter(d => d.code === 'UNDECIDED_PRESSES_RETURN').map(d => d.item_id.trim().toUpperCase()),
+        );
+        const toReturn = [...faults, ...marksBeside, ...notShown(), ...sentenceFaults(), ...undecidedOpenFaults(alreadyAskedUndecided)];
         // The grades that the kept statement speaks of; where one of them ends otherwise, the statement is an older one (Wall 19387 D 2).
         const gradesNow = (): string => parsedReplies.map(r => `${r.item_id.trim().toUpperCase()} ${finalGrade(r) ?? r.action}`).sort().join('|');
         let stated = gradesNow();
@@ -7068,20 +7132,50 @@ export async function runWaveBjReconPhaseForOutcomes(
                   const shownFromReturn = keptShown ? { shown: keptShown } : returnShown.length > 0 ? { shown: returnShown } : {};
                   return { ...first, ...given, layers, item_id, new_grade: grade ?? first?.new_grade, action, ...saidNow, ...shownFromReturn };
                 }),
-            ).filter(r => toReturn.some(d => d.item_id.toUpperCase() === r.item_id.toUpperCase()));
+            )
+              .filter(r => toReturn.some(d => d.item_id.toUpperCase() === r.item_id.toUpperCase()))
+              .map(r => {
+                const idUp = r.item_id.trim().toUpperCase();
+                // Text 10 Case A ("the same grade or another"): where a collision sent back for missing
+                // OPEN: returns a grounded STANDS grade (distinct from both prior grade and UNDERDETERMINED),
+                // mark it as the judge's own collision grade so resolveValidatedReconAcceptGrade validates it.
+                if (
+                  !r.own_grade &&
+                  undecidedOpenAtFirst.has(idUp) &&
+                  r.action === 'ACCEPT' &&
+                  normalizeWaveBjGradeByKind('collision', r.new_grade) === 'STANDS'
+                ) {
+                  return { ...r, own_grade: 'collision' as const };
+                }
+                return r;
+              });
             const givenIds = new Set(given.map(r => r.item_id.toUpperCase()));
             parsedReplies = [...parsedReplies.filter(r => !givenIds.has(r.item_id.toUpperCase())), ...given];
             if (takesPlace) stated = gradesNow();
             ownRefused = await refusedOwn();
+            const undecidedReturnIncomplete = [...undecidedOpenAtFirst].some(idUp => {
+              const r = parsedReplies.find(x => x.item_id.trim().toUpperCase() === idUp);
+              if (!r || r.action !== 'ACCEPT') return false;
+              if (finalKind(r) !== 'collision') return false;
+              const fg = finalGrade(r);
+              if (needsNoLayers('collision', fg)) return false;
+              return !r.layers || !hasFourValidLayers(r.layers) || (reconConseqOn && linksAreMissing(r));
+            });
             addedLogs.push({
               run_token: cp.run_token,
               seat: j.seat,
               seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
               judge_model: j.api_model,
               kind: 'sendback',
-              rule: shownFaultsAtFirst.size > 0 ? 'E-RECON-SHOWN-SENDBACK' : withdrawn.length > 0 ? 'E-WITHDRAWN-ANSWER-SENDBACK' : 'E-ALARM-OWN-GRADE-SENDBACK',
+              rule: shownFaultsAtFirst.size > 0
+                ? 'E-RECON-SHOWN-SENDBACK'
+                : withdrawn.length > 0
+                  ? 'E-WITHDRAWN-ANSWER-SENDBACK'
+                  : undecidedOpenAtFirst.size > 0 && faults.length === 0 && marksBeside.length === 0
+                    ? 'E-RECON-UNDECIDED-SENDBACK'
+                    : 'E-ALARM-OWN-GRADE-SENDBACK',
               item: [...new Set(toReturn.map(d => d.item_id))].join(',').slice(0, 200),
-              cure_status: ownRefused.length === 0 && notShown().length === 0 && sentenceFaults().length === 0 ? 'FILLED' : 'NOT_ENTERED',
+              cure_status: ownRefused.length === 0 && notShown().length === 0 && sentenceFaults().length === 0 && undecidedOpenFaults().length === 0 && !undecidedReturnIncomplete ? 'FILLED' : 'NOT_ENTERED',
               cure_reason: toReturn.map(d => `${d.item_id}[${d.code}]: ${d.reason}`).join(' ; ').slice(0, 600),
               ...cutEnforcerLogPrompt(returnPrompt),
               ...cutEnforcerLogReply(String(again.text || '')),

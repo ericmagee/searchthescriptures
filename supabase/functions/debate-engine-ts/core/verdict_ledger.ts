@@ -7145,7 +7145,7 @@ export function applyReconsiderationAndOversight(
     const introduced = val.defects.filter(
       d =>
         !isWeighFirstFormDefect(d) &&
-        !pressStandsAsCast(d, next, candidate) &&
+        !pressStandsAsCast(d, ledger, candidate) &&
         (d.item_id.toUpperCase() === idKey ||
           !baselineDefectKeys.has(`${d.item_id.toUpperCase()}|${d.code}`)),
     );
@@ -7170,6 +7170,38 @@ export function applyReconsiderationAndOversight(
     targetGrade: string;
     lastReason: string;
     defects?: LedgerDefect[];
+  }
+
+  // Paired-batch check (`WALL-20516` Rule 11): collect answer_check IDs that this same
+  // reconsideration batch is validly accepting to `MEETS` (not blocked by B2.5 or Oversight VETO),
+  // so a collision `ACCEPT -> UNDERDETERMINED` without `OPEN:` cannot slip in while its paired
+  // `V<k> -> MEETS` is temporarily deferred for `INTERNAL_CONTRADICTION`.
+  const pendingMeetsCheckIds = new Set<string>();
+  if (validationCtx) {
+    const seenMeets = new Set<string>();
+    for (const pr of replies || []) {
+      const k = String(pr.item_id || '').trim().toUpperCase();
+      if (!k || seenMeets.has(k)) continue;
+      seenMeets.add(k);
+      if (pr.action !== 'ACCEPT') continue;
+      const ri: EnforcerReferenceItem | undefined = pr.own_grade
+        ? { id: k, kind: pr.own_grade, grade: '', layers: {}, reason: '' }
+        : refById.get(k);
+      if (!ri || ri.kind !== 'answer_check') continue;
+      if (resolveValidatedReconAcceptGrade(pr, ri) !== 'MEETS') continue;
+      if (!findingsToJudgeOnly) {
+        const ovItem = oversightByKey.get(`${seat}|${k}`);
+        if (
+          !pr.own_grade &&
+          blindMajorityDisagreedIds?.has(k) &&
+          !(ovItem && ovItem.verdict === 'APPROVE' && hasFourValidLayers(ovItem.layers))
+        ) {
+          continue;
+        }
+        if (ovItem && ovItem.verdict === 'VETO' && hasFourValidLayers(ovItem.layers)) continue;
+      }
+      pendingMeetsCheckIds.add(k);
+    }
   }
 
   const attemptApplyAccept = (
@@ -7256,8 +7288,40 @@ export function applyReconsiderationAndOversight(
         delete c.why_not_fit;
         if (r.reason && r.reason.trim()) c.reason = r.reason.trim();
       }
+      if (validationCtx && targetGrade === 'UNDERDETERMINED' && pendingMeetsCheckIds.size > 0) {
+        const pairedCandidate = cloneLedger(candidate);
+        let overlaid = false;
+        for (const a of pairedCandidate.answer_checks) {
+          if (a.grade !== 'MEETS' && pendingMeetsCheckIds.has(a.id.toUpperCase())) {
+            a.grade = 'MEETS';
+            overlaid = true;
+          }
+        }
+        if (overlaid) {
+          const pVal = validateJudgeLedger(
+            pairedCandidate,
+            validationCtx.rounds,
+            validationCtx.kjvCheckFn,
+            validationCtx.checklist,
+            reconValOpts,
+          );
+          const pDefects = pVal.defects.filter(
+            d =>
+              d.item_id.toUpperCase() === idKey &&
+              isUndecidedPressesReturnDefect(d) &&
+              !pressStandsAsCast(d, ledger, pairedCandidate),
+          );
+          if (pDefects.length > 0) {
+            return {
+              deferredReason: `${idKey}:VALIDATE_FAIL(${pDefects.map(d => `${d.item_id}:${d.code}`).join(',')})`,
+              defects: pDefects,
+            };
+          }
+        }
+      }
       const res = tryCommitCandidate(candidate, idKey);
-      return res.ok ? 'APPLIED' : { deferredReason: res.reason || `${idKey}:VALIDATE_FAIL`, defects: res.defects };
+      if (!res.ok) return { deferredReason: res.reason || `${idKey}:VALIDATE_FAIL`, defects: res.defects };
+      return 'APPLIED';
     }
     return 'NOOP_REFUSED';
   };
@@ -7381,6 +7445,102 @@ export function applyReconsiderationAndOversight(
       }
     }
     deferredValidate = stillDeferred;
+  }
+  // Rule 11 v3 (`#7891` Defect 1): if any `answer_check` in `pendingMeetsCheckIds` cannot commit even if
+  // every collision deferred solely for `UNDECIDED_PRESSES_RETURN` were applied (either already refused
+  // before `deferredValidate`, or blocked by a defect outside those deferred collisions such as another
+  // broken collision sharing the same pressed verse), prune it from `pendingMeetsCheckIds` and run ONE
+  // final retry on deferred `UNDERDETERMINED` collisions only (never re-trying the failed `answer_check`).
+  if (validationCtx && pendingMeetsCheckIds.size > 0 && deferredValidate.length > 0) {
+    const deferredUndecidedCollisionIds = new Set(
+      deferredValidate
+        .filter(
+          d =>
+            d.refItem.kind === 'collision' &&
+            d.targetGrade === 'UNDERDETERMINED' &&
+            (d.defects || []).length > 0 &&
+            (d.defects || []).every(isUndecidedPressesReturnDefect),
+        )
+        .map(d => d.idKey),
+    );
+    if (deferredUndecidedCollisionIds.size > 0) {
+      const deferredById = new Map(deferredValidate.map(d => [d.idKey, d]));
+      let pruned = false;
+      for (const k of [...pendingMeetsCheckIds]) {
+        const currentCheck = next.answer_checks.find(a => a.id.toUpperCase() === k);
+        if (currentCheck && currentCheck.grade === 'MEETS') continue;
+        const defItem = deferredById.get(k);
+        if (!defItem) {
+          pendingMeetsCheckIds.delete(k);
+          pruned = true;
+          continue;
+        }
+        const defects = defItem.defects || [];
+        const blockedByUnrelatedDefect =
+          defects.length === 0 ||
+          defects.some(
+            d =>
+              d.code !== 'INTERNAL_CONTRADICTION' ||
+              !deferredUndecidedCollisionIds.has(d.item_id.trim().toUpperCase()),
+          );
+        if (blockedByUnrelatedDefect) {
+          pendingMeetsCheckIds.delete(k);
+          pruned = true;
+        }
+      }
+      if (pruned) {
+        let postPruneCollisionApplied = false;
+        const afterPrune: DeferredValidateAccept[] = [];
+        for (const item of deferredValidate) {
+          if (item.refItem.kind === 'collision' && item.targetGrade === 'UNDERDETERMINED') {
+            const outcome = attemptApplyAccept(item.r, item.idKey, item.refItem, item.targetGrade);
+            if (outcome === 'APPLIED') {
+              applied++;
+              postPruneCollisionApplied = true;
+            } else if (outcome === 'BARE_MEETS_REFUSED') {
+              refused++;
+              refusedReasons.push(`${item.idKey}:BARE_MEETS_NO_REFUTATION`);
+              if (item.r.own_grade) refusedOwn.push(bareMeetsDefect(item.idKey, item.targetGrade));
+            } else if (outcome === 'NOOP_REFUSED') {
+              refused++;
+            } else {
+              afterPrune.push({ ...item, lastReason: outcome.deferredReason, defects: outcome.defects });
+            }
+          } else {
+            afterPrune.push(item);
+          }
+        }
+        deferredValidate = afterPrune;
+        // Rule 11 v4 (`DEF-R9-V3-1`): once a pruned-overlay `UNDERDETERMINED` collision commits,
+        // retry any still-unpruned `answer_check` (or `link`) whose prior deferral depended on it,
+        // without ever re-trying pruned `answer_check`s.
+        if (postPruneCollisionApplied && deferredValidate.length > 0) {
+          const afterPostPruneFollowup: DeferredValidateAccept[] = [];
+          for (const item of deferredValidate) {
+            const retryable =
+              item.refItem.kind === 'link' ||
+              (item.refItem.kind === 'answer_check' && pendingMeetsCheckIds.has(item.idKey));
+            if (retryable) {
+              const outcome = attemptApplyAccept(item.r, item.idKey, item.refItem, item.targetGrade);
+              if (outcome === 'APPLIED') {
+                applied++;
+              } else if (outcome === 'BARE_MEETS_REFUSED') {
+                refused++;
+                refusedReasons.push(`${item.idKey}:BARE_MEETS_NO_REFUTATION`);
+                if (item.r.own_grade) refusedOwn.push(bareMeetsDefect(item.idKey, item.targetGrade));
+              } else if (outcome === 'NOOP_REFUSED') {
+                refused++;
+              } else {
+                afterPostPruneFollowup.push({ ...item, lastReason: outcome.deferredReason, defects: outcome.defects });
+              }
+            } else {
+              afterPostPruneFollowup.push(item);
+            }
+          }
+          deferredValidate = afterPostPruneFollowup;
+        }
+      }
+    }
   }
   for (const item of deferredValidate) {
     refused++;
