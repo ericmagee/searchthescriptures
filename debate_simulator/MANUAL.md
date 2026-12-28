@@ -172,7 +172,9 @@ Use a model only where new wording or a new argument is what you are testing.
 
 `"save": {"limit_ms": 8000}` plays the engine's own save in a database of the simulator's own (PostgreSQL 17 inside the process), with the live save functions and their triggers. Its road to any address outside is refused. Every call of the engine is one transaction; one that takes longer than the limit is rolled back, as live. **The time is this machine's, not the live server's:** use it to set one version beside another, never to say that a save fits live. Triggers that only stamp or guard the audit log, and those of `app_state`, are left out. `node --experimental-strip-types debate_simulator/test_testdb.mts` proves it.
 
-**The price comes first.** Before the first paid call the run is played once for free, and every call to a model is printed with its price. If the sum passes the budget, nothing is sent. `--plan` prints that and stops. The prices count no saving from repeated text, so the bill can be lower. A whole sheet of Terra 6.1 or of Sol 6.1 on a full debate is more than one dollar by this count: such a run waits for the operator.
+**The price comes first.** Before the first paid call the run is played once for free, and every call to a model is printed with its price. If the sum passes the budget, nothing is sent. `--plan` prints that and stops. `about` counts the text that a model has already read in its page before at the lower price of repeated text; `at most` counts everything at full price and the longest reply allowed. The size of a page is taken as 2.3 characters for one token, a little more than the live debates measured. A judge that is sent back asks for calls which the plan cannot foresee, so a run can end at its budget before the sheet is whole: the replies paid for stay in `paid.jsonl`.
+
+**A judge must sign the rules it is tested on.** The material holds the agreement a judge signed on the version of that debate. Where the version played has other words in the agreement, put `"sign_again": true` under `start`: every judge and enforcer then signs the agreement of the version played before anything else, and the run prints whether the words are the same.
 
 ## 5. How to read a result
 
@@ -228,3 +230,9 @@ New starting material: read two pieces of the stored record by hand, `record` an
 | `the live site runs vercel-dashboard/engine, and there these files differ` | the commit changed one copy of the engine and not the other |
 | `NOT SENT` | the planned calls to a model pass the budget |
 | `NOT TRUE TO THE ENGINE` | do not trust any run until it is mended |
+
+## The Dashboard step with the words of a live debate
+
+`"recorded_dashboard": true`, with a start at `BAD_TESTIMONY_DASHBOARD`, plays the step after Round 4 with the replies its readers gave in the debate of the material: the two admins, and the two readers of the facts and of the keystone lines. No model is called. The run prints the facts as sorted, the links entered as conceded and the entries with their counts. See `dashboard_12-25` and `dashboard_12-27`. To ask what one reply decided, plug another in its place, as `dashboard_12-25_fact_sorted_other` does.
+
+A fault that changes nothing in the reply it is laid on stops the run, for such a run tests nothing.

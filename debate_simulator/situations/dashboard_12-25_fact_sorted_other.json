@@ -1,0 +1,136 @@
+{
+ "name": "dashboard_12-25_fact_sorted_other",
+ "about": "As dashboard_12-25, but both readers sort one fact, Mary is of David's seed, as OTHER and not as LINE. Everything else is the stored word. Does the keystone still fall?",
+ "engine": "c389019c2",
+ "start": {
+  "material": "start_2026-12-25_2039.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "stop": "PANEL_BUILD",
+ "values": {},
+ "plug": [
+  {
+   "stage": "ORDER7_SORT_TERRA_C",
+   "reply": {
+    "items": [
+     {
+      "num": 1,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "l2": "G1904 epérchomai, future middle deponent indicative, third singular; supervene, arrive, occur, impend, attack, figuratively influence, come in or upon",
+       "l3": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Genesis 21:2 \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+       "l4": "The fact concerns what is told about conception, not a named person's line.",
+       "links": {
+        "l1": "The angel's answer describes coming upon and overshadowing, bearing on the manner of conception.",
+        "l2": "The verb's range concerns what the Holy Ghost will do, bearing on the manner described.",
+        "l3": "Mary asks how, and the comparison row concerns Sarah's conception."
+       },
+       "statement": "The fact says the manner of conception stands untold; the rows address what is said about conception, rather than asserting a named person's house, tribe, line, or seed."
+      },
+      "person": "NONE"
+     },
+     {
+      "num": 2,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+       "l2": "G3543 nomízō, imperfect passive indicative, third singular; do by law or usage, accustom or be usual, by extension deem or regard, suppose, think, be wont",
+       "l3": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"; Luke 2:49 \"And he said unto them, How is it that ye sought me? wist ye not that I must be about my Father's business?\"",
+       "l4": "The fact interprets the parenthesis and its supposing rather than asserting a named person's line.",
+       "links": {
+        "l1": "The parenthesis reports what was supposed, whose meaning the fact addresses.",
+        "l2": "The verb's range includes supposing and regarding, bearing on the parenthesis.",
+        "l3": "The other rows give a designation and a reference to a Father, bearing on the proposed reading."
+       },
+       "statement": "The fact says what the parenthesis tells about a supposing; the rows bear on that reading, not on whether a named person other than the subject of the topic is of a line."
+      },
+      "person": "NONE"
+     },
+     {
+      "num": 3,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G4690 sperma, genitive singular neuter noun; something sown, seed including male seed, offspring or issue, specially a remnant kept as seed",
+       "l3": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"; Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "l4": "The rows state David's seed of Jesus and David's house of Joseph, not David's seed of Mary.",
+       "links": {
+        "l1": "David's seed according to the flesh is stated of Jesus, not Mary.",
+        "l2": "The range includes offspring or issue, bearing on the seed stated of Jesus.",
+        "l3": "Mary is named in the birth row, while Joseph is named as of David's house."
+       },
+       "statement": "The fact assigns David's seed to Mary, not to the person whose father the topic asks about. Romans assigns David's seed to Jesus; the other rows name Mary in connection with Jesus' birth and Joseph as of David's house, but do not say that Mary is of David's seed."
+      },
+      "person": "Mary"
+     }
+    ]
+   }
+  },
+  {
+   "stage": "ORDER7_SORT_TERRA_D",
+   "reply": {
+    "items": [
+     {
+      "num": 1,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "l2": "G1904 epérchomai, future middle deponent indicative, third singular; supervene, arrive, occur, impend, attack, figuratively influence, come in or upon",
+       "l3": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Genesis 21:2 \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"",
+       "l4": "Mary asks how this shall be; the angel answers with coming upon and overshadowing.",
+       "links": {
+        "l1": "The angel answers with coming upon and overshadowing.",
+        "l2": "The verb describes what the Holy Ghost will do.",
+        "l3": "Mary asks how, and the comparison verse concerns Sarah's conception."
+       },
+       "statement": "The fact concerns what is told about the manner of the conception, not a named person's membership in a line. Mary asks how, and the angel's answer describes coming upon and overshadowing."
+      },
+      "person": "NONE"
+     },
+     {
+      "num": 2,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+       "l2": "G3543 nomízō, imperfect passive indicative, third singular; do by law or usage, accustom or be usual, by extension deem or regard, suppose, think, be wont",
+       "l3": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"; Luke 2:49 \"And he said unto them, How is it that ye sought me? wist ye not that I must be about my Father's business?\"",
+       "l4": "The parenthesis reports a supposition; the other rows speak of God's Son and Jesus' Father.",
+       "links": {
+        "l1": "The parenthesis reports what was supposed.",
+        "l2": "Deeming or regarding describes a judgment, not its accuracy.",
+        "l3": "The other rows supply the divine designation and Jesus' own reference to his Father."
+       },
+       "statement": "The fact concerns the meaning of the parenthesis and the accuracy of a supposition. The parenthesis reports what was supposed, while the other rows give the designation Son of God and Jesus' reference to his Father."
+      },
+      "person": "NONE"
+     },
+     {
+      "num": 3,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G4690 sperma, genitive singular neuter noun; something sown, seed including male seed, offspring or issue, specially a remnant kept as seed",
+       "l3": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"; Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "l4": "Jesus is made of David's seed, and Matthew says Jesus was born of Mary.",
+       "links": {
+        "l1": "Davidic fleshly descent is predicated of Jesus.",
+        "l2": "The offspring sense applies to the person described.",
+        "l3": "Matthew names Mary as mother, and Luke states Joseph's house."
+       },
+       "statement": "The fact places Mary, rather than Christ, in David's seed. Romans says Christ was made of David's seed; Matthew says he was born of Mary, and Luke states Joseph's house. No laid row says Mary is of David's seed."
+      },
+      "person": "Mary"
+     }
+    ]
+   }
+  }
+ ]
+}

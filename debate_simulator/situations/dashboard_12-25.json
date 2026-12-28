@@ -1,0 +1,12 @@
+{
+ "name": "dashboard_12-25",
+ "about": "The Dashboard step after Round 4 of the debate of 12-25 2039, with the words of its readers held fixed. Which links does this version enter as conceded? (Wall 20243, 2 a)",
+ "engine": "c389019c2",
+ "start": {
+  "material": "start_2026-12-25_2039.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "stop": "PANEL_BUILD",
+ "values": {}
+}
