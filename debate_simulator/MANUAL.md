@@ -200,11 +200,19 @@ Use a model only where new wording or a new argument is what you are testing.
 
 **A judge must sign the rules it is tested on.** The material holds the agreement a judge signed on the version of that debate. Where the version played has other words in the agreement, put `"sign_again": true` under `start`: every judge and enforcer then signs the agreement of the version played before anything else, and the run prints whether the words are the same.
 
+### Layer 4 in the made replies
+
+A made reply follows the book: "A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference." (Follow the Precepts, chapter 2.) Where fewer than two can be shown for the verse plugged in, the simulator stops and names the verse. It does not grade by "all four layers are there": what a judge decides comes from `values`.
+
+### The Oracle on either side
+
+Most starts have the Oracle as Defender. `oracle_challenges` (and `oracle_challenges_frozen`) is the whole made debate with the Oracle as Challenger; `stored_12-24_2220` and `stored_12-25_0233` are live debates where it challenged. A change to a debater's page is played on both.
+
 ### The frozen keystone
 
 With `"switches": {"KEYSTONE_FROZEN_ENABLED": "true"}` a whole debate is played under the rule; see the situations that begin with `frozen_`. A side writes its mark and its line by itself. Under `debaters.defender.keystone` or `debaters.challenger.keystone`: `"1"` is the keystone it declares, `"3"` the line it writes in Round 3 (`"NONE"`: no line), `"body 3"` a sentence it adds to that round, `"return 3"` its whole reply when the line goes back. Under `dashboard`: `"topic DEFENDER": "NO"` makes the Central Enforcer (on an older version the two keystone readers) refuse its keystone for want of a firm position, each time it is asked, and `"topic DEFENDER 2": "YES"` approves the line that comes back; refused twice, the keystone is NULL (`frozen_no_answer_*`, `frozen_null_*`); `"keystone_changes": [{"side":"DEFENDER","round":"CR3","quote":"..."}]` are the sentences both readers name as a change (`reader` names one of them alone).
 
-`frozen_cases.mts <commit> [part of a name]` asks 87 cases of both sides without a debate, in seconds: what must concede, what must not, the approval of the Central Enforcer, the NULL keystone, and each way out that was tried. Its answers for the enforcer are made: it shows what the engine does with an answer, never whether the model answers rightly. For the result with a NULL keystone it plays 4,096 made sheets and takes from the live version whether a chain stands.
+`frozen_cases.mts <commit> [part of a name]` asks 91 cases of both sides without a debate, in seconds: what must concede, what must not, the approval of the Central Enforcer, the NULL keystone, and each way out that was tried. Its answers for the enforcer are made: it shows what the engine does with an answer, never whether the model answers rightly. For the result with a NULL keystone it plays 4,096 made sheets and takes from the live version whether a chain stands.
 
 ### The Dashboard step with the words of a live debate
 

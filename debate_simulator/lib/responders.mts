@@ -12,10 +12,12 @@ export function makeResponders(engine: any, data: any, values: any) {
   const quote = (ref: string) => { const v = verse(ref); return v ? `${ref} "${String(v.text).replace(/\s*\[[^\]]*:[^\]]*\]/g, '').replace(/\s+/g, ' ').trim()}"` : ref; };
 
   /** Four layers laid on real rows: the pressed verse, a word of it, a further verse, the inference. */
+  // Follow the Precepts, chapter 2: "A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. An inference that shows fewer than two is not Layer 4."
   const layersFor = (ref: string, further: string[], says: string) => {
     const l3 = further.find(f => f && f !== ref && verse(f)) || (ref === A ? B : A);
     const w = wordOf(ref);
     const l2 = w ? `${w.strongs_number} ${w.transliteration}` : 'NOT LAID';
+    const lower = [verse(ref), w, verse(l3) && l3 !== ref].filter(Boolean).length; if (lower < 2) throw new Error(`SIMULATOR: a made Layer 4 on ${ref} shows ${lower} of the lower layers; chapter 2 asks for two`);
     return { l1: quote(ref), l2, l3: quote(l3), links: { l1: `${ref} is the row on which ${says}.`, ...(w ? { l2: `${w.strongs_number} is the word that row uses for it.` } : {}), l3: `${l3} says the same from another place.` }, l4: `${says}, read on ${ref} with ${l3}.` };
   };
 
