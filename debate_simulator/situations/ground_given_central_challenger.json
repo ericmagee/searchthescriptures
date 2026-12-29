@@ -1,0 +1,75 @@
+{
+ "name": "ground_given_central_challenger",
+ "about": "The Central Enforcer grades MISSES on the answer of the Challenger at Matthew 1:19 and gives its ground. The judge that graded MEETS reads that ground on the page that asks it again; it holds its grade, and no link fails.",
+ "engine": "f5263b876",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "spark": {
+    "reconsiders": "HOLD"
+   },
+   "sol": {
+    "reconsiders": "HOLD",
+    "V26": "MISSES"
+   },
+   "chatgpt": {
+    "reconsiders": "HOLD"
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS",
+   "V26": "MISSES",
+   "said V26": {
+    "miss_ground": {
+     "link_words": "fatherhood was what was supposed",
+     "case": "NOT TAKEN UP",
+     "press_words": "keep her from public shame"
+    },
+    "rows_answered": [
+     {
+      "rows": [
+       "Matthew 1:20"
+      ],
+      "words": "fear not to take unto thee Mary thy wife",
+      "answer": "It is laid in the answer and says nothing of the words of the press."
+     },
+     {
+      "rows": [
+       "Matthew 1:18"
+      ],
+      "words": "before they came together",
+      "answer": "It is laid in the answer and says nothing of the words of the press."
+     },
+     {
+      "rows": [
+       "Matthew 5:32"
+      ],
+      "words": "saving for the cause of fornication",
+      "answer": "It is laid in the answer and says nothing of the words of the press."
+     }
+    ]
+   }
+  }
+ },
+ "expected": {
+  "by": "Worker_E",
+  "rule": "AG 21014, 3 (core road of the Central Enforcer); W4 21010 C",
+  "must": [
+   "spark V26 = MEETS",
+   "sent WAVE_BJ_RECONSIDERATION/spark says = ITEM V26 \\(",
+   "sent WAVE_BJ_RECONSIDERATION/spark says = ENFORCER GROUND OF THE MISS: NOT TAKEN UP",
+   "text says = ^\\| Panel judge 1 .*DEF SELF-SUPPORTED",
+   "text says = ^\\| Panel judge 1 .*CHAL SELF-SUPPORTED"
+  ]
+ }
+}

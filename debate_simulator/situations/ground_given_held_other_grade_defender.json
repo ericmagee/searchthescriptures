@@ -1,0 +1,111 @@
+{
+ "name": "ground_given_held_other_grade_defender",
+ "about": "A judge graded MISSES an answer of the Defender at Matthew 1:19; it holds its grade at Reconsideration against the Central Enforcer, and only there gives its ground, with another grade named beside it. That link fails; the other seat is as before.",
+ "engine": "f5263b876",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "spark": {
+    "V5": "MISSES",
+    "grounds": "OPEN",
+    "reconsiders": "HOLD",
+    "reconsidered V5": {
+     "miss_ground": {
+      "link_words": "Joseph and Mary were husband and wife",
+      "case": "NOT TAKEN UP",
+      "press_words": "would have no cause to do"
+     },
+     "rows_answered": [
+      {
+       "rows": [
+        "Matthew 1:20"
+       ],
+       "words": "fear not to take unto thee Mary thy wife",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Luke 2:5"
+       ],
+       "words": "Mary his espoused wife",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "2 Samuel 7:12"
+       ],
+       "words": "I will set up thy seed after thee",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Acts 2:30"
+       ],
+       "words": "of the fruit of his loins",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Romans 1:3"
+       ],
+       "words": "made of the seed of David",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Genesis 4:1"
+       ],
+       "words": "Adam knew Eve his wife",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Matthew 1:18"
+       ],
+       "words": "before they came together",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Matthew 1:24"
+       ],
+       "words": "took unto him his wife",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Hebrews 6:6"
+       ],
+       "words": "put him to an open shame",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      }
+     ],
+     "new_grade": "MEETS"
+    }
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS"
+  }
+ },
+ "expected": {
+  "by": "Worker_E",
+  "rule": "W4 21004 C, W2 21007 C 13 to 16, W4 21010 C, AG 21014: a grade that its judge keeps takes the ground, or the rows of a break, that come with that reply, read by the grade on which the entry ends. Worker_E: the reply is made and says nothing on whether the stored answer misses",
+  "must": [
+   "spark V5 = MISSES",
+   "text says = ^\\| Panel judge 1 .*DEF (?:ONE LINK FAILED|KEYSTONE BROKEN), 3/4 LINKS SUSTAINED",
+   "text says = ^\\| Panel judge 1 .*CHAL SELF-SUPPORTED",
+   "sent WAVE_BJ_RECONSIDERATION/spark says = ITEM V5 \\("
+  ]
+ }
+}

@@ -1,5 +1,5 @@
 // Cases for the ground of a MISSES, each asked of the Defender and of the Challenger. No model. node --experimental-strip-types --no-warnings ground_cases.mts <commit> [part of a case name]
-// From AG, Wall 20955 A 5 and 6 (DEF-MG-1 to 7), on the order of W1, Wall 20960 E; MG8 is Worker_E's own. For each: a wrong ground or act that must not pass (w), and a right one that must (r).
+// From AG, Wall 20955 A 5 and 6 (DEF-MG-1 to 7), on the order of W1, Wall 20960 E; MG8 is Worker_E's own; MG10 from AG, Wall 21014. For each: a wrong ground or act that must not pass (w), and a right one that must (r).
 // `want` says what a right build does. The words in the rounds are made up for the test and say nothing on doctrine.
 import { join } from 'node:path';
 import { engineDir } from './lib/engine.mts';
@@ -49,6 +49,10 @@ const asked = (s: Side, ledger: any, rounds: any): string[] => V.validateJudgeLe
 const central = (s: Side, items: any[], rounds: any): string => (U.findUndecidedPressesEnforcerReturns(items, listOf(s), false, rounds) as any[]).map(x => x.id).join(',') || 'nothing asked';
 const item = (more: any = {}) => ({ id: 'V1', kind: 'answer_check', grade: 'MISSES', layers: LAY, statement: 'x', reason: 'x', ...more });
 const held = (l: any, id: string): string => { const a = l.answer_checks.find((x: any) => x.id === id); return a?.miss_ground || a?.layers?.miss_ground ? 'kept' : 'not kept'; };
+/** The judge's two answers to Final Oversight at V1, the second on the one return; what the sheet then holds. `first` is on the sheet as MISSES without ground. */
+const overseen = (s: Side, one: any, two?: any): string => { const list = listOf(s), read = (x: any) => JSON.stringify({ oversight_answers: [{ item_id: 'V1', ...x }] }); const first = V.parseJudgeOversightAnswersJson(read(one), list), last = two ? V.oversightAnswersOfReturn(read(two), first, list) : first;
+  const from = one.answer === 'KEPT' || one.grade === 'MEETS' ? 'MISSES' : 'MEETS'; const r = V.applyJudgeOversightAnswers(ledgerOf(s, { grade: from }), [{ seat: 'spark', item_id: 'V1', kind: 'answer_check', current_grade: from, verdict: 'VETO', reason: 'x' }], last, { rounds: roundsOf(s), checklist: list }); return `${r.ledger.answer_checks[0].grade}, ${held(r.ledger, 'V1')}`; };
+const WORDS = { words: 'The keepers are left unmet in the answer as it was given.' };
 const MET = `## ANSWER: ${VERSE}\n${L1}\n${L3}\n[L4] That it was given to those who keep it is so, and it follows the order set at the first.`;
 
 /** The form of the Challenger's stored rounds: 178 of the 202 answered presses of ten stored debates stand so, and none of the Defender's 241. */
@@ -90,6 +94,10 @@ const CASES: Case[] = [
   { id: 'MG8b-w', what: 'the same form, with a verse laid there that `rows_answered` does not name', want: NO, run: s => fails(s, ground(RIGHT, [{ rows: ['Leviticus 19:19'], words: 'keep my statutes', answer: 'It is the press.' }]), inRound3(s, meansForm(s, 'The order of kinds was set at the first.'))) },
   { id: 'MG9-r', what: 'the statement round (TEMP_LAYER_STATEMENTS_ENABLED, off by default and in none of the ten stored live debates): a judge goes from MEETS to MISSES there and gives its ground (W2, Wall 21000 C 11)', want: 'MISSES, kept', run: s => env([], () => { const r = V.applyTempLayerStatementReply({ seat: 'spark', ledger: ledgerOf(s, { grade: 'MEETS' }), targets: [{ kind: 'answer_check', id: 'V1', side: s, link_label: `${letters(s).d}1`, verse: VERSE, first_grade: 'MEETS' }], targetVerses: [VERSE], rounds: roundsOf(s), checklist: listOf(s),
     rawReply: JSON.stringify({ statements: [{ id: 'V1', grade: 'MISSES', quoted_answer: 'The order of kinds was set at the first.', layers: LAY, ...ground(RIGHT) }] }) }); return `${r.ledger.answer_checks[0].grade}, ${held(r.ledger, 'V1')}`; }) },
+  { id: 'MG10a-r', what: 'Final Oversight: KEPT with its layers and another grade beside it; on the return KEPT again, a third grade beside it, and the ground without the layers: both stand (AG, Wall 21014, 2)', want: 'MISSES, kept', run: s => env([], () => overseen(s, { answer: 'KEPT', grade: 'MEETS', layers: LAY }, { answer: 'KEPT', grade: 'UNANSWERED', ...WORDS, ...ground(RIGHT) })) },
+  { id: 'MG10b-r', what: 'the same with no grade named beside either', want: 'MISSES, kept', run: s => env([], () => overseen(s, { answer: 'KEPT', layers: LAY }, { answer: 'KEPT', ...WORDS, ...ground(RIGHT) })) },
+  { id: 'MG10c-r', what: 'Final Oversight: CORRECTED to MISSES, with a stray `new_grade` beside the grade: the ground stands (AG, Wall 21014, 1a)', want: 'MISSES, kept', run: s => env([], () => overseen(s, { answer: 'CORRECTED', grade: 'MISSES', new_grade: 'MEETS', quoted_answer: 'The order of kinds was set at the first.', layers: LAY, ...WORDS, ...ground(RIGHT) })) },
+  { id: 'MG10-w', what: 'CORRECTED from MISSES to MEETS with a stray `new_grade` MISSES and a ground: no ground goes with another grade', want: 'MEETS, not kept', run: s => env([], () => overseen(s, { answer: 'CORRECTED', grade: 'MEETS', new_grade: 'MISSES', quoted_answer: 'The order of kinds was set at the first.', words: 'It meets the press, for it says "The order of kinds was set at the first."', layers: LAY, ...ground(RIGHT) })) },
   { id: 'MG7', what: "both seats on: each seat's own text stands once on the page of the judge", want: 'once', run: s => env([], () => { const t = P.buildVerdictLedgerJudgeMessages({ rounds: {} }, { links: [], pressed_verses: [], collisions: [] }).map((m: any) => m.content).join('\n'); const n = t.split(`GROUND OF A "MISSES" ON A ${s} LINK`).length - 1; return n === 1 ? 'once' : `${n} times`; }) },
 ];
 const list = CASES.filter(c => c.id.includes(only)); let bad = 0; const by: Record<Side, number> = { DEFENDER: 0, CHALLENGER: 0 };

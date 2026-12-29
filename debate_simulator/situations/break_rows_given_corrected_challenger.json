@@ -1,0 +1,68 @@
+{
+ "name": "break_rows_given_corrected_challenger",
+ "about": "A judge grades a link broken of the Challenger at Matthew 1:19; it comes to its grade by CORRECTED, in its answer to Final Oversight, and only there names the rows of its break. That link fails; the other seat is as before.",
+ "engine": "f5263b876",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "spark": {
+    "P11": "UNDERDETERMINED",
+    "grounds": "OPEN",
+    "reconsiders": "HOLD",
+    "after oversight P11": "CHALLENGER_LINK_BROKEN",
+    "overseen P11": {
+     "pressed_verse": "Matthew 1:19 \"Then Joseph her husband, being a just [man]\"",
+     "quoted_answer": "His unwillingness to shame her is real, and it governs the manner",
+     "why_not_fit": "The meaning shown at the verse and the link cannot both stand.",
+     "layers": {
+      "l1": "Matthew 1:19 \"was minded to put her away privily\"",
+      "l2": "G630 apoluo",
+      "l3": "Matthew 1:20 \"fear not to take unto thee Mary thy wife\"",
+      "links": {
+       "l1": "It is the row on which the break is given.",
+       "l2": "It is the word that row uses for the putting away.",
+       "l3": "It is the row laid beside it."
+      },
+      "l4": "The link cannot agree with the meaning shown at the verse."
+     },
+     "rows_answered": [
+      {
+       "rows": [
+        "Matthew 1:20",
+        "Matthew 1:18",
+        "Matthew 5:32"
+       ],
+       "answer": "These rows are read with the verse, and none gives a meaning under which the link agrees with it."
+      }
+     ]
+    }
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS"
+  },
+  "oversight": {
+   "spark P11": "VETO"
+  }
+ },
+ "expected": {
+  "by": "Worker_E",
+  "rule": "W4 21004 C, W2 21007 C 13 to 16, W4 21010 C, AG 21014: a grade that its judge keeps takes the ground, or the rows of a break, that come with that reply, read by the grade on which the entry ends. Worker_E: the reply is made and says nothing on whether the stored answer misses",
+  "must": [
+   "spark P11 = CHALLENGER_LINK_BROKEN",
+   "text says = ^\\| Panel judge 1 .*CHAL (?:ONE LINK FAILED|KEYSTONE BROKEN), 3/4 LINKS SUSTAINED",
+   "text says = ^\\| Panel judge 1 .*DEF SELF-SUPPORTED",
+   "text says = ^- P11: CORRECTED -> CHALLENGER_LINK_BROKEN"
+  ]
+ }
+}

@@ -1,0 +1,73 @@
+{
+ "name": "ground_given_corrected_challenger",
+ "about": "A judge grades MISSES an answer of the Challenger at Matthew 1:19; it comes to its grade by CORRECTED, in its answer to Final Oversight, and only there gives its ground. That link fails; the other seat is as before.",
+ "engine": "f5263b876",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "spark": {
+    "V26": "MEETS",
+    "grounds": "OPEN",
+    "reconsiders": "HOLD",
+    "after oversight V26": "MISSES",
+    "quote V26": "These words stand in no round of that side at all",
+    "overseen V26": {
+     "miss_ground": {
+      "link_words": "fatherhood was what was supposed",
+      "case": "NOT TAKEN UP",
+      "press_words": "keep her from public shame"
+     },
+     "rows_answered": [
+      {
+       "rows": [
+        "Matthew 1:20"
+       ],
+       "words": "fear not to take unto thee Mary thy wife",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Matthew 1:18"
+       ],
+       "words": "before they came together",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Matthew 5:32"
+       ],
+       "words": "saving for the cause of fornication",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      }
+     ]
+    }
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS"
+  },
+  "oversight": {
+   "spark V26": "VETO"
+  }
+ },
+ "expected": {
+  "by": "Worker_E",
+  "rule": "W4 21004 C, W2 21007 C 13 to 16, W4 21010 C, AG 21014: a grade that its judge keeps takes the ground, or the rows of a break, that come with that reply, read by the grade on which the entry ends. Worker_E: the reply is made and says nothing on whether the stored answer misses",
+  "must": [
+   "spark V26 = MISSES",
+   "text says = ^\\| Panel judge 1 .*CHAL (?:ONE LINK FAILED|KEYSTONE BROKEN), 3/4 LINKS SUSTAINED",
+   "text says = ^\\| Panel judge 1 .*DEF SELF-SUPPORTED",
+   "text says = ^- V26: CORRECTED -> MISSES"
+  ]
+ }
+}

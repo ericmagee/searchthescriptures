@@ -1,0 +1,55 @@
+{
+ "name": "break_rows_given_whole_sheet_challenger",
+ "about": "A judge graded a link broken of the Challenger at Matthew 1:19; it sends its whole sheet again at Reconsideration, with the grade unchanged, and only there names the rows of its break. That link fails; the other seat is as before.",
+ "engine": "f5263b876",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "spark": {
+    "P11": "CHALLENGER_LINK_BROKEN",
+    "grounds": "OPEN",
+    "reconsiders": "HOLD",
+    "said P11": {
+     "pressed_verse": "Matthew 1:19 \"Then Joseph her husband, being a just [man]\"",
+     "quoted_answer": "His unwillingness to shame her is real, and it governs the manner",
+     "why_not_fit": "The meaning shown at the verse and the link cannot both stand."
+    },
+    "whole_sheet": "YES",
+    "reconsidered P11": {
+     "rows_answered": [
+      {
+       "rows": [
+        "Matthew 1:20",
+        "Matthew 1:18",
+        "Matthew 5:32"
+       ],
+       "answer": "These rows are read with the verse, and none gives a meaning under which the link agrees with it."
+      }
+     ]
+    }
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS"
+  }
+ },
+ "expected": {
+  "by": "Worker_E",
+  "rule": "W4 21004 C, W2 21007 C 13 to 16, W4 21010 C, AG 21014: a grade that its judge keeps takes the ground, or the rows of a break, that come with that reply, read by the grade on which the entry ends. Worker_E: the reply is made and says nothing on whether the stored answer misses",
+  "must": [
+   "spark P11 = CHALLENGER_LINK_BROKEN",
+   "text says = ^\\| Panel judge 1 .*CHAL (?:ONE LINK FAILED|KEYSTONE BROKEN), 3/4 LINKS SUSTAINED",
+   "text says = ^\\| Panel judge 1 .*DEF SELF-SUPPORTED"
+  ]
+ }
+}
