@@ -118,6 +118,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'BREAK_BY_MEANING_CHALLENGER_ENABLED',
   'FOOTING_LINK_DEFENDER_ENABLED',
   'FOOTING_LINK_CHALLENGER_ENABLED',
+  // A verse pressed on two links has an answer check for each press; a returned check stands under the id of its verse.
+  'CHECKS_PER_PRESS_ENABLED',
 ];
 
 /**

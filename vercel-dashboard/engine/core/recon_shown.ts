@@ -5,7 +5,7 @@
  */
 import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
 import { extractMeansHeaderQuote } from './panel_artifacts.ts';
-import { challengerPremiseMapForRounds, findDr1KeystoneL4Block, hasDeclaredChallengerChain, ownLinkId, type CanonicalChecklist, type LedgerSide } from './verdict_ledger.ts';
+import { challengerPremiseMapForRounds, findDr1KeystoneL4Block, hasDeclaredChallengerChain, ownLinkId, type CanonicalChecklist, type CanonicalPressedVerse, type LedgerSide } from './verdict_ledger.ts';
 import { TAKES_BACK_VERB } from './entry_reply.ts';
 import { belongsTo, isRuleLine, wordsWithdrawn } from './withdrawn_answer.ts';
 import { applyUndecidedToReconShownWords } from './undecided_presses.ts';
@@ -243,9 +243,11 @@ export function reconPrints(rounds: Rounds, checklist: CanonicalChecklist | null
     }
     let sides: LedgerSide[] = [];
     let verses: string[] = [];
+    let ofItem: CanonicalPressedVerse | null = null;
     if (kind === 'answer_check') {
       const press = checklist.pressed_verses.find(p => upper(p.id) === upper(item_id));
       if (press) {
+        ofItem = press;
         sides = [press.side];
         verses = refsOf(press.verse).slice(0, 1);
       }
@@ -261,7 +263,7 @@ export function reconPrints(rounds: Rounds, checklist: CanonicalChecklist | null
     const blocks: ReconPrint['blocks'] = [];
     for (const side of sides) {
       for (const verse of verses) {
-        const presses = checklist.pressed_verses.filter(p => p.side === side && refsOf(p.verse)[0] === verse);
+        const presses = ofItem ? [ofItem] : checklist.pressed_verses.filter(p => p.side === side && refsOf(p.verse)[0] === verse);
         for (const p of presses) if (p.means) means.push({ side, verse: p.verse, text: p.means });
         const name = verse.replace(/\b[a-z]/g, m => m.toUpperCase());
         for (const b of presses.length > 0 ? presses.flatMap(p => answerBlocks(rounds, side, p.verse, p.means)) : answerBlocks(rounds, side, name)) {
