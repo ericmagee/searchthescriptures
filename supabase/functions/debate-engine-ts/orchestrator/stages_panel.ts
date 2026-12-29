@@ -3,6 +3,7 @@ import { missedPressFailsChallengerLinkEnabled, pressesOnChallengerLinks } from 
 import { missedPressFailsDefenderLinkEnabled, pressesOnDefenderLinks } from '../core/missed_press_defender.ts';
 import { defenderMissGroundOn } from '../core/miss_ground_defender.ts';
 import { withMissGround, type MissGround } from '../core/miss_ground_field.ts';
+import { challengerMissGroundOn } from '../core/miss_ground_challenger.ts';
 import {
   auditStatementsOnlyInSendBack,
   buildAuditAccount,
@@ -1944,7 +1945,10 @@ function buildWaveBjDeriveSeatOptions(
   const challengerPresses = missedPressFailsChallengerLinkEnabled()
     ? { challenger_presses_on_links: pressesOnChallengerLinks(cp.canonical_checklist || (cp.rounds ? extractCanonicalChecklist(cp.rounds) : null)) }
     : {};
-  const grounds = defenderMissGroundOn() ? { defender_miss_ground_rounds: cp.rounds || {} } : {};
+  const grounds = {
+    ...(defenderMissGroundOn() ? { defender_miss_ground_rounds: cp.rounds || {} } : {}),
+    ...(challengerMissGroundOn() ? { challenger_miss_ground_rounds: cp.rounds || {} } : {}),
+  };
   const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses, ...challengerPresses, ...grounds };
   const cfg = cp.bad_testimony_dashboard?.config || resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   if (!cfg.concedeByCountEnabled && !cfg.order7KeystoneConcedeEnabled) {

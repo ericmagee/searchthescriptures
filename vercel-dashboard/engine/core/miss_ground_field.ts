@@ -38,6 +38,7 @@ export function missGroundOf(item: unknown): MissGround | undefined {
 /** The seats whose check is on; each needs its own count of missed presses beside it (`missed_press_defender.ts`), and the `statement` that its words ask for. */
 const SEATS: ReadonlyArray<[string, string, string]> = [
   ['DEFENDER', DEFENDER_MISS_GROUND_SWITCH, 'MISSED_PRESS_FAILS_DEFENDER_LINK_ENABLED'],
+  ['CHALLENGER', CHALLENGER_MISS_GROUND_SWITCH, 'MISSED_PRESS_FAILS_CHALLENGER_LINK_ENABLED'],
 ];
 const seatsOn = (): string[] => SEATS.filter(([, own, count]) => missGroundSwitchOn(own) && missGroundSwitchOn(count) && missGroundSwitchOn('DECISION_STATEMENTS_ENABLED')).map(([side]) => side);
 
