@@ -52,7 +52,7 @@ export function makeAdmins(h: any) {
   const reading = (cp: any, seat: string, page: string, after: number) => {
     const from = +(/The first new entry is number (\d+)/.exec(page)?.[1] || 1); const known = page.split('The first new entry')[0];
     const links = ['DEFENDER', 'CHALLENGER'].flatMap(side => { const t = String(cp.rounds?.[side === 'DEFENDER' ? 'CR1' : 'DR1'] || ''); const n = Math.max(0, ...[...t.matchAll(side === 'DEFENDER' ? /\bD(\d)\b/g : /\bC(\d)\b/g)].map(m => +m[1])); return Array.from({ length: n }, (_, i) => ({ side, link: i + 1, further_fact: 'NONE', shown_with_topic_open: 'NONE', shown_by: [], why_not: 'A reading of its quoted rows, not a further fact.' })); });
-    return { link_steps: links, entries: plugged(cp, seat, after).filter((e: any) => !known.includes(e.quote) && !clearedOf(after).some((c: any) => c.quote === e.quote)).concat(seat === 'btd_admin' ? clearedOf(after) : []).map((e: any, i: number) => entry(cp, e, e.num ?? from + i)) };
+    return { link_steps: links, entries: plugged(cp, seat, after).filter((e: any) => e.again === after || e.again === undefined && !known.includes(e.quote) && !clearedOf(after).some((c: any) => c.quote === e.quote)).concat(seat === 'btd_admin' ? clearedOf(after) : []).map((e: any, i: number) => entry(cp, e, e.num ?? from + i)) };
   };
   const responses = (cp: any, seat: string, page: string, after: number) => {
     const heads = [...page.matchAll(/^(?:ENTRY #|ENTRY )?(\d+)\.? \(?(DEFENDER|CHALLENGER)\b[^\n]*$/gm)]; const done = new Set<number>();
