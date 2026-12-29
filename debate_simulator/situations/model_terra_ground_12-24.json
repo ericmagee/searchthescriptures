@@ -1,14 +1,16 @@
 {
  "name": "model_terra_ground_12-24",
  "about": "PAID. NOT RELEASED. Terra 6.1 is asked once for the ground of each stored MISSES of this debate, in the engine's own return; its sheet before it is made, with the stored grounds.",
- "engine": "70c6f24c8",
+ "engine": "fcc9dc1f1fcd0f542881b643aa392ac8305883d8",
  "switches": {
   "MISSED_PRESS_FAILS_DEFENDER_LINK_ENABLED": "true",
   "MISSED_PRESS_FAILS_CHALLENGER_LINK_ENABLED": "true",
   "MISSED_PRESS_WORDS_DEFENDER_ENABLED": "true",
   "MISSED_PRESS_WORDS_CHALLENGER_ENABLED": "true",
   "MISS_GROUND_DEFENDER_ENABLED": "true",
-  "MISS_GROUND_CHALLENGER_ENABLED": "true"
+  "MISS_GROUND_CHALLENGER_ENABLED": "true",
+  "BREAK_BY_MEANING_DEFENDER_ENABLED": "true",
+  "BREAK_BY_MEANING_CHALLENGER_ENABLED": "true"
  },
  "start": {
   "material": "start_2026-12-24_2220.json.gz",
