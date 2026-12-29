@@ -713,7 +713,7 @@ test('Slice (c) Test 7: End-to-end stageSingleRound (D1/C1/D3/C3/D4/C4) & stageS
   const cpOn = makeBaseCheckpoint(true, ledger);
   await stageSingleRound(cpOn, transports, 'D1');
   await stageSingleRound(cpOn, transports, 'C1');
-  await stageSingleRound(cpOn, transports, 'D3');
+  const afterD3 = await stageSingleRound(cpOn, transports, 'D3');
   await stageSingleRound(cpOn, transports, 'C3');
   await stageSingleRound(cpOn, transports, 'D4');
 
@@ -774,6 +774,7 @@ test('Slice (c) Test 7: End-to-end stageSingleRound (D1/C1/D3/C3/D4/C4) & stageS
   const d3Msgs = byStage.get('ROUND_D3')!.messages;
   const cpRetry: DebateCheckpoint = {
     ...cpOn,
+    prompt_lock: afterD3.prompt_lock,
     stage_cursor: 'ROUND_D3B',
     pending_round_retry: {
       round_key: 'D3',

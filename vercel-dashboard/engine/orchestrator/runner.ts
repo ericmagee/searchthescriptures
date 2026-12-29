@@ -1,3 +1,5 @@
+import { checkFixedTexts } from '../core/prompt_lock.ts';
+import { checkPagesBeforeTheFirstCall } from './stages_rounds.ts';
 import { added } from '../core/side_by_side.ts';
 import { lastReadingRunsBeside, stageAfterCloses } from './after_closes.ts';
 import type { StageRun } from './after_closes.ts';
@@ -357,6 +359,11 @@ export async function stepDebate(
   try {
     const roundKey = GRANULAR_ROUND_MAP[current];
     const retryKey = GRANULAR_ROUND_RETRY_MAP[current];
+    // The debaters' prompts are held by their sums: before the first call, and before every step that calls a debater.
+    if (roundKey || retryKey || current === 'INIT_SEATS' || current === 'ACCEPT_POSTURE' || current === 'KEYSTONE_LINE') {
+      cp = { ...cp, prompt_lock: await checkFixedTexts(cp.prompt_lock) };
+      if (current === 'INIT_SEATS') await checkPagesBeforeTheFirstCall(cp);
+    }
     if (roundKey) {
       next = afterRoundKeystoneLine(await stageSingleRound(cp, transports, roundKey), roundKey);
     } else if (retryKey) {

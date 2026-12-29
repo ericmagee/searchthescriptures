@@ -1,0 +1,52 @@
+/**
+ * THE SHA256 OF EVERY FIXED PROMPT TEXT OF THE DEBATERS. core/prompt_lock.ts stops a debate where a text no longer gives its sum.
+ *
+ * The operator, 2026-12-29 13:35 CST: "These prompts should not be changed or generated. They should be copied as is".
+ * A sum is renewed only on his order for that text, one seat at a time, and `order` then quotes it with its date and time.
+ * node tools/check_prompt_lock.mjs --base <commit> refuses a renewed sum whose `order` was not renewed with it.
+ */
+export interface LockedText {
+  file: string;
+  name: string;
+  sha256: string;
+  order: string;
+}
+
+const CHALLENGER = 'prompts/oracle_challenger_page.ts';
+const AS_IT_WON =
+  '2026-12-29 13:35 CST: "I want the prompts for the challenger that won to be static, and they to be used in each and every challenger debate."';
+const TWO_BROKEN_LINKS = '2026-12-29 14:02 CST: "two broken links or broken keystone is a loss"';
+const DEFENDER = 'prompts/oracle_defender_page.ts';
+const DEFENDER_OTHER = 'prompts/oracle_defender_page_other_topics.ts';
+const SAME_PROCESS =
+  '2026-12-29 13:57 CST: "And I want that for the defense, for the defender and for the challenger, same process"';
+
+/** The seat files, whole. */
+export const PROMPT_SUMS: LockedText[] = [
+  { file: CHALLENGER, name: 'CHALLENGER_STANDING_PAGE', sha256: 'ccd4a1428bbf4b9f4163c3300cda76547d801afe15288fb52b77947ce6db9498', order: TWO_BROKEN_LINKS },
+  { file: CHALLENGER, name: 'CHALLENGER_ROUND_1', sha256: '5e398bace7283d4fe2a4b801c6646468ed35ded02abd2883cf6f80b3f0117878', order: AS_IT_WON },
+  { file: CHALLENGER, name: 'CHALLENGER_ROUND_2', sha256: '31f3cd626389c1e91e70758ef8a5694a5fb7be0d655298eb2af47e343ec79b2f', order: TWO_BROKEN_LINKS },
+  { file: CHALLENGER, name: 'CHALLENGER_ROUND_3', sha256: 'e57d0629f1a682f4db77471fc64af275def3a6ebb87b648574a5c95f470969fe', order: AS_IT_WON },
+  { file: CHALLENGER, name: 'CHALLENGER_ROUND_4', sha256: '018ff3137f9878eea8305cdc2e1f4228f74097afce690f3d8bbfd8173e9b65c6', order: AS_IT_WON },
+  { file: CHALLENGER, name: 'CHALLENGER_LAYERS_AT_THE_END', sha256: '0f29bf5f5ffcf5c773e84d5496bed179c6db108cd8fa5ddb07e2d92f67895bbb', order: AS_IT_WON },
+  { file: DEFENDER, name: 'DEFENDER_STANDING_PAGE', sha256: '431d0d81631b0708db779f783ea2d21839dfd4b8b27e100668e19b9da26e2971', order: SAME_PROCESS },
+  { file: DEFENDER, name: 'DEFENDER_ROUND_1', sha256: '2d132548e3b5006638c7ac661c0b41784e93678178d78f27d47db4e3c0f81755', order: SAME_PROCESS },
+  { file: DEFENDER, name: 'DEFENDER_ROUND_2', sha256: 'ac695bf29631a97e3d4710f329faa9e8605c33157a234b10ec10c5b1f1db0da1', order: SAME_PROCESS },
+  { file: DEFENDER, name: 'DEFENDER_ROUND_3', sha256: 'f61232bf7f2ac0c6dbfef24cbafbce288cc02d6d36e561299ce0e95794b218ca', order: SAME_PROCESS },
+  { file: DEFENDER, name: 'DEFENDER_ROUND_4', sha256: '38612658fc986e1ab4a3307d4abfe1b15acfb702d30d58bd183781ed5d2129ba', order: SAME_PROCESS },
+  { file: DEFENDER, name: 'DEFENDER_LAYERS_AT_THE_END', sha256: 'eb6c7bc1bffb88aacb915c4e11a91e3c22915242fe4617ace6f1c2b4650b7614', order: SAME_PROCESS },
+  { file: DEFENDER_OTHER, name: 'DEFENDER_OTHER_STANDING_PAGE', sha256: 'ffed91d5415582cecd07d03ad19852a0bf7ea3606350d8b693622deaf2051c1f', order: SAME_PROCESS },
+  { file: DEFENDER_OTHER, name: 'DEFENDER_OTHER_ROUND_1', sha256: '2d132548e3b5006638c7ac661c0b41784e93678178d78f27d47db4e3c0f81755', order: SAME_PROCESS },
+  { file: DEFENDER_OTHER, name: 'DEFENDER_OTHER_ROUND_2', sha256: 'cb730c506b0a671f7c76696c16093fc4a2a9e7429d4a7e8301a8b56dea6843d7', order: SAME_PROCESS },
+  { file: DEFENDER_OTHER, name: 'DEFENDER_OTHER_ROUND_3', sha256: '677ea29e3c746c11f57061337949caaad9a3340ee4626ec8a72ca62c663efdc6', order: SAME_PROCESS },
+  { file: DEFENDER_OTHER, name: 'DEFENDER_OTHER_ROUND_4', sha256: '0c3236357debadffb163e465e09622da05db9a7e9ef9443b7ac2ad28cbb66a2b', order: SAME_PROCESS },
+  { file: DEFENDER_OTHER, name: 'DEFENDER_OTHER_LAYERS_AT_THE_END', sha256: 'eb6c7bc1bffb88aacb915c4e11a91e3c22915242fe4617ace6f1c2b4650b7614', order: SAME_PROCESS },
+  { file: 'prompts/oracle_challenger_added_texts.ts', name: 'ADDED_TEXTS', sha256: '852b38330cb89fcd7f19966b7e8b5e4f5315fddd58776e0dd8935369d03d3f72', order: SAME_PROCESS },
+  { file: 'prompts/oracle_challenger_added_texts.ts', name: 'ROUNDS_WITHOUT_DD2', sha256: '4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945', order: SAME_PROCESS },
+  { file: 'prompts/oracle_defender_added_texts.ts', name: 'ADDED_TEXTS', sha256: '7f2b89ab81f549c3163ebf4864131b5e7c411f4deaebfc69b59d1ee9e69e4fca', order: SAME_PROCESS },
+  { file: 'prompts/oracle_defender_added_texts.ts', name: 'ROUNDS_WITHOUT_DD2', sha256: '44858467ac795629ea5139b3d16c8623acda30c4bf6bf4d866dae80528c3db8a', order: SAME_PROCESS },
+  { file: 'prompts/plain_challenger_added_texts.ts', name: 'ADDED_TEXTS', sha256: '7f21defd2b1157026f06c204220631159ea4d34881b67cd2811ceae751e0f387', order: SAME_PROCESS },
+  { file: 'prompts/plain_challenger_added_texts.ts', name: 'ROUNDS_WITHOUT_DD2', sha256: '35a41a31488fa4abd59667b956ff937dea63e76790958e3f444c82fe07800faa', order: SAME_PROCESS },
+  { file: 'prompts/plain_defender_added_texts.ts', name: 'ADDED_TEXTS', sha256: '1e5a152a9347c89f33094c448a00b158b439980f62c64c5fa3a9b245bbe27ff7', order: SAME_PROCESS },
+  { file: 'prompts/plain_defender_added_texts.ts', name: 'ROUNDS_WITHOUT_DD2', sha256: 'b2dbcab36279562538bf629024fa82eec55c8a30fd358524f4798c13d1a4e4fc', order: SAME_PROCESS },
+];

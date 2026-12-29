@@ -1,3 +1,4 @@
+import { checkSentAgain, checkSentPage, type OracleRound, type RoundMatter, type StandingMatter } from '../core/prompt_lock.ts';
 import { nullKeystones } from '../core/frozen_keystone.ts';
 import {
   challengerDeclaredChainPageBlock,
@@ -52,7 +53,7 @@ import {
   extractFourLayerVerseRefs,
 } from '../core/panel_pipeline.ts';
 import { closeKeepsDr3Numbers, closeRoundPairFault, isOpponentGapTrackingLine } from '../core/qr_and_contradiction.ts';
-import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
+import { CHAPTER2_LAYER4_RULE_VERBATIM, extractDeclaredChainBlock } from '../core/prompt_rules.ts';
 import {
   auditCloseNewVerses,
   auditDefenderNewVerses,
@@ -2671,6 +2672,65 @@ function getInitPromptsForCheckpoint(cp: DebateCheckpoint) {
   });
 }
 
+/** The matter of the debate that the Oracle's fixed pages take in, for the lock (core/prompt_lock.ts). */
+function oracleMatterOf(
+  cp: DebateCheckpoint,
+  round: OracleRound,
+  init: { dpos: string; cpos: string },
+  made: Pick<RoundMatter, 'verseSheet' | 'lexicalList' | 'extras'>,
+): { standing: StandingMatter; page: RoundMatter; fatherTopic: boolean; rule: boolean } {
+  const formatted = cp.arsenal_raw ? null : formatArsenalBlocks(cp.arsenal);
+  const { dpos, cpos } = init;
+  const other = { C1: 'CR1', C2: 'CR2', C3: 'CR3', C4: 'CR4', D1: '', D2: 'DR1', D3: 'DR2', D4: 'DR3' }[round];
+  return {
+    standing: {
+      dpos, cpos,
+      guards: (formatted ? formatted.guardsText : cp.arsenal_raw?.guards_text) || '',
+      conclusions: (formatted ? formatted.conclusionsText : cp.arsenal_raw?.conclusions_text) || '',
+      tensions: (formatted ? formatted.tensionsText : cp.arsenal_raw?.tensions_text) || '',
+    },
+    page: {
+      round, topic: cp.request.topic, dpos, cpos,
+      otherRound: other ? cp.rounds[other as 'CR1'] || '' : '',
+      ownChain: round === 'C3' ? extractDeclaredChainBlock(cp.rounds.DR1 || '') : '',
+      ...made,
+    },
+    fatherTopic: resolveBioFatherTopicGate(cp).serve !== false,
+    rule: isPhase2DebatersEntriesEffective(resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard)),
+  };
+}
+
+/** The Oracle's four pages, made with marks for the matter by the steps that send them, before any call is paid. */
+export async function checkPagesBeforeTheFirstCall(cp: DebateCheckpoint): Promise<void> {
+  const side = cp.request?.challenger?.profile === 'oracle' ? 'C' : cp.request?.defender?.profile === 'oracle' ? 'D' : null;
+  if (!side) return;
+  const mark = (name: string): string => `<${name}>`;
+  const marks = (names: string[]): Record<string, string> => Object.fromEntries(names.map(n => [n, mark(n)]));
+  const probe: DebateCheckpoint = {
+    ...cp,
+    arsenal_raw: { ...cp.arsenal_raw, guards_text: mark('guards'), conclusions_text: mark('conclusions'), tensions_text: mark('tensions') } as DebateCheckpoint['arsenal_raw'],
+    rounds: { ...cp.rounds, ...marks(['CR1', 'CR2', 'CR3', 'CR4', 'DR2', 'DR3', 'DR4']), DR1: 'DECLARED CHAIN\n1. <chain>\n2. <chain>' } as DebateCheckpoint['rounds'],
+  };
+  const init = getInitPromptsForCheckpoint(probe);
+  const seat = side === 'C' ? 'challenger' : 'defender';
+  const own = addedTextsOf(seat, 'oracle');
+  const names = ['pv', 'cv', 'presses', 'own', 'g1cl', 'g1decl', 'ogrb', 'ogrb_d', 'open', 'ocb2', 'owb', 'mdg', 'cr3_audit'];
+  const made = { verseSheet: mark('verse sheet'), lexicalList: mark('lexical list'), extras: marks(names) };
+  for (const n of [1, 2, 3, 4]) {
+    const round = `${side}${n}` as OracleRound;
+    const matter = oracleMatterOf(probe, round, init, made);
+    const openEntries = matter.rule && n >= 3 ? [own.OPEN_ENTRIES, '[<entry>]', setIn(own.OPEN_ENTRIES_COUNT, { COUNT: '1' }), ...(n === 4 ? [own.OPEN_ENTRIES_ROUND_4] : [])].join('\n') : '';
+    const raw = buildRoundUserPrompt({
+      roundKey: round, topic: cp.request.topic, dpos: init.dpos, cpos: init.cpos, isOracle: true, isBioFatherTopic: matter.fatherTopic,
+      rounds: probe.rounds, verseSheetText: made.verseSheet, l2SheetText: made.lexicalList, extras: made.extras,
+    });
+    const page = side === 'C' ? init.csys : init.dsys;
+    const system = matter.rule ? standingPageWithRules(page, seat, 'oracle', round, ORACLE_OPERATOR_ANCHOR) : page;
+    const messages = injectDebaterPostureMessages([{ role: 'system', content: system }, { role: 'user', content: applyPhase2DebaterRoundUserPrompt(raw, round, openEntries) }], undefined, own.POSTURE);
+    await checkSentPage({ messages, ...matter, openEntries });
+  }
+}
+
 /**
  * Granular single-round runner (`ROUND_D1..ROUND_C4`) used by `stepDebate`.
  * Implements:
@@ -2929,6 +2989,15 @@ export async function stageSingleRound(
     debPostureEx,
     own.POSTURE,
   );
+
+  if (isOracle) {
+    const sum = await checkSentPage({
+      messages: callMessages,
+      ...oracleMatterOf(cp, roundKey as OracleRound, initPrompts, { verseSheet: verseSheetText, lexicalList: l2SheetText, extras }),
+      openEntries: openEntriesBlock,
+    });
+    cp = { ...cp, prompt_lock: { sums: {}, ...cp.prompt_lock, sent: { round_key: roundKey, sha256: sum } } };
+  }
 
   const maxTok = Math.max(Number(seatCfg.max_tokens || 0), 8192);
   const res = await transports.llm.call({
@@ -3436,6 +3505,7 @@ export async function stageSingleRoundRetry(
     );
   }
   const baseCallMessages = injectDebaterPostureMessages(pending.call_messages, retryDebPostureEx, addedTextsOf(pending.side, cp.request[pending.side].profile).POSTURE);
+  if (cp.arsenal?.oracle_side === pending.side) await checkSentAgain(cp.prompt_lock, roundKey, baseCallMessages);
   const retryMsgs = [
     ...baseCallMessages,
     { role: 'assistant', content: pending.first_text },

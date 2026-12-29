@@ -1,3 +1,4 @@
+import type { PromptLockRecord } from '../core/prompt_lock.ts';
 import type { Changes } from '../core/side_by_side.ts';
 import type {
   AcknowledgmentDefect,
@@ -720,6 +721,8 @@ export interface DebateCheckpoint {
   rounds: DebateRoundsMap;
   round_records: RoundRecord[];
   pending_round_retry?: PendingRoundRetry | null;
+  /** The sums of the fixed prompts this debate began with (core/prompt_lock.ts). */
+  prompt_lock?: PromptLockRecord | null;
   /** The round whose keystone line goes back to its side; then `next_stage`. Only with KEYSTONE_FROZEN_ENABLED. */
   pending_keystone_line?: {
     round_key: RoundKey;

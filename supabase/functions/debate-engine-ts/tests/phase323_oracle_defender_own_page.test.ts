@@ -72,11 +72,11 @@ test('ODP-3 the files of the Defender import nothing and read no setting, and on
     const walk = (dir: string): void => {
       for (const e of fs.readdirSync(new URL(dir, import.meta.url), { withFileTypes: true })) {
         if (e.isDirectory()) { if (!['tests', 'node_modules', 'migrations'].includes(e.name)) walk(`${dir}${e.name}/`); continue; }
-        if (e.name.endsWith('.ts') && read(dir + e.name).includes(`/${f}.ts'`)) readers.push(e.name);
+        if (e.name.endsWith('.ts') && new RegExp(`from '[^']*/${f}\\.ts'`).test(read(dir + e.name))) readers.push(e.name);
       }
     };
     walk('../');
-    assert.deepEqual(readers, ['intake_prompts.ts'], f);
+    assert.deepEqual(readers.sort(), ['intake_prompts.ts', 'prompt_lock.ts'], f); // the lock reads the texts to hold them
   }
 });
 
