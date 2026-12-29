@@ -48,6 +48,7 @@ const FORM = /"[a-z_0-9]+"\s*:\s*"?[^"]*<|<[^>]+>"|"[a-z_0-9]+"\s*:\s*"\.\.\."/i
 const SHARED = '\u2063'; const SIDES = /\bboth (?:sides|seats)\b|\beither side\b/i;
 function whose(l: string): string {
   if (l.includes(SHARED)) return 'BOTH';
+  if (/^STANDS and 0 DEFENDER LINK BROKEN collisions resolves to /.test(l)) return 'BOTH'; // the page's rule on 0 against 0, printed where BOTH chains are unbroken: it comes and goes with the count of either seat
   const t = FORM.test(l) ? l.replace(/"(?:id|link|premise)"\s*:\s*"[CD](?:\d+|K)"/g, '') : l;
   // Words on a link of the named seat that also name the other seat say something of both: "On Defender link D1, Challenger fails".
   if (OF[SEAT].test(t) && !OF[OTHER].test(t) && NAMES[OTHER].test(t)) return 'BOTH';
@@ -102,14 +103,14 @@ const replies = (d: string) => existsSync(join(d, 'pages')) ? readdirSync(join(d
 const tally = (ls: string[]) => ls.reduce((m, l) => m.set(l, (m.get(l) ?? 0) + 1), new Map<string, number>());
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 /** The page of a debate names the winner. A sentence that is the same once the winner's name and the word HELD are set aside follows from the result. */
-const WINNER = /^[-*\s]*(?:result:?[*\s]*)?(?:the )?(?:defender|challenger) wins\b[^a-z]*$/i;
-const noResult = (l: string) => WINNER.test(l) ? 'WINNER' : l.replace(/\b(?:the )?(?:DEFENDER|CHALLENGER)\b(?=[^.;]{0,40}\b(?:wins?|prevails?|panel win)\b)/gi, 'WINNER').replace(/KEYSTONE (?:HELD|NOT BROKEN|CHALLENGED, NOT BROKEN)/gi, 'KEYSTONE').replace(/\bWINNER WINS\b|\bUNDERDETERMINED\b/g, 'THE RESULT');
+const WINNER = /^[-*\s]*(?:(?:result|outcome):?[*\s]*)?(?:(?:the )?(?:defender|challenger) (?:wins|prevails)|underdetermined)\b[^a-z]*$/i;
+const noResult = (l: string) => WINNER.test(l) ? 'WINNER' : l.replace(/\b(?:the )?(?:DEFENDER|CHALLENGER)\b(?=[^.;]{0,40}\b(?:wins?|prevails?|panel win)\b)/gi, 'WINNER').replace(/KEYSTONE (?:HELD|NOT BROKEN|CHALLENGED, NOT BROKEN)/gi, 'KEYSTONE').replace(/\bWINNER (?:WINS?|PREVAILS?|PANEL WIN)\b|\bUNDERDETERMINED\b/gi, 'THE RESULT');
 
 // ---- the comparison, in three parts at the same time: each part reads its own situations and hands back what it found
 const SLICE = process.env.SEATS_SLICE;
 if (!SLICE && names.length > 6) {
-  const N = 3, partsAt = mkdtempSync(join(tmpdir(), 'seats-parts-')); const got = await Promise.all(Array.from({ length: N }, (_, i) => new Promise<Any>((ok, no) => execFile(process.execPath, ['--experimental-strip-types', '--no-warnings', '--max-old-space-size=900', process.argv[1], old, now, SEAT, ...(part ? [part] : []), '--only-read'], { maxBuffer: 1 << 28, env: { ...process.env, SEATS_SLICE: `${i}/${N}`, SEATS_OUT: join(partsAt, String(i)), SEATS_WHY: JSON.stringify([...why]) } }, (e, o, err) => { const at = o.lastIndexOf('\nSLICE '); if (at < 0) no(new Error(`part ${i + 1} ended without a result: ${e?.signal ?? e?.code} ${err.slice(-300)}`)); else { console.log(o.slice(0, at).trim()); ok(JSON.parse(readFileSync(join(partsAt, String(i)), 'utf8'))); } }))));
-  (globalThis as Any).seatsParts = got; rmSync(partsAt, { recursive: true, force: true });
+  const N = 2, partsAt = mkdtempSync(join(tmpdir(), 'seats-parts-')); process.on('exit', () => rmSync(partsAt, { recursive: true, force: true })); const got = await Promise.all(Array.from({ length: N }, (_, i) => new Promise<Any>((ok, no) => execFile(process.execPath, ['--experimental-strip-types', '--no-warnings', '--max-old-space-size=1300', process.argv[1], old, now, SEAT, ...(part ? [part] : []), '--only-read'], { maxBuffer: 1 << 28, env: { ...process.env, SEATS_SLICE: `${i}/${N}`, SEATS_OUT: join(partsAt, String(i)), SEATS_WHY: JSON.stringify([...why]) } }, (e, o, err) => { const at = o.lastIndexOf('\nSLICE '); if (at < 0) no(new Error(`part ${i + 1} ended without a result: ${e?.signal ?? e?.code} ${err.slice(-300)}`)); else { console.log(o.slice(0, at).trim()); ok(JSON.parse(readFileSync(join(partsAt, String(i)), 'utf8'))); } }))));
+  (globalThis as Any).seatsParts = got;
 }
 const PART = SLICE ? SLICE.split('/').map(Number) : null; for (const [k, v] of JSON.parse(process.env.SEATS_WHY || '[]')) why.set(k, v);
 const mineHere = (globalThis as Any).seatsParts ? [] : names.filter((_, i) => !PART || i % PART[1] === PART[0]);
