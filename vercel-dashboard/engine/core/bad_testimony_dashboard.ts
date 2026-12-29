@@ -7,6 +7,13 @@ import {
   formatDefenderClearedByBothTranscriptLines,
   isDefenderClearedByBoth,
 } from './cleared_by_both_defender.ts';
+import {
+  challengerClearedByBothEntries,
+  challengerClearedStudentSecondLine,
+  formatChallengerClearedByBothPageLines,
+  formatChallengerClearedByBothTranscriptLines,
+  isChallengerClearedByBoth,
+} from './cleared_by_both_challenger.ts';
 import { notCarried, refusalForm, refusalLacks, refusedAnswerNamesLayerEnabled, twoLayersStoodBefore, withoutForm, withRefusedAnswerRule, type RefusalForm, type RefusalSentBack, type RefusedEntry } from './refused_answer.ts';
 import type { AnswerRefused } from './entry_reply.ts';
 import { decisionStatementsEnabled, READER_STATEMENT_RULE, STATEMENT_FORM, withStatementOf } from './decision_statements.ts';
@@ -5532,6 +5539,8 @@ export function formatDashboardPartABlock(
       }
       if (ke.side === 'DEFENDER') {
         lines.push(...formatDefenderClearedByBothPageLines(sideClearedByBoth));
+      } else if (ke.side === 'CHALLENGER') {
+        lines.push(...formatChallengerClearedByBothPageLines(sideClearedByBoth));
       }
       lines.push(`COUNT: ${sideCount} of 2 allowed`);
       for (const ec of sideConceded) {
@@ -6711,6 +6720,8 @@ export function renderBadTestimonyDashboardTranscriptSection(
         if (e.luna_reading) lines.push(`  - **Luna 6 reading:** ${e.luna_reading}`);
       } else if (isDefenderClearedByBoth(e)) {
         lines.push(...formatDefenderClearedByBothTranscriptLines(e, formatReaderFourLayersOneLine));
+      } else if (isChallengerClearedByBoth(e)) {
+        lines.push(...formatChallengerClearedByBothTranscriptLines(e, formatReaderFourLayersOneLine));
       } else if (e.status === 'CORRECTED_BY_SIDE') {
         lines.push(
           `  - **Status note:** CORRECTED BY THE SIDE ITSELF${e.response_quote ? ` ("${e.response_quote}")` : ''}`,
@@ -6743,7 +6754,7 @@ export function renderBadTestimonyDashboardTranscriptSection(
         .filter(e => e.side === 'DEFENDER' && e.status !== 'NOT_SHOWN' && !isDefenderClearedByBoth(e) && e.count > 0)
         .reduce((s, e) => s + e.count, 0);
       const chalCnt = state.phase2_ledger
-        .filter(e => e.side === 'CHALLENGER' && e.status !== 'NOT_SHOWN' && e.count > 0)
+        .filter(e => e.side === 'CHALLENGER' && e.status !== 'NOT_SHOWN' && !isChallengerClearedByBoth(e) && e.count > 0)
         .reduce((s, e) => s + e.count, 0);
       lines.push('');
       lines.push(
@@ -8423,9 +8434,9 @@ export function matchDualReaderEntries(
   ): boolean =>
     ledger.some(ex => {
       if (ex.side !== side || isEntryMismatchRow(ex)) return false;
-      // WALL-20889 A: a Defender line cleared of one class is NOT cleared of another class (W4 20830 B).
+      // WALL-20889 A: a line cleared of one class is NOT cleared of another class (W4 20830 B).
       // Re-charging the same line in the SAME class stays closed (WALL-20889 A 3).
-      if (isDefenderClearedByBoth(ex) && chargeClass && ex.class !== chargeClass) {
+      if ((isDefenderClearedByBoth(ex) || isChallengerClearedByBoth(ex)) && chargeClass && ex.class !== chargeClass) {
         return false;
       }
       // The readers read every round again at each reading: a line the side corrected itself is
@@ -9190,6 +9201,7 @@ function enteredByBoth(e: Phase2LedgerEntry): boolean {
   return (
     e.status !== 'CORRECTED_BY_SIDE' &&
     !isDefenderClearedByBoth(e) &&
+    !isChallengerClearedByBoth(e) &&
     !(e.status === 'DISPUTED' && e.dispute_kind !== 'ANSWER_DISPUTED')
   );
 }
@@ -9452,6 +9464,7 @@ export function applyP5ResponseUpdates(
     if (
       e.status === 'ANSWERED' ||
       isDefenderClearedByBoth(e) ||
+      isChallengerClearedByBoth(e) ||
       e.status === 'NOT_SHOWN' ||
       e.status === 'CORRECTED_BY_SIDE' ||
       isEntryMismatch
@@ -9708,7 +9721,8 @@ export function computePhase2ConcedeCounts(
         e.status !== 'DISPUTED' &&
         e.status !== 'NOT_SHOWN' &&
         e.status !== 'CORRECTED_BY_SIDE' &&
-        !isDefenderClearedByBoth(e),
+        !isDefenderClearedByBoth(e) &&
+        !isChallengerClearedByBoth(e),
     );
 
     const events: CountEvent[] = [];
@@ -10300,11 +10314,12 @@ function computePhase2PageExtras(state: BadTestimonyDashboardState | null | unde
       e.status !== 'ANSWERED' &&
       e.status !== 'CORRECTED_BY_SIDE' &&
       e.status !== 'DISPUTED' &&
-      !isDefenderClearedByBoth(e),
+      !isDefenderClearedByBoth(e) &&
+      !isChallengerClearedByBoth(e),
   );
   const clearedByBothBySide: Record<BadTestimonySide, Phase2LedgerEntry[]> = {
     DEFENDER: defenderClearedByBothEntries(state.phase2_ledger),
-    CHALLENGER: [],
+    CHALLENGER: challengerClearedByBothEntries(state.phase2_ledger),
   };
   // A line questioned after the last round counts nothing, and its side had no turn to answer: the judges are not asked on it.
   const btEntries = charged.filter(e => e.status !== 'NOT_SHOWN');
@@ -10840,7 +10855,9 @@ export function classRuleOf(cls: string): string {
 /** The entered lines that make the count of a side. */
 export function countedLinesOf(ledger: Phase2LedgerEntry[] | null | undefined, side: string): Phase2LedgerEntry[] {
   const out = ['ANSWERED', 'DISPUTED', 'NOT_SHOWN', 'CORRECTED_BY_SIDE'];
-  return (ledger || []).filter(e => e.side === side && e.count > 0 && !out.includes(e.status) && !isDefenderClearedByBoth(e));
+  return (ledger || []).filter(
+    e => e.side === side && e.count > 0 && !out.includes(e.status) && !isDefenderClearedByBoth(e) && !isChallengerClearedByBoth(e),
+  );
 }
 export const CLASS_RULE_HEAD = 'THE CLASS RULE (WHOLE):';
 /** The class rules that an OVERRIDE of these concedes copies from: of the lines that make the count, and of no other (Wall 19192 B). */
@@ -11032,7 +11049,8 @@ export function validateConcedeAnswersVsAcknowledgment(
         e.status !== 'DISPUTED' &&
         e.status !== 'NOT_SHOWN' &&
         e.status !== 'CORRECTED_BY_SIDE' &&
-        !isDefenderClearedByBoth(e),
+        !isDefenderClearedByBoth(e) &&
+        !isChallengerClearedByBoth(e),
     );
     const resolveAckForEntry = (entryNum: number, quote: string): JudgeAcknowledgmentItem | undefined => {
       const mappedByLedger = btPageNumByLedgerNum.get(entryNum);
@@ -12292,7 +12310,7 @@ function formatStudentSideAction(entry: Phase2LedgerEntry): string {
 }
 
 function studentSideAction(entry: Phase2LedgerEntry): string {
-  if (isDefenderClearedByBoth(entry)) return 'CLEARED BY BOTH DASHBOARD ADMINS';
+  if (isDefenderClearedByBoth(entry) || isChallengerClearedByBoth(entry)) return 'CLEARED BY BOTH DASHBOARD ADMINS';
   const rq = entry.response_quote ? ` ("${entry.response_quote}")` : '';
   switch (entry.status) {
     case 'WITHDRAWN':
@@ -12577,7 +12595,8 @@ export function buildStudentBadTestimonyReportJson(
       entry.status !== 'DISPUTED' &&
       entry.status !== 'NOT_SHOWN' &&
       entry.status !== 'CORRECTED_BY_SIDE' &&
-      !isDefenderClearedByBoth(entry);
+      !isDefenderClearedByBoth(entry) &&
+      !isChallengerClearedByBoth(entry);
     const linkIdUp = entry.link_id ? entry.link_id.trim().toUpperCase() : '';
     const matchingConcedeRef = linkIdUp
       ? enteredConceded.find(ec => {
@@ -12646,6 +12665,9 @@ export function buildStudentBadTestimonyReportJson(
       faultLine = null;
     } else if (isDefenderClearedByBoth(entry)) {
       secondLine = defenderClearedStudentSecondLine(entry);
+      faultLine = null;
+    } else if (isChallengerClearedByBoth(entry)) {
+      secondLine = challengerClearedStudentSecondLine(entry);
       faultLine = null;
     } else if (entry.status === 'NOT_SHOWN') {
       secondLine = NOT_SHOWN_REPORT_LINE;
@@ -14138,7 +14160,7 @@ export function applyClass2LinkQuestionDecisionsToLedger(params: {
       ex =>
         ex.side === g.side &&
         !isEntryMismatchLedgerRow(ex) &&
-        !(isDefenderClearedByBoth(ex) && ex.class !== g.class) &&
+        !((isDefenderClearedByBoth(ex) || isChallengerClearedByBoth(ex)) && ex.class !== g.class) &&
         entriesOverlapSameLine(g.quote, [
           ex.quote,
           ...ex.laid_quotes,

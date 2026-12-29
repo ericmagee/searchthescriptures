@@ -11,6 +11,7 @@ import {
 import type { KeystoneChange, WholeRoundsJoin } from '../core/keystone_rounds_whole.ts';
 import { decisionStatementsEnabled, READER_STATEMENT_RULE, statementOf } from '../core/decision_statements.ts';
 import { applyDefenderClearedByBothReaders, isDefenderClearedByBoth } from '../core/cleared_by_both_defender.ts';
+import { applyChallengerClearedByBothReaders, isChallengerClearedByBoth } from '../core/cleared_by_both_challenger.ts';
 import { frozenKeystoneEnabled, readerWordsFrozen } from '../core/frozen_keystone_words.ts';
 import { nullKeystones } from '../core/frozen_keystone.ts';
 import { concedesOfNullKeystonesOut } from '../core/verdict_ledger.ts';
@@ -2083,7 +2084,7 @@ export async function runClass2LinkQuestionCall(params: {
       ex =>
         ex.side === h.entry.side &&
         ex.dispute_kind !== 'ENTRY_MISMATCH' &&
-        !(isDefenderClearedByBoth(ex) && ex.class !== h.entry.class) &&
+        !((isDefenderClearedByBoth(ex) || isChallengerClearedByBoth(ex)) && ex.class !== h.entry.class) &&
         entriesOverlapSameLine(h.entry.quote, [ex.quote, ...ex.laid_quotes]),
     );
     if (alreadyEntered) continue;
@@ -3792,6 +3793,7 @@ export async function stagePhase2ReadingsStep2(
       ledger = ledger.map(ex =>
         ex.status !== 'DISPUTED' &&
         !isDefenderClearedByBoth(ex) &&
+        !isChallengerClearedByBoth(ex) &&
         noLayersObjRecordsP2.some(d => d.side === ex.side && entriesOverlapSameLine(d.quote, [ex.quote, ...ex.laid_quotes]))
           ? { ...ex, stood_no_layers_objection: true }
           : ex,
@@ -3998,11 +4000,11 @@ export async function stagePhase2ReadingsStep2(
     for (const hIdx of p2HeldIdxsP3) shownStep1Idxs.delete(hIdx);
 
     // WALL-20828 D / WALL-20829 C / WALL-20830 B / WALL-20838 #1 / WALL-20840 / WALL-20860 B / WALL-20889 A:
-    // Clear ALREADY-ENTERED Defender lines FIRST (before matchDualReaderEntries) so that if both
-    // readers clear an existing Defender entry in one class (P2 FLAG_FALSE_POSITIVE + P3 WITHDRAW,
-    // each with statement and valid layers) and hold a charge in another class on the same line in
-    // this same reading, the cleared entry becomes CLEARED_BY_BOTH_DASHBOARD_ADMINS (counts 0) first
-    // and matchDualReaderEntries enters the other-class charge cleanly. Never touches Challenger or cured entries.
+    // Clear ALREADY-ENTERED Defender and Challenger lines FIRST (before matchDualReaderEntries) so that if both
+    // readers clear an existing entry in one class (P2 FLAG_FALSE_POSITIVE + P3 WITHDRAW, each with statement
+    // and valid layers) and hold a charge in another class on the same line in this same reading, the cleared
+    // entry becomes CLEARED_BY_BOTH_DASHBOARD_ADMINS (counts 0) first and matchDualReaderEntries enters the
+    // other-class charge cleanly. Never touches cured entries.
     const p2ThisRoundOkForClear =
       p2OkThisRound ||
       prevDash.phase2_readings_by_round?.[`R${afterRound}`]?.p2_backup_audit?.attempt_status === 'OK';
@@ -4017,7 +4019,15 @@ export async function stagePhase2ReadingsStep2(
         p3Decisions: adminSendBackDecisions,
         afterRound,
       });
-      ledger = defClearedRes.ledger;
+      const chalClearedRes = applyChallengerClearedByBothReaders({
+        ledger: defClearedRes.ledger,
+        adminStep1Kept: adminStep1Validation.kept,
+        adminStep2Kept: adminStep2Validation.kept,
+        p2Flags: p2FlagsSameReadingForClear,
+        p3Decisions: adminSendBackDecisions,
+        afterRound,
+      });
+      ledger = chalClearedRes.ledger;
     }
 
     ledger = matchDualReaderEntries(
@@ -4044,6 +4054,7 @@ export async function stagePhase2ReadingsStep2(
       ledger = ledger.map(ex =>
         ex.status !== 'DISPUTED' &&
         !isDefenderClearedByBoth(ex) &&
+        !isChallengerClearedByBoth(ex) &&
         noLayersObjRecordsP3.some(d => d.side === ex.side && entriesOverlapSameLine(d.quote, [ex.quote, ...ex.laid_quotes]))
           ? { ...ex, stood_no_layers_objection: true }
           : ex,
