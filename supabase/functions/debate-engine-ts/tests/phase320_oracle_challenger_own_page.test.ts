@@ -30,6 +30,8 @@ const texts = Object.entries(own).filter((e): e is [string, string] => typeof e[
 /** Each place where the prompt differs from the one that won: [as it won, as it stands]. The frozen keystone first, then the numbers and limits that the judges count by. */
 const CHANGED: Record<string, [string, string][]> = {
   sys: [
+    ["the sooner even one foundational link breaks or concedes (k >= 1), the sooner the chain breaks (giving CHALLENGER WINS when your own chain is SELF-SUPPORTED)",
+     "the sooner even one foundational link breaks or concedes, the sooner the chain breaks at 2 broken links or a broken keystone (giving CHALLENGER WINS when your own chain is SELF-SUPPORTED)"],
     ["record.\n\nTHE ",
      "record.\n\nYou are the DEBATE ORACLE. A reply marked ORACLE DEBATE in a served sight is yours; one marked ASK REPLY is not, and you do not use it. Never write your name or a BEGIN or END line in a round.\n\nTHE "],
     ["[L2] SHEET, with",
@@ -44,6 +46,8 @@ const CHANGED: Record<string, [string, string][]> = {
      "Each line but the last gives the claim and the footing it exhibits. YOUR KEYSTONE IS FROZEN. Your last link is your keystone, and it must be your own answer to the topic: a claim that a verse could speak against. Write KEYSTONE: straight after its number, then one claim sentence, then Footing: and the footing it exhibits, on the same line (\"C4: KEYSTONE: <one sentence>. Footing: ...\"). That sentence is frozen, as the topic is. In every later round write it again, word for word, under the heading MY KEYSTONE, AS DECLARED:. If a later round of yours narrows it, changes it or takes any part of it back, your keystone is conceded; no kept words and no cure spare it. NO CHANGE: the same claim said again in other words; a shorter form of the sentence that gives the same answer to the topic and takes nothing back; a cure of a verse or a lexicon line under the sentence, said as a cure of that row; a narrowing of a layer under the sentence that names that layer; a mark, a capital or a spelling put right. Under the heading MY KEYSTONE, AS DECLARED: the line stands whole, or it goes back."],
   ],
   C2: [
+    ["and breaking even one foundational link (k >= 1) breaks the defender's chain (giving CHALLENGER WINS when your own chain is SELF-SUPPORTED) and breaks the keystone Dn when it rests on that link.",
+     "and breaking 2 links (k >= 2) or the keystone Dn breaks the defender's chain (giving CHALLENGER WINS when your own chain is SELF-SUPPORTED); breaking even one foundational link breaks the keystone Dn when it rests on that link."],
     ["This is round 2 of 4, your premise-list round.",
      "This is round 2 of 4, your premise-list round. Write the heading MY KEYSTONE, AS DECLARED: and under it your declared keystone sentence, word for word. This is asked in every round and is no repetition."],
   ],
@@ -85,10 +89,10 @@ const WON: Record<string, string> = {
 const FIXED: Record<string, string> = {
   CHALLENGER_LAYERS_AT_THE_END: '0f29bf5f5ffcf5c773e84d5496bed179c6db108cd8fa5ddb07e2d92f67895bbb',
   CHALLENGER_ROUND_1: '5e398bace7283d4fe2a4b801c6646468ed35ded02abd2883cf6f80b3f0117878',
-  CHALLENGER_ROUND_2: 'd49d3c4283ca84f90a11db8b832ebad7643eb135736397a260c4c35a62daa516',
+  CHALLENGER_ROUND_2: '31f3cd626389c1e91e70758ef8a5694a5fb7be0d655298eb2af47e343ec79b2f',
   CHALLENGER_ROUND_3: 'e57d0629f1a682f4db77471fc64af275def3a6ebb87b648574a5c95f470969fe',
   CHALLENGER_ROUND_4: '018ff3137f9878eea8305cdc2e1f4228f74097afce690f3d8bbfd8173e9b65c6',
-  CHALLENGER_STANDING_PAGE: '2a3d6404b73f2ac4803dfb86e90ab7aa2ac3834b87ec3d541e2889572dc241e0',
+  CHALLENGER_STANDING_PAGE: 'ccd4a1428bbf4b9f4163c3300cda76547d801afe15288fb52b77947ce6db9498',
 };
 
 test('OCP-1 the prompt is fixed: every text stands letter for letter, and no setting changes a page', () => {
