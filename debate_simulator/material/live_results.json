@@ -198,6 +198,28 @@
      "COLLAPSED"
     ]
    }
+  },
+  "2026-12-28_2124": {
+   "run_token": "ODV1-my8572hl-hi1vx3p2",
+   "outcome": "DEFENDER PREVAILS",
+   "split": "3-0",
+   "judges": {
+    "spark": [
+     "HELD",
+     "KEYSTONE HELD",
+     "SELF-SUPPORTED"
+    ],
+    "sol": [
+     "HELD",
+     "KEYSTONE HELD",
+     "SELF-SUPPORTED"
+    ],
+    "chatgpt": [
+     "HELD",
+     "KEYSTONE HELD",
+     "UNBROKEN"
+    ]
+   }
   }
  }
 }
