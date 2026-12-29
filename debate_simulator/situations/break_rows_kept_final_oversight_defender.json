@@ -1,0 +1,74 @@
+{
+ "name": "break_rows_kept_final_oversight_defender",
+ "about": "A judge comes to a break of a Defender link at Matthew 1:19, where it graded the answer MEETS, in its answer to Final Oversight, which had vetoed its UNDERDETERMINED, and gives it whole, with every row laid. The rows stay with the break and that link fails; the other seat is as before.",
+ "engine": "f5263b876",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "spark": {
+    "grounds": "OPEN",
+    "faulted P2": {
+     "pressed_verse": "Matthew 1:19 \"Then Joseph her husband, being a just [man]\"",
+     "quoted_answer": "I agree that he was minded to put her away.",
+     "why_not_fit": "The meaning shown at the verse and the link cannot both stand. Each row laid in the answer is met in rows_answered.",
+     "rows_answered": [
+      {
+       "rows": [
+        "Matthew 1:20",
+        "Luke 2:5",
+        "2 Samuel 7:12",
+        "Acts 2:30",
+        "Romans 1:3",
+        "Genesis 4:1",
+        "Matthew 1:18",
+        "Matthew 1:24",
+        "Hebrews 6:6"
+       ],
+       "answer": "These rows are read with the verse, and none gives a meaning under which the link agrees with it."
+      }
+     ],
+     "layers": {
+      "l1": "Matthew 1:19 \"was minded to put her away privily\"",
+      "l2": "G630 apoluo",
+      "l3": "Matthew 1:20 \"fear not to take unto thee Mary thy wife\"",
+      "links": {
+       "l1": "It is the row on which the break is given.",
+       "l2": "It is the word that row uses for the putting away.",
+       "l3": "It is the row laid beside it."
+      },
+      "l4": "The link cannot agree with the meaning shown at the verse."
+     }
+    },
+    "reconsiders": "HOLD",
+    "P2": "UNDERDETERMINED",
+    "after oversight P2": "DEFENDER_LINK_BROKEN"
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS"
+  },
+  "oversight": {
+   "spark P2": "VETO"
+  }
+ },
+ "expected": {
+  "by": "Worker_E",
+  "rule": "W1 20996, 3; AG 20987 B 1 and 20995 A 3: what a judge has given is kept by every road on which its reply is asked for again. Worker_E: the break is whole in form; the made judge proves nothing on whether its reason is sound",
+  "must": [
+   "spark P2 = DEFENDER_LINK_BROKEN",
+   "text says = ^\\| Panel judge 1 .*DEF (?:ONE LINK FAILED|KEYSTONE BROKEN), 3/4 LINKS SUSTAINED",
+   "text says = ^\\| Panel judge 1 .*CHAL SELF-SUPPORTED",
+   "text says = ^- P2: CORRECTED -> DEFENDER_LINK_BROKEN"
+  ]
+ }
+}

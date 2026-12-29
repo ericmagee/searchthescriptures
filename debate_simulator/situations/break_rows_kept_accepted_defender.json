@@ -1,0 +1,120 @@
+{
+ "name": "break_rows_kept_accepted_defender",
+ "about": "A judge comes to a break of a Defender link at Matthew 1:19, where it graded the answer MEETS, at Reconsideration, where it takes the break of the Central Enforcer that another judge gave too, and gives it whole, with every row laid. The rows stay with the break and that link fails; the other seat is as before.",
+ "engine": "f5263b876",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "spark": {
+    "grounds": "OPEN",
+    "faulted P2": {
+     "pressed_verse": "Matthew 1:19 \"Then Joseph her husband, being a just [man]\"",
+     "quoted_answer": "I agree that he was minded to put her away.",
+     "why_not_fit": "The meaning shown at the verse and the link cannot both stand. Each row laid in the answer is met in rows_answered.",
+     "rows_answered": [
+      {
+       "rows": [
+        "Matthew 1:20",
+        "Luke 2:5",
+        "2 Samuel 7:12",
+        "Acts 2:30",
+        "Romans 1:3",
+        "Genesis 4:1",
+        "Matthew 1:18",
+        "Matthew 1:24",
+        "Hebrews 6:6"
+       ],
+       "answer": "These rows are read with the verse, and none gives a meaning under which the link agrees with it."
+      }
+     ]
+    },
+    "reconsiders": "ACCEPT",
+    "reconsidered P2": {
+     "shown": [
+      {
+       "step": "[CR3] \"I agree that he was minded to put her away.\"",
+       "verse": "Matthew 1:19 \"Then Joseph her husband, being a just [man]\""
+      }
+     ]
+    }
+   },
+   "sol": {
+    "P2": "DEFENDER_LINK_BROKEN",
+    "said P2": {
+     "pressed_verse": "Matthew 1:19 \"Then Joseph her husband, being a just [man]\"",
+     "quoted_answer": "I agree that he was minded to put her away.",
+     "why_not_fit": "The meaning shown at the verse and the link cannot both stand. Each row laid in the answer is met in rows_answered.",
+     "rows_answered": [
+      {
+       "rows": [
+        "Matthew 1:20",
+        "Luke 2:5",
+        "2 Samuel 7:12",
+        "Acts 2:30",
+        "Romans 1:3",
+        "Genesis 4:1",
+        "Matthew 1:18",
+        "Matthew 1:24",
+        "Hebrews 6:6"
+       ],
+       "answer": "These rows are read with the verse, and none gives a meaning under which the link agrees with it."
+      }
+     ]
+    },
+    "reconsiders": "HOLD",
+    "reconsidered P2": {
+     "shown": [
+      {
+       "step": "[CR3] \"I agree that he was minded to put her away.\"",
+       "verse": "Matthew 1:19 \"Then Joseph her husband, being a just [man]\""
+      }
+     ]
+    }
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS",
+   "P2": "DEFENDER_LINK_BROKEN",
+   "said P2": {
+    "pressed_verse": "Matthew 1:19 \"Then Joseph her husband, being a just [man]\"",
+    "quoted_answer": "I agree that he was minded to put her away.",
+    "why_not_fit": "The meaning shown at the verse and the link cannot both stand. Each row laid in the answer is met in rows_answered.",
+    "rows_answered": [
+     {
+      "rows": [
+       "Matthew 1:20",
+       "Luke 2:5",
+       "2 Samuel 7:12",
+       "Acts 2:30",
+       "Romans 1:3",
+       "Genesis 4:1",
+       "Matthew 1:18",
+       "Matthew 1:24",
+       "Hebrews 6:6"
+      ],
+      "answer": "These rows are read with the verse, and none gives a meaning under which the link agrees with it."
+     }
+    ]
+   }
+  }
+ },
+ "expected": {
+  "by": "Worker_E",
+  "rule": "W1 20996, 3; AG 20987 B 1 and 20995 A 3: what a judge has given is kept by every road on which its reply is asked for again. Worker_E: the break is whole in form; the made judge proves nothing on whether its reason is sound",
+  "must": [
+   "spark P2 = DEFENDER_LINK_BROKEN",
+   "text says = ^\\| Panel judge 1 .*DEF (?:ONE LINK FAILED|KEYSTONE BROKEN), 3/4 LINKS SUSTAINED",
+   "text says = ^\\| Panel judge 1 .*CHAL SELF-SUPPORTED"
+  ]
+ }
+}
