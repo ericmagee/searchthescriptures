@@ -9,7 +9,8 @@ import {
   withMendedChanges,
 } from '../core/keystone_rounds_whole.ts';
 import type { KeystoneChange, WholeRoundsJoin } from '../core/keystone_rounds_whole.ts';
-import { decisionStatementsEnabled, READER_STATEMENT_RULE } from '../core/decision_statements.ts';
+import { decisionStatementsEnabled, READER_STATEMENT_RULE, statementOf } from '../core/decision_statements.ts';
+import { applyDefenderClearedByBothReaders, isDefenderClearedByBoth } from '../core/cleared_by_both_defender.ts';
 import { frozenKeystoneEnabled, readerWordsFrozen } from '../core/frozen_keystone_words.ts';
 import { nullKeystones } from '../core/frozen_keystone.ts';
 import { concedesOfNullKeystonesOut } from '../core/verdict_ledger.ts';
@@ -1055,6 +1056,7 @@ export function parseBackupAuditFlagsWithMeta(
     const evidenceQuote = String(rec.evidence_quote || '').trim();
     const verified = verifyBackupFlagEvidence(evidenceQuote, rounds, dedupLexText);
     const parsedFlagLayers = parseLayersRecord(rec.layers);
+    const parsedFlagStmt = statementOf(rec);
     out.push({
       step1_idx: idx,
       flag_type: ft,
@@ -1067,6 +1069,7 @@ export function parseBackupAuditFlagsWithMeta(
       explanation: String(rec.explanation || '').trim(),
       evidence_verified: verified,
       ...(parsedFlagLayers ? { layers: parsedFlagLayers } : {}),
+      ...(parsedFlagStmt ? { statement: parsedFlagStmt } : {}),
     });
   }
   return {
@@ -1098,6 +1101,7 @@ function parseSendBackDecisions(obj: Record<string, unknown> | null): {
     if (!Number.isInteger(idx)) continue;
     if (act !== 'KEEP' && act !== 'REVISE' && act !== 'WITHDRAW') continue;
     const parsedDecLayers = parseLayersRecord(rec.layers);
+    const parsedDecStmt = statementOf(rec);
     decisions.push({
       step1_idx: idx,
       action: act,
@@ -1107,6 +1111,7 @@ function parseSendBackDecisions(obj: Record<string, unknown> | null): {
           ? (rec.updated_entry as Record<string, unknown>)
           : null,
       ...(parsedDecLayers ? { layers: parsedDecLayers } : {}),
+      ...(parsedDecStmt ? { statement: parsedDecStmt } : {}),
     });
   }
 
@@ -2078,6 +2083,7 @@ export async function runClass2LinkQuestionCall(params: {
       ex =>
         ex.side === h.entry.side &&
         ex.dispute_kind !== 'ENTRY_MISMATCH' &&
+        !(isDefenderClearedByBoth(ex) && ex.class !== h.entry.class) &&
         entriesOverlapSameLine(h.entry.quote, [ex.quote, ...ex.laid_quotes]),
     );
     if (alreadyEntered) continue;
@@ -3785,6 +3791,7 @@ export async function stagePhase2ReadingsStep2(
     if (noLayersObjRecordsP2.length > 0) {
       ledger = ledger.map(ex =>
         ex.status !== 'DISPUTED' &&
+        !isDefenderClearedByBoth(ex) &&
         noLayersObjRecordsP2.some(d => d.side === ex.side && entriesOverlapSameLine(d.quote, [ex.quote, ...ex.laid_quotes]))
           ? { ...ex, stood_no_layers_objection: true }
           : ex,
@@ -3990,6 +3997,29 @@ export async function stagePhase2ReadingsStep2(
     );
     for (const hIdx of p2HeldIdxsP3) shownStep1Idxs.delete(hIdx);
 
+    // WALL-20828 D / WALL-20829 C / WALL-20830 B / WALL-20838 #1 / WALL-20840 / WALL-20860 B / WALL-20889 A:
+    // Clear ALREADY-ENTERED Defender lines FIRST (before matchDualReaderEntries) so that if both
+    // readers clear an existing Defender entry in one class (P2 FLAG_FALSE_POSITIVE + P3 WITHDRAW,
+    // each with statement and valid layers) and hold a charge in another class on the same line in
+    // this same reading, the cleared entry becomes CLEARED_BY_BOTH_DASHBOARD_ADMINS (counts 0) first
+    // and matchDualReaderEntries enters the other-class charge cleanly. Never touches Challenger or cured entries.
+    const p2ThisRoundOkForClear =
+      p2OkThisRound ||
+      prevDash.phase2_readings_by_round?.[`R${afterRound}`]?.p2_backup_audit?.attempt_status === 'OK';
+    const p2FlagsSameReadingForClear =
+      p2ThisRoundOkForClear && Array.isArray(pending.p2_flags) ? pending.p2_flags : [];
+    if (p2FlagsSameReadingForClear.length > 0 && adminSendBackDecisions.length > 0) {
+      const defClearedRes = applyDefenderClearedByBothReaders({
+        ledger,
+        adminStep1Kept: adminStep1Validation.kept,
+        adminStep2Kept: adminStep2Validation.kept,
+        p2Flags: p2FlagsSameReadingForClear,
+        p3Decisions: adminSendBackDecisions,
+        afterRound,
+      });
+      ledger = defClearedRes.ledger;
+    }
+
     ledger = matchDualReaderEntries(
       adminStep2Validation.kept.filter(
         e => !(typeof e.orig_step1_idx === 'number' && p2HeldIdxsP3.has(e.orig_step1_idx)),
@@ -4013,6 +4043,7 @@ export async function stagePhase2ReadingsStep2(
     if (noLayersObjRecordsP3.length > 0) {
       ledger = ledger.map(ex =>
         ex.status !== 'DISPUTED' &&
+        !isDefenderClearedByBoth(ex) &&
         noLayersObjRecordsP3.some(d => d.side === ex.side && entriesOverlapSameLine(d.quote, [ex.quote, ...ex.laid_quotes]))
           ? { ...ex, stood_no_layers_objection: true }
           : ex,
