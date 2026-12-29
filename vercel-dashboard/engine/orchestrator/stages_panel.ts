@@ -1,6 +1,9 @@
 import { frozenKeystoneEnabled, nullKeystones } from '../core/frozen_keystone.ts';
 import { missedPressFailsChallengerLinkEnabled, pressesOnChallengerLinks } from '../core/missed_press_challenger.ts';
 import { missedPressFailsDefenderLinkEnabled, pressesOnDefenderLinks } from '../core/missed_press_defender.ts';
+import { defenderMissGroundOn } from '../core/miss_ground_defender.ts';
+import { groundKept, withMissGround, type MissGround } from '../core/miss_ground_field.ts';
+import { findingRuleLines, findingSides, withFindingFields } from '../core/finding_rules.ts';
 import {
   auditStatementsOnlyInSendBack,
   buildAuditAccount,
@@ -11,7 +14,7 @@ import { displayModelName } from '../core/model_display_names.ts';
 import { answerCheckConditionEnabled, checkConditionLines, checkStatementIs, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from '../core/answer_check_condition.ts';
 import { answerBesideAnotherGrade, answerBesideGradeLine, approvedKey, concedeRepairsEnabled, linkIdOf } from '../core/concede_repairs.ts';
 import { reasonIsCircular } from '../core/break_words.ts';
-import { decisionStatementsEnabled, namesBothSides, RESULT_STATEMENT_FORM, resultStatementOf, statementOf, statementText, withStatementOf } from '../core/decision_statements.ts';
+import { decisionStatementsEnabled, layersOfReply, namesBothSides, RESULT_STATEMENT_FORM, resultStatementOf, statementOf, statementText, withStatementOf } from '../core/decision_statements.ts';
 import { mendedLine, readWholeSheet, unreadableSheetReason } from '../core/sheet_mend.ts';
 import {
   applyReadersLayersRule,
@@ -1942,7 +1945,8 @@ function buildWaveBjDeriveSeatOptions(
   const challengerPresses = missedPressFailsChallengerLinkEnabled()
     ? { challenger_presses_on_links: pressesOnChallengerLinks(cp.canonical_checklist || (cp.rounds ? extractCanonicalChecklist(cp.rounds) : null)) }
     : {};
-  const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses, ...challengerPresses };
+  const grounds = defenderMissGroundOn() ? { defender_miss_ground_rounds: cp.rounds || {} } : {};
+  const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses, ...challengerPresses, ...grounds };
   const cfg = cp.bad_testimony_dashboard?.config || resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   if (!cfg.concedeByCountEnabled && !cfg.order7KeystoneConcedeEnabled) {
     return { cfo_sides, ...topic };
@@ -6450,6 +6454,7 @@ async function runWaveBjCentralEnforcer(
           obj.items,
           checklist,
           ceRequireLinks,
+          cp.rounds,
         );
         if (ceUndReturns.length > 0) {
           filterNotes.push(
@@ -6529,6 +6534,8 @@ async function runWaveBjCentralEnforcer(
         .map(x => {
           const o = x as Record<string, unknown>;
           const parsedLayers = parseLayersRecord(o.layers);
+          const press = checklist.pressed_verses?.find(p => p.id === String(o.id || '').trim().toUpperCase());
+          const ground = press ? withMissGround<{ miss_ground?: MissGround }>(undefined, { ...o, side: press.side })?.miss_ground : undefined;
           return {
             id: String(o.id || '').trim(),
             kind: enforcerItemKind(String(o.id || '').trim(), o.kind),
@@ -6540,6 +6547,7 @@ async function runWaveBjCentralEnforcer(
                   l3: parsedLayers.l3 || '',
                   ...(parsedLayers.links !== undefined ? { links: parsedLayers.links } : {}),
                   l4: parsedLayers.l4 || '',
+                  ...(ground ? { miss_ground: ground } : {}),
                 }
               : { l1: '', l2: '', l3: '', l4: '' },
             reason: reasonGiven(o) || statementOf(o) || '',
@@ -7028,6 +7036,12 @@ export async function runWaveBjReconPhaseForOutcomes(
           const alarmChanged = Boolean(alarmOwn && rawAction !== 'HOLD' && normNg && normNg !== alarmOrigNorm);
           const parsedMeanings = parseMeaningsField(o.meanings);
           const parsedRowsAns = parseRowsAnsweredField(o.rows_answered);
+          // What the ground of a grade is read by: the side of the press, by the checklist, and the grade the judge ends on.
+          const graded = {
+            ...o,
+            side: cp.canonical_checklist?.pressed_verses?.find(p => p.id.trim().toUpperCase() === idUp)?.side,
+            new_grade: diffMatch && !own && rawAction !== 'ACCEPT' ? diffMatch.judge_grade : normNg || diffMatch?.enforcer_grade,
+          };
           return {
             item_id: itemId,
             action: own || alarmChanged || rawAction === 'ACCEPT' ? 'ACCEPT' : 'HOLD',
@@ -7043,7 +7057,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             ...parseSameAsFields(o),
             ...(prints.length > 0 && Array.isArray(o.shown) ? { shown: parseReconShown(o.shown) } : {}),
             // A link struck as circular keeps the TEST beside its `reason` (Wall 20325 C).
-            layers: reasonIsCircular(reasonGiven(o)) ? withStatementOf(parseLayersRecord(o.layers), o) : parseLayersRecord(o.layers),
+            layers: layersOfReply(parseLayersRecord(o.layers), graded, reasonIsCircular(reasonGiven(o))),
             reason: reasonGiven(o),
           };
         };
@@ -7279,6 +7293,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             const resultNow = resultStatementOf(o);
             const takesPlace = Boolean(resultNow && (!resultGiven || namesBothSides(resultNow)));
             if (takesPlace) resultGiven = resultNow;
+            const firstLayers = new Map<string, ReconsiderationReply['layers']>();
             const given = repliesOf(
               [o?.links, o?.answer_checks, o?.collisions, o?.replies]
                 .flatMap(list => (Array.isArray(list) ? list : []))
@@ -7317,9 +7332,12 @@ export async function runWaveBjReconPhaseForOutcomes(
                   const ends = sent ? finalGrade(toReply({ item_id, action, new_grade: grade })) : grade;
                   const first = before && norm(ends) === norm(finalGrade(before)) ? before : undefined;
                   const layers = given.layers && typeof given.layers === 'object' && !Array.isArray(given.layers) ? { ...first?.layers, ...given.layers } : first?.layers;
+                  if (first) firstLayers.set(idUp, first.layers);
                   return { ...first, ...given, layers, item_id, new_grade: grade ?? first?.new_grade, action, ...saidNow };
                 }),
-            ).filter(r => toReturn.some(d => d.item_id.toUpperCase() === r.item_id.toUpperCase()));
+            )
+              .filter(r => toReturn.some(d => d.item_id.toUpperCase() === r.item_id.toUpperCase()))
+              .map(r => ({ ...r, layers: groundKept(firstLayers.get(r.item_id.trim().toUpperCase()), r.layers, r) }));
             const givenIds = new Set(given.map(r => r.item_id.toUpperCase()));
             parsedReplies = [...parsedReplies.filter(r => !givenIds.has(r.item_id.toUpperCase())), ...given];
             if (takesPlace) stated = gradesNow();
@@ -8926,7 +8944,8 @@ export async function stagePanelOversightAnswers(
       };
       const n5Active = dashCfg.violationStatementsEnabled && dashCfg.statementHeldAgainstGradesEnabled;
       const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
-      const prompt = buildPhase2OversightFindingPrompt(findings, n5Active);
+      const sides = findingSides(findings, j.verdict_ledger);
+      const prompt = buildPhase2OversightFindingPrompt(findings, n5Active, sides);
       const msgs = [...baseThread, { role: 'user', content: prompt }];
       const t0 = Date.now();
       let parsedAnswers: JudgeOversightAnswer[] = [];
@@ -8952,7 +8971,7 @@ export async function stagePanelOversightAnswers(
         addedCosts.push(toCallCostEntry('PANEL_OVERSIGHT_ANSWERS', j.seat, j.api_model, res));
         rawReply = res.text;
         threadAfter = [...msgs, { role: 'assistant', content: rawReply }];
-        parsedAnswers = parseJudgeOversightAnswersJson(rawReply) || [];
+        parsedAnswers = parseJudgeOversightAnswersJson(rawReply, cp.canonical_checklist) || [];
         resultGiven = resultStatementOf(parseWaveBjJsonObject(rawReply));
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -9028,9 +9047,9 @@ export async function stagePanelOversightAnswers(
             (findings.some(f => f.kind === 'answer_check')
               ? checkConditionLines(checkStatementIs('words')).map(l => `${l}\n\n`).join('')
               : '') +
-            undecidedFindingLines(findings).map(l => `${l}\n\n`).join('') +
+            [...undecidedFindingLines(findings), ...findingRuleLines(sides)].map(l => `${l}\n\n`).join('') +
             `${PHASE2_A4_SEND_BACK_TAIL}\n` +
-            `{"oversight_answers":[{"item_id":"...","answer":"KEPT|CORRECTED","grade":"...","words":"...","pressed_verse":"<on a corrected break, else null>","quoted_answer":"<on a corrected break or MISSES, else null>","why_not_fit":"<on a corrected break, else null>",${ovRetryLayersJson}}]${decisionStatementsEnabled() ? `,${RESULT_STATEMENT_FORM}` : ''}}`;
+            withFindingFields(`{"oversight_answers":[{"item_id":"...","answer":"KEPT|CORRECTED","grade":"...","words":"...","pressed_verse":"<on a corrected break, else null>","quoted_answer":"<on a corrected break or MISSES, else null>","why_not_fit":"<on a corrected break, else null>",${ovRetryLayersJson}}]${decisionStatementsEnabled() ? `,${RESULT_STATEMENT_FORM}` : ''}}`, sides);
           const retryMsgs = [...threadAfter, { role: 'user', content: retryPrompt }];
           const rT0 = Date.now();
           try {
@@ -9048,7 +9067,7 @@ export async function stagePanelOversightAnswers(
             });
             addedCosts.push(toCallCostEntry('PANEL_OVERSIGHT_ANSWERS_FORM_RETRY', j.seat, j.api_model, retryRes));
             threadAfter = [...retryMsgs, { role: 'assistant', content: retryRes.text }];
-            const retryParsed = oversightAnswersOfReturn(retryRes.text, parsedAnswers);
+            const retryParsed = oversightAnswersOfReturn(retryRes.text, parsedAnswers, cp.canonical_checklist);
             resultGiven = resultStatementOf(parseWaveBjJsonObject(retryRes.text)) ?? resultGiven;
             if (retryParsed.length > 0) {
               const mergedById = new Map(parsedAnswers.map(a => [a.item_id.toUpperCase(), a]));
@@ -13395,6 +13414,7 @@ async function applyV2ViolationReplyToSeat(
             (Boolean(item.layers) && JSON.stringify(item.layers) !== JSON.stringify(target.layers));
           if (!changed) return false;
           if (answerCheckConditionEnabled() && target.grade !== item.grade && !(needsNoLayers('answer_check', item.grade) ? decisionIsGrounded('answer_check', item.grade, item.layers) : hasFourValidLayers(item.layers))) return false; // a statement left out here is asked for in the layers send-back that follows
+          const same = target.grade === item.grade;
           clearStaleGradeWordsOnChange('answer_check', target as unknown as Record<string, unknown>, target.grade, item.grade);
           target.grade = item.grade;
           if (item.quoted_answer !== undefined) target.quoted_answer = item.quoted_answer;
@@ -13412,7 +13432,8 @@ async function applyV2ViolationReplyToSeat(
             delete target.missed_half;
             delete target.weigh_first_lacks;
           }
-          if (item.layers) target.layers = item.layers;
+          const joined = same ? groundKept(target.layers, item.layers, item) : item.layers; // rows may be given with no layers beside them
+          if (joined) target.layers = joined;
           return true;
         },
         () => landedIds.add(idUp),
