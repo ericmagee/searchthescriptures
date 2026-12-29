@@ -131,7 +131,7 @@ test('OCP-3 the two prompts share no text and no builder: the file of the Challe
     }
   };
   walk('../');
-  assert.deepEqual(readers, ['intake_prompts.ts']);
+  assert.deepEqual(readers.sort(), ['intake_prompts.ts', 'prompt_lock.ts']); // the lock reads the texts to hold them
   const intake = read('../prompts/intake_prompts.ts');
   assert.ok(intake.includes("import { challengerRoundPage, challengerStandingPage } from './oracle_challenger_page.ts';"));
   assert.equal(intake.split('challengerStandingPage(').length, 2);
