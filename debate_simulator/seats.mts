@@ -52,7 +52,7 @@ function whose(l: string): string {
 
 // ---- what a run holds
 // The page a model was sent and its reply are read from the pages; in the record they are left out (TIMES).
-const CLOCK = /^\d+s \|$|^\*\*Run ?time:?\*\*|\b\d{1,2}:\d\d(?::\d\d)?\b.*\b(?:CST|CDT|UTC)\b|^\$[\d.]+ across \d+ call|\bGenerated\b/i;
+const CLOCK = /^(?:\d+h )?(?:\d+m ?)?(?:\d+s)? ?\|$|^\*\*Run ?time:?\*\*|\b\d{1,2}:\d\d(?::\d\d)?\b.*\b(?:CST|CDT|UTC)\b|^\$[\d.]+ across \d+ call|\bGenerated\b/i;
 const TIMES = /^(?:at|run_token|created_at|completed_at|started_at|ended_at|updated_at|.*_(?:ms|hash|seconds|secs)|seconds|duration|usage|cost.*|.*tokens|attempts|config|prompt_sent.*|full_reply|raw_text|raw_response)$/;
 const cut = (t: string) => t.replace(/\\n/g, '\n').replace(/\b\d+ ?ms\b/g, "ms").split(/\n|(?<=[.;:])\s+(?!b=\d)| \| |\s(?:\/|vs)\s(?=(?:DEF|CHAL)\b)|(?<=\b[a-z]+=[^\s)]*\))\s+/i).map(x => x.replace(/^[|\s]+/, '').trim()).filter(x => x && !CLOCK.test(x));
 const plain = (v: Any): Any => typeof v === 'string' ? v.replace(/\b\d+ ?ms\b/g, 'ms') : Array.isArray(v) ? v.map(plain) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => !TIMES.test(k)).sort(([a], [b]) => a < b ? -1 : 1).map(([k, x]) => [k, plain(x)])) : v;
@@ -93,16 +93,25 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stri
 const WINNER = /^[-*\s]*(?:result:?[*\s]*)?(?:the )?(?:defender|challenger) wins\b[^a-z]*$/i;
 const noResult = (l: string) => WINNER.test(l) ? 'WINNER' : l.replace(/\b(?:the )?(?:DEFENDER|CHALLENGER)\b(?=[^.;]{0,40}\b(?:wins?|prevails?|holds?|panel win)\b)/gi, 'WINNER').replace(/KEYSTONE (?:HELD|NOT BROKEN|CHALLENGED, NOT BROKEN)/gi, 'KEYSTONE');
 
-// ---- the comparison
+// ---- the comparison, in three parts at the same time: each part reads its own situations and hands back what it found
+const SLICE = process.env.SEATS_SLICE;
+if (!SLICE && names.length > 6) {
+  const N = 3; const got = await Promise.all(Array.from({ length: N }, (_, i) => new Promise<Any>((ok, no) => execFile(process.execPath, ['--experimental-strip-types', '--no-warnings', '--max-old-space-size=900', process.argv[1], old, now, SEAT, ...(part ? [part] : []), '--only-read'], { maxBuffer: 1 << 28, env: { ...process.env, SEATS_SLICE: `${i}/${N}`, SEATS_WHY: JSON.stringify([...why]) } }, (e, o, err) => { const at = o.lastIndexOf('\nSLICE '); if (at < 0) no(new Error(`part ${i + 1} ended without a result: ${e?.signal ?? e?.code} ${err.slice(-300)}`)); else { console.log(o.slice(0, at).trim()); ok(JSON.parse(o.slice(at + 7))); } }))));
+  (globalThis as Any).seatsParts = got;
+}
+const PART = SLICE ? SLICE.split('/').map(Number) : null; for (const [k, v] of JSON.parse(process.env.SEATS_WHY || '[]')) why.set(k, v);
+const mineHere = (globalThis as Any).seatsParts ? [] : names.filter((_, i) => !PART || i % PART[1] === PART[0]);
 let bad = 0, own = 0, asked = 0, still = 0; const failed = new Set<string>(); const said = new Set<string>(), look = new Map<string, number>();
-for (const { s } of names) {
+for (const { s } of mineHere) {
   const [A, B] = shas.map(c => folder(s.name, c)); const states = [A, B].map(d => { try { return JSON.parse(readFileSync(join(d, 'state.json'), 'utf8')); } catch { return null; } });
   if (!states[0] || !states[1]) { const c = !states[0] ? shas[0] : shas[1]; failed.add(s.name); bad++; console.log(`FAIL     ${s.name}: NOT PLAYED on ${c}: ${why.get(`${s.name} ${c}`) ?? 'no state was written'}`); continue; }
   asked++; let again = 0; const lines: string[] = [], own0 = own; const fail = (l: string, key = l) => { bad++; failed.add(s.name); if (!said.has(key)) { said.add(key); lines.push(`   ${l.slice(0, 320)}`); } else again++; };
   const r = states.map(x => `${x.score_result?.outcome ?? 'NONE'} ${x.score_result?.panel_split ?? ''}`.trim()), resultMoved = r[0] !== r[1];
   for (const seat of [OTHER, SEAT]) { const [a, b] = states.map(x => sheets(x, seat, resultMoved));
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (!same(a[k], b[k])) { if (seat === SEAT) own++; else fail(`${OTHER} MOVED: ${k}: ${JSON.stringify(a[k] ?? null)} -> ${JSON.stringify(b[k] ?? null)}`); } }
-  const loose: [string, string][] = []; const settle = (who: string, sign: string, where: string, l: string) => { if (who === SEAT) own++; else if (who === OTHER) fail(`${OTHER} CHANGED, ${where}: ${sign} ${l}`, `${sign} ${l}`); else loose.push([`${sign} ${l}`, where]); };
+  const loose: [string, string][] = []; // An exit interview is asked of a judge after the result and speaks of it.
+  const last = resultMoved ? states.map(x => JSON.stringify(x.bad_testimony_dashboard?.student_report?.exit_interviews ?? '')).join('\n') : '';
+  const settle = (who: string, sign: string, where: string, l: string) => { if (last && (l.includes('.exit_interviews.') || last.includes(JSON.stringify(l).slice(1, -1)))) who = 'BOTH'; if (who === SEAT) own++; else if (who === OTHER) fail(`${OTHER} CHANGED, ${where}: ${sign} ${l}`, `${sign} ${l}`); else loose.push([`${sign} ${l}`, where]); };
   const [xa, xb] = states.map(pieces); for (const [p, w] of xa) if (!xb.has(p)) settle(w, '-', 'the record', p); for (const [p, w] of xb) if (!xa.has(p)) settle(w, '+', 'the record', p);
   const [pa, pb] = [A, B].map(pages); const read = (d: string) => existsSync(join(d, 'transcript.md')) ? readFileSync(join(d, 'transcript.md'), 'utf8') : '';
   for (const [where, x, y] of [...[...new Set([...pa.keys(), ...pb.keys()])].map(k => [`page ${k}`, pa.get(k), pb.get(k)]), ['transcript', read(A), read(B)]] as [string, string | undefined, string | undefined][]) {
@@ -115,6 +124,8 @@ for (const { s } of names) {
   for (const [l, where] of loose) { if (moved) look.set(l, (look.get(l) ?? 0) + 1); else fail(`of both seats or of none, CHANGED, ${where}: ${l}`, l); }
   if (failed.has(s.name)) console.log(`FAIL     ${s.name}\n${lines.slice(0, 12).join('\n')}${lines.length > 12 ? `\n   and ${lines.length - 12} more` : ''}${again ? `\n   and ${again} already printed above` : ''}`); else if (resultMoved) console.log(`RESULT   ${s.name}: ${r[0]} -> ${r[1]}`);
 }
+if (PART) { console.log(`\nSLICE ${JSON.stringify({ bad, own, asked, still, failed: [...failed], look: [...look] })}`); process.exit(0); }
+for (const g of (globalThis as Any).seatsParts || []) { bad += g.bad; own += g.own; asked += g.asked; still += g.still; for (const f of g.failed) failed.add(f); for (const [l, n] of g.look) look.set(l, (look.get(l) ?? 0) + n); }
 const drift = copiesDiffer(dirs[1].sha); if (drift.length) { bad++; console.log(`FAIL     the copy that the site runs differs from the copy played here: ${drift.join(', ')}`); }
 if (!still && !bad) console.log(`${part ? 'NOTE' : 'FAIL'}     every situation moved: there is none where each shared sentence must stand still${part ? '. Play the whole set too' : ''}`); if (!still && !bad && !part) bad++;
 if (look.size) { console.log(`\nLOOK: ${look.size} sentences or entries of both seats or of none, changed only where the ${SEAT} moved`); for (const [l, n] of [...look].sort((a, b) => b[1] - a[1]).slice(0, 60)) console.log(`   ${n} x ${l.slice(0, 240)}`); if (look.size > 60) console.log(`   and ${look.size - 60} more`); }
