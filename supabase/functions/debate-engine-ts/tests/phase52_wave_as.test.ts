@@ -815,10 +815,8 @@ test('WAS-4: Full phase restatement in Oracle C1..C4 & D1..D4 (0 bleed to Plain,
   const defTails = { D1: ORACLE_DEF_PHASE_TAIL_D1, D2: ORACLE_DEF_PHASE_TAIL_D2, D3: ORACLE_DEF_PHASE_TAIL_D3, D4: ORACLE_DEF_PHASE_TAIL_D4 };
 
   for (const ck of ['C1', 'C2', 'C3', 'C4'] as const) {
-    const o = buildRoundUserPrompt({ roundKey: ck, topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, rounds });
+    // The Oracle's own pages: phase320.
     const p = buildRoundUserPrompt({ roundKey: ck, topic: 'T', dpos: 'D', cpos: 'C', isOracle: false, rounds });
-    assert.ok(o.includes(ORACLE_CHAL_PHASE_OBJECTIVE_CORE.trim()), `Oracle ${ck} missing phase objective core`);
-    assert.ok(o.includes(chalTails[ck].trim()), `Oracle ${ck} missing phase tail`);
     assert.equal(p.includes(ORACLE_CHAL_PHASE_OBJECTIVE_CORE.trim()), false, `Plain ${ck} must NOT receive Oracle phase core`);
     assert.equal(p.includes(chalTails[ck].trim()), false, `Plain ${ck} must NOT receive Oracle phase tail`);
   }

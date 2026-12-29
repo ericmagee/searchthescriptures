@@ -27,10 +27,10 @@ test('P229-1: every quoted line of the approved file stands on the page letter f
 test('P229-2: the new words of Section C are those of its table', () => {
   const rows = PART_10_FILE.split('\n').filter(l => /^\| C\d+\./.test(l)).map(l => l.split(' | '));
   assert.equal(rows.length, 12);
-  const page = `${own}\n${chal}\n${P.ORACLE_NO_MAN_BEGAT_HIM}`;
+  const page = `${own}\n${P.ORACLE_NO_MAN_BEGAT_HIM}`;
   for (const r of rows) {
     const id = r[0].match(/C\d+/)![0], cell = r[2].replace(/ \|$/, '');
-    if (id === 'C9') continue;
+    if (id === 'C9' || id === 'C11') continue; // C11 stood on the Challenger's page alone; that page is held by phase320.
     const words = id === 'C4' ? cell.match(/step \(4\): "(.*)"$/)![1] : id === 'C6' ? cell.match(/^"(.*?)" The line/)![1] : cell.replace(/^"|"$/g, '');
     // C12 ends with B 7's sentence on the page; its own words stand whole.
     assert.ok(page.includes(words), `${id} ${words}`);
@@ -38,7 +38,7 @@ test('P229-2: the new words of Section C are those of its table', () => {
   assert.equal(page.includes('Matthew 1:20 does not say'), false);
   assert.equal(page.includes('no row laid says this of Mary'), false);
   assert.ok(P.ORACLE_DEF_OF_WHOM_WAS_BORN.includes('Never give (3) without (1) and (2).'));
-  for (const [now, was] of PART_10_REPAIRS) { assert.ok(page.includes(now), now); assert.equal(page.includes(was), false, was); }
+  for (const [now, was] of PART_10_REPAIRS) { if (chal.includes(was)) continue; assert.ok(page.includes(now), now); assert.equal(page.includes(was), false, was); }
 });
 test('P229-3: the new blocks stand once on the page of the Oracle as Defender and on no other', () => {
   for (const p of [...PART_10, P.ORACLE_DEF_G4905_BLOCK_STANDS_ALONE]) {
@@ -72,16 +72,17 @@ test('P229-6: each block has one [L1], at most six [L3], and all four layers', (
     for (const n of [1, 2, 3, 4]) assert.ok(b.line.includes(`[L${n}] `));
   }
 });
-test('P229-7: no line that either Oracle page orders is one that the round check strikes', () => {
+// The Oracle as Challenger has its own prompt since 29 December 2026: tests/phase320_oracle_challenger_own_page.test.ts holds it.
+test('P229-7: no line that the page of the Oracle as Defender orders is one that the round check strikes', () => {
   const src = readFileSync(new URL('../orchestrator/stages_rounds.ts', import.meta.url), 'utf8');
   const re = new RegExp(src.match(/const BAR_SILENCE_RE =\s*\n\s*\/(.*)\/i;/)![1], 'i');
   assert.ok(re.test('The verse does not say that he took it in another way.'));
   const examples = ['"They do not name the parent." Run 33149 [CR4]:', '"It does not say through whom."'];
-  for (const page of [own, chal]) {
+  for (const page of [own]) {
     const hits = page.split('\n').flatMap((l: string) => l.split(/(?<=[.;:!?])\s+/)).filter((x: string) => re.test(x));
     assert.deepEqual(hits, examples);
   }
-  for (const k of ['D1', 'D2', 'D3', 'D4', 'C2', 'C3', 'C4']) for (const p of P.oraclePagePartsOf(k, true)) assert.equal(re.test(p), false, k);
+  for (const k of ['D1', 'D2', 'D3', 'D4']) for (const p of P.oraclePagePartsOf(k, true)) assert.equal(re.test(p), false, k);
 });
 test('P229-8: two blocks under one head, and one head of two verses, are printed at each verse they answer', () => {
   const block = (head: string, l1: string, n: number): string => `ANSWER: ${head} -- D3 --\n[L1] ${l1}: "row"\n[L2] word (G1097): "gloss"\n[L3] Luke 1:27: "row"\n[L4] step number ${n}`;

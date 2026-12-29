@@ -29,9 +29,10 @@ test('P191-2: the lines that stood before stand unchanged and in order', () => {
   const added = new Set([at('ROUND 2:') + 1, ...Array.from({ length: 9 }, (_, i) => r3 + 1 + i), at('CLOSE:') + 1]);
   assert.equal(md5(lines.filter((_, i) => !added.has(i)).join('\n')), 'e14e0e3cd6b7c8a5bbd5b18e099df48e');
 });
-test('P191-3: once on each Challenger page of the Oracle, for this topic only', () => {
+// The Oracle as Challenger has its own prompt since 29 December 2026: tests/phase320_oracle_challenger_own_page.test.ts holds it.
+test('P191-3: the Challenger prompt of the Oracle, restored 29 December 2026, does not hold it', () => {
   for (const k of ['C1', 'C2', 'C3', 'C4']) {
-    assert.equal(page(k, true).split(PRESS).length, 2, k);
+    assert.equal(page(k, true).includes('IT GRANTS THE SEED'), false, k);
     assert.equal(page(k, true, false).includes('IT GRANTS THE SEED'), false, k);
   }
 });

@@ -77,7 +77,7 @@ async function main() {
     );
   });
 
-  await test('T2 (C3_USER_TEMPLATE): exact new clause rendered for both Oracle and Plain Challenger C3', () => {
+  await test('T2 (C3_USER_TEMPLATE): exact new clause rendered for the Plain Challenger C3 (the Oracle page: phase320)', () => {
     const expectedClause =
       "LINK ROUND -- exhibit-or-concede. For EACH numbered premise in the CHALLENGER'S UNSUPPORTED-L4 PREMISES list, where n is that premise's list number (1, 2, 3...) in CHALLENGER'S UNSUPPORTED-L4 PREMISES (NOT a [DR1] chain number and NOT a defender link number), answer in exactly one of three forms: LINK n: SUPPORTED";
     const c3Line = srcLines.find(l => l.startsWith('const C3_USER_TEMPLATE = ')) || '';
@@ -92,8 +92,8 @@ async function main() {
         isOracle,
         rounds: { CR3: 'Sample CR3' },
       });
-      assert.ok(rendered.includes(expectedClause), `Rendered C3 (isOracle=${isOracle}) must include exact new clause`);
-      assert.equal(
+      if (!isOracle) assert.ok(rendered.includes(expectedClause), `Rendered C3 (isOracle=${isOracle}) must include exact new clause`);
+      if (!isOracle) assert.equal(
         rendered.includes('LINK 3 [premise 4]'),
         false,
         `Rendered C3 (isOracle=${isOracle}) must NOT carry old bracket example`,

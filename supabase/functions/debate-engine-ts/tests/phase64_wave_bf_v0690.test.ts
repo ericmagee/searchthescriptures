@@ -164,7 +164,7 @@ test('WBF-1: v0.69.0 Rev 3 prompt edits, Ruling 171 countermeasures, and Rulings
   const oracleDef = buildInitSystemPrompts({ defenderProfile: 'oracle', challengerProfile: 'plain' });
   const oracleChal = buildInitSystemPrompts({ defenderProfile: 'plain', challengerProfile: 'oracle' });
   assert.ok(oracleDef.dsys.includes('Write complete grammatical sentences throughout (never telegraphic fragments).'));
-  assert.ok(oracleChal.csys.includes('never use the stock phrase "It fits the link" or "It fits D<n>".'));
+  // The page of the Oracle as Challenger is held by phase320.
   assert.ok(oracleDef.dsys.includes('A pressed word with no row in the [L2] lexical list is written [L2] <word>: NOT IN THE [L2] LIST.'));
   assert.ok(oracleDef.dsys.includes('Never name the prompt, the sheets or the served rows in a round.'));
   const oracleD3 = buildRoundUserPrompt({

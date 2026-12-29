@@ -57,7 +57,6 @@ test('P223-2: the parts stand once, in their order, on the system page of the Or
 test('P223-3: no other page has them: the plain side, the Oracle as Challenger, another topic', () => {
   const pages = [system('oracle', 'plain').csys, system('plain', 'oracle').dsys, system('plain', 'oracle').csys, system('plain', 'plain').dsys, system('plain', 'plain').csys, system('oracle', 'plain', false).dsys];
   for (const page of pages) for (const p of [...PARTS, AGAIN, ...PLACE]) assert.equal(times(page, p), 0);
-  assert.equal(times(system('plain', 'oracle').csys, 'and with no heading'), times(system('oracle', 'plain').dsys, 'and with no heading') + 2);
 });
 test('P223-4: the verses and the lexicon lines that the blocks name are served in Rounds 2 to 4', () => {
   const key = (r: any): string => `${r.book} ${r.chapter}:${r.verse}`;

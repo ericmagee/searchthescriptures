@@ -10,12 +10,13 @@ const page = (roundKey: any, isOracle: boolean) =>
   buildRoundUserPrompt({ topic: 'Did Christ have a biological father?', dpos: 'x', cpos: 'y', rounds, roundKey, isOracle } as any);
 const KEYS = ['D1', 'C1', 'D2', 'C2', 'D3', 'C3', 'D4', 'C4'];
 
-test('P170-1: the Oracle reads the words as Challenger and in Round 3 as Defender, each once', () => {
+// The Oracle as Challenger has its own prompt since 29 December 2026: tests/phase320_oracle_challenger_own_page.test.ts holds it.
+test('P170-1: the Oracle reads the words in Round 3 as Defender, once', () => {
   const read = KEYS.filter(k => page(k, true).includes(KEPT));
   console.log('Oracle pages with the words:', read.join(' '));
-  assert.ok(read.includes('D3') && read.includes('C3'));
+  assert.ok(read.includes('D3') && !read.some(k => k.startsWith('C')));
   for (const k of read) assert.equal(page(k, true).split(KEPT).length, 2, `${k}: once`);
-  for (const k of KEYS) assert.ok(!page(k, true).includes('(never to a guard-held reading)'), k);
+  for (const k of KEYS.filter(k => k.startsWith('D'))) assert.ok(!page(k, true).includes('(never to a guard-held reading)'), k);
 });
 
 test('P170-2: a plain debater never reads them', () => {

@@ -92,8 +92,8 @@ test('P195-1: every text is the approved one', () => {
 test('P195-2: each round part stands once on its own pages and on no other', () => {
   for (const [t, , on] of PARTS)
     for (const k of ROUNDS) {
-      // Two texts of Part 4 stand on the Challenger's pages since Wall 19037; P195-5 holds those pages.
-      if (k.startsWith('D') || t === P.ORACLE_NO_MAN_BEGAT_HIM) assert.equal(times(page(k, true), t), on.includes(k) ? 1 : 0, `${k} ${t.slice(0, 40)}`);
+      // The Oracle as Challenger has its own prompt (phase320): none of these texts stands there.
+      assert.equal(times(page(k, true), t), k.startsWith('D') && on.includes(k) ? 1 : 0, `${k} ${t.slice(0, 40)}`);
       assert.equal(times(page(k, false), t) + times(page(k, true, false), t), 0);
     }
 });
@@ -118,12 +118,11 @@ test('P195-5: the pages without the parts are the pages that stood before', () =
   const bare = (t: string, k: string): string =>
     PARTS.filter(([p]) => k.startsWith('D') || p === P.ORACLE_NO_MAN_BEGAT_HIM).reduce((s, [p]) => s.replace(`\n\n${p}`, '').replace(`\n${p}`, ''), t);
   const sums: Record<string, string> = BEFORE;
-  for (const k of ROUNDS) for (const o of [true, false]) for (const f of [true, false]) assert.equal(md5(before265(before10(bare(page(k, o, f), k), o))), sums[`${k}|${o}|${f}`], `${k} ${o} ${f}`);
+  for (const k of ROUNDS) for (const o of k.startsWith('D') ? [true, false] : [false]) for (const f of [true, false]) assert.equal(md5(before265(before10(bare(page(k, o, f), k), o))), sums[`${k}|${o}|${f}`], `${k} ${o} ${f}`);
   const own = system('oracle', 'plain');
   const bareSystem = before10(own.dsys, true).replace(` ${P.ORACLE_DEF_HOW_SHALL_THIS_BE}`, '').replace(`\n\n${P.ORACLE_DEF_JOINED_STEP}\n\n${before10(P.ORACLE_DEF_HEAD_OF_EACH_BLOCK)}\n\n${before10(P.ORACLE_DEF_OF_THE_HOLY_GHOST)}${before10(PART9)}`, '');
   assert.equal(md5(before9(bareSystem)), sums['sys|od']);
   assert.equal(md5(before10(own.csys)), sums['sys|pc']);
-  assert.equal(md5(before10(system('plain', 'oracle').csys, true)), sums['sys|oc']);
   assert.equal(md5(before10(system('plain', 'oracle').dsys)), sums['sys|pd']);
 });
 test('P195-6: the verses that the parts name join the list after the cited ones, and no cited verse falls off', () => {

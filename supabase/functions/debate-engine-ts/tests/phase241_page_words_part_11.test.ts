@@ -19,7 +19,10 @@ const seats = (d: string, c: string, father = true): Record<string, string> => {
   return pages;
 };
 const def = seats('oracle', 'plain'), chal = seats('plain', 'oracle');
-const everyPage = [def, chal, seats('oracle', 'plain', false), seats('plain', 'oracle', false)].flatMap(s => Object.values(s));
+// The Oracle as Challenger has its own prompt since 29 December 2026: tests/phase320_oracle_challenger_own_page.test.ts holds it.
+const shared = (s: Record<string, string>): string[] => Object.entries(s).filter(([k]) => k[0] === 'D').map(([, p]) => p);
+const everyPage = [...Object.values(def), ...Object.values(seats('oracle', 'plain', false)), ...shared(chal), ...shared(seats('plain', 'oracle', false))];
+const challengerPages = Object.entries(chal).filter(([k]) => k[0] === 'C').map(([, p]) => p);
 
 test('P241-1: the file is the approved one, with eighteen items', () => {
   assert.equal(createHash('md5').update(PART_11_FILE).digest('hex'), 'c24aa5dd1e55e1a1909fdb61ae0cdde2');
@@ -27,31 +30,28 @@ test('P241-1: the file is the approved one, with eighteen items', () => {
 });
 test('P241-2: each new text stands on its pages as often as named here, and its old text on none', () => {
   // [item, on the Oracle as Defender, on the Oracle as Challenger], the system page of each.
-  const WANT: Array<[string, number, number]> = [['A1', 1, 1], ['A2', 2, 2], ['A3', 1, 1], ['A4', 1, 1], ['A9', 1, 1], ['A10', 1, 1], ['A12', 1, 1], ['A13', 1, 1], ['A14', 1, 0]];
+  const WANT: Array<[string, number, number]> = [['A1', 1, 0], ['A2', 2, 0], ['A3', 1, 0], ['A4', 1, 0], ['A9', 1, 0], ['A10', 1, 0], ['A12', 1, 0], ['A13', 1, 0], ['A14', 1, 0]];
   for (const [item, d, c] of WANT) for (const [was, now] of of(item)) {
     assert.deepEqual([times(before12(def.D), now), times(chal.C, now)], [d, c], `${item} ${now.slice(0, 50)}`);
     // The old words of A10 begin the new ones.
     if (item !== 'A10') for (const page of everyPage) assert.equal(page.includes(was), false, `${item} ${was.slice(0, 50)}`);
   }
   for (const [i, [was, now]] of of('A8').entries()) {
-    assert.deepEqual([times(def.D, now), times(chal.C, now)], [1, i === 6 ? 1 : 0], now);
+    assert.deepEqual([times(def.D, now), times(chal.C, now)], [1, 0], now);
     for (const page of everyPage) assert.equal(page.includes(was), false, was);
   }
 });
-test('P241-3: A5 stands on the Challenger\'s page alone, A6 on each with its own labels, A11 on the Defender\'s alone', () => {
+test('P241-3: A6 and A11 stand on the page of the Oracle as Defender alone', () => {
   const [[a5was, a5]] = of('A5'), [[, a6d], [, a6c]] = of('A6'), [[a11was, a11]] = of('A11');
-  assert.deepEqual([times(chal.C, a5), times(chal.C, a5was), times(def.D, a5), times(def.D, a5was)], [1, 0, 0, 1]);
-  assert.deepEqual([times(def.D, a6d), times(def.D, a6c), times(chal.C, a6c), times(chal.C, a6d)], [1, 0, 1, 0]);
+  assert.deepEqual([times(chal.C, a5), times(def.D, a5), times(def.D, a5was)], [0, 0, 1]);
+  assert.deepEqual([times(def.D, a6d), times(def.D, a6c), times(chal.C, a6c), times(chal.C, a6d)], [1, 0, 0, 0]);
   assert.deepEqual([times(def.D, a11), times(def.D, a11was)], [1, 0]);
   assert.equal(chal.C.includes(a11), false);
-  assert.equal(times(chal.C, 'introduce zero new verse references in DR4 that were not already quoted in DR1 through DR3'), 1);
 });
-test('P241-4: A7 leaves DD-2 out of Rounds 3 and 4 of the Oracle as Challenger, and nothing else', () => {
+test('P241-4: the discipline of concessions stands once on Rounds 1 and 2 of the Oracle as Defender', () => {
   const whole = P.REV50_CHAL_DD_DISCIPLINE, dd2 = whole.slice(whole.indexOf('DD-2. '), whole.indexOf('DD-3. '));
   assert.ok(dd2.startsWith('DD-2. NO IN-ROUND CONCESSION.') && dd2.endsWith("in the Oracle's favor.\n\n"));
   assert.equal(P.ORACLE_CHAL_DD_1_AND_3, whole.replace(dd2, ''));
-  for (const k of ['C1', 'C2']) assert.equal(times(chal[k], whole), 1, k);
-  for (const k of ['C3', 'C4']) { assert.equal(times(chal[k], P.ORACLE_CHAL_DD_1_AND_3), 1, k); assert.equal(chal[k].includes('DD-2'), false, k); }
   for (const k of ['D1', 'D2']) assert.equal(times(def[k], P.REV50_DD_DISCIPLINE), 1, k);
 });
 test('P241-5: B3, the line on an own entry names DD-2 on a page that holds DD-2 and on no other', () => {
@@ -64,13 +64,15 @@ test('P241-5: B3, the line on an own entry names DD-2 on a page that holds DD-2 
     assert.equal(times(page, 'is required of you'), 1);
     if (page.includes(live)) holds.push(`${name} ${k}`); else assert.equal(page, sys.replace(live, now));
   }
-  assert.deepEqual(holds, ['oracle D D1', 'oracle D D2', 'oracle C C1', 'oracle C C2']);
+  assert.deepEqual(holds, ['oracle D D1', 'oracle D D2', 'oracle C C1', 'oracle C C2', 'oracle C C3', 'oracle C C4']);
 });
 test('P241-6: B1, B2 and B4 reach both sides, and no number of a ruling is left on a page', () => {
   const [[, whole], [, pressed]] = of('B1');
-  for (const s of [def, chal]) { for (const k of ['D', 'C']) assert.equal(times(s[k], whole), 1); assert.equal(times(s.D4, pressed), 1); }
+  for (const [s, k] of [[def, 'D'], [def, 'C'], [chal, 'D']] as const) assert.equal(times(s[k], whole), 1);
+  assert.equal(times(def.D4, pressed), 1);
+  assert.equal(times(chal.D4, pressed), 1);
   for (const item of ['B1', 'B2', 'B4']) for (const [was, now] of of(item)) {
-    assert.ok(everyPage.some(p => p.includes(now)), now);
+    if (![of('B4')[0][1]].includes(now)) assert.ok(everyPage.some(p => p.includes(now)) || challengerPages.some(p => p.includes(was)), now);
     for (const page of everyPage) assert.equal(page.includes(was), false, was);
   }
   for (const page of everyPage) assert.equal(/[Rr]ulings? \d|RULING \d|COMMITMENT 6/.test(page), false);

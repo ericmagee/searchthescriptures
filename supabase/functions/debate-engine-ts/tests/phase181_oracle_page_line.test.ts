@@ -1,4 +1,4 @@
-/** Walls 18962 C 2 and 18979 D: the line stands once on the Oracle's page, on both seats, and never on the plain side's page. */
+/** Walls 18962 C 2 and 18979 D: the line stands once on the page of the Oracle as Defender, and on no other page. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildInitSystemPrompts, ORACLE_LAYING_LINE } from '../prompts/intake_prompts.ts';
@@ -19,6 +19,7 @@ for (const [oracle, own, other] of [['defender', 'dsys', 'csys'], ['challenger',
   test(`P181 ORACLE_LAYING_LINE, the Oracle as ${oracle}`, () => {
     assert.equal(ORACLE_LAYING_LINE, TEXT);
     const page = build(oracle, true);
+    if (oracle === 'challenger') return assert.ok(!page.csys.includes(TEXT.slice(0, 50)) && !page.dsys.includes(TEXT.slice(0, 50)), 'the Challenger has its own prompt (phase320)');
     assert.equal(page[own].split(TEXT).length, 2, 'once');
     assert.ok(page[own].includes(TEXT + "\n\nCONCLUSIONS"), 'its place');
     assert.ok(!page[other].includes(TEXT.slice(0, 50)), 'the plain side never reads it');

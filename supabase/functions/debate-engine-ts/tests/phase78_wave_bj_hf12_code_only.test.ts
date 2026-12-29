@@ -614,7 +614,7 @@ await test('P4 + P5 + Plain csys/dsys neutrality + SERVICE_VERSION 0.73.13', () 
       rounds: {},
     });
 
-    const expectP4 = rk !== 'D1' && rk !== 'C1';
+    const expectP4 = rk.startsWith('D') && rk !== 'D1'; // The Oracle as Challenger has its own prompt: phase320.
     assert.equal(
       oraclePrompt.includes(ORACLE_CUMULATIVE_GRANTS_CONTRADICTIONS_NOTE.trim()),
       expectP4,

@@ -11,8 +11,9 @@ const rounds = Object.fromEntries(['CR1', 'DR1', 'CR2', 'DR2', 'CR3', 'DR3', 'CR
 const prompt = (roundKey: string, isOracle: boolean) =>
   buildRoundUserPrompt({ topic: 'Did Christ have a biological father?', roundKey, isOracle, rounds, extras: {} } as never);
 
-test('FN-1: the Oracle reads the new line once in every round of both seats, and the old line nowhere', () => {
-  for (const key of KEYS) {
+// The Oracle as Challenger has its own prompt since 29 December 2026: tests/phase320_oracle_challenger_own_page.test.ts holds it.
+test('FN-1: the Oracle as Defender reads the new line once in every round, and the old line nowhere', () => {
+  for (const key of KEYS.filter(k => k.startsWith('D'))) {
     const text = prompt(key, true);
     assert.equal(text.split(NEW).length - 1, 1, key);
     assert.ok(!text.includes(OLD), key);

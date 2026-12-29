@@ -36,10 +36,10 @@ const rounds = (chain: boolean): any => ({
 test('the approved file is the one the operator said yes to', () =>
   assert.equal(createHash('md5').update(LINK_WORDS_FILE).digest('hex'), '1b00e54161e0c7c17514d24910e9ca19'));
 
-test('Round 1: the plain Challenger gets the new words after the old; the Oracle does not', () => {
+test('Round 1: the plain Challenger gets the new words after the old; the Oracle, with its own prompt, does not', () => {
   const [old, now] = linkWords(1);
   assert.ok(page('C1', false).includes(`${old}\n\n${now}`));
-  assert.ok(page('C1', true).includes(old) && !page('C1', true).includes(now));
+  assert.ok(!page('C1', true).includes(now));
 });
 
 test('both closing pages hold the new phrase once and the old one nowhere, for the plain side and for the Oracle', () => {

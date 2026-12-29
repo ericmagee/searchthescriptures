@@ -8,21 +8,14 @@
  * - Oracle system prompt (`dsys`) carries verbatim Rev 50 `GUARDHOLD` (incl. REV50-6), `TEXTPROOF`,
  *   `WINPANEL`, `__ORACLE_R41`, `__DEF_R22`, and private guarded arsenal ONLY for `profile === 'oracle'`.
  */
-import { chalChainFrozen, cumulativeNoteFrozen, howItFallsFrozen, linkChangesFrozen, pressTheChangeFrozen, roundPageFrozen } from '../core/frozen_keystone_words.ts';
+import { challengerRoundPage, challengerStandingPage } from './oracle_challenger_page.ts';
+import { chalChainFrozen, cumulativeNoteFrozen, howItFallsFrozen, linkChangesFrozen, roundPageFrozen } from '../core/frozen_keystone_words.ts';
 import {
   buildChallengerR3RoleAnchor,
+  extractDeclaredChainBlock,
   REV49_ORACLE_HARDENING_DIRECTIVE,
   REV50_ORACLE_HARDENING_DIRECTIVE,
 } from '../core/prompt_rules.ts';
-import {
-  ORACLE_CHAL_GUARDHOLD,
-  ORACLE_CHAL_HARDENING_REV49,
-  ORACLE_CHAL_HARDENING_REV50,
-  ORACLE_CHAL_LAYER_FORM,
-  ORACLE_CHAL_R22,
-  ORACLE_CHAL_R41,
-  ORACLE_CHAL_TEXTPROOF,
-} from './oracle_challenger_texts.ts';
 import type { GuardedArsenalPayload, PostureExchange, RoundKey, VerseRow } from '../orchestrator/types.ts';
 
 // ============================================================================
@@ -599,29 +592,26 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
     role === 'DEFENDER' ? PLAIN_DEF_BURDEN : '\n\n' + PLAIN_CH_BURDEN;
 
   const buildSide = (role: 'DEFENDER' | 'CHALLENGER', profile: 'oracle' | 'plain', pos: string): string => {
+    // The Oracle has two prompts. The Challenger's is fixed text in its own file; no line below reaches it.
+    if (profile === 'oracle' && role === 'CHALLENGER') {
+      return challengerStandingPage({
+        dpos,
+        cpos,
+        guards: gt,
+        conclusions: rcSection,
+        tensions: tt,
+      });
+    }
     if (profile === 'oracle') {
-      const winPanel = role === 'DEFENDER' ? REV50_WINPANEL_DEFENDER : REV50_WINPANEL_CHALLENGER;
-      const isChalOracle = role === 'CHALLENGER';
-      const oracle9Text = isChalOracle ? ORACLE_CHAL_LAYER_FORM : REV50_ORACLE9;
-      const textProofText = isChalOracle ? ORACLE_CHAL_TEXTPROOF : REV50_TEXTPROOF;
-      const guardHold = gt
-        ? isChalOracle
-          ? ORACLE_CHAL_GUARDHOLD
-          : REV50_GUARDHOLD.replace(...ORACLE_DEF_VERSES_OF_THE_CLOSE)
-        : '';
+      const winPanel = REV50_WINPANEL_DEFENDER;
+      const guardHold = gt ? REV50_GUARDHOLD.replace(...ORACLE_DEF_VERSES_OF_THE_CLOSE) : '';
       // Wave BJ HF13 (E15): appended after the texts above, so its KJV verses stand as they are served.
       const e15Text = params.isBioFatherTopic !== false ? ORACLE_BLOCK_E15_WHOLE_ROWS : '';
-      const defParts = e15Text !== '' && !isChalOracle;
-      const withBlocks = e15Text ? guardHold.replace(NINE_ROWS_END, `${NINE_ROWS_END} ${defParts ? withHeadWrittenAgain(ORACLE_ESPOUSAL_BLOCKS_LINE) : ORACLE_ESPOUSAL_BLOCKS_LINE}`) : guardHold;
+      const defParts = e15Text !== '';
+      const withBlocks = e15Text ? guardHold.replace(NINE_ROWS_END, `${NINE_ROWS_END} ${withHeadWrittenAgain(ORACLE_ESPOUSAL_BLOCKS_LINE)}`) : guardHold;
       const guardHoldText = defParts
         ? withBlocks.replace(LUKE_1_34_LINE_END, `${LUKE_1_34_LINE_END} ${ORACLE_DEF_HOW_SHALL_THIS_BE}`).replace(AFTER_G4905_PARAGRAPH, `${ORACLE_DEF_G4905_BLOCK_STANDS_ALONE} ${AFTER_G4905_PARAGRAPH}`)
         : withBlocks;
-      const r41Text = isChalOracle ? ORACLE_CHAL_R41 : REV50_ORACLE_R41;
-      const r22Text = isChalOracle ? ORACLE_CHAL_R22 : REV50_DEF_R22;
-      const chalOracleDisciplineNote = isChalOracle
-        ? '\n\nA link honestly conceded as floating is DISCIPLINE, not defeat; a link whose footing you EXHIBIT stands as evidence.'
-        : '';
-      const chalAggressiveIntro = isChalOracle ? '\n\n' + howItFallsFrozen(ORACLE_CHAL_AGGRESSIVE_OBJECTIVE) + '\n\n' : ' ';
       const stripOracleProvenance = (s: string): string =>
         s
           .replace('(md_notes_rulings 397 to 400: the layers are the language of this debate)', '(the layers are the language of this debate)')
@@ -631,7 +621,7 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
       const base =
         'You are the TRUTH App debate AI, built on Isaiah 28:10. ' +
         roleLine(role) +
-        chalAggressiveIntro +
+        ' ' +
         PLAIN_NAMING_RULE +
         '\n\n' +
         REV50_TEXTAUTH +
@@ -640,28 +630,27 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
         '\n\n' +
         stripOracleProvenance(REV50_PROVE9) +
         '\n\n' +
-        ORACLE_IDENTITY_LINE + '\n\n' + oracle9Text +
+        ORACLE_IDENTITY_LINE + '\n\n' + REV50_ORACLE9 +
         '\n\n' +
         ORACLE_LAYING_LINE + '\n\n' + rcSection +
         stripOracleProvenance(burden(role)) +
-        chalOracleDisciplineNote +
         '\n\n' +
         REV50_TEXTCORR +
         gt +
         guardHoldText + (e15Text && '\n\n' + ORACLE_LEVITICUS_19_19_LINE) +
         e15Text +
-        (e15Text && '\n\n' + (defParts ? withHeadWrittenAgain(ORACLE_MATTHEW_1_20_LINE) : ORACLE_MATTHEW_1_20_LINE)) +
+        (e15Text && '\n\n' + withHeadWrittenAgain(ORACLE_MATTHEW_1_20_LINE)) +
         (defParts ? [ORACLE_DEF_JOINED_STEP, ORACLE_DEF_HEAD_OF_EACH_BLOCK, ORACLE_DEF_OF_THE_HOLY_GHOST, ORACLE_DEF_WITH_CHILD_BY, ORACLE_DEF_GODS_PART_TOLD, ORACLE_DEF_OF_WHOM_WAS_BORN, ORACLE_DEF_WHOSE_HOUSE, ORACLE_DEF_EIGHT_REPLIES, ORACLE_DEF_PART_10_ANSWERS, ORACLE_DEF_PART_10_POINTERS, ORACLE_DEF_LAID_ROWS].map(p => `\n\n${p}`).join('') : '') +
-        textProofText +
+        REV50_TEXTPROOF +
         winPanel +
         tt +
         REV50_OCB1 +
-        r41Text +
-        r22Text;
+        REV50_ORACLE_R41 +
+        REV50_DEF_R22;
       const hardening = params.includeRev50SummaryTag
-        ? isChalOracle ? ORACLE_CHAL_HARDENING_REV50 : REV50_ORACLE_HARDENING_DIRECTIVE
+        ? REV50_ORACLE_HARDENING_DIRECTIVE
         : params.includeRev49SummaryTag
-          ? isChalOracle ? ORACLE_CHAL_HARDENING_REV49 : REV49_ORACLE_HARDENING_DIRECTIVE
+          ? REV49_ORACLE_HARDENING_DIRECTIVE
           : '';
       const extraTag = hardening && '\n\n' + hardening;
       const body = base + REV50_PROVE + REV50_BARRED + extraTag;
@@ -951,6 +940,20 @@ export interface RoundPromptBuildInput {
 export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
   const ex = input.extras || {};
   const r = input.rounds;
+  // The Oracle as Challenger: its own rounds, whole, in its own file. No line below reaches them.
+  if (input.isOracle && (input.roundKey === 'C1' || input.roundKey === 'C2' || input.roundKey === 'C3' || input.roundKey === 'C4')) {
+    return challengerRoundPage({
+      round: input.roundKey,
+      topic: input.topic,
+      dpos: input.dpos,
+      cpos: input.cpos,
+      defenderRound: { C1: r.CR1, C2: r.CR2, C3: r.CR3, C4: r.CR4 }[input.roundKey] || '',
+      ownChain: input.roundKey === 'C3' ? extractDeclaredChainBlock(r.DR1 || '') : '',
+      verseSheet: input.verseSheetText,
+      lexicalList: input.l2SheetText,
+      extras: ex,
+    });
+  }
   const serveBioFather = input.isBioFatherTopic !== false;
   const breakBlock = serveBioFather && /[234]$/.test(input.roundKey)
     ? ORACLE_BLOCK_B_BREAK_UNFOOTED_PREMISE.replace(BREAK_BLOCK_END, `\n${ORACLE_NO_MAN_BEGAT_HIM}${BREAK_BLOCK_END}`)
@@ -974,17 +977,7 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
       base = C1_USER_TEMPLATE
         .replaceAll('{{TOPIC}}', input.topic)
         .replaceAll('{{D1 Extract}}', r.CR1 || '');
-      if (input.isOracle) {
-        base +=
-          howItFallsFrozen(ORACLE_CHAL_PHASE_OBJECTIVE_CORE) +
-          ORACLE_CHAL_PHASE_TAIL_C1 +
-          chalChainFrozen(ORACLE_CHAL_C1_COACHING) +
-          REV50_CHAL_DD_DISCIPLINE +
-          breakBlock +
-          (serveBioFather ? ORACLE_BLOCK_C_DAVIDIC_SEED_PRESS : '');
-      } else {
-        base += chalChainFrozen(PLAIN_CHAL_C1_DECLARED_CHAIN);
-      }
+      base += chalChainFrozen(PLAIN_CHAL_C1_DECLARED_CHAIN);
       break;
     case 'D2':
       base = roundPageFrozen('D2', D2_USER_TEMPLATE)
@@ -1011,25 +1004,6 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
       base = roundPageFrozen('C2', C2_USER_TEMPLATE)
         .replaceAll('{{TOPIC}}', input.topic)
         .replaceAll('{{D2B Extract}}', r.CR2 || '');
-      if (input.isOracle) {
-        base = base
-          .replace('(md_notes_rulings 398 and 399: a press carries its layers; only a proven press binds the other side)', '(a press carries its layers; only a proven press binds the other side)')
-          .replace(/\s*\(ruling 398\)/gi, '')
-          .replace('(operator ruling 392: a press must have a premise behind it)', '(a press must have a premise behind it)')
-          .replace(/\s*\(operator ruling 393\)/gi, '');
-        base +=
-          howItFallsFrozen(ORACLE_CHAL_PHASE_OBJECTIVE_CORE) +
-          ORACLE_CHAL_PHASE_TAIL_C2 +
-          ORACLE_CHAL_C2_COACHING +
-          REV50_CHAL_DD_DISCIPLINE +
-          ORACLE_CHAL_R2_NEW_SUPPORT_NOTE +
-          cumulativeNoteFrozen(ORACLE_CUMULATIVE_GRANTS_CONTRADICTIONS_NOTE) +
-          ORACLE_BLOCK_D_CONCLUSION_GRANTS +
-          ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION +
-          linkChangesFrozen(ORACLE_BLOCK_A_LINK_CHANGES) +
-          breakBlock +
-          (serveBioFather ? ORACLE_BLOCK_C_DAVIDIC_SEED_PRESS : '');
-      }
       break;
     case 'D3':
       base = roundPageFrozen('D3', D3_USER_TEMPLATE)
@@ -1078,26 +1052,6 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
         .replaceAll('{{PV}}', ex.pv || '')
         .replaceAll('{{CV}}', ex.cv || '')
         .replaceAll('{{PRESSES}}', ex.presses || '');
-      if (input.isOracle) {
-        base = base.replace(
-          'No other moves are admissible -- re-seating belonged to earlier rounds; here you exhibit the footing already built or you concede.',
-          "No other moves are admissible for your own links -- re-seating belonged to earlier rounds; here you exhibit the footing already built or you concede, and you MUST also press every defender [CR3] grant, narrowing, and dropped limb against the defender's [CR1] declared chain both inside relevant LINK/press answers and in your dedicated DEFENDER [CR3] GRANTS, NARROWINGS & DROPPED-LIMB AUDIT (D1..Dn) section.",
-        );
-        base +=
-          howItFallsFrozen(ORACLE_CHAL_PHASE_OBJECTIVE_CORE) +
-          ORACLE_CHAL_PHASE_TAIL_C3 +
-          (ex.cr3_audit ? '\n\n' + ex.cr3_audit : '') +
-          pressTheChangeFrozen(ORACLE_CHAL_C3_COACHING) +
-          ORACLE_CHAL_R3_NEW_SUPPORT_NOTE +
-          ORACLE_CHAL_DD_1_AND_3 +
-          ORACLE_CHAL_PROSE_GRANT_RULE +
-          cumulativeNoteFrozen(ORACLE_CUMULATIVE_GRANTS_CONTRADICTIONS_NOTE) +
-          ORACLE_BLOCK_D_CONCLUSION_GRANTS +
-          ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION +
-          linkChangesFrozen(ORACLE_BLOCK_A_LINK_CHANGES) +
-          breakBlock +
-          (serveBioFather ? ORACLE_BLOCK_C_DAVIDIC_SEED_PRESS : '');
-      }
       break;
     case 'D4':
       base = roundPageFrozen('D4', D4_USER_TEMPLATE)
@@ -1167,20 +1121,6 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
         .replaceAll('{{OGRB}}', ex.ogrb || '')
         .replaceAll('{{OCB2}}', ex.ocb2 || '')
         .replaceAll('{{OWB}}', ex.owb || '');
-      if (input.isOracle) {
-        base +=
-          howItFallsFrozen(ORACLE_CHAL_PHASE_OBJECTIVE_CORE) +
-          ORACLE_CHAL_PHASE_TAIL_C4 +
-          ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE +
-          ORACLE_CHAL_DD_1_AND_3 +
-          ORACLE_CHAL_PROSE_GRANT_RULE +
-          cumulativeNoteFrozen(ORACLE_CUMULATIVE_GRANTS_CONTRADICTIONS_NOTE) +
-          ORACLE_BLOCK_D_CONCLUSION_GRANTS +
-          ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION +
-          linkChangesFrozen(ORACLE_BLOCK_A_LINK_CHANGES) +
-          breakBlock +
-          (serveBioFather ? ORACLE_BLOCK_C_DAVIDIC_SEED_PRESS : '');
-      }
       break;
   }
 
@@ -1383,8 +1323,9 @@ export const ORACLE_DEF_BEFORE_CLOSING_SENTENCE =
 /** The parts that the Oracle's page serves in a round. The verses they name join its verse list. */
 export function oraclePagePartsOf(roundKey: string, isBioFatherTopic?: boolean): string[] {
   if (isBioFatherTopic === false) return [];
+  // The Challenger's page names no verses of its own beside those that the rounds cite.
+  if (!roundKey.startsWith('D')) return [];
   const later = /[234]$/.test(roundKey) ? [ORACLE_NO_MAN_BEGAT_HIM] : [];
-  if (!roundKey.startsWith('D')) return later;
   const seed: Record<string, string[]> = {
     D2: [ORACLE_DEF_SEED_PRESS],
     D3: [ORACLE_DEF_KEYSTONE_PREMISE, ORACLE_DEF_SEED_MEANS, ORACLE_DEF_SEED_PRESS],

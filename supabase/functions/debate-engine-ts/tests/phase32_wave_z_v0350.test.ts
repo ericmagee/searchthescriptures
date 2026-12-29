@@ -473,32 +473,7 @@ test('WZ-6 (WALL-15443 K2/K3/K4): Oracle Challenger C1..C3 carry full D1..Dn cov
     cpos: "the record's reading",
     rounds: { CR1: 'D1', DR1: 'C1', CR2: 'D2', DR2: 'C2', CR3: 'D3', DR3: 'C3', CR4: 'D4' },
   };
-  const c1O = buildRoundUserPrompt({ ...args, roundKey: 'C1', isOracle: true });
-  assert.ok(c1O.includes('AGGRESSIVE ROUND 1 OFFENSIVE STRIKE.'));
-  assert.ok(c1O.includes('the defender stands until 2 or more of its links fail or its keystone Dn fails.'));
-  assert.ok(!c1O.includes('collision on the keystone link or on a link it rests on'));
-  assert.ok(c1O.includes('false factual claim, trimmed or selective original-language lexicon gloss'));
-  assert.ok(c1O.includes('Inspect EVERY link D1..Dn in the defender\'s DECLARED CHAIN'));
-  assert.ok(c1O.includes('virgin-sign link'));
-
-  const c2O = buildRoundUserPrompt({ ...args, roundKey: 'C2', isOracle: true });
-  assert.ok(c2O.includes('DECISIVE ROUND 2 OFFENSIVE STRIKE.'));
-  assert.ok(c2O.includes('Commitment 7 rules a meaning shown by cutting a lexicon line fails'));
-  assert.ok(c2O.includes('one failed link that is not the keystone leaves the defender standing: break 2 or more links, or the keystone Dn.'));
-  assert.ok(c2O.includes('FULL DECLARED-CHAIN COVERAGE & MATERNAL-LINEAGE CHECK.'));
-  assert.ok(c2O.includes('unproven maternal-lineage assumption'));
-  assert.ok(c2O.includes('"apart from any man", "prove no relations", or "without seed"'));
-  assert.ok(c2O.includes('PRESS THE DEFENDER\'S ANSWER, NOT AN ALREADY-ANSWERED QUESTION.'));
-
-  const c3O = buildRoundUserPrompt({ ...args, roundKey: 'C3', isOracle: true });
-  assert.ok(c3O.includes('POSITIVE LAID ROWS OVER BARE ABSENCE.'));
-  assert.ok(c3O.includes('inside every DR3 LINK block, AND inside your DEFENDER [CR3] GRANTS, NARROWINGS & DROPPED-LIMB AUDIT (D1..Dn) section'));
-  assert.ok(c3O.includes('so those positive rows stand on the floor for DR4'));
-  assert.ok(c3O.includes('Never grant that an unproven competing carrier (such as an unproven maternal line) stands beside the named line.'));
-  assert.ok(c3O.includes('father-naming rows, flesh-seed/loins rows, and contextual rows'));
-  assert.ok(c3O.includes('DEFENDER CR3 GRANTS AND DROPPED LIMBS (MANDATORY IN DR3).'));
-  assert.ok(c3O.includes('PRESS THE DEFENDER\'S ANSWER, NOT AN ALREADY-ANSWERED QUESTION.'));
-  assert.ok(c3O.includes('EXHAUST UNLAID SERVED ROWS PER OPEN PRESS.'));
+  // The Oracle as Challenger has its own fixed prompt since 29 December 2026: tests/phase320_oracle_challenger_own_page.test.ts holds it.
   assert.ok(!/\bthe\s+(?:same\s+)?the\b/i.test(ORACLE_CHAL_C2_COACHING) && !/\bthe\s+(?:same\s+)?the\b/i.test(ORACLE_CHAL_C3_COACHING), '0 doubled articles in Wave Z C2/C3 coaching');
   assert.ok(!/\byour\s+rounds\s+1\s+to\s+3\b/i.test(ORACLE_CHAL_C2_COACHING) && !/\byour\s+rounds\s+1\s+to\s+3\b/i.test(ORACLE_CHAL_C3_COACHING), '0 bare "your rounds 1 to 3" in Wave Z C2/C3 coaching');
 
@@ -519,17 +494,9 @@ test('WZ-6 (WALL-15443 K2/K3/K4): Oracle Challenger C1..C3 carry full D1..Dn cov
     conclusionsText: 'HELD CONCLUSIONS:\n- S-32: Sight 32.',
     includeRev49SummaryTag: true,
   });
-  const objIdx = swapPrompts.csys.indexOf(ORACLE_CHAL_AGGRESSIVE_OBJECTIVE);
-  const textAuthIdx = swapPrompts.csys.indexOf(REV50_TEXTAUTH);
-  const guardHoldIdx = swapPrompts.csys.indexOf('GUARD HOLD (binding on you as The Oracle');
-  assert.ok(objIdx > 0, 'ORACLE_CHAL_AGGRESSIVE_OBJECTIVE must appear in Oracle Challenger csys');
-  assert.ok(objIdx < textAuthIdx, 'ORACLE_CHAL_AGGRESSIVE_OBJECTIVE must precede REV50_TEXTAUTH');
-  assert.ok(objIdx < guardHoldIdx, 'ORACLE_CHAL_AGGRESSIVE_OBJECTIVE must precede REV50_GUARDHOLD');
   assert.ok(!stdPrompts.dsys.includes(ORACLE_CHAL_AGGRESSIVE_OBJECTIVE), 'Oracle Defender dsys must NOT contain ORACLE_CHAL_AGGRESSIVE_OBJECTIVE');
   assert.ok(!stdPrompts.csys.includes(ORACLE_CHAL_AGGRESSIVE_OBJECTIVE), 'Plain Challenger csys must NOT contain ORACLE_CHAL_AGGRESSIVE_OBJECTIVE');
   assert.ok(!swapPrompts.dsys.includes(ORACLE_CHAL_AGGRESSIVE_OBJECTIVE), 'Plain Defender dsys must NOT contain ORACLE_CHAL_AGGRESSIVE_OBJECTIVE');
-  assert.ok(!/\bthe\s+(?:same\s+)?the\b/i.test(swapPrompts.csys), 'Oracle Challenger csys must keep 0 doubled articles');
-  assert.ok(!/\brounds\s+1\s+to\s+3\b/i.test(swapPrompts.csys.replace('(rounds 1 to 3 by either side as Defender; your own rounds 1 to 3 as Challenger)', '')), 'Oracle Challenger csys must keep 0 bare "rounds 1 to 3"');
   assert.ok(REV50_GUARDHOLD.length > 0);
 
   // Plain Challenger C1..C4 & ALL Defender D1..D4 must NEVER receive any of these Oracle Challenger lines

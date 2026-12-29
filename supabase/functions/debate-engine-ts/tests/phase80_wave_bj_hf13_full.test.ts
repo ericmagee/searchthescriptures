@@ -517,11 +517,8 @@ await test('T4 (WALL-16378/16380): DG-8 serves E15 (post-regex) + Block C; non-D
     guardsText: 'DG-8',
     isBioFatherTopic: true,
   });
-  assert.ok(initDg8.csys.includes(ORACLE_BLOCK_E15_WHOLE_ROWS.trim()), 'Oracle Challenger csys must carry verbatim E15 intact');
-  assert.ok(
-    initDg8.csys.includes('Matthew 1:20 "But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]"'),
-    'E15 KJV verses must not be mangled by adaptOraclePromptForChallenger',
-  );
+  // The Oracle as Challenger has its own fixed prompt since 29 December 2026 (phase320): no block is added to it.
+  assert.ok(!initDg8.csys.includes('THE ROWS NAMED IN YOUR INSTRUCTIONS, WHOLE.'));
   assert.ok(!initDg8.dsys.includes('THE ROWS NAMED IN YOUR INSTRUCTIONS, WHOLE.'), 'Plain Defender must never receive E15');
 
   const initNonDg8 = buildInitSystemPrompts({
@@ -534,12 +531,11 @@ await test('T4 (WALL-16378/16380): DG-8 serves E15 (post-regex) + Block C; non-D
   assert.ok(!initNonDg8.dsys.includes('THE ROWS NAMED IN YOUR INSTRUCTIONS, WHOLE.'), 'Non-DG-8 Oracle Defender omits E15');
   assert.ok(!initNonDg8.csys.includes('THE ROWS NAMED IN YOUR INSTRUCTIONS, WHOLE.'), 'Non-DG-8 Oracle Challenger omits E15');
 
-  // (e) Block C served ONLY on Oracle Challenger C1..C4 when isBioFatherTopic !== false; never on Defender or non-DG-8
+  // (e) Block C stands on no page of the Defender, and the fixed Challenger pages do not vary by topic
   for (const rk of ['C1', 'C2', 'C3', 'C4'] as const) {
     const dg8C = buildRoundUserPrompt({ roundKey: rk, topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, isBioFatherTopic: true, rounds: {} });
     const nonDg8C = buildRoundUserPrompt({ roundKey: rk, topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, isBioFatherTopic: false, rounds: {} });
-    assert.ok(dg8C.includes('DAVIDIC SEED PRESS (REQUIRED.'), `${rk} DG-8 Oracle Challenger must include Block C`);
-    assert.ok(!nonDg8C.includes('DAVIDIC SEED PRESS (REQUIRED.'), `${rk} non-DG-8 Oracle Challenger must omit Block C`);
+    assert.equal(dg8C, nonDg8C, `${rk}: the topic changes no word of the fixed prompt`);
   }
   for (const rk of ['D1', 'D2', 'D3', 'D4'] as const) {
     const dg8D = buildRoundUserPrompt({ roundKey: rk, topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, isBioFatherTopic: true, rounds: {} });
@@ -590,8 +586,7 @@ await test('T4 (WALL-16378/16380): DG-8 serves E15 (post-regex) + Block C; non-D
   } as unknown as OrchestratorTransports;
 
   const afterC1 = await stageSingleRound(emptySightCp, roundTransports, 'C1');
-  assert.ok(capturedSys.includes('THE ROWS NAMED IN YOUR INSTRUCTIONS, WHOLE.'), 'Fail-open must serve E15');
-  assert.ok(capturedUser.includes('DAVIDIC SEED PRESS (REQUIRED.'), 'Fail-open must serve Block C');
+  assert.ok(capturedSys.includes('You are the CHALLENGER this debate') && capturedUser.includes('DEBATE TOPIC: '), 'the fixed Challenger prompt is sent');
   const tgLogs = afterC1.enforcer_log.filter(e => e.rule === 'TOPIC_GATE_UNRESOLVED');
   assert.equal(tgLogs.length, 1, 'TOPIC_GATE_UNRESOLVED must be logged once');
   assert.equal(tgLogs[0].cure_status, 'FAIL_OPEN');
@@ -655,16 +650,7 @@ await test('T5 (Rulings 382/383 + 120): All 10 Plain prompts match d09147f94 byt
 await test('T6 (Ruling 77): SERVICE_VERSION=0.73.13, Draft 5 Part 1/2/3 verbatim fidelity, block order D-F-A-B-C, E12/E14c Oracle-only D4, 0 em/en dashes', () => {
   assert.equal(SERVICE_VERSION, '0.73.17');
 
-  // Block order in Oracle C2/C3/C4: D < F < A < B < C; in D2/D3/D4: D < F < A < B; in D1: B; in C1: B < C
-  for (const rk of ['C2', 'C3', 'C4'] as const) {
-    const p = buildRoundUserPrompt({ roundKey: rk, topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, isBioFatherTopic: true, rounds: {} });
-    const iD = p.indexOf('MY CONCLUSION AND MY OPPONENT\'S GRANTS OF IT');
-    const iF = p.indexOf('A GRANT THAT GOES AGAINST YOUR OPPONENT\'S OWN CONCLUSION');
-    const iA = p.indexOf('OPPONENT LINK CHANGES (REQUIRED IN EVERY ROUND FROM ROUND 2 THROUGH CLOSE).');
-    const iB = p.indexOf('BREAK A PREMISE WITH NO FOOTING');
-    const iC = p.indexOf('DAVIDIC SEED PRESS (REQUIRED.');
-    assert.ok(iD > 0 && iD < iF && iF < iA && iA < iB && iB < iC, `${rk} Oracle order must be D < F < A < B < C`);
-  }
+  // Block order in Oracle D2/D3/D4: D < F < A < B; in D1: B. The Oracle as Challenger has its own fixed prompt: phase320.
   for (const rk of ['D2', 'D3', 'D4'] as const) {
     const p = buildRoundUserPrompt({ roundKey: rk, topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, isBioFatherTopic: true, rounds: {} });
     const iD = p.indexOf('MY CONCLUSION AND MY OPPONENT\'S GRANTS OF IT');
@@ -675,11 +661,6 @@ await test('T6 (Ruling 77): SERVICE_VERSION=0.73.13, Draft 5 Part 1/2/3 verbatim
   }
   const d1Oracle = buildRoundUserPrompt({ roundKey: 'D1', topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, rounds: {} });
   assert.ok(d1Oracle.includes('BREAK A PREMISE WITH NO FOOTING') && !d1Oracle.includes('OPPONENT LINK CHANGES'));
-  const c1Oracle = buildRoundUserPrompt({ roundKey: 'C1', topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, isBioFatherTopic: true, rounds: {} });
-  assert.ok(
-    c1Oracle.indexOf('BREAK A PREMISE WITH NO FOOTING') > 0 &&
-      c1Oracle.indexOf('BREAK A PREMISE WITH NO FOOTING') < c1Oracle.indexOf('DAVIDIC SEED PRESS (REQUIRED.'),
-  );
 
   // Part 2 edits: L100, E1..E14c
   assert.ok(REV50_GUARDHOLD.includes('John 3:6 "That which is born of the flesh is flesh; and that which is born of the Spirit is spirit."'));
