@@ -10,6 +10,7 @@ import {
 } from 'node:zlib';
 import './working_builds.ts';
 import { handleRequest, type EdgeRouterOptions } from '../engine/index.ts';
+import { DATABASE_RESTART_DELAYS_MS, DATABASE_RESTART_THEN_EVERY_MS, fetchUntil, LAST_ANSWER_OF_A_STEP_MS, LAST_TRY_OF_A_STEP_MS } from '../engine/orchestrator/transports.ts';
 
 function normalizeRequestHeaders(
   inputHeaders?: HeadersInit | null,
@@ -362,7 +363,7 @@ export interface VercelPlatformHooks {
   env?: Record<string, string | undefined>;
   /** Optional fetch implementation for the Supabase `odv1_chain_ts_step` relay POST. */
   fetchImpl?: typeof fetch;
-  /** Optional retry backoff delays in ms for the `odv1_chain_ts_step` relay POST (default `[2000, 5000]`). */
+  /** Optional retry backoff delays in ms for the `odv1_chain_ts_step` relay POST (default `DATABASE_RESTART_DELAYS_MS`). */
   chainRetryDelaysMs?: number[];
 }
 
@@ -378,22 +379,33 @@ function createPgNetChainHook(
   serviceRoleKey: string,
   fetchFn: typeof fetch,
   delays: number[],
+  thenEveryMs: number | undefined,
 ): NonNullable<EdgeRouterOptions['onAutoChain']> {
   const baseUrl = supabaseUrl.replace(/\/+$/, '');
   const rpcUrl = `${baseUrl}/rest/v1/rpc/odv1_chain_ts_step`;
   const errorsUrl = `${baseUrl}/rest/v1/debate_errors`;
-  const maxAttempts = delays.length + 1;
+  const startedAt = Date.now();
+  const lastTryAt = startedAt + LAST_TRY_OF_A_STEP_MS;
+  const endsAt = startedAt + LAST_ANSWER_OF_A_STEP_MS;
+  /** The wait after a failed try, or null where no further try is left. */
+  const waitAfter = (attempt: number): number | null => {
+    const wait = delays[attempt - 1] ?? thenEveryMs;
+    return wait !== undefined && Date.now() + wait <= lastTryAt ? wait : null;
+  };
 
   const recordChainRelayFailure = async (
     runToken: string,
     expectedStage: string | undefined,
     err: Error,
     headers: Record<string, string>,
+    attempts: number,
   ): Promise<void> => {
-    const failMsg = `pg_net chain relay exhausted ${maxAttempts} attempts (stage=${expectedStage || 'unknown'}): ${err.message}`.slice(0, 500);
+    const failMsg = `pg_net chain relay exhausted ${attempts} attempts (stage=${expectedStage || 'unknown'}): ${err.message}`.slice(0, 500);
     const nowIso = new Date().toISOString();
-    try {
-      await fetchFn(errorsUrl, {
+    // Both at the same time: neither may use up the seconds of the other.
+    const cpUrl = `${baseUrl}/rest/v1/debate_checkpoints?run_token=eq.${encodeURIComponent(runToken)}&status=neq.cancelled`;
+    await Promise.all([
+      fetchUntil(fetchFn, endsAt, errorsUrl, {
         method: 'POST',
         headers: { ...headers, prefer: 'return=minimal' },
         body: JSON.stringify({
@@ -402,15 +414,12 @@ function createPgNetChainHook(
           engine: 'vercel-relay',
           node_name: 'odv1_chain_ts_step',
           error_message: failMsg,
-          error_detail: `stage=${expectedStage || 'unknown'}; attempts=${maxAttempts}; at=${nowIso}`,
+          error_detail: `stage=${expectedStage || 'unknown'}; attempts=${attempts}; at=${nowIso}`,
         }),
-      });
-    } catch (e) {
-      console.error('[vercel-debate-api] failed to write debate_errors on chain relay failure:', e);
-    }
-    try {
-      const cpUrl = `${baseUrl}/rest/v1/debate_checkpoints?run_token=eq.${encodeURIComponent(runToken)}&status=neq.cancelled`;
-      await fetchFn(cpUrl, {
+      }, 10_000).catch(e => {
+        console.error('[vercel-debate-api] failed to write debate_errors on chain relay failure:', e);
+      }),
+      fetchUntil(fetchFn, endsAt, cpUrl, {
         method: 'PATCH',
         headers: { ...headers, prefer: 'return=minimal' },
         body: JSON.stringify({
@@ -418,10 +427,10 @@ function createPgNetChainHook(
           error: failMsg,
           updated_at: nowIso,
         }),
-      });
-    } catch (e) {
-      console.error('[vercel-debate-api] failed to mark debate_checkpoints failed on chain relay failure:', e);
-    }
+      }, 10_000).catch(e => {
+        console.error('[vercel-debate-api] failed to mark debate_checkpoints failed on chain relay failure:', e);
+      }),
+    ]);
   };
 
   return async (runToken, _stepUrl, _authHeader, expectedStage) => {
@@ -435,42 +444,30 @@ function createPgNetChainHook(
       authorization: `Bearer ${serviceRoleKey}`,
     };
 
-    let lastErr: Error | null = null;
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    for (let attempt = 1; ; attempt++) {
       let nonRetryable = false;
       try {
-        const res = await fetchFn(rpcUrl, {
+        const res = await fetchUntil(fetchFn, endsAt, rpcUrl, {
           method: 'POST',
           headers,
           body: payload,
         });
         if (res.ok) return;
         const bodyText = await res.text().catch(() => '');
-        const err = new Error(
+        nonRetryable = res.status >= 400 && res.status < 500 && res.status !== 429;
+        throw new Error(
           `odv1_chain_ts_step RPC HTTP ${res.status}${bodyText ? `: ${bodyText.slice(0, 180)}` : ''}`,
         );
-        if ((res.status >= 500 || res.status === 429) && attempt < maxAttempts) {
-          lastErr = err;
-          const waitMs = delays[attempt - 1] ?? 2000;
-          if (waitMs > 0) await new Promise(r => setTimeout(r, waitMs));
-          continue;
-        }
-        nonRetryable = res.status >= 400 && res.status < 500 && res.status !== 429;
-        throw err;
       } catch (err) {
-        lastErr = err instanceof Error ? err : new Error(String(err));
-        if (!nonRetryable && attempt < maxAttempts) {
-          const waitMs = delays[attempt - 1] ?? 2000;
-          if (waitMs > 0) await new Promise(r => setTimeout(r, waitMs));
-          continue;
+        const lastErr = err instanceof Error ? err : new Error(String(err));
+        const waitMs = nonRetryable ? null : waitAfter(attempt);
+        if (waitMs === null) {
+          await recordChainRelayFailure(runToken, expectedStage, lastErr, headers, attempt);
+          throw lastErr;
         }
-        await recordChainRelayFailure(runToken, expectedStage, lastErr, headers);
-        throw lastErr;
+        if (waitMs > 0) await new Promise(r => setTimeout(r, waitMs));
       }
     }
-    const finalErr = lastErr || new Error('odv1_chain_ts_step RPC failed');
-    await recordChainRelayFailure(runToken, expectedStage, finalErr, headers);
-    throw finalErr;
   };
 }
 
@@ -483,11 +480,12 @@ export function buildVercelRouterOptions(
   const serviceKey = (readNodeEnv('SUPABASE_SERVICE_ROLE_KEY', hooks.env) || '').trim();
   const chainFetchFn = overrides.fetchImpl || hooks.fetchImpl || globalThis.fetch;
   const runtimeFetchFn = overrides.fetchImpl || hooks.fetchImpl || DEFAULT_NODE_LONG_TIMEOUT_FETCH;
-  const retryDelays = overrides.chainRetryDelaysMs ?? hooks.chainRetryDelaysMs ?? [2000, 5000];
+  const givenDelays = overrides.chainRetryDelaysMs ?? hooks.chainRetryDelaysMs;
+  const retryDelays = givenDelays ?? [...DATABASE_RESTART_DELAYS_MS];
 
   const defaultOnAutoChain =
     !overrides.onAutoChain && supabaseUrl && serviceKey
-      ? createPgNetChainHook(supabaseUrl, serviceKey, chainFetchFn, retryDelays)
+      ? createPgNetChainHook(supabaseUrl, serviceKey, chainFetchFn, retryDelays, givenDelays ? undefined : DATABASE_RESTART_THEN_EVERY_MS)
       : undefined;
 
   return {

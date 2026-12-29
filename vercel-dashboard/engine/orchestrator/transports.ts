@@ -228,7 +228,34 @@ export interface LiveLlmTransportConfig {
   }) => void;
 }
 
-const TRANSIENT_HTTP_STATUSES = new Set([429, 500, 502, 503, 504, 520, 522, 524]);
+const TRANSIENT_HTTP_STATUSES = new Set([429, 500, 502, 503, 504, 520, 521, 522, 523, 524]);
+/** Waits between the first tries of a read or write that must outlast a restart of the database (67 seconds in all). */
+export const DATABASE_RESTART_DELAYS_MS: readonly number[] = [2_000, 5_000, 10_000, 20_000, 30_000];
+/** After those a finished step, whose work would be lost, is tried again this often as long as the step has time. */
+export const DATABASE_RESTART_THEN_EVERY_MS = 30_000;
+/** No new try begins later than this after the start of a step: the step is ended at 800 seconds (`api/debate/step.ts`). */
+export const LAST_TRY_OF_A_STEP_MS = 780_000;
+/** A try of the checkpoint store that has no answer after this is given up, and the next one begins. */
+const CHECKPOINT_TRY_TIMEOUT_MS = 15_000;
+/** The same, once a read or write has used up its tries, and for the record that a debate failed. */
+const LAST_WORD_TIMEOUT_MS = 10_000;
+/** All the requests that mark a debate as failed have this long together. */
+const LAST_WORD_IN_ALL_MS = 20_000;
+/** No request to the database is left open later than this after the start of a step. */
+export const LAST_ANSWER_OF_A_STEP_MS = 795_000;
+
+/** Sends a request that is given up after `limitMs`, or at `endsAt` where that comes first; past `endsAt` nothing is sent. */
+export function fetchUntil(
+  fetchFn: typeof fetch,
+  endsAt: number,
+  url: string,
+  init: RequestInit,
+  limitMs: number = CHECKPOINT_TRY_TIMEOUT_MS,
+): Promise<Response> {
+  const left = Math.floor(endsAt - Date.now());
+  if (left <= 0) return Promise.reject(Object.assign(new Error('no time is left in this step for the request'), { lasting: true }));
+  return fetchFn(url, { ...init, signal: AbortSignal.timeout(Math.min(limitMs, left)) });
+}
 const DEFAULT_RATE_LIMIT_DELAYS_MS = [10_000, 20_000, 35_000] as const;
 const RETRY_AFTER_MIN_MS = 1_000;
 const RETRY_AFTER_MAX_MS = 60_000;
@@ -394,7 +421,7 @@ function extractWrappedProviderError(json: Record<string, unknown>): {
   const message = `${errType}${msgRaw}${providerName}`.slice(0, 300);
   const transient =
     (typeof code === 'number' && TRANSIENT_HTTP_STATUSES.has(code)) ||
-    /\b(429|500|502|503|504|520|522|524)\b/.test(message) ||
+    /\b(429|500|502|503|504|520|521|522|523|524)\b/.test(message) ||
     /overloaded|rate.?limit|temporarily|timeout|timed out|bad gateway|service unavailable|internal server error|upstream/i.test(
       message,
     );
@@ -1570,7 +1597,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         const isTransient =
           rateLimited ||
           isSseRetryableErr ||
-          /HTTP (429|500|502|503|504|520|522|524)\b/.test(errDetail) ||
+          /HTTP (429|500|502|503|504|520|521|522|523|524)\b/.test(errDetail) ||
           /network|fetch failed|ECONNRESET|ETIMEDOUT/i.test(errDetail) ||
           (!timedOut && /aborted/i.test(errDetail)) ||
           (timedOut && attemptTimeoutMs < noRetryAbortThresholdMs);
@@ -3063,6 +3090,12 @@ export interface SupabaseCheckpointStoreConfig {
   supabaseUrl: string;
   serviceRoleKey: string;
   fetchImpl?: typeof fetch;
+  /** Waits between the tries of `load` and `save` (default `DATABASE_RESTART_DELAYS_MS`). */
+  retryDelaysMs?: readonly number[];
+  /** Wait between the further tries of a step's own `save` (default `DATABASE_RESTART_THEN_EVERY_MS`; none where `retryDelaysMs` is given). */
+  thenEveryMs?: number;
+  /** When the step began (default: when the store is made, which each step does at its start). */
+  stepStartedAtMs?: number;
 }
 
 /**
@@ -3070,9 +3103,55 @@ export interface SupabaseCheckpointStoreConfig {
  * via Supabase PostgREST (`service_role` only).
  */
 export function createSupabaseCheckpointStore(config: SupabaseCheckpointStoreConfig): CheckpointStore {
-  const fetchFn = config.fetchImpl || globalThis.fetch;
+  const fetchImpl = config.fetchImpl || globalThis.fetch;
+  const stepStartedAt = config.stepStartedAtMs ?? Date.now();
+  const lastTryAt = stepStartedAt + LAST_TRY_OF_A_STEP_MS;
+  /** A read or write of this step has used up its tries: what follows, such as the mark of the failure, gets one short try. */
+  let triesUsedUp = false;
+  /** Set once the debate is being marked as failed: one try for each request, and all of them end by then. */
+  let lastWordEndsAt: number | null = null;
+  const fetchFn = (url: string, init: RequestInit): Promise<Response> =>
+    fetchUntil(
+      fetchImpl,
+      Math.min(stepStartedAt + LAST_ANSWER_OF_A_STEP_MS, lastWordEndsAt ?? Infinity),
+      url,
+      init,
+      triesUsedUp || lastWordEndsAt !== null ? LAST_WORD_TIMEOUT_MS : CHECKPOINT_TRY_TIMEOUT_MS,
+    );
   const base = config.supabaseUrl.replace(/\/+$/, '');
   const key = config.serviceRoleKey;
+  const delays = config.retryDelaysMs ?? DATABASE_RESTART_DELAYS_MS;
+  const thenEvery = config.thenEveryMs ?? (config.retryDelaysMs ? undefined : DATABASE_RESTART_THEN_EVERY_MS);
+  /** A step loads its debate first. A save without a load is the start of a debate: someone waits for that answer. */
+  let inStep = false;
+
+  function refused(what: string, status: number): Error {
+    return Object.assign(new Error(`Supabase checkpoint ${what} failed: HTTP ${status}`), {
+      lasting: !TRANSIENT_HTTP_STATUSES.has(status),
+    });
+  }
+
+  /** Tries again after a passing refusal or a broken connection; a refusal of another kind is thrown at once. */
+  async function outlastRestart<T>(what: string, attempt: () => Promise<T>, goOn = false): Promise<T> {
+    for (let i = 0; ; i++) {
+      try {
+        const answer = await attempt();
+        triesUsedUp = false;
+        return answer;
+      } catch (err) {
+        if ((err as { lasting?: boolean } | null)?.lasting) throw err;
+        const wait = delays[i] ?? (goOn ? thenEvery : undefined);
+        if (triesUsedUp || lastWordEndsAt !== null || wait === undefined || Date.now() + wait > lastTryAt) {
+          triesUsedUp = true;
+          throw err;
+        }
+        console.error(
+          `[debate-engine-ts] checkpoint ${what}: try ${i + 1} failed, next in ${wait} ms: ${err instanceof Error ? err.message : err}`,
+        );
+        await new Promise(r => setTimeout(r, wait));
+      }
+    }
+  }
 
   async function readStatus(runToken: string): Promise<string | null> {
     const res = await fetchFn(
@@ -3085,7 +3164,7 @@ export function createSupabaseCheckpointStore(config: SupabaseCheckpointStoreCon
       },
     );
     if (!res.ok) {
-      throw new Error(`Supabase checkpoint readStatus(${runToken}) failed: HTTP ${res.status}`);
+      throw refused(`readStatus(${runToken})`, res.status);
     }
     const rows = (await res.json()) as Array<{ status?: string | null }>;
     const raw = rows[0]?.status;
@@ -3096,96 +3175,106 @@ export function createSupabaseCheckpointStore(config: SupabaseCheckpointStoreCon
     return (await readStatus(runToken)) === 'cancelled';
   }
 
-  return {
-    readStatus,
-    isCancelled,
-
-    async save(runToken: string, checkpoint: DebateCheckpoint): Promise<void> {
-      // Wave AM (`BUG-R33-13`): NEVER overwrite `status = 'cancelled'` on checkpoint save.
-      // Check current DB status first; if already `'cancelled'`, skip save cleanly. For existing
-      // rows, use conditional `PATCH ...&status=neq.cancelled` so concurrent operator cancel
-      // is atomically preserved at the database layer.
-      const existingStatus = await readStatus(runToken);
-      if (existingStatus === 'cancelled') {
-        return;
-      }
-      const status = checkpoint.done ? (checkpoint.error ? 'failed' : 'done') : 'running';
-      const debateIdStr = checkpoint.debate_id != null ? String(checkpoint.debate_id) : null;
-      const row = {
-        run_token: runToken,
-        status,
-        stage_cursor: checkpoint.stage_cursor,
-        debate_id: debateIdStr && UUID_RE.test(debateIdStr) ? debateIdStr : null,
-        checkpoint,
-        error: checkpoint.error,
-        updated_at: new Date().toISOString(),
-      };
-      if (existingStatus !== null) {
-        const res = await fetchFn(
-          `${base}/rest/v1/debate_checkpoints?run_token=eq.${encodeURIComponent(runToken)}&status=neq.cancelled`,
-          {
-            method: 'PATCH',
-            headers: {
-              apikey: key,
-              authorization: `Bearer ${key}`,
-              'content-type': 'application/json',
-              prefer: 'return=minimal',
-            },
-            body: JSON.stringify({
-              status: row.status,
-              stage_cursor: row.stage_cursor,
-              debate_id: row.debate_id,
-              checkpoint: row.checkpoint,
-              error: row.error,
-              updated_at: row.updated_at,
-            }),
-          },
-        );
-        if (!res.ok) {
-          throw new Error(`Supabase checkpoint save(${runToken}) failed: HTTP ${res.status}`);
-        }
-        return;
-      }
-      const res = await fetchFn(`${base}/rest/v1/debate_checkpoints?on_conflict=run_token`, {
-        method: 'POST',
-        headers: {
-          apikey: key,
-          authorization: `Bearer ${key}`,
-          'content-type': 'application/json',
-          prefer: 'resolution=merge-duplicates,return=minimal',
-        },
-        body: JSON.stringify(row),
-      });
-      if (!res.ok) {
-        throw new Error(`Supabase checkpoint save(${runToken}) failed: HTTP ${res.status}`);
-      }
-    },
-
-    async load(runToken: string): Promise<DebateCheckpoint | null> {
+  async function saveOnce(runToken: string, checkpoint: DebateCheckpoint): Promise<void> {
+    // Wave AM (`BUG-R33-13`): NEVER overwrite `status = 'cancelled'` on checkpoint save.
+    // Check current DB status first; if already `'cancelled'`, skip save cleanly. For existing
+    // rows, use conditional `PATCH ...&status=neq.cancelled` so concurrent operator cancel
+    // is atomically preserved at the database layer.
+    const existingStatus = await readStatus(runToken);
+    if (existingStatus === 'cancelled') {
+      return;
+    }
+    const status = checkpoint.done ? (checkpoint.error ? 'failed' : 'done') : 'running';
+    const debateIdStr = checkpoint.debate_id != null ? String(checkpoint.debate_id) : null;
+    const row = {
+      run_token: runToken,
+      status,
+      stage_cursor: checkpoint.stage_cursor,
+      debate_id: debateIdStr && UUID_RE.test(debateIdStr) ? debateIdStr : null,
+      checkpoint,
+      error: checkpoint.error,
+      updated_at: new Date().toISOString(),
+    };
+    if (existingStatus !== null) {
       const res = await fetchFn(
-        `${base}/rest/v1/debate_checkpoints?run_token=eq.${encodeURIComponent(runToken)}&select=checkpoint,status&limit=1`,
+        `${base}/rest/v1/debate_checkpoints?run_token=eq.${encodeURIComponent(runToken)}&status=neq.cancelled`,
         {
+          method: 'PATCH',
           headers: {
             apikey: key,
             authorization: `Bearer ${key}`,
+            'content-type': 'application/json',
+            prefer: 'return=minimal',
           },
+          body: JSON.stringify({
+            status: row.status,
+            stage_cursor: row.stage_cursor,
+            debate_id: row.debate_id,
+            checkpoint: row.checkpoint,
+            error: row.error,
+            updated_at: row.updated_at,
+          }),
         },
       );
       if (!res.ok) {
-        throw new Error(`Supabase checkpoint load(${runToken}) failed: HTTP ${res.status}`);
+        throw refused(`save(${runToken})`, res.status);
       }
-      const rows = (await res.json()) as Array<{ checkpoint?: DebateCheckpoint; status?: string | null }>;
-      const cp = rows[0]?.checkpoint ?? null;
-      if (!cp) return null;
-      if (String(rows[0]?.status || '').trim().toLowerCase() === 'cancelled') {
-        return {
-          ...cp,
-          done: true,
-          cancelled: true,
-          error: cp.error || 'cancelled by operator',
-        };
-      }
+      return;
+    }
+    const res = await fetchFn(`${base}/rest/v1/debate_checkpoints?on_conflict=run_token`, {
+      method: 'POST',
+      headers: {
+        apikey: key,
+        authorization: `Bearer ${key}`,
+        'content-type': 'application/json',
+        prefer: 'resolution=merge-duplicates,return=minimal',
+      },
+      body: JSON.stringify(row),
+    });
+    if (!res.ok) {
+      throw refused(`save(${runToken})`, res.status);
+    }
+  }
+
+  async function loadOnce(runToken: string): Promise<DebateCheckpoint | null> {
+    const res = await fetchFn(
+      `${base}/rest/v1/debate_checkpoints?run_token=eq.${encodeURIComponent(runToken)}&select=checkpoint,status&limit=1`,
+      {
+        headers: {
+          apikey: key,
+          authorization: `Bearer ${key}`,
+        },
+      },
+    );
+    if (!res.ok) {
+      throw refused(`load(${runToken})`, res.status);
+    }
+    const rows = (await res.json()) as Array<{ checkpoint?: DebateCheckpoint; status?: string | null }>;
+    const cp = rows[0]?.checkpoint ?? null;
+    if (!cp) return null;
+    if (String(rows[0]?.status || '').trim().toLowerCase() === 'cancelled') {
+      return {
+        ...cp,
+        done: true,
+        cancelled: true,
+        error: cp.error || 'cancelled by operator',
+      };
+    }
+    return cp;
+  }
+
+  return {
+    readStatus,
+    isCancelled,
+    // Each try of a save reads the status again first, so a debate cancelled in the meantime stays cancelled.
+    save: (runToken, checkpoint) => outlastRestart(`save(${runToken})`, () => saveOnce(runToken, checkpoint), inStep),
+    load: async runToken => {
+      const cp = await outlastRestart(`load(${runToken})`, () => loadOnce(runToken));
+      inStep = true;
       return cp;
+    },
+    beginLastWord: () => {
+      lastWordEndsAt ??= Date.now() + LAST_WORD_IN_ALL_MS;
     },
   };
 }
