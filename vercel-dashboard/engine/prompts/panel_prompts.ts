@@ -63,6 +63,7 @@ import { breakRowsFields, breakShownLines } from '../core/break_shown_page.ts';
 import { missGroundFields, missGroundLines } from '../core/miss_ground_page.ts';
 import { findingRuleLines, withFindingFields, type FindingSides } from '../core/finding_rules.ts';
 import { footingLinkLines } from '../core/footing_link_page.ts';
+import { CHANGED_CHECK_OPENING, changedCheckItem, isChangedCheckReturn } from '../core/changed_checks.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 import {
   applyReadersLayersRule,
@@ -2348,8 +2349,10 @@ function formatLayerLinksInline(links?: FourLayers['links']): string {
  */
 export function buildPhase2OversightFindingPrompt(findings: OversightPendingFinding[], n5Active = true, sides?: FindingSides): string {
   const conseqOn = judgesLeftOutLayersConsequenceEnabled();
+  const checkReturn = isChangedCheckReturn(findings);
   const formatted = findings
     .map(f => {
+      if (checkReturn) return changedCheckItem(f);
       const linksStr = conseqOn ? formatLayerLinksInline(f.layers?.links) : '';
       const ly = f.layers
         ? `[L1] ${f.layers.l1 || ''} | [L2] ${f.layers.l2 || ''} | [L3] ${f.layers.l3 || ''}${linksStr ? ` | [LINKS] ${linksStr}` : ''} | [L4] ${f.layers.l4 || ''}`
@@ -2361,6 +2364,7 @@ export function buildPhase2OversightFindingPrompt(findings: OversightPendingFind
     '<each finding, whole: the item, your grade, Oversight\'s verdict, reason and layers>',
     () => formatted,
   );
+  if (checkReturn) body = body.replace(/^[\s\S]*?(?=\nITEM )/, () => CHANGED_CHECK_OPENING);
   if (conseqOn) {
     body = body
       .replace(
