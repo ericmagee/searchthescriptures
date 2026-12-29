@@ -1,0 +1,47 @@
+{
+ "name": "open_press_one_judge_challenger",
+ "about": "12-28 19:01, MiniMax 4 at P1 and P6: one judge breaks a press on the CHALLENGER, the Enforcer returns it as undecided on a ground that the guard keeps back from every judge (V46), and the judge takes it. On b13b8875f the press never reaches Final Oversight, though all three judges parted from the Enforcer on it.",
+ "engine": "b13b8875f6e874f79244f495e8b2269eb6422758",
+ "start": {
+  "material": "start_2026-12-28_1901.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS",
+    "concedes": "AGREE"
+   },
+   "minimax4": {
+    "P11": "CHALLENGER_LINK_BROKEN",
+    "V48": "MISSES",
+    "reconsiders": "ACCEPT",
+    "after oversight P11": "STANDS"
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS",
+   "P11": "UNDERDETERMINED",
+   "V46": "MISSES"
+  },
+  "oversight": {
+   "minimax4 P11": "VETO"
+  }
+ },
+ "expected": {
+  "by": "Worker_E, before the build",
+  "rule": "W1, Wall 20820 C 1 and 2: a press moved to UNDERDETERMINED at Reconsideration goes to Final Oversight, also when one judge alone was sent the change; a ground that the guard kept back is not printed as the reason of a return",
+  "must": [
+   "minimax4 P11 = STANDS",
+   "sol P11 = STANDS",
+   "chatgpt P11 = STANDS",
+   "sent WAVE_BJ_OVERSIGHT_FINAL/ember11 says = ^\\s*\"item_id\": \"P11\"",
+   "sent WAVE_BJ_RECONSIDERATION/minimax4 never says = ENFORCER REASON: Matthew 1:19 leaves both readings open"
+  ]
+ },
+ "known_bad": "b13b8875f6e874f79244f495e8b2269eb6422758"
+}
