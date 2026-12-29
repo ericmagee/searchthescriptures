@@ -8,6 +8,7 @@
  */
 
 import { frozenKeystoneEnabled } from './frozen_keystone_words.ts';
+import { challengerLinksWithMissedPress } from './missed_press_challenger.ts';
 import { defenderLinksWithMissedPress } from './missed_press_defender.ts';
 import type { ReconShown } from './recon_shown.ts';
 import { reasonIsCircular, struckAsCircular } from './break_words.ts';
@@ -833,7 +834,7 @@ export interface SideBreakdown {
   unfooted: number;
   conceded: number;
   narrow_cap: number;
-  /** Links that failed by a missed press and by nothing else (`missed_press_defender.ts`). Absent where there is none. */
+  /** Links that failed by a missed press and by nothing else (`missed_press_defender.ts`, `missed_press_challenger.ts`). Absent where there is none. */
   not_answered?: number;
   total: number;
 }
@@ -856,6 +857,7 @@ export interface DeriveSeatOptions {
   null_keystones?: NullKeystone[] | null;
   /** The presses whose "MISSES" or "UNANSWERED" fails their link; absent where the setting is off. */
   defender_presses_on_links?: PressOnLink[] | null;
+  challenger_presses_on_links?: PressOnLink[] | null;
 }
 
 export interface SideStandingLinkSummary {
@@ -5742,6 +5744,7 @@ export function deriveSeatOutcome(
 
   const sameVerse = (a: string, b: string): boolean => (normVerseRef(a) || normText(a)) === (normVerseRef(b) || normText(b));
   const defenderPresses = (opts?.defender_presses_on_links || []).filter(p => !isNullLink(nulls, p.link));
+  const challengerPresses = (opts?.challenger_presses_on_links || []).filter(p => !isNullLink(nulls, p.link));
   const cfoSet = new Set((opts?.cfo_sides || []).map(s => String(s || '').trim().toUpperCase()));
   const cfoDef = cfoSet.has('DEFENDER');
   const cfoChal = cfoSet.has('CHALLENGER');
@@ -5801,7 +5804,7 @@ export function deriveSeatOutcome(
     const seenNarrowed = new Set<string>();
     let narrowedSpared = 0;
     // Each seat has its own rule, in its own file.
-    const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr, defenderPresses, sameVerse) : new Map<string, string[]>();
+    const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr, defenderPresses, sameVerse) : challengerLinksWithMissedPress(ansArr, challengerPresses, sameVerse);
 
     for (const l of sideLinks) {
       const id = l.id.trim().toUpperCase();
@@ -5840,7 +5843,7 @@ export function deriveSeatOutcome(
     if (side === 'CHALLENGER' && unfootedSet.has('CK')) {
       const ckEntry = sideLinks.find(x => x.id.trim().toUpperCase() === 'CK');
       if (ckEntry) {
-        const preFailedSet = new Set<string>([...brokenSet, ...unfootedSet, ...concededSet]);
+        const preFailedSet = new Set<string>([...brokenSet, ...unfootedSet, ...concededSet, ...notAnswered.keys()]);
         const sameAsId = parseSameAsLinkId(ckEntry.same_as);
         const dedupBySameAs = Boolean(
           sameAsId &&
