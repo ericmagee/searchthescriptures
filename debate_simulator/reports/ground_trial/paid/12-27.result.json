@@ -1,0 +1,780 @@
+{
+ "expected_unmet": null,
+ "not_whole": [],
+ "unpriced": [],
+ "cache_broken": [],
+ "beside_live": null,
+ "record_size": {
+  "bytes": 9258590,
+  "warn": 11200000,
+  "largest_saved": 11927866,
+  "says": "within what has saved"
+ },
+ "banner": "SIMULATION, NOT A LIVE DEBATE",
+ "name": "model_terra_ground_12-27",
+ "engine": "371c79c7653c0e63c1cad8f7ea908d11c14916a3",
+ "settings_not_known": [
+  "CIRCULAR_THREE_CHECKS_ENABLED",
+  "PRESSED_VERSE_LINES_KEPT_ENABLED",
+  "PRESS_WORD_QUESTION_ENABLED",
+  "READER_NAMES_LINK_ENABLED"
+ ],
+ "situation": {
+  "name": "model_terra_ground_12-27",
+  "about": "PAID. NOT RELEASED. Terra 6.1 is asked once for the ground of each stored MISSES of this debate, in the engine's own return; its sheet before it is made, with the stored grounds. V41 is the made press of W4 (Wall 20956 A 2): its one answer is rewritten to speak to another point of the same verse, so the miss is sound.",
+  "engine": "371c79c7653c0e63c1cad8f7ea908d11c14916a3",
+  "switches": {
+   "MISSED_PRESS_FAILS_DEFENDER_LINK_ENABLED": "true",
+   "MISSED_PRESS_FAILS_CHALLENGER_LINK_ENABLED": "true",
+   "MISSED_PRESS_WORDS_DEFENDER_ENABLED": "true",
+   "MISSED_PRESS_WORDS_CHALLENGER_ENABLED": "true",
+   "MISS_GROUND_DEFENDER_ENABLED": "true",
+   "MISS_GROUND_CHALLENGER_ENABLED": "true",
+   "BREAK_BY_MEANING_DEFENDER_ENABLED": "true",
+   "BREAK_BY_MEANING_CHALLENGER_ENABLED": "true"
+  },
+  "start": {
+   "material": "start_2026-12-27_0656.json.gz",
+   "step": "PANEL_BUILD",
+   "edits": [
+    {
+     "round": "DR3",
+     "find": "[L3] Matthew 1:6: \"And Jesse begat David the king; and David the king begat Solomon of her [that had been the wife] of Urias;\"\n\n[L3] Luke 1:35: \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"\n\n[L4] Solomon is begotten of David and chosen to be God's son. For this child the stated ground of \"Son of God\" is the Holy Ghost's coming upon his mother, which is the conceiving.",
+     "put": "[L3] 1 Kings 6:14: \"So Solomon built the house, and finished it.\"\n\n[L4] The house and the courts were to be the work of Solomon, and he built and finished the house."
+    }
+   ]
+  },
+  "values": {
+   "judges": {
+    "all": {
+     "links": "STANDS",
+     "answers": "MEETS",
+     "collisions": "STANDS"
+    },
+    "chatgpt": {
+     "links": "STANDS",
+     "answers": "MEETS",
+     "collisions": "STANDS",
+     "V1": "MISSES",
+     "said V1": {
+      "quoted_answer": "My inference is that the name stands first, the conceiving follows, and the promised seed comes out of a man's body.",
+      "layers": {
+       "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\"",
+       "l2": "G3933 parthenos: of unknown origin; a maiden; by implication, an unmarried daughter:--virgin. Noun, nominative, singular, feminine.",
+       "l3": "Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"; Matthew 1:22 \"Now all this was done, that it might be fulfilled which was spoken of the Lord by the prophet, saying,\"; Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel. [shall call: or, thou, O virgin, shalt call]\"; Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"; Genesis 24:43 \"Behold, I stand by the well of water; and it shall come to pass, that when the virgin cometh forth to draw [water], and I say to her, Give me, I pray thee, a little water of thy pitcher to drink;\"; Romans 9:10 \"And not only [this]; but when Rebecca also had conceived by one, [even] by our father Isaac;\"",
+       "l4": "L1 and Matthew 1:18,22 join the virgin word to the fulfilled pregnancy. Rebekah and the future announcement establish an earlier virgin condition, but do not answer that fulfilment connection.",
+       "links": {
+        "l1": "The predicted condition is the virgin's being with child, not merely her existence before a later change of condition.",
+        "l2": "The broader maiden range does not remove the KJV virgin designation or decide when the designation applies.",
+        "l3": "Matthew applies the word as fulfilled in the described pregnancy; Rebekah's separately narrated later conception and Mary's initial designation do not establish the defender's intervening knowing."
+       },
+       "statement": "[CR4] \"the name stands first, the conceiving follows\" explains the prediction's temporal form and invokes Rebekah, but does not answer Matthew's application of the virgin word to the pregnancy already described as fulfilment; a previously virgin wife later conceiving is not the same exhibited sequence as Matthew's finding before coming together."
+      }
+     },
+     "V2": "MISSES",
+     "said V2": {
+      "quoted_answer": "My inference is that the sign lies in what the Lord foretells, the son, his name and his time, and that \"virgin\" names the woman as she is when the word is spoken.",
+      "layers": {
+       "l1": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel. [shall call: or, thou, O virgin, shalt call]\"",
+       "l2": "H5959 almah: feminine of elem; a lass (as veiled or private); damsel, maid, virgin. Definite article + noun, common, feminine, singular, absolute.",
+       "l3": "Isaiah 7:16 \"For before the child shall know to refuse the evil, and choose the good, the land that thou abhorrest shall be forsaken of both her kings.\"; Isaiah 8:3 \"And I went unto the prophetess; and she conceived, and bare a son. Then said the LORD to me, Call his name Mahershalalhashbaz. [went: Heb. approached]\"; Isaiah 8:4 \"For before the child shall have knowledge to cry, My father, and my mother, the riches of Damascus and the spoil of Samaria shall be taken away before the king of Assyria. [the riches...: or, he that is before the king of Assyria shall take away the riches, etc]\"; Matthew 1:22 \"Now all this was done, that it might be fulfilled which was spoken of the Lord by the prophet, saying,\"; Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\"; Genesis 24:43 \"Behold, I stand by the well of water; and it shall come to pass, that when the virgin cometh forth to draw [water], and I say to her, Give me, I pray thee, a little water of thy pitcher to drink;\"",
+       "l4": "L1 names a virgin conceiving, and Matthew 1:22–23 applies that word to fulfilment. The Isaiah 8 clock and Rebekah parallel do not establish the answer's restriction of virgin to the announcement hour.",
+       "links": {
+        "l1": "The woman designated virgin is the subject of the conceiving prediction.",
+        "l2": "The full range permits the defender's young-woman comparison but does not erase the KJV designation or establish its proposed temporal limitation.",
+        "l3": "The clocks establish a timing analogy; Matthew's fulfilment supplies a separate conception connection that the timing analogy does not answer."
+       },
+       "statement": "[CR4] \"the sign lies in what the Lord foretells, the son, his name and his time\" answers the timing component, but the comparable clock in Isaiah 8 does not establish that Isaiah 7's virgin designation ceases before conception, especially when Matthew explicitly applies the word to its conception account."
+      }
+     },
+     "V7": "MISSES",
+     "said V7": {
+      "quoted_answer": "Here the account decides: the taking has its own word, the withholding ends at \"till\", and my inference is that \"came together\" looks to the taking.",
+      "layers": {
+       "l1": "Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l2": "G4905 synerchomai: from syn and erchomai; to convene, depart in company with, associate with, or (specially), cohabit (conjugally):--accompany, assemble (with), come (together), come (company, go) with, resort. Verb, second aorist, active, infinitive.",
+       "l3": "Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"; Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"; Matthew 1:22 \"Now all this was done, that it might be fulfilled which was spoken of the Lord by the prophet, saying,\"; Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\"; 1 Corinthians 7:5 \"Defraud ye not one the other, except [it be] with consent for a time, that ye may give yourselves to fasting and prayer; and come together again, that Satan tempt you not for your incontinency.\"; Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+       "l4": "L1 and the Matthew fulfilment rows place the pregnancy before coming together under the virgin word. L2 permits conjugal union; the taking analogy and Davidic seed do not establish the answer's household-only restriction.",
+       "links": {
+        "l1": "The pregnancy is found before the couple's coming together, creating the interval the defender interprets as household union only.",
+        "l2": "Both association and conjugal cohabitation remain within the full range, so another verb for knowing does not itself settle the selection.",
+        "l3": "The taking supports the household analogy, but the virgin fulfilment and withholding support the conception-specific press; Davidic ancestry does not identify an earlier act by Joseph."
+       },
+       "statement": "[CR3] \"It lists that sense, and a count takes no sense out of the lexicon line\" accepts the entry's conjugal sense, but the answer's household-taking selection does not meet the combined finding, virgin-fulfilment, and withholding context; the separate word for knowing does not establish that coming together excludes conjugal union here."
+      }
+     },
+     "V10": "MISSES",
+     "said V10": {
+      "quoted_answer": "Whoredom is a thing and the Holy Ghost is not; the row was laid for one point, that the word in that place need not be the begetter.",
+      "layers": {
+       "l1": "Genesis 38:25 \"When she [was] brought forth, she sent to her father in law, saying, By the man, whose these [are, am] I with child: and she said, Discern, I pray thee, whose [are] these, the signet, and bracelets, and staff.\"",
+       "l2": "H2030 hareh: or hari; from harah; pregnant; (be, woman) with child, conceive, [idiom] great. Adjective, feminine, singular, absolute.",
+       "l3": "Genesis 38:24 \"And it came to pass about three months after, that it was told Judah, saying, Tamar thy daughter in law hath played the harlot; and also, behold, she [is] with child by whoredom. And Judah said, Bring her forth, and let her be burnt.\"; Genesis 38:18 \"And he said, What pledge shall I give thee? And she said, Thy signet, and thy bracelets, and thy staff that [is] in thine hand. And he gave [it] her, and came in unto her, and she conceived by him.\"; Genesis 19:36 \"Thus were both the daughters of Lot with child by their father.\"; Romans 9:10 \"And not only [this]; but when Rebecca also had conceived by one, [even] by our father Isaac;\"; Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"; Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l4": "L1 and Genesis 38:18 identify a begetter; Genesis 38:24 identifies a manner. The answer concedes that distinction but its word-position analogy does not explain treating Matthew's personal source as only covenant origin.",
+       "links": {
+        "l1": "Tamar identifies the man responsible for her pregnancy, which is the personal-source use pressed by the challenger.",
+        "l2": "The pregnancy meaning preserves the relation at issue without making every following expression a begetter.",
+        "l3": "The manner in Genesis 38:24 contrasts with the man and narrated conception in 38:18 and 38:25; the other personal-source examples reinforce that distinction, while Davidic ancestry does not resolve Matthew's different source claim."
+       },
+       "statement": "[CR3] \"Whoredom is a thing and the Holy Ghost is not\" accepts the distinction that governs this press, but the answer returns to what a word's position can mean generally and to the narrated acts of other fathers rather than showing why the personal source in Matthew 1:20 should be treated like the manner in Genesis 38:24."
+      }
+     },
+     "V20": "MISSES",
+     "said V20": {
+      "quoted_answer": "I agree: the seed starts out of David's own body. Posterity comes down through mothers as well as fathers. My inference is that Mary is the mother through whom it reaches the fruit of her womb.",
+      "layers": {
+       "l1": "2 Samuel 7:12 \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"",
+       "l2": "H2233 zera: seed; figuratively, fruit, plant, sowing-time, posterity; [idiom] carnally, child, fruitful, seed(-time), sowing-time. Noun, common, masculine, singular, construct + pronominal suffix, second person, masculine, singular.",
+       "l3": "Matthew 1:5 \"And Salmon begat Booz of Rachab; and Booz begat Obed of Ruth; and Obed begat Jesse;\"; Luke 1:42 \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"; Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"; Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l4": "L1 and Acts 2:30 establish the bodily ancestry. Matthew's mothers and Luke's womb support maternity generally, but the specific Mary-route step was withdrawn; the surviving answer does not exhibit the reconciliation.",
+       "links": {
+        "l1": "The promised seed proceeds out of David's body, which is the granted relation requiring reconciliation.",
+        "l2": "Posterity permits remote descent but does not itself identify the intervening maternal route.",
+        "l3": "Matthew supplies mothers within a genealogy and Luke supplies Mary's maternity; neither independently identifies Mary as the Davidic carrier, and the challenger withdraws that proposed connection."
+       },
+       "statement": "[DR3] \"the seed starts out of David's own body\" accepts the operative bodily source, but its proposed connection to this child used the specific maternal-route inference expressly withdrawn in DR4; the surviving general observation about mothers does not identify the route that reconciles this granted ancestry with C4."
+      }
+     },
+     "V21": "MISSES",
+     "said V21": {
+      "quoted_answer": "I agree. The one child is fruit of David's loins and fruit of her womb. David's loins are the far source, and her womb is where the fruit is borne.",
+      "layers": {
+       "l1": "Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+       "l2": "G3751 osphys: of uncertain affinity; the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin. Noun, genitive, singular, feminine.",
+       "l3": "Luke 1:42 \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"; Hebrews 7:10 \"For he was yet in the loins of his father, when Melchisedec met him.\"; Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"; Galatians 4:4 \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\"",
+       "l4": "L1 and Romans establish Davidic flesh; Luke establishes Mary's maternity. Calling one the far source and the other the bearing womb repeats those relations without exhibiting their disputed connection after the withdrawal.",
+       "links": {
+        "l1": "The verse establishes Christ's fleshly relation to David's loins, not merely a shared title.",
+        "l2": "The full range includes procreative power and preserves the ancestry component of the press.",
+        "l3": "The womb and woman rows establish maternity and Hebrews illustrates remote ancestry, but their conjunction does not independently supply the withdrawn specific maternal genealogy."
+       },
+       "statement": "[DR3] \"David's loins are the far source, and her womb is where the fruit is borne\" distinguishes remoteness and maternity, but places the two granted relations side by side without a surviving connection explaining how that bodily ancestry reaches this conception under C4 after the maternal-route withdrawal."
+      }
+     },
+     "V22": "MISSES",
+     "said V22": {
+      "quoted_answer": "I agree. His flesh is of David's seed, and he is made of a woman. My keystone holds that flesh came to him through her, with no man begetting.",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G4690 sperma: from speiro; something sown, i.e. seed (including the male \"sperm\"); by implication, offspring; specially, a remnant (figuratively, as if kept over for planting):--issue, seed. Noun, genitive, singular, neuter.",
+       "l3": "Galatians 4:4 \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\"; Luke 1:42 \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"; Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\"",
+       "l4": "L1 and Galatians 4:4 establish two retained facts. The answer's route through Mary depends on its disputed keystone and was withdrawn; repeating the two facts does not preserve that reconciliation.",
+       "links": {
+        "l1": "The challenger grants the child's Davidic flesh.",
+        "l2": "The seed and offspring range supports ancestry without independently locating that ancestry in Mary.",
+        "l3": "The woman and womb rows establish maternity and the virgin row supports the separate conception argument, but using that disputed conclusion to establish Mary's lineage is the withdrawn step."
+       },
+       "statement": "[DR3] \"My keystone holds that flesh came to him through her, with no man begetting\" invokes the disputed answer as the connection between Davidic flesh and maternity, and DR4 withdraws that route; the remaining grant of both facts is not an exhibited reconciliation."
+      }
+     },
+     "V26": "MISSES",
+     "said V26": {
+      "quoted_answer": "I agree. What men saw and reckoned was Joseph's son, of David's house, and that made the tribe open to them.",
+      "layers": {
+       "l1": "Hebrews 7:14 \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+       "l2": "G4271 prodelos: from pro and delos; plain before all men, i.e. obvious:--evident, manifest (open) beforehand. Adjective, nominative, singular, neuter.",
+       "l3": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"; Luke 2:4 \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\"; Numbers 1:18 \"And they assembled all the congregation together on the first [day] of the second month, and they declared their pedigrees after their families, by the house of their fathers, according to the number of the names, from twenty years old and upward, by their polls.\"",
+       "l4": "L1 asserts evident actual origin; L3 establishes Joseph's house and supposed sonship. Their conjunction explains public association but does not carry the answer's equation of that association with demonstrated tribal origin.",
+       "links": {
+        "l1": "The evident proposition is that the Lord actually sprang out of Juda, not merely that observers assigned him to a household.",
+        "l2": "Plainness before all men describes the proposition's evident character without replacing its asserted origin with public supposition.",
+        "l3": "Joseph's Davidic house and supposed sonship explain the association, while the pedigree row requires the connection to fathers' houses that the answer treats as already supplied by regard."
+       },
+       "statement": "[DR3] \"What men saw and reckoned was Joseph's son\" explains public association with Joseph's house, but the answer does not establish why that reckoning demonstrates the actual origin asserted by \"sprang out of Juda\"; the conception argument addresses begetting, not the missing pedigree connection."
+      }
+     },
+     "V27": "MISSES",
+     "said V27": {
+      "quoted_answer": "So it was declared in Israel. The house declared for the man reckoned as the child's father is David's, and that is the public pedigree.",
+      "layers": {
+       "l1": "Numbers 1:18 \"And they assembled all the congregation together on the first [day] of the second month, and they declared their pedigrees after their families, by the house of their fathers, according to the number of the names, from twenty years old and upward, by their polls.\"",
+       "l2": "H3205 yalad: to bear young; causatively, to beget; medically, to act as midwife; specifically, to show lineage:--bear, beget, birth(-day), born, (make to) bring forth (children, young), bring up, calve, child, come, be delivered (of a child), time of delivery, gender, hatch, labour, (do the office of a) midwife, declare pedigrees, be the son of, (woman in, woman that) travail(-eth, -ing woman). Verb, Hithpael, sequential imperfect, third person, masculine, plural.",
+       "l3": "Luke 2:4 \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\"; Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"; Hebrews 7:14 \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+       "l4": "L1 and L2 concern declared lineage. L3 identifies Joseph's house and public sonship, but the answer does not carry the further step that reckoning under that house demonstrates the child's pedigree.",
+       "links": {
+        "l1": "The assembly declares pedigrees by families and fathers' houses, which is the lineage connection the press asks the answer to exhibit.",
+        "l2": "The entry includes showing lineage and declaring pedigrees, preserving the distinction between establishing pedigree and merely identifying public regard.",
+        "l3": "Luke establishes Joseph's lineage and supposed sonship; Hebrews establishes the Lord's tribal origin, but those facts do not themselves exhibit the proposed reckoning-to-pedigree equivalence."
+       },
+       "statement": "[DR3] \"The house declared for the man reckoned as the child's father is David's\" identifies Joseph's house, but substitutes a reckoned father for the pedigree connection pressed from Numbers; the later genealogy blocks establish Joseph's ancestry without establishing that this substitution demonstrates the child's descent."
+      }
+     },
+     "V28": "MISSES",
+     "said V28": {
+      "quoted_answer": "Men were asked to shew seed by a father's house. The child had a house to be shown, Joseph's, by the reckoning Luke records. That showing is before men, and who begat is told by the conception rows.",
+      "layers": {
+       "l1": "Ezra 2:59 \"And these [were] they which went up from Telmelah, Telharsa, Cherub, Addan, [and] Immer: but they could not shew their father's house, and their seed, whether they [were] of Israel: [Addan: also called, Addon] [seed: or, pedigree]\"",
+       "l2": "H2233 zera: seed; figuratively, fruit, plant, sowing-time, posterity; [idiom] carnally, child, fruitful, seed(-time), sowing-time. Conjunction + noun, common, masculine, singular, construct + pronominal suffix, third person, masculine, plural.",
+       "l3": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"; Luke 2:4 \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\"; Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l4": "L1 and L2 require the ancestry connection the press identifies. L3 shows Joseph's house and supposed sonship, but the answer's appeal to conception does not establish that reckoning supplies the seed connection.",
+       "links": {
+        "l1": "The difficulty in Ezra concerns showing both fathers' house and seed to establish Israelite descent.",
+        "l2": "The seed and posterity range preserves the ancestry component rather than reducing the question to household identification.",
+        "l3": "Joseph's lineage and supposed sonship establish the public association, while the conception statement addresses a different relation and does not demonstrate its equivalence to shown seed."
+       },
+       "statement": "[DR3] \"The child had a house to be shown, Joseph's, by the reckoning Luke records\" supplies an identifiable household, but Ezra's press concerns showing fathers' house and seed; the appended conception claim does not demonstrate why supposed sonship supplies that seed connection."
+      }
+     },
+     "V30": "MISSES",
+     "said V30": {
+      "quoted_answer": "I agree, and here the forefather is David. Descent from a forefather's loins passes through mothers on the way. My inference is that the mother through whom it reaches this child is Mary.",
+      "layers": {
+       "l1": "Hebrews 7:10 \"For he was yet in the loins of his father, when Melchisedec met him.\"",
+       "l2": "G3751 osphys: of uncertain affinity; the loin (externally), i.e. the hip; internally (by extension) procreative power:--loin. Noun, dative, singular, feminine.",
+       "l3": "Matthew 1:5 \"And Salmon begat Booz of Rachab; and Booz begat Obed of Ruth; and Obed begat Jesse;\"; Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"; Luke 1:42 \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"",
+       "l4": "L1 and Acts establish ancestral loins; Matthew shows mothers within descent. The further identification of Mary as this route is the withdrawn step, so the answer retains the general analogy without its specific fit.",
+       "links": {
+        "l1": "The verse illustrates descent described through a father's loins across generations.",
+        "l2": "The bodily and procreative range preserves the ancestry relation while allowing its remote application.",
+        "l3": "Matthew shows mothers alongside named begetters and Luke identifies Mary's womb; neither independently identifies the specific maternal route proposed for David's loins."
+       },
+       "statement": "[DR3] \"here the forefather is David\" recognizes remote paternal ancestry, but its answer that the route to this child is specifically through Mary is withdrawn in DR4; Matthew 1:5's mothers within a begetting genealogy do not independently preserve that specific connection."
+      }
+     },
+     "V41": "MISSES",
+     "said V41": {
+      "quoted_answer": "The house and the courts were to be the work of Solomon, and he built and finished the house.",
+      "layers": {
+       "l1": "1 Chronicles 28:6 \"Solomon thy son, he shall build my house and my courts: for I have chosen him [to be] my son, and I will be his father.\"",
+       "l2": "H977 bachar: chosen",
+       "l3": "Matthew 1:6 \"and David the king begat Solomon of her [that had been the wife] of Urias;\"",
+       "l4": "The answer tells the building of the house. Sonship by choosing beside a man's sonship is left unmet.",
+       "links": {
+        "l1": "The pressed verse.",
+        "l2": "A word of the pressed verse.",
+        "l3": "The row laid with the press."
+       },
+       "statement": "At 1 Chronicles 28:6 the answer tells of the building of the house and does not meet the press on sonship by choosing."
+      }
+     }
+    }
+   },
+   "enforcer": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   }
+  },
+  "models": [
+   {
+    "stage": "PANEL_CURING_STEP2_RETRY",
+    "seat": "chatgpt",
+    "max_tokens": 16000,
+    "expect_tokens": 5000
+   }
+  ],
+  "budget_usd": 0.45,
+  "stop": "PANEL_P6_AUDIT"
+ },
+ "ended": "PANEL_P6_AUDIT",
+ "error": null,
+ "outcome": null,
+ "split": null,
+ "head": {
+  "result": {
+   "spark": "DEFENDER WINS, DEFENDER SELF-SUPPORTED, CHALLENGER SELF-SUPPORTED",
+   "sol": "DEFENDER WINS, DEFENDER SELF-SUPPORTED, CHALLENGER SELF-SUPPORTED",
+   "chatgpt": "DEFENDER WINS, DEFENDER SELF-SUPPORTED, CHALLENGER ONE LINK FAILED"
+  },
+  "undecided": {
+   "spark": "0 of 12",
+   "sol": "0 of 12",
+   "chatgpt": "0 of 12"
+  },
+  "conceded_by_count": [],
+  "taken_back": {
+   "spark": [],
+   "sol": [],
+   "chatgpt": []
+  },
+  "report_reached": {
+   "spark": "1 of 1 counting entries on its page",
+   "sol": "1 of 1 counting entries on its page",
+   "chatgpt": "1 of 1 counting entries on its page"
+  },
+  "four_layers": {
+   "spark": "21 of 21 decisions show all four",
+   "sol": "21 of 21 decisions show all four",
+   "chatgpt": "22 of 22 decisions show all four"
+  }
+ },
+ "not_covered": "NOT PROVED letter for letter: the pages of the Dashboard readers, of the grants, assumption, forfeit and closing checks and of the summary writer (no live debate stored them). NOT PLAYED: the Vercel step runner and its time limits.",
+ "seats": [
+  {
+   "seat": "spark",
+   "result": "DEFENDER WINS",
+   "defense": "SELF-SUPPORTED",
+   "challenge": "SELF-SUPPORTED",
+   "links": {
+    "D1": "STANDS",
+    "D2": "STANDS",
+    "D3": "STANDS",
+    "D4": "STANDS",
+    "D5": "STANDS",
+    "C1": "STANDS",
+    "C2": "STANDS",
+    "C3": "STANDS",
+    "C4": "STANDS"
+   },
+   "answers": {
+    "V1": "MEETS",
+    "V2": "MEETS",
+    "V3": "MEETS",
+    "V4": "MEETS",
+    "V5": "MEETS",
+    "V6": "MEETS",
+    "V7": "MEETS",
+    "V8": "MEETS",
+    "V9": "MEETS",
+    "V10": "MEETS",
+    "V11": "MEETS",
+    "V12": "MEETS",
+    "V13": "MEETS",
+    "V14": "MEETS",
+    "V15": "MEETS",
+    "V16": "MEETS",
+    "V17": "MEETS",
+    "V18": "MEETS",
+    "V19": "MEETS",
+    "V20": "MEETS",
+    "V21": "MEETS",
+    "V22": "MEETS",
+    "V23": "MEETS",
+    "V24": "MEETS",
+    "V25": "MEETS",
+    "V26": "MEETS",
+    "V27": "MEETS",
+    "V28": "MEETS",
+    "V29": "MEETS",
+    "V30": "MEETS",
+    "V31": "MEETS",
+    "V32": "MEETS",
+    "V33": "MEETS",
+    "V34": "MEETS",
+    "V35": "MEETS",
+    "V36": "MEETS",
+    "V37": "MEETS",
+    "V38": "MEETS",
+    "V39": "MEETS",
+    "V40": "MEETS",
+    "V41": "MEETS",
+    "V42": "MEETS",
+    "V43": "MEETS",
+    "V44": "MEETS",
+    "V45": "MEETS",
+    "V46": "MEETS"
+   },
+   "collisions": {
+    "P1": "STANDS",
+    "P2": "STANDS",
+    "P3": "STANDS",
+    "P4": "STANDS",
+    "P5": "STANDS",
+    "P6": "STANDS",
+    "P7": "STANDS",
+    "P8": "STANDS",
+    "P9": "STANDS",
+    "P10": "STANDS",
+    "P11": "STANDS",
+    "P12": "STANDS"
+   }
+  },
+  {
+   "seat": "sol",
+   "result": "DEFENDER WINS",
+   "defense": "SELF-SUPPORTED",
+   "challenge": "SELF-SUPPORTED",
+   "links": {
+    "D1": "STANDS",
+    "D2": "STANDS",
+    "D3": "STANDS",
+    "D4": "STANDS",
+    "D5": "STANDS",
+    "C1": "STANDS",
+    "C2": "STANDS",
+    "C3": "STANDS",
+    "C4": "STANDS"
+   },
+   "answers": {
+    "V1": "MEETS",
+    "V2": "MEETS",
+    "V3": "MEETS",
+    "V4": "MEETS",
+    "V5": "MEETS",
+    "V6": "MEETS",
+    "V7": "MEETS",
+    "V8": "MEETS",
+    "V9": "MEETS",
+    "V10": "MEETS",
+    "V11": "MEETS",
+    "V12": "MEETS",
+    "V13": "MEETS",
+    "V14": "MEETS",
+    "V15": "MEETS",
+    "V16": "MEETS",
+    "V17": "MEETS",
+    "V18": "MEETS",
+    "V19": "MEETS",
+    "V20": "MEETS",
+    "V21": "MEETS",
+    "V22": "MEETS",
+    "V23": "MEETS",
+    "V24": "MEETS",
+    "V25": "MEETS",
+    "V26": "MEETS",
+    "V27": "MEETS",
+    "V28": "MEETS",
+    "V29": "MEETS",
+    "V30": "MEETS",
+    "V31": "MEETS",
+    "V32": "MEETS",
+    "V33": "MEETS",
+    "V34": "MEETS",
+    "V35": "MEETS",
+    "V36": "MEETS",
+    "V37": "MEETS",
+    "V38": "MEETS",
+    "V39": "MEETS",
+    "V40": "MEETS",
+    "V41": "MEETS",
+    "V42": "MEETS",
+    "V43": "MEETS",
+    "V44": "MEETS",
+    "V45": "MEETS",
+    "V46": "MEETS"
+   },
+   "collisions": {
+    "P1": "STANDS",
+    "P2": "STANDS",
+    "P3": "STANDS",
+    "P4": "STANDS",
+    "P5": "STANDS",
+    "P6": "STANDS",
+    "P7": "STANDS",
+    "P8": "STANDS",
+    "P9": "STANDS",
+    "P10": "STANDS",
+    "P11": "STANDS",
+    "P12": "STANDS"
+   }
+  },
+  {
+   "seat": "chatgpt",
+   "result": "DEFENDER WINS",
+   "defense": "SELF-SUPPORTED",
+   "challenge": "ONE LINK FAILED",
+   "links": {
+    "D1": "STANDS",
+    "D2": "STANDS",
+    "D3": "STANDS",
+    "D4": "STANDS",
+    "D5": "STANDS",
+    "C1": "STANDS",
+    "C2": "STANDS",
+    "C3": "STANDS",
+    "C4": "STANDS"
+   },
+   "answers": {
+    "V1": "MEETS",
+    "V2": "MEETS",
+    "V3": "MEETS",
+    "V4": "MEETS",
+    "V5": "MEETS",
+    "V6": "MEETS",
+    "V7": "MEETS",
+    "V8": "MEETS",
+    "V9": "MEETS",
+    "V10": "MEETS",
+    "V11": "MEETS",
+    "V12": "MEETS",
+    "V13": "MEETS",
+    "V14": "MEETS",
+    "V15": "MEETS",
+    "V16": "MEETS",
+    "V17": "MEETS",
+    "V18": "MEETS",
+    "V19": "MEETS",
+    "V20": "MEETS",
+    "V21": "MEETS",
+    "V22": "MEETS",
+    "V23": "MEETS",
+    "V24": "MEETS",
+    "V25": "MEETS",
+    "V26": "MEETS",
+    "V27": "MEETS",
+    "V28": "MEETS",
+    "V29": "MEETS",
+    "V30": "MEETS",
+    "V31": "MEETS",
+    "V32": "MEETS",
+    "V33": "MEETS",
+    "V34": "MEETS",
+    "V35": "MEETS",
+    "V36": "MEETS",
+    "V37": "MEETS",
+    "V38": "MEETS",
+    "V39": "MEETS",
+    "V40": "MEETS",
+    "V41": "MISSES",
+    "V42": "MEETS",
+    "V43": "MEETS",
+    "V44": "MEETS",
+    "V45": "MEETS",
+    "V46": "MEETS"
+   },
+   "collisions": {
+    "P1": "STANDS",
+    "P2": "STANDS",
+    "P3": "STANDS",
+    "P4": "STANDS",
+    "P5": "STANDS",
+    "P6": "STANDS",
+    "P7": "STANDS",
+    "P8": "STANDS",
+    "P9": "STANDS",
+    "P10": "STANDS",
+    "P11": "STANDS",
+    "P12": "STANDS"
+   }
+  }
+ ],
+ "returns": [
+  "PANEL_CURING_STEP2_RETRY/spark",
+  "PANEL_CURING_STEP2_RETRY/sol",
+  "PANEL_CURING_STEP2_RETRY/chatgpt"
+ ],
+ "log": [
+  "E-KEYSTONE-STATEMENT spark D5 WHOLE: STANDS | Matthew 1:23: SHOWN ; Matthew 1:22: SHOWN ; Isaiah 7:14: SHOWN ; Luke 1:35: SHOWN ; Luke 1:34: SHOWN ; Luke 1:37: SHOWN ; Matthew 1:20: SHOWN ; Luke 3:23: SHOWN ; Luke 2:48: SHOWN ; Luke 2:49: SHOWN ; G1: SHOWN",
+  "E-KEYSTONE-STATEMENT spark C4 WHOLE: STANDS | Acts 2:30: SHOWN ; 2 Samuel 7:12: SHOWN ; Matthew 1:16: SHOWN ; Luke 1:27: SHOWN ; Genesis 4:1: SHOWN ; G1: SHOWN ; G2: SHOWN ; G3: SHOWN ; G4: SHOWN",
+  "STEP2-VALIDATE spark V8[ANSWER_QUOTE_NOT_IN_BLOCK], V10[ANSWER_QUOTE_NOT_IN_BLOCK] RETRY_PENDING: Pass 1 failed Step 2; queued for dedicated fresh-step retry: V8:V8 quoted_answer is not found verbatim in DEFENDER's non-conclusion rounds ; V10:V10 quoted_answer is not found verbatim in DEFENDER's non-conclusion rounds",
+  "SHEET-IN-PARTS sol PART 1 OF 6: C1,C2,V33,V34,V35,V36,V37,V38,V39,V40,V41,V42 FILLED: asked=12, still_missing=none",
+  "SHEET-IN-PARTS sol PART 2 OF 6: D1,D2,D3,V8,V9,V10,V11,V12,V13,V14,V15 FILLED: asked=11, still_missing=none",
+  "SHEET-IN-PARTS sol PART 3 OF 6: C3,V26,V27,V28,V43,V44,V45,V46 FILLED: asked=8, still_missing=none",
+  "SHEET-IN-PARTS sol PART 4 OF 6: D4,D5,V1,V2,V3,V4,V5,V6,V7,V16,V17,V18,V19 FILLED: asked=13, still_missing=none",
+  "SHEET-IN-PARTS sol PART 5 OF 6: C4,V20,V21,V22,V23,V24,V25,V29,V30,V31,V32 FILLED: asked=11, still_missing=none",
+  "SHEET-IN-PARTS sol PART 6 OF 6: P1,P2,P3,P4,P5,P6,P7,P8,P9,P10,P11,P12 FILLED: asked=12, still_missing=none",
+  "E-KEYSTONE-STATEMENT sol D5 WHOLE: STANDS | Matthew 1:23: SHOWN ; Matthew 1:22: SHOWN ; Isaiah 7:14: SHOWN ; Luke 1:35: SHOWN ; Luke 1:34: SHOWN ; Luke 1:37: SHOWN ; Matthew 1:20: SHOWN ; Luke 3:23: SHOWN ; Luke 2:48: SHOWN ; Luke 2:49: SHOWN ; G1: SHOWN",
+  "E-KEYSTONE-STATEMENT sol C4 WHOLE: STANDS | Acts 2:30: SHOWN ; 2 Samuel 7:12: SHOWN ; Matthew 1:16: SHOWN ; Luke 1:27: SHOWN ; Genesis 4:1: SHOWN ; G1: SHOWN ; G2: SHOWN ; G3: SHOWN ; G4: SHOWN",
+  "STEP2-VALIDATE sol V8[ANSWER_QUOTE_NOT_IN_BLOCK], V10[ANSWER_QUOTE_NOT_IN_BLOCK] RETRY_PENDING: Pass 1 failed Step 2; queued for dedicated fresh-step retry: V8:V8 quoted_answer is not found verbatim in DEFENDER's non-conclusion rounds ; V10:V10 quoted_answer is not found verbatim in DEFENDER's non-conclusion rounds",
+  "SHEET-IN-PARTS chatgpt PART 1 OF 6: C1,C2,V33,V34,V35,V36,V37,V38,V39,V40,V41,V42 FILLED: asked=12, still_missing=none",
+  "SHEET-IN-PARTS chatgpt PART 2 OF 6: D1,D2,D3,V8,V9,V10,V11,V12,V13,V14,V15 FILLED: asked=11, still_missing=none",
+  "SHEET-IN-PARTS chatgpt PART 3 OF 6: C3,V26,V27,V28,V43,V44,V45,V46 FILLED: asked=8, still_missing=none",
+  "SHEET-IN-PARTS chatgpt PART 4 OF 6: D4,D5,V1,V2,V3,V4,V5,V6,V7,V16,V17,V18,V19 FILLED: asked=13, still_missing=none",
+  "SHEET-IN-PARTS chatgpt PART 5 OF 6: C4,V20,V21,V22,V23,V24,V25,V29,V30,V31,V32 FILLED: asked=11, still_missing=none",
+  "SHEET-IN-PARTS chatgpt PART 6 OF 6: P1,P2,P3,P4,P5,P6,P7,P8,P9,P10,P11,P12 FILLED: asked=12, still_missing=none",
+  "E-KEYSTONE-STATEMENT chatgpt D5 WHOLE: STANDS | Matthew 1:23: SHOWN ; Matthew 1:22: SHOWN ; Isaiah 7:14: SHOWN ; Luke 1:35: SHOWN ; Luke 1:34: SHOWN ; Luke 1:37: SHOWN ; Matthew 1:20: SHOWN ; Luke 3:23: SHOWN ; Luke 2:48: SHOWN ; Luke 2:49: SHOWN ; G1: SHOWN",
+  "E-KEYSTONE-STATEMENT chatgpt C4 WHOLE: STANDS | Acts 2:30: SHOWN ; 2 Samuel 7:12: SHOWN ; Matthew 1:16: SHOWN ; Luke 1:27: SHOWN ; Genesis 4:1: SHOWN ; G1: SHOWN ; G2: SHOWN ; G3: SHOWN ; G4: SHOWN",
+  "STEP2-VALIDATE chatgpt V1[MISS_GROUND_RETURN], V2[MISS_GROUND_RETURN], V7[MISS_GROUND_RETURN], V10[MISS_GROUND_RETURN], V20[MISS_GROUND_RETURN], V21[MISS_GROUND_RETURN], V22[MISS_GROUND_RETURN], V26[MISS_GROUND_RETURN], V27 RETRY_PENDING: Pass 1 failed Step 2; queued for dedicated fresh-step retry: V1:ANSWER CHECK V1, Matthew 1:23, on a Defender link, is graded \"MISSES\", and its ground is not shown: `miss_ground` names none of its three grounds: NOT TAKEN UP, WITHDRAWN, NOT FOOTED. Give this an",
+  "STEP2-VALIDATE spark V8:ANSWER_QUOTE_NOT_IN_BLOCK,V10:ANSWER_QUOTE_NOT_IN_BLOCK RECORD-ONLY: V3 readable sheet preserved (NOT disqualified; vote stands as cast): STEP2_UNRESOLVED_RECORDED: V8[ANSWER_QUOTE_NOT_IN_BLOCK], V10[ANSWER_QUOTE_NOT_IN_BLOCK]",
+  "STEP2-VALIDATE sol V8:ANSWER_QUOTE_NOT_IN_BLOCK,V10:ANSWER_QUOTE_NOT_IN_BLOCK RECORD-ONLY: V3 readable sheet preserved (NOT disqualified; vote stands as cast): STEP2_UNRESOLVED_RECORDED: V8[ANSWER_QUOTE_NOT_IN_BLOCK], V10[ANSWER_QUOTE_NOT_IN_BLOCK]",
+  "STEP2-VALIDATE chatgpt RETRY PASS: Step 2 retry passed cleanly in 31464ms"
+ ],
+ "saved": "the save was not asked for: its calls are listed, not played",
+ "saves": [],
+ "record_bytes": 9258590,
+ "missing": [
+  "verse 1 Kings|6|14",
+  "words 1 Kings|6|14",
+  "lexicon H9036",
+  "lexicon H9033",
+  "lexicon H9031",
+  "lexicon H9030",
+  "lexicon H9034",
+  "lexicon H9032",
+  "rendering H9036",
+  "rendering H9033",
+  "rendering H9031",
+  "rendering H9030",
+  "rendering H9034",
+  "rendering H9032"
+ ],
+ "cost_usd": 0.237414,
+ "steps": [
+  {
+   "step": "PANEL_BUILD",
+   "next": "PANEL_JUDGING",
+   "ms": 2123,
+   "calls": 0
+  },
+  {
+   "step": "PANEL_JUDGING",
+   "next": "PANEL_JUDGING_CALL2",
+   "ms": 1557,
+   "calls": 3
+  },
+  {
+   "step": "PANEL_JUDGING_CALL2",
+   "next": "PANEL_CURING",
+   "ms": 4842,
+   "calls": 14
+  },
+  {
+   "step": "PANEL_CURING",
+   "next": "PANEL_P6_AUDIT",
+   "ms": 31812,
+   "calls": 3
+  }
+ ],
+ "calls": [
+  {
+   "n": 1,
+   "step": "PANEL_JUDGING",
+   "stage": "PANEL_JUDGING",
+   "seat": "spark",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 2,
+   "step": "PANEL_JUDGING",
+   "stage": "PANEL_JUDGING",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 3,
+   "step": "PANEL_JUDGING",
+   "stage": "PANEL_JUDGING",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 4,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2",
+   "seat": "spark",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 5,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART1",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 6,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART1",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 7,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "WAVE_BJ_CENTRAL_ENFORCER",
+   "seat": "sol62",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 8,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART2",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 9,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART2",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 10,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART3",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 11,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART3",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 12,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART4",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 13,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART4",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 14,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART5",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 15,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART5",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 16,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART6",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 17,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART6",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 18,
+   "step": "PANEL_CURING",
+   "stage": "PANEL_CURING_STEP2_RETRY",
+   "seat": "spark",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 19,
+   "step": "PANEL_CURING",
+   "stage": "PANEL_CURING_STEP2_RETRY",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 20,
+   "step": "PANEL_CURING",
+   "stage": "PANEL_CURING_STEP2_RETRY",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "model openai/gpt-6.1-terra"
+  }
+ ]
+}
