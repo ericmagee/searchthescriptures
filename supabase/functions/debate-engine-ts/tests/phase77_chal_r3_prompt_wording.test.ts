@@ -59,7 +59,7 @@ async function main() {
   await test('T1 (Line 224 / ORACLE_CHAL_C3_COACHING): exact new line 224 text present and old bracket instruction absent', () => {
     const expectedLine224 =
       '  "ORACLE CHALLENGER LINK-ROUND DISCIPLINE. Write complete grammatical sentences throughout (never telegraphic fragments), and place every [L2] line immediately after its governing [L1] verse (or after another [L2] line of that same [L1] verse) with NO untagged summary line between [L1] and [L2].\\n\\n" +';
-    assert.equal(srcLines[223], expectedLine224, 'Line 224 must match operator-approved text verbatim');
+    assert.ok(srcLines.includes(expectedLine224), 'the line must stand whole, verbatim, as the operator approved it');
     assert.ok(
       ORACLE_CHAL_C3_COACHING.includes(
         'ORACLE CHALLENGER LINK-ROUND DISCIPLINE. Write complete grammatical sentences throughout (never telegraphic fragments), and place every [L2] line immediately after its governing [L1] verse (or after another [L2] line of that same [L1] verse) with NO untagged summary line between [L1] and [L2].',

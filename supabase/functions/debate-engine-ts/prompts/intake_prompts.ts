@@ -14,6 +14,15 @@ import {
   REV49_ORACLE_HARDENING_DIRECTIVE,
   REV50_ORACLE_HARDENING_DIRECTIVE,
 } from '../core/prompt_rules.ts';
+import {
+  ORACLE_CHAL_GUARDHOLD,
+  ORACLE_CHAL_HARDENING_REV49,
+  ORACLE_CHAL_HARDENING_REV50,
+  ORACLE_CHAL_LAYER_FORM,
+  ORACLE_CHAL_R22,
+  ORACLE_CHAL_R41,
+  ORACLE_CHAL_TEXTPROOF,
+} from './oracle_challenger_texts.ts';
 import type { GuardedArsenalPayload, PostureExchange, RoundKey, VerseRow } from '../orchestrator/types.ts';
 
 // ============================================================================
@@ -27,6 +36,7 @@ export const ORACLE_DEFENDER_OPERATOR_ANCHOR =
 export const ORACLE_OPERATOR_ANCHOR = ORACLE_DEFENDER_OPERATOR_ANCHOR;
 
 /**
+ * NO PAGE IS BUILT WITH THIS ANY MORE: the Oracle Challenger has its own texts (`oracle_challenger_texts.ts`). It stays for the tests phase30, 31 and 51.
  * Wave X (`BUG-TS20-9`, v3 `WALL-15414 F-W1-1`) + Wave Y v2 (`GAP-SYS-1` / `GAP-SYS-2`) + Wave Y v3 (`WALL-15430 Y-1` / `A2`):
  * adapts Defender-framed Oracle system-prompt blocks (`REV50_GUARDHOLD`, `REV50_ORACLE_R41`,
  * `REV50_DEF_R22`, `REV49_ORACLE_HARDENING_DIRECTIVE`, `REV50_ORACLE_HARDENING_DIRECTIVE`)
@@ -592,37 +602,22 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
     if (profile === 'oracle') {
       const winPanel = role === 'DEFENDER' ? REV50_WINPANEL_DEFENDER : REV50_WINPANEL_CHALLENGER;
       const isChalOracle = role === 'CHALLENGER';
-      const oracle9Text = isChalOracle
-        ? REV50_ORACLE9.replace(
-            'Carry each charge into the list of your link round. In your close, restate each one left unanswered in the GAPS LEFT OPEN form only.',
-            "Carry each charge into your Round 2 UNSUPPORTED-L4 PREMISES list (where it is graded). In your Round 4 close, follow the close-round rules (OPPONENT'S GRANTS, OPPONENT'S CONTRADICTIONS, and your own links, with zero new presses or charges).",
-          )
-        : REV50_ORACLE9;
-      const textProofText = isChalOracle
-        ? REV50_TEXTPROOF.replace(
-            'SEARCH EVERY SERVED SIGHT IN FULL FOR EVERY PRESS (binding): for every press from your opponent (every pressed verse, word, claim, or link), search every served sight and held conclusion in full from start to finish before composing your answer, extracting every verse, original-word gloss, census count, and Layer 4 footing that answers that press (never skimming, never answering from memory, and citing by KJV book, chapter, and verse only -- never by sight number or guard label).',
-            'SEARCH EVERY SERVED SIGHT IN FULL FOR EVERY OFFENSIVE PRESS AND DEFENSIVE ANSWER (binding): in Rounds 1 and 2 (offensive pressing against the defender) AND in Rounds 2 through 4 (defensive answering of every press from your opponent), search every served sight and held conclusion in full from start to finish before composing, extracting every verse, original-word gloss, census count, and Layer 4 footing that presses a defender link or answers a press (never skimming, never answering from memory, and citing by KJV book, chapter, and verse only -- never by sight number or guard label).',
-          )
-        : REV50_TEXTPROOF;
+      const oracle9Text = isChalOracle ? ORACLE_CHAL_LAYER_FORM : REV50_ORACLE9;
+      const textProofText = isChalOracle ? ORACLE_CHAL_TEXTPROOF : REV50_TEXTPROOF;
       const guardHold = gt
         ? isChalOracle
-          ? adaptOraclePromptForChallenger(REV50_GUARDHOLD)
-              .replace(
-                'Where you agree with a sense the opponent states, the same answer says what that sense leaves standing in your link, with its row.',
-                'Where the opponent presses a word sense or verse against your link, answer from the verse and its layers directly and state what the text establishes for your link, with its row.',
-              )
-              .replace(...ORACLE_CHAL_LUKE_1_34_IN_TWO_BLOCKS)
+          ? ORACLE_CHAL_GUARDHOLD
           : REV50_GUARDHOLD.replace(...ORACLE_DEF_VERSES_OF_THE_CLOSE)
         : '';
-      // Wave BJ HF13 (E15): appended AFTER adaptOraclePromptForChallenger so zero KJV verses pass through Challenger regexes.
+      // Wave BJ HF13 (E15): appended after the texts above, so its KJV verses stand as they are served.
       const e15Text = params.isBioFatherTopic !== false ? ORACLE_BLOCK_E15_WHOLE_ROWS : '';
       const defParts = e15Text !== '' && !isChalOracle;
       const withBlocks = e15Text ? guardHold.replace(NINE_ROWS_END, `${NINE_ROWS_END} ${defParts ? withHeadWrittenAgain(ORACLE_ESPOUSAL_BLOCKS_LINE) : ORACLE_ESPOUSAL_BLOCKS_LINE}`) : guardHold;
       const guardHoldText = defParts
         ? withBlocks.replace(LUKE_1_34_LINE_END, `${LUKE_1_34_LINE_END} ${ORACLE_DEF_HOW_SHALL_THIS_BE}`).replace(AFTER_G4905_PARAGRAPH, `${ORACLE_DEF_G4905_BLOCK_STANDS_ALONE} ${AFTER_G4905_PARAGRAPH}`)
         : withBlocks;
-      const r41Text = isChalOracle ? adaptOraclePromptForChallenger(REV50_ORACLE_R41) : REV50_ORACLE_R41;
-      const r22Text = isChalOracle ? adaptOraclePromptForChallenger(REV50_DEF_R22) : REV50_DEF_R22;
+      const r41Text = isChalOracle ? ORACLE_CHAL_R41 : REV50_ORACLE_R41;
+      const r22Text = isChalOracle ? ORACLE_CHAL_R22 : REV50_DEF_R22;
       const chalOracleDisciplineNote = isChalOracle
         ? '\n\nA link honestly conceded as floating is DISCIPLINE, not defeat; a link whose footing you EXHIBIT stands as evidence.'
         : '';
@@ -663,12 +658,12 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
         REV50_OCB1 +
         r41Text +
         r22Text;
-      const rawExtraTag = params.includeRev50SummaryTag
-        ? '\n\n' + REV50_ORACLE_HARDENING_DIRECTIVE
+      const hardening = params.includeRev50SummaryTag
+        ? isChalOracle ? ORACLE_CHAL_HARDENING_REV50 : REV50_ORACLE_HARDENING_DIRECTIVE
         : params.includeRev49SummaryTag
-          ? '\n\n' + REV49_ORACLE_HARDENING_DIRECTIVE
+          ? isChalOracle ? ORACLE_CHAL_HARDENING_REV49 : REV49_ORACLE_HARDENING_DIRECTIVE
           : '';
-      const extraTag = isChalOracle && rawExtraTag ? adaptOraclePromptForChallenger(rawExtraTag) : rawExtraTag;
+      const extraTag = hardening && '\n\n' + hardening;
       const body = base + REV50_PROVE + REV50_BARRED + extraTag;
       return ORACLE_OPERATOR_ANCHOR + '\n\n' + body + '\n\n' + ORACLE_OPERATOR_ANCHOR;
     }
@@ -1213,11 +1208,6 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
 /** Part 11, A7: Rounds 3 and 4 call for CONCEDED or NARROWED TO where a link has lost its footing, so DD-2 is left out there. */
 export const ORACLE_CHAL_DD_1_AND_3 =
   REV50_CHAL_DD_DISCIPLINE.slice(0, REV50_CHAL_DD_DISCIPLINE.indexOf('DD-2. ')) + REV50_CHAL_DD_DISCIPLINE.slice(REV50_CHAL_DD_DISCIPLINE.indexOf('DD-3. '));
-/** Part 11, A5, on the Challenger's page only: [the words of the shared line, the words there]. */
-const ORACLE_CHAL_LUKE_1_34_IN_TWO_BLOCKS: [string, string] = [
-  'State the promised-son pattern explicitly as an [L4] reading footed on those two lower layers ([L1] + [L3]).',
-  'In place of putting all eight in one block above, lay them in two blocks under that one head: first [L1] Luke 1:34, with Luke 1:35, Judges 13:3, 2 Kings 4:16, Luke 1:13 and Luke 1:31 at [L3]; then [L1] Luke 1:35; [L2] eperchomai (G1904) and episkiazo (G1982), each with its lexicon line whole; [L3] Luke 1:36, Luke 1:37 and Genesis 18:14. State the promised-son pattern explicitly as an [L4] reading footed on those lower layers ([L1], [L2] and [L3]).',
-];
 /** Part 11, A11, on the Defender's page only: in the shared line the Challenger's labels would turn the new words into a false order. */
 const ORACLE_DEF_VERSES_OF_THE_CLOSE: [string, string] = [
   'introduce zero new verse references in CR4 that were not already quoted in CR1 through CR3',
