@@ -71,6 +71,19 @@ function odResolveStand(st,sideWon,ks){
 }
 /* The printed score names a keystone only when it is BROKEN, or NULL. */
 function odKsTail(ks){return ks==='BROKEN'||ks==='NULL'?', KS='+ks:'';}
+function odCount(sust,tot,nc,oth){
+ var links=Math.max(0,tot-nc);
+ return (links===0&&nc>0)?(nc+' '+oth+(nc===1?'LINK':'LINKS')+' NOT CHALLENGED'):(sust+'/'+links+' '+oth+'LINKS SUSTAINED'+(nc>0?(', '+nc+' NOT CHALLENGED'):''));
+}
+/* A judge's sheet as it is SHOWN: its score reads as the card does. The stored sheet is untouched. A sheet stored before 12-29 counted the links nobody challenged; its own machine line tells them apart. */
+function odScoreLines(sheet){
+ var raw=String(sheet||''),ld=odLedgerDetail(raw);
+ return raw.replace(/^\[LEDGER DETAIL -- .*\]\n?/gm,'').replace(/^(?:CHALLENGER )?KEYSTONE: (?:(?:[CD]\d+|CK) -- )?(?:HELD|STANDS|NOT CHALLENGED|challenged, not broken|NO FOOTING|NARROWED \(EXCESS\)|NONE(?: \(no keystone named\))?)[ \t]*(?:\n|$(?![\s\S]))/gm,'').replace(/^((DEFENSE|CHALLENGE) STANDING: )(.*)$/gm,function(all,head,side,rest){
+  var tot=ld&&(side==='DEFENSE'?ld.def_total_links:ld.chal_total_links),nc=ld&&(side==='DEFENSE'?ld.def_not_challenged_links:ld.chal_not_challenged_links);
+  rest=rest.replace(/^(?:KEYSTONE HELD|KEYSTONE NOT CHALLENGED|ONE LINK FAILED)\b([^:]*)(?:: one link failed[^.]*\.)?/,'ONE LINK FAILED$1').replace(/ \(KEYSTONE\)/g,'');
+  return head+rest.replace(/(\d+)\/(\d+) (OTHER )?LINKS SUSTAINED, (\d+) NOT CHALLENGED/,function(c,s,t,oth,n){return nc>0&&Number(t)===tot&&Number(n)===nc?odCount(Number(s),tot,nc,oth||''):c;});
+ });
+}
 function odFormatStand(st,sust,tot,ks,sideWon,withDef,notChal){
  var ksDisp=(ks===null||ks===undefined||String(ks).trim()==='')?'':odResolveKs(ks,sideWon);
  var label=odResolveStand(st,sideWon,ksDisp);
@@ -79,8 +92,7 @@ function odFormatStand(st,sust,tot,ks,sideWon,withDef,notChal){
  var hasCnt=(typeof sust==='number'&&typeof tot==='number'&&isFinite(sust)&&isFinite(tot));
  var ncVal=(typeof notChal==='number'&&isFinite(notChal)&&notChal>0)?Math.floor(notChal):0;
  var oth=(label==='KEYSTONE NULL'||ksDisp==='NULL')?'OTHER ':'';
- var cntLinks=hasCnt?Math.max(0,tot-ncVal):0;
- var cntPart=!hasCnt?'':(cntLinks===0&&ncVal>0)?(', '+ncVal+' '+oth+(ncVal===1?'LINK':'LINKS')+' NOT CHALLENGED'):(', '+sust+'/'+cntLinks+' '+oth+'LINKS SUSTAINED'+(ncVal>0?(', '+ncVal+' NOT CHALLENGED'):''));
+ var cntPart=hasCnt?', '+odCount(sust,tot,ncVal,oth):'';
  var def=(withDef&&label!=='ONE LINK FAILED'&&OD_STAND_DEF[label])?(': '+OD_STAND_DEF[label]):'';
  return label+cntPart+def;
 }
@@ -363,7 +375,7 @@ function odOpen(id){
   if(d.cha_r4) h+=turn('Challenger &mdash; '+esc(C)+' &middot; Closing Statement [DR4]','who-cha',odSAN(d.cha_r4));
   var eiMap=(d.bad_testimony_student_report&&d.bad_testimony_student_report.exit_interviews)||null;
   var fsMap=(d.bad_testimony_student_report&&d.bad_testimony_student_report.first_judging_sheets)||null;
-  J.forEach(function(j,i){var eiTxt=(eiMap&&j&&j.seat&&eiMap[j.seat])?('\n\n'+eiMap[j.seat]):'';var fsTxt=(fsMap&&j&&j.seat&&fsMap[j.seat])?('\n\n'+fsMap[j.seat]):'';h+=turn('Panel judge '+(i+1)+' &mdash; '+esc(odJName(j.seat,j.model))+' &middot; '+esc(odJudgeWord(j,d)),'who-syn',odSAN(String(j.verdict_raw||'')+eiTxt+fsTxt));});
+  J.forEach(function(j,i){var eiTxt=(eiMap&&j&&j.seat&&eiMap[j.seat])?('\n\n'+eiMap[j.seat]):'';var fsTxt=(fsMap&&j&&j.seat&&fsMap[j.seat])?('\n\n'+odScoreLines(fsMap[j.seat])):'';h+=turn('Panel judge '+(i+1)+' &mdash; '+esc(odJName(j.seat,j.model))+' &middot; '+esc(odJudgeWord(j,d)),'who-syn',odSAN(odScoreLines(j&&j.verdict_raw)+eiTxt+fsTxt));});
   if(d.bad_testimony_student_report&&d.bad_testimony_student_report.exit_interview_notice){h+=turn('Exit interview','who-syn',odSAN(d.bad_testimony_student_report.exit_interview_notice));}
   if(d.bad_testimony_student_report&&d.bad_testimony_student_report.enabled===true){h+=renderBadTestimonyStudentReportCard(d.bad_testimony_student_report);}
   sh.innerHTML=h;

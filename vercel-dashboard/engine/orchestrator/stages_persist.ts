@@ -586,11 +586,27 @@ export function formatDebateRuntime(sec: number): string {
 const scoreStanding = (standing: string): string =>
   /^KEYSTONE (?:HELD|NOT CHALLENGED)$/i.test(String(standing || '').trim()) ? 'ONE LINK FAILED' : standing;
 const scoreKeystone = (ks: string): string => (ks === 'BROKEN' || ks === 'NULL' ? ks : '');
-const scoreLinesForPrint = (sheet: string): string =>
-  sheet.replace(
-    /^((?:DEFENSE|CHALLENGE) STANDING: )(?:KEYSTONE HELD|KEYSTONE NOT CHALLENGED|ONE LINK FAILED)\b([^:\n]*)(?:: one link failed[^.\n]*\.)?/gm,
-    '$1ONE LINK FAILED$2',
-  );
+/** A judge's sheet as it is SHOWN: its score reads as the first page does. The stored sheet, which the code reads, is untouched. */
+const scoreLinesForPrint = (sheet: string): string => {
+  const ld = parseLedgerDetailLine(sheet);
+  const total = { DEFENSE: ld?.def_total_links, CHALLENGE: ld?.chal_total_links };
+  const open = { DEFENSE: ld?.def_not_challenged_links, CHALLENGE: ld?.chal_not_challenged_links };
+  return sheet
+    .replace(/^\[LEDGER DETAIL -- [^\n]*\]\n?/gm, '')
+    .replace(/^(?:CHALLENGER )?KEYSTONE: (?:(?:[CD]\d+|CK) -- )?(?:HELD|STANDS|NOT CHALLENGED|challenged, not broken|NO FOOTING|NARROWED \(EXCESS\)|NONE(?: \(no keystone named\))?)[ \t]*(?:\n|$(?![\s\S]))/gm, '')
+    .replace(/^((DEFENSE|CHALLENGE) STANDING: )([^\n]*)$/gm, (_all, head: string, side: 'DEFENSE' | 'CHALLENGE', rest: string) =>
+      head +
+      rest
+        .replace(/^(?:KEYSTONE HELD|KEYSTONE NOT CHALLENGED|ONE LINK FAILED)\b([^:]*)(?:: one link failed[^.]*\.)?/, 'ONE LINK FAILED$1')
+        .replace(/ \(KEYSTONE\)/g, '')
+        // A sheet stored before 12-29 counted the links nobody challenged in its second number.
+        .replace(/, (\d+)\/(\d+) (?:OTHER )?LINKS SUSTAINED, (\d+) NOT CHALLENGED/, (count, x: string, y: string, n: string) =>
+          Number(n) > 0 && Number(y) === total[side] && Number(n) === open[side]
+            ? formatStandingDisplay(count.includes('OTHER ') ? 'KEYSTONE NULL' : '', { sustainedLinks: Number(x), totalLinks: Number(y), notChallengedLinks: Number(n), includeDefinition: false }).replace(/^[^,]*/, '')
+            : count,
+        ),
+    );
+};
 
 /** The first page names a keystone only where a judge's own result for it is BROKEN: side, link (older sheets name none, or CK), and the judges who say so. */
 function brokenKeystones(judges: JudgeSeatOutcome[]): string[] {
@@ -1022,7 +1038,7 @@ export function formatDebateMarkdown(
       '- **NARROWING vs. REWRITE.** A narrowing touches at most one Round 1 position sentence of a link (a dropped Round 1 step counts as a changed sentence) and is NARROWED_SPARED only when the kept words by themselves still carry that touched sentence. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is graded CONCEDED. Up to two valid narrowings are spared; each narrowing after the second counts as a failed link.',
       '- **VERSE CITATION (whole-verse rule).** A verse counts as evidence, footing, a witness, or an answer only when its book, chapter, and verse are stated and the exact 1611 KJV wording is written whole. Paraphrased, misquoted, or unreferenced text does not count.',
       '- **VOID PREMISE.** A premise charged without a verbatim quote from an earlier round of the opponent, or charged in terms stronger than its quote, is VOID and counts for neither side; a conceded answer to a void premise is not a concession.',
-      reportWordsFrozen('- **KEYSTONE (both sides).** The keystone is the last line of each side\'s Round 1 declared chain (or topic answer): Dn for Defender and CK for Challenger. A keystone explicitly withdrawn, conceded, textually broken, or contradicted or agreed against by that side\'s own words in any round (automatic concede) collapses that side\'s chain. The score names a keystone only when it is BROKEN' + (frozenKeystoneEnabled() ? ' or NULL' : '') + '. On a judge\'s sheet each side\'s keystone line (KEYSTONE: for Defender, CHALLENGER KEYSTONE: for Challenger) prints HELD (winning side, pressed and not broken), NOT CHALLENGED (no listed press reached the keystone), challenged, not broken (non-winning side, pressed and not broken), BROKEN (broken, withdrawn, or conceded), or NONE (no keystone named). A non-winning side never prints HELD.'),
+      reportWordsFrozen('- **KEYSTONE (both sides).** The keystone is the last line of each side\'s Round 1 declared chain (or topic answer): Dn for Defender and CK for Challenger. A keystone explicitly withdrawn, conceded, textually broken, or contradicted or agreed against by that side\'s own words in any round (automatic concede) collapses that side\'s chain. The score names a keystone only when it is BROKEN' + (frozenKeystoneEnabled() ? ' or NULL' : '') + '. The judge\'s grade of each keystone stands among the links of the judge\'s sheet.'),
     ].join('\n'),
     '**What the standings mean.** Both sides use the same symmetric standing labels with link counts (`X/Y LINKS SUSTAINED`, plus `, N NOT CHALLENGED` when that side has further links that nobody challenged; `X` is the links challenged and standing, `Y` is `X` plus every link that failed, by a challenge or by its own side\'s concession, and a link that nobody challenged is in neither number):',
     [
