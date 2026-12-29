@@ -21,6 +21,9 @@ import type {
   OrchestratorTransports,
 } from '../orchestrator/types.ts';
 
+// These tests hold the rule on a break at a "MEETS" as it is without the builds on a break by meaning; phase315 and phase316 test those.
+for (const n of ['BREAK_BY_MEANING_DEFENDER_ENABLED', 'BREAK_BY_MEANING_CHALLENGER_ENABLED']) delete process.env[n];
+
 const LAYERS_BREAK_DEF: FourLayers = {
   l1: 'Matthew 1:20 "for that which is conceived in her is of the Holy Ghost."',
   l2: 'gennao (G1080): to beget; ek (G1537): out of, origin',

@@ -6,6 +6,7 @@
 import { normalizeForVerbatimMatch } from './factual_appeal.ts';
 import { needsNoLayers } from './answer_check_condition.ts';
 import { statementText } from './decision_statements.ts';
+import { breakRowsOn, givenGroundKept } from './miss_ground_field.ts';
 import { layersLeftBlank } from './readers_layers_rule.ts';
 import {
   countSubstantiveLowerLayers,
@@ -270,10 +271,17 @@ export function takeSheetPartReply(
     }
     return out;
   };
+  // A collision that was graded already is asked for again with its rulings. Where the break stays, the rows given first stand beside those given now.
+  const withRowsGivenFirst = (id: string, x: SheetRawEntry): SheetRawEntry => {
+    const item = part.items.find(i => i.id === id), first = state.entries[id];
+    if (!item || !first) return x;
+    const grade = readSheetEntry(item, x, checklist)?.grade;
+    return breakRowsOn(grade) && readSheetEntry(item, first, checklist)?.grade === grade ? { ...x, ...givenGroundKept(first, x) } : x;
+  };
   const next: SheetPartsState = {
     ...state,
     call_failed: false,
-    entries: { ...state.entries, ...got.entries },
+    entries: { ...state.entries, ...Object.fromEntries(Object.entries(got.entries).map(([id, x]) => [id, withRowsGivenFirst(id, x)])) },
     concede_answers: addAnswers(state.concede_answers, got.concede_answers, answerLink),
     statement_answers: addAnswers(state.statement_answers, got.statement_answers, statementPoint),
     notes,

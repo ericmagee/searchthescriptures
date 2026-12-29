@@ -20,6 +20,9 @@ export const missGroundSwitchOn = (name: string, env?: EnvMap): boolean =>
 export const DEFENDER_MISS_GROUND_SWITCH = 'MISS_GROUND_DEFENDER_ENABLED';
 export const CHALLENGER_MISS_GROUND_SWITCH = 'MISS_GROUND_CHALLENGER_ENABLED';
 
+export const DEFENDER_BREAK_SHOWN_SWITCH = 'BREAK_BY_MEANING_DEFENDER_ENABLED';
+export const CHALLENGER_BREAK_SHOWN_SWITCH = 'BREAK_BY_MEANING_CHALLENGER_ENABLED';
+
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
 /** The verses named in `rows_answered` with an answer beside them. */
@@ -29,6 +32,20 @@ const rowsAnsweredOf = (it: Record<string, unknown>): string[] =>
     if (!text(r.answer)) return [];
     return (Array.isArray(r.rows) ? r.rows : [r.rows]).map(text).filter(Boolean);
   });
+
+/** Whether the rows of a break of that grade are read: by the switch of the seat whose link it breaks. */
+export const breakRowsOn = (grade: unknown): boolean => {
+  const side = /^(DEFENDER|CHALLENGER)_LINK_BROKEN$/.exec(text(grade).toUpperCase().replace(/[\s-]+/g, '_'))?.[1];
+  return Boolean(side) && undecidedPressesFinalEnabled() && missGroundSwitchOn(side === 'DEFENDER' ? DEFENDER_BREAK_SHOWN_SWITCH : CHALLENGER_BREAK_SHOWN_SWITCH);
+};
+
+/** The same rows on a break, kept with its layers, where the check of the seat whose link it breaks is on (`break_shown_defender.ts`). */
+export function withBreakRows<T>(layers: T | undefined, item: unknown): T | undefined {
+  const it = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+  if (!breakRowsOn(text(it.new_grade) || text(it.grade))) return layers;
+  const rows_answered = rowsAnsweredOf(it);
+  return rows_answered.length > 0 ? ({ ...(layers || {}), rows_answered } as T) : layers;
+}
 
 export function missGroundOf(item: unknown): MissGround | undefined {
   if (!item || typeof item !== 'object') return undefined;
@@ -60,21 +77,25 @@ export function withMissGround<T>(layers: T | undefined, item: unknown): T | und
   return miss_ground ? ({ ...(layers || {}), miss_ground } as T) : layers;
 }
 
-type Kept = { miss_ground?: MissGround; l1?: unknown; l2?: unknown; l3?: unknown; l4?: unknown };
+type Kept = { miss_ground?: MissGround; rows_answered?: string[]; l1?: unknown; l2?: unknown; l3?: unknown; l4?: unknown };
 /**
- * Where a judge is asked again and stays on its grade, what the return leaves out of the ground stands as it was given first; the
+ * Where a judge is asked again and stays on its grade, what the return leaves out of the ground, or of the rows of a break, stands as it was given first; the
  * caller compares the grades. Every place that joins a reply to an earlier one uses this. `item`: the entry of the return, for rows given with no `miss_ground` beside them.
  */
 export function groundKept<T>(was: T | null | undefined, now: T | undefined, item?: unknown): T | undefined {
   const first = (was || {}) as Kept, then = { ...(now || {}) } as Kept;
   const w = first.miss_ground, g = then.miss_ground;
-  if (!w && !g) return now;
-  const rows = [...new Set([...(w?.rows || []), ...(g?.rows || []), ...rowsAnsweredOf((item || {}) as Record<string, unknown>)])];
-  const given = Object.fromEntries(Object.entries(g || {}).filter(([, v]) => v !== ''));
-  const miss_ground = { case: '', ...(!g?.case || g.case === w?.case ? w : {}), ...given, ...(rows.length > 0 ? { rows } : {}) };
+  const broken = first.rows_answered || then.rows_answered;
+  if (!w && !g && !broken) return now;
+  const both = (a?: string[], b?: string[]): string[] => [...new Set([...(a || []), ...(b || []), ...rowsAnsweredOf((item || {}) as Record<string, unknown>)])];
   const bare = !(then.l1 || then.l2 || then.l3 || then.l4);
   if (bare) for (const k of ['l1', 'l2', 'l3', 'l4'] as const) if (first[k]) delete then[k]; // an empty layer takes no place of one given
-  return { ...(bare ? first : {}), ...then, miss_ground } as T;
+  const kept = { ...(bare ? first : {}), ...then, ...(broken ? { rows_answered: both(first.rows_answered, then.rows_answered) } : {}) };
+  if (!w && !g) return kept as T;
+  const rows = both(w?.rows, g?.rows);
+  const given = Object.fromEntries(Object.entries(g || {}).filter(([, v]) => v !== ''));
+  const miss_ground = { case: '', ...(!g?.case || g.case === w?.case ? w : {}), ...given, ...(rows.length > 0 ? { rows } : {}) };
+  return { ...kept, miss_ground } as T;
 }
 
 /** The same for an entry as the judge wrote it, before it is read into a sheet; the caller compares the grades. What it gives back is laid over the new entry. */
@@ -93,6 +114,8 @@ export function missGroundText(g: MissGround | undefined): string {
   const quoted = (['link_words', 'press_words', 'answer_words', 'withdrawal', 'not_shown'] as const).filter(k => g[k]).map(k => `${k.replace('_', ' ')} "${g[k]}"`);
   return `GROUND OF THE MISS: ${[g.case, ...quoted, ...(g.rows?.length ? [`rows ${g.rows.join(', ')}`] : [])].filter(Boolean).join('; ')}`;
 }
+
+export const BREAK_ROWS_FORM = '"rows_answered":[{"rows":["Book Ch:V","Book Ch:V"],"answer":"<one sentence>"}]';
 
 /** The two fields in a reply form; they stand on a "MISSES" alone. */
 export const MISS_GROUND_FORM =
