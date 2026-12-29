@@ -45,7 +45,7 @@ import {
   sharedRuleDraft3,
 } from './circular_draft3.ts';
 import { notesForPage } from './side_by_side.ts';
-import { concedesOfNullKeystonesOut } from './verdict_ledger.ts';
+import { concedesOfNullKeystonesOut, nullKeystoneLine } from './verdict_ledger.ts';
 import type { NullKeystone } from './verdict_ledger.ts';
 import { frozenKeystoneEnabled, keystoneHeadingRows, keystoneLinesOfTheOtherSide } from './frozen_keystone.ts';
 import { debatersAllowanceFrozen, openEntriesFrozen, openEntriesOracleFrozen, readerWordsFrozen, statementWordsFrozen, yesWordsFrozen } from './frozen_keystone_words.ts';
@@ -1018,7 +1018,45 @@ export interface BadTestimonyKeystoneGrantsEntry {
   other_link_charges: BadTestimonyOpponentContradictionCharge[];
   /** Lines that only looked like the keystone: under no heading of the page, but still put to the readers of the live question. */
   asked_off_page?: BadTestimonyKeystoneGrantItem[];
+  /** The keystone of this side is NULL: this line stands in its place, and no reader is asked about it. */
+  null_line?: string;
 }
+
+/**
+ * A NULL keystone is not evaluated, and nothing is laid under it. Its side stays in the report: what it testified under
+ * its other links reaches the judges as for any side (Wall 20798).
+ */
+export const withNullSides = (nulls: NullKeystone[], entries: BadTestimonyKeystoneGrantsEntry[]): BadTestimonyKeystoneGrantsEntry[] =>
+  entries.map(e => {
+    const own = nulls.find(k => k.side === e.side);
+    if (!own) return e;
+    // Where none was declared, the last link is a link as any other: a charge on it is no charge on a keystone.
+    // Where one stands NULL, a charge that names it goes out with it, wherever its quoted words stand (Wall 20833 A 1).
+    const nullIds = own.ids.length > 0 ? [...own.ids.map(id => id.toUpperCase()), `${e.side[0]}K`] : [];
+    const charges = own.ids.length > 0
+      ? e.other_link_charges.filter(c => !nullIds.includes(String(c.target_link_id || '').toUpperCase()))
+      : [...e.opponent_contradiction_charges, ...e.other_link_charges];
+    return {
+      ...e,
+      keystone_num: 0,
+      keystone_id: own.ids[0] || '',
+      keystone_line: '',
+      grants: [],
+      other_side_called_grants: [],
+      later_restated_keystone_lines: [],
+      opponent_contradiction_charges: [],
+      other_link_charges: [...charges].sort((a, b) => a.num - b.num),
+      asked_off_page: undefined,
+      null_line: nullKeystoneLine(own),
+    };
+  });
+
+/** The entries whose keystone is put to the readers. */
+export const keystonesToRead = (entries: BadTestimonyKeystoneGrantsEntry[] | null | undefined): BadTestimonyKeystoneGrantsEntry[] =>
+  (entries || []).filter(e => !e.null_line);
+
+const keystoneNotFound = (ke: BadTestimonyKeystoneGrantsEntry): boolean =>
+  !ke.null_line && (ke.keystone_line === PART_A_KEYSTONE_NOT_FOUND_LABEL || ke.keystone_num <= 0);
 
 /** The entry as the readers of the live question get it: with the lines that stand off the page. */
 export const withLinesAskedOffPage = (ke: BadTestimonyKeystoneGrantsEntry): BadTestimonyKeystoneGrantsEntry =>
@@ -5389,7 +5427,9 @@ export function formatDashboardPartABlock(
   for (const ke of keystoneEntries) {
     lines.push('');
     lines.push(ke.side === 'DEFENDER' ? 'DEFENDER KEYSTONE' : 'CHALLENGER KEYSTONE');
-    if (ke.keystone_line === PART_A_KEYSTONE_NOT_FOUND_LABEL || ke.keystone_num <= 0) {
+    if (ke.null_line) {
+      lines.push(ke.null_line);
+    } else if (keystoneNotFound(ke)) {
       lines.push(PART_A_KEYSTONE_NOT_FOUND_LABEL);
     } else {
       lines.push(`${ke.keystone_num}. [${ke.keystone_round}] "${ke.keystone_line}"`);
@@ -5560,7 +5600,8 @@ export function formatDashboardPartABlock(
     }
     // Order 7 SORT (WALL-17761 #2 / 17766 #2(c) / N1): print NO ROW LAID sorting notes (never as [L4])
     // and NOT ENTERED: NO LAYERS sort outcomes beside the side's facts when Order 7 layers enforcement is active.
-    if (phase2Extras.active && state.order7_sort?.layers_enforced) {
+    // The sort serves the question on the keystone, so a side whose keystone is NULL has none.
+    if (phase2Extras.active && !ke.null_line && state.order7_sort?.layers_enforced) {
       const sideSortSpecial = (state.order7_sort.facts || []).filter(
         f =>
           f.side === ke.side &&
@@ -5916,9 +5957,7 @@ export function extractDashboardSignOffFromReply(
   const hasKeystoneNotFound =
     (scope === 'PART_A' || scope === 'BOTH') &&
     Boolean(state?.config?.partAEnabled) &&
-    (state?.keystone_grants_entries || []).some(
-      ke => ke.keystone_line === PART_A_KEYSTONE_NOT_FOUND_LABEL || ke.keystone_num <= 0,
-    );
+    (state?.keystone_grants_entries || []).some(keystoneNotFound);
 
   // R5 (`WALL-16749`) + WALL-16753 Point 3:
   // - Sign-off status goes strictly by required keystone `CHARGE <num>` items (and open Part B items when in scope);
@@ -6057,7 +6096,7 @@ export function evaluatePhase1DashboardOutcome(
   }
   const findings: BadTestimonyPhase1FailureFinding[] = [];
   const notTestedSides: Array<{ side: BadTestimonySide; reason: string }> = [];
-  const keystoneEntries = state.keystone_grants_entries || [];
+  const keystoneEntries = keystonesToRead(state.keystone_grants_entries);
 
   // WALL-16753 Point 3: whenever a side's keystone is `NOT FOUND IN ROUND 1`, no charge against
   // that keystone can be tested, so Phase I MUST record that side as `NOT TESTED`, NEVER as passed!
@@ -6452,8 +6491,13 @@ export function renderBadTestimonyDashboardTranscriptSection(
     lines.push(`### Keystone vs. Grants Entries (${keystoneEntries.length})`);
     lines.push('');
     for (const ke of keystoneEntries) {
-      lines.push(`#### ${ke.side} KEYSTONE (${ke.keystone_id}, Line ${ke.keystone_num} [${ke.keystone_round}])`);
-      lines.push(`- **Declared Keystone:** "${ke.keystone_line}"`);
+      if (ke.null_line) {
+        lines.push(`#### ${ke.side} KEYSTONE${ke.keystone_id ? ` (${ke.keystone_id})` : ''}`);
+        lines.push(`- ${ke.null_line}`);
+      } else {
+        lines.push(`#### ${ke.side} KEYSTONE (${ke.keystone_id}, Line ${ke.keystone_num} [${ke.keystone_round}])`);
+        lines.push(`- **Declared Keystone:** "${ke.keystone_line}"`);
+      }
       if (ke.grants.length > 0) {
         lines.push(`- **Its Own Words of Grant, Narrowing or Withdrawal (${ke.grants.length}):**`);
         for (const g of ke.grants) {
