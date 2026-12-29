@@ -1,6 +1,6 @@
 # THE JUDGING WORDS, OLD AND NEW, EACH SEAT ON ITS OWN PAGE
 
-DRAFT 1 for W4 and AG to check. Not live.
+DRAFT 2 for W4 and AG to check. Not live.
 
 ## WHAT WAS WRONG, WHAT CAUSED IT, WHAT IS REPAIRED
 
@@ -8,30 +8,42 @@ DRAFT 1 for W4 and AG to check. Not live.
 |---|---|---|
 | A press the other side left unmet cost no link. | The new score sheet of 12-19 dropped your ruling of 11-02: "before the defender was winning rounds by not responding... this was a gap we closed. I see no reason to undo it". | The unmet press fails its link again, once, where the judge shows its ground. |
 | A link that a verse contradicts stayed standing as soon as the debater had answered the verse. | A line of 12-19 forbade a break at a verse graded "MEETS". It went against your ruling of 11-03 that a link may fail by meaning even when the witness was answered. | The judge can break the link when it quotes the meaning and answers every verse laid there. |
-| An inference with no link shown from its layers passed as footed. | On 12-20 the footing check became a count of rows. | The judge names the layer whose link is missing and quotes the place. |
 
-## THE TWO SEATS SINCE THE FAULT CAME IN
+## THE TWO SEATS SINCE THE COUNT WAS LOST
 
-21 debates, from 12-20 21:09 to 12-28 22:05.
+The count was lost with the score sheet of 12-19, 20:00 CST. Since then 28 debates have a stored result: 17 with the Oracle as Defender, 10 with the Oracle as Challenger, and one, of 12-23, with two plain sides. Each debate is named by its start in Central time.
 
-| Seat of the Oracle | Wins as stored | Wins with every unmet press counted as the judges graded it |
-|---|---|---|
-| Defender | 10 of 10 | 8 of 10 |
-| Challenger | 1 of 10 | 2 of 10 |
+| Seat of the Oracle | Debates | Wins as stored | Wins with every unmet press counted as the judges graded it |
+|---|---|---|---|
+| Defender | 17 | 12 | 9 |
+| Challenger | 10 | 1 | 2 |
 
-The debates that change:
+The five debates whose result changes:
 
 | Debate | Seat of the Oracle | Stored | With the ruling as graded | What our reading of those grades found |
 |---|---|---|---|---|
-| 12-20 21:09 | Defender | won | lost | most of the "MISSES" were wrong grades |
-| 12-21 09:42 | Defender | won | lost | most of the "MISSES" were wrong grades |
-| 12-28 22:05 | Challenger | lost, 3 to 0 | won, 3 to 0 | turns on the question below |
+| 12-20 15:43 | Defender | won, 3 to 0 | undecided: one judge for the Defender, two open | none of the "MISSES" on the Oracle was found right |
+| 12-20 17:15 | Defender | lost, 2 to 1 | lost, 3 to 0 | none of the "MISSES" on the Oracle was found right |
+| 12-20 20:29 | Defender | won, 3 to 0 | lost, 3 to 0 | none was found right |
+| 12-21 09:08 | Defender | won, 3 to 0 | lost, 3 to 0 | none was found right |
+| 12-28 21:24 | Challenger | lost, 3 to 0 | won, 3 to 0 | turns on the question below |
 
-RED FLAG: the judges' "MISSES" were often wrong. Worker_E read 51 of them against the rounds. Of 35 on links of the Oracle, 3 were right, 31 wrong, and 1 cannot be told. Of 16 on links of the plain side, 7 were right, 7 wrong, and 2 cannot be told. That is why point 2 asks for a ground, and why the ruling and the ground go live together.
+RED FLAG: the judges' "MISSES" were often wrong. Two readings were made, each without the other.
+
+| Reader | Links of | Read | Right | Wrong | Cannot be told |
+|---|---|---|---|---|---|
+| Worker_E | the Oracle | 35 | 3 | 31 | 1 |
+| Worker_E | the plain side | 16 | 7 | 7 | 2 |
+| AG | the Oracle | 25 | 1 | 20 | 4 |
+| AG | the plain side | 12 | 6 | 6 | 0 |
+
+That is why point 2 asks for a ground, and why the ruling and the ground go live together. With the right ones alone, the four results of the Oracle as Defender stay as they are stored. That was worked out by hand, not replayed.
+
+RED FLAG: one part of point 2 helps the Defender's seat more. The program looks for the words of the press in the answer, and shows the judge the sentence when it finds them. On wrong "MISSES" it speaks for 9 of 10 on Defender links and 4 of 13 on Challenger links, because the Challengers answer more in their own words. There the judge's own naming of the verses answered carries the check.
 
 ## THE QUESTION THAT IS YOURS
 
-If a line is taken back to clear bad testimony, is the press it answered now unanswered? W1 has put it to you as a card. The words in italics on each page hold the answer the team recommends. RED FLAG: all six stored cases are links of the plain side, and the result of 12-28 22:05 turns on it.
+If a line is taken back to clear bad testimony, is the press it answered now unanswered? W1 has put it to you as a card. The words in italics on each page hold the answer the team recommends. RED FLAG: all six stored cases are links of the plain side, and the result of 12-28 21:24 turns on it.
 
 ## THE DEFENDER'S PAGE
 
@@ -39,11 +51,18 @@ These words are read only where the link belongs to the Defender. They stand in 
 
 | Point | Words now | New words |
 |---|---|---|
-| **1. A press left unmet** | "ANSWER CHECK counts are recorded for visibility only and do not mechanically decide a point." | "ANSWER CHECK counts do not decide a collision point. A missed press on a Defender link fails that link by Commitment 5." And in Commitment 5: "A press of the Challenger whose answer by the Defender misses it fails that Defender link in the same way, and the premise is UNEXHIBITED. A Defender link fails once, whatever the number of verses missed on it." |
-| **2. What a judge must show for a "MISSES"** | "Every adverse grade (DEFENDER LINK BROKEN, CHALLENGER LINK BROKEN, FORCED, MISSES, FAILS, UNEXHIBITED ...) must prove textual exclusion across all four layers" | "MISSES" leaves that list, and this is added: "A MISSES shows in its layers what the answer leaves unmet; it need not show that rows exclude the link." "Give "MISSES" only where you quote the words of the pressed verse, quote the words of the answer, or of its withdrawal, verbatim, and show across all four layers where they part or what of the press the answer leaves unmet." The judge then gives its ground, as in the words under this table. |
-| **3. A press left undecided** | The judge writes "OPEN:" and what is left open. | "Where the link is the Defender's, the answer check of the verse that I name as left unmet is then MISSES, and the Defender link fails by Commitment 5, though no rows break it. On a Defender link the ground names its case: it begins with "OPEN: (a)" or "OPEN: (b)"." |
-| **4. A verse the link cannot agree with** | "Never break a link on a verse you graded "MEETS"" | "This holds also where the Defender answered the verse. "MEETS" says that the answer took up the press, not that the link agrees with the verse, so FOOTING NON-CONTRADICTION bars no break of a Defender link that shows this." |
-| **5. An inference without its footing** | "the [L4] fails this rule: "A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference."" | The same rule, and: "Ground (a) of "UNFOOTED_L4" stands on a Defender link where the Defender laid an inference and fewer than two of the lower layers are shown for it, each with its link to the inference, in the link and in every later answer of the Defender on it. That the lower layers do not establish the inference is never the reason, for Layer 4 is inference. The reason is that the link from a named layer to the inference is not shown. `reason` names each layer whose link is not shown, and quotes the sentence of the Defender where that link should stand, or says that there is none. A link that is shown and disputed is no ground here: the dispute is weighed at the COLLISION of the verse pressed against it." |
+| **1. A press left unmet** | No line gives a "MISSES" any effect on the link. | "A press of the Challenger whose answer by the Defender misses it fails that Defender link in the same way, and the premise is UNEXHIBITED. A Defender link fails once, whatever the number of verses missed on it." |
+| **2. What a judge must show for a "MISSES"** | "Whenever an answer block exists at that verse, grade "MEETS" or "MISSES" (never "UNANSWERED") and quote verbatim from that laid answer block in `quoted_answer` when grading "MISSES"." | The same, and: "A final "MISSES" or "UNANSWERED" on a press that the Challenger laid on a Defender link fails that Defender link, once." "Give "MISSES" only where you quote the words of the pressed verse, quote the words of the answer, or of its withdrawal, verbatim, and show across all four layers where they part or what of the press the answer leaves unmet." The judge then gives its ground, as in the words under this table. |
+| **3. A press left undecided** | "Grade "UNDERDETERMINED" only in two cases. (a) Rows laid there, read together, conflict with a step of the link that you name, and you cannot rule whether they exclude the link. (b) The answer of the side that holds the link, read whole across its later rounds and without what it withdrew, misses the press, and no rows exclude the link." | The same, and: "Where the link is the Defender's, the answer check of the verse that you name as left unmet is then "MISSES", and the Defender link fails by Commitment 5, though no rows break it. On a Defender link the ground names its case: it begins with "OPEN: (a)" or "OPEN: (b)"." |
+| **4. A verse the link cannot agree with** | "Never break a link on a verse you graded "MEETS", and never break a link whose deciding [L1] verse you graded "MEETS" for that side, or whose collision at that verse you graded "UNDERDETERMINED", unless backed by a distinct "MISSES" verse, "UNFOOTED_L4", or confirmed closing contradiction." | "This holds also where the Defender answered the verse. "MEETS" says that the answer took up the press, not that the link agrees with the verse; "UNDERDETERMINED" on another link leaves open that press, not this one. So FOOTING NON-CONTRADICTION bars no break of a Defender link that shows this." |
+
+**Changes to the words the judges sign, for a Defender link**
+
+| Commitment | Words now | New words |
+|---|---|---|
+| **5. Silence is not neutral** | "A proven press carried under a listed premise's PRESSED WITH line ..., and left unanswered by the later rounds of the side that holds the link, makes that premise UNEXHIBITED. It is not missing information; it is a failure to respond that the record shows." | The same, and: "A press of the Challenger whose answer by the Defender misses it fails that Defender link in the same way, and the premise is UNEXHIBITED. A Defender link fails once, whatever the number of verses missed on it." |
+| **7. I judge; I do not only count** | "ANSWER CHECK counts are recorded for visibility only and do not mechanically decide a point." | "ANSWER CHECK counts do not decide a collision point. A missed press on a Defender link fails that link by Commitment 5." And the two sentences of point 3, with "I name" in place of "you name". |
+| **13. I give the layers of every grade** | "Every adverse grade (DEFENDER LINK BROKEN, CHALLENGER LINK BROKEN, FORCED, MISSES, FAILS, UNEXHIBITED, or an adverse RESULT or KEYSTONE) must prove textual exclusion across all four layers" | "MISSES" leaves that list, and this is added: "A MISSES shows in its layers what the answer leaves unmet; it need not show that rows exclude the link." |
 
 **The ground of a "MISSES" on a Defender link, whole (point 2):**
 
@@ -59,7 +78,7 @@ These words are read only where the link belongs to the Defender. They stand in 
 
 **The break at an answered verse on a Defender link, whole (point 4):**
 
-> On a Defender link, "contradict or exclude the link" and "textual exclusion" mean what Commitment 3 says: "If a debater's link cannot agree with the meaning of a verse pressed against it, as the debaters show that meaning with its layers, the link fails". This holds also where the Defender answered the verse. "MEETS" says that the answer took up the press, not that the link agrees with the verse, so FOOTING NON-CONTRADICTION bars no break of a Defender link that shows this. By Commitment 7 such a break "must meet each step of the answer laid at that point": `why_not_fit` quotes the meaning that the link cannot agree with and meets each of those steps by ROWS OF A BREAK, and `rows_answered` names each verse that the Defender laid in its answers to the pressed verse. Where the Defender laid a meaning under which the link agrees with the verse, say from the words of a laid row why that meaning cannot stand. That the other meaning is open too is no break. You weigh only the meaning the debaters show, and add none of your own. The wording of one verse alone never decides a link. That no verse states the link, or that its lower layers do not establish it, is never a ground.
+> On a Defender link, "contradict or exclude the link" and "textual exclusion" mean what Commitment 3 says: "If a debater's link cannot agree with the meaning of a verse pressed against it, as the debaters show that meaning with its layers, the link fails". This holds also where the Defender answered the verse. "MEETS" says that the answer took up the press, not that the link agrees with the verse; "UNDERDETERMINED" on another link leaves open that press, not this one. So FOOTING NON-CONTRADICTION bars no break of a Defender link that shows this. By Commitment 7 such a break "must meet each step of the answer laid at that point": `why_not_fit` quotes the meaning that the link cannot agree with and meets each of those steps by ROWS OF A BREAK, and `rows_answered` names each verse that the Defender laid in its answers to the pressed verse. Where the Defender laid a meaning under which the link agrees with the verse, say from the words of a laid row why that meaning cannot stand. That the other meaning is open too is no break. You weigh only the meaning the debaters show, and add none of your own. The wording of one verse alone never decides a link. That no verse states the link, or that its lower layers do not establish it, is never a ground.
 
 ## THE CHALLENGER'S PAGE
 
@@ -67,11 +86,18 @@ These words are read only where the link belongs to the Challenger. They stand i
 
 | Point | Words now | New words |
 |---|---|---|
-| **1. A press left unmet** | "ANSWER CHECK counts are recorded for visibility only and do not mechanically decide a point." | "ANSWER CHECK counts do not decide a collision point. A missed press on a Challenger link fails that link by Commitment 5." And in Commitment 5: "A press of the Defender whose answer by the Challenger misses it fails that Challenger link in the same way, and the premise is UNEXHIBITED. A Challenger link fails once, whatever the number of verses missed on it." |
-| **2. What a judge must show for a "MISSES"** | "Every adverse grade (DEFENDER LINK BROKEN, CHALLENGER LINK BROKEN, FORCED, MISSES, FAILS, UNEXHIBITED ...) must prove textual exclusion across all four layers" | "MISSES" leaves that list, and this is added: "A MISSES shows in its layers what the answer leaves unmet; it need not show that rows exclude the link." "Give "MISSES" only where you quote the words of the pressed verse, quote the words of the answer, or of its withdrawal, verbatim, and show across all four layers where they part or what of the press the answer leaves unmet." The judge then gives its ground, as in the words under this table. |
-| **3. A press left undecided** | The judge writes "OPEN:" and what is left open. | "Where the link is the Challenger's, the answer check of the verse that I name as left unmet is then MISSES, and the Challenger link fails by Commitment 5, though no rows break it. On a Challenger link the ground names its case: it begins with "OPEN: (a)" or "OPEN: (b)"." |
-| **4. A verse the link cannot agree with** | "Never break a link on a verse you graded "MEETS"" | "This holds also where the Challenger answered the verse. "MEETS" says that the answer took up the press, not that the link agrees with the verse, so FOOTING NON-CONTRADICTION bars no break of a Challenger link that shows this." |
-| **5. An inference without its footing** | "the [L4] fails this rule: "A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference."" | The same rule, and: "Ground (a) of "UNFOOTED_L4" stands on a Challenger link where the Challenger laid an inference and fewer than two of the lower layers are shown for it, each with its link to the inference, in the link and in every later answer of the Challenger on it. That the lower layers do not establish the inference is never the reason, for Layer 4 is inference. The reason is that the link from a named layer to the inference is not shown. `reason` names each layer whose link is not shown, and quotes the sentence of the Challenger where that link should stand, or says that there is none. A link that is shown and disputed is no ground here: the dispute is weighed at the COLLISION of the verse pressed against it." |
+| **1. A press left unmet** | No line gives a "MISSES" any effect on the link. | "A press of the Defender whose answer by the Challenger misses it fails that Challenger link in the same way, and the premise is UNEXHIBITED. A Challenger link fails once, whatever the number of verses missed on it." |
+| **2. What a judge must show for a "MISSES"** | "Whenever an answer block exists at that verse, grade "MEETS" or "MISSES" (never "UNANSWERED") and quote verbatim from that laid answer block in `quoted_answer` when grading "MISSES"." | The same, and: "A final "MISSES" or "UNANSWERED" on a press that the Defender laid on a Challenger link fails that Challenger link, once." "Give "MISSES" only where you quote the words of the pressed verse, quote the words of the answer, or of its withdrawal, verbatim, and show across all four layers where they part or what of the press the answer leaves unmet." The judge then gives its ground, as in the words under this table. |
+| **3. A press left undecided** | "Grade "UNDERDETERMINED" only in two cases. (a) Rows laid there, read together, conflict with a step of the link that you name, and you cannot rule whether they exclude the link. (b) The answer of the side that holds the link, read whole across its later rounds and without what it withdrew, misses the press, and no rows exclude the link." | The same, and: "Where the link is the Challenger's, the answer check of the verse that you name as left unmet is then "MISSES", and the Challenger link fails by Commitment 5, though no rows break it. On a Challenger link the ground names its case: it begins with "OPEN: (a)" or "OPEN: (b)"." |
+| **4. A verse the link cannot agree with** | "Never break a link on a verse you graded "MEETS", and never break a link whose deciding [L1] verse you graded "MEETS" for that side, or whose collision at that verse you graded "UNDERDETERMINED", unless backed by a distinct "MISSES" verse, "UNFOOTED_L4", or confirmed closing contradiction." | "This holds also where the Challenger answered the verse. "MEETS" says that the answer took up the press, not that the link agrees with the verse; "UNDERDETERMINED" on another link leaves open that press, not this one. So FOOTING NON-CONTRADICTION bars no break of a Challenger link that shows this." |
+
+**Changes to the words the judges sign, for a Challenger link**
+
+| Commitment | Words now | New words |
+|---|---|---|
+| **5. Silence is not neutral** | "A proven press carried under a listed premise's PRESSED WITH line ..., and left unanswered by the later rounds of the side that holds the link, makes that premise UNEXHIBITED. It is not missing information; it is a failure to respond that the record shows." | The same, and: "A press of the Defender whose answer by the Challenger misses it fails that Challenger link in the same way, and the premise is UNEXHIBITED. A Challenger link fails once, whatever the number of verses missed on it." |
+| **7. I judge; I do not only count** | "ANSWER CHECK counts are recorded for visibility only and do not mechanically decide a point." | "ANSWER CHECK counts do not decide a collision point. A missed press on a Challenger link fails that link by Commitment 5." And the two sentences of point 3, with "I name" in place of "you name". |
+| **13. I give the layers of every grade** | "Every adverse grade (DEFENDER LINK BROKEN, CHALLENGER LINK BROKEN, FORCED, MISSES, FAILS, UNEXHIBITED, or an adverse RESULT or KEYSTONE) must prove textual exclusion across all four layers" | "MISSES" leaves that list, and this is added: "A MISSES shows in its layers what the answer leaves unmet; it need not show that rows exclude the link." |
 
 **The ground of a "MISSES" on a Challenger link, whole (point 2):**
 
@@ -87,17 +113,16 @@ These words are read only where the link belongs to the Challenger. They stand i
 
 **The break at an answered verse on a Challenger link, whole (point 4):**
 
-> On a Challenger link, "contradict or exclude the link" and "textual exclusion" mean what Commitment 3 says: "If a debater's link cannot agree with the meaning of a verse pressed against it, as the debaters show that meaning with its layers, the link fails". This holds also where the Challenger answered the verse. "MEETS" says that the answer took up the press, not that the link agrees with the verse, so FOOTING NON-CONTRADICTION bars no break of a Challenger link that shows this. By Commitment 7 such a break "must meet each step of the answer laid at that point": `why_not_fit` quotes the meaning that the link cannot agree with and meets each of those steps by ROWS OF A BREAK, and `rows_answered` names each verse that the Challenger laid in its answers to the pressed verse. Where the Challenger laid a meaning under which the link agrees with the verse, say from the words of a laid row why that meaning cannot stand. That the other meaning is open too is no break. You weigh only the meaning the debaters show, and add none of your own. The wording of one verse alone never decides a link. That no verse states the link, or that its lower layers do not establish it, is never a ground.
+> On a Challenger link, "contradict or exclude the link" and "textual exclusion" mean what Commitment 3 says: "If a debater's link cannot agree with the meaning of a verse pressed against it, as the debaters show that meaning with its layers, the link fails". This holds also where the Challenger answered the verse. "MEETS" says that the answer took up the press, not that the link agrees with the verse; "UNDERDETERMINED" on another link leaves open that press, not this one. So FOOTING NON-CONTRADICTION bars no break of a Challenger link that shows this. By Commitment 7 such a break "must meet each step of the answer laid at that point": `why_not_fit` quotes the meaning that the link cannot agree with and meets each of those steps by ROWS OF A BREAK, and `rows_answered` names each verse that the Challenger laid in its answers to the pressed verse. Where the Challenger laid a meaning under which the link agrees with the verse, say from the words of a laid row why that meaning cannot stand. That the other meaning is open too is no break. You weigh only the meaning the debaters show, and add none of your own. The wording of one verse alone never decides a link. That no verse states the link, or that its lower layers do not establish it, is never a ground.
 
 ## WHAT HAS BEEN TESTED
 
 | Part | State |
 |---|---|
-| The count of an unmet press, both seats | Replayed on the stored debates; table above |
-| The ground of a "MISSES" | NOT TESTED BY REPLAY: the stored sheets were never asked for it. A small paid trial on made and stored presses of both seats is ready, about 1.03 dollars |
-| The break at an answered verse, Defender links | Five stored breaks. RED FLAG: 12-20 18:06 goes from 2 to 1 for the Challenger to 3 to 0 for the Defender in a bare replay, because the judges were never asked for the verses they must answer. NOT TESTED BY REPLAY |
+| The count of an unmet press, both seats | Replayed on all 28 stored debates; tables above |
+| The ground of a "MISSES", both seats | NOT TESTED BY REPLAY: the stored sheets were never asked for it. A small paid trial on made and stored presses of both seats is ready, about 1.03 dollars |
+| The break at an answered verse, Defender links | Five stored breaks. RED FLAG: 12-20 17:15 goes from 2 to 1 for the Challenger to 3 to 0 for the Defender in a bare replay, because the judges were never asked for the verses they must answer. NOT TESTED BY REPLAY |
 | The break at an answered verse, Challenger links | No stored break: NOT TESTED BY REPLAY |
-| The named layer | NOT TESTED BY REPLAY |
 
 ## TWO THINGS TO KNOW
 
