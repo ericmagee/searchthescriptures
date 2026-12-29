@@ -58,6 +58,7 @@ import {
   undecidedPressesFinalEnabled,
 } from '../core/undecided_presses.ts';
 import { missedPressGradeWords, missedPressVetoLine } from '../core/missed_press_page.ts';
+import { missGroundLines } from '../core/miss_ground_page.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 import {
   applyReadersLayersRule,
@@ -1391,6 +1392,7 @@ export function buildWaveBjLedgerRules1To4Lines(opts: {
     '   - ' + getEffectiveWaveBjL4FootingRule(),
     meetsWords('3. ANSWER CHECKS (`answer_checks[]`): Grade every pressed verse ID in the checklist as exactly one of: "MEETS", "MISSES", or "UNANSWERED".'),
     missedPressGradeWords('   - STRICT UNANSWERED RULE: Grade "UNANSWERED" ONLY when NO answer block exists at that pressed verse. Whenever an answer block exists at that verse, grade "MEETS" or "MISSES" (never "UNANSWERED") and quote verbatim from that laid answer block in `quoted_answer` when grading "MISSES".', true),
+    ...missGroundLines('   - ', true),
     applyUndecidedToJudgeHalfAnswerRule('   - HALF-ANSWER RULE (symmetric both sides): When a debater\'s answer handles only half of a pressed verse and misses the operative half that decides the point, grade "MISSES" -- never "MEETS". Symmetrically, a judge break that addresses only half of a side\'s laid answer (ignoring laid [L1]-[L3] witnesses standing in that block or round) is a misreading and NEVER a failed link; a "MISSES" grade, like a break, that addresses only half or a truncated excerpt of a side\'s laid answer (ignoring laid [L1]-[L3] witnesses standing in that block or round) is a misreading and never valid; NEVER grade "MISSES" or a collision break by treating the opposing side\'s contested [L4] reading as bare [L1] text, and apply the identical scrutiny to Defender and Challenger alike.'),
     '4. COLLISIONS (`collisions[]`): Grade every collision ID in the checklist as exactly one of: "STANDS", "DEFENDER_LINK_BROKEN", "CHALLENGER_LINK_BROKEN", or "UNDERDETERMINED".',
     applyUndecidedToTextualBreaksOnly(
@@ -2506,6 +2508,7 @@ export function buildCentralEnforcerMessages(
       ),
       ...rowsOfABreakForEnforcer(),
       missedPressGradeWords('4. Enforce STRICT UNANSWERED: `UNANSWERED` applies ONLY when no answer block exists at that pressed verse.', true),
+      ...missGroundLines('   ', true),
       otherCollisionWords('5. Enforce FOOTING NON-CONTRADICTION: never break a link on a verse graded `MEETS`, and never break a link whose deciding `[L1]` verse you graded `MEETS` for that side, or whose collision at that verse you graded `UNDERDETERMINED`, unless backed by a distinct `MISSES` verse, `UNFOOTED_L4`, or confirmed closing contradiction.', '`'),
       keptLimbWordsFrozen('5b. Enforce the KEPT-LIMB RULE (both sides): a narrowing touches at most one Round 1 position sentence of a link; a dropped Round 1 step counts as a changed sentence; count each once. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is "CONCEDED". A narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries the touched sentence of that side\'s Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side\'s own grant of a fact a Round 1 position sentence of that link needs, and no kept words of that side carry the sentence without that fact. ROUND 1 POSITION DEFINITION (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (from the Challenger\'s declared [DR1] chain when declared, or [DR3] premise number k when no [DR1] chain was declared), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by link k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence).'),
       '5c. Enforce the KEYSTONE CONCEDE RULE (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic); the checklist marks it `is_keystone: true` (D<n> for the defender; C<n> or CK for the challenger). Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED"; no kept words spare it, and the kept-limb test does not apply. Words quoted from the other side are not that side\'s own words. `reason` MUST quote the keystone line and those words, each whole and with its round tag, and `layers` MUST show the rows that set the two apart. Both sides\' keystones take the same link grades ("STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4"); when separate ID CK is graded "UNFOOTED_L4" alongside numbered C<k> links, include `"same_as": {"link":"C<k>","ck_line":"...","link_line":"..."}` or `"same_as":"NONE"`.',
@@ -2687,6 +2690,7 @@ export function buildReconsiderationUserPrompt(
       wfOn
         ? '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists, `rows_answered` answering every printed row of that side, and `missed_half` (words of the pressed verse left out) when that side\'s meaning is not ruled against.'
         : '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists.',
+      ...missGroundLines('  * ', true),
       ...enforcerIsNoGround(),
       noRowLiftsFrozen('- KEYSTONE CONCEDE RULE (both sides): a side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it. On a keystone the Central Enforcer grades `CONCEDED` on that ground, `HOLD` stands only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.'),
       ...(conseqOn ? [`- ${VERBATIM_LINKS_RULE_LINE}`] : []),
@@ -2721,6 +2725,7 @@ export function buildReconsiderationUserPrompt(
     wfOn
       ? '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists, `rows_answered` answering every printed row of that side, and `missed_half` (words of the pressed verse left out) when that side\'s meaning is not ruled against.'
       : '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists.',
+    ...missGroundLines('  * ', true),
     ...(prints.length > 0
       ? [reconWordsDraft3(getEffectiveReconShownWords()), ...(prints.some(p => p.lift) ? [LIFT_WORDS] : []), reconShownForms(prints)]
       : ['- `HOLD`: keep your grade ONLY by directly refuting the Enforcer\'s cited `[L1]-[L3]` rows across all four layers (`layers.l1`..`layers.l4`)' + excepted + '.']),
@@ -2838,6 +2843,7 @@ export function buildFinalOversightMessages(
     'You are the FINAL-ITEM OVERSIGHT seat (`E-OVERSIGHT-FINAL`), running AFTER Reconsideration. Review ONLY the final adverse items, every "NARROWED_SPARED" link, and each side\'s keystone (and any `0 vs 0` alarm seats) below strictly from the 1611 KJV and debate transcript:',
     `- For each \`(seat, item_id)\`, emit \`"APPROVE"\` or \`"VETO"\` with full four-layer proof (\`layers.l1\`..\`layers.l4\`; ${CHAPTER2_LAYER4_RULE_VERBATIM})${answerCheckConditionEnabled() ? '; an APPROVE of a check graded MEETS holds \`reason\` alone' : ''}; or \`"ENFORCE_CONCEDED"\` with the proof that its rule below requires.`,
     missedPressGradeWords('- HALF-ANSWER MISREADING & TEXTUAL-BREAKS-ONLY (applies to BOTH collision breaks AND `answer_check` `MISSES` grades): Inspect `pressed_verse`, `quoted_answer`, `why_not_fit`, and the answering side\'s full laid answer block in the transcript directly. VETO any collision break (`DEFENDER_LINK_BROKEN` / `CHALLENGER_LINK_BROKEN`) OR `answer_check` `MISSES` grade that addresses only half or a truncated excerpt of a side\'s laid answer while ignoring laid `[L1]-[L3]` witnesses standing in that block or round (including any laid verses listed in `omitted_laid_verses` that answer the charge, and any `why_not_fit` that lists `MEETS:` steps without refuting each named step -- a misreading is NEVER a failed link or valid `MISSES`). VETO any non-textual collision break (only textual breaks count at collisions; a bare flip of the keystone by count without a textual break is NOT a collision break) and VETO any override that recasts the debater\'s stated link into an unmade claim, ignores laid `[L1]-[L3]` verses listed in `omitted_laid_verses` that answer the charge, treats the opposing side\'s contested `[L4]` reading as bare `[L1]` text, or rejects a footed `[L4]` inference as unstated.' + vetoUnmetAnswer(), false),
+    ...missGroundLines('- ', false),
     '- ' +
       getEffectiveWaveBjL4FootingRule(undefined, true) +
       oversightVetoWords(commit12GroundADraft5Enabled()

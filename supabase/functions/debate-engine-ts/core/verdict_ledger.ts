@@ -10,6 +10,10 @@
 import { frozenKeystoneEnabled } from './frozen_keystone_words.ts';
 import { challengerLinksWithMissedPress } from './missed_press_challenger.ts';
 import { defenderLinksWithMissedPress } from './missed_press_defender.ts';
+import { defenderMissesWithoutGround, type GroundNotShown } from './miss_ground_defender.ts';
+import { missGroundReturns } from './miss_ground_returns.ts';
+import { missGroundCounts, missGroundMark } from './miss_ground_page.ts';
+import type { MissGround } from './miss_ground_field.ts';
 import type { ReconShown } from './recon_shown.ts';
 import { reasonIsCircular, struckAsCircular } from './break_words.ts';
 import { keystoneStatementEnabled, parseKeystoneEntries, type KeystoneEntry } from './keystone_statement.ts';
@@ -259,6 +263,8 @@ export interface FourLayers {
   given_twice?: string[];
   /** How these words and rows lead to the decision, in the words of the model that decided (`decision_statements.ts`). */
   statement?: string;
+  /** The ground of a "MISSES" (`miss_ground_field.ts`). */
+  miss_ground?: MissGround;
 }
 
 export interface CanonicalLink {
@@ -845,6 +851,7 @@ export interface PressOnLink {
   side: LedgerSide;
   verse: string;
   link: string;
+  means?: string;
 }
 
 export interface DeriveSeatOptions {
@@ -858,6 +865,8 @@ export interface DeriveSeatOptions {
   /** The presses whose "MISSES" or "UNANSWERED" fails their link; absent where the setting is off. */
   defender_presses_on_links?: PressOnLink[] | null;
   challenger_presses_on_links?: PressOnLink[] | null;
+  /** The rounds in which the ground of a "MISSES" is looked up; absent where that seat's check is off. */
+  defender_miss_ground_rounds?: Record<string, string | null | undefined> | null;
 }
 
 export interface SideStandingLinkSummary {
@@ -891,6 +900,8 @@ export interface DerivedSeatOutcome {
   def_keystone_named?: boolean;
   chal_keystone_named?: boolean;
   unfinished_sheet?: boolean;
+  /** Each "MISSES" that fails no link because its ground is not shown. */
+  ground_not_shown?: GroundNotShown[];
   def_breakdown: SideBreakdown;
   chal_breakdown: SideBreakdown;
   def_links_summary?: SideStandingLinkSummary;
@@ -942,6 +953,7 @@ export interface LedgerDefect {
     | 'OTHER_LINK_NOT_NAMED'
     | 'UNDECIDED_PRESSES_RETURN'
     | 'OPEN_CASE_RETURN'
+    | 'MISS_GROUND_RETURN'
     | 'SILENCE_IS_THE_ONLY_GROUND'
     | 'INTERNAL_CONTRADICTION'
     | 'NARROWED_BROKEN_CONTRADICTION'
@@ -5305,6 +5317,9 @@ export function validateJudgeLedger(
     );
     defects.push(...findUndecidedPressesJudgeDefects(ledger, checklist, requireLinks));
   }
+  for (const r of missGroundReturns(ledger.answer_checks || [], checklist, rounds, sameVerse)) {
+    defects.push({ item_id: r.id, code: 'MISS_GROUND_RETURN', reason: r.line, send_line: r.line });
+  }
   if (silenceNotAGroundEnabled()) defects.push(...decisionsGroundedOnSilence(ledger));
   if (circularGroundQuoted()) defects.push(...validateCircularGrounds(ledger.links || [], rounds, checklist, kjvCheckFn));
 
@@ -5684,6 +5699,9 @@ export function checklistWithNullKeystones(checklist: CanonicalChecklist, nulls:
   };
 }
 
+/** Whether two references name one verse. */
+export const sameVerse = (a: string, b: string): boolean => (normVerseRef(a) || normText(a)) === (normVerseRef(b) || normText(b));
+
 /**
  * Pure Permanent 3-Line Symmetric Reducer (`Rulings 184 & 185`, `L1`):
  * - `NULL` / empty ledger fails closed safely to `UNDERDETERMINED` (zero throw).
@@ -5745,9 +5763,9 @@ export function deriveSeatOutcome(
     };
   }
 
-  const sameVerse = (a: string, b: string): boolean => (normVerseRef(a) || normText(a)) === (normVerseRef(b) || normText(b));
   const defenderPresses = (opts?.defender_presses_on_links || []).filter(p => !isNullLink(nulls, p.link));
   const challengerPresses = (opts?.challenger_presses_on_links || []).filter(p => !isNullLink(nulls, p.link));
+  const defenderNoGround = opts?.defender_miss_ground_rounds ? defenderMissesWithoutGround(ansArr, defenderPresses, opts.defender_miss_ground_rounds, sameVerse) : [];
   const cfoSet = new Set((opts?.cfo_sides || []).map(s => String(s || '').trim().toUpperCase()));
   const cfoDef = cfoSet.has('DEFENDER');
   const cfoChal = cfoSet.has('CHALLENGER');
@@ -5807,7 +5825,7 @@ export function deriveSeatOutcome(
     const seenNarrowed = new Set<string>();
     let narrowedSpared = 0;
     // Each seat has its own rule, in its own file.
-    const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr, defenderPresses, sameVerse) : challengerLinksWithMissedPress(ansArr, challengerPresses, sameVerse);
+    const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr.filter(a => !defenderNoGround.some(g => g.id === a?.id)), defenderPresses, sameVerse) : challengerLinksWithMissedPress(ansArr, challengerPresses, sameVerse);
 
     for (const l of sideLinks) {
       const id = l.id.trim().toUpperCase();
@@ -6298,6 +6316,7 @@ export function deriveSeatOutcome(
   const broken_lines_flag = brokenParts.length > 0 ? brokenParts.join(', ') : 'none';
 
   return {
+    ...(defenderNoGround.length > 0 ? { ground_not_shown: defenderNoGround } : {}),
     verdict_tag,
     result_word,
     defense_standing,
@@ -6582,7 +6601,8 @@ export function renderLedgerMarkdown(
         ? ` -- ${a.weigh_first_lacks.join(' -- ')}`
         : '';
     const lay = [fmtLayers(a.layers), a.quote_not_found ? QUOTE_NOT_FOUND : ''].filter(Boolean).join(' -- ');
-    return `- ${a.id} (${a.side} ${a.verse}): ${a.grade}${ne}${q}${ra}${mh}${wfLacks}${lay ? ` -- ${lay}` : ''}${fmtPartChange('answer_check', a.id)}`;
+    const ng = missGroundMark(a.id, derived.ground_not_shown);
+    return `- ${a.id} (${a.side} ${a.verse}): ${a.grade}${ne}${ng}${q}${ra}${mh}${wfLacks}${lay ? ` -- ${lay}` : ''}${fmtPartChange('answer_check', a.id)}`;
   });
 
   const colLines = (ledger.collisions || []).map(c => {
@@ -6788,6 +6808,7 @@ export function renderLedgerMarkdown(
     '',
     'ANSWER CHECKS',
     ...(ansLines.length ? ansLines : ['- none']),
+    ...missGroundCounts(derived.ground_not_shown),
     '',
     'COLLISIONS',
     ...(colLines.length ? colLines : ['- none']),

@@ -22,7 +22,7 @@ export function pressesOnDefenderLinks(checklist: Pick<CanonicalChecklist, 'pres
   for (const p of checklist?.pressed_verses || []) {
     const link = up(p.target_link);
     if (p.side !== 'DEFENDER' || !link || link.startsWith('UNLINKED')) continue;
-    out.push({ id: up(p.id), side: p.side, verse: p.verse, link });
+    out.push({ id: up(p.id), side: p.side, verse: p.verse, link, ...(p.means ? { means: p.means } : {}) });
   }
   return out;
 }

@@ -8,6 +8,8 @@
  */
 import { POSTURE_PART2 as INTAKE_POSTURE_PART2, POSTURE_PROMPT as INTAKE_POSTURE_PROMPT } from '../prompts/intake_prompts.ts';
 import { undecidedPressesFinalEnabled } from './undecided_switch.ts';
+import { MISS_GROUND_FORM, missGroundOf } from './miss_ground_field.ts';
+import { missGroundReturns } from './miss_ground_returns.ts';
 import {
   missedPressAgreement,
   missedPressFindingLine,
@@ -512,9 +514,9 @@ export function findUndecidedPressesJudgeDefects(
 export function isUndecidedPressesReturnDefect(d: LedgerDefect): boolean {
   return d.code === 'UNDECIDED_PRESSES_RETURN' || isOpenCaseReturnDefect(d);
 }
-/** The return on the case of an open press alone (core/missed_press_page.ts). */
+/** The return on the case of an open press, or on the ground of a "MISSES" (core/missed_press_page.ts, core/miss_ground_returns.ts). */
 export function isOpenCaseReturnDefect(d: LedgerDefect): boolean {
-  return d.code === 'OPEN_CASE_RETURN';
+  return d.code === 'OPEN_CASE_RETURN' || d.code === 'MISS_GROUND_RETURN';
 }
 
 /**
@@ -525,6 +527,7 @@ export function findUndecidedPressesEnforcerReturns(
   rawItems: unknown,
   checklist: CanonicalChecklist | null | undefined,
   requireLinks: boolean,
+  rounds?: Record<string, string | null | undefined> | null,
 ): UndecidedReturnItem[] {
   if (!undecidedPressesFinalEnabled() || !Array.isArray(rawItems)) return [];
   const pvById = new Map<string, { side: LedgerSide; verse: string }>();
@@ -603,7 +606,28 @@ export function findUndecidedPressesEnforcerReturns(
   for (const c of cases) {
     if (!out.some(x => x.id === c.id)) out.push({ id: c.id, verse: c.id, caseKind: 'b', line: c.line, checks: c.checks });
   }
+  const given = rows.flatMap(o => {
+    const pv = pvById.get(idOf(o));
+    const miss_ground = missGroundOf(o);
+    return pv ? [{ id: idOf(o), side: pv.side, verse: pv.verse, grade: String(o.grade || '').trim().toUpperCase() as 'MISSES', layers: miss_ground ? { miss_ground } : {} }] : [];
+  });
+  for (const m of rounds ? missGroundReturns(given, checklist, rounds, (a, b) => normRef(a) === normRef(b)) : []) {
+    out.push({ id: m.id, verse: m.verse, caseKind: 'b', line: m.line });
+  }
   return out;
+}
+
+/** The same return where a "MISSES" without its ground is among the items asked for. */
+function buildReturnWithMisses(presses: UndecidedReturnItem[], misses: UndecidedReturnItem[], layersShape: string): string {
+  const again = [...new Set(presses.flatMap(x => x.checks || []))].filter(id => !misses.some(m => m.id === id));
+  const check = `{"id":"${misses[0].id}","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED",${MISS_GROUND_FORM},"layers":${layersShape},"reason":"..."}`;
+  return [
+    [...presses, ...misses].map(x => x.line).join('\n'),
+    '',
+    `Return STRICT JSON holding ONLY these item(s) (${[...presses, ...misses].map(x => x.id).join(', ')})${again.length > 0 ? ` and the answer check(s) among ${again.join(', ')} that you grade again` : ''} and nothing else:`,
+    `{"items":[${presses.length > 0 ? `{"id":"${presses[0].id}","kind":"collision","grade":"...","layers":${layersShape},"reason":"..."},` : ''}${check}]}`,
+    'Your other items stay as given. Do not repeat them or change them.',
+  ].join('\n');
 }
 
 /**
@@ -617,6 +641,9 @@ export function buildCentralEnforcerUndecidedReturnPrompt(
   const layersShape = requireLinks
     ? '{"l1":"...","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}'
     : '{"l1":"...","l2":"... or NOT LAID","l3":"...","l4":"..."}';
+  const presses = items.filter(x => !/^V\d+$/.test(x.id));
+  const misses = items.filter(x => /^V\d+$/.test(x.id));
+  if (misses.length > 0) return buildReturnWithMisses(presses, misses, layersShape);
   const ids = items.map(x => x.id).join(', ');
   const checks = [...new Set(items.flatMap(x => x.checks || []))];
   return [
