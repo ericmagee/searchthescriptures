@@ -122,6 +122,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'CHECKS_PER_PRESS_ENABLED',
   // A check that its judge changes returns the presses on its link once; a veto of a MEETS goes to its judge.
   'CHANGED_CHECK_RETURNS_ENABLED',
+  // A judge's own statement takes the grade that the judge gives a link at Reconsideration (Wall 21104, 1).
+  'STATEMENT_FOLLOWS_RECON_ENABLED',
 ];
 
 /**

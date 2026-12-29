@@ -7556,6 +7556,21 @@ export interface ApplyReconOversightOptions {
   null_keystones?: NullKeystone[] | null;
 }
 
+/** The judge's own statement takes the grade that its judge gives a link at Reconsideration. */
+export function statementFollowsReconEnabled(): boolean {
+  return /^(?:1|true|yes|on)$/i.test(String((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.STATEMENT_FOLLOWS_RECON_ENABLED ?? '').trim());
+}
+
+/** Where a judge's own statement gives a link the grade that the judge now changes, it takes the new one, with its layers and words. */
+function statementTakesGrade(ledger: VerdictLedger, link: string, was: string, now: string, layers?: FourLayers | null, words?: string | null): void {
+  if (was === now) return;
+  for (const sa of ledger.statement_answers || []) {
+    if (String(sa.id || '').trim().toUpperCase() !== link || sa.grade !== was) continue;
+    sa.grade = now;
+    if (layers) sa.layers = withStatementOf(layers, { statement: words ?? undefined }) ?? sa.layers;
+  }
+}
+
 export function applyReconsiderationAndOversight(
   ledger: VerdictLedger,
   seat: string,
@@ -7641,6 +7656,7 @@ export function applyReconsiderationAndOversight(
       next.links = candidate.links;
       next.answer_checks = candidate.answer_checks;
       next.collisions = candidate.collisions;
+      if (candidate.statement_answers) next.statement_answers = candidate.statement_answers;
       return { ok: true };
     }
     const val = validateJudgeLedger(
@@ -7668,6 +7684,7 @@ export function applyReconsiderationAndOversight(
     next.links = candidate.links;
     next.answer_checks = candidate.answer_checks;
     next.collisions = candidate.collisions;
+    if (candidate.statement_answers) next.statement_answers = candidate.statement_answers;
     return { ok: true };
   };
 
@@ -7690,6 +7707,7 @@ export function applyReconsiderationAndOversight(
     if (refItem.kind === 'link') {
       const l = candidate.links.find(x => x.id.toUpperCase() === idKey);
       if (l && targetGrade !== l.status) {
+        if (statementFollowsReconEnabled()) statementTakesGrade(candidate, idKey, l.status, targetGrade, r.layers, r.reason);
         clearStaleGradeWordsOnChange('link', l as unknown as Record<string, unknown>, l.status, targetGrade);
         l.status = targetGrade as LinkStatus;
         l.layers = r.layers;
@@ -8285,13 +8303,7 @@ export function applyJudgeOversightAnswers(
         const l = cand.links.find(x => x.id.toUpperCase() === item.idKey);
         if (l) {
           // The judge's own statement, where it gives this link the grade that the judge now changes, takes the new one.
-          if (changedCheckReturnsEnabled() && l.status !== item.normGrade) {
-            for (const sa of cand.statement_answers || []) {
-              if (String(sa.id || '').trim().toUpperCase() !== item.idKey || sa.grade !== l.status) continue;
-              sa.grade = item.normGrade;
-              if (item.ans.layers) sa.layers = withStatementOf(item.ans.layers, { statement: item.ans.words }) ?? sa.layers;
-            }
-          }
+          if (changedCheckReturnsEnabled()) statementTakesGrade(cand, item.idKey, l.status, item.normGrade, item.ans.layers, item.ans.words);
           clearStaleGradeWordsOnChange('link', l as unknown as Record<string, unknown>, l.status, item.normGrade);
           l.status = item.normGrade as LinkStatus;
           if (item.ans.layers) l.layers = item.ans.layers;
