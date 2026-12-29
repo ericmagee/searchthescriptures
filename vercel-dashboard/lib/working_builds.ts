@@ -126,6 +126,7 @@ export const WORKING_BUILDS: readonly string[] = [
   'STATEMENT_FOLLOWS_RECON_ENABLED',
   // How one entered line is narrowed without its link, each seat its own words (Walls 21106 B, 21121).
   'CURE_LINE_DEFENDER_ENABLED',
+  'CURE_LINE_CHALLENGER_ENABLED',
 ];
 
 /**

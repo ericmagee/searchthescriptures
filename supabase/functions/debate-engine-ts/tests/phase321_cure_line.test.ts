@@ -40,3 +40,4 @@ function holds(side: Side, letter: 'C' | 'D'): void {
 }
 
 test('P321-1 DEFENDER: its own words, on its own page alone, and the heading they give narrows no link', () => holds('DEFENDER', 'D'));
+test('P321-2 CHALLENGER: its own words, on its own page alone, and the heading they give narrows no link', () => holds('CHALLENGER', 'C'));

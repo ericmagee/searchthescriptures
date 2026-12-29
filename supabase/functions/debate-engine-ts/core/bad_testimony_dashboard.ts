@@ -1,3 +1,4 @@
+import { CURE_LINE_CHALLENGER, cureLineChallengerEnabled } from './cure_line_challenger.ts';
 import { CURE_LINE_DEFENDER, cureLineDefenderEnabled } from './cure_line_defender.ts';
 import { answerRefused, refusedLineOf, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
 import { displaySeatName } from './model_display_names.ts';
@@ -9938,7 +9939,10 @@ export function isPhase2DebatersEntriesEffective(
 
 /** How one entered line is narrowed: each side has its own words, before the sentence on a line laid again. */
 function withCureLine(header: string, side: BadTestimonySide): string {
-  const words = side === 'DEFENDER' && cureLineDefenderEnabled() ? CURE_LINE_DEFENDER : '';
+  const words =
+    side === 'DEFENDER'
+      ? cureLineDefenderEnabled() ? CURE_LINE_DEFENDER : ''
+      : cureLineChallengerEnabled() ? CURE_LINE_CHALLENGER : '';
   const next = ' A line laid again with none of these counts one more.';
   if (words && !header.includes(next)) throw new Error('CURE LINE: the sentence after it is not on the page of open entries');
   return words ? header.replace(next, () => ` ${words}${next}`) : header;
