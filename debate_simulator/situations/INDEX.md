@@ -87,12 +87,22 @@ Made by `make_index.py` from the `about` line of each file. A paid one calls a m
 | `made_saul` | free | Free. A short debate written by hand (Wall 20329): did Saul die by his own hand? Four links on each side, six presses. It holds the four made cases for the words on a break and on a circular strike. All judges are made. |
 | `miss_bare_challenger` | free | A press on a link of the CHALLENGER is laid without its layers, and the answer misses it. A press without its proof is no witness: it costs nothing. |
 | `miss_bare_defender` | free | A press on a link of the DEFENDER is laid without its layers, and the answer misses it. A press without its proof is no witness: it costs nothing. |
+| `miss_broken_too_challenger` | free | The press missed on a link of the CHALLENGER also breaks that link at its collision. One link has failed, once. |
+| `miss_broken_too_defender` | free | The press missed on a link of the DEFENDER also breaks that link at its collision. One link has failed, once. |
+| `miss_conceded_too_challenger` | free | The link of the CHALLENGER on which a press is missed is also conceded. It has failed once already: the miss adds nothing to the count. |
+| `miss_conceded_too_defender` | free | The link of the DEFENDER on which a press is missed is also conceded. It has failed once already: the miss adds nothing to the count. |
 | `miss_eighth_challenger` | free | As the case of the ninth, but the eighth verse is missed: it is within the eight, and the link fails. |
 | `miss_eighth_defender` | free | As the case of the ninth, but the eighth verse is missed: it is within the eight, and the link fails. |
 | `miss_keystone_challenger` | free | The press on the keystone of the CHALLENGER is missed. The keystone fails, and its side cannot win. |
 | `miss_keystone_defender` | free | The press on the keystone of the DEFENDER is missed. The keystone fails, and its side cannot win. |
+| `miss_narrowed_challenger` | free | The CHALLENGER narrows the link, which is within its two allowed narrowings, and the answer to a press on it misses. The narrowing costs nothing, the miss fails the link. |
+| `miss_narrowed_defender` | free | The DEFENDER narrows the link, which is within its two allowed narrowings, and the answer to a press on it misses. The narrowing costs nothing, the miss fails the link. |
 | `miss_ninth_challenger` | free | Nine verses are pressed on one premise of the CHALLENGER, and the ninth alone is missed. A premise carries at most eight witnesses, the first eight as laid: the ninth costs nothing. |
 | `miss_ninth_defender` | free | Nine verses are pressed on one premise of the DEFENDER, and the ninth alone is missed. A premise carries at most eight witnesses, the first eight as laid: the ninth costs nothing. |
+| `miss_null_challenger` | free | The keystone of the CHALLENGER is NULL, and a press is laid on it. A NULL keystone is not evaluated: the press is not on the checklist of the judges, and nothing fails by it. |
+| `miss_null_defender` | free | The keystone of the DEFENDER is NULL, and a press is laid on it. A NULL keystone is not evaluated: the press is not on the checklist of the judges, and nothing fails by it. |
+| `miss_null_other_challenger` | free | The keystone of the CHALLENGER is NULL, and the answer to a press on another link of it misses. That other link fails, once; the NULL keystone is not touched. |
+| `miss_null_other_defender` | free | The keystone of the DEFENDER is NULL, and the answer to a press on another link of it misses. That other link fails, once; the NULL keystone is not touched. |
 | `miss_one_challenger` | free | One proven press on a link of the CHALLENGER beside its keystone is answered and the answer misses. That link fails; one failed link does not lose the debate for a Defender. |
 | `miss_one_defender` | free | One proven press on a link of the DEFENDER beside its keystone is answered and the answer misses. That link fails; one failed link does not lose the debate for a Defender. |
 | `miss_one_judge_challenger` | free | One judge alone finds that the answer at the keystone of the CHALLENGER misses. It counts on the sheet of that judge alone. |

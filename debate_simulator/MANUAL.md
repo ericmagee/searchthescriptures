@@ -161,7 +161,7 @@ A start at `SYNTHESIS` plays from the last round to the verdict. `MID_DEBATE_GRA
 
 A line first found after Round 4 counts nothing: its side never saw it. That is the engine's rule. To put in a line entered earlier, use `start.entries`, with `entered_after_round` and `link_id`; see `situations/bad_testimony_counts.json`. The third line, in the order of the debate, concedes the link it is bound to; a line bound to no link concedes nothing.
 
-A verse in `presses` with `"bare": true` is pressed without its layers. The situations `miss_...` ask what a missed press costs (rulings 372 and 412): one link, once; the keystone; a bare press, a ninth verse on one premise and a grade that was taken back cost nothing.
+A verse in `presses` with `"bare": true` is pressed without its layers. The situations `miss_...` ask what a missed press costs (rulings 372 and 412): one link, once; the keystone; a bare press, a ninth verse on one premise and a grade that was taken back cost nothing. `miss_conceded_too` and `miss_broken_too`: a link that has failed already fails once, not twice. `miss_narrowed`: an allowed narrowing costs nothing, the miss on it does. `miss_null`: a press on a NULL keystone is not on the checklist at all; `miss_null_other`: a miss on another link of that side fails that link. Each stands once for the Defender and once for the Challenger (Wall 20904 C, 20908 B).
 
 In Round 3 a real Challenger heads its answers LINK n by the number of the premise in the Defender's list, and the engine carries that number to the link (Wall 20101). The made Challenger heads them by its own link numbers. So in a made debate a line under such a heading can be bound to another link: name no link in an expectation that rests on it.
 
