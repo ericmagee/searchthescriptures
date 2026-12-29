@@ -4,6 +4,7 @@ import { basename, join, resolve } from 'node:path';
 import { loadEngine, settingsMark, SIM_ROOT } from './lib/engine.mts';
 import { makeData, readMaterial } from './lib/data.mts';
 import { makeResponders } from './lib/responders.mts';
+import { gunzipSync } from 'node:zlib';
 import { makeModels } from './lib/models.mts';
 import { dashboardReplies } from './lib/dashboard_replies.mts';
 import { copiesDiffer } from './lib/engine.mts';
@@ -70,6 +71,12 @@ if (S.start.made) {
   if (S.start.dashboard_config !== false && given.bad_testimony_dashboard?.config) cp.bad_testimony_dashboard = { config: given.bad_testimony_dashboard.config };
 }
 merge(cp, S.start.state);
+// `start.history`: a stored live debate, material/live_debate_*.json.gz. Each debater then has its own earlier turns before it, page and round, as live.
+const liveDebate = S.start.history ? JSON.parse(gunzipSync(readFileSync(join(SIM_ROOT, 'material', S.start.history))).toString()).debater_pages : null;
+if (liveDebate) for (const [side, u, k] of [['defender', 'D', 'CR'], ['challenger', 'C', 'DR']]) cp.conversation_history[side] = [1, 2, 3, 4].filter(n => cp.rounds[`${k}${n}`]).flatMap(n => { if (!liveDebate[`${u}${n}`]) throw new Error(`SIMULATOR: ${S.start.history} holds no page ${u}${n}.`); return [{ role: 'user', content: liveDebate[`${u}${n}`] }, { role: 'assistant', content: cp.rounds[`${k}${n}`] }]; });
+/** A paid slot may ask on the live page itself, `"page": "D3"`, letter for letter, and with words changed on it, `"edits": [{"find":"...","put":"..."}]`. Words that do not stand there exactly once stop the run. */
+const onItsPage = (req: any, slot: any) => { if (!slot.page && !slot.edits) return req; const messages = req.messages.map((m: any) => ({ ...m })), last = messages.at(-1); if (slot.page) { if (!liveDebate?.[slot.page]) throw Object.assign(new Error(`SIMULATOR: no live page ${slot.page}; name the debate under start.history`), { simStop: true }); last.content = liveDebate[slot.page]; }
+  for (const e of slot.edits || []) { const n = last.content.split(e.find).length - 1; if (n !== 1) throw Object.assign(new Error(`SIMULATOR: the words to change stand ${n} times on the page of ${req.stage}: ${String(e.find).slice(0, 80)}`), { simStop: true }); last.content = last.content.replace(e.find, () => e.put); } return { ...req, messages }; };
 // Words changed in a round before the start: start.edits = [{ round, find, put }]. The first place where `find` stands is taken.
 for (const e of S.start.edits || []) { const t = String(cp.rounds?.[e.round] || ''); if (!t.includes(e.find)) throw new Error(`SIMULATOR: the words to change do not stand in ${e.round}: ${e.find.slice(0, 80)}`); cp.rounds[e.round] = t.replace(e.find, () => e.put); for (const r of cp.round_records || []) if (r.round_key === e.round) r.text = cp.rounds[e.round]; }
 // Lines entered as bad testimony before the start: start.entries = [{ side, round, quote, class, link_id, entered_after_round }].
@@ -101,10 +108,11 @@ let halted: string | null = null; const play = async (req: any) => {
   const row: any = { n, step: cp.stage_cursor, stage: req.stage, seat: req.seat, nth, by: 'values', fault: fault?.kind }; calls.push(row); Object.defineProperty(row, 'asked_last', { value: String(req.messages?.at(-1)?.content ?? ''), enumerable: false });
   // The provider keeps the beginning of a conversation; where the first message of the same conversation changes, that is lost and the whole page is paid for anew.
   const conv = req.conv_id || req.cache_key; if (conv && req.messages[0] && /^(ROUND_|PANEL_|RESERVE_|WAVE_BJ_|KEYSTONE_LINE)/.test(req.stage)) { const head = String(req.messages[0].content); if (heads.has(conv) && heads.get(conv) !== head) broke.push(`${req.stage}/${req.seat}`); heads.set(conv, head); }
-  const page = req.messages.map((m: any) => `===== ${m.role}\n${m.content}`).join('\n\n');
+  const pageOf = (q: any) => q.messages.map((m: any) => `===== ${m.role}\n${m.content}`).join('\n\n'); let page = pageOf(req);
   const save = (reply: string) => writeFileSync(join(out, 'pages', `${String(n).padStart(3, '0')}_${req.stage}_${req.seat}.txt`), `${page}\n\n===== REPLY\n${reply}`);
   const plugged = (S.plug || []).find((p: any) => new RegExp(`^(?:${p.stage})$`).test(req.stage) && (!p.seat || p.seat === req.seat) && (!p.time || p.time === nth));
   const slot = !plugged && (S.models || []).find((p: any) => new RegExp(`^(?:${p.stage})$`).test(req.stage) && (!p.seat || p.seat === req.seat) && (!p.time || p.time === nth));
+  if (slot && !fault) { req = onItsPage(req, slot); page = pageOf(req); }
   if (slot) usedSlots.models.add(slot); if (plugged) usedSlots.plugs.add(plugged);
   if (slot && !fault && planning) plan.push(models!.quote(req, slot));
   else if (slot && !fault) { row.by = `model ${slot.model || req.model}`; save('(model called, no reply yet)'); try { const r = await models!.call(req, slot); save(r.text); return r; } catch (e: any) { if (e?.simStop) row.by = 'not sent'; else row.by += ', FAILED'; save(`(${row.by}: ${String(e?.message).slice(0, 300)})`); throw e; } }

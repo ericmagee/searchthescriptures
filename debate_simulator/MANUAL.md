@@ -87,6 +87,7 @@ A situation is one JSON file in `situations/`.
 | `start.step` | the step where play begins, for example `PANEL_BUILD` |
 | `start.state` | any field of the debate's record to set by hand before play |
 | `start.edits` | words changed in a round before play: `[{"round":"CR3","find":"...","put":"..."}]`; see `escaped_quote` |
+| `start.history` | a stored live debate, `live_debate_<date>.json.gz`: each debater then has its own earlier turns before it, page and round, as live; see `model_link_round_sonnet55` |
 | `start.entries` | lines already entered as bad testimony; see `bad_testimony_counts` |
 | `start.made` | a debate written by hand, a file in `material/`; see below |
 | `stop` | the step to stop before |
@@ -225,7 +226,7 @@ Situations named `fault_...` hold a known fault: they must fail on the version t
 "budget_usd": 1
 ```
 
-With no `fam` and `model`, the actual model of that role is asked, by the engine's own road. To ask another: `"fam": "deepseek", "model": "deepseek-flash"`. Name as many slots as you need; every other reply stays made. `max_tokens` limits the reply.
+With no `fam` and `model`, the actual model of that role is asked, by the engine's own road. To ask another: `"fam": "deepseek", "model": "deepseek-flash"`. Name as many slots as you need; every other reply stays made. With `start.history`, a slot may ask on the live page itself, letter for letter: `"page": "D3"`, and with words changed on it: `"edits": [{"find":"...","put":"..."}]`; words that do not stand there exactly once stop the run. `max_tokens` limits the reply.
 
 The dearest each call can be is booked before it is sent. A call that would pass the budget is not sent. The budget is $1 where the situation names none, and never above $1.50. Up to $1.50 needs no leave of the operator; a run that would cost more is his to allow first. Where one question needs two runs, the limit holds for both together, and you watch the sum yourself. Each raw reply is saved in `paid.jsonl` before it is read. A model with no price in the dated list, or no key in your container, is not called. Every model is called at its own vendor with the vendor's key. OpenRouter is not used, because it causes time outs; a slot with `"fam": "openrouter"` is refused.
 
