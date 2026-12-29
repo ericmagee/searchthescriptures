@@ -550,6 +550,7 @@ export async function callDashboardModelWithRetry(
   // left without a decision the flag of the second reader stands.
   let looseReply: { whole: number; loose: number; attemptIdx: number; take: () => ReturnType<typeof runLayersSendBackOnceIfNeeded> } | null = null;
 
+  const servedKjvMap = buildCheckpointKjvAndLexiconMaps(cp).kjvMap;
   const runLayersSendBackOnceIfNeeded = async (
     baseObj: Record<string, unknown>,
     baseRawText: string,
@@ -561,6 +562,7 @@ export async function callDashboardModelWithRetry(
     decisionsWithoutLayers?: string[];
     layersSendBackFailed?: boolean;
     refusalsHeld?: number[];
+    sendBackAttempts?: BadTestimonyAttemptRecord[];
   }> => {
     // A refused answer whose refusal names no layer goes back with the missing layers, in the same one return.
     const refused = spec.refusals?.(baseObj) ?? [];
@@ -569,10 +571,11 @@ export async function callDashboardModelWithRetry(
       return { finalObj: baseObj };
     }
     const layersCheckOpts =
-      spec.class1Step1Idxs || spec.class1Nums
+      spec.class1Step1Idxs || spec.class1Nums || servedKjvMap.size > 0
         ? {
             ...(spec.class1Step1Idxs ? { class1Step1Idxs: spec.class1Step1Idxs } : {}),
             ...(spec.class1Nums ? { class1Nums: spec.class1Nums } : {}),
+            ...(servedKjvMap.size > 0 ? { servedKjvMap } : {}),
           }
         : undefined;
     const missing = layersOn ? listDecisionsWithoutLayers(baseObj, layersCheckOpts) : [];
@@ -581,12 +584,14 @@ export async function callDashboardModelWithRetry(
     if (!sendLayers && refused.length === 0) {
       return { finalObj: baseObj, decisionsWithoutLayers: missing };
     }
-    const failed = {
+    const sendBackAttempts: BadTestimonyAttemptRecord[] = [];
+    const buildFailed = () => ({
       finalObj: baseObj,
       ...(layersOn ? { decisionsWithoutLayers: missing } : {}),
       ...(sendLayers ? { layersSendBackFailed: true } : {}),
       ...(refused.length > 0 ? { refusalsHeld: refusedNums } : {}),
-    };
+      ...(sendBackAttempts.length > 0 ? { sendBackAttempts } : {}),
+    });
     // An item given again whole brings its layers with it.
     const baseItems = Array.isArray(baseObj.items) ? (baseObj.items as Array<{ num?: unknown } | null>) : [];
     const layersAlone = sendLayers
@@ -596,7 +601,12 @@ export async function callDashboardModelWithRetry(
         })
       : [];
     const sendText = [
-      ...(layersAlone.length > 0 ? [buildLayersSendBackPrompt(layersAlone, baseObj, refused.length > 0) + blankLayersLine(baseObj, layersAlone)] : []),
+      ...(layersAlone.length > 0
+        ? [
+            buildLayersSendBackPrompt(layersAlone, baseObj, refused.length > 0, servedKjvMap) +
+              blankLayersLine(baseObj, layersAlone, servedKjvMap),
+          ]
+        : []),
       ...(refused.length > 0 ? [refusalSendBackText(refused)] : []),
     ].join('\n');
     const named = [...(sendLayers ? missing : []), ...refusedNums.map(n => `entry ${n}`)].join(', ');
@@ -608,7 +618,7 @@ export async function callDashboardModelWithRetry(
         warningsOut?.push(
           `LAYERS SEND-BACK SKIPPED (OUT OF STEP TIME, ${Math.max(0, sbRemainingMs)}ms left) for ${spec.stage} [${named}]; HELD: SEND-BACK CALL FAILED.`,
         );
-        return failed;
+        return buildFailed();
       }
       const sbT0 = Date.now();
       const sbReq: LlmCallRequest = {
@@ -634,39 +644,99 @@ export async function callDashboardModelWithRetry(
       };
       try {
         const sbRes = await transports.llm.call(sbReq);
+        const sbElapsedMs = Date.now() - sbT0;
         addedCosts.push(toDashboardCallCostEntry(sbReq.stage, spec.seat, spec.model, sbRes));
         const sbRaw = String(sbRes.text || '');
         const sbFr = sbRes.finish_reason ?? sbRes.normalized_finish_reason ?? null;
+        const sbPromptTok = Number(sbRes.prompt_tokens || 0);
+        const sbCompTok = Number(sbRes.completion_tokens || 0);
         if (isTruncatedFinishReason(sbFr) || !sbRaw.trim()) {
+          const sbErrMsg = isTruncatedFinishReason(sbFr)
+            ? `truncated finish_reason=${String(sbFr)}`
+            : 'empty reply';
+          sendBackAttempts.push({
+            attempt_num: sbTry,
+            status: 'FAILED',
+            error: sbErrMsg,
+            http_status: 200,
+            finish_reason: sbFr,
+            raw_text: sbRaw,
+            elapsed_ms: sbElapsedMs,
+            prompt_tokens: sbPromptTok,
+            completion_tokens: sbCompTok,
+          });
           warningsOut?.push(
-            `LAYERS SEND-BACK FAILED (${sbReq.stage}): ${isTruncatedFinishReason(sbFr) ? `truncated finish_reason=${String(sbFr)}` : 'empty reply'}; HELD: SEND-BACK CALL FAILED.`,
+            `LAYERS SEND-BACK FAILED (${sbReq.stage}): ${sbErrMsg}; HELD: SEND-BACK CALL FAILED.`,
           );
           continue;
         }
         const sbObj = extractDashboardJsonObject(sbRaw);
         if (!sbObj) {
+          sendBackAttempts.push({
+            attempt_num: sbTry,
+            status: 'FAILED',
+            error: 'unparseable JSON',
+            http_status: 200,
+            finish_reason: sbFr,
+            raw_text: sbRaw,
+            elapsed_ms: sbElapsedMs,
+            prompt_tokens: sbPromptTok,
+            completion_tokens: sbCompTok,
+          });
           warningsOut?.push(`LAYERS SEND-BACK FAILED (${sbReq.stage}): unparseable JSON; HELD: SEND-BACK CALL FAILED.`);
           continue;
         }
+        sendBackAttempts.push({
+          attempt_num: sbTry,
+          status: 'OK',
+          error: null,
+          http_status: 200,
+          finish_reason: sbFr,
+          raw_text: sbRaw,
+          elapsed_ms: sbElapsedMs,
+          prompt_tokens: sbPromptTok,
+          completion_tokens: sbCompTok,
+        });
         const givenAgain =
           refused.length > 0
-            ? withItemsGivenAgain(baseObj, sbObj, refusedNums, (l, num) => hasValidDecisionLayers(l, !spec.class1Nums?.has(num)))
+            ? withItemsGivenAgain(baseObj, sbObj, refusedNums, (l, num) =>
+                hasValidDecisionLayers(l, !spec.class1Nums?.has(num), false, servedKjvMap),
+              )
             : baseObj;
-        if (!layersOn) return { finalObj: givenAgain };
-        if (!sendLayers) return { finalObj: givenAgain, decisionsWithoutLayers: listDecisionsWithoutLayers(givenAgain, layersCheckOpts) };
+        if (!layersOn) return { finalObj: givenAgain, sendBackAttempts };
+        if (!sendLayers) {
+          return {
+            finalObj: givenAgain,
+            decisionsWithoutLayers: listDecisionsWithoutLayers(givenAgain, layersCheckOpts),
+            sendBackAttempts,
+          };
+        }
         const merged = mergeLayersSendBackReply(givenAgain, sbObj, layersAlone, layersCheckOpts);
         return {
           finalObj: merged.mergedObj,
           decisionsWithoutLayers: merged.stillMissingIds,
           layersSendBackFailed: false,
+          sendBackAttempts,
         };
       } catch (sbErr) {
+        const sbElapsedMs = Date.now() - sbT0;
         const sbMsg = sbErr instanceof Error ? sbErr.message : String(sbErr);
-        addedCosts.push(toDashboardFailedCallCostEntry(sbReq.stage, spec.seat, spec.model, Date.now() - sbT0, sbMsg));
+        addedCosts.push(toDashboardFailedCallCostEntry(sbReq.stage, spec.seat, spec.model, sbElapsedMs, sbMsg));
+        sendBackAttempts.push({
+          attempt_num: sbTry,
+          status: 'FAILED',
+          error: sbMsg,
+          http_status: extractHttpStatus(sbErr),
+          finish_reason: null,
+          raw_text: '',
+          elapsed_ms: sbElapsedMs,
+          prompt_tokens: 0,
+          completion_tokens: 0,
+        });
         warningsOut?.push(`LAYERS SEND-BACK FAILED (${sbReq.stage}): ${sbMsg}; HELD: SEND-BACK CALL FAILED.`);
       }
     }
-    return failed;
+    return buildFailed();
   };
 
   for (let localAttempt = 1; localAttempt <= maxAttempts; localAttempt++) {
@@ -800,6 +870,7 @@ export async function callDashboardModelWithRetry(
                 ? { decisions_without_layers: sbRes.decisionsWithoutLayers }
                 : {}),
               ...(sbRes.layersSendBackFailed ? { layers_sendback_failed: true } : {}),
+              ...(sbRes.sendBackAttempts?.length ? { layers_sendback_attempts: sbRes.sendBackAttempts } : {}),
               ...(sbRes.refusalsHeld ? { refusals_held: sbRes.refusalsHeld } : {}),
             },
             parsedObj,
@@ -905,6 +976,7 @@ export async function callDashboardModelWithRetry(
             ? { decisions_without_layers: sbRes.decisionsWithoutLayers }
             : {}),
           ...(sbRes.layersSendBackFailed ? { layers_sendback_failed: true } : {}),
+          ...(sbRes.sendBackAttempts?.length ? { layers_sendback_attempts: sbRes.sendBackAttempts } : {}),
           ...(sbRes.refusalsHeld ? { refusals_held: sbRes.refusalsHeld } : {}),
         },
         parsedObj,
@@ -946,6 +1018,7 @@ export async function callDashboardModelWithRetry(
         repair_note: note,
         ...(sbRes.decisionsWithoutLayers !== undefined ? { decisions_without_layers: sbRes.decisionsWithoutLayers } : {}),
         ...(sbRes.layersSendBackFailed ? { layers_sendback_failed: true } : {}),
+        ...(sbRes.sendBackAttempts?.length ? { layers_sendback_attempts: sbRes.sendBackAttempts } : {}),
         ...(sbRes.refusalsHeld ? { refusals_held: sbRes.refusalsHeld } : {}),
       },
       parsedObj: sbRes.finalObj,
@@ -982,7 +1055,14 @@ async function completeNumberedReaderReply<T extends { num: number }>(params: {
   addedCosts: CallCostEntry[];
   stepDeadlineMs: number;
   warningsOut?: string[];
-}): Promise<{ byNum: Map<number, T>; stillMissing: number[]; retryLayersSendBackFailed: boolean; retryRefusalsHeld?: number[] }> {
+}): Promise<{
+  byNum: Map<number, T>;
+  stillMissing: number[];
+  retryLayersSendBackFailed: boolean;
+  retryRefusalsHeld?: number[];
+  retryAttempts?: BadTestimonyAttemptRecord[];
+  retryLayersSendBackAttempts?: BadTestimonyAttemptRecord[];
+}> {
   const expectedSet = new Set(params.expectedNums);
   const byNum = new Map<number, T>();
   for (const item of params.parseReply(params.initialParsedObj)) {
@@ -1019,6 +1099,10 @@ async function completeNumberedReaderReply<T extends { num: number }>(params: {
     stillMissing,
     retryLayersSendBackFailed: Boolean(retryRes.record.layers_sendback_failed),
     ...(retryRes.record.refusals_held ? { retryRefusalsHeld: retryRes.record.refusals_held } : {}),
+    ...(retryRes.record.attempts.length > 0 ? { retryAttempts: retryRes.record.attempts } : {}),
+    ...(retryRes.record.layers_sendback_attempts && retryRes.record.layers_sendback_attempts.length > 0
+      ? { retryLayersSendBackAttempts: retryRes.record.layers_sendback_attempts }
+      : {}),
   };
 }
 
@@ -1667,13 +1751,14 @@ export async function stageBadTestimonyDashboard(
     ),
   ]);
 
+  const legacyStep1ServedKjvMap = buildCheckpointKjvAndLexiconMaps(cp).kjvMap;
   const backupStep1Validation: BadTestimonyValidationResult | null =
     backupStep1Res.record.attempt_status === 'OK' && backupStep1Res.parsedObj
       ? validateCardsDeterministic(
           backupStep1Res.parsedObj.entries as unknown[],
           roundsRec,
           lex.servedMap,
-          { addedSheetMap: lex.addedMap },
+          { addedSheetMap: lex.addedMap, servedKjvMap: legacyStep1ServedKjvMap },
         )
       : null;
 
@@ -1748,7 +1833,7 @@ export async function stageBadTestimonyDashboard(
     adminStep1Res.parsedObj.entries as unknown[],
     roundsRec,
     lex.servedMap,
-    { addedSheetMap: lex.addedMap },
+    { addedSheetMap: lex.addedMap, servedKjvMap: legacyStep1ServedKjvMap },
   );
   const missedClass1Candidates = backupStep1Validation
     ? diffMissedClass1Candidates(adminStep1Validation.kept, backupStep1Validation.kept)
@@ -1960,6 +2045,7 @@ export async function stageBadTestimonyDashboardStep2(
       );
       adminStep2Validation = validateCardsDeterministic(candidateStep2List, roundsRec, lex.servedMap, {
         addedSheetMap: lex.addedMap,
+        servedKjvMap: buildCheckpointKjvAndLexiconMaps(cp).kjvMap,
       });
     } else if (sbRes.record.attempt_status === 'NO_RESULT') {
       warnings.push(
@@ -2191,11 +2277,13 @@ export async function runClass2LinkQuestionCall(params: {
   }
 
   const parsedMap = parseClass2LinkQuestionReply(callRes.parsedObj);
+  const linkQServedKjvMap = buildCheckpointKjvAndLexiconMaps(params.cp).kjvMap;
   const initialMissing = itemContexts.filter(
-    ctx => !checkClass2LinkQuestionItem(parsedMap.get(ctx.num), ctx.held.entry.quote, ctx.blockAndNamedLinksText).valid,
+    ctx => !checkClass2LinkQuestionItem(parsedMap.get(ctx.num), ctx.held.entry.quote, ctx.blockAndNamedLinksText, linkQServedKjvMap).valid,
   );
 
   let sendbackAttempted = false;
+  const linkQSendBackAttempts: BadTestimonyAttemptRecord[] = [];
   if (initialMissing.length > 0 && params.stepDeadlineMs - Date.now() >= 30_000) {
     sendbackAttempted = true;
     const initialRawText = callRes.record.attempts[callRes.record.attempts.length - 1]?.raw_text || '';
@@ -2208,10 +2296,11 @@ export async function runClass2LinkQuestionCall(params: {
       params.warnings,
     );
     const sbPrompt =
-      buildLayersSendBackPrompt(initialMissing.map(c => `step ${c.num}`)) +
+      buildLayersSendBackPrompt(initialMissing.map(c => `step ${c.num}`), undefined, false, linkQServedKjvMap) +
       blankLayersLine(
         Object.fromEntries(initialMissing.map(c => [`step ${c.num}`, parsedMap.get(c.num)?.raw_layers])),
         initialMissing.map(c => `step ${c.num}`),
+        linkQServedKjvMap,
       );
     const sbStage = `${stageName}_SENDBACK`;
     const sbCacheStem = `${params.cp.run_token}:btd:backup_link_question`;
@@ -2234,8 +2323,22 @@ export async function runClass2LinkQuestionCall(params: {
           { role: 'user', content: sbPrompt },
         ],
       });
+      const sbElapsedMs = Date.now() - t0;
       params.addedCosts.push(toDashboardCallCostEntry(sbStage, 'btd_backup', params.cfg.backupModel, sbRes));
-      const sbObj = extractDashboardJsonObject(String(sbRes.text || ''));
+      const sbRaw = String(sbRes.text || '');
+      const sbFr = sbRes.finish_reason ?? sbRes.normalized_finish_reason ?? null;
+      const sbObj = extractDashboardJsonObject(sbRaw);
+      linkQSendBackAttempts.push({
+        attempt_num: 1,
+        status: sbObj ? 'OK' : 'FAILED',
+        error: sbObj ? null : 'unparseable JSON',
+        http_status: 200,
+        finish_reason: sbFr,
+        raw_text: sbRaw,
+        elapsed_ms: sbElapsedMs,
+        prompt_tokens: Number(sbRes.prompt_tokens || 0),
+        completion_tokens: Number(sbRes.completion_tokens || 0),
+      });
       const sbParsed = parseClass2LinkQuestionReply(sbObj);
       const sbRawItems = Array.isArray(sbObj?.items) ? (sbObj!.items as unknown[]) : [];
       const sbMissingNums = new Set(initialMissing.map(c => c.num));
@@ -2264,10 +2367,28 @@ export async function runClass2LinkQuestionCall(params: {
         }
       }
     } catch (err) {
+      const sbElapsedMs = Date.now() - t0;
       const msg = err instanceof Error ? err.message : String(err);
-      params.addedCosts.push(toDashboardFailedCallCostEntry(sbStage, 'btd_backup', params.cfg.backupModel, Date.now() - t0, msg));
+      params.addedCosts.push(toDashboardFailedCallCostEntry(sbStage, 'btd_backup', params.cfg.backupModel, sbElapsedMs, msg));
+      linkQSendBackAttempts.push({
+        attempt_num: 1,
+        status: 'FAILED',
+        error: msg,
+        http_status: extractHttpStatus(err),
+        finish_reason: null,
+        raw_text: '',
+        elapsed_ms: sbElapsedMs,
+        prompt_tokens: 0,
+        completion_tokens: 0,
+      });
       params.warnings.push(`${sbStage} failed: ${msg}`);
     }
+  }
+  if (linkQSendBackAttempts.length > 0) {
+    callRes.record = {
+      ...callRes.record,
+      layers_sendback_attempts: [...(callRes.record.layers_sendback_attempts || []), ...linkQSendBackAttempts],
+    };
   }
 
   const decisions: Class2LinkQuestionDecision[] = [];
@@ -2276,7 +2397,7 @@ export async function runClass2LinkQuestionCall(params: {
 
   for (const ctx of itemContexts) {
     const item = parsedMap.get(ctx.num);
-    const chk = checkClass2LinkQuestionItem(item, ctx.held.entry.quote, ctx.blockAndNamedLinksText);
+    const chk = checkClass2LinkQuestionItem(item, ctx.held.entry.quote, ctx.blockAndNamedLinksText, linkQServedKjvMap);
     const usedSb = sendbackAttempted && missingSet.has(ctx.num);
     if (!chk.valid || !item || !item.answer) {
       decisions.push({
@@ -2845,6 +2966,7 @@ export async function stagePhase2ReadingsStep1(
       );
     }
 
+    const p5ServedKjvMap = buildCheckpointKjvAndLexiconMaps(cappedCp).kjvMap;
     const p5LayersConseqOn = readersLayersRuleEnabled() && leftOutLayersConsequenceEnabled();
     const ledgerByNum = new Map(ledger.map(e => [e.num, e]));
     let p5HadLayerDropOrHold = false;
@@ -2865,7 +2987,7 @@ export async function stagePhase2ReadingsStep1(
         const it = items[idx];
         const target = ledgerByNum.get(it.num);
         const noVerseAllowed = target?.class !== 'CLASS 1';
-        const layersWhole = !p5LayersConseqOn || hasValidDecisionLayers(it.layers, noVerseAllowed);
+        const layersWhole = !p5LayersConseqOn || hasValidDecisionLayers(it.layers, noVerseAllowed, false, p5ServedKjvMap);
         const heldForForm = refusalsHeld.includes(it.num);
         const noLayerNamed =
           layersWhole && !heldForForm && Boolean(target) && /^(?:MISSING|TWO LAYERS SHOWN)$/.test(refusalFormOf(it, target!, afterRound as 3 | 4, cappedRounds));
@@ -2934,7 +3056,28 @@ export async function stagePhase2ReadingsStep1(
     }
     postP5Ledger = ledger;
 
-    return yieldToP1Step({ p5_admin: glmP5.record, p5_backup: lunaP5.record });
+    const mergeMissingRetryAttempts = (
+      rec: BadTestimonyCallRecord,
+      completed: {
+        retryAttempts?: BadTestimonyAttemptRecord[];
+        retryLayersSendBackAttempts?: BadTestimonyAttemptRecord[];
+      },
+    ): BadTestimonyCallRecord => {
+      const extraAttempts = completed.retryAttempts || [];
+      const extraSb = completed.retryLayersSendBackAttempts || [];
+      if (extraAttempts.length === 0 && extraSb.length === 0) return rec;
+      const mergedSb = [...(rec.layers_sendback_attempts || []), ...extraSb];
+      return {
+        ...rec,
+        ...(extraAttempts.length > 0 ? { attempts: [...rec.attempts, ...extraAttempts] } : {}),
+        ...(mergedSb.length > 0 ? { layers_sendback_attempts: mergedSb } : {}),
+      };
+    };
+
+    return yieldToP1Step({
+      p5_admin: mergeMissingRetryAttempts(glmP5.record, glmP5Completed),
+      p5_backup: mergeMissingRetryAttempts(lunaP5.record, lunaP5Completed),
+    });
   }
 
   // Run early ASSUME_CHECK (R2, or R3 when P5 had 0 targets and didn't already run it in Step 1a)
@@ -2957,9 +3100,14 @@ export async function stagePhase2ReadingsStep1(
     if (!prevRec || !Array.isArray(prevRec.attempts) || prevRec.attempts.length === 0) {
       return curRec;
     }
+    const mergedSbAttempts = [
+      ...(prevRec.layers_sendback_attempts || []),
+      ...(curRec.layers_sendback_attempts || []),
+    ];
     return {
       ...curRec,
       attempts: [...prevRec.attempts, ...curRec.attempts],
+      ...(mergedSbAttempts.length > 0 ? { layers_sendback_attempts: mergedSbAttempts } : {}),
     };
   };
 
@@ -3040,6 +3188,7 @@ export async function stagePhase2ReadingsStep1(
   const backupAttemptsDone = backupAlreadyOk ? prevBackupDone : prevBackupDone + 1;
 
   const layersConseqOn = readersLayersRuleEnabled() && leftOutLayersConsequenceEnabled();
+  const p1ServedKjvMap = buildCheckpointKjvAndLexiconMaps(cappedCp).kjvMap;
   let p1HadLayerDropOrHold = false;
 
   let adminStep1Validation: BadTestimonyValidationResult | null = prevAdminVal;
@@ -3050,6 +3199,7 @@ export async function stagePhase2ReadingsStep1(
         afterRound,
         reader: 'GLM',
         sendBackFailed: Boolean(glmRecord.layers_sendback_failed),
+        servedKjvMap: p1ServedKjvMap,
       });
       rawAdminEntries = p1AdminConseq.keptRawEntries;
       if (p1AdminConseq.records.length > 0) {
@@ -3062,7 +3212,7 @@ export async function stagePhase2ReadingsStep1(
       rawAdminEntries,
       cappedRounds,
       lex.servedMap,
-      { enforceClass1DisputedGround: true, addedSheetMap: lex.addedMap },
+      { enforceClass1DisputedGround: true, addedSheetMap: lex.addedMap, servedKjvMap: p1ServedKjvMap },
     );
     // W4 WALL-17063 F1: ignore any model-supplied step1_idx/orig_step1_idx in raw P1 JSON so
     // orig_step1_idx always matches the canonical Step 1 index shown to the backup in P2.
@@ -3079,6 +3229,7 @@ export async function stagePhase2ReadingsStep1(
         afterRound,
         reader: 'LUNA',
         sendBackFailed: Boolean(lunaRecord.layers_sendback_failed),
+        servedKjvMap: p1ServedKjvMap,
       });
       rawBackupEntries = p1BackupConseq.keptRawEntries;
       if (p1BackupConseq.records.length > 0) {
@@ -3091,7 +3242,7 @@ export async function stagePhase2ReadingsStep1(
       rawBackupEntries,
       cappedRounds,
       lex.servedMap,
-      { enforceClass1DisputedGround: true, addedSheetMap: lex.addedMap },
+      { enforceClass1DisputedGround: true, addedSheetMap: lex.addedMap, servedKjvMap: p1ServedKjvMap },
     );
   }
   const p1NotCompleteNotice = Array.isArray(postP5Ledger) ? failNoticeP5Kept : failNotice;
@@ -3431,6 +3582,7 @@ export async function stagePhase2ReadingsStep2(
     ...(prevDash.held_layer_decisions || []),
   ];
   const layersConseqOn = readersLayersRuleEnabled() && leftOutLayersConsequenceEnabled();
+  const step2ServedKjvMap = buildCheckpointKjvAndLexiconMaps(cappedCp).kjvMap;
   const commitRefusalNotes = (extraNotes: Array<string | null | undefined>): void => {
     for (const note of [...(pending.p1_refusal_notes || []), ...extraNotes]) {
       if (note && !refusalNotes.includes(note)) refusalNotes.push(note);
@@ -3696,6 +3848,7 @@ export async function stagePhase2ReadingsStep2(
         const p2Conseq = applyP2FlagsLayersConsequence(backupAuditFlags, adminOpen, {
           afterRound,
           sendBackFailed: Boolean(p2ThisRoundRecord?.layers_sendback_failed),
+          servedKjvMap: step2ServedKjvMap,
         });
         backupAuditFlags = p2Conseq.keptFlags;
         for (const hIdx of p2Conseq.heldTargetStep1Idxs) p2HeldTargetIdxs.add(hIdx);
@@ -3942,6 +4095,7 @@ export async function stagePhase2ReadingsStep2(
         {
           afterRound,
           sendBackFailed: Boolean(adminSendBackStep2.layers_sendback_failed),
+          servedKjvMap: step2ServedKjvMap,
         },
       );
       adminSendBackDecisions = p3Conseq.keptDecisions;
@@ -3963,6 +4117,7 @@ export async function stagePhase2ReadingsStep2(
     const adminStep2Validation = validateCardsDeterministic(merged, cappedRounds, lex.servedMap, {
       enforceClass1DisputedGround: true,
       addedSheetMap: lex.addedMap,
+      servedKjvMap: step2ServedKjvMap,
     });
     commitRefusalNotes([formatDeterministicRefusalNote(afterRound, 'P3 admin', adminStep2Validation)]);
 
@@ -4041,6 +4196,7 @@ export async function stagePhase2ReadingsStep2(
         p2Flags: p2FlagsSameReadingForClear,
         p3Decisions: adminSendBackDecisions,
         afterRound,
+        servedKjvMap: step2ServedKjvMap,
       });
       ledger = clearedRes.ledger;
     }

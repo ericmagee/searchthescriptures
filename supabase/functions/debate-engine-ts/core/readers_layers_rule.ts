@@ -106,13 +106,18 @@ const itemAt = (obj: unknown, id: string): { key: string; item: Record<string, u
 const BESIDE_ITEMS = 'for those IDs only, without changing their decision, in the same JSON object as the items asked again below.';
 
 /** Exact verbatim send-back text for missing/under-footed layers (`WALL-17550 #4`). `obj`: the reply, to name a statement left blank. */
-export function buildLayersSendBackPrompt(ids: string[], obj?: unknown, besideItems = false): string {
+export function buildLayersSendBackPrompt(
+  ids: string[],
+  obj?: unknown,
+  besideItems = false,
+  servedKjvMap?: ServedKjvVerseMap | null,
+): string {
   const blank = ids.filter(id => {
     const at = itemAt(obj, id);
     return Boolean(at && (isMeetsCheck(at.key, at.item) || (needsStatement(at.key, at.item) && !saidWith(at.key, at.item))));
   });
   const meets = blank.filter(id => isMeetsCheck(itemAt(obj, id)!.key, itemAt(obj, id)!.item));
-  const onlyStatement = blank.filter(id => meets.includes(id) || hasValidDecisionLayers(itemAt(obj, id)!.item.layers, true));
+  const onlyStatement = blank.filter(id => meets.includes(id) || hasValidDecisionLayers(itemAt(obj, id)!.item.layers, true, false, servedKjvMap));
   const rules = [meets.length < blank.length ? READER_STATEMENT_RULE : '', meets.length > 0 ? ANSWER_CHECK_CONDITION : ''];
   const noLayers = ids.filter(id => !onlyStatement.includes(id));
   const statementPart =
@@ -668,6 +673,90 @@ const versesNamed = (text: string): string[] => [
   ),
 ];
 
+export type ServedKjvVerseMap = ReadonlyMap<string, string> | Readonly<Record<string, string>>;
+
+function normWholeServedVerseText(raw: string): string {
+  let out = String(raw || '')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (
+    (out.startsWith('"') && out.endsWith('"') && out.length >= 2) ||
+    (out.startsWith("'") && out.endsWith("'") && out.length >= 2)
+  ) {
+    out = out.slice(1, -1).trim();
+  }
+  return out;
+}
+
+function buildServedKjvUniqueIndex(servedKjvMap: ServedKjvVerseMap): Map<string, string[]> {
+  const byText = new Map<string, Set<string>>();
+  const entries: Array<[string, string]> =
+    servedKjvMap instanceof Map
+      ? [...servedKjvMap.entries()]
+      : Object.entries(servedKjvMap as Record<string, string>);
+  for (const [rawRef, rawVerse] of entries) {
+    const norm = normWholeServedVerseText(rawVerse);
+    if (!norm) continue;
+    const refKeys = versesNamed(rawRef);
+    const canonicalKey =
+      refKeys.length === 1 ? refKeys[0] : String(rawRef || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    if (!canonicalKey) continue;
+    let set = byText.get(norm);
+    if (!set) {
+      set = new Set<string>();
+      byText.set(norm, set);
+    }
+    set.add(canonicalKey);
+  }
+  const out = new Map<string, string[]>();
+  for (const [text, keys] of byText) {
+    out.set(text, [...keys]);
+  }
+  return out;
+}
+
+/**
+ * WALL-20824 C / WALL-20826 A (2):
+ * Resolves canonical verse keys for a layer (`l1` or `l3`) WITHOUT changing a single word of the
+ * reader's text. Where the layer (or a `|` / newline segment of `l3`) names no explicit reference,
+ * matches its whole words against the served 1611 KJV text and resolves ONLY where those exact
+ * whole-verse words match ONE verse alone. Partial clauses or ambiguous matches resolve nothing.
+ */
+export function resolveUniqueServedVerseRefs(
+  text: string,
+  servedKjvMap?: ServedKjvVerseMap | null,
+  allowMultiSegment = false,
+): string[] {
+  const explicit = versesNamed(text);
+  if (!servedKjvMap) return explicit;
+  const segments = allowMultiSegment
+    ? String(text || '')
+        .split(/\s*\|\s*|\r?\n+/)
+        .map(s => s.trim())
+        .filter(Boolean)
+    : [String(text || '').trim()].filter(Boolean);
+  if (segments.length === 0) return explicit;
+
+  const segmentsMissingRef = segments.filter(seg => versesNamed(seg).length === 0);
+  if (segmentsMissingRef.length === 0) return explicit;
+
+  const index = buildServedKjvUniqueIndex(servedKjvMap);
+  if (index.size === 0) return explicit;
+
+  const resolved = new Set<string>(explicit);
+  for (const seg of segmentsMissingRef) {
+    const norm = normWholeServedVerseText(seg);
+    if (!norm) continue;
+    const hits = index.get(norm);
+    if (hits && hits.length === 1) {
+      resolved.add(hits[0]);
+    }
+  }
+  return [...resolved];
+}
+
 /** Wall 18497 A 3, 18500 item 4; operator, 20:07 CST 12-24: "no L2 to apply here." */
 export const NO_L2_FOR_APOCRYPHA =
   'Where the [L1] is an Apocrypha verse, no [L2] is asked for, since the record holds no original word there.';
@@ -681,31 +770,35 @@ export const isApocryphaKey = (key: string): boolean => APOCRYPHA.test(key);
  * than that verse (operator, 19:13 CST 12-24: "You can't have a layer 4 without the supporting 3"). Always empty
  * while the switch is not on.
  */
-export function layersNotGiven(rawLayers: unknown): Array<{ layer: 'l1' | 'l2' | 'l3' | 'l4'; why: string }> {
+export function layersNotGiven(
+  rawLayers: unknown,
+  servedKjvMap?: ServedKjvVerseMap | null,
+): Array<{ layer: 'l1' | 'l2' | 'l3' | 'l4'; why: string }> {
   if (!fourLayersRequired()) return [];
   const l = (rawLayers && typeof rawLayers === 'object' && !Array.isArray(rawLayers) ? rawLayers : {}) as Record<string, unknown>;
   const v = (k: string) => (l[k] && typeof l[k] === 'object' ? JSON.stringify(l[k]).replace(/^(?:\[\]|\{\}|\[""\])$/, '') : String(l[k] ?? '')).trim();
   const out: ReturnType<typeof layersNotGiven> = [];
-  const l1Verses = versesNamed(v('l1'));
+  const l1Verses = resolveUniqueServedVerseRefs(v('l1'), servedKjvMap, false);
   if (!isSubstantiveLayerString(v('l1'), true)) out.push({ layer: 'l1', why: '' });
   else if (l1Verses.length === 0) out.push({ layer: 'l1', why: 'names no verse' });
   if (l1Verses.length > 0 && l1Verses.every(isApocryphaKey)) { /* no original word to ask for */ }
   else if (!isSubstantiveLayerString(v('l2'), true)) out.push({ layer: 'l2', why: '' });
   else if (!givesWordOf(v('l2'), l1Verses)) out.push({ layer: 'l2', why: 'gives no Hebrew or Greek word of the `l1` verse' });
   if (!isSubstantiveLayerString(v('l3'), true)) out.push({ layer: 'l3', why: '' });
-  else if (!versesNamed(v('l3')).some(k => !l1Verses.includes(k))) out.push({ layer: 'l3', why: 'names no verse other than the `l1` verse' });
+  else if (!resolveUniqueServedVerseRefs(v('l3'), servedKjvMap, true).some(k => !l1Verses.includes(k))) out.push({ layer: 'l3', why: 'names no verse other than the `l1` verse' });
   if (!isSubstantiveLayerString(v('l4'), false)) out.push({ layer: 'l4', why: '' });
   return out;
 }
 
-export const layersLeftBlank = (rawLayers: unknown): string[] => layersNotGiven(rawLayers).map(x => x.layer);
+export const layersLeftBlank = (rawLayers: unknown, servedKjvMap?: ServedKjvVerseMap | null): string[] =>
+  layersNotGiven(rawLayers, servedKjvMap).map(x => x.layer);
 
 /** What a page prints where a layer is missing: a mark that reads like an answer hides the gap. */
 export const missingLayerMark = (): string => (fourLayersRequired() ? 'MISSING' : 'NOT LAID');
 
 /** "l2, l3 (names no verse other than the `l1` verse)"; '' where every layer is given. */
-export const layersNotGivenText = (rawLayers: unknown): string =>
-  layersNotGiven(rawLayers).map(x => (x.why ? `${x.layer} (${x.why})` : x.layer)).join(', ');
+export const layersNotGivenText = (rawLayers: unknown, servedKjvMap?: ServedKjvVerseMap | null): string =>
+  layersNotGiven(rawLayers, servedKjvMap).map(x => (x.why ? `${x.layer} (${x.why})` : x.layer)).join(', ');
 
 /**
  * The links a decision needs. With no layer to skip, all three lower layers are shown and the decision is argued
@@ -717,7 +810,11 @@ export function linksAreEnough(shown: ReadonlyArray<'l1' | 'l2' | 'l3'>, links: 
 }
 
 /** The blank layers of each decision named in a send-back, for its last line; '' while the switch is not on. */
-export function blankLayersLine(obj: unknown, ids: string[]): string {
+export function blankLayersLine(
+  obj: unknown,
+  ids: string[],
+  servedKjvMap?: ServedKjvVerseMap | null,
+): string {
   if (!fourLayersRequired()) return '';
   const o = (obj && typeof obj === 'object' ? obj : {}) as Record<string, unknown>;
   const parts: string[] = [];
@@ -726,7 +823,7 @@ export function blankLayersLine(obj: unknown, ids: string[]): string {
     const arr = m ? o[m[1]] : null;
     const check = m ? null : checkAt(structuredClone(o), id);
     const ly = check ? check.layers : m ? (Array.isArray(arr) ? (arr[Number(m[2])] as Record<string, unknown> | undefined)?.layers : undefined) : o[`${id}_layers`] ?? o[id];
-    const blank = layersNotGivenText(ly);
+    const blank = layersNotGivenText(ly, servedKjvMap);
     if (blank) parts.push(`${id}: ${blank}`);
   }
   return parts.length > 0 ? `\nLeft blank: ${parts.join('; ')}.` : '';
@@ -752,6 +849,7 @@ export function hasValidDecisionLayers(
   rawLayers: unknown,
   noVerseAllowed: boolean,
   copiedFromSide = false,
+  servedKjvMap?: ServedKjvVerseMap | null,
 ): boolean {
   if (!rawLayers || typeof rawLayers !== 'object' || Array.isArray(rawLayers)) return false;
   const l = rawLayers as Record<string, unknown>;
@@ -777,7 +875,7 @@ export function hasValidDecisionLayers(
   const shownLowerKeys = (['l1', 'l2', 'l3'] as const).filter(k => shownLower(v(k)));
   const lowerOk = isNoVerse ? noVerseAllowed && hasValidNoVerseTwoLayers(l1Val, l3Val) : shownLowerKeys.length >= 2;
   if (!lowerOk || !shownProse(v('l4'))) return false;
-  if (!copiedFromSide && layersLeftBlank(l).length > 0) return false;
+  if (!copiedFromSide && layersLeftBlank(l, servedKjvMap).length > 0) return false;
 
   // WALL-17702 A.2 + WALL-17733 item 2 + WALL-17897 #2: coerce plain object OR explicitly L1/L2/L3-labelled
   // string/list into `{ l1, l2, l3 }`, and require a substantive (>=2 alnum, non-placeholder)
@@ -819,12 +917,18 @@ export function hasValidGrantLayers(
 /** Record only: names each decision of a reader/enforcer reply that shows fewer than two lower layers, no `links` or no `l4`. */
 export function listDecisionsWithoutLayers(
   obj: Record<string, unknown>,
-  opts?: { disallowNoVerseKeys?: string[]; class1Step1Idxs?: Set<number>; class1Nums?: Set<number> },
+  opts?: {
+    disallowNoVerseKeys?: string[];
+    class1Step1Idxs?: Set<number>;
+    class1Nums?: Set<number>;
+    servedKjvMap?: ServedKjvVerseMap | null;
+  },
 ): string[] {
   const missing: string[] = [];
   const disallowNoVerse = new Set(opts?.disallowNoVerseKeys || []);
   const class1Step1Idxs = opts?.class1Step1Idxs;
   const class1Nums = opts?.class1Nums;
+  const servedKjvMap = opts?.servedKjvMap;
   const p6ItemAnswerKeys = [
     'named',
     'void_ground',
@@ -882,15 +986,15 @@ export function listDecisionsWithoutLayers(
         key !== 'missed_class1_decisions';
       const whole = isMeetsCheck(key, r)
         ? Boolean(sentenceOf(r))
-        : hasValidDecisionLayers(r.layers, noVerseAllowed) && !(needsStatement(key, r) && !saidWith(key, r));
+        : hasValidDecisionLayers(r.layers, noVerseAllowed, false, servedKjvMap) && !(needsStatement(key, r) && !saidWith(key, r));
       if (!whole) missing.push(`${key}[${i}]`);
-      missing.push(...checksWithoutLayers(`${key}[${i}]`, r, l => hasValidDecisionLayers(l, false)));
+      missing.push(...checksWithoutLayers(`${key}[${i}]`, r, l => hasValidDecisionLayers(l, false, false, servedKjvMap)));
     });
   }
   // W4 WALL-17484 D(i): P6 top-level YES/NO decisions (`unequal`, `outside`, `taken_as_given`) each carry layers.
   for (const flagKey of ['unequal', 'outside', 'taken_as_given'] as const) {
     if (flagKey in obj && obj[flagKey] !== undefined) {
-      if (!hasValidDecisionLayers(obj[`${flagKey}_layers`], !disallowNoVerse.has(flagKey))) {
+      if (!hasValidDecisionLayers(obj[`${flagKey}_layers`], !disallowNoVerse.has(flagKey), false, servedKjvMap)) {
         missing.push(flagKey);
       }
     }
@@ -907,7 +1011,12 @@ export function mergeLayersSendBackReply(
   originalObj: Record<string, unknown>,
   sendBackObj: Record<string, unknown> | null,
   missingIds: string[],
-  opts?: { disallowNoVerseKeys?: string[]; class1Step1Idxs?: Set<number>; class1Nums?: Set<number> },
+  opts?: {
+    disallowNoVerseKeys?: string[];
+    class1Step1Idxs?: Set<number>;
+    class1Nums?: Set<number>;
+    servedKjvMap?: ServedKjvVerseMap | null;
+  },
 ): {
   mergedObj: Record<string, unknown>;
   filledIds: string[];
@@ -1062,7 +1171,7 @@ export function mergeLayersSendBackReply(
     }
     if (at && needsStatement(at.key, at.item) && !saidWith(at.key, at.item) && statementById.has(id)) {
       at.item.statement = statementById.get(id);
-      if (hasValidDecisionLayers(at.item.layers, true)) {
+      if (hasValidDecisionLayers(at.item.layers, true, false, opts?.servedKjvMap)) {
         filledIds.push(id);
         continue;
       }
@@ -1070,7 +1179,7 @@ export function mergeLayersSendBackReply(
     if (!cand) continue;
     const check = checkAt(mergedObj, id);
     if (check) {
-      if (hasValidDecisionLayers(cand, false)) {
+      if (hasValidDecisionLayers(cand, false, false, opts?.servedKjvMap)) {
         check.layers = cand;
         filledIds.push(id);
       }
@@ -1102,13 +1211,13 @@ export function mergeLayersSendBackReply(
         !isClass1ByIdx &&
         !isClass1ByNum &&
         key !== 'missed_class1_decisions';
-      if (hasValidDecisionLayers(cand, noVerseAllowed)) {
+      if (hasValidDecisionLayers(cand, noVerseAllowed, false, opts?.servedKjvMap)) {
         target.layers = cand;
         filledIds.push(id);
       }
     } else if (id === 'unequal' || id === 'outside' || id === 'taken_as_given') {
       const noVerseAllowed = !disallowNoVerse.has(id);
-      if (hasValidDecisionLayers(cand, noVerseAllowed)) {
+      if (hasValidDecisionLayers(cand, noVerseAllowed, false, opts?.servedKjvMap)) {
         mergedObj[`${id}_layers`] = cand;
         filledIds.push(id);
       }

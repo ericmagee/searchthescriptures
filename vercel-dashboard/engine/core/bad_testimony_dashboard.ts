@@ -80,6 +80,7 @@ import {
   READERS_ENFORCERS_LAYERS_RULE_130,
   READERS_LAYERS_ENDING_RECORD_ONLY,
   readersLayersRuleEnabled,
+  type ServedKjvVerseMap,
 } from './readers_layers_rule.ts';
 import { formatWordFormLine } from './morph_decoder.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from './prompt_rules.ts';
@@ -1137,6 +1138,8 @@ export interface BadTestimonyCallRecord {
   decisions_without_layers?: string[];
   /** Commit 10 (WALL-17559 #1 / WALL-17561 #1): true when layers send-back failed, was cut, or lacked step time. */
   layers_sendback_failed?: boolean;
+  /** WALL-20824 C: return/send-back replies stored beside the first reply. */
+  layers_sendback_attempts?: BadTestimonyAttemptRecord[];
   /** Entries whose refusal was sent back for the layer that fails, where the call failed: they stay as they were. */
   refusals_held?: number[];
 }
@@ -4461,6 +4464,7 @@ export function validateCardsDeterministic(
   validateOpts?: {
     enforceClass1DisputedGround?: boolean;
     addedSheetMap?: Map<string, string> | null;
+    servedKjvMap?: ServedKjvVerseMap | null;
   },
 ): BadTestimonyValidationResult {
   const sideRounds: Record<BadTestimonySide, BadTestimonyRoundKey[]> = {
@@ -4655,7 +4659,12 @@ export function validateCardsDeterministic(
         return;
       }
       if (circularChecksEnabled()) {
-        const refused = whyChecksRefuse(e.circular_checks, effectiveQuote, [blk, ...namedLinkBlocks], l => hasValidDecisionLayers(l, false));
+        const refused = whyChecksRefuse(
+          e.circular_checks,
+          effectiveQuote,
+          [blk, ...namedLinkBlocks],
+          l => hasValidDecisionLayers(l, false, false, validateOpts?.servedKjvMap),
+        );
         if (refused) {
           reject(refused, layerAudit);
           return;
@@ -7097,11 +7106,12 @@ export function applyClearedByBothReaders(params: {
   p2Flags: BadTestimonyBackupAuditFlag[];
   p3Decisions: BadTestimonySendBackDecision[];
   afterRound: 2 | 3 | 4;
+  servedKjvMap?: ServedKjvVerseMap | null;
 }): {
   ledger: Phase2LedgerEntry[];
   clearedNums: number[];
 } {
-  const { ledger, adminStep1Kept, adminStep2Kept, p2Flags, p3Decisions, afterRound } = params;
+  const { ledger, adminStep1Kept, adminStep2Kept, p2Flags, p3Decisions, afterRound, servedKjvMap } = params;
   if (!ledger.length || !adminStep1Kept.length || !p2Flags.length || !p3Decisions.length) {
     return { ledger, clearedNums: [] };
   }
@@ -7142,8 +7152,8 @@ export function applyClearedByBothReaders(params: {
     if (!backupStmt || !adminStmt) continue;
 
     const noVerseAllowed = orig.class !== 'CLASS 1';
-    if (!hasValidDecisionLayers(flag.layers, noVerseAllowed)) continue;
-    if (!hasValidDecisionLayers(dec.layers, noVerseAllowed)) continue;
+    if (!hasValidDecisionLayers(flag.layers, noVerseAllowed, false, servedKjvMap)) continue;
+    if (!hasValidDecisionLayers(dec.layers, noVerseAllowed, false, servedKjvMap)) continue;
 
     const normLine = normalizeLineForExactClearMatch(orig.quote, orig.class);
     if (!normLine) continue;
@@ -7233,6 +7243,7 @@ export function applyP1EntriesLayersConsequence(
     afterRound: 2 | 3 | 4;
     reader: 'GLM' | 'LUNA';
     sendBackFailed: boolean;
+    servedKjvMap?: ServedKjvVerseMap | null;
   },
 ): {
   keptRawEntries: unknown[];
@@ -7247,7 +7258,7 @@ export function applyP1EntriesLayersConsequence(
     const r = raw as Record<string, unknown>;
     const cls = String(r.class || '').toUpperCase().trim();
     const noVerseAllowed = cls !== 'CLASS 1';
-    if (hasValidDecisionLayers(r.layers, noVerseAllowed)) {
+    if (hasValidDecisionLayers(r.layers, noVerseAllowed, false, params.servedKjvMap)) {
       keptRawEntries.push(raw);
       return;
     }
@@ -7291,6 +7302,7 @@ export function applyP2FlagsLayersConsequence(
   params: {
     afterRound: 2 | 3 | 4;
     sendBackFailed: boolean;
+    servedKjvMap?: ServedKjvVerseMap | null;
   },
 ): {
   keptFlags: BadTestimonyBackupAuditFlag[];
@@ -7307,7 +7319,7 @@ export function applyP2FlagsLayersConsequence(
   flags.forEach((f, idx) => {
     const target = byIdx.get(f.step1_idx);
     const noVerseAllowed = target?.class !== 'CLASS 1';
-    if (hasValidDecisionLayers(f.layers, noVerseAllowed)) {
+    if (hasValidDecisionLayers(f.layers, noVerseAllowed, false, params.servedKjvMap)) {
       keptFlags.push(f);
       return;
     }
@@ -7364,6 +7376,7 @@ export function applyP3DecisionsLayersConsequence(
   params: {
     afterRound: 2 | 3 | 4;
     sendBackFailed: boolean;
+    servedKjvMap?: ServedKjvVerseMap | null;
   },
 ): {
   keptDecisions: BadTestimonySendBackDecision[];
@@ -7379,7 +7392,7 @@ export function applyP3DecisionsLayersConsequence(
     const target = byIdx.get(d.step1_idx);
     const updCls = String((d.updated_entry as { class?: string } | null)?.class || target?.class || '').toUpperCase();
     const noVerseAllowed = updCls !== 'CLASS 1';
-    if (hasValidDecisionLayers(d.layers, noVerseAllowed)) {
+    if (hasValidDecisionLayers(d.layers, noVerseAllowed, false, params.servedKjvMap)) {
       keptDecisions.push(d);
       return;
     }
@@ -7427,7 +7440,7 @@ export function applyP3DecisionsLayersConsequence(
       return;
     }
     // CLASS 1 missed candidates never allow NO VERSE
-    if (hasValidDecisionLayers(m.layers, false)) {
+    if (hasValidDecisionLayers(m.layers, false, false, params.servedKjvMap)) {
       keptMissedClass1Decisions.push(m);
       return;
     }
@@ -14169,6 +14182,7 @@ export function checkClass2LinkQuestionItem(
   parsed: Class2LinkQuestionParsedItem | undefined,
   stepQuote: string,
   blockAndNamedLinksText: string,
+  servedKjvMap?: ServedKjvVerseMap | null,
 ): { valid: boolean; reason?: string } {
   if (!String(blockAndNamedLinksText || '').trim()) {
     return { valid: false, reason: 'block_not_found' };
@@ -14177,7 +14191,7 @@ export function checkClass2LinkQuestionItem(
     return { valid: false, reason: 'missing_or_invalid_answer' };
   }
   if (parsed.answer === 'LEADS') {
-    if (!hasValidDecisionLayers(parsed.raw_layers, false, true)) {
+    if (!hasValidDecisionLayers(parsed.raw_layers, false, true, servedKjvMap)) {
       return { valid: false, reason: 'leads_invalid_or_missing_layers' };
     }
     const rawL = parsed.raw_layers!;
@@ -14211,7 +14225,7 @@ export function checkClass2LinkQuestionItem(
   if (!normUnlinked || normUnlinked.length < 4 || !normStep.includes(normUnlinked)) {
     return { valid: false, reason: 'no_link_shown_unlinked_not_in_step' };
   }
-  if (!hasValidDecisionLayers(parsed.raw_layers, true)) {
+  if (!hasValidDecisionLayers(parsed.raw_layers, true, false, servedKjvMap)) {
     return { valid: false, reason: 'no_link_shown_missing_layers' };
   }
   return { valid: true };
