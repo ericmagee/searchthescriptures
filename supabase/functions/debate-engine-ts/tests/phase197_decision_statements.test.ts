@@ -142,7 +142,14 @@ for (const [side, id] of SIDES) {
       assert.deepEqual(none.pending_oversight_findings, [], 'a VETO without its layers or its statement is no finding');
     }
     const good = parseJudgeLedgerJson(sheet(check({ grade: 'MEETS', statement: MEETS })));
-    assert.equal(applyReconsiderationAndOversight(good, 'sol', { items: [] } as any, [], veto as any, undefined, ctx, { oversightFindingsToJudgeOnly: true }).pending_oversight_findings?.length ?? 0, 0);
+    // A MEETS whose quote stands in the rounds: no finding with the switch off, a finding with it on (Wall 20883 B).
+    const was = process.env.CHANGED_CHECK_RETURNS_ENABLED;
+    for (const [value, count] of [['false', 0], ['true', 1]] as const) {
+      process.env.CHANGED_CHECK_RETURNS_ENABLED = value;
+      assert.equal(applyReconsiderationAndOversight(good, 'sol', { items: [] } as any, [], veto as any, undefined, ctx, { oversightFindingsToJudgeOnly: true }).pending_oversight_findings?.length ?? 0, count);
+    }
+    if (was === undefined) delete process.env.CHANGED_CHECK_RETURNS_ENABLED;
+    else process.env.CHANGED_CHECK_RETURNS_ENABLED = was;
     const answer = (a: object) => applyJudgeOversightAnswers(r.ledger, r.pending_oversight_findings!, [{ item_id: 'V1', ...a } as any], ctx);
     const seen = (a: object) => { const x = answer(a); return [x.corrected_ids, x.kept_ids, x.form_invalid_items.length, x.ledger.answer_checks[0].grade]; };
     assert.deepEqual(seen({ answer: 'KEPT', words: MEETS }), [[], ['V1'], 0, 'MEETS']);

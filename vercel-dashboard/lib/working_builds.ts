@@ -126,6 +126,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'CURE_LINE_CHALLENGER_ENABLED',
   // A verse pressed on two links has an answer check for each press; a returned check stands under the id of its verse.
   'CHECKS_PER_PRESS_ENABLED',
+  // A check that its judge changes returns the presses on its link once; a veto of a MEETS goes to its judge.
+  'CHANGED_CHECK_RETURNS_ENABLED',
 ];
 
 /**

@@ -183,6 +183,7 @@ import {
   undecidedPressesFinalEnabled,
   undecidedFindingLines,
 } from '../core/undecided_presses.ts';
+import { isChangedCheckReturn, pressesOfChangedChecks } from '../core/changed_checks.ts';
 import {
   applyAuxiliaryNarrowingCap,
   buildRuling176SeatTrail,
@@ -260,6 +261,7 @@ import {
   pressCheckMarksEnabled,
   applyJudgeLayersSendBackReply,
   applyJudgeOversightAnswers,
+  changedCheckReturnsEnabled,
   applyJudgesLeftOutLayersConsequence,
   applyReconsiderationAndOversight,
   clearStaleGradeWordsOnChange,
@@ -8768,6 +8770,20 @@ async function runWaveBjOversightPhaseForOutcomes(
     ) {
       pendingOversightFindingsBySeat[j.seat] = applied.pending_oversight_findings;
     }
+    for (const v of dashCfg.violationStatementsEnabled ? applied.vetoes_without_finding || [] : []) {
+      addedLogs.push({
+        run_token: cp.run_token,
+        seat: j.seat,
+        seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+        judge_model: j.api_model,
+        kind: 'enforcer_check',
+        rule: 'OVERSIGHT-VETO-NO-FINDING',
+        item: v.item_id,
+        cure_status: 'NOT_SENT',
+        cure_reason: `VETO of ${v.item_id}${v.grade ? ` (${v.grade})` : ''} is no finding: ${v.why}. Its reason: ${v.reason || 'none given'}`,
+        at: new Date().toISOString(),
+      });
+    }
     if (applied.refused_reasons && applied.refused_reasons.length > 0) {
       addedLogs.push({
         run_token: cp.run_token,
@@ -8989,12 +9005,16 @@ export async function stagePanelOversightAnswers(
   const answersMap: Record<string, JudgeOversightAnswer[]> = {
     ...(cp.bad_testimony_dashboard?.phase2_oversight_answers || {}),
   };
+  // The second time in this stage: the presses that rest on a check their judge changed the first time.
+  const checkReturn = Object.values(pendingMap).some(isChangedCheckReturn);
+  const returnsMap: Record<string, OversightPendingFinding[]> = {};
 
   const updatedOutcomes = await Promise.all(
     cp.panel_judgments.map(async j => {
       if (j.removed || !j.verdict_ledger) return j;
       const findings = pendingMap[j.seat] || [];
       const existingViols = [...(violMap[j.seat] || j.phase2_violations || [])];
+      if (checkReturn && findings.length === 0) return j;
       if (findings.length === 0) {
         const takenBack = (j.verdict_ledger.statement_answers || [])
           .map(sa => ({
@@ -9197,7 +9217,13 @@ export async function stagePanelOversightAnswers(
         }
         return a;
       });
-      answersMap[j.seat] = displayAnswers;
+      const answersShown = checkReturn ? [...(answersMap[j.seat] || []), ...displayAnswers] : displayAnswers;
+      answersMap[j.seat] = answersShown;
+      if (!checkReturn && changedCheckReturnsEnabled()) {
+        const answeredIds = new Set(findings.map(f => f.item_id.trim().toUpperCase()));
+        const back = pressesOfChangedChecks(j.seat, j.verdict_ledger, applied.ledger, cp.canonical_checklist, answeredIds);
+        if (back.length > 0) returnsMap[j.seat] = back;
+      }
 
       const formInvalidIdSet = new Set(applied.form_invalid_items.map(fi => fi.item_id.toUpperCase()));
       const retryNotServed = formRetryFailed || formRetrySkippedBudget;
@@ -9243,7 +9269,7 @@ export async function stagePanelOversightAnswers(
         applied.ledger,
         derived,
         seatRecord,
-        displayAnswers,
+        answersShown,
         j.phase2_call1_sendback_pass,
       );
       recordMap[j.seat] = seatRecord;
@@ -9254,7 +9280,7 @@ export async function stagePanelOversightAnswers(
         seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
         judge_model: j.api_model,
         kind: 'sendback',
-        rule: 'V5-OVERSIGHT-ANSWERS',
+        rule: checkReturn ? 'CHANGED-CHECK-RETURN' : 'V5-OVERSIGHT-ANSWERS',
         item: findings.map(f => f.item_id).join(','),
         cure_status: applied.unanswered_findings.length > 0 ? 'PARTIAL_REPLY' : 'REPLIED',
         cure_reason:
@@ -9289,7 +9315,7 @@ export async function stagePanelOversightAnswers(
         ...cp.bad_testimony_dashboard,
         phase2_judge_violations: violMap,
         phase2_judge_records: recordMap,
-        phase2_oversight_pending_findings: {},
+        phase2_oversight_pending_findings: returnsMap,
         phase2_oversight_answers: answersMap,
       }
     : null;
@@ -9300,7 +9326,7 @@ export async function stagePanelOversightAnswers(
     panel_judgments: updatedOutcomes,
     call_costs: [...cp.call_costs, ...addedCosts],
     enforcer_log: [...cp.enforcer_log, ...addedLogs],
-    stage_cursor: removedCount > 0 ? 'ALTERNATE_PASS_1' : postAlternatesNextStage(cp),
+    stage_cursor: Object.keys(returnsMap).length > 0 ? 'PANEL_OVERSIGHT_ANSWERS' : removedCount > 0 ? 'ALTERNATE_PASS_1' : postAlternatesNextStage(cp),
   };
 }
 

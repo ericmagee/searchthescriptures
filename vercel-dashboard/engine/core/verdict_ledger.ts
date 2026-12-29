@@ -559,10 +559,12 @@ export interface OversightPendingFinding {
   item_id: string;
   kind: 'link' | 'answer_check' | 'collision';
   current_grade: string;
-  verdict: 'VETO' | 'ENFORCE_CONCEDED';
+  verdict: 'VETO' | 'ENFORCE_CONCEDED' | 'CHECK CHANGED';
   reason: string;
   layers?: FourLayers;
   unanswered_reason?: string;
+  /** A press that goes back because its judge changed these answer checks (`changed_checks.ts`); no finding of Final Oversight. */
+  changed_checks?: Array<{ id: string; verse: string; from: string; to: string; words: string }>;
 }
 
 export interface OverrideShownEntry {
@@ -2221,6 +2223,11 @@ export interface ParseJudgeLedgerOptions {
 /** Each press of a verse on a link has an answer check of its own, and a returned check stands under the id of its verse. */
 export function checksPerPressEnabled(): boolean {
   return /^(?:1|true|yes|on)$/i.test(String((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.CHECKS_PER_PRESS_ENABLED ?? '').trim());
+}
+
+/** A check that its judge changes returns the presses on its link once, and a veto of a MEETS goes to its judge. */
+export function changedCheckReturnsEnabled(): boolean {
+  return /^(?:1|true|yes|on)$/i.test(String((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.CHANGED_CHECK_RETURNS_ENABLED ?? '').trim());
 }
 
 /**
@@ -7566,6 +7573,8 @@ export function applyReconsiderationAndOversight(
   /** Why a grade that is the judge's own to give (`own_grade`) was not entered, in the words a judge gets for the same fault. */
   refused_own?: LedgerDefect[];
   pending_oversight_findings?: OversightPendingFinding[];
+  /** Each VETO on this judge's sheet that became no finding, and why; for the log. */
+  vetoes_without_finding?: Array<{ item_id: string; grade: string; why: string; reason: string }>;
 } {
   const findingsToJudgeOnly = opts?.oversightFindingsToJudgeOnly === true;
   const cloneLedger = (src: VerdictLedger): VerdictLedger => ({
@@ -8041,7 +8050,7 @@ export function applyReconsiderationAndOversight(
       continue;
     }
     const ans = next.answer_checks.find(x => x.id.toUpperCase() === idKey);
-    if (ans && (ans.grade === 'MISSES' || ans.grade === 'UNANSWERED' || (findingsToJudgeOnly && ans.quote_not_found && statementText(ov.reason)))) {
+    if (ans && (ans.grade === 'MISSES' || ans.grade === 'UNANSWERED' || (findingsToJudgeOnly && (ans.quote_not_found || (ans.grade === 'MEETS' && changedCheckReturnsEnabled())) && statementText(ov.reason)))) {
       if (findingsToJudgeOnly) {
         pendingOversightFindings.push({
           seat,
@@ -8064,6 +8073,18 @@ export function applyReconsiderationAndOversight(
   }
 
   markQuotesNotFound(next.answer_checks, validationCtx?.rounds);
+  const vetoesWithoutFinding = !findingsToJudgeOnly ? [] : (oversight || []).flatMap(ov => {
+    const id = String(ov.item_id || '').trim().toUpperCase();
+    if (ov.seat !== seat || ov.verdict !== 'VETO' || pendingOversightFindings.some(f => f.item_id.toUpperCase() === id)) return [];
+    const grade = next.collisions.find(x => x.id.toUpperCase() === id)?.grade
+      ?? next.links.find(x => x.id.toUpperCase() === id)?.status
+      ?? next.answer_checks.find(x => x.id.toUpperCase() === id)?.grade;
+    const why = grade === undefined ? 'no such item on the sheet'
+      : !hasFourValidLayers(ov.layers) ? 'the veto lacks its four layers'
+      : !statementText(ov.reason) ? 'the veto gives no statement'
+      : `a veto of ${grade} is not put to the judge`;
+    return [{ item_id: id, grade: grade ?? '', why, reason: String(ov.reason || '') }];
+  });
   return {
     ledger: next,
     applied,
@@ -8071,6 +8092,7 @@ export function applyReconsiderationAndOversight(
     ...(refusedReasons.length > 0 ? { refused_reasons: refusedReasons } : {}),
     ...(refusedOwn.length > 0 ? { refused_own: refusedOwn } : {}),
     ...(findingsToJudgeOnly ? { pending_oversight_findings: pendingOversightFindings } : {}),
+    ...(vetoesWithoutFinding.length > 0 ? { vetoes_without_finding: vetoesWithoutFinding } : {}),
   };
 }
 
@@ -8262,6 +8284,14 @@ export function applyJudgeOversightAnswers(
       if (item.finding.kind === 'link') {
         const l = cand.links.find(x => x.id.toUpperCase() === item.idKey);
         if (l) {
+          // The judge's own statement, where it gives this link the grade that the judge now changes, takes the new one.
+          if (changedCheckReturnsEnabled() && l.status !== item.normGrade) {
+            for (const sa of cand.statement_answers || []) {
+              if (String(sa.id || '').trim().toUpperCase() !== item.idKey || sa.grade !== l.status) continue;
+              sa.grade = item.normGrade;
+              if (item.ans.layers) sa.layers = withStatementOf(item.ans.layers, { statement: item.ans.words }) ?? sa.layers;
+            }
+          }
           clearStaleGradeWordsOnChange('link', l as unknown as Record<string, unknown>, l.status, item.normGrade);
           l.status = item.normGrade as LinkStatus;
           if (item.ans.layers) l.layers = item.ans.layers;

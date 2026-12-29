@@ -59,12 +59,14 @@ for (const [side, id, round] of [['DEFENDER', 'D1', 'CR4'], ['CHALLENGER', 'C1',
     });
 
     test(`P209-3 ${side}, answers shown ${page}: a MEETS that is held takes the sentence of the reply, so its quote is marked and a VETO on it is a finding`, async () => {
+      // Behind its switch a VETO of any MEETS goes to the judge (Wall 20883 B).
+      const was = process.env.CHANGED_CHECK_RETURNS_ENABLED;
       const hold = (reason: string) => accept({ action: 'HOLD', new_grade: undefined, reason });
       const veto = [{ seat: 'sol', item_id: 'V1', verdict: 'VETO', layers: LAYERS, reason: 'The answer does not meet it.' }];
       let r = await run('MEETS', 'MISSES', hold(OTHER_FALSE), { answer_checks: [] }, veto);
       assert.deepEqual([r.check.grade, r.check.layers?.statement, r.check.quote_not_found, r.found.length], ['MEETS', OTHER_FALSE, true, 1]);
       const NEW = `So it stands: "${ANSWER}" is said of him.`;
       r = await run('MEETS', 'MISSES', hold(NEW), { answer_checks: [] }, veto);
-      assert.deepEqual([r.check.grade, r.check.layers?.statement, r.check.quote_not_found, r.found.length], ['MEETS', NEW, undefined, 0]);
+      assert.deepEqual([r.check.grade, r.check.layers?.statement, r.check.quote_not_found, r.found.length], ['MEETS', NEW, undefined, /^(1|true|yes|on)$/i.test(was ?? '') ? 1 : 0]);
     });
   }
