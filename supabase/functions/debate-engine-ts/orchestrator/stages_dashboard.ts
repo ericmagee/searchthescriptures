@@ -2889,6 +2889,8 @@ export async function stagePhase2ReadingsStep1(
               : 'P5 layers send-back failed or ran out of step time; response update held.'
             : form === 'NOT READ TOGETHER'
               ? 'After the one return the refusal of the answer still lacks `together` or `unreached` in its form.'
+            : form === 'NO GROUND'
+              ? 'After the one return the refusal of the answer still lacks `ground` in its form.'
             : noLayerNamed
               ? 'After the one return the refusal of the answer still names no layer that fails.'
             : 'P5 response update lacked valid layers after send-back; changes nothing.',

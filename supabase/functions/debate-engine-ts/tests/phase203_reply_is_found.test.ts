@@ -5,7 +5,7 @@ import { applyP5ResponseUpdates } from '../core/bad_testimony_dashboard.ts';
 import { answerRefusedLine } from '../core/entry_reply.ts';
 
 // `fails` alone is tested here; the two fields beside it have their own settings and stand in phase329.
-for (const side of ['DEFENDER', 'CHALLENGER']) process.env[`ANSWER_READ_TOGETHER_${side}_ENABLED`] = 'false';
+for (const side of ['DEFENDER', 'CHALLENGER']) for (const k of ['READ_TOGETHER', 'GROUND']) process.env[`ANSWER_${k}_${side}_ENABLED`] = 'false';
 process.env.ANSWER_NOT_LAID_AGAIN_ENABLED = 'true';
 process.env.REFUSED_ANSWER_KEPT_ENABLED = 'true';
 const LINE = 'So the act falls within the espousal of the two.';

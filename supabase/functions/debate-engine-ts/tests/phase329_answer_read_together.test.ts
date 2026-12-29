@@ -8,6 +8,8 @@ import { ANSWER_READ_TOGETHER_CHALLENGER } from '../prompts/answer_read_together
 
 process.env.REFUSED_ANSWER_NAMES_LAYER_ENABLED = 'true';
 process.env.REFUSED_ANSWER_KEPT_ENABLED = 'true';
+// The ground of the refusal has its own settings and stands in phase331.
+for (const side of ['DEFENDER', 'CHALLENGER']) process.env[`ANSWER_GROUND_${side}_ENABLED`] = 'false';
 const WORDS = { DEFENDER: ANSWER_READ_TOGETHER_DEFENDER, CHALLENGER: ANSWER_READ_TOGETHER_CHALLENGER };
 const NAME = { DEFENDER: 'ANSWER_READ_TOGETHER_DEFENDER_ENABLED', CHALLENGER: 'ANSWER_READ_TOGETHER_CHALLENGER_ENABLED' };
 type Side = keyof typeof WORDS;

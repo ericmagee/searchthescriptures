@@ -1,6 +1,6 @@
 import { answerRefused, refusedLineOf, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
 import { displaySeatName } from './model_display_names.ts';
-import { notCarried, refusalForm, refusalLacks, refusedAnswerNamesLayerEnabled, twoLayersStoodBefore, withoutForm, withRefusedAnswerRule, type RefusalForm, type RefusalSentBack, type RefusedEntry } from './refused_answer.ts';
+import { notCarried, refusalForm, refusalLacks, refusedAnswerNamesLayerEnabled, restsOnNotStated, twoLayersStoodBefore, withoutForm, withRefusedAnswerRule, type RefusalForm, type RefusalSentBack, type RefusedEntry } from './refused_answer.ts';
 import type { AnswerRefused } from './entry_reply.ts';
 import { decisionStatementsEnabled, READER_STATEMENT_RULE, STATEMENT_FORM, withStatementOf } from './decision_statements.ts';
 import { parseDeclaredLinks } from './round_audit.ts';
@@ -4080,6 +4080,7 @@ export function parseP5ResponseReply(parsedObj: Record<string, unknown> | null):
       ...(r.fails !== undefined && r.fails !== null ? { fails: r.fails } : {}),
       ...(typeof r.together === 'string' && r.together.trim() ? { together: r.together.trim() } : {}),
       ...(r.unreached !== undefined && r.unreached !== null ? { unreached: r.unreached } : {}),
+      ...(typeof r.ground === 'string' && r.ground.trim() ? { ground: r.ground.trim() } : {}),
       ...(resp === 'NOT CIRCULAR' ? { check: checkNamed(r.check) } : {}),
       ...(linkSaid(r.link) ? { link_said: linkSaid(r.link)! } : {}),
       ...(parseLayersRecord(r.layers) ? { layers: parseLayersRecord(r.layers) } : {}),
@@ -7330,6 +7331,8 @@ export interface Phase2P5ResponseItem {
   /** What the quoted layers give read together, and the words of the step they do not reach (Wall 21157). */
   together?: string;
   unreached?: unknown;
+  /** On which of five grounds the refusal rests (Wall 21220). */
+  ground?: string;
   layers?: FourLayers | null;
 }
 
@@ -9231,7 +9234,7 @@ function refusedEntryOf(e: Phase2LedgerEntry, afterRound: 3 | 4, rounds: Record<
   return { side: e.side, quotes: [e.quote, ...e.laid_quotes], class: e.class, reply_rounds: refusedBefore ? texts.slice(e.entered_after_round).reverse() : texts.slice(-1), side_rounds: texts };
 }
 
-/** The refusals of one reply that go back once: the first item of each number, as the reply is read. */
+/** The refusals of one reply that go back once, for a missing field or for the ground NOT STATED: the first item of each number, as the reply is read. */
 export function refusalsWithoutForm(
   obj: Record<string, unknown>,
   entries: Phase2LedgerEntry[],
@@ -9245,9 +9248,10 @@ export function refusalsWithoutForm(
     .filter((r, i) => byNum.has(r.num) && items.findIndex(x => x.num === r.num) === i)
     .map(r => {
       const e = byNum.get(r.num)!;
-      return { num: r.num, form: refusalFormOf(r, e, afterRound, rounds), side: e.side, lacks: refusalLacks(r, refusedEntryOf(e, afterRound, rounds)) };
+      const [form, entry] = [refusalFormOf(r, e, afterRound, rounds), refusedEntryOf(e, afterRound, rounds)];
+      return { num: r.num, form, side: e.side, lacks: refusalLacks(r, entry), ...(form !== 'NOT NEEDED' && restsOnNotStated(r, entry) ? { notStated: true } : {}) };
     })
-    .filter(x => withoutForm(x.form));
+    .filter(x => withoutForm(x.form) || x.notStated);
 }
 
 /**

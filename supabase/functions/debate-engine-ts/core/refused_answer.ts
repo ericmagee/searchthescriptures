@@ -7,6 +7,7 @@ import { replyToEntry } from './entry_reply.ts';
 import { extractNormalizedVerseRefs } from './panel_artifacts.ts';
 import { ANSWER_READ_TOGETHER_DEFENDER } from '../prompts/answer_read_together_defender.ts';
 import { ANSWER_READ_TOGETHER_CHALLENGER } from '../prompts/answer_read_together_challenger.ts';
+import { ANSWER_GROUND_DEFENDER, ANSWER_GROUND_RETURN_DEFENDER } from '../prompts/answer_ground_defender.ts';
 
 export function refusedAnswerNamesLayerEnabled(env?: Record<string, string | undefined>): boolean {
   const e = env ?? ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {});
@@ -28,8 +29,17 @@ const READ_TOGETHER: Partial<Record<Side, { setting: string; words: string }>> =
   CHALLENGER: { setting: 'ANSWER_READ_TOGETHER_CHALLENGER_ENABLED', words: ANSWER_READ_TOGETHER_CHALLENGER },
 };
 const SIDES = Object.keys(READ_TOGETHER) as Side[];
-const readTogether = (side: Side): boolean =>
-  /^(?:1|true|yes|on)$/i.test(String((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[READ_TOGETHER[side]?.setting ?? ''] ?? '').trim());
+const isOn = (setting: string | undefined): boolean =>
+  /^(?:1|true|yes|on)$/i.test(String((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[setting ?? ''] ?? '').trim());
+const readTogether = (side: Side): boolean => isOn(READ_TOGETHER[side]?.setting);
+/** The ground of a refusal, one word of five, each side with its own words and its own setting (Walls 21220, 21221). */
+const GROUND: Partial<Record<Side, { setting: string; words: string; back: string }>> = {
+  DEFENDER: { setting: 'ANSWER_GROUND_DEFENDER_ENABLED', words: ANSWER_GROUND_DEFENDER, back: ANSWER_GROUND_RETURN_DEFENDER },
+};
+const asksGround = (side: Side): boolean => isOn(GROUND[side]?.setting);
+const GROUND_FORM = '"ground":"<LINK MISSING, LAYER AGAINST, NOT SHOWN, OWN ANSWER or NOT STATED, or null>"';
+/** The word of the list that a refusal gives, or none. */
+const groundOf = (ground: unknown): string => textOf(ground).toUpperCase().replace(/_/g, ' ').match(/^\W*(LINK\s+MISSING|LAYER\s+AGAINST|NOT\s+SHOWN|OWN\s+ANSWER|NOT\s+STATED)\b/)?.[1].replace(/\s+/g, ' ') ?? '';
 const TOGETHER_FORM = '"together":"<one sentence; at least two quoted layers named by verse or Strong\'s number; or null>","unreached":"<words copied from the step, or null>",';
 const WHY_FIELD = '"why":"<';
 
@@ -43,11 +53,12 @@ export function withRefusedAnswerRule(prompt: string): string {
     return prompt;
   }
   const words = SIDES.filter(readTogether).map(s => `${READ_TOGETHER[s]!.words}\n`).join('');
+  const grounds = SIDES.filter(asksGround);
   const form = prompt.slice(at, end);
   const why = form.lastIndexOf(WHY_FIELD);
   if (words && why < 0) console.warn('[debate-engine-ts] READ TOGETHER: the form of the page has no `why`; the two fields are not added.');
   const fields = words && why >= 0;
-  return `${prompt.slice(0, at)}${REFUSED_ANSWER_RULE}\n${FAILS_FIELD_RULE}\n${fields ? words : ''}${fields ? `${form.slice(0, why)}${TOGETHER_FORM}${form.slice(why)}` : form},${FAILS_FORM} or null${prompt.slice(end)}`;
+  return `${prompt.slice(0, at)}${REFUSED_ANSWER_RULE}\n${FAILS_FIELD_RULE}\n${fields ? words : ''}${grounds.map(s => `${GROUND[s]!.words}\n`).join('')}${fields ? `${form.slice(0, why)}${TOGETHER_FORM}${form.slice(why)}` : form},${FAILS_FORM} or null${grounds.length > 0 ? `,${GROUND_FORM}` : ''}${prompt.slice(end)}`;
 }
 
 export interface RefusedEntry {
@@ -60,7 +71,7 @@ export interface RefusedEntry {
   /** All rounds of that side up to that round. */
   side_rounds: string[];
 }
-export type RefusalForm = 'NOT NEEDED' | 'GIVEN' | 'MISSING' | 'TWO LAYERS SHOWN' | 'NOT READ TOGETHER';
+export type RefusalForm = 'NOT NEEDED' | 'GIVEN' | 'MISSING' | 'TWO LAYERS SHOWN' | 'NOT READ TOGETHER' | 'NO GROUND';
 /** A refusal without its form goes back once; after that it is not taken. */
 export const withoutForm = (form: RefusalForm): boolean => form !== 'NOT NEEDED' && form !== 'GIVEN';
 
@@ -236,18 +247,28 @@ function notReadTogether(said: Refusal, quotes: string[], reply: Layer[]): strin
   return [...(two ? [] : ['together']), ...(copied ? [] : ['unreached'])];
 }
 
-interface Refusal { fails?: unknown; together?: unknown; unreached?: unknown }
+interface Refusal { fails?: unknown; together?: unknown; unreached?: unknown; ground?: unknown }
 /** The form of one refusal. Callers ask only for a response that comes to NONE. */
 export function refusalForm(said: Refusal, e: RefusedEntry): RefusalForm {
   const form = failsForm(said.fails, e);
-  return form === 'GIVEN' && refusalLacks(said, e).length > 0 ? 'NOT READ TOGETHER' : form;
+  const lacks = form === 'GIVEN' ? refusalLacks(said, e) : [];
+  return lacks.length === 0 ? form : lacks.every(f => f === 'ground') ? 'NO GROUND' : 'NOT READ TOGETHER';
 }
 /** The fields that a refusal lacks in its form. */
 export function refusalLacks(said: Refusal, e: RefusedEntry): string[] {
   const form = failsForm(said.fails, e);
   if (form === 'NOT NEEDED') return [];
-  return [...(form === 'GIVEN' ? [] : ['fails']), ...(readTogether(e.side) ? notReadTogether(said, e.quotes, layersOfReply(newestReplyWithLayers(e), e.side)) : [])];
+  const reply = layersOfReply(newestReplyWithLayers(e), e.side);
+  return [
+    ...(form === 'GIVEN' ? [] : ['fails']),
+    ...(readTogether(e.side) ? notReadTogether(said, e.quotes, reply) : []),
+    // An answer on fewer than two layers stands refused by Chapter 2; the word is not demanded there (Wall 21221, 2).
+    ...(asksGround(e.side) && quotesTwo(reply) && !groundOf(said.ground) ? ['ground'] : []),
+  ];
 }
+/** A refusal that rests on NOT STATED, of an answer that quotes two different lower layers: it goes back once, then it stands (Walls 21214, 5; 21221, 2). */
+export const restsOnNotStated = (said: Refusal, e: RefusedEntry): boolean =>
+  asksGround(e.side) && groundOf(said.ground) === 'NOT STATED' && failsForm(said.fails, e) !== 'NOT NEEDED' && quotesTwo(layersOfReply(newestReplyWithLayers(e), e.side));
 /** The newest reply that quotes layers is the one refused; a later mention without layers does not take its place (P2-A). */
 const newestReplyWithLayers = (e: RefusedEntry): string =>
   e.reply_rounds.map(r => replyToEntry(e.quotes, r.replace(/\r\n/g, '\n'))).filter(Boolean).find(r => layersOfReply(r, e.side).length > 0) || '';
@@ -290,7 +311,7 @@ function failsForm(fails: unknown, e: RefusedEntry): RefusalForm {
   return form;
 }
 
-export interface RefusalSentBack { num: number; form: RefusalForm; side?: Side; lacks?: string[] }
+export interface RefusalSentBack { num: number; form: RefusalForm; side?: Side; lacks?: string[]; notStated?: boolean }
 
 /** The one return: each refusal without its form is given again whole; the admin may keep its response or change it. */
 export function refusalSendBackText(items: RefusalSentBack[]): string {
@@ -298,15 +319,19 @@ export function refusalSendBackText(items: RefusalSentBack[]): string {
   const sides = SIDES.filter(s => readTogether(s) && items.some(i => i.side === s));
   // Each missing field is named (W4, Wall 21165 C 3).
   const lacking = (i: RefusalSentBack): string => (i.lacks?.length ? i.lacks : ['fails']).map(f => `\`${f}\``).join(', ');
+  const short = items.filter(i => withoutForm(i.form));
+  const grounds = SIDES.filter(s => asksGround(s) && items.some(i => i.side === s));
   return [
-    ...[...new Set(items.map(lacking))].map(
-      fields => `These items came with \`response\` NONE, or with a response that is NOT CARRIED, and without ${fields} in its form: ${items.filter(i => lacking(i) === fields).map(i => i.num).join(', ')}.`,
+    ...[...new Set(short.map(lacking))].map(
+      fields => `These items came with \`response\` NONE, or with a response that is NOT CARRIED, and without ${fields} in its form: ${short.filter(i => lacking(i) === fields).map(i => i.num).join(', ')}.`,
     ),
     REFUSED_ANSWER_RULE,
     FAILS_FIELD_RULE,
     ...sides.map(s => READ_TOGETHER[s]!.words),
+    ...grounds.map(s => GROUND[s]!.words),
     ...(two.length > 0 ? [`The reply to ${two.join(', ')} quotes at least two lower layers; NOT SHOWN is not the form for it.`] : []),
-    `Give each of these items again, whole, by its \`num\`, with its \`layers\` and \`why\`: {"items":[{"num":<n>, ... ,${sides.length > 0 ? TOGETHER_FORM : ''}${FAILS_FORM}}]}. For these items, you may keep your \`response\` or change it.`,
+    ...items.filter(i => i.notStated && i.side).map(i => GROUND[i.side!]!.back.replace('(number)', String(i.num))),
+    `Give each of these items again, whole, by its \`num\`, with its \`layers\` and \`why\`: {"items":[{"num":<n>, ... ,${sides.length > 0 ? TOGETHER_FORM : ''}${FAILS_FORM}${grounds.length > 0 ? `,${GROUND_FORM}` : ''}}]}. For these items, you may keep your \`response\` or change it.`,
   ].join(' ');
 }
 
@@ -355,6 +380,7 @@ export function withItemsGivenAgain(
       if (decisionOf(out) !== 'NONE') {
         delete out.together;
         delete out.unreached;
+        delete out.ground;
       }
       // Layers belong to the decision they were given for: another decision needs its own.
       if (!layersAreWhole(now.layers, num)) {
