@@ -2224,9 +2224,11 @@ export function checksPerPressEnabled(): boolean {
 }
 
 /**
- * A judge that puts in a check of its own moves every later id by one. A check whose verse is not the verse of its id
- * goes to the id of its verse, where that id has no check; where it has one, the check put in is left out. No word and
- * no grade changes. A check that names no verse, or a verse outside the list, stays as it is.
+ * A judge that puts in a check of its own moves every later id by one. A check whose verse or side is not that of its
+ * id goes to the id of its verse on its own side, where that id has no check; where it has one, the check put in is left
+ * out. No check goes to an id of the other side. A check whose verse is that of its id and that differs in the side
+ * alone, one that names no verse and one whose verse is outside the list keep their id where no other check has the
+ * better claim. No word and no grade changes.
  */
 export function answerChecksUnderTheirIds<T extends Record<string, unknown>>(
   checks: T[],
@@ -2236,25 +2238,38 @@ export function answerChecksUnderTheirIds<T extends Record<string, unknown>>(
   const up = (v: unknown): string => String(v ?? '').trim().toUpperCase();
   const ref = (v: unknown): string => normVerseRef(String(v ?? '')) || '';
   const byId = new Map(listed.map(p => [up(p.id), p]));
+  const atItsVerse = (c: T): boolean => {
+    const own = byId.get(up(c.id));
+    return !!own && ref(own.verse) === ref(c.verse);
+  };
+  const sideOf = (c: T): string => (/^(CHAL|DEF)/.exec(up(c.side))?.[1] ?? '');
+  const onItsSide = (c: T, p: CanonicalPressedVerse | undefined): boolean => !sideOf(c) || !!p?.side.startsWith(sideOf(c));
   const strays = checks.filter(c => {
     const verse = ref(c.verse);
-    const own = byId.get(up(c.id));
-    return verse && !(own && ref(own.verse) === verse) && listed.some(p => ref(p.verse) === verse);
+    return verse && !(atItsVerse(c) && onItsSide(c, byId.get(up(c.id)))) && listed.some(p => ref(p.verse) === verse);
   });
   if (strays.length === 0) return checks;
-  const taken = new Set(checks.filter(c => !strays.includes(c)).map(c => up(c.id)));
+  const taken = new Set(checks.filter(c => !strays.includes(c) && ref(c.verse) && atItsVerse(c)).map(c => up(c.id)));
   const idOf = new Map<T, string>();
   for (const c of strays) {
-    const free = listed.filter(p => ref(p.verse) === ref(c.verse) && !taken.has(up(p.id)));
-    const to = free.find(p => p.side === up(c.side)) ?? free[0];
+    const free = listed.filter(p => ref(p.verse) === ref(c.verse) && onItsSide(c, p) && !taken.has(up(p.id)));
+    // A check that names no side goes to an id only where the free ids are all of one side.
+    const to = free.every(p => p.side === free[0].side) ? free[0] : undefined;
     if (!to) continue;
     taken.add(up(to.id));
     idOf.set(c, to.id);
   }
+  const claimed = new Set([...idOf.values()].map(up));
+  const kept = (c: T): boolean => !strays.includes(c) && !(claimed.has(up(c.id)) && !(ref(c.verse) && atItsVerse(c)));
+  for (const c of strays) {
+    if (idOf.has(c) || !atItsVerse(c) || taken.has(up(c.id))) continue;
+    taken.add(up(c.id));
+    idOf.set(c, String(c.id));
+  }
   console.log(
     `[debate-engine-ts] answer checks under another id: ${strays.map(c => `${String(c.id)} ${String(c.verse)} -> ${idOf.get(c) ?? 'left out'}`).join('; ')}`,
   );
-  return checks.flatMap(c => (!strays.includes(c) ? [c] : idOf.has(c) ? [{ ...c, id: idOf.get(c) }] : []));
+  return checks.flatMap(c => (kept(c) ? [c] : idOf.has(c) ? [{ ...c, id: idOf.get(c) }] : []));
 }
 
 /**
