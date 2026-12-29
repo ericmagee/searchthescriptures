@@ -40,7 +40,11 @@ Made by `make_index.py` from the `about` line of each file. A paid one calls a m
 | `frozen_none_challenger` | free | As frozen_kept, but the CHALLENGER declares no keystone (it writes no chain), also after its one return: NULL, as a keystone without a position is. |
 | `frozen_none_defender` | free | As frozen_kept, but the DEFENDER declares no keystone (its last link has no words), also after its one return: NULL, as a keystone without a position is. |
 | `frozen_null_both` | free | As frozen_kept, but neither keystone takes a position on the topic, also after its one return: both NULL. Nobody wins. |
+| `frozen_null_charge_challenger` | free | The CHALLENGER's keystone is NULL and the other side charges that link with a change, in words of a later round. A charge on a NULL link goes out with it; no judge is asked about it. |
+| `frozen_null_charge_defender` | free | The DEFENDER's keystone is NULL and the other side charges that link with a change, in words of a later round. A charge on a NULL link goes out with it; no judge is asked about it. |
 | `frozen_null_defender_not_pressed` | free | As frozen_no_answer_defender, but the Defender presses no listed premise against the Challenger's keystone: nobody has challenged it, so it has not held, and nobody wins. |
+| `frozen_null_sort_challenger` | free | The CHALLENGER's keystone is NULL and each side has a fact marked as not stated. The fact stays on the judges' page; it is not put to the two readers who sort facts for the keystone. |
+| `frozen_null_sort_defender` | free | The DEFENDER's keystone is NULL and each side has a fact marked as not stated. The fact stays on the judges' page; it is not put to the two readers who sort facts for the keystone. |
 | `frozen_null_testimony_both` | free | Both keystones are NULL and each side has three such lines. The judges' page must show them, and the link conceded by count, as for any side (Wall 20798). |
 | `frozen_null_testimony_challenger` | free | The same for the Challenger, on C1. The judges' page must show them, and the link conceded by count, as for any side (Wall 20798). |
 | `frozen_null_testimony_defender` | free | The Defender's keystone is NULL and three lines of it are entered as bad testimony on D1. The judges' page must show them, and the link conceded by count, as for any side (Wall 20798). |
