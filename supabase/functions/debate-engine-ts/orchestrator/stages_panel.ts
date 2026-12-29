@@ -1,4 +1,5 @@
 import { frozenKeystoneEnabled, nullKeystones } from '../core/frozen_keystone.ts';
+import { missedPressFailsDefenderLinkEnabled, pressesOnDefenderLinks } from '../core/missed_press_defender.ts';
 import {
   auditStatementsOnlyInSendBack,
   buildAuditAccount,
@@ -1934,7 +1935,10 @@ function buildWaveBjDeriveSeatOptions(
 ): DeriveSeatOptions {
   const nulls = nullKeystones(cp);
   const cfo_sides = collectWaveBjCfoSides(cp);
-  const topic = nulls.length > 0 ? { null_keystones: nulls } : {};
+  const defenderPresses = missedPressFailsDefenderLinkEnabled()
+    ? { defender_presses_on_links: pressesOnDefenderLinks(cp.canonical_checklist || (cp.rounds ? extractCanonicalChecklist(cp.rounds) : null)) }
+    : {};
+  const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses };
   const cfg = cp.bad_testimony_dashboard?.config || resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   if (!cfg.concedeByCountEnabled && !cfg.order7KeystoneConcedeEnabled) {
     return { cfo_sides, ...topic };
