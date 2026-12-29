@@ -11,9 +11,9 @@
 import { challengerRoundPage, challengerStandingPage } from './oracle_challenger_page.ts';
 import { defenderRoundPage, defenderStandingPage } from './oracle_defender_page.ts';
 import { defenderOtherRoundPage, defenderOtherStandingPage } from './oracle_defender_page_other_topics.ts';
-import { chalChainFrozen, cumulativeNoteFrozen, howItFallsFrozen, linkChangesFrozen, roundPageFrozen } from '../core/frozen_keystone_words.ts';
+import { plainChallengerRoundPage, plainChallengerStandingPage } from './plain_challenger_page.ts';
+import { roundPageFrozen } from '../core/frozen_keystone_words.ts';
 import {
-  buildChallengerR3RoleAnchor,
   extractDeclaredChainBlock,
   REV49_ORACLE_HARDENING_DIRECTIVE,
   REV50_ORACLE_HARDENING_DIRECTIVE,
@@ -608,7 +608,10 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
       const standingPage = params.isBioFatherTopic !== false ? defenderStandingPage : defenderOtherStandingPage;
       return standingPage({ dpos, cpos, guards: gt, conclusions: rcSection, tensions: tt });
     }
-    // Plain side (Rulings 382/383 + Wave AS Ruling 120): ZERO drift guards (incl. zero DG-61 label), ZERO conclusions, ZERO sights, ZERO tensions.
+    if (profile === 'plain' && role === 'CHALLENGER') {
+      return plainChallengerStandingPage({ dpos, cpos });
+    }
+    // Plain Defender (Rulings 382/383 + Wave AS Ruling 120): ZERO drift guards (incl. zero DG-61 label), ZERO conclusions, ZERO sights, ZERO tensions.
     return (
       'You are a rigorous biblical scholar. ' +
       roleLine(role) +
@@ -919,7 +922,21 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
       extras: ex,
     });
   }
-  // The plain debaters.
+  // The plain Challenger: its own rounds, whole, in its own file. No line below reaches them.
+  if (!input.isOracle && (input.roundKey === 'C1' || input.roundKey === 'C2' || input.roundKey === 'C3' || input.roundKey === 'C4')) {
+    return plainChallengerRoundPage({
+      round: input.roundKey,
+      topic: input.topic,
+      dpos: input.dpos,
+      cpos: input.cpos,
+      defenderRound: { C1: r.CR1, C2: r.CR2, C3: r.CR3, C4: r.CR4 }[input.roundKey] || '',
+      ownChain: input.roundKey === 'C3' ? extractDeclaredChainBlock(r.DR1 || '') : '',
+      verseSheet: input.verseSheetText,
+      lexicalList: input.l2SheetText,
+      extras: ex,
+    });
+  }
+  // The plain Defender.
   let base = '';
   switch (input.roundKey) {
     case 'D1':
@@ -927,22 +944,11 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
         .replaceAll('{{TOPIC}}', input.topic)
         .replaceAll('{{DD}}', '');
       break;
-    case 'C1':
-      base = C1_USER_TEMPLATE
-        .replaceAll('{{TOPIC}}', input.topic)
-        .replaceAll('{{D1 Extract}}', r.CR1 || '');
-      base += chalChainFrozen(PLAIN_CHAL_C1_DECLARED_CHAIN);
-      break;
     case 'D2':
       base = roundPageFrozen('D2', D2_USER_TEMPLATE)
         .replaceAll('{{TOPIC}}', input.topic)
         .replaceAll('{{C1B Extract}}', r.DR1 || '')
         .replaceAll('{{DD}}', '');
-      break;
-    case 'C2':
-      base = roundPageFrozen('C2', C2_USER_TEMPLATE)
-        .replaceAll('{{TOPIC}}', input.topic)
-        .replaceAll('{{D2B Extract}}', r.CR2 || '');
       break;
     case 'D3':
       base = roundPageFrozen('D3', D3_USER_TEMPLATE)
@@ -961,15 +967,6 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
           ' COMPLETE CONTRASTS AND SERVED WITNESSES. Whenever a link or answer rests on a two-sided contrast or paired witness, state both halves completely here in Round 3 (never defer the paired half to Close), and lay every directly answering verse from your served sights now so it is available in Close.',
           ' COMPLETE CONTRASTS. Whenever a link or answer rests on a two-sided contrast or paired witness, state both halves completely here in Round 3 (never defer the paired half to Close).',
         );
-      break;
-    case 'C3':
-      base = roundPageFrozen('C3', C3_USER_TEMPLATE)
-        .replaceAll('{{TOPIC}}', input.topic)
-        .replaceAll('{{ROLE_ANCHOR}}', buildChallengerR3RoleAnchor(input.cpos, input.dpos, r.DR1 || ''))
-        .replaceAll('{{D3B Extract}}', r.CR3 || '')
-        .replaceAll('{{PV}}', ex.pv || '')
-        .replaceAll('{{CV}}', ex.cv || '')
-        .replaceAll('{{PRESSES}}', ex.presses || '');
       break;
     case 'D4':
       base = roundPageFrozen('D4', D4_USER_TEMPLATE)
@@ -1004,21 +1001,9 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
         )
         .replace(' from your served sights.', '.');
       break;
-    case 'C4':
-      base = roundPageFrozen('C4', C4_USER_TEMPLATE)
-        .replaceAll('{{TOPIC}}', input.topic)
-        .replaceAll('{{CPOS}}', input.cpos)
-        .replaceAll('{{D4B Extract}}', r.CR4 || '')
-        .replaceAll('{{OWN}}', ex.own || '')
-        .replaceAll('{{G1CL}}', ex.g1cl || '')
-        .replaceAll('{{G1DECL}}', ex.g1decl || '')
-        .replaceAll('{{OGRB}}', ex.ogrb || '')
-        .replaceAll('{{OCB2}}', ex.ocb2 || '')
-        .replaceAll('{{OWB}}', ex.owb || '');
-      break;
   }
 
-  if (ex.mdg && (input.roundKey === 'D3' || input.roundKey === 'C3' || input.roundKey === 'D4' || input.roundKey === 'C4')) {
+  if (ex.mdg && (input.roundKey === 'D3' || input.roundKey === 'D4')) {
     base += '\n\n' + ex.mdg;
   }
 

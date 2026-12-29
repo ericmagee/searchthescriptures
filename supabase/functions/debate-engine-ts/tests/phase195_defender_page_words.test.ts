@@ -118,8 +118,8 @@ test('P195-5: the pages without the parts are the pages that stood before', () =
   const bare = (t: string, k: string): string =>
     PARTS.filter(([p]) => k.startsWith('D') || p === P.ORACLE_NO_MAN_BEGAT_HIM).reduce((s, [p]) => s.replace(`\n\n${p}`, '').replace(`\n${p}`, ''), t);
   const sums: Record<string, string> = BEFORE;
-  // The Oracle's own round pages: phase320 and phase323.
-  for (const k of ROUNDS) for (const o of [false]) for (const f of [true, false]) assert.equal(md5(before265(before10(bare(page(k, o, f), k), o))), sums[`${k}|${o}|${f}`], `${k} ${o} ${f}`);
+  // The Oracle's own round pages: phase320 and phase323. The Plain Challenger's own round pages: phase325.
+  for (const k of ROUNDS.filter(r => r.startsWith('D'))) for (const o of [false]) for (const f of [true, false]) assert.equal(md5(before265(before10(bare(page(k, o, f), k), o))), sums[`${k}|${o}|${f}`], `${k} ${o} ${f}`);
   const own = system('oracle', 'plain');
   assert.equal(md5(before10(own.csys)), sums['sys|pc']);
   assert.equal(md5(before10(system('plain', 'oracle').dsys)), sums['sys|pd']);
