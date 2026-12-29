@@ -105,3 +105,62 @@ for (const side of SIDES) {
     assert.deepEqual(left.pressed_verses.map(v => `${v.verse} ${v.target_link}`), [`Matthew 1:20 ${p}1`, `Matthew 1:25 ${p}2`]);
   });
 }
+
+/** Matthew 1:20 is pressed on both sides: V1 on the Defender's link 1, V2 on the Challenger's link 1. */
+const bothSides = {
+  defender_links: [],
+  challenger_links: [],
+  collisions: [],
+  pressed_verses: [
+    { id: 'V1', side: 'DEFENDER', verse: 'Matthew 1:20', means: 'a', target_link: 'D1' },
+    { id: 'V2', side: 'CHALLENGER', verse: 'Matthew 1:20', means: 'b', target_link: 'C1' },
+    { id: 'V3', side: 'DEFENDER', verse: 'Luke 1:34', means: 'c', target_link: 'D2' },
+  ],
+} as unknown as CanonicalChecklist;
+const readBoth = (rows: Array<[string, string | undefined, string, string, string]>) =>
+  on(() =>
+    parseJudgeLedgerJson(
+      JSON.stringify({
+        links: [],
+        collisions: [],
+        answer_checks: rows.map(([id, side, verse, grade, quoted_answer]) => ({ id, ...(side ? { side } : {}), verse, grade, quoted_answer })),
+      }),
+      bothSides,
+    )!.answer_checks.map(a => `${a.id} ${a.side} ${a.grade} ${a.quoted_answer}`),
+  );
+
+for (const [grades, d, c] of [['the Defender misses', 'MISSES', 'MEETS'], ['the Challenger misses', 'MEETS', 'MISSES']] as const) {
+  test(`P298-5 ${grades}: a check put in first moves no grade to the other side`, () => {
+    assert.deepEqual(
+      readBoth([
+        ['V1', 'DEFENDER', 'Mark 1:1', 'MEETS', 'put in'],
+        ['V2', 'DEFENDER', 'Matthew 1:20', d, 'd'],
+        ['V3', 'CHALLENGER', 'Matthew 1:20', c, 'c'],
+        ['V4', 'DEFENDER', 'Luke 1:34', 'MEETS', 'l'],
+      ]),
+      [`V1 DEFENDER ${d} d`, `V2 CHALLENGER ${c} c`, 'V3 DEFENDER MEETS l'],
+    );
+  });
+}
+
+for (const side of SIDES) {
+  const other = side === 'DEFENDER' ? 'CHALLENGER' : 'DEFENDER';
+  test(`P298-6 ${side}: a second check of one side never takes the place of the other side`, () => {
+    const own = side === 'DEFENDER' ? 'V1' : 'V2';
+    const theirs = side === 'DEFENDER' ? 'V2' : 'V1';
+    assert.deepEqual(
+      readBoth([
+        [own, side, 'Matthew 1:20', 'MEETS', 'first'],
+        ['V3', side, 'Matthew 1:20', 'MISSES', 'put in'],
+        ['V4', other, 'Matthew 1:20', 'MEETS', 'theirs'],
+        ['V5', 'DEFENDER', 'Luke 1:34', 'MEETS', 'l'],
+      ]),
+      [`${own} ${side} MEETS first`, `${theirs} ${other} MEETS theirs`, 'V3 DEFENDER MEETS l'],
+    );
+  });
+
+  test(`P298-7 ${side}: a slip in the side alone loses no check, and a check without a side crosses to neither`, () => {
+    assert.deepEqual(readBoth([['V3', 'CHALLENGER', 'Luke 1:34', 'MISSES', 'slip']]), ['V3 DEFENDER MISSES slip']);
+    assert.deepEqual(readBoth([['V3', undefined, 'Matthew 1:20', 'MISSES', 'whose']]), []);
+  });
+}
