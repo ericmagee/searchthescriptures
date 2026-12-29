@@ -1,6 +1,7 @@
 import { frozenKeystoneEnabled, nullKeystones } from '../core/frozen_keystone.ts';
 import { missedPressFailsChallengerLinkEnabled, pressesOnChallengerLinks } from '../core/missed_press_challenger.ts';
 import { missedPressFailsDefenderLinkEnabled, pressesOnDefenderLinks } from '../core/missed_press_defender.ts';
+import { challengerBreakShownOn } from '../core/break_shown_challenger.ts';
 import { defenderBreakShownOn } from '../core/break_shown_defender.ts';
 import { defenderMissGroundOn } from '../core/miss_ground_defender.ts';
 import { groundKept, withBreakRows, withMissGround, type MissGround } from '../core/miss_ground_field.ts';
@@ -1952,6 +1953,7 @@ function buildWaveBjDeriveSeatOptions(
     ...(defenderMissGroundOn() ? { defender_miss_ground_rounds: cp.rounds || {} } : {}),
     ...(challengerMissGroundOn() ? { challenger_miss_ground_rounds: cp.rounds || {} } : {}),
     ...(defenderBreakShownOn() ? { defender_break_rounds: cp.rounds || {}, defender_break_presses: pressesOnDefenderLinks(checklist) } : {}),
+    ...(challengerBreakShownOn() ? { challenger_break_rounds: cp.rounds || {}, challenger_break_presses: pressesOnChallengerLinks(checklist) } : {}),
   };
   const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses, ...challengerPresses, ...grounds };
   const cfg = cp.bad_testimony_dashboard?.config || resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
