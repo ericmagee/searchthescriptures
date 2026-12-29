@@ -12,7 +12,7 @@ import { challengerRoundPage, challengerStandingPage } from './oracle_challenger
 import { defenderRoundPage, defenderStandingPage } from './oracle_defender_page.ts';
 import { defenderOtherRoundPage, defenderOtherStandingPage } from './oracle_defender_page_other_topics.ts';
 import { plainChallengerRoundPage, plainChallengerStandingPage } from './plain_challenger_page.ts';
-import { roundPageFrozen } from '../core/frozen_keystone_words.ts';
+import { plainDefenderRoundPage, plainDefenderStandingPage } from './plain_defender_page.ts';
 import {
   extractDeclaredChainBlock,
   REV49_ORACLE_HARDENING_DIRECTIVE,
@@ -575,26 +575,8 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
   const rcSection = params.conclusionsText || '';
   const tt = params.tensionsText || '';
 
-  const roleLine = (role: 'DEFENDER' | 'CHALLENGER'): string =>
-    role === 'DEFENDER'
-      ? 'You are the DEFENDER this debate: you open and defend ' +
-        dpos +
-        ' of the topic; your opponent answers second as challenger, holding ' +
-        cpos +
-        '.'
-      : 'You are the CHALLENGER this debate: your opponent opens as defender, holding ' +
-        dpos +
-        ' of the topic; you answer second and press ' +
-        cpos +
-        ' against it.';
-
-  const burden = (role: 'DEFENDER' | 'CHALLENGER'): string =>
-    role === 'DEFENDER' ? REV50_DEF_BURDEN : '\n\n' + REV50_CH_BURDEN;
-  const plainBurden = (role: 'DEFENDER' | 'CHALLENGER'): string =>
-    role === 'DEFENDER' ? PLAIN_DEF_BURDEN : '\n\n' + PLAIN_CH_BURDEN;
-
-  const buildSide = (role: 'DEFENDER' | 'CHALLENGER', profile: 'oracle' | 'plain', pos: string): string => {
-    // The Oracle has two prompts, each fixed text in its own file. No line below reaches either.
+  const buildSide = (role: 'DEFENDER' | 'CHALLENGER', profile: 'oracle' | 'plain'): string => {
+    // Each of the four debater seats has its own fixed prompt file. No seat builds from another.
     if (profile === 'oracle' && role === 'CHALLENGER') {
       return challengerStandingPage({
         dpos,
@@ -608,31 +590,14 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
       const standingPage = params.isBioFatherTopic !== false ? defenderStandingPage : defenderOtherStandingPage;
       return standingPage({ dpos, cpos, guards: gt, conclusions: rcSection, tensions: tt });
     }
-    if (profile === 'plain' && role === 'CHALLENGER') {
+    if (role === 'CHALLENGER') {
       return plainChallengerStandingPage({ dpos, cpos });
     }
-    // Plain Defender (Rulings 382/383 + Wave AS Ruling 120): ZERO drift guards (incl. zero DG-61 label), ZERO conclusions, ZERO sights, ZERO tensions.
-    return (
-      'You are a rigorous biblical scholar. ' +
-      roleLine(role) +
-      ' Present the strongest case from the KJV text for ' +
-      pos +
-      '. Use Greek and Hebrew. Challenge every claim with verse-level precision. Never write "quoted above" for a verse whose full KJV words have not already appeared quoted above that point in the same round. ' +
-      PLAIN_NAMING_RULE +
-      '\n\n' +
-      REV50_TEXTAUTH +
-      '\n\n' +
-      REV50_LAYER +
-      '\n\n' +
-      REV50_PROVE9 +
-      plainBurden(role) +
-      PLAIN_PROVE +
-      REV50_BARRED
-    );
+    return plainDefenderStandingPage({ dpos, cpos });
   };
 
-  const dsys = buildSide('DEFENDER', params.defenderProfile, dpos);
-  const csys = buildSide('CHALLENGER', params.challengerProfile, cpos);
+  const dsys = buildSide('DEFENDER', params.defenderProfile);
+  const csys = buildSide('CHALLENGER', params.challengerProfile);
   const fref =
     'You are the TRUTH App debate analyst, built on Isaiah 28:10. The framework is not a combatant: it is the Rules of Engagement and Rules of Interaction, binding BOTH sides.\n\n' +
     REV50_LAYER +
@@ -936,84 +901,16 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
       extras: ex,
     });
   }
-  // The plain Defender.
-  let base = '';
-  switch (input.roundKey) {
-    case 'D1':
-      base = roundPageFrozen('D1', D1_USER_TEMPLATE)
-        .replaceAll('{{TOPIC}}', input.topic)
-        .replaceAll('{{DD}}', '');
-      break;
-    case 'D2':
-      base = roundPageFrozen('D2', D2_USER_TEMPLATE)
-        .replaceAll('{{TOPIC}}', input.topic)
-        .replaceAll('{{C1B Extract}}', r.DR1 || '')
-        .replaceAll('{{DD}}', '');
-      break;
-    case 'D3':
-      base = roundPageFrozen('D3', D3_USER_TEMPLATE)
-        .replaceAll('{{TOPIC}}', input.topic)
-        .replaceAll('{{DPOS}}', input.dpos)
-        .replaceAll('{{C2B Extract}}', r.DR2 || '')
-        .replaceAll('{{PV}}', ex.pv || '')
-        .replaceAll('{{CV}}', ex.cv || '');
-      // Wave X (`BUG-TS20-11`): gate Oracle-only served-sight/served-row clauses out of Plain Defender D3.
-      base = base
-        .replace(
-          ' REPEATED-PRESS FRESHNESS. When answering a press repeated from an earlier round, lay at least one KJV verse not yet laid in this run that bears on that press, or restate the canon-wide count (such as the 33-row or 12-untold-act witness set) directly from the quoted verses (never write "served rows" or "exhausted").',
-          '',
-        )
-        .replace(
-          ' COMPLETE CONTRASTS AND SERVED WITNESSES. Whenever a link or answer rests on a two-sided contrast or paired witness, state both halves completely here in Round 3 (never defer the paired half to Close), and lay every directly answering verse from your served sights now so it is available in Close.',
-          ' COMPLETE CONTRASTS. Whenever a link or answer rests on a two-sided contrast or paired witness, state both halves completely here in Round 3 (never defer the paired half to Close).',
-        );
-      break;
-    case 'D4':
-      base = roundPageFrozen('D4', D4_USER_TEMPLATE)
-        .replaceAll('{{TOPIC}}', input.topic)
-        .replaceAll('{{DPOS}}', input.dpos)
-        .replaceAll('{{C3B Extract}}', r.DR3 || '')
-        .replaceAll('{{G1DECL}}', ex.g1decl || '')
-        .replaceAll('{{G1CL}}', ex.g1cl || '')
-        .replaceAll('{{OPEN}}', ex.open || '')
-        .replaceAll('{{OWB}}', ex.owb || '')
-        .replaceAll('{{OGRB_D}}', ex.ogrb_d || '');
-      // Wave X (`BUG-TS20-11`): strip ONLY the Oracle `ANSWER AT THE PRESSED VERSE.` block,
-      // Oracle-only REV50-6 CR4 guard, Wave M P2 `CHALLENGER LINK-ROUND STEP CHECK`, and
-      // `" from your served sights"` wording while preserving ALL neutral close rules
-      // (`NO NEW VERSES IN CLOSE`, `NARROWED TO:`, `CONCEDED`, closing-contradiction warning,
-      // `D1..Dn`/`C1..Cm` numbering fence, `do not press new witnesses`, and `GAPS LEFT OPEN`).
-      const idx = base.indexOf('\n\nANSWER AT THE PRESSED VERSE.');
-      const keepIdx = idx >= 0 ? base.indexOf('NO NEW VERSES IN CLOSE.', idx) : -1;
-      if (idx >= 0 && keepIdx > idx) {
-        base = base.slice(0, idx) + '\n\n' + base.slice(keepIdx);
-      } else if (idx >= 0) {
-        base = base.slice(0, idx);
-      }
-      base = base
-        .replace(
-          ' Before finalizing your close, verify every verse reference you cite (including any genealogy, kinsman, or parallel verse) appeared in [CR1]-[CR3] or [DR1]-[DR3]; remove any unintroduced verse before replying.',
-          '',
-        )
-        .replace(
-          ' CHALLENGER LINK-ROUND STEP CHECK (no new witnesses pressed): For each quoted sentence of the challenger\'s link round [DR3] that adds a step, state FIRST whether that sentence exhibits a quoted row for the step and name the missing footing where it shows none (using only rows already introduced in rounds 1 to 3; strictly no new witnesses or premises pressed in close).',
-          '',
-        )
-        .replace(' from your served sights.', '.');
-      break;
-  }
-
-  if (ex.mdg && (input.roundKey === 'D3' || input.roundKey === 'D4')) {
-    base += '\n\n' + ex.mdg;
-  }
-
-  base = base.replace(/\n{3,}/g, '\n\n');
-
-  const parts = [base];
-  if (input.verseSheetText) parts.push(input.verseSheetText);
-  parts.push(REV50_PROVE9);
-  if (input.l2SheetText) parts.push(input.l2SheetText);
-  return parts.join('\n\n');
+  // The plain Defender: its own rounds, whole, in its own file.
+  return plainDefenderRoundPage({
+    round: input.roundKey as 'D1' | 'D2' | 'D3' | 'D4',
+    topic: input.topic,
+    dpos: input.dpos,
+    challengerRound: { D1: '', D2: r.DR1, D3: r.DR2, D4: r.DR3 }[input.roundKey as 'D1' | 'D2' | 'D3' | 'D4'] || '',
+    verseSheet: input.verseSheetText,
+    lexicalList: input.l2SheetText,
+    extras: ex,
+  });
 }
 
 /** Part 9: the Defender's further block takes the ANSWER: head of the block before it. The Challenger's page keeps its line. */

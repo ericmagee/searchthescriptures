@@ -115,11 +115,8 @@ test('P195-4: Part 5 follows the line on John 3:6, Part 7 opens the words on the
   assert.ok(d3.includes(`No commentary after the list.\n\n${P.ORACLE_DEF_KEYSTONE_PREMISE}\n${P.ORACLE_DEF_SEED_MEANS}`));
 });
 test('P195-5: the pages without the parts are the pages that stood before', () => {
-  const bare = (t: string, k: string): string =>
-    PARTS.filter(([p]) => k.startsWith('D') || p === P.ORACLE_NO_MAN_BEGAT_HIM).reduce((s, [p]) => s.replace(`\n\n${p}`, '').replace(`\n${p}`, ''), t);
   const sums: Record<string, string> = BEFORE;
-  // The Oracle's own round pages: phase320 and phase323. The Plain Challenger's own round pages: phase325.
-  for (const k of ROUNDS.filter(r => r.startsWith('D'))) for (const o of [false]) for (const f of [true, false]) assert.equal(md5(before265(before10(bare(page(k, o, f), k), o))), sums[`${k}|${o}|${f}`], `${k} ${o} ${f}`);
+  // All four seats' own round pages are locked as fixed text in phase320, phase323, phase325, and phase326.
   const own = system('oracle', 'plain');
   assert.equal(md5(before10(own.csys)), sums['sys|pc']);
   assert.equal(md5(before10(system('plain', 'oracle').dsys)), sums['sys|pd']);
