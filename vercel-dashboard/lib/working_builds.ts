@@ -62,6 +62,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'ANSWER_ON_TWO_LAYERS_ENABLED',
   // A refusal of an answer of the Defender reads its quoted layers together, then points at the words they give no footing.
   'ANSWER_READ_TOGETHER_DEFENDER_ENABLED',
+  // A refusal of an answer of the Challenger reads its quoted layers together, then points at the words they give no footing.
+  'ANSWER_READ_TOGETHER_CHALLENGER_ENABLED',
   // 3. The bad testimony report: every answer of a judge shows the four layers.
   'JUDGES_REPORT_ANSWER_LAYERS_ENABLED',
   // The sign-off record also reads the answers a judge gave in its first request.

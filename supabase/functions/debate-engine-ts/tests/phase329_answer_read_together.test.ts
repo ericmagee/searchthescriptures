@@ -4,10 +4,11 @@ import { test } from 'node:test';
 import { applyP5ResponseUpdates, parseP5ResponseReply, refusalFormOf, refusalsWithoutForm, resolveBadTestimonyPrompts } from '../core/bad_testimony_dashboard.ts';
 import { refusalSendBackText, withItemsGivenAgain } from '../core/refused_answer.ts';
 import { ANSWER_READ_TOGETHER_DEFENDER } from '../prompts/answer_read_together_defender.ts';
+import { ANSWER_READ_TOGETHER_CHALLENGER } from '../prompts/answer_read_together_challenger.ts';
 
 process.env.REFUSED_ANSWER_NAMES_LAYER_ENABLED = 'true';
 process.env.REFUSED_ANSWER_KEPT_ENABLED = 'true';
-const WORDS = { DEFENDER: ANSWER_READ_TOGETHER_DEFENDER, CHALLENGER: 'an answer of the CHALLENGER' };
+const WORDS = { DEFENDER: ANSWER_READ_TOGETHER_DEFENDER, CHALLENGER: ANSWER_READ_TOGETHER_CHALLENGER };
 const NAME = { DEFENDER: 'ANSWER_READ_TOGETHER_DEFENDER_ENABLED', CHALLENGER: 'ANSWER_READ_TOGETHER_CHALLENGER_ENABLED' };
 type Side = keyof typeof WORDS;
 const on = (...sides: Side[]): void => { for (const s of ['DEFENDER', 'CHALLENGER'] as const) process.env[NAME[s]] = sides.includes(s) ? 'true' : 'false'; };
@@ -19,7 +20,7 @@ const fails = { layer: 'Genesis 24:54', words: 'they did eat and drink' };
 const together = 'Genesis 24:10 and Genesis 24:54 together give a departure and then a meal.';
 const unreached = 'before the feast';
 
-for (const [side, p, other] of [['DEFENDER', 'CR', 'CHALLENGER']] as const) {
+for (const [side, p, other] of [['DEFENDER', 'CR', 'CHALLENGER'], ['CHALLENGER', 'DR', 'DEFENDER']] as const) {
   const reply = (rows = ROWS): string => `Entry 6: "${LINE}"\n\n**ANSWERED.**\n\n${rows}\n\n[L4] The rows together give it.`;
   const entry = (over = {}): any => ({ num: 6, side, round: `${p}1`, entered_after_round: 2, line_pos_in_round: 0, link_id: null, quote: LINE, class: 'CLASS 1', card: { establishment: 'x' }, status: 'OPEN', count: 1, laid_in_rounds: [`${p}1`], laid_quotes: [LINE], ...over });
   const says = (over = {}): any => ({ num: 6, laid_again: 'NO', laid_quote: null, response: 'NONE', layers_round: null, response_quote: null, carries: 'NOT CARRIED', why: 'No row states it.', layers: LAYERS, fails, ...over });
