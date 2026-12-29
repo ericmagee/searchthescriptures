@@ -19,6 +19,7 @@ const TWO_BROKEN_LINKS = '2026-12-29 14:02 CST: "two broken links or broken keys
 const DEFENDER = 'prompts/oracle_defender_page.ts';
 const DEFENDER_OTHER = 'prompts/oracle_defender_page_other_topics.ts';
 const PLAIN_CHALLENGER = 'prompts/plain_challenger_page.ts';
+const PLAIN_DEFENDER = 'prompts/plain_defender_page.ts';
 const SAME_PROCESS =
   '2026-12-29 13:57 CST: "And I want that for the defense, for the defender and for the challenger, same process"';
 const CURE_LINE =
@@ -59,4 +60,10 @@ export const PROMPT_SUMS: LockedText[] = [
   { file: PLAIN_CHALLENGER, name: 'PLAIN_CHALLENGER_ROUND_3', sha256: '8e4e6deb09a39848d887f1a767e7fe13ee59e22a2b05a22043b3779fff924191', order: SAME_PROCESS },
   { file: PLAIN_CHALLENGER, name: 'PLAIN_CHALLENGER_ROUND_4', sha256: 'fca058110fb7d21f9a09bf2d2dbdefae56ff7ce89317bf0f7c2e690d038b165c', order: SAME_PROCESS },
   { file: PLAIN_CHALLENGER, name: 'PLAIN_CHALLENGER_LAYERS_AT_THE_END', sha256: 'eb6c7bc1bffb88aacb915c4e11a91e3c22915242fe4617ace6f1c2b4650b7614', order: SAME_PROCESS },
+  { file: PLAIN_DEFENDER, name: 'PLAIN_DEFENDER_STANDING_PAGE', sha256: '78dba467efc9b9b4b9ecac192f598e802b65aeb08c24a02ea6b6e06e9f39d9dc', order: SAME_PROCESS },
+  { file: PLAIN_DEFENDER, name: 'PLAIN_DEFENDER_ROUND_1', sha256: '059f5db1106d839b3df7778f132862106c8c763869c3956a8e39bedb4f956f33', order: SAME_PROCESS },
+  { file: PLAIN_DEFENDER, name: 'PLAIN_DEFENDER_ROUND_2', sha256: '4db93152d32fadee4d1e12582fd4c8b9fc8ae9b31bddd484734ed664f518c90f', order: SAME_PROCESS },
+  { file: PLAIN_DEFENDER, name: 'PLAIN_DEFENDER_ROUND_3', sha256: 'aab6a279bffc47fe06c5ec340a35471bacd92ada27676e797c066633da890b17', order: SAME_PROCESS },
+  { file: PLAIN_DEFENDER, name: 'PLAIN_DEFENDER_ROUND_4', sha256: 'd9c4feabb9a4d21b44bd1dee683c533410a724417cc4d641e61dc780ffc22384', order: SAME_PROCESS },
+  { file: PLAIN_DEFENDER, name: 'PLAIN_DEFENDER_LAYERS_AT_THE_END', sha256: 'eb6c7bc1bffb88aacb915c4e11a91e3c22915242fe4617ace6f1c2b4650b7614', order: SAME_PROCESS },
 ];
