@@ -8,12 +8,13 @@
  */
 
 import { frozenKeystoneEnabled } from './frozen_keystone_words.ts';
-import { challengerLinksWithMissedPress } from './missed_press_challenger.ts';
+import { challengerLinksWithMissedPress, pressesOnChallengerLinks } from './missed_press_challenger.ts';
 import { defenderLinksWithMissedPress, pressesOnDefenderLinks } from './missed_press_defender.ts';
 import { defenderMissesWithoutGround } from './miss_ground_defender.ts';
 import { missGroundText, withBreakRows, withMissGround, type GroundNotShown } from './miss_ground_field.ts';
 import { challengerMissesWithoutGround } from './miss_ground_challenger.ts';
 import type { BreakNotShown } from './break_shown.ts';
+import { challengerBreaksNotShown } from './break_shown_challenger.ts';
 import { defenderBreaksNotShown } from './break_shown_defender.ts';
 import { breakNotShownCounts, breakNotShownMark, breakShownOnFor, breakShownReturns } from './break_shown_page.ts';
 import { missGroundReturns } from './miss_ground_returns.ts';
@@ -887,6 +888,8 @@ export interface DeriveSeatOptions {
   challenger_miss_ground_rounds?: Record<string, string | null | undefined> | null;
   /** The rounds, where the Defender's own rule on a break by meaning is on (`break_shown_defender.ts`). */
   defender_break_rounds?: Record<string, string | null | undefined> | null;
+  /** The same for the Challenger's own rule (`break_shown_challenger.ts`). */
+  challenger_break_rounds?: Record<string, string | null | undefined> | null;
 }
 
 export interface SideStandingLinkSummary {
@@ -5349,7 +5352,7 @@ export function validateJudgeLedger(
   for (const r of noGround) {
     defects.push({ item_id: r.id, code: 'MISS_GROUND_RETURN', reason: r.line, send_line: r.line });
   }
-  for (const b of breakShownReturns(ledger, rounds, noGroundIds, pressesOnDefenderLinks(checklist))) defects.push({ item_id: b.id, code: 'BREAK_NOT_SHOWN_RETURN', reason: b.line, send_line: b.line });
+  for (const b of breakShownReturns(ledger, rounds, noGroundIds, [...pressesOnDefenderLinks(checklist), ...pressesOnChallengerLinks(checklist)])) defects.push({ item_id: b.id, code: 'BREAK_NOT_SHOWN_RETURN', reason: b.line, send_line: b.line });
   if (silenceNotAGroundEnabled()) defects.push(...decisionsGroundedOnSilence(ledger));
   if (circularGroundQuoted()) defects.push(...validateCircularGrounds(ledger.links || [], rounds, checklist, kjvCheckFn));
 
@@ -5805,7 +5808,11 @@ export function deriveSeatOutcome(
   const cfoDef = cfoSet.has('DEFENDER');
   const cfoChal = cfoSet.has('CHALLENGER');
 
-  const breaksWithoutShowing: BreakNotShown[] = opts?.defender_break_rounds ? defenderBreaksNotShown(ledger, opts.defender_break_rounds, defenderNoGround.filter(g => !g.not_on_link).map(g => g.id), defenderPresses) : [];
+  const idsOf = (g: GroundNotShown[]): string[] => g.filter(x => !x.not_on_link).map(x => x.id);
+  const breaksWithoutShowing: BreakNotShown[] = [
+    ...(opts?.defender_break_rounds ? defenderBreaksNotShown(ledger, opts.defender_break_rounds, idsOf(defenderNoGround), defenderPresses) : []),
+    ...(opts?.challenger_break_rounds ? challengerBreaksNotShown(ledger, opts.challenger_break_rounds, idsOf(challengerNoGround), challengerPresses) : []),
+  ];
   const brokenDef = new Set<string>();
   const brokenChal = new Set<string>();
   for (const c of ledger.collisions || []) {
