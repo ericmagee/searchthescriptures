@@ -8,6 +8,8 @@
  */
 import { POSTURE_PART2 as INTAKE_POSTURE_PART2, POSTURE_PROMPT as INTAKE_POSTURE_PROMPT } from '../prompts/intake_prompts.ts';
 import { undecidedPressesFinalEnabled } from './undecided_switch.ts';
+import { groundKept, MISS_GROUND_FORM, missGroundOf, type MissGround } from './miss_ground_field.ts';
+import { missGroundReturns, missOffItsLink } from './miss_ground_returns.ts';
 import {
   missedPressAgreement,
   missedPressFindingLine,
@@ -498,7 +500,7 @@ export function findUndecidedPressesJudgeDefects(
   }
   // One return for one press: a ground that is not whole is asked for before its case is.
   // A check that is not entered fails no link, so it is no case (b) either.
-  const byId = new Map((ledger.answer_checks || []).filter(a => !a.not_entered_no_layers).map(a => [String(a.id || '').trim().toUpperCase(), String(a.grade || '')]));
+  const byId = new Map((ledger.answer_checks || []).filter(a => !a.not_entered_no_layers && !missOffItsLink(a)).map(a => [String(a.id || '').trim().toUpperCase(), String(a.grade || '')]));
   const cases = openCaseReturns(
     (ledger.collisions || []).map(c => ({ id: c.id, grade: c.grade, reason: c.reason, side: collisionSideForCheck(c, checklist) })),
     byId,
@@ -513,9 +515,9 @@ export function findUndecidedPressesJudgeDefects(
 export function isUndecidedPressesReturnDefect(d: LedgerDefect): boolean {
   return d.code === 'UNDECIDED_PRESSES_RETURN' || isOpenCaseReturnDefect(d);
 }
-/** The return on the case of an open press alone (core/missed_press_page.ts). */
+/** The return on the case of an open press, or on the ground of a "MISSES" (core/missed_press_page.ts, core/miss_ground_returns.ts). */
 export function isOpenCaseReturnDefect(d: LedgerDefect): boolean {
-  return d.code === 'OPEN_CASE_RETURN';
+  return d.code === 'OPEN_CASE_RETURN' || d.code === 'MISS_GROUND_RETURN';
 }
 
 /**
@@ -526,6 +528,7 @@ export function findUndecidedPressesEnforcerReturns(
   rawItems: unknown,
   checklist: CanonicalChecklist | null | undefined,
   requireLinks: boolean,
+  rounds?: Record<string, string | null | undefined> | null,
 ): UndecidedReturnItem[] {
   if (!undecidedPressesFinalEnabled() || !Array.isArray(rawItems)) return [];
   const pvById = new Map<string, { side: LedgerSide; verse: string }>();
@@ -596,15 +599,38 @@ export function findUndecidedPressesEnforcerReturns(
   }
   const rows = rawItems.filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === 'object');
   const idOf = (o: Record<string, unknown>): string => String(o.id || '').trim().toUpperCase();
+  const offLink = (o: Record<string, unknown>): boolean =>
+    missOffItsLink({ side: pvById.get(idOf(o))?.side ?? null, grade: String(o.grade || '').trim().toUpperCase(), layers: { miss_ground: missGroundOf(o) } });
   const cases = openCaseReturns(
     rows.filter(o => /^P\d+$/.test(idOf(o))).map(o => ({ id: idOf(o), grade: o.grade, reason: o.reason || o.statement, side: collisionSideForCheck({ id: idOf(o) }, checklist) })),
-    new Map(rows.filter(o => /^V\d+$/.test(idOf(o)) && !o.not_entered_no_layers).map(o => [idOf(o), String(o.grade || '')])),
+    new Map(rows.filter(o => /^V\d+$/.test(idOf(o)) && !o.not_entered_no_layers && !offLink(o)).map(o => [idOf(o), String(o.grade || '')])),
     checklist,
   );
   for (const c of cases) {
     if (!out.some(x => x.id === c.id)) out.push({ id: c.id, verse: c.id, caseKind: 'b', line: c.line, checks: c.checks });
   }
+  const given = rows.flatMap(o => {
+    const pv = pvById.get(idOf(o));
+    const miss_ground = missGroundOf(o);
+    return pv && !o.not_entered_no_layers ? [{ id: idOf(o), side: pv.side, verse: pv.verse, grade: String(o.grade || '').trim().toUpperCase() as 'MISSES', layers: miss_ground ? { miss_ground } : {} }] : [];
+  });
+  for (const m of rounds ? missGroundReturns(given, checklist, rounds, (a, b) => normRef(a) === normRef(b)) : []) {
+    out.push({ id: m.id, verse: m.verse, caseKind: 'b', line: m.line });
+  }
   return out;
+}
+
+/** The same return where a "MISSES" without its ground is among the items asked for. */
+function buildReturnWithMisses(presses: UndecidedReturnItem[], misses: UndecidedReturnItem[], layersShape: string): string {
+  const again = [...new Set(presses.flatMap(x => x.checks || []))].filter(id => !misses.some(m => m.id === id));
+  const check = `{"id":"${misses[0].id}","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED",${MISS_GROUND_FORM},"layers":${layersShape},"reason":"..."}`;
+  return [
+    [...presses, ...misses].map(x => x.line).join('\n'),
+    '',
+    `Return STRICT JSON holding ONLY these item(s) (${[...presses, ...misses].map(x => x.id).join(', ')})${again.length > 0 ? ` and the answer check(s) among ${again.join(', ')} that you grade again` : ''} and nothing else:`,
+    `{"items":[${presses.length > 0 ? `{"id":"${presses[0].id}","kind":"collision","grade":"...","layers":${layersShape},"reason":"..."},` : ''}${check}]}`,
+    'Your other items stay as given. Do not repeat them or change them.',
+  ].join('\n');
 }
 
 /**
@@ -618,6 +644,9 @@ export function buildCentralEnforcerUndecidedReturnPrompt(
   const layersShape = requireLinks
     ? '{"l1":"...","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}'
     : '{"l1":"...","l2":"... or NOT LAID","l3":"...","l4":"..."}';
+  const presses = items.filter(x => !/^V\d+$/.test(x.id));
+  const misses = items.filter(x => /^V\d+$/.test(x.id));
+  if (misses.length > 0) return buildReturnWithMisses(presses, misses, layersShape);
   const ids = items.map(x => x.id).join(', ');
   const checks = [...new Set(items.flatMap(x => x.checks || []))];
   return [
@@ -673,10 +702,13 @@ export function mergeCentralEnforcerUndecidedReturn(
     const rep = byId.get(id);
     if (!rep) return raw;
     updatedIds.push(id);
-    return {
-      ...o,
-      ...rep,
-    };
+    // The ground of a "MISSES" belongs to the grade it was given with: it stays where the return keeps that grade, and not beside another.
+    const { miss_ground: _ground, rows_answered: _rows, ...kept } = o;
+    if (rep.kind !== 'answer_check') return { ...o, ...rep };
+    if (String(o.grade || '').trim().toUpperCase() !== rep.grade) return { ...kept, ...rep };
+    const ground = groundKept<{ miss_ground?: MissGround }>({ miss_ground: missGroundOf(o) }, { miss_ground: missGroundOf(rep) })?.miss_ground;
+    const rows = [o.rows_answered, rep.rows_answered].flatMap(r => (Array.isArray(r) ? r : []));
+    return { ...kept, ...rep, ...(ground ? { miss_ground: ground } : {}), ...(rows.length > 0 ? { rows_answered: rows } : {}) };
   });
   return { items: merged, updatedIds };
 }
