@@ -223,6 +223,7 @@ test('P293-12: a side without a keystone keeps all its links in the count, and t
     const page = renderLedgerMarkdown('sol', ledger([], undefined, [press('C3')]), d);
     assert.match(page, /KEYSTONE NULL, \d\/3 OTHER LINKS SUSTAINED/);
     assert.ok(page.includes(`${s.up} -- KEYSTONE NULL: this side declared no keystone, also after it was sent back once. This side cannot win.`));
+    assert.ok(page.includes(`\n${s.d === 'D' ? '' : 'CHALLENGER '}KEYSTONE: NULL\n`) && !page.includes('NONE (no keystone named)'));
     assert.ok(!page.includes('undefined') && !page.includes('this keystone takes no firm position'));
   }
 });

@@ -30,20 +30,50 @@ const VERSE_REF_RE =
 function footingStart(s: string): number {
   const m = FOOTING_WORD_RE.exec(s);
   const end = m ? m.index : s.length;
+  let inside = false;
   for (const k of s.slice(0, end).matchAll(LAYER_MARK_RE)) {
     const behind = s.slice(k.index + k[0].length, end);
+    const before = s.slice(0, k.index).replace(/[\s*_`(\[]+$/, '');
+    const lead = m ? before : withoutLeadIn(before);
+    const at = lead === before ? k.index : lead.length;
     const glue = /\b(?:grounded|foot(?:ed|ing)|founded|rest(?:s|ing)?|based|stand(?:s|ing)?)?\s*\b(?:on|from)\b/gi;
-    if (!wordsThatAreNoFooting(behind.replace(LAYER_MARK_RE, ' ').replace(glue, ' '))) return k.index;
-    if (m || k[1] === '4') continue;
+    if (!wordsThatAreNoFooting(behind.replace(LAYER_MARK_RE, ' ').replace(glue, ' '))) return at;
+    if (m) continue;
+    // Without the word "Footing:" the mark stands where the claim ends, not inside a sentence that goes on behind its rows.
+    const stop: boolean = (inside ? /[.!?]["\u201d]?$/ : /[.!?;:]["\u201d]?$/).test(before);
+    inside = !stop && (inside || OPEN_BEFORE_RE.test(before) || wordCount(before) < 3) && claimGoesOn(behind, OPEN_BEFORE_RE.test(lead) ? 1 : 3);
+    if (inside) continue;
+    if (wordCount(before) > 0 && LEADS_TO_ROWS_RE.test(behind)) return at;
+    if (k[1] === '4') continue;
     const next = behind.split(/\[\s*L[1-4]\b/i)[0];
     const rowInside = keystoneWords(k[0].replace(/\bL[1-4]\b/i, ' ')) !== '';
     const laysRow = rowInside
       ? !wordsThatAreNoFooting(next) || /^\s*[-:]*\s*["\u201c]/.test(next)
       : !/^\s*[,;]/.test(next) && (k[1] === '2' || next.search(VERSE_REF_RE) >= 0);
-    if (laysRow) return k.index;
+    if (laysRow) return at;
   }
   return m ? m.index : -1;
 }
+
+const wordCount = (s: string): number => keystoneWords(s).split(' ').filter(Boolean).length;
+/** "[L4] Footed on [L1] Luke 1:34; [L2] sperma (G4690) ...": prose that lays rows, whatever words of the source stand in it. */
+const LEADS_TO_ROWS_RE =
+  /^[\s*_`:(-]*(?:grounded|foot(?:ed|ing)|founded|rest(?:s|ing)|based|stand(?:s|ing))\s+(?:on|from)\s+[*_`("]*(?:\[\s*L[1-3]\b|[CD]\d+\b|[GH]\d{1,5}\b|(?:[1-4]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d{1,3}:\d)/i;
+/** The words before the mark ask for more: "According to [L1] ...", "By [L2] ...". */
+const OPEN_BEFORE_RE = /\b(?:to|by|in|on|from|of|with|at|as|and|or|that|because|for|per|under|through)$/i;
+/** So many words or more behind the last row, with no stop before them: the sentence goes on. */
+function claimGoesOn(behind: string, least: number): boolean {
+  const last = behind.split(/\[\s*L[1-4]\b[^\]]*\]?/i).pop() || '';
+  const refs = [...last.matchAll(VERSE_REF_RE), ...last.matchAll(/\(?\b[GH]\d{1,5}\b\)?/g)].map(x => x.index + x[0].length);
+  const rest = refs.length > 0 ? last.slice(Math.max(...refs)) : last;
+  return !/^[\s)]*[.;:"\u201c(]/.test(rest) && wordCount(rest) >= least;
+}
+/** "..., as shown by [L1] ...": the words that only lead to the rows go with the rows. */
+const LEAD_IN_RE = /[\s,;(]*\b(?:as\s+)?(?:shown|proved|proven|established|seen|written|stated|grounded|footed|founded|based|resting)\s+(?:by|in|on|from)$/i;
+const withoutLeadIn = (before: string): string => {
+  const cut = before.replace(LEAD_IN_RE, '');
+  return wordCount(cut) >= 3 ? cut : before;
+};
 
 /** The words of a line. Marks, capitals, quotation marks and asterisks are no difference; a question mark is one. */
 export function keystoneWords(line: string): string {

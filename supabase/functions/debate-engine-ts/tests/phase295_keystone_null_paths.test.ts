@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { challengerKeystoneHeld, evaluateOption1ChainSurvival } from '../core/contracts.ts';
-import { declaredFooting, declaredKeystone, withReturnedKeystone } from '../core/frozen_keystone.ts';
+import { checkKeystoneLine, declaredFooting, declaredKeystone, withReturnedKeystone } from '../core/frozen_keystone.ts';
 import { applyReconsiderationAndOversight } from '../core/verdict_ledger.ts';
 import type { LedgerSide, VerdictLedger } from '../core/verdict_ledger.ts';
 import { reportWordsFrozen } from '../core/frozen_keystone_words.ts';
@@ -126,4 +126,33 @@ test('P295-7: the Summary on the page names each NULL keystone once, and the gui
   process.env.KEYSTONE_FROZEN_ENABLED = '';
   assert.equal(reportWordsFrozen(guide), guide);
   process.env.KEYSTONE_FROZEN_ENABLED = 'true';
+});
+
+test('P295-8: without the word Footing: the claim ends where its sentence ends; a mark inside a sentence that goes on cuts nothing (Walls 20780 and 20781)', () => {
+  const G = 'Christ had a biological father, Joseph';
+  const FULL = '[L1] Luke 1:34; [L2] sperma (G4690); [L3] Matthew 1:25.';
+  const same = (s: (typeof SIDES)[number], line: string, typed: string): string => checkKeystoneLine(declaredKeystone(chain(s.d, line), s.up).line, `MY KEYSTONE, AS DECLARED: ${typed}`).state;
+  for (const s of SIDES) {
+    for (const [claim, foot] of [
+      [`${G}.`, `[L4] Footed on ${FULL}`], [`${G}.`, `[L4] Grounded on ${FULL}`], [`${G}.`, '[L4] Based on D1-D3.'], [`${G}.`, '[L4] (resting on Romans 1:3 with sperma, G4690)'],
+      [`${G}.`, FULL], [G, FULL], [`${G}.`, '[L1] Romans 1:3 which was made of the seed of David according to the flesh'], [G, ', as shown by [L1] Romans 1:3'], [G, ' as written in [L1] Romans 1:3; [L2] sperma (G4690)'],
+    ]) {
+      const line = `KEYSTONE: ${claim}${/^[, ]/.test(foot) ? '' : ' '}${foot}`;
+      const d = declaredKeystone(chain(s.d, line), s.up);
+      assert.deepEqual([d.claim, d.faults], [claim, []], line);
+      assert.ok(foot.includes(declaredFooting(chain(s.d, line), s.up)) && declaredFooting(chain(s.d, line), s.up) !== '', line);
+      assert.deepEqual([same(s, line, claim), same(s, line, `${claim} ${foot}`), same(s, line, 'Christ had a legal father, Joseph.')], ['SAME', 'SAME', 'DIFFERENT'], line);
+    }
+    for (const whole of [
+      `According to [L1] Romans 1:3, ${G}.`, `By [L2] sperma (G4690), ${G}.`, 'In [L1] John 1:1 and [L3] Colossians 1:16, Christ is eternal God.', `[L1] Romans 1:3 proves ${G}.`,
+      `By inference [L4] resting on [L1] Romans 1:3, ${G}.`, `Christ, as is said in [L1] Romans 1:3, had a biological father.`, `${G}. [L4] Based on the law only.`,
+      `${G}, as [L1] Romans 1:3 says.`, `As it is written in [L1] Romans 1:3; [L2] sperma (G4690), ${G}.`,
+    ]) {
+      const line = `KEYSTONE: ${whole}`;
+      const d = declaredKeystone(chain(s.d, line), s.up);
+      assert.equal(d.claim, whole);
+      assert.equal(declaredFooting(chain(s.d, line), s.up), '', whole);
+      assert.deepEqual([same(s, line, whole), same(s, line, `${G}, in the law.`)], ['SAME', 'DIFFERENT'], whole);
+    }
+  }
 });

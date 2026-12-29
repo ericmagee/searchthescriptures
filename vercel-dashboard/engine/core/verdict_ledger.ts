@@ -6689,13 +6689,13 @@ export function renderLedgerMarkdown(
   const chalKsStatus = derived.chal_keystone_status ?? (derived.chal_keystone === 'BROKEN' ? KEYSTONE_STATUS_BROKEN : chalKsId ? KEYSTONE_STATUS_NOT_CHALLENGED : 'NONE');
   const defKeystoneLine = defKsId
     ? `KEYSTONE: ${defKsId} -- ${defKsStatus}`
-    : defKsStatus === KEYSTONE_STATUS_BROKEN
-      ? `KEYSTONE: ${KEYSTONE_STATUS_BROKEN}`
+    : defKsStatus === KEYSTONE_STATUS_BROKEN || defKsStatus === KEYSTONE_STATUS_NULL
+      ? `KEYSTONE: ${defKsStatus}`
       : 'KEYSTONE: NONE (no keystone named)';
   const chalKeystoneLine = chalKsId
     ? `CHALLENGER KEYSTONE: ${chalKsId} -- ${chalKsStatus}`
-    : chalKsStatus === KEYSTONE_STATUS_BROKEN
-      ? `CHALLENGER KEYSTONE: ${KEYSTONE_STATUS_BROKEN}`
+    : chalKsStatus === KEYSTONE_STATUS_BROKEN || chalKsStatus === KEYSTONE_STATUS_NULL
+      ? `CHALLENGER KEYSTONE: ${chalKsStatus}`
       : 'CHALLENGER KEYSTONE: NONE (no keystone named)';
   const isNotCountedUnfinished = Boolean(
     phase2Extras?.notCountedMissingLayersLine &&
