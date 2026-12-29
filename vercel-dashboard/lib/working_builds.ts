@@ -107,6 +107,7 @@ export const WORKING_BUILDS: readonly string[] = [
   'KEYSTONE_FROZEN_ENABLED',
   // A missed press fails its link (md_notes_rulings 372; Wall 20890 D, 20892 to 20895)
   'MISSED_PRESS_FAILS_DEFENDER_LINK_ENABLED',
+  'MISSED_PRESS_FAILS_CHALLENGER_LINK_ENABLED',
 ];
 
 /**
