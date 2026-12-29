@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findingRuleLines, findingSides } from '../core/finding_rules.ts';
 import { DEFENDER_FOOTING_LINK_WORDS as W, defenderFootingLinkOn } from '../core/footing_link_defender.ts';
+import { footingsNotShown } from '../core/footing_shown.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 import { isUndecidedPressesReturnDefect } from '../core/undecided_presses.ts';
 import { deriveSeatOutcome, renderLedgerMarkdown, validateJudgeLedger } from '../core/verdict_ledger.ts';
@@ -82,4 +83,13 @@ test('FLD-5 the page that returns a finding on a Defender link holds the rule; o
   assert.equal(page('C2'), '');
   set('');
   assert.equal(page('D2'), '');
+});
+
+test('FLD-6 every form of naming the layers is read alike, and a verse is no layer', () => {
+  set('true');
+  const side = 'DEFENDER', id = 'D2';
+  const lacks = (shown: string): string => footingsNotShown([{ id, side, status: 'UNFOOTED_L4', reason: `SHOWN: ${shown}; NOT SHOWN: the rest.` } as Any], side)[0]?.lacks ?? '';
+  for (const two of ['Layers 1 and 3', 'Layer 1 and 3', 'L1, 3', '[L1], [L3]', '[L1] and [L3]', 'L1 & L3', 'Layer 1, Layer 3', 'L1 (Luke 1:35) and L3 (1 John 3:9)', 'Layers [1] and [3]']) assert.match(lacks(two), /names L1 and L3 under SHOWN/, two);
+  for (const all of ['Layers 1, 2, 3', 'Layers 1, 2 and 3', 'Layers 1 to 3', 'L1-L3', '[L1] through [L3]', 'L1/L2/L3']) assert.match(lacks(all), /names L1 and L2 and L3 under SHOWN/, all);
+  for (const fewer of ['none', 'L1', '[L2]', 'Layer 3', 'Layer 1 (Luke 1:3)', 'L1 (Matthew 1:16, Luke 2:7)', '[L1] Luke 2:3', '[L1], 2 Samuel 7:12', 'L3, 1 John 3:9', 'none of the 3 layers']) assert.equal(lacks(fewer), '', fewer);
 });
