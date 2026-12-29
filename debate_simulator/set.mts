@@ -7,7 +7,9 @@ import { engineDir, SIM_ROOT } from './lib/engine.mts';
 const args = process.argv.slice(2), k = args.indexOf('--on'), on = k >= 0 ? args.splice(k, 2)[1] : ''; const [old, now, part] = args; const shas = [old, now].map(c => engineDir(c).sha.slice(0, 9));
 const names = readdirSync(join(SIM_ROOT, 'situations')).filter(f => f.endsWith('.json') && (!part || f.includes(part))).map(f => ({ f, s: JSON.parse(readFileSync(join(SIM_ROOT, 'situations', f), 'utf8')) })).filter(x => !x.s.models?.length && !/^live_replies/.test(x.f));
 const run = (script: string, ...a: string[]) => new Promise<string>(ok => execFile(process.execPath, ['--experimental-strip-types', '--no-warnings', join(SIM_ROOT, script), ...a], { maxBuffer: 1 << 28 }, (e, out, err) => ok(out + (e ? `\nFAILED ${err.slice(-300)}` : ''))));
-const jobs = names.flatMap(x => shas.map(c => [x.f, c])); await Promise.all([0, 1, 2, 3].map(async () => { for (let j; (j = jobs.shift());) await run('sim.mts', join(SIM_ROOT, 'situations', j[0]), '--engine', j[1], '--quiet', ...(on && j[1] === shas[1] ? ['--switches', on] : [])); }));
+// SIM_KEEP_OLD=1: a finished play of the old version is read again, not played again.
+const kept = (n: string) => { try { return process.env.SIM_KEEP_OLD === '1' && JSON.parse(readFileSync(join(SIM_ROOT, 'runs', `${n}__${shas[0]}`, 'result.json'), 'utf8')).ended === 'DONE'; } catch { return false; } };
+const jobs = names.flatMap(x => shas.filter((_, i) => i === 1 || !kept(x.s.name)).map(c => [x.f, c])); await Promise.all([0, 1, 2, 3].map(async () => { for (let j; (j = jobs.shift());) await run('sim.mts', join(SIM_ROOT, 'situations', j[0]), '--engine', j[1], '--quiet', ...(on && j[1] === shas[1] ? ['--switches', on] : [])); }));
 let same = 0; const differ: string[] = [];
 for (const { s } of names) {
   const t = await run('compare.mts', `${s.name}__${shas[0]}`, `${s.name}__${shas[1]}`); const [a, b] = shas.map(c => { try { return JSON.parse(readFileSync(join(SIM_ROOT, 'runs', `${s.name}__${c}`, 'result.json'), 'utf8')); } catch { return {}; } });

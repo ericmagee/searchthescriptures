@@ -1,6 +1,6 @@
 // A build names its seat. This plays the kept set on the old and the new version and fails if anything of the OTHER seat moved: a link, a check, a grade of a collision, a count, a standing, an entry of the Dashboard or of an enforcer, or a sentence of a page.
 // Usage: node --experimental-strip-types debate_simulator/seats.mts <old commit> <new commit> DEFENDER|CHALLENGER [name part] [--have] [--both]
-//   --have: a run that is there is read again if nothing it was played from has changed since.   --both: the new version holds the rule for both seats, so a rule file that differs between them, or has no pair, fails.
+//   --have: a run that is there is read again if nothing it was played from has changed since.   --both: the new version holds the rule for both seats, so a rule file that differs between them, or has no pair, fails; lines of shared files stand under LOOK.
 // What speaks of neither seat, or of both, fails where nothing of the named seat moved. Where something did, it is printed under LOOK, each sentence once, and a person reads it.
 // Ends 0 on PASS, 1 on FAIL, 2 where no situation reached the build.
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
@@ -37,14 +37,17 @@ await Promise.all([0, 1].map(async () => { for (let j; (j = jobs.shift());) { co
 const NOUN = "KEYSTONE|LINKS?|CHAIN|PREMISES?|ANSWERS?|STANDING|ONE LINK|COLLAPSED|SELF-SUPPORTED|UNBROKEN";
 /** The seat whose link, keystone, chain, premise, answer or standing a sentence speaks of. */
 const OF: Record<string, RegExp> = {
-  DEFENDER: new RegExp(`\\bDEFENDER_LINK_BROKEN\\b|\\bDEF(?:ENDER)?(?:'s)?\\s+(?:${NOUN})|\\bDEFENSE STANDING|\\bD(?:\\d+|K)\\b`, 'i'),
-  CHALLENGER: new RegExp(`\\bCHALLENGER_LINK_BROKEN\\b|\\bCHAL(?:LENGER)?(?:'s)?\\s+(?:${NOUN})|\\bCHALLENGE STANDING|\\bC(?:\\d+|K)\\b`, 'i'),
+  DEFENDER: new RegExp(`\\bDEFENDER_LINK_BROKEN\\b|\\bDEF(?:ENDER|ENSE)?(?:'s)?\\s+(?:${NOUN})|\\bD(?:\\d+|K)\\b`, 'i'),
+  CHALLENGER: new RegExp(`\\bCHALLENGER_LINK_BROKEN\\b|\\bCHAL(?:LENGER|LENGE)?(?:'s)?\\s+(?:${NOUN})|\\bC(?:\\d+|K)\\b`, 'i'),
 };
-/** Where no such word stands: the one seat it names at all. */
-const NAMES: Record<string, RegExp> = { DEFENDER: /\bdef(?:ender|ense)?\b|\bdefender[_']|\bdef_/i, CHALLENGER: /\bchal(?:lenger)?\b|\bchallenger[_']|\bchal_/i };
+/** Where no such word stands: the one seat it names at all. The bare words "defense" and "challenge" name neither: both are common words, so they stand under LOOK alike. */
+const NAMES: Record<string, RegExp> = { DEFENDER: /\bdef(?:ender)?\b|\bdefender[_']|\bdef_/i, CHALLENGER: /\bchal(?:lenger)?\b|\bchallenger[_']|\bchal_/i };
 /** A line of a reply form holds an example id ("D1") and <places to fill>. It is the form of both seats. */
 const FORM = /"[a-z_0-9]+"\s*:\s*"?[^"]*<|<[^>]+>"/i;
+/** Pieces cut out of a sentence that speaks of both sides. */
+const SHARED = new Set<string>(); const SIDES = /\bboth (?:sides|seats)\b|\beither side\b/i;
 function whose(l: string): string {
+  if (SHARED.has(l)) return 'BOTH';
   const t = FORM.test(l) ? l.replace(/"(?:id|link|premise)"\s*:\s*"[CD]\d+"/g, '') : l;
   for (const R of [OF, NAMES]) { const d = R.DEFENDER.test(t), c = R.CHALLENGER.test(t); if (d && c) return 'BOTH'; if (d || c) return d ? 'DEFENDER' : 'CHALLENGER'; }
   return 'NONE';
@@ -54,7 +57,8 @@ function whose(l: string): string {
 // The page a model was sent and its reply are read from the pages; in the record they are left out (TIMES).
 const CLOCK = /^(?:\d+h )?(?:\d+m ?)?(?:\d+s)? ?\|$|^\*\*Run ?time:?\*\*|\b\d{1,2}:\d\d(?::\d\d)?\b.*\b(?:CST|CDT|UTC)\b|^\$[\d.]+ across \d+ call|\bGenerated\b/i;
 const TIMES = /^(?:at|run_token|created_at|completed_at|started_at|ended_at|updated_at|.*_(?:ms|hash|seconds|secs)|seconds|duration|usage|cost.*|.*tokens|attempts|config|prompt_sent.*|full_reply|raw_text|raw_response)$/;
-const cut = (t: string) => t.replace(/\\n/g, '\n').replace(/\b\d+ ?ms\b/g, "ms").split(/\n|(?<=[.;:])\s+(?!b=\d)| \| |\s(?:\/|vs)\s(?=(?:DEF|CHAL)\b)|(?<=\b[a-z]+=[^\s)]*\))\s+/i).map(x => x.replace(/^[|\s]+/, '').trim()).filter(x => x && !CLOCK.test(x));
+const PIECE = /(?<=[.;:])\s+(?!b=\d)| \| |\s(?:\/|vs)\s(?=(?:DEF|CHAL)\b)|(?<=\b[a-z]+=[^\s)]*\))\s+/i;
+const cut = (t: string) => t.replace(/\\n/g, '\n').replace(/\b\d+ ?ms\b/g, "ms").split(/\n|(?<=\.)\s+(?!b=\d)/).flatMap(whole => { const ps = whole.split(PIECE).map(x => x.replace(/^[|\s]+/, '').trim()).filter(x => x && !CLOCK.test(x)); if (ps.length > 1 && SIDES.test(whole)) for (const p of ps) SHARED.add(p); return ps; });
 const plain = (v: Any): Any => typeof v === 'string' ? v.replace(/\b\d+ ?ms\b/g, 'ms') : Array.isArray(v) ? v.map(plain) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => !TIMES.test(k)).sort(([a], [b]) => a < b ? -1 : 1).map(([k, x]) => [k, plain(x)])) : v;
 const KEY = { DEFENDER: ['def', 'defense', 'conceded_links'], CHALLENGER: ['chal', 'challenge', 'challenger_conceded_links'] } as Record<string, string[]>;
 /** Every judge's sheet, of one seat. A keystone that was challenged and not broken is called HELD on the winning side only: that one word follows the result, so it is set equal where the result moved. */
@@ -126,9 +130,10 @@ for (const { s } of mineHere) {
 }
 if (PART) { console.log(`\nSLICE ${JSON.stringify({ bad, own, asked, still, failed: [...failed], look: [...look] })}`); process.exit(0); }
 for (const g of (globalThis as Any).seatsParts || []) { bad += g.bad; own += g.own; asked += g.asked; still += g.still; for (const f of g.failed) failed.add(f); for (const [l, n] of g.look) look.set(l, (look.get(l) ?? 0) + n); }
-const drift = copiesDiffer(dirs[1].sha); if (drift.length) { bad++; console.log(`FAIL     the copy that the site runs differs from the copy played here: ${drift.join(', ')}`); }
+let lookFile = ''; const drift = copiesDiffer(dirs[1].sha); if (drift.length) { bad++; console.log(`FAIL     the copy that the site runs differs from the copy played here: ${drift.join(', ')}`); }
 if (!still && !bad) console.log(`${part ? 'NOTE' : 'FAIL'}     every situation moved: there is none where each shared sentence must stand still${part ? '. Play the whole set too' : ''}`); if (!still && !bad && !part) bad++;
-if (look.size) { console.log(`\nLOOK: ${look.size} sentences or entries of both seats or of none, changed only where the ${SEAT} moved`); for (const [l, n] of [...look].sort((a, b) => b[1] - a[1]).slice(0, 60)) console.log(`   ${n} x ${l.slice(0, 240)}`); if (look.size > 60) console.log(`   and ${look.size - 60} more`); }
+if (look.size) { const all = [...look].sort((a, b) => b[1] - a[1]).map(([l, n]) => `   ${n} x ${l}`); lookFile = join(SIM_ROOT, 'runs', `look_${shas[0]}_${shas[1]}_${SEAT}.txt`); writeFileSync(lookFile, all.join('\n') + '\n');
+  console.log(`\nLOOK: ${look.size} sentences or entries of both seats or of none, changed only where the ${SEAT} moved; whole in ${lookFile}`); for (const l of all.slice(0, 60)) console.log(l.slice(0, 250)); if (all.length > 60) console.log(`   ${all.length - 60} more stand in that file: read it to its end`); }
 
 // ---- the rule itself, beside the rule of the other seat
 const PAIRS: [string, string][] = [['DEFENDER', 'CHALLENGER'], ['Defender', 'Challenger'], ['defender', 'challenger'], ['defense', 'challenge'], ['Defense', 'Challenge'], ['DEFENSE', 'CHALLENGE'], ['def_', 'chal_'], ['DEF_', 'CHAL_']];
@@ -143,11 +148,11 @@ for (const f of all.filter(f => /_(?:defender|challenger)\.ts$/.test(f))) { cons
   const [a, b] = [join(tmp, 'a'), join(tmp, 'b')]; writeFileSync(a, show(f)); writeFileSync(b, turn(show(pair))); const d = spawnSync('diff', ['-w', a, b], { encoding: 'utf8' }).stdout.split('\n').filter(l => /^[<>]/.test(l)); if (d.length) apart++;
   console.log(`   ${short} and its pair: ${d.length ? `${d.length} lines differ, or stand in another order` : 'the same rule, seat words apart'}`); for (const l of d) console.log(`      ${l[0] === '<' ? 'DEFENDER' : 'CHALLENGER, turned'}: ${l.slice(2).trim().slice(0, 200)}`); }
 rmSync(tmp, { recursive: true, force: true });
-// Shared files: each line this build adds that names one seat, and whose twin for the other seat is not in the file.
+// Shared files: each line this build adds that names one seat, and whose twin for the other seat is not in the file. A person reads these; they fail nothing, for a second commit may add its half to what the first one holds.
 const diff = git('diff', '-U0', dirs[0].sha, dirs[1].sha, '--', E, 'vercel-dashboard/public', 'vercel-dashboard/lib', `:!${E}tests`); let file = ''; const one = new Map<string, string[]>(); const squeeze = (t: string) => t.replace(/\s+/g, ' ').trim();
 for (const l of diff.split('\n')) { if (l.startsWith('+++ b/')) { file = l.slice(6); continue; } if (!l.startsWith('+') || /_(?:defender|challenger)\.ts$/.test(file)) continue; const t = squeeze(l.slice(1)); if (turn(t) !== t) one.set(file, [...(one.get(file) ?? []), t]); }
-for (const [f, ls] of one) { const has = squeeze(show(f)); const alone = ls.filter(t => !has.includes(squeeze(turn(t)))); if (alone.length) apart++; console.log(`   ${f.replace(E, '')}: ${ls.length} added lines name a seat; ${alone.length} have no twin for the other seat in the file`); for (const t of alone.slice(0, 20)) console.log(`      LOOK: ${t.slice(0, 200)}`); }
+for (const [f, ls] of one) { const has = squeeze(show(f)); const alone = ls.filter(t => !has.includes(squeeze(turn(t)))); console.log(`   ${f.replace(E, '')}: ${ls.length} added lines name a seat; ${alone.length} have no twin for the other seat in the file`); for (const t of alone.slice(0, 20)) console.log(`      LOOK: ${t.slice(0, 200)}`); }
 if (BOTH && apart) { bad++; console.log(`   FAIL: this version is said to hold the rule for both seats, and ${apart} places differ`); }
 
-console.log(`\n${shas[0]} beside ${shas[1]}, a build for the ${SEAT}: ${asked} of ${names.length} situations read; ${own} changes of the ${SEAT}; ${still} situations where nothing of the ${SEAT} moved; ${look.size} to LOOK at; ${bad} of the ${OTHER}, of both or not played${failed.size ? `, in ${[...failed].join(', ')}` : ''}.\n${bad ? 'FAIL' : own ? 'PASS' : 'NOT EXERCISED: no situation reached the build, so nothing is shown'}`);
+console.log(`\n${shas[0]} beside ${shas[1]}, a build for the ${SEAT}: ${asked} of ${names.length} situations read; ${own} changes of the ${SEAT}; ${still} situations where nothing of the ${SEAT} moved; ${look.size} to LOOK at${lookFile ? `, all of them in ${lookFile}` : ''}; ${bad} of the ${OTHER}, of both or not played${failed.size ? `, in ${[...failed].join(', ')}` : ''}.\n${bad ? 'FAIL' : own ? 'PASS' : 'NOT EXERCISED: no situation reached the build, so nothing is shown'}`);
 process.exitCode = bad ? 1 : own ? 0 : 2;
