@@ -1,0 +1,40 @@
+{
+ "name": "keystone_lines_fact_wrong_ground_challenger",
+ "about": "As keystone_lines_fact_lifted_challenger, but the judges give NOT AGAINST, the ground of an entry that names no fact. A real judge replied so on these four lines (12-28 19:01).",
+ "engine": "7a389b5ea",
+ "start": {
+  "material": "start_2026-12-28_1901.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS",
+    "concede C5": "OVERRIDE",
+    "C5": "STANDS"
+   }
+  },
+  "approvers": {
+   "all": {
+    "answers": "SHOWN"
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS",
+   "C5": "STANDS"
+  },
+  "keystone_ground": "NOT AGAINST"
+ },
+ "expected": {
+  "by": "Worker_E; the result written before the run, the field it reads set after the first run",
+  "rule": "The page: a concede of the keystone falls only where every line entered on it is lifted, and an item stands only where the Dashboard admin and the Enforcer both find its ground shown.",
+  "result": "The item fails its form, is sent back once, and the concede stands.",
+  "must": [
+   "concedes standing = C5"
+  ]
+ }
+}

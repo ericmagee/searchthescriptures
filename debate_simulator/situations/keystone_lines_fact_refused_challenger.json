@@ -1,0 +1,39 @@
+{
+ "name": "keystone_lines_fact_refused_challenger",
+ "about": "As keystone_lines_fact_lifted_challenger, but both approvers find the ground NOT SHOWN.",
+ "engine": "7a389b5ea",
+ "start": {
+  "material": "start_2026-12-28_1901.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS",
+    "concede C5": "OVERRIDE",
+    "C5": "STANDS"
+   }
+  },
+  "approvers": {
+   "all": {
+    "answers": "NOT SHOWN"
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS",
+   "C5": "STANDS"
+  }
+ },
+ "expected": {
+  "by": "Worker_E; the result written before the run, the field it reads set after the first run",
+  "rule": "The page: a concede of the keystone falls only where every line entered on it is lifted, and an item stands only where the Dashboard admin and the Enforcer both find its ground shown.",
+  "result": "The concede stands and the keystone falls.",
+  "must": [
+   "concedes standing = C5"
+  ]
+ }
+}

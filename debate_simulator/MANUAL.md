@@ -69,7 +69,7 @@ A situation is one JSON file in `situations/`.
 | `faults` | replies that go wrong |
 | `plug` | a whole reply written by hand |
 | `recorded` | the replies a live debate stored, given again by the same seats. With `"recorded_else": "made"` a made reply stands in where that debate has none, and the result counts them. So one debate can be played on many versions with the judges' words held fixed: what then changes is the work of the engine; see `collapse_12-25` and `all_undecided_12-27` |
-| `expected` | what must come out: `{"by":"<seat>","rule":"<the rule or ruling it rests on>","result":"<in words>","must":["all C5 = NARROWED_SPARED","conceded = none","outcome = DEFENDER PREVAILS 3-0"]}`. Each line of `must` is `<judge, or all> <item> = <grade>`, `outcome = ...`, `conceded = <links, or none>`, `<judge, or all> count MEETS = 28` (over answers and challenges), `page says = ...` and `page never says = ...` (the first page of the transcript), `text says = <pattern of one line>` and `text never says = ...` (the whole transcript); the run says MET or NOT MET, and the gate fails a version that does not meet it. The seat that writes it did not build the change, and writes it before the run; where it was set down after a run, `by` says so `judges read = <pattern of one line>` and `judges never read = ...` ask the report of bad testimony on the first page sent to each judge; `sent WAVE_BJ_RECONSIDERATION/spark says = <pattern of one line>` and `sent ... never says = ...` ask the last message sent to one seat at one step. |
+| `expected` | what must come out: `{"by":"<seat>","rule":"<the rule or ruling it rests on>","result":"<in words>","must":["all C5 = NARROWED_SPARED","conceded = none","outcome = DEFENDER PREVAILS 3-0"]}`. Each line of `must` is `<judge, or all> <item> = <grade>`, `outcome = ...`, `conceded = <links, or none>`, `<judge, or all> count MEETS = 28` (over answers and challenges), `page says = ...` and `page never says = ...` (the first page of the transcript), `text says = <pattern of one line>` and `text never says = ...` (the whole transcript); the run says MET or NOT MET, and the gate fails a version that does not meet it. The seat that writes it did not build the change, and writes it before the run; where it was set down after a run, `by` says so `judges read = <pattern of one line>` and `judges never read = ...` ask the report of bad testimony on the first page sent to each judge; `sent WAVE_BJ_RECONSIDERATION/spark says = <pattern of one line>` and `sent ... never says = ...` ask the last message sent to one seat at one step.; `concedes standing = C1 C2` (or `none`) reads, on every judge's sheet, the concedes the engine still counts after the overrides |
 | `known_bad` | a version known to be wrong here: `known_bad.mts` must catch it |
 | `switches` | engine settings to turn on or off, for example `{"PRESS_CHECK_MARKS_ENABLED":"true"}` |
 
@@ -111,6 +111,8 @@ A value for one item goes before the default for its kind, and a judge's own val
 | `leave_out` | a list of items it forgets on its sheet, for example `["V3","P2"]`; see `alternate_refused` |
 
 `approvers`: `all`, `btd_admin` (the Dashboard admin) or `sol62` (the Enforcer), each with `answers`: `SHOWN` or `NOT SHOWN`. An override needs both.
+
+An override of a **keystone conceded by its side's own lines** is made up line by line from the block the page prints. `keystone_ground`: for a line whose entry names a fact, `ROWS` (the default), `ROW` or `LINE`; for one that names none, `NOT AGAINST` (the default) or `NOT ITS OWN`. `lift_lines`: the only lines the judge answers, for example `[7, 9]`; a line left out is not lifted. See the nine `keystone_lines_*` situations. The link line of a judge is its own vote and does not say whether a concede stands: read `concedes standing`.
 
 `oversight`: `<judge> <item>` or `decisions`: `APPROVE`, `VETO`, `ENFORCE_CONCEDED`.
 
@@ -309,7 +311,7 @@ New starting material: read two pieces of the stored record by hand, `record` an
 
 The one list of what is built and what is not stands on the Wall, root 20155, newest list of Worker_E. Here only the limits a user must know:
 
-- [ ] An override of a keystone conceded by a side's own words: only the concede by count is made up in full.
+- [ ] A keystone conceded by the plain words of a **Defender** (no fact named): no stored debate holds one, so only the Challenger's is played.
 - [ ] **For the team:** four settings of the live deployment have no go-live on record (`not_known` in `material/live_settings.json`). They change none of the 45 pages of 12-26.
 - [ ] The pages of the Dashboard readers, of the grants, assumption, forfeit and closing checks and of the summary writer are built by the same engine code, but no live debate stored them, so they are not proved.
 
