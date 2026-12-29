@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import ts from 'typescript';
-import { copiesDiffer, engineDir, SIM_ROOT } from './lib/engine.mts';
+import { copiesDiffer, engineDir, settingsMark, SIM_ROOT } from './lib/engine.mts';
 import { changedWords, flat, onNoPage, untold, wordsFile } from './lib/words_changed.mts';
 
 const args = process.argv.slice(2); const take = (k: string) => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : ''; }; const flag = (k: string) => { const i = args.indexOf(k); return i >= 0 && !!args.splice(i, 1); };
@@ -40,9 +40,9 @@ const testSet = (i: number, mode: 'off' | 'live') => cached(`tests_repo2_${sha[i
 
 // 4. Every kept situation and every stored live debate, on both versions, to its end.
 const names = readdirSync(join(SIM_ROOT, 'situations')).filter(f => f.endsWith('.json') && (!part || f.includes(part))).map(f => ({ f, s: read(join(SIM_ROOT, 'situations', f)) })).filter(x => !x.s.models?.length && !/^live_replies/.test(x.f));
-const play = async () => { const jobs = names.flatMap(x => s9.map((c, i) => [x.f, c, i] as const)); await Promise.all([0, 1, 2, 3].map(async () => { for (let j; (j = jobs.shift());) await new Promise<void>(ok => execFile(process.execPath, ['--experimental-strip-types', '--no-warnings', join(SIM_ROOT, 'sim.mts'), join(SIM_ROOT, 'situations', j![0]), '--engine', j![1], '--quiet', ...(on && j![2] ? ['--switches', on, '--gate-on'] : [])], { maxBuffer: 1 << 28 }, (e, _o, err) => { if (e) broken.set(`${j![0]}@${j![2]}`, err.trim().split('\n').find(l => /Error/.test(l)) || err.slice(-200)); ok(); })); })); };
+const play = async () => { const jobs = names.flatMap(x => s9.map((c, i) => [x.f, c, i] as const)); await Promise.all([0, 1, 2, 3].map(async () => { for (let j; (j = jobs.shift());) await new Promise<void>(ok => execFile(process.execPath, ['--experimental-strip-types', '--no-warnings', join(SIM_ROOT, 'sim.mts'), join(SIM_ROOT, 'situations', j![0]), '--engine', j![1], '--quiet', ...(on && j![2] ? ['--switches', on] : [])], { maxBuffer: 1 << 28 }, (e, _o, err) => { if (e) broken.set(`${j![0]}@${j![2]}`, err.trim().split('\n').find(l => /Error/.test(l)) || err.slice(-200)); ok(); })); })); };
 const broken = new Map<string, string>(); if (keep) partial.push('the runs were not played again (--keep)'); if (keep) say('\nThe runs were NOT played again (--keep): the results stand from an earlier run of these commits.'); else await play();
-const run = (x: any, i: number) => join(SIM_ROOT, 'runs', `${x.s.name}__${s9[i]}${on && i ? '_on' : ''}`); const played = names.map(x => { const r = [0, 1].map(i => { try { return broken.has(`${x.f}@${i}`) ? null : read(join(run(x, i), 'result.json')); } catch { return null; } }); return { ...x, r }; });
+const run = (x: any, i: number) => join(SIM_ROOT, 'runs', `${x.s.name}__${s9[i]}${i ? settingsMark(on) : ''}`); const played = names.map(x => { const r = [0, 1].map(i => { try { return broken.has(`${x.f}@${i}`) ? null : read(join(run(x, i), 'result.json')); } catch { return null; } }); return { ...x, r }; });
 say(); say('## 2. The kept situations and the stored live debates, played to the end'); say();
 const bad = (p: any, i: number) => !p.r[i] || p.r[i].error || p.r[i].ended !== (p.s.stop || 'DONE'); const wrongEnd = played.filter(p => bad(p, 1)), wrongLive = played.filter(p => bad(p, 0)); // a situation ends at the stop it names, or at the end of the debate
 verdict('played to the end', !wrongEnd.length, wrongEnd.length ? wrongEnd.map(p => `${p.s.name}: ${p.r[1] ? `${p.r[1].ended} ${String(p.r[1].error ?? '').slice(0, 160)}` : broken.get(`${p.f}@1`) || 'no result'}`).join('; ') : `${played.length} of ${played.length} on ${s9[1]}`);
@@ -91,4 +91,4 @@ else for (const mode of ['off', 'live'] as const) { const a = await testSet(0, m
 
 if (part) partial.push(`only the situations with “${part}” in their name were played`); const end = fails.length ? `FAIL: ${fails.join(', ')}` : partial.length ? `PARTIAL: ${partial.join('; ')}` : toRead.length ? `NO FAULT FOUND, NOT YET A PASS. A person reads first: ${toRead.join('; ')}` : 'PASS';
 say(); say(`# ${end}`); say(); say('PASS says that the engine does its work on these cases. It does not say that a model obeys new words. What is marked READ THESE is for a person to read before the version goes on.');
-const file = join(SIM_ROOT, 'reports/gate', `${s9[0]}_${s9[1]}${on ? '_on' : ''}${part ? `_${part}` : ''}.md`); mkdirSync(join(SIM_ROOT, 'reports/gate'), { recursive: true }); writeFileSync(file, `${out.join('\n')}\n`); console.log(`\nwritten: ${file}`); process.exit(fails.length ? 1 : partial.length ? 2 : toRead.length ? 3 : 0);
+const file = join(SIM_ROOT, 'reports/gate', `${s9[0]}_${s9[1]}${settingsMark(on)}${part ? `_${part}` : ''}.md`); mkdirSync(join(SIM_ROOT, 'reports/gate'), { recursive: true }); writeFileSync(file, `${out.join('\n')}\n`); console.log(`\nwritten: ${file}`); process.exit(fails.length ? 1 : partial.length ? 2 : toRead.length ? 3 : 0);

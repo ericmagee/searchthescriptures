@@ -1,7 +1,7 @@
 // Debate simulator. Usage: node --experimental-strip-types debate_simulator/sim.mts <situation.json> [--engine <commit>] [--quiet]
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
-import { loadEngine, SIM_ROOT } from './lib/engine.mts';
+import { loadEngine, settingsMark, SIM_ROOT } from './lib/engine.mts';
 import { makeData, readMaterial } from './lib/data.mts';
 import { makeResponders } from './lib/responders.mts';
 import { makeModels } from './lib/models.mts';
@@ -82,7 +82,7 @@ for (const e of S.start.entries || []) {
 if (S.start.step === 'INIT_SEATS') { cp = engine.runner.createInitialCheckpoint({ ...given.request, ...(S.start.request || {}) }); cp.run_token = `SIM-${name}`; merge(cp, S.start.state); }
 const missing = new Set<string>(); const data = makeData(S.start.step === 'INIT_SEATS' ? given : cp, missing, engine.transports); const values = structuredClone(S.values || {});
 const responders = makeResponders(engine, data, values);
-const out = join(SIM_ROOT, 'runs', `${name}__${engine.sha.slice(0, 9)}${S.patch ? `_${S.patch}${arg('--switches') ? '_on' : ''}` : ''}${process.argv.includes('--gate-on') ? '_on' : ''}${process.argv.includes('--exact') ? '_exact' : ''}${planning ? '_plan' : ''}`); rmSync(join(out, 'pages'), { recursive: true, force: true }); mkdirSync(join(out, 'pages'), { recursive: true });
+const out = join(SIM_ROOT, 'runs', `${name}__${engine.sha.slice(0, 9)}${S.patch ? `_${S.patch}` : ''}${settingsMark(arg('--switches') || '')}${process.argv.includes('--exact') ? '_exact' : ''}${planning ? '_plan' : ''}`); rmSync(join(out, 'pages'), { recursive: true, force: true }); mkdirSync(join(out, 'pages'), { recursive: true });
 const models = S.models?.length ? makeModels(engine, realFetch, data.prices, out, S.budget_usd) : null; if (models) rmSync(join(out, 'paid.jsonl'), { force: true });
 const plan: any[] = []; const seen: Record<string, number> = {}; const calls: any[] = [];
 // `recorded`: the replies a live debate stored, each seat's own in order; of an auditor asked again, the final text alone. It is for the proof of the pages, not for tests of a change.
