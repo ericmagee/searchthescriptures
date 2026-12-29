@@ -14,6 +14,7 @@ import { defenderMissesWithoutGround, type GroundNotShown } from './miss_ground_
 import { missGroundText } from './miss_ground_field.ts';
 import { challengerMissesWithoutGround } from './miss_ground_challenger.ts';
 import { breakAtMeets, type BreakNotShown } from './break_shown.ts';
+import { challengerBreaksNotShown } from './break_shown_challenger.ts';
 import { defenderBreaksNotShown } from './break_shown_defender.ts';
 import { breakNotShownCounts, breakNotShownMark, breakShownOnFor, breakShownReturns } from './break_shown_page.ts';
 import { missGroundReturns } from './miss_ground_returns.ts';
@@ -887,6 +888,8 @@ export interface DeriveSeatOptions {
   challenger_miss_ground_rounds?: Record<string, string | null | undefined> | null;
   /** The rounds, where the Defender's own rule on a break by meaning is on (`break_shown_defender.ts`). */
   defender_break_rounds?: Record<string, string | null | undefined> | null;
+  /** The same for the Challenger's own rule (`break_shown_challenger.ts`). */
+  challenger_break_rounds?: Record<string, string | null | undefined> | null;
 }
 
 export interface SideStandingLinkSummary {
@@ -5799,7 +5802,10 @@ export function deriveSeatOutcome(
   const cfoDef = cfoSet.has('DEFENDER');
   const cfoChal = cfoSet.has('CHALLENGER');
 
-  const breaksWithoutShowing: BreakNotShown[] = opts?.defender_break_rounds ? defenderBreaksNotShown(ledger, opts.defender_break_rounds) : [];
+  const breaksWithoutShowing: BreakNotShown[] = [
+    ...(opts?.defender_break_rounds ? defenderBreaksNotShown(ledger, opts.defender_break_rounds) : []),
+    ...(opts?.challenger_break_rounds ? challengerBreaksNotShown(ledger, opts.challenger_break_rounds) : []),
+  ];
   const brokenDef = new Set<string>();
   const brokenChal = new Set<string>();
   for (const c of ledger.collisions || []) {
