@@ -10,6 +10,11 @@
 import { frozenKeystoneEnabled } from './frozen_keystone_words.ts';
 import { challengerLinksWithMissedPress } from './missed_press_challenger.ts';
 import { defenderLinksWithMissedPress } from './missed_press_defender.ts';
+import { defenderMissesWithoutGround } from './miss_ground_defender.ts';
+import { missGroundText, withMissGround, type GroundNotShown } from './miss_ground_field.ts';
+import { missGroundReturns } from './miss_ground_returns.ts';
+import { missGroundCounts, missGroundMark } from './miss_ground_page.ts';
+import type { MissGround } from './miss_ground_field.ts';
 import type { ReconShown } from './recon_shown.ts';
 import { reasonIsCircular, struckAsCircular } from './break_words.ts';
 import { keystoneStatementEnabled, parseKeystoneEntries, type KeystoneEntry } from './keystone_statement.ts';
@@ -259,6 +264,8 @@ export interface FourLayers {
   given_twice?: string[];
   /** How these words and rows lead to the decision, in the words of the model that decided (`decision_statements.ts`). */
   statement?: string;
+  /** The ground of a "MISSES" (`miss_ground_field.ts`). */
+  miss_ground?: MissGround;
 }
 
 export interface CanonicalLink {
@@ -382,6 +389,11 @@ export function clearStaleGradeWordsOnChange(
       delete target.rows_answered;
       delete target.missed_half;
       delete target.weigh_first_lacks;
+      const layers = target.layers as FourLayers | undefined;
+      if (layers?.miss_ground) {
+        const { miss_ground: _ground, ...kept } = layers;
+        target.layers = kept;
+      }
     }
     if (newGrade === 'UNANSWERED') {
       delete target.quoted_answer;
@@ -845,6 +857,7 @@ export interface PressOnLink {
   side: LedgerSide;
   verse: string;
   link: string;
+  means?: string;
 }
 
 export interface DeriveSeatOptions {
@@ -858,6 +871,8 @@ export interface DeriveSeatOptions {
   /** The presses whose "MISSES" or "UNANSWERED" fails their link; absent where the setting is off. */
   defender_presses_on_links?: PressOnLink[] | null;
   challenger_presses_on_links?: PressOnLink[] | null;
+  /** The rounds in which the ground of a "MISSES" is looked up; absent where that seat's check is off. */
+  defender_miss_ground_rounds?: Record<string, string | null | undefined> | null;
 }
 
 export interface SideStandingLinkSummary {
@@ -891,6 +906,8 @@ export interface DerivedSeatOutcome {
   def_keystone_named?: boolean;
   chal_keystone_named?: boolean;
   unfinished_sheet?: boolean;
+  /** Each "MISSES" that fails no link because its ground is not shown. */
+  ground_not_shown?: GroundNotShown[];
   def_breakdown: SideBreakdown;
   chal_breakdown: SideBreakdown;
   def_links_summary?: SideStandingLinkSummary;
@@ -942,6 +959,7 @@ export interface LedgerDefect {
     | 'OTHER_LINK_NOT_NAMED'
     | 'UNDECIDED_PRESSES_RETURN'
     | 'OPEN_CASE_RETURN'
+    | 'MISS_GROUND_RETURN'
     | 'SILENCE_IS_THE_ONLY_GROUND'
     | 'INTERNAL_CONTRADICTION'
     | 'NARROWED_BROKEN_CONTRADICTION'
@@ -2272,8 +2290,9 @@ export function parseJudgeLedgerJson(
     };
   };
 
-  const layersField = (it: Record<string, unknown>, given: FourLayers | undefined): { layers?: FourLayers } => {
-    const layers = withStatementOf(given, it);
+  /** `side`: whose link an answer check stands on, by the checklist. No other entry has one, for none holds the ground of a "MISSES". */
+  const layersField = (it: Record<string, unknown>, given: FourLayers | undefined, side?: LedgerSide): { layers?: FourLayers } => {
+    const layers = withStatementOf(given, { ...it, side });
     return it.layers || layers ? { layers } : {};
   };
 
@@ -2347,7 +2366,7 @@ export function parseJudgeLedgerJson(
         ...(typeof it.quoted_answer === 'string' ? { quoted_answer: it.quoted_answer.trim() } : {}),
         ...(rowsAnswered ? { rows_answered: rowsAnswered } : {}),
         ...(missedHalf ? { missed_half: missedHalf } : {}),
-        ...layersField(it, normLayers(it.layers, it.links)),
+        ...layersField(it, normLayers(it.layers, it.links), listed?.side ?? normSide(it.side)),
       };
     });
 
@@ -2748,6 +2767,7 @@ export function parseCall1AckAndStatementJson(
  */
 export function parseJudgeOversightAnswersJson(
   raw: string | null | undefined,
+  checklist?: Pick<CanonicalChecklist, 'pressed_verses'> | null,
 ): JudgeOversightAnswer[] | null {
   const obj = parseLooseJsonObject(raw);
   if (!obj || !Array.isArray(obj.oversight_answers)) return null;
@@ -2776,7 +2796,7 @@ export function parseJudgeOversightAnswersJson(
         typeof it.missed_half === 'string' && it.missed_half.trim() ? it.missed_half.trim() : null,
       ...parseSameAsFields(it),
       words: String(it.words ?? '').trim(),
-      layers: parseLayersRecord(it.layers) || null,
+      layers: withMissGround(parseLayersRecord(it.layers), { ...it, side: checklist?.pressed_verses?.find(p => p.id.trim().toUpperCase() === item_id)?.side }) || null,
     });
   }
   return out;
@@ -2792,20 +2812,21 @@ const mergeEntryLayers = (existing: FourLayers | undefined, incoming: FourLayers
   ...(incoming.links !== undefined ? { links: incoming.links } : {}),
   ...(incoming.l4 !== undefined ? { l4: incoming.l4 } : {}),
   ...(incoming.statement !== undefined ? { statement: incoming.statement } : {}),
+  ...(incoming.miss_ground !== undefined ? { miss_ground: incoming.miss_ground } : {}),
 });
 
 /**
  * The answers given on a return for what was missing. What a return leaves out stands as the judge gave it first, where
  * the answer and the grade are the same; another answer or grade is taken only as it comes (Wall 19311 D).
  */
-export function oversightAnswersOfReturn(raw: string | null | undefined, first: JudgeOversightAnswer[]): JudgeOversightAnswer[] {
+export function oversightAnswersOfReturn(raw: string | null | undefined, first: JudgeOversightAnswer[], checklist?: Pick<CanonicalChecklist, 'pressed_verses'> | null): JudgeOversightAnswer[] {
   const list = parseLooseJsonObject(raw)?.oversight_answers;
   if (!Array.isArray(list)) return [];
   const firstOf = (id: unknown) => first.find(a => a.item_id === String(id ?? '').trim().toUpperCase());
   const items = list.map(x =>
     x && typeof x === 'object' && !Array.isArray(x) && !String(x.answer ?? '').trim() ? { ...x, answer: firstOf(x.item_id)?.answer } : x,
   );
-  return (parseJudgeOversightAnswersJson(JSON.stringify({ oversight_answers: items })) || []).map(a => {
+  return (parseJudgeOversightAnswersJson(JSON.stringify({ oversight_answers: items }), checklist) || []).map(a => {
     const was = firstOf(a.item_id);
     if (!was || a.answer !== was.answer || (a.grade && was.grade && a.grade !== was.grade)) return a;
     const given = Object.fromEntries(Object.entries(a).filter(([, v]) => v !== null && v !== ''));
@@ -5305,6 +5326,9 @@ export function validateJudgeLedger(
     );
     defects.push(...findUndecidedPressesJudgeDefects(ledger, checklist, requireLinks));
   }
+  for (const r of missGroundReturns(ledger.answer_checks || [], checklist, rounds, sameVerse)) {
+    defects.push({ item_id: r.id, code: 'MISS_GROUND_RETURN', reason: r.line, send_line: r.line });
+  }
   if (silenceNotAGroundEnabled()) defects.push(...decisionsGroundedOnSilence(ledger));
   if (circularGroundQuoted()) defects.push(...validateCircularGrounds(ledger.links || [], rounds, checklist, kjvCheckFn));
 
@@ -5684,6 +5708,9 @@ export function checklistWithNullKeystones(checklist: CanonicalChecklist, nulls:
   };
 }
 
+/** Whether two references name one verse. */
+export const sameVerse = (a: string, b: string): boolean => (normVerseRef(a) || normText(a)) === (normVerseRef(b) || normText(b));
+
 /**
  * Pure Permanent 3-Line Symmetric Reducer (`Rulings 184 & 185`, `L1`):
  * - `NULL` / empty ledger fails closed safely to `UNDERDETERMINED` (zero throw).
@@ -5745,9 +5772,9 @@ export function deriveSeatOutcome(
     };
   }
 
-  const sameVerse = (a: string, b: string): boolean => (normVerseRef(a) || normText(a)) === (normVerseRef(b) || normText(b));
   const defenderPresses = (opts?.defender_presses_on_links || []).filter(p => !isNullLink(nulls, p.link));
   const challengerPresses = (opts?.challenger_presses_on_links || []).filter(p => !isNullLink(nulls, p.link));
+  const defenderNoGround = opts?.defender_miss_ground_rounds ? defenderMissesWithoutGround(ansArr, defenderPresses, opts.defender_miss_ground_rounds, sameVerse) : [];
   const cfoSet = new Set((opts?.cfo_sides || []).map(s => String(s || '').trim().toUpperCase()));
   const cfoDef = cfoSet.has('DEFENDER');
   const cfoChal = cfoSet.has('CHALLENGER');
@@ -5807,7 +5834,7 @@ export function deriveSeatOutcome(
     const seenNarrowed = new Set<string>();
     let narrowedSpared = 0;
     // Each seat has its own rule, in its own file.
-    const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr, defenderPresses, sameVerse) : challengerLinksWithMissedPress(ansArr, challengerPresses, sameVerse);
+    const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr.filter(a => !defenderNoGround.some(g => g.id === a?.id)), defenderPresses, sameVerse) : challengerLinksWithMissedPress(ansArr, challengerPresses, sameVerse);
 
     for (const l of sideLinks) {
       const id = l.id.trim().toUpperCase();
@@ -6298,6 +6325,7 @@ export function deriveSeatOutcome(
   const broken_lines_flag = brokenParts.length > 0 ? brokenParts.join(', ') : 'none';
 
   return {
+    ...(defenderNoGround.length > 0 ? { ground_not_shown: defenderNoGround } : {}),
     verdict_tag,
     result_word,
     defense_standing,
@@ -6523,6 +6551,7 @@ export function renderLedgerMarkdown(
       }
     }
     if (l.l4) parts.push(`[L4] ${l.l4}`);
+    if (l.miss_ground) parts.push(missGroundText(l.miss_ground));
     if (l.statement) parts.push(`STATEMENT: ${l.statement}`);
     return parts.join(' | ');
   };
@@ -6582,7 +6611,8 @@ export function renderLedgerMarkdown(
         ? ` -- ${a.weigh_first_lacks.join(' -- ')}`
         : '';
     const lay = [fmtLayers(a.layers), a.quote_not_found ? QUOTE_NOT_FOUND : ''].filter(Boolean).join(' -- ');
-    return `- ${a.id} (${a.side} ${a.verse}): ${a.grade}${ne}${q}${ra}${mh}${wfLacks}${lay ? ` -- ${lay}` : ''}${fmtPartChange('answer_check', a.id)}`;
+    const ng = missGroundMark(a.id, derived.ground_not_shown);
+    return `- ${a.id} (${a.side} ${a.verse}): ${a.grade}${ne}${ng}${q}${ra}${mh}${wfLacks}${lay ? ` -- ${lay}` : ''}${fmtPartChange('answer_check', a.id)}`;
   });
 
   const colLines = (ledger.collisions || []).map(c => {
@@ -6788,6 +6818,7 @@ export function renderLedgerMarkdown(
     '',
     'ANSWER CHECKS',
     ...(ansLines.length ? ansLines : ['- none']),
+    ...missGroundCounts(derived.ground_not_shown),
     '',
     'COLLISIONS',
     ...(colLines.length ? colLines : ['- none']),
