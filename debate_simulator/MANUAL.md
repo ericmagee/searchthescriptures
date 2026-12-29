@@ -107,6 +107,8 @@ A value for one item goes before the default for its kind, and a judge's own val
 | `after oversight V8` | the grade it gives when Final Oversight finds against it; left out, it keeps its own |
 | `quote V2` | the words it gives as that side's answer |
 | `strike D3` | the reason a judge writes for a link that you grade `UNFOOTED_L4`; it is given without a `statement` |
+| `footing D3` | the reason it writes for a link that you grade `UNFOOTED_L4` for want of footing, with its two lists, `SHOWN: L1; NOT SHOWN: L2, L3. ...`; see `footing_shown_defender` |
+| `footing asked D3` | the fields it gives when that link is sent back for its lists, for example `{"status": "STANDS"}` |
 | `test D3` | the `statement` it gives when that is asked for; see `circular_test_asked` |
 | `leave_out` | a list of items it forgets on its sheet, for example `["V3","P2"]`; see `alternate_refused` |
 

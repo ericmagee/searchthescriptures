@@ -67,6 +67,7 @@ export function makeResponders(engine: any, data: any, values: any) {
   };
 
   /** `strike D3`: the reason a judge writes for a link graded UNFOOTED_L4, given without a `statement`; `test D3` is the statement it gives when that is asked for. */
+  // `footing D3`: the reason of an UNFOOTED_L4 on ground (a), with its two lists; `footing asked D3`: the fields the judge gives when that link is sent back for its lists.
   const struck = (seat: string, id: string, status: string) => status === 'UNFOOTED_L4' ? pick(values.judges, seat, `strike ${id}`, 'strike') : undefined;
   const sheet = (cp: any, seat: string, only: Set<string> | null, last: boolean, page = '') => {
     if (page) itemsOnPage(cp, page, seat);
@@ -76,7 +77,7 @@ export function makeResponders(engine: any, data: any, values: any) {
       const asked = pick(g, seat, l.id, 'link') ?? GRADE.link; const agreed = conceded.includes(l.id) && (pick(g, seat, `concede ${l.id}`, 'concede') ?? 'AGREE') === 'AGREE';
       const status = asked !== 'STANDS' ? asked : agreed ? 'CONCEDED' : narrowed(cp, l, page) ? 'NARROWED_SPARED' : asked;
       const own = ownWords(cp, l.side, refs[0] || '');
-      return { id: l.id, side: l.side, status, reason: `${l.id} ${status === 'STANDS' ? 'is laid on rows that hold together' : `is graded ${status} on the rows laid`}.`, layers: layersFor(refs[0] || A, refs.slice(1), `${l.id} ${status}`), statement: `${l.id} is ${status} because the rows it lays ${status === 'STANDS' ? 'lead to it' : 'do not lead to it'}.`, ...(struck(seat, l.id, status) ? { reason: struck(seat, l.id, status), statement: undefined } : {}), ...(own.words ? { quoted_line: own.words } : {}), ...(l.is_keystone && page ? { keystone_lines: keystoneLines(cp, page, l) } : {}) };
+      return { id: l.id, side: l.side, status, reason: `${l.id} ${status === 'STANDS' ? 'is laid on rows that hold together' : `is graded ${status} on the rows laid`}.`, layers: layersFor(refs[0] || A, refs.slice(1), `${l.id} ${status}`), statement: `${l.id} is ${status} because the rows it lays ${status === 'STANDS' ? 'lead to it' : 'do not lead to it'}.`, ...(struck(seat, l.id, status) ? { reason: struck(seat, l.id, status), statement: undefined } : {}), ...(status === 'UNFOOTED_L4' && pick(g, seat, `footing ${l.id}`, 'none') ? { reason: pick(g, seat, `footing ${l.id}`, 'none') } : {}), ...(page.includes(`LINK ${l.id} of the ${l.side === 'DEFENDER' ? 'Defender' : 'Challenger'} is graded "UNFOOTED_L4" on ground (a)`) ? pick(g, seat, `footing asked ${l.id}`, 'none') || {} : {}), ...(own.words ? { quoted_line: own.words } : {}), ...(l.is_keystone && page ? { keystone_lines: keystoneLines(cp, page, l) } : {}) };
     });
     const answer_checks = cl.pressed_verses.filter((v: any) => want(v.id)).map((v: any) => {
       const grade = pick(g, seat, v.id, 'answer') ?? GRADE.answer; const own = ownWords(cp, v.side, v.verse, true, true); own.words = pick(g, seat, `quote ${v.id}`, 'quote') ?? own.words; // `quote V2`: the words the judge gives as that side's answer

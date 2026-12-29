@@ -85,6 +85,22 @@ Made by `make_index.py` from the `about` line of each file. A paid one calls a m
 | `escaped_quote` | free | The Defender quotes the Challenger, and the quotation holds an inner quotation with a backslash before its marks. The judges then give the Challenger's words after that inner quotation as the Defender's own answer. Are they told so? Before 92facd515 they are not. |
 | `fault_inner_round_tag` | free | KNOWN FAULT, Wall 20203 B. Each judge quotes, letter for letter, a line of a CHARGE that names another round inside it. The engine should take it; 425793367 and a66f18d1f send it back twice and write a violation. When the fault is mended nothing is sent back. |
 | `first_panel` | free | The plain case to start from: three judges, every link stands, every answer meets, every collision is left undecided. |
+| `footing_circular_challenger` | free | Every judge strikes a link of the CHALLENGER as circular, ground (b), which the new words do not touch. |
+| `footing_circular_defender` | free | Every judge strikes a link of the DEFENDER as circular, ground (b), which the new words do not touch. |
+| `footing_given_when_asked_challenger` | free | As footing_old_words, but each judge gives the two lists when it is asked. |
+| `footing_given_when_asked_defender` | free | As footing_old_words, but each judge gives the two lists when it is asked. |
+| `footing_graded_again_challenger` | free | As footing_two_named, but each judge grades the link STANDS when it is asked. |
+| `footing_graded_again_defender` | free | As footing_two_named, but each judge grades the link STANDS when it is asked. |
+| `footing_keystone_shown_challenger` | free | Every judge finds the keystone of the CHALLENGER without its footing and names one layer under SHOWN. |
+| `footing_keystone_shown_defender` | free | Every judge finds the keystone of the DEFENDER without its footing and names one layer under SHOWN. |
+| `footing_keystone_two_named_challenger` | free | As footing_keystone_shown, but two layers stand under SHOWN, twice. |
+| `footing_keystone_two_named_defender` | free | As footing_keystone_shown, but two layers stand under SHOWN, twice. |
+| `footing_old_words_challenger` | free | Every judge calls a link of the CHALLENGER unfooted in the old words, without the two lists, twice. |
+| `footing_old_words_defender` | free | Every judge calls a link of the DEFENDER unfooted in the old words, without the two lists, twice. |
+| `footing_shown_challenger` | free | Every judge finds a link of the CHALLENGER without its footing and names one layer under SHOWN. |
+| `footing_shown_defender` | free | Every judge finds a link of the DEFENDER without its footing and names one layer under SHOWN. |
+| `footing_two_named_challenger` | free | Every judge calls a link of the CHALLENGER unfooted and names Layers 1 and 3 under SHOWN, twice. |
+| `footing_two_named_defender` | free | Every judge calls a link of the DEFENDER unfooted and names Layers 1 and 3 under SHOWN, twice. |
 | `frozen_changed_challenger` | free | As frozen_kept, but the CHALLENGER sets a lesser claim in the body of Round 3, and both keystone readers name it: its keystone is conceded and the other side prevails. |
 | `frozen_changed_defender` | free | As frozen_kept, but the DEFENDER sets a lesser claim in the body of Round 3, and both keystone readers name it: its keystone is conceded and the other side prevails. |
 | `frozen_kept` | free | The whole made debate with the frozen keystone on. Both sides repeat their keystone word for word: nothing goes back and nothing is conceded. |
