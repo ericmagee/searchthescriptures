@@ -48,6 +48,7 @@ const FORM = /"[a-z_0-9]+"\s*:\s*"?[^"]*<|<[^>]+>"|"[a-z_0-9]+"\s*:\s*"\.\.\."/i
 const SHARED = '\u2063'; const SIDES = /\bboth (?:sides|seats)\b|\beither side\b/i;
 function whose(l: string): string {
   if (l.includes(SHARED)) return 'BOTH';
+  if (/^"[a-z_0-9]+"\s*:$/.test(l)) return 'NONE'; // the name of a field alone, its value on the next line
   if (/^STANDS and 0 DEFENDER LINK BROKEN collisions resolves to /.test(l)) return 'BOTH'; // the page's rule on 0 against 0, printed where BOTH chains are unbroken: it comes and goes with the count of either seat
   const t = FORM.test(l) ? l.replace(/"(?:id|link|premise)"\s*:\s*"[CD](?:\d+|K)"/g, '') : l;
   // Words on a link of the named seat that also name the other seat say something of both: "On Defender link D1, Challenger fails".
@@ -61,19 +62,20 @@ function whose(l: string): string {
 const CLOCK = /^(?:\d+h )?(?:\d+m ?)?(?:\d+s)? ?\|$|^\*\*Run ?time:?\*\*|\b\d{1,2}:\d\d(?::\d\d)?\b.*\b(?:CST|CDT|UTC)\b|^\$[\d.]+ across \d+ call|^[*_\s-]*Generated\b.{0,60}$/i;
 const TIMES = /^(?:at|run_token|created_at|completed_at|started_at|ended_at|updated_at|.*_(?:ms|hash|seconds|secs)|seconds|duration|usage|cost.*|.*tokens|attempts|config|prompt_sent.*|full_reply|raw_text|raw_response)$/;
 const PIECE = /(?<=[.;:])\s+(?!b=\d)| \| |\s(?:\/|vs)\s(?=(?:DEF|CHAL)\b)|(?<=\b[a-z]+=[^\s)]*\))\s+/i;
-const cut = (t: string) => t.replace(/\\n/g, '\n').replace(/\b\d+ ?ms\b/g, "ms").split(/\n|(?<=\.)\s+(?!b=\d)/).flatMap(whole => { const ps = whole.split(PIECE).map(x => x.replace(/^[|\s]+/, '').trim()).filter(x => x && !CLOCK.test(x)); return ps.length > 1 && SIDES.test(whole) && OF.DEFENDER.test(whole) && OF.CHALLENGER.test(whole) ? ps.map(p => SHARED + p) : ps; });
+/** Items and quoted blocks of a page are numbered through for both seats: the number itself says nothing of either. */
+const cut = (t: string) => t.replace(/\\n/g, '\n').replace(/^\d+\. (?=ITEM [VPDC])/gm, '').replace(/\bBLOCK \d+(?=, )/g, 'BLOCK').replace(/\bBROKEN LINES (\w+ LINK BROKEN), (\w+ LINK BROKEN);/g, 'BROKEN LINES $1; BROKEN LINES $2;').replace(/\b\d+ ?ms\b/g, "ms").split(/\n|(?<=\.)\s+(?!b=\d)/).flatMap(whole => { const ps = whole.split(PIECE).map(x => x.replace(/^[|\s]+/, '').trim()).filter(x => x && !CLOCK.test(x)); return ps.length > 1 && SIDES.test(whole) && OF.DEFENDER.test(whole) && OF.CHALLENGER.test(whole) ? ps.map(p => SHARED + p) : ps; });
 const plain = (v: Any): Any => typeof v === 'string' ? v.replace(/\b\d+ ?ms\b/g, 'ms') : Array.isArray(v) ? v.map(plain) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => !TIMES.test(k)).sort(([a], [b]) => a < b ? -1 : 1).map(([k, x]) => [k, plain(x)])) : v;
 const KEY = { DEFENDER: ['def', 'defense', 'conceded_links'], CHALLENGER: ['chal', 'challenge', 'challenger_conceded_links'] } as Record<string, string[]>;
 /** A grade that breaks a link says whose link it is, before any list of targets does. */
 const brokenSide = (x: Any): string => /^(DEFENDER|CHALLENGER)_LINK_BROKEN$/.exec(String(x?.new_grade || x?.grade || ''))?.[1] ?? '';
 /** Every judge's sheet, of one seat. A keystone that was challenged and not broken is called HELD on the winning side only: that one word follows the result, so it is set equal where the result moved. */
-function sheets(state: Any, seat: string, resultMoved: boolean): Record<string, unknown> {
+function sheets(state: Any, seat: string, moved: (judge: string) => boolean): Record<string, unknown> {
   const out: Record<string, unknown> = {}; const [k, st, con] = KEY[seat]; const target = new Map((state.canonical_checklist?.collisions || []).map((x: Any) => [x.id, x.target_side]));
   const targetOf = (x: Any): string => brokenSide(x) || (target.get(x.id) ?? x.target_side ?? (/_LINK_/.test(x.grade) ? String(x.grade).split('_LINK_')[0] : x.def_link && !x.chal_link ? 'DEFENDER' : x.chal_link && !x.def_link ? 'CHALLENGER' : 'NOT SAID'));
   for (const [seated, j] of [['', state.panel_judgments], ['alternate 1, ', state.alt1_judgments], ['alternate 2, ', state.alt2_judgments], ['alternate 3, ', state.alt3_judgments]].flatMap(([w, js]: Any) => (js || []).map((x: Any) => [w, x]))) {
     const o = j.derived_outcome || {}, l = j.verdict_ledger || {}, put = (what: string, v: unknown) => { out[`${seated}${j.seat} ${what}`] = v ?? null; };
     const ks = seat === 'DEFENDER' ? o.keystone_status : o.chal_keystone_status;
-    const held = (v: unknown) => resultMoved && v !== undefined ? JSON.parse(JSON.stringify(v).replace(/"HELD"/g, '"challenged, not broken"')) : v;
+    const held = (v: unknown) => moved(j.seat) && v !== undefined ? JSON.parse(JSON.stringify(v).replace(/"HELD"/g, '"challenged, not broken"')) : v;
     put('standing', o[`${st}_standing`]); put('failed links by ground', o[`${k}_breakdown`]); for (const [f, v] of Object.entries(o[`${k}_links_summary`] || {})) put(`links, ${f}`, f === 'keystone_status' ? held(v) : v); put('conceded links', o[con]); put('chain failed', o[`${k}_chain_failed`]);
     put('keystone', held(ks));
     for (const x of l.links || []) if (x.side === seat) { put(`link ${x.id}`, x.status); put(`link ${x.id}, whole`, plain(x)); };
@@ -83,15 +85,23 @@ function sheets(state: Any, seat: string, resultMoved: boolean): Record<string, 
   return out;
 }
 const WALK = ['canonical_checklist', 'bad_testimony_dashboard', 'central_enforcer_ref', 'enforcer_log', 'mid_debate_grants', 'grants_lists', 'close_enforcer', 'close_enforcer_partial', 'enforcers_partial', 'assume_check', 'frozen_keystones', 'keystone_checks', 'keystone_lines', 'final_oversight', 'reconsideration', 'rounds', 'factual_appeal_results', 'judge_contradiction_confirmed', 'sendback_summary', 'posture_exchanges', 'enforcer_posture_exchanges', 'reader_posture_exchanges', 'debater_posture_exchanges'];
+/** An entry of the log on items of one seat, and the piece that names those items: in the other version the same items may stand in an entry on both seats. */
+const TWIN = new Map<string, string>();
 /** The Dashboard and the enforcers: each entry is one piece, under the seat that it names itself; a piece of free text is read by its sentences. */
 function pieces(state: Any): Map<string, string> {
   const out = new Map<string, string>(); const add = (who: string, p: string) => { let k = p, i = 1; while (out.has(k)) k = `${p} (${++i})`; out.set(k, who); };
   const side = (v: Any): string => { if (brokenSide(v)) return brokenSide(v); for (const k of ['target_side', 'side', 'link_side', 'conceding_side', 'seat_role', 'seat']) { const s = String(v[k] ?? '').toUpperCase(); if (s === 'DEFENDER' || s === 'CHALLENGER') return s; } const id = /^([DC])(?:\d+|K)$/.exec(String(v.id ?? v.link ?? v.link_id ?? v.item_id ?? '')); return id ? (id[1] === 'D' ? 'DEFENDER' : 'CHALLENGER') : ''; };
+  const listed = new Map<string, string>([...(state.canonical_checklist?.pressed_verses || []).map((x: Any) => [x.id, x.side]), ...(state.canonical_checklist?.collisions || []).map((x: Any) => [x.id, x.target_side ?? (x.def_link && !x.chal_link ? 'DEFENDER' : x.chal_link && !x.def_link ? 'CHALLENGER' : '')])]);
+  const seatOf = (id: string): string => (/^D/.test(id) ? 'DEFENDER' : /^C/.test(id) ? 'CHALLENGER' : listed.get(id) ?? '');
   const walk = (at: string, v: Any, who: string) => {
     if (v === null || v === undefined) return;
     if (typeof v === 'string') { for (const l of cut(v)) add(who || whose(l), `${at}: ${l}`); return; }
     if (typeof v !== 'object') { add(who || whose(at.replace(/[._]/g, ' ')), `${at}: ${v}`); return; }
     if (Array.isArray(v)) { for (const x of v) walk(`${at}[]`, x, who); return; }
+    // An entry of the log on several items of both seats: the entry is of both, and beside it stands which items of each seat it names.
+    if (!who && v.rule && v.item) { const ids = [...new Set(`${v.item} ${v.cure_reason ?? ''}`.match(/\b(?:[VP]\d+|[DC](?:\d+|K))\b/g) ?? [])], of = (w: string) => ids.filter(i => seatOf(i) === w).sort(); if (of('DEFENDER').length && of('CHALLENGER').length) {
+      add('BOTH', `${at}: ${JSON.stringify(v)}`); for (const w of ['DEFENDER', 'CHALLENGER']) add(w, `${at}: ${v.rule} ${v.seat ?? ''}, items of the ${w}: ${of(w).join(', ')}`); return; }
+      for (const w of ['DEFENDER', 'CHALLENGER']) if (of(w).length === ids.length && ids.length) { const own = `${at}: ${JSON.stringify(v)}`, items = `${at}: ${v.rule} ${v.seat ?? ''}, items of the ${w}: ${of(w).join(', ')}`; add(w, own); add(w, items); TWIN.set(own, items); return; } }
     const s = side(v), whole = `${at}: ${JSON.stringify(v)}`; if (!who && (s || at.endsWith('[]'))) { add(s || whose(whole), whole); return; }
     for (const [k, x] of Object.entries(v)) walk(`${at}.${k}`, x, who || (k === 'DEFENDER' || k === 'CHALLENGER' ? k : ''));
   };
@@ -120,15 +130,18 @@ for (const { s } of mineHere) {
   if (!states[0] || !states[1]) { const c = !states[0] ? shas[0] : shas[1]; failed.add(s.name); bad++; console.log(`FAIL     ${s.name}: NOT PLAYED on ${c}: ${why.get(`${s.name} ${c}`) ?? 'no state was written'}`); continue; }
   asked++; let again = 0; const lines: string[] = [], own0 = own; const fail = (l: string, key = l) => { bad++; failed.add(s.name); if (!said.has(key)) { said.add(key); lines.push(`   ${l.slice(0, 320)}`); } else again++; };
   const r = states.map(x => `${x.score_result?.outcome ?? 'NONE'} ${x.score_result?.panel_split ?? ''}`.trim()), resultMoved = r[0] !== r[1];
-  for (const seat of [OTHER, SEAT]) { const [a, b] = states.map(x => sheets(x, seat, resultMoved));
+  const word = (x: Any, seat: string): string => (x.panel_judgments || []).filter((j: Any) => j.seat === seat).map((j: Any) => j.derived_outcome?.result_word).join(); // one judge's result may move and the panel's stay
+  const judgeMoved = (seat: string): boolean => word(states[0], seat) !== word(states[1], seat), anyMoved = resultMoved || (states[0].panel_judgments || []).some((j: Any) => judgeMoved(j.seat));
+  for (const seat of [OTHER, SEAT]) { const [a, b] = states.map(x => sheets(x, seat, j => resultMoved || judgeMoved(j)));
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (!same(a[k], b[k])) { if (seat === SEAT) own++; else fail(`${OTHER} MOVED: ${k}: ${JSON.stringify(a[k] ?? null)} -> ${JSON.stringify(b[k] ?? null)}`); } }
   const loose: [string, string][] = []; // An exit interview is asked of a judge after the result and speaks of it.
   const last = resultMoved ? states.map(x => JSON.stringify(x.bad_testimony_dashboard?.student_report?.exit_interviews ?? '')).join('\n') : '';
   const settle = (who: string, sign: string, where: string, l: string) => { if (last && (l.includes('.exit_interviews.') || (!OF[OTHER].test(l) && last.includes(JSON.stringify(l).slice(1, -1))))) who = 'BOTH'; if (who === SEAT) own++; else if (who === OTHER) fail(`${OTHER} CHANGED, ${where}: ${sign} ${l}`, `${sign} ${l}`); else loose.push([`${sign} ${l}`, where]); };
-  const [xa, xb] = states.map(pieces); for (const [p, w] of xa) if (!xb.has(p)) settle(w, '-', 'the record', p); for (const [p, w] of xb) if (!xa.has(p)) settle(w, '+', 'the record', p);
+  const [xa, xb] = states.map(pieces); const joined = (p: string, there: Map<string, string>) => TWIN.has(p) && there.has(TWIN.get(p)!) && ![...TWIN].some(([k, t]) => t === TWIN.get(p) && there.has(k)); for (const [p, w] of xa) if (!xb.has(p)) settle(joined(p, xb) ? 'BOTH' : w, '-', 'the record', p); for (const [p, w] of xb) if (!xa.has(p)) settle(joined(p, xa) ? 'BOTH' : w, '+', 'the record', p);
   // A page that one version alone has: a line of a judge's sheet, of the record or of a model's own reply on it is a copy, for what the engine took from it is compared above; a sentence on the other seat that another page holds already is counted under LOOK; the page that asks a judge after the result names that judge's vote.
   const sheetText = states.map(x => JSON.stringify([(x.panel_judgments || []).map((j: Any) => j.verdict_ledger), ...WALK.filter(k => k !== 'rounds').map(k => x[k])])).join('\n').replace(/\\/g, '') + [A, B].flatMap(replies).join('\n').replace(/\\/g, '').replace(/"\s*:\s*/g, '":'), votes = !same(...states.map(x => (x.panel_judgments || []).map((j: Any) => [j.seat, j.framework_verdict])) as [unknown, unknown]);
   const bare = (t: string) => t.replace(/\\/g, '').replace(/"\s*:\s*/g, '":'); const copied = (l: string) => { const t = bare(l.replace(/^[\s-]+|[,\s]+$/g, '')), w = t.replace(/^"+|"+$/g, ''); return t.length > 5 && (sheetText.includes(t) || (w.length > 12 && sheetText.includes(w))); };
+  const spoken = bare(states.map(x => Object.values(x.rounds || {}).join('\n')).join('\n'));
   // The alarm on "0 vs 0" follows from the count of either seat. Where it comes or goes and the Central Enforcer had graded a miss of the named seat, that seat had moved before the last grade took it back.
   const [ga, gb] = states.map(x => (x.enforcer_log || []).some((e: Any) => /^RULING-176-ALARM$/.test(String(e.item)))); if (ga !== gb && states.some(x => (x.central_enforcer_ref?.items || []).some((i: Any) => /^(?:MISSES|UNANSWERED)$/.test(i.grade) && (i.side ?? (x.canonical_checklist?.pressed_verses || []).find((p: Any) => p.id === i.id)?.side) === SEAT))) { own++; console.log(`NOTE     ${s.name}: the alarm on 0 vs 0 ${ga ? 'went' : 'came'}, for a miss of the ${SEAT} before the last grade`); }
   const [pa, pb] = [A, B].map(pages); const read = (d: string) => existsSync(join(d, 'transcript.md')) ? readFileSync(join(d, 'transcript.md'), 'utf8') : '';
@@ -137,8 +150,11 @@ for (const { s } of mineHere) {
     if (x === undefined || y === undefined) { settle(whose(where.replace(/_/g, ' ')), x === undefined ? '+' : '-', where, `the whole ${where}`); const known = new Set([...(x === undefined ? pa : pb).values()].flatMap(cut)); const again = [...new Set(cut((x ?? y)!))].filter(l => known.has(l) && whose(l) === OTHER && !copied(l)); if (again.length) settle('BOTH', x === undefined ? '+' : '-', where, `${where} holds ${again.length} sentences on the ${OTHER} that other pages hold too, first: ${again[0]}`); for (const l of new Set(cut((x ?? y)!))) if (!known.has(l)) settle(copied(l) || (votes && /_EXIT_INTERVIEW_/.test(where)) ? 'BOTH' : whose(l), x === undefined ? '+' : '-', where, l); continue; }
     const [xl, yl] = [cut(x), cut(y)], [xs, ys] = [xl, yl].map(tally); const gone = [...xs.keys()].filter(l => (ys.get(l) ?? 0) < xs.get(l)!), come = [...ys.keys()].filter(l => (xs.get(l) ?? 0) < ys.get(l)!);
     const order = [xl, yl].map(ls => ls.filter(l => xs.get(l) === ys.get(l) && whose(l) === OTHER)); if (!same(order[0], order[1])) { const at = order[0].findIndex((l, i) => l !== order[1][i]); fail(`${OTHER} CHANGED, ${where}: its sentences stand in another order, first at: ${order[0][at]}`); }
-    const follow = (l: string, there: string[]) => resultMoved && (WINNER.test(l) || there.some(m => noResult(m) === noResult(l)));
-    for (const l of gone) settle(follow(l, come) ? 'BOTH' : whose(l), '-', where, l); for (const l of come) settle(follow(l, gone) ? 'BOTH' : whose(l), '+', where, l); }
+    const follow = (l: string, there: string[]) => anyMoved && (WINNER.test(l) || there.some(m => noResult(m) === noResult(l)));
+    // A page that returns items prints, for each item, the words of the rounds and of the models on it. Where the page returns the same items and blocks of the other seat, such words came with an item of the named seat.
+    const heads = [xl, yl].map(ls => ls.filter(l => /^(?:ITEM|BLOCK)\b/.test(l) && whose(l) === OTHER)), quotes = /RECONSIDERATION|OVERSIGHT/.test(where) && same(heads[0], heads[1]) && !same(...[xl, yl].map(ls => ls.filter(l => /^(?:ITEM|BLOCK)\b/.test(l))) as [unknown, unknown]);
+    const quoted = (l: string) => quotes && !/^(?:ITEM|BLOCK)\b/.test(l) && (/^"[^"]*"\s*[:,]?$/.test(l) || copied(l) || spoken.includes(bare(l.replace(/^[\s-]+|[,\s]+$/g, ''))));
+    for (const l of gone) settle(follow(l, come) || quoted(l) ? 'BOTH' : whose(l), '-', where, l); for (const l of come) settle(follow(l, gone) || quoted(l) ? 'BOTH' : whose(l), '+', where, l); }
   const moved = own > own0; if (!moved) still++;
   for (const [l, where] of loose) { if (moved) look.set(l, (look.get(l) ?? 0) + 1); else fail(`of both seats or of none, CHANGED, ${where}: ${l}`, l); }
   if (failed.has(s.name)) console.log(`FAIL     ${s.name}\n${lines.slice(0, 12).join('\n')}${lines.length > 12 ? `\n   and ${lines.length - 12} more` : ''}${again ? `\n   and ${again} already printed above` : ''}`); else if (resultMoved) console.log(`RESULT   ${s.name}: ${r[0]} -> ${r[1]}`);
