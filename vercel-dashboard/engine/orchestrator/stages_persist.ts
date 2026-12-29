@@ -854,10 +854,10 @@ export function formatDebateMarkdown(
     const defKsTail = scoreKeystone(defKs) && `, KS=${defKs}`;
     const chalKsTail = scoreKeystone(chalKs) && `, KS=${chalKs}`;
     const defCountTail = ld
-      ? ` (${ld.def_breaks + ld.def_unfooted + ld.def_conceded + ld.def_narrow_cap}: b=${ld.def_breaks}, u=${ld.def_unfooted}, c=${ld.def_conceded}, nc=${ld.def_narrow_cap}${defKsTail})`
+      ? ` (${ld.def_breaks + ld.def_unfooted + ld.def_conceded + ld.def_narrow_cap + (ld.def_not_answered || 0)}: b=${ld.def_breaks}, u=${ld.def_unfooted}, c=${ld.def_conceded}, nc=${ld.def_narrow_cap}${ld.def_not_answered ? `, na=${ld.def_not_answered}` : ''}${defKsTail})`
       : ` (${j.conceded_links}${defKsTail})`;
     const chalCountTail = ld
-      ? ` (${ld.chal_breaks + ld.chal_unfooted + ld.chal_conceded + ld.chal_narrow_cap}: b=${ld.chal_breaks}, u=${ld.chal_unfooted}, c=${ld.chal_conceded}, nc=${ld.chal_narrow_cap}${chalKsTail})`
+      ? ` (${ld.chal_breaks + ld.chal_unfooted + ld.chal_conceded + ld.chal_narrow_cap + (ld.chal_not_answered || 0)}: b=${ld.chal_breaks}, u=${ld.chal_unfooted}, c=${ld.chal_conceded}, nc=${ld.chal_narrow_cap}${ld.chal_not_answered ? `, na=${ld.chal_not_answered}` : ''}${chalKsTail})`
       : ` (${j.challenger_conceded_links}${chalKsTail})`;
     return {
       seatOut,
@@ -1727,8 +1727,8 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
             standing_def: derived?.defense_standing ?? ld?.def_standing ?? j.defense_standing,
             standing_chal: derived?.challenge_standing ?? ld?.chal_standing ?? j.challenge_standing,
             keystone: derived?.keystone ?? ld?.keystone ?? null,
-            breakdown_def: derived?.def_breakdown ?? (ld ? { breaks: ld.def_breaks, unfooted: ld.def_unfooted, conceded: ld.def_conceded, narrow_cap: ld.def_narrow_cap, total: ld.def_breaks + ld.def_unfooted + ld.def_conceded + ld.def_narrow_cap } : null),
-            breakdown_chal: derived?.chal_breakdown ?? (ld ? { breaks: ld.chal_breaks, unfooted: ld.chal_unfooted, conceded: ld.chal_conceded, narrow_cap: ld.chal_narrow_cap, total: ld.chal_breaks + ld.chal_unfooted + ld.chal_conceded + ld.chal_narrow_cap } : null),
+            breakdown_def: derived?.def_breakdown ?? (ld ? { breaks: ld.def_breaks, unfooted: ld.def_unfooted, conceded: ld.def_conceded, narrow_cap: ld.def_narrow_cap, ...(ld.def_not_answered ? { not_answered: ld.def_not_answered } : {}), total: ld.def_breaks + ld.def_unfooted + ld.def_conceded + ld.def_narrow_cap + (ld.def_not_answered || 0) } : null),
+            breakdown_chal: derived?.chal_breakdown ?? (ld ? { breaks: ld.chal_breaks, unfooted: ld.chal_unfooted, conceded: ld.chal_conceded, narrow_cap: ld.chal_narrow_cap, ...(ld.chal_not_answered ? { not_answered: ld.chal_not_answered } : {}), total: ld.chal_breaks + ld.chal_unfooted + ld.chal_conceded + ld.chal_narrow_cap + (ld.chal_not_answered || 0) } : null),
           };
         }),
         ...(Object.keys(verdictLedgers).length > 0 ? { verdict_ledgers: verdictLedgers } : {}),
