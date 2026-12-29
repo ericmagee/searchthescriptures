@@ -1508,7 +1508,7 @@ function formatWaveBjPromptForLog(
     }
     parts.push(`[${role}]\n${content}`);
   }
-  return cutEnforcerLogPrompt(parts.join('\n\n'), 24_000);
+  return cutEnforcerLogPrompt(parts.join('\n\n'), 60_000);
 }
 
 /** The sentence of a decision whose `reason` is its statement, in whichever of the two fields it stands (Wall 19282, 2). */
@@ -6500,7 +6500,7 @@ async function runWaveBjCentralEnforcer(
                 const mergedUp = mergeCentralEnforcerUndecidedReturn(
                   obj.items as unknown[],
                   upObj,
-                  ceUndReturns.map(x => x.id),
+                  ceUndReturns.flatMap(x => [x.id, ...(x.checks || [])]),
                 );
                 obj.items = mergedUp.items;
                 if (mergedUp.updatedIds.length > 0) {

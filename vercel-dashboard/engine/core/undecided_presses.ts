@@ -8,6 +8,15 @@
  */
 import { POSTURE_PART2 as INTAKE_POSTURE_PART2, POSTURE_PROMPT as INTAKE_POSTURE_PROMPT } from '../prompts/intake_prompts.ts';
 import { undecidedPressesFinalEnabled } from './undecided_switch.ts';
+import {
+  missedPressAgreement,
+  missedPressFindingLine,
+  missedPressFooting,
+  missedPressJudgeBase,
+  missedPressVetoLine,
+  missedPressWordsOnFor,
+  openCaseReturns,
+} from './missed_press_page.ts';
 import { hasValidDecisionLayers, layersNotGiven } from './readers_layers_rule.ts';
 import type {
   CanonicalChecklist,
@@ -161,11 +170,11 @@ export const TEXT_14_FINDING_LINE =
   'On a collision, grade by Commitment 7 ("STANDS", "UNDERDETERMINED", "DEFENDER_LINK_BROKEN", or "CHALLENGER_LINK_BROKEN"); keep `pressed_verse`, `quoted_answer`, and `why_not_fit` null unless your grade is a break, and where you give "UNDERDETERMINED", begin `words` with OPEN: naming the conflicting step of the link or the part of the press left unmet.';
 
 export function applyUndecidedToOversightVetoLine(line: string): string {
-  return undecidedPressesFinalEnabled() ? line.replace(TEXT_13_OLD, TEXT_13_NEW) : line;
+  return undecidedPressesFinalEnabled() ? missedPressVetoLine(line.replace(TEXT_13_OLD, TEXT_13_NEW)) : line;
 }
 /** The line for a finding on a press; none where the findings hold no press. */
 export function undecidedFindingLines(findings: ReadonlyArray<{ kind: string }>): string[] {
-  return undecidedPressesFinalEnabled() && findings.some(f => f.kind === 'collision') ? [TEXT_14_FINDING_LINE] : [];
+  return undecidedPressesFinalEnabled() && findings.some(f => f.kind === 'collision') ? [missedPressFindingLine(TEXT_14_FINDING_LINE)] : [];
 }
 
 export function applyUndecidedToPanelPostureText(text: string, label: string): string {
@@ -174,7 +183,7 @@ export function applyUndecidedToPanelPostureText(text: string, label: string): s
   out = swapExact(out, TEXT_2_OLD, TEXT_2_NEW, `${label}:Text2`);
   out = swapExact(out, TEXT_3_PANEL_OLD, TEXT_3_PANEL_NEW, `${label}:Text3`);
   out = swapExact(out, TEXT_5A_PANEL_OLD, TEXT_5A_PANEL_NEW, `${label}:Text5a`);
-  return out;
+  return missedPressAgreement(out, label);
 }
 
 export function applyUndecidedToIntakePostureText(text: string, label: string): string {
@@ -182,7 +191,7 @@ export function applyUndecidedToIntakePostureText(text: string, label: string): 
   let out = swapExact(text, TEXT_1_OLD, TEXT_1_NEW, `${label}:Text1`);
   out = swapExact(out, TEXT_2_OLD, TEXT_2_NEW, `${label}:Text2`);
   out = swapExact(out, TEXT_5A_INTAKE_OLD, TEXT_5A_INTAKE_NEW, `${label}:Text5a-intake`);
-  return out;
+  return missedPressAgreement(out, label);
 }
 
 export function getEffectiveIntakePosturePart2(): string {
@@ -198,7 +207,7 @@ export function applyUndecidedToPanelJudgeSysBase(text: string): string {
   let out = swapExact(text, TEXT_3_PANEL_OLD, TEXT_3_PANEL_NEW, 'PANEL_JUDGE_SYS_BASE:Text3');
   out = swapExact(out, TEXT_5B_OLD, TEXT_5B_NEW, 'PANEL_JUDGE_SYS_BASE:Text5b');
   out = swapExact(out, TEXT_5C_OLD, TEXT_5C_NEW, 'PANEL_JUDGE_SYS_BASE:Text5c');
-  return out;
+  return missedPressJudgeBase(out);
 }
 
 export function applyUndecidedToReconShownWords(text: string): string {
@@ -208,7 +217,7 @@ export function applyUndecidedToReconShownWords(text: string): string {
 
 export function applyUndecidedToFootingRule(text: string): string {
   if (!undecidedPressesFinalEnabled()) return text;
-  return swapExact(text, TEXT_4_OLD, TEXT_4_NEW, 'WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE:Text4');
+  return missedPressFooting(swapExact(text, TEXT_4_OLD, TEXT_4_NEW, 'WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE:Text4'));
 }
 
 export function applyUndecidedToJudgeEnforcerRules(text: string): string {
@@ -297,10 +306,12 @@ const normRef = (v: unknown): string =>
 /**
  * Checks whether a collision's `reason` begins with `OPEN:` followed by non-empty ground text.
  */
-export function hasOpenGroundInReason(reason: unknown): boolean {
+export function hasOpenGroundInReason(reason: unknown, side: LedgerSide | null = null): boolean {
   const s = String(reason || '').trim();
   const m = s.match(/^OPEN\s*:\s*(.+)$/is);
-  return Boolean(m && m[1].trim().length >= 3);
+  // Where a ground names its case, the name alone is no ground.
+  const ground = missedPressWordsOnFor(side) ? m?.[1].replace(/^\([ab]\)\s*/i, '') : m?.[1];
+  return Boolean(ground && ground.trim().length >= 3);
 }
 
 /**
@@ -414,6 +425,8 @@ export interface UndecidedReturnItem {
   verse: string;
   caseKind: 'a' | 'b';
   line: string;
+  /** The answer checks that this return also asks for. */
+  checks?: string[];
 }
 
 /**
@@ -460,7 +473,7 @@ export function findUndecidedPressesJudgeDefects(
       gradesByVerse,
       expectedBySideVerse,
     );
-    const hasOpen = hasOpenGroundInReason(c.reason);
+    const hasOpen = hasOpenGroundInReason(c.reason, side);
     const wholeLayers = hasWholeCollisionLayers(c.layers, requireLinks);
 
     if (hasOpen) {
@@ -483,11 +496,26 @@ export function findUndecidedPressesJudgeDefects(
       });
     }
   }
+  // One return for one press: a ground that is not whole is asked for before its case is.
+  // A check that is not entered fails no link, so it is no case (b) either.
+  const byId = new Map((ledger.answer_checks || []).filter(a => !a.not_entered_no_layers).map(a => [String(a.id || '').trim().toUpperCase(), String(a.grade || '')]));
+  const cases = openCaseReturns(
+    (ledger.collisions || []).map(c => ({ id: c.id, grade: c.grade, reason: c.reason, side: collisionSideForCheck(c, checklist) })),
+    byId,
+    checklist,
+  );
+  for (const c of cases) {
+    if (!out.some(d => d.item_id === c.id)) out.push({ item_id: c.id, code: 'OPEN_CASE_RETURN', reason: c.line, send_line: c.line });
+  }
   return out;
 }
 
 export function isUndecidedPressesReturnDefect(d: LedgerDefect): boolean {
-  return d.code === 'UNDECIDED_PRESSES_RETURN';
+  return d.code === 'UNDECIDED_PRESSES_RETURN' || isOpenCaseReturnDefect(d);
+}
+/** The return on the case of an open press alone (core/missed_press_page.ts). */
+export function isOpenCaseReturnDefect(d: LedgerDefect): boolean {
+  return d.code === 'OPEN_CASE_RETURN';
 }
 
 /**
@@ -555,7 +583,7 @@ export function findUndecidedPressesEnforcerReturns(
       expectedBySideVerse,
     );
     const reasonText = String(o.reason || o.statement || '').trim();
-    const hasOpen = hasOpenGroundInReason(reasonText);
+    const hasOpen = hasOpenGroundInReason(reasonText, side);
     const wholeLayers = hasWholeCollisionLayers(o.layers, requireLinks);
 
     if (hasOpen) {
@@ -565,6 +593,16 @@ export function findUndecidedPressesEnforcerReturns(
     } else if (answerMeets) {
       out.push({ id, verse: verseLabel || id, caseKind: 'a', line: formatText10CaseA(id, verseLabel || id) });
     }
+  }
+  const rows = rawItems.filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === 'object');
+  const idOf = (o: Record<string, unknown>): string => String(o.id || '').trim().toUpperCase();
+  const cases = openCaseReturns(
+    rows.filter(o => /^P\d+$/.test(idOf(o))).map(o => ({ id: idOf(o), grade: o.grade, reason: o.reason || o.statement, side: collisionSideForCheck({ id: idOf(o) }, checklist) })),
+    new Map(rows.filter(o => /^V\d+$/.test(idOf(o)) && !o.not_entered_no_layers).map(o => [idOf(o), String(o.grade || '')])),
+    checklist,
+  );
+  for (const c of cases) {
+    if (!out.some(x => x.id === c.id)) out.push({ id: c.id, verse: c.id, caseKind: 'b', line: c.line, checks: c.checks });
   }
   return out;
 }
@@ -581,15 +619,19 @@ export function buildCentralEnforcerUndecidedReturnPrompt(
     ? '{"l1":"...","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}'
     : '{"l1":"...","l2":"... or NOT LAID","l3":"...","l4":"..."}';
   const ids = items.map(x => x.id).join(', ');
+  const checks = [...new Set(items.flatMap(x => x.checks || []))];
   return [
     items.map(x => x.line).join('\n'),
     '',
-    `Return STRICT JSON holding ONLY these collision item(s) (${ids}) and nothing else:`,
-    `{"items":[{"id":"${items[0]?.id || 'P1'}","kind":"collision","grade":"...","layers":${layersShape},"reason":"..."}]}`,
+    `Return STRICT JSON holding ONLY these collision item(s) (${ids})${checks.length > 0 ? ` and the answer check(s) among ${checks.join(', ')} that you grade again` : ''} and nothing else:`,
+    `{"items":[{"id":"${items[0]?.id || 'P1'}","kind":"collision","grade":"...","layers":${layersShape},"reason":"..."}${
+      checks.length > 0 ? `,{"id":"${checks[0]}","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED","layers":${layersShape},"reason":"..."}` : ''
+    }]}`,
     'Your other items stay as given. Do not repeat them or change them.',
   ].join('\n');
 }
 
+const VALID_CHECK_GRADES = new Set<string>(['MEETS', 'MISSES', 'UNANSWERED']);
 const VALID_COLLISION_GRADES = new Set<string>([
   'STANDS',
   'UNDERDETERMINED',
@@ -618,8 +660,9 @@ export function mergeCentralEnforcerUndecidedReturn(
     const o = r as Record<string, unknown>;
     const id = String(o.id || '').trim().toUpperCase();
     const grade = String(o.grade || '').trim().toUpperCase();
-    if (!id || !wanted.has(id) || !VALID_COLLISION_GRADES.has(grade)) continue;
-    byId.set(id, { ...o, id, kind: 'collision', grade });
+    const isCheck = /^V\d+$/.test(id);
+    if (!id || !wanted.has(id) || !(isCheck ? VALID_CHECK_GRADES : VALID_COLLISION_GRADES).has(grade)) continue;
+    byId.set(id, { ...o, id, kind: isCheck ? 'answer_check' : 'collision', grade });
   }
   if (byId.size === 0) return { items: rawItems, updatedIds: [] };
   const updatedIds: string[] = [];
@@ -633,7 +676,6 @@ export function mergeCentralEnforcerUndecidedReturn(
     return {
       ...o,
       ...rep,
-      kind: 'collision',
     };
   });
   return { items: merged, updatedIds };

@@ -9,6 +9,8 @@ const ORDER = (t: string, words: string[]) => words.map(w => t.indexOf(w));
 const rising = (n: number[]) => n.every((x, i) => x >= 0 && (i === 0 || x > n[i - 1]));
 
 test('the new words stand once, after the two cases and after the unanswered press where Commitment 5 rules', t => {
+  // The words on a missed press stand inside this rule: tests/phase309 and phase310 hold them.
+  for (const seat of ['DEFENDER', 'CHALLENGER']) delete process.env[`MISSED_PRESS_WORDS_${seat}_ENABLED`];
   process.env.UNDECIDED_PRESSES_FINAL_ENABLED = 'true';
   t.after(() => delete process.env.UNDECIDED_PRESSES_FINAL_ENABLED);
   const page = getEffectiveWaveBjL4FootingRule();
