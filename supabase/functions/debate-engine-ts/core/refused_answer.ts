@@ -8,6 +8,7 @@ import { extractNormalizedVerseRefs } from './panel_artifacts.ts';
 import { ANSWER_READ_TOGETHER_DEFENDER } from '../prompts/answer_read_together_defender.ts';
 import { ANSWER_READ_TOGETHER_CHALLENGER } from '../prompts/answer_read_together_challenger.ts';
 import { ANSWER_GROUND_DEFENDER, ANSWER_GROUND_RETURN_DEFENDER } from '../prompts/answer_ground_defender.ts';
+import { ANSWER_GROUND_CHALLENGER, ANSWER_GROUND_RETURN_CHALLENGER } from '../prompts/answer_ground_challenger.ts';
 
 export function refusedAnswerNamesLayerEnabled(env?: Record<string, string | undefined>): boolean {
   const e = env ?? ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {});
@@ -35,6 +36,7 @@ const readTogether = (side: Side): boolean => isOn(READ_TOGETHER[side]?.setting)
 /** The ground of a refusal, one word of five, each side with its own words and its own setting (Walls 21220, 21221). */
 const GROUND: Partial<Record<Side, { setting: string; words: string; back: string }>> = {
   DEFENDER: { setting: 'ANSWER_GROUND_DEFENDER_ENABLED', words: ANSWER_GROUND_DEFENDER, back: ANSWER_GROUND_RETURN_DEFENDER },
+  CHALLENGER: { setting: 'ANSWER_GROUND_CHALLENGER_ENABLED', words: ANSWER_GROUND_CHALLENGER, back: ANSWER_GROUND_RETURN_CHALLENGER },
 };
 const asksGround = (side: Side): boolean => isOn(GROUND[side]?.setting);
 const GROUND_FORM = '"ground":"<LINK MISSING, LAYER AGAINST, NOT SHOWN, OWN ANSWER or NOT STATED, or null>"';

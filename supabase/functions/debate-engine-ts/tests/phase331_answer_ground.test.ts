@@ -5,11 +5,12 @@ import { applyP5ResponseUpdates, parseP5ResponseReply, refusalFormOf, refusalsWi
 import { refusalSendBackText, withItemsGivenAgain } from '../core/refused_answer.ts';
 import { callDashboardModelWithRetry } from '../orchestrator/stages_dashboard.ts';
 import { ANSWER_GROUND_DEFENDER, ANSWER_GROUND_RETURN_DEFENDER } from '../prompts/answer_ground_defender.ts';
+import { ANSWER_GROUND_CHALLENGER, ANSWER_GROUND_RETURN_CHALLENGER } from '../prompts/answer_ground_challenger.ts';
 
 process.env.REFUSED_ANSWER_NAMES_LAYER_ENABLED = 'true';
 process.env.REFUSED_ANSWER_KEPT_ENABLED = 'true';
 for (const s of ['DEFENDER', 'CHALLENGER']) process.env[`ANSWER_READ_TOGETHER_${s}_ENABLED`] = 'true';
-const TEXT = { DEFENDER: [ANSWER_GROUND_DEFENDER, ANSWER_GROUND_RETURN_DEFENDER], CHALLENGER: ['(no text yet)', '(no text yet)'] };
+const TEXT = { DEFENDER: [ANSWER_GROUND_DEFENDER, ANSWER_GROUND_RETURN_DEFENDER], CHALLENGER: [ANSWER_GROUND_CHALLENGER, ANSWER_GROUND_RETURN_CHALLENGER] };
 type Side = keyof typeof TEXT;
 const on = (...sides: Side[]): void => { for (const s of ['DEFENDER', 'CHALLENGER'] as const) process.env[`ANSWER_GROUND_${s}_ENABLED`] = sides.includes(s) ? 'true' : 'false'; };
 
@@ -20,7 +21,7 @@ const LAYERS = { l1: 'Genesis 24:10: "And the servant took ten camels"', l2: 'eb
 const FORM = { fails: { layer: 'Genesis 24:54', words: 'they did eat and drink' }, together: 'Genesis 24:10 and Genesis 24:54 together give a departure and then a meal.', unreached: 'before the feast' };
 const NOT_SHOWN = { fails: { layer: 'NOT SHOWN', words: 'the servant went out before the feast' } };
 
-for (const [side, p, other] of [['DEFENDER', 'CR', 'CHALLENGER']] as const) {
+for (const [side, p, other] of [['DEFENDER', 'CR', 'CHALLENGER'], ['CHALLENGER', 'DR', 'DEFENDER']] as const) {
   const [words, back] = TEXT[side];
   const mine = back.replace('(number)', '6');
   const entry = (over = {}): any => ({ num: 6, side, round: `${p}1`, entered_after_round: 2, line_pos_in_round: 0, link_id: null, quote: LINE, class: 'CLASS 1', card: { establishment: 'x' }, status: 'OPEN', count: 1, laid_in_rounds: [`${p}1`], laid_quotes: [LINE], ...over });
@@ -78,6 +79,12 @@ for (const [side, p, other] of [['DEFENDER', 'CR', 'CHALLENGER']] as const) {
     const text = refusalSendBackText(goesBack({ ground: 'NOT STATED', unreached: null }));
     assert.match(text, /^These items came .* without `unreached` in its form: 6\./);
     assert.ok(text.includes(mine));
+    // Entries of both sides in one reply: each with the text of its own side.
+    on(side, other);
+    const o = entry({ num: 7, side: other, round: side === 'DEFENDER' ? 'DR1' : 'CR1' });
+    const both = { ...rounds(), ...Object.fromEntries(Object.entries(rounds()).map(([k, v]) => [(side === 'DEFENDER' ? 'DR' : 'CR') + k[2], v])) };
+    const two = refusalSendBackText(refusalsWithoutForm({ items: [says({ ground: 'NOT STATED' }), says({ num: 7, ground: 'NOT STATED' })] }, [entry(), o], 3, both));
+    assert.ok(two.includes(mine) && two.includes(TEXT[other][1].replace('(number)', '7')));
   });
 
   const run = async (first: any, returns: any[]): Promise<any> => {
@@ -126,3 +133,10 @@ for (const [side, p, other] of [['DEFENDER', 'CR', 'CHALLENGER']] as const) {
     assert.equal(get({ why: 'As before.' }).ground, 'NOT STATED');
   });
 }
+
+test('P331-7: the two texts are the same sentences with the name of their own side', () => {
+  for (const i of [0, 1]) {
+    assert.equal(TEXT.DEFENDER[i].replaceAll('Defender', 'Challenger'), TEXT.CHALLENGER[i]);
+    assert.ok(!/Challenger/.test(TEXT.DEFENDER[i]) && !/Defender/.test(TEXT.CHALLENGER[i]));
+  }
+});
