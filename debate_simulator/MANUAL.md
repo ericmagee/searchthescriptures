@@ -227,7 +227,7 @@ With `"switches": {"KEYSTONE_FROZEN_ENABLED": "true"}` a whole debate is played 
 
 ### A step taken back, and the forfeit check
 
-With `"switches": {"WITHDRAWN_STEP_RULE_ENABLED": "true"}` two more things may be plugged in under `values.dashboard`. `"taken CHALLENGER 11": {"kind": "WITHDRAWN", "step": "[DR3] ...", "laid_under": ["C4"], "cure": "NO"}` is the answer of both readers on line 11 of that side; `"btd_backup taken CHALLENGER 11"` is the answer of one alone. Lines left out are answered NONE. `"forfeit F1": "CONFIRMED"` is the answer of both enforcers on an item of the forfeit check; `"oversight forfeit F1"` is the second one's own. See the situations that begin with `step_`. A call that is to be lost must be lost at its second try too: write the stage as `STEP_TAKEN_BACK_CHALLENGER_LUNA.*`.
+With `"switches": {"WITHDRAWN_STEP_RULE_ENABLED": "true"}` two more things may be plugged in under `values.dashboard`. `"taken CHALLENGER 11": {"kind": "WITHDRAWN", "step": "[DR3] ...", "laid_under": ["C4"], "cure": "NO"}` is the answer of both readers on line 11 of that side; `"btd_backup taken CHALLENGER 11"` is the answer of one alone. Lines left out are answered NONE. `"forfeit F1": "CONFIRMED"` is the answer of both enforcers on an item of the forfeit check; `"oversight forfeit F1"` is the second one's own. See the situations that begin with `step_`. `step_under_null_*` play the two rules together: a side with a NULL keystone is asked about its other links. A call that is to be lost must be lost at its second try too: write the stage as `STEP_TAKEN_BACK_CHALLENGER_LUNA.*`.
 
 A fault that changes nothing in the reply it is laid on stops the run, for such a run tests nothing.
 
@@ -261,7 +261,7 @@ Read in this order: `ended` and `ERROR`; `OUTCOME` and the three judges; `sent b
 
 ### The stored debates, and the stored result
 
-Eight finished debates hold the judging record that the simulator needs; all eight are in `material/`, and each has a situation: `stored_12-24_2220`, `stored_12-25_0004`, `stored_12-25_0233`, `stored_12-25_1329`, `collapse_12-25`, `stored_12-26_0849`, `all_undecided_12-27`, `stored_12-28`. The other 73 of the TypeScript engine were judged by other calls and cannot be played to their end by their stored replies. In 12-24 22:20 and 12-25 02:33 the Oracle is the Challenger; in the other six it is the Defender.
+Nine finished debates hold the judging record that the simulator needs; all nine are in `material/`, and each has a situation: `stored_12-24_2220`, `stored_12-25_0004`, `stored_12-25_0233`, `stored_12-25_1329`, `collapse_12-25`, `stored_12-26_0849`, `all_undecided_12-27`, `stored_12-28`, `stored_12-28_1901` (the first under the frozen keystone, with MiniMax 4 as a judge). The other 73 of the TypeScript engine were judged by other calls and cannot be played to their end by their stored replies. In 12-24 22:20 and 12-25 02:33 the Oracle is the Challenger; in the other seven it is the Defender.
 
 `THE STORED RESULT` sets the result here beside the one the debate ended with live (`material/live_results.json`, read from the live record): outcome, split, and both standings of each judge. On the version it ran on, with no reply made up, a difference is a fault of the simulator: do not trust the run. On another version it is the work of the engine, or of the replies that were made up; the run names those. The labels changed on 12-26, so a later version may give the same finding another name.
 
@@ -271,7 +271,7 @@ Eight finished debates hold the judging record that the simulator needs; all eig
 
 ## 6. Rules
 
-0. **How many cases before a change is called passed.** Marked YES by AG (Wall 20766) and W4 (Wall 20769): the fault itself on each side (2), a near case on each side where the change must do nothing (2), and all eight stored debates to their end, in which the Oracle sits on both sides. The fault is tried in each form it can be written: words added, words changed, half of the line left out. One case passes nothing.
+0. **How many cases before a change is called passed.** Marked YES by AG (Wall 20766) and W4 (Wall 20769): the fault itself on each side (2), a near case on each side where the change must do nothing (2), and all the stored debates to their end, in which the Oracle sits on both sides. The fault is tried in each form it can be written: words added, words changed, half of the line left out. One case passes nothing.
 
 1. Nothing is filled in unasked. A slot with no reply stops the run and names itself.
 2. A made reply shows what the ENGINE does with it. It is no evidence of what a model would say, and none about doctrine.

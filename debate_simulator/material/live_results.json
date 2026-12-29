@@ -176,6 +176,28 @@
      "COLLAPSED"
     ]
    }
+  },
+  "2026-12-28_1901": {
+   "run_token": "ODV1-my802mli-e86sos2b",
+   "outcome": "DEFENDER PREVAILS",
+   "split": "3-0",
+   "judges": {
+    "minimax4": [
+     "HELD",
+     "UNBROKEN",
+     "COLLAPSED"
+    ],
+    "sol": [
+     "HELD",
+     "SELF-SUPPORTED",
+     "COLLAPSED"
+    ],
+    "chatgpt": [
+     "HELD",
+     "SELF-SUPPORTED",
+     "COLLAPSED"
+    ]
+   }
   }
  }
 }
