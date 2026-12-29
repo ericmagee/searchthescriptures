@@ -15,13 +15,11 @@
   "must": [
    "outcome = DEFENDER PREVAILS 3-0",
    "spark count MEETS = 46",
-   "sol count MEETS = 35",
-   "sol count MISSES = 11",
    "chatgpt count MEETS = 46",
    "spark count UNDERDETERMINED = 12",
-   "sol count UNDERDETERMINED = 7",
    "chatgpt count UNDERDETERMINED = 12"
-  ]
+  ],
+  "result": "Live and on every version before the rule on the ground of a miss: sol MEETS 35, MISSES 11, UNDERDETERMINED 7. Its stored replies hold no such ground, so newer versions send them back; these three counts are not asked there (W4, Wall 21082 B)."
  },
  "known_bad": "8bd665ec94eecc3325f8df5bad4bc989a2b32b45"
 }

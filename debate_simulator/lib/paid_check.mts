@@ -29,9 +29,10 @@ export function paidCheck(S: any, cp: any, used: { models: Set<any>; plugs: Set<
     if (!/^(DEFENDER|CHALLENGER|NONE)$/.test(String(key.oracle))) faults.push('`key.oracle` does not name the seat of the Oracle: DEFENDER, CHALLENGER or NONE');
     const sits = ['defender', 'challenger'].filter(s => cp.request?.[s]?.profile === 'oracle').map(s => s.toUpperCase()).join('') || 'NONE'; if (key.oracle !== sits) faults.push(`the key says that the Oracle sits as ${key.oracle}; in this debate it is ${sits}`);
     if (!key.by) faults.push('`key.by` is empty'); if (!key.read_by || key.read_by === key.by) faults.push('no second seat has read the key (`key.read_by`)');
-    if (!Object.keys(key.items || {}).length) faults.push('`key.items` is empty');
+    const none = typeof key.items === 'string' && /^NONE: \S.{20,}/.test(key.items); // a trial that weighs no verdict says so and says what it counts instead
+    if (!none && !Object.keys(key.items || {}).length) faults.push('`key.items` is empty');
     out.push(`# Key of ${S.name}`, '', `By ${key.by || 'NOBODY'}. Read by ${key.read_by || 'NOBODY YET'}. The Oracle sits as ${key.oracle || 'NOT SAID'}.`, '', 'Beside each press stands what its side wrote on that verse in all four rounds. Read it before the key is called right. An answer that names neither the verse nor the words of the press is not found here: look for it in the rounds.');
-    for (const [id, v] of Object.entries<any>(key.items || {})) { if (!have.has(id)) { faults.push(`the key names ${id}, which is not on the checklist`); continue; } const p = presses.find(x => x.id === id); out.push('', `## ${id}: ${typeof v === 'string' ? v : JSON.stringify(v)}`);
+    if (none) out.push('', key.items); else for (const [id, v] of Object.entries<any>(key.items || {})) { if (!have.has(id)) { faults.push(`the key names ${id}, which is not on the checklist`); continue; } const p = presses.find(x => x.id === id); out.push('', `## ${id}: ${typeof v === 'string' ? v : JSON.stringify(v)}`);
       if (p) out.push('', `Press on ${p.target_link} of the ${p.side}, ${p.verse}: “${p.means ?? ''}”`, '', ...answersOn(cp, p.side, p.verse, p.means).flatMap(x => [x, ''])); }
   }
   return { faults: [...new Set(faults)], sheet: out.join('\n') };

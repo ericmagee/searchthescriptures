@@ -1,0 +1,38 @@
+{
+ "name": "model_terra_twice_12-28_2124_2",
+ "about": "PAID. NOT RELEASED. The grading pages of model_terra_twice_12-28_2124_1 once more: the signed page, the first call and its send-backs are the replies of sheet 1, plugged in, so the page is the same and only the grades are asked again.",
+ "engine": "b311a31e2d82a413dcdc242c24e223d4d0bfc551",
+ "start": {
+  "material": "start_2026-12-28_2124.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS"
+  }
+ },
+ "models": [
+  {
+   "stage": "PANEL_JUDGING_CALL2.*|PANEL_CURING_STEP2_RETRY",
+   "seat": "chatgpt",
+   "max_tokens": 16000,
+   "expect_tokens": 5000
+  }
+ ],
+ "budget_usd": 1.0,
+ "stop": "PANEL_P6_AUDIT",
+ "key": {
+  "by": "Worker_E",
+  "oracle": "CHALLENGER",
+  "items": "NONE: no verdict is weighed. The two sheets are set beside each other, item by item; and every UNFOOTED_L4 and every MISSES is counted, with its ground shown or not shown."
+ }
+}
