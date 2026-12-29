@@ -1,4 +1,5 @@
 /** Where the words on a break by meaning stand, the one return on it, and its mark on the sheet: each seat by its own file. With no seat on, there is none. */
+import { CHALLENGER_BREAK_WORDS, challengerBreakNotShownLine, challengerBreakShownOn, challengerBreaksNotShown } from './break_shown_challenger.ts';
 import { DEFENDER_BREAK_WORDS, defenderBreakNotShownLine, defenderBreakShownOn, defenderBreaksNotShown } from './break_shown_defender.ts';
 import type { BreakNotShown } from './break_shown.ts';
 import { BREAK_ROWS_FORM } from './miss_ground_field.ts';
@@ -7,6 +8,7 @@ import type { LedgerSide, PressOnLink, VerdictLedger } from './verdict_ledger.ts
 type Rounds = Record<string, string | null | undefined>;
 const seatsOn = () => [
   ...(defenderBreakShownOn() ? [{ side: 'DEFENDER' as LedgerSide, words: DEFENDER_BREAK_WORDS, notShown: defenderBreaksNotShown, line: defenderBreakNotShownLine }] : []),
+  ...(challengerBreakShownOn() ? [{ side: 'CHALLENGER' as LedgerSide, words: CHALLENGER_BREAK_WORDS, notShown: challengerBreaksNotShown, line: challengerBreakNotShownLine }] : []),
 ];
 export const breakShownOnFor = (side: LedgerSide): boolean => seatsOn().some(s => s.side === side);
 
