@@ -1,10 +1,12 @@
 /** Where the words on the link from a layer to the inference stand, the one return on it, and its mark on the sheet: each seat by its own file. With no seat on, there is none. */
+import { CHALLENGER_FOOTING_LINK_WORDS, challengerFootingLinkOn, challengerFootingNotShownLine, challengerFootingsNotShown } from './footing_link_challenger.ts';
 import { DEFENDER_FOOTING_LINK_WORDS, defenderFootingLinkOn, defenderFootingNotShownLine, defenderFootingsNotShown } from './footing_link_defender.ts';
 import type { FootingNotShown } from './footing_shown.ts';
 import type { LedgerLinkEntry, LedgerSide } from './verdict_ledger.ts';
 
 const seatsOn = () => [
   ...(defenderFootingLinkOn() ? [{ side: 'DEFENDER' as LedgerSide, words: DEFENDER_FOOTING_LINK_WORDS, notShown: defenderFootingsNotShown, line: defenderFootingNotShownLine }] : []),
+  ...(challengerFootingLinkOn() ? [{ side: 'CHALLENGER' as LedgerSide, words: CHALLENGER_FOOTING_LINK_WORDS, notShown: challengerFootingsNotShown, line: challengerFootingNotShownLine }] : []),
 ];
 /** `sides`: the seats a page speaks of, where it does not speak of both. */
 export const footingLinkLines = (indent: string, reader: 'grade' | 'oversight', sides?: readonly LedgerSide[]): string[] => seatsOn().filter(s => !sides || sides.includes(s.side)).map(s => `${indent}${s.words[reader]}`);
