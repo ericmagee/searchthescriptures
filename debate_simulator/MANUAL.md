@@ -19,6 +19,7 @@ node --experimental-strip-types --no-warnings debate_simulator/sim.mts debate_si
 | `set.mts <old commit> <new commit> [part of a name] [--on NAME=true]` | plays every kept situation on both versions, about four minutes, and prints which are the same and which differ. Run it after each repair |
 | `gate.mts <live commit> <new commit> [--words <file>] [--on NAME=true] [--part <name>] [--no-tests]` | **the gate: no version goes to the operator before it.** Every kept situation and stored live debate to its end, the corrections refused, each changed sentence on a page against the file of old and new words, type errors, the test set. Writes `reports/gate/`, ends PASS, FAIL or PARTIAL. Needs `npm ci --ignore-scripts` once |
 | `frozen_cases.mts <commit>` | the frozen keystone: every case for both sides, no debate, no model, about two seconds |
+| `keystone_lines.mts <commit>` | the real keystone claims of the stored debates in every way a debater has written the footing, 272 lines, a second: each claim must be read whole, and the same line typed again must read SAME |
 | `keystone_question.mts <commit> --plan` | the price of asking the live Central Enforcer about keystone lines; `--pay` sends it, only on a release |
 | `known_bad.mts <good version>` | the proof that the simulator catches a fault: the good version must meet `expected.must`, the version named under `known_bad` must miss it |
 | `report.mts <run> [<live run>]` | one page in plain words for the operator, written into the folder of the run. A reply made up for a test is marked MADE UP |
