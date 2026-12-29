@@ -148,7 +148,7 @@ test('P293-7: nothing written on a NULL keystone is counted, and the label says 
       assert.deepEqual([d.result_word, d.def_breakdown.total + d.chal_breakdown.total], [plain.result_word, 0]);
     }
     const page = renderLedgerMarkdown('sol', ledger(), plain);
-    assert.ok(page.includes('KEYSTONE NULL, 0/2 OTHER LINKS SUSTAINED'), page.slice(0, 1500));
+    assert.ok(page.includes('KEYSTONE NULL, 2 OTHER LINKS NOT CHALLENGED'), page.slice(0, 1500));
     assert.ok(page.includes('KEYSTONE NULL: this keystone takes no firm position on the topic'));
     assert.ok(!renderLedgerMarkdown('sol', ledger(), sheet([])).includes('KEYSTONE NULL'));
   }
@@ -221,7 +221,7 @@ test('P293-12: a side without a keystone keeps all its links in the count, and t
     const d = deriveSeatOutcome(ledger([], undefined, [press('C3')]), { null_keystones: nulls });
     assert.equal(d.result_word, s.d === 'D' ? 'CHALLENGER WINS' : 'DEFENDER WINS');
     const page = renderLedgerMarkdown('sol', ledger([], undefined, [press('C3')]), d);
-    assert.match(page, /KEYSTONE NULL, \d\/3 OTHER LINKS SUSTAINED/);
+    assert.ok(page.includes(s.d === 'D' ? 'KEYSTONE NULL, 3 OTHER LINKS NOT CHALLENGED:' : 'KEYSTONE NULL, 1/1 OTHER LINKS SUSTAINED, 2 NOT CHALLENGED:'));
     assert.ok(page.includes(`${s.up} -- KEYSTONE NULL: this side declared no keystone, also after it was sent back once. This side cannot win.`));
     assert.ok(page.includes(`\n${s.d === 'D' ? '' : 'CHALLENGER '}KEYSTONE: NULL\n`) && !page.includes('NONE (no keystone named)'));
     assert.ok(!page.includes('undefined') && !page.includes('this keystone takes no firm position'));

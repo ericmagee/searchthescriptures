@@ -220,9 +220,13 @@ export function formatStandingDisplay(
       : 0;
   // A NULL keystone is in neither number.
   const others = label === STANDING_KEYSTONE_NULL || String(opts?.keystoneStatus || '').trim().toUpperCase() === KEYSTONE_STATUS_NULL ? 'OTHER ' : '';
-  const countPart = hasCount
-    ? `, ${opts!.sustainedLinks}/${opts!.totalLinks} ${others}LINKS SUSTAINED${notChal > 0 ? `, ${notChal} NOT CHALLENGED` : ''}`
-    : '';
+  // The second number holds no link that nobody challenged: 5/6 would read as one link lost.
+  const countedLinks = hasCount ? Math.max(0, opts!.totalLinks! - notChal) : 0;
+  const countPart = !hasCount
+    ? ''
+    : countedLinks === 0 && notChal > 0
+      ? `, ${notChal} ${others}${notChal === 1 ? 'LINK' : 'LINKS'} NOT CHALLENGED`
+      : `, ${opts!.sustainedLinks}/${countedLinks} ${others}LINKS SUSTAINED${notChal > 0 ? `, ${notChal} NOT CHALLENGED` : ''}`;
   const notes: string[] = [];
   if ((label === STANDING_ONE_LINK_FAILED || label === STANDING_COLLAPSED) && opts?.noKeystoneNamed) {
     notes.push('no keystone named');

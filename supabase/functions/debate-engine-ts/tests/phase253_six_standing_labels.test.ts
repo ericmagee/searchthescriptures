@@ -9,7 +9,7 @@
  *       4. KEYSTONE BROKEN (only the keystone failed -- replaces COLLAPSED; still loses)
  *       5. COLLAPSED (2+ failed links or forfeit)
  *       6. ONE LINK FAILED (1 non-keystone failed & side does not win, or no keystone named)
- *   - Shorter link count: `<pressed_standing>/<total> LINKS SUSTAINED[, <not_challenged> NOT CHALLENGED]`
+ *   - Shorter link count: `<pressed_standing>/<total less not_challenged> LINKS SUSTAINED[, <not_challenged> NOT CHALLENGED]`
  *     (omitted when 0; conceded/failed link never counts as NOT CHALLENGED).
  *   - Every failure-chain reader handles BOTH `COLLAPSED` and `KEYSTONE BROKEN` identically:
  *     verdict_ledger.ts, contracts.ts, factual_appeal.ts, score_panel.ts, judgment.ts,
@@ -105,7 +105,7 @@ test('SSL-1: All 6 settled standing cases symmetrically on BOTH Defender and Cha
   assert.equal(d1.chal_links_summary?.sustained_links, 2);
   assert.equal(d1.chal_links_summary?.not_challenged_links, 0);
   const md1 = renderLedgerMarkdown('sol', case1, d1);
-  assert.ok(md1.includes('DEFENSE STANDING: SELF-SUPPORTED, 2/3 LINKS SUSTAINED, 1 NOT CHALLENGED:'));
+  assert.ok(md1.includes('DEFENSE STANDING: SELF-SUPPORTED, 2/2 LINKS SUSTAINED, 1 NOT CHALLENGED:'));
   assert.ok(md1.includes('CHALLENGE STANDING: SELF-SUPPORTED, 2/2 LINKS SUSTAINED:'));
   assert.ok(!md1.includes('CHALLENGE STANDING: SELF-SUPPORTED, 2/2 LINKS SUSTAINED, 0 NOT CHALLENGED'));
 
@@ -156,7 +156,7 @@ test('SSL-1: All 6 settled standing cases symmetrically on BOTH Defender and Cha
   assert.equal(d3a4.chal_links_summary?.not_challenged_links, 1); // ONLY C2, NOT self-conceded CK!
   const md3a4 = renderLedgerMarkdown('sol', case3a4, d3a4);
   assert.ok(md3a4.includes('DEFENSE STANDING: KEYSTONE HELD, 1/2 LINKS SUSTAINED:'));
-  assert.ok(md3a4.includes('CHALLENGE STANDING: KEYSTONE BROKEN, 1/3 LINKS SUSTAINED, 1 NOT CHALLENGED:'));
+  assert.ok(md3a4.includes('CHALLENGE STANDING: KEYSTONE BROKEN, 1/2 LINKS SUSTAINED, 1 NOT CHALLENGED:'));
   assert.ok(md3a4.includes('CHALLENGER KEYSTONE: CK -- BROKEN'));
   assert.ok(!md3a4.includes('NOT PRESSED: CK'));
 
@@ -210,7 +210,7 @@ test('SSL-1: All 6 settled standing cases symmetrically on BOTH Defender and Cha
   assert.ok(md5.includes('DEFENSE STANDING: COLLAPSED, 1/3 LINKS SUSTAINED:'));
   assert.ok(!md5.includes('COLLAPSED, 1/3 LINKS SUSTAINED (KEYSTONE BROKEN)'));
   assert.ok(md5.includes('KEYSTONE: D2 -- BROKEN'));
-  assert.ok(md5.includes('CHALLENGE STANDING: COLLAPSED, 0/3 LINKS SUSTAINED, 1 NOT CHALLENGED:'));
+  assert.ok(md5.includes('CHALLENGE STANDING: COLLAPSED, 0/2 LINKS SUSTAINED, 1 NOT CHALLENGED:'));
 
   // Case 6: ONE LINK FAILED (1 non-keystone failed & side does NOT win; never prints HELD on losing side)
   const case6DefWins: VerdictLedger = {
@@ -406,7 +406,7 @@ test('SSL-2: KEYSTONE BROKEN treated identically to COLLAPSED across every downs
   } as unknown as DebateCheckpoint;
   const transcript = formatDebateMarkdown(cpMock);
   assert.ok(transcript.includes('DEF KEYSTONE BROKEN, 1/2 LINKS SUSTAINED'));
-  assert.ok(transcript.includes('CHAL SELF-SUPPORTED, 1/2 LINKS SUSTAINED, 1 NOT CHALLENGED'));
+  assert.ok(transcript.includes('CHAL SELF-SUPPORTED, 1/1 LINKS SUSTAINED, 1 NOT CHALLENGED'));
   assert.ok(transcript.includes('**KEYSTONE BROKEN:**'));
   assert.ok(transcript.includes('**ONE LINK FAILED:**'));
   assert.ok(transcript.includes('NOT CHALLENGED'));
@@ -461,7 +461,7 @@ test('SSL-2: KEYSTONE BROKEN treated identically to COLLAPSED across every downs
   );
   assert.equal(
     odFormatStand('UNBROKEN', 4, 5, 'HELD', true, false, 1),
-    'UNBROKEN, 4/5 LINKS SUSTAINED, 1 NOT CHALLENGED',
+    'UNBROKEN, 4/4 LINKS SUSTAINED, 1 NOT CHALLENGED',
   );
   assert.equal(
     odFormatStand('KEYSTONE BROKEN', 4, 5, 'BROKEN', false, true, 0),
@@ -480,7 +480,7 @@ test('SSL-3: formatStandingDisplay and SQL candidate files hygiene', () => {
   );
   assert.equal(
     formatStandingDisplay('KEYSTONE BROKEN', { sustainedLinks: 3, totalLinks: 5, notChallengedLinks: 1, keystoneFailed: true, includeDefinition: false }),
-    'KEYSTONE BROKEN, 3/5 LINKS SUSTAINED, 1 NOT CHALLENGED',
+    'KEYSTONE BROKEN, 3/4 LINKS SUSTAINED, 1 NOT CHALLENGED',
   );
   assert.equal(
     formatStandingDisplay('COLLAPSED', { sustainedLinks: 3, totalLinks: 5, notChallengedLinks: 0, keystoneFailed: true, includeDefinition: false }),

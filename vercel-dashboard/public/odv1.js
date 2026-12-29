@@ -75,7 +75,9 @@ function odFormatStand(st,sust,tot,ks,sideWon,withDef,notChal){
  if(!label)return '';
  var hasCnt=(typeof sust==='number'&&typeof tot==='number'&&isFinite(sust)&&isFinite(tot));
  var ncVal=(typeof notChal==='number'&&isFinite(notChal)&&notChal>0)?Math.floor(notChal):0;
- var cntPart=hasCnt?(', '+sust+'/'+tot+' '+(label==='KEYSTONE NULL'||ksDisp==='NULL'?'OTHER ':'')+'LINKS SUSTAINED'+(ncVal>0?(', '+ncVal+' NOT CHALLENGED'):'')):'';
+ var oth=(label==='KEYSTONE NULL'||ksDisp==='NULL')?'OTHER ':'';
+ var cntLinks=hasCnt?Math.max(0,tot-ncVal):0;
+ var cntPart=!hasCnt?'':(cntLinks===0&&ncVal>0)?(', '+ncVal+' '+oth+(ncVal===1?'LINK':'LINKS')+' NOT CHALLENGED'):(', '+sust+'/'+cntLinks+' '+oth+'LINKS SUSTAINED'+(ncVal>0?(', '+ncVal+' NOT CHALLENGED'):''));
  var ksUp=String(ksDisp||'').trim().toUpperCase();
  var omitDef=(label==='ONE LINK FAILED'&&(sideWon||ksUp==='NO FOOTING'||ksUp==='NARROWED (EXCESS)'));
  var def=(withDef&&!omitDef&&OD_STAND_DEF[label])?(': '+OD_STAND_DEF[label]):'';

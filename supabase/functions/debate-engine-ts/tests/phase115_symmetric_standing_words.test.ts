@@ -177,10 +177,10 @@ test('SW-2 (W4 B.1 / W1 17673 #5 / W3 17669 #2 / W4 B.2): OPEN covers UNDERDETER
   assert.equal(derived.chal_links_summary?.misses, 1);
 
   const defLine = formatSideStandingLine('DEFENSE STANDING', derived.defense_standing, derived.def_breakdown, derived.def_links_summary);
-  assert.ok(defLine.includes('DEFENSE STANDING: KEYSTONE NOT CHALLENGED, 3/6 LINKS SUSTAINED, 2 NOT CHALLENGED: one link failed, the side won, and no listed press reached its keystone. -- 1 FAILED: D2; 2 LINKS OPEN: D3, D4; NOT PRESSED: D1, D6 (KEYSTONE); MISSES: 2'));
+  assert.ok(defLine.includes('DEFENSE STANDING: KEYSTONE NOT CHALLENGED, 3/4 LINKS SUSTAINED, 2 NOT CHALLENGED: one link failed, the side won, and no listed press reached its keystone. -- 1 FAILED: D2; 2 LINKS OPEN: D3, D4; NOT PRESSED: D1, D6 (KEYSTONE); MISSES: 2'));
 
   const chalLine = formatSideStandingLine('CHALLENGE STANDING', derived.challenge_standing, derived.chal_breakdown, derived.chal_links_summary);
-  assert.ok(chalLine.includes('CHALLENGE STANDING: UNBROKEN, 1/3 LINKS SUSTAINED, 2 NOT CHALLENGED: no link broken, but a judge left at least one challenge undecided. -- 0 FAILED; 1 LINK OPEN: C1; NOT PRESSED: C2, CK (KEYSTONE); MISSES: 1'));
+  assert.ok(chalLine.includes('CHALLENGE STANDING: UNBROKEN, 1/1 LINKS SUSTAINED, 2 NOT CHALLENGED: no link broken, but a judge left at least one challenge undecided. -- 0 FAILED; 1 LINK OPEN: C1; NOT PRESSED: C2, CK (KEYSTONE); MISSES: 1'));
 
   // MISSES alone with 0 failed and 0 open NEVER changes SELF-SUPPORTED to UNPROVEN!
   const missesOnlyClean: VerdictLedger = {
@@ -221,8 +221,8 @@ test('SW-3: Downstream parsers, schema, score_panel, transcript, and Dashboard o
   };
   const derived = deriveSeatOutcome(ledger);
   const md = renderLedgerMarkdown('sol', ledger, derived);
-  assert.ok(md.includes('DEFENSE STANDING: UNBROKEN, 1/2 LINKS SUSTAINED, 1 NOT CHALLENGED: no link broken, but a judge left at least one challenge undecided. -- 0 FAILED; 1 LINK OPEN: D1; NOT PRESSED: D2 (KEYSTONE); MISSES: 0'));
-  assert.ok(md.includes('CHALLENGE STANDING: UNBROKEN, 1/2 LINKS SUSTAINED, 1 NOT CHALLENGED: no link broken, but a judge left at least one challenge undecided. -- 0 FAILED; 1 LINK OPEN: C1; NOT PRESSED: CK (KEYSTONE); MISSES: 0'));
+  assert.ok(md.includes('DEFENSE STANDING: UNBROKEN, 1/1 LINKS SUSTAINED, 1 NOT CHALLENGED: no link broken, but a judge left at least one challenge undecided. -- 0 FAILED; 1 LINK OPEN: D1; NOT PRESSED: D2 (KEYSTONE); MISSES: 0'));
+  assert.ok(md.includes('CHALLENGE STANDING: UNBROKEN, 1/1 LINKS SUSTAINED, 1 NOT CHALLENGED: no link broken, but a judge left at least one challenge undecided. -- 0 FAILED; 1 LINK OPEN: C1; NOT PRESSED: CK (KEYSTONE); MISSES: 0'));
   assert.ok(md.includes('ALARM: RULING 176 -- 0 vs 0 (DEFENSE UNBROKEN / CHALLENGE UNBROKEN)'));
 
   const detail = parseLedgerDetailLine(md);
@@ -300,8 +300,8 @@ test('SW-3: Downstream parsers, schema, score_panel, transcript, and Dashboard o
     grounding_summary: { citations_found: 0, l2_words_checked: 0 },
   } as unknown as DebateCheckpoint;
   const transcript = formatDebateMarkdown(cpMock);
-  assert.ok(transcript.includes('DEF UNBROKEN, 1/2 LINKS SUSTAINED, 1 NOT CHALLENGED (0: b=0, u=0, c=0, nc=0, KS=NOT CHALLENGED)'));
-  assert.ok(transcript.includes('CHAL UNBROKEN, 1/2 LINKS SUSTAINED, 1 NOT CHALLENGED (0: b=0, u=0, c=0, nc=0, KS=NOT CHALLENGED)'));
+  assert.ok(transcript.includes('DEF UNBROKEN, 1/1 LINKS SUSTAINED, 1 NOT CHALLENGED (0: b=0, u=0, c=0, nc=0, KS=NOT CHALLENGED)'));
+  assert.ok(transcript.includes('CHAL UNBROKEN, 1/1 LINKS SUSTAINED, 1 NOT CHALLENGED (0: b=0, u=0, c=0, nc=0, KS=NOT CHALLENGED)'));
   assert.ok(transcript.includes('> **[ALARM -- RULING 176] 0 vs 0 (0 FAILED vs 0 FAILED):**'));
 
   // Dashboard odv1.js VM verification

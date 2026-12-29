@@ -129,8 +129,8 @@ async function main(): Promise<void> {
     assert.equal(derived.chal_breakdown.total, 0);
 
     const md = renderLedgerMarkdown('sol', ledger, derived);
-    assert.ok(md.includes('DEFENSE STANDING: SELF-SUPPORTED, 0/3 LINKS SUSTAINED, 3 NOT CHALLENGED: no link broken, and no challenge left undecided. -- 0 FAILED; 0 LINKS OPEN;'), 'MD emits DEF SELF-SUPPORTED with link summary');
-    assert.ok(md.includes('CHALLENGE STANDING: SELF-SUPPORTED, 0/3 LINKS SUSTAINED, 3 NOT CHALLENGED: no link broken, and no challenge left undecided. -- 0 FAILED; 0 LINKS OPEN;'), 'MD emits CHAL SELF-SUPPORTED with link summary');
+    assert.ok(md.includes('DEFENSE STANDING: SELF-SUPPORTED, 3 LINKS NOT CHALLENGED: no link broken, and no challenge left undecided. -- 0 FAILED; 0 LINKS OPEN;'), 'MD emits DEF SELF-SUPPORTED with link summary');
+    assert.ok(md.includes('CHALLENGE STANDING: SELF-SUPPORTED, 3 LINKS NOT CHALLENGED: no link broken, and no challenge left undecided. -- 0 FAILED; 0 LINKS OPEN;'), 'MD emits CHAL SELF-SUPPORTED with link summary');
     assert.ok(md.includes('ALARM: RULING 176 -- 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE SELF-SUPPORTED)'), 'MD keeps Ruling 176 alarm');
 
     const parsed = parseLedgerDetailLine(md);
