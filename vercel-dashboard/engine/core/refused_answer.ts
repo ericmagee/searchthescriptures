@@ -6,6 +6,7 @@
 import { replyToEntry } from './entry_reply.ts';
 import { extractNormalizedVerseRefs } from './panel_artifacts.ts';
 import { ANSWER_READ_TOGETHER_DEFENDER } from '../prompts/answer_read_together_defender.ts';
+import { ANSWER_READ_TOGETHER_CHALLENGER } from '../prompts/answer_read_together_challenger.ts';
 
 export function refusedAnswerNamesLayerEnabled(env?: Record<string, string | undefined>): boolean {
   const e = env ?? ((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {});
@@ -24,6 +25,7 @@ type Side = 'DEFENDER' | 'CHALLENGER';
 /** The words for a refusal of an answer of each side, each with its own setting (Walls 21157, 21158 B). */
 const READ_TOGETHER: Partial<Record<Side, { setting: string; words: string }>> = {
   DEFENDER: { setting: 'ANSWER_READ_TOGETHER_DEFENDER_ENABLED', words: ANSWER_READ_TOGETHER_DEFENDER },
+  CHALLENGER: { setting: 'ANSWER_READ_TOGETHER_CHALLENGER_ENABLED', words: ANSWER_READ_TOGETHER_CHALLENGER },
 };
 const SIDES = Object.keys(READ_TOGETHER) as Side[];
 const readTogether = (side: Side): boolean =>
