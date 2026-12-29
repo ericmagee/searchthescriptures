@@ -213,7 +213,7 @@
    "conceded = none",
    "judges read = ^COUNT: 2 of 2 allowed",
    "judges read = CLEARED BY BOTH DASHBOARD ADMINS",
-   "judges read = \\| CLASS 3 \\| LINK D1 \\| laid in \\[CR3\\] \\| OPEN \\| counts 1"
+   "judges read = \\| CLASS 3 \\| LINK [CD]\\d \\| laid in \\[CR3\\] \\| OPEN \\| counts 1"
   ]
  },
  "known_bad": "764a8511dbf0dcf074c4dd1870ca3be860a70a80"

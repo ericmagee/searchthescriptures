@@ -161,6 +161,8 @@ A start at `SYNTHESIS` plays from the last round to the verdict. `MID_DEBATE_GRA
 
 A line first found after Round 4 counts nothing: its side never saw it. That is the engine's rule. To put in a line entered earlier, use `start.entries`, with `entered_after_round` and `link_id`; see `situations/bad_testimony_counts.json`. The third line, in the order of the debate, concedes the link it is bound to; a line bound to no link concedes nothing.
 
+In Round 3 a real Challenger heads its answers LINK n by the number of the premise in the Defender's list, and the engine carries that number to the link (Wall 20101). The made Challenger heads them by its own link numbers. So in a made debate a line under such a heading can be bound to another link: name no link in an expectation that rests on it.
+
 `inner tag`: `YES` makes a judge quote a line that names another round inside it; see `fault_inner_round_tag`.
 
 Situations named `fault_...` hold a known fault: they must fail on the version that has it and pass on the one that mends it.
