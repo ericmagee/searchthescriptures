@@ -34,13 +34,14 @@
  },
  "expected": {
   "by": "Worker_E, before the build",
-  "rule": "W1, Wall 20820 C 1 and 2: a press moved to UNDERDETERMINED at Reconsideration goes to Final Oversight, also when one judge alone was sent the change; a ground that the guard kept back is not printed as the reason of a return",
+  "rule": "W1, Wall 20820 C 1 and 2: a press moved to UNDERDETERMINED at Reconsideration goes to Final Oversight, also when one judge alone was sent the change; a ground that the guard kept back is not printed as the reason of a return, nor in its [L4] (20829 D)",
   "must": [
    "minimax4 P11 = STANDS",
    "sol P11 = STANDS",
    "chatgpt P11 = STANDS",
    "sent WAVE_BJ_OVERSIGHT_FINAL/ember11 says = ^\\s*\"item_id\": \"P11\"",
-   "sent WAVE_BJ_RECONSIDERATION/minimax4 never says = ENFORCER REASON: Matthew 1:19 leaves both readings open"
+   "sent WAVE_BJ_RECONSIDERATION/minimax4 never says = ENFORCER REASON: Matthew 1:19 leaves both readings open",
+   "sent WAVE_BJ_RECONSIDERATION/minimax4 never says = ENFORCER LAYERS:.*\\[L4\\] Matthew 1:19 leaves both readings open"
   ]
  },
  "known_bad": "b13b8875f6e874f79244f495e8b2269eb6422758"

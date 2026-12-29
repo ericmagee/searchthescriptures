@@ -43,10 +43,16 @@ export function makeAdmins(h: any) {
       reason: e.why || `The line is ${e.class}.`, num, repeats: 'NONE' };
   };
   const plugged = (cp: any, seat: string, after: number) => (values.dashboard?.entries || []).filter((e: any) => (!e.reader || e.reader === seat) && +e.round[2] <= after && (e.found_after ?? +e.round[2]) <= after);
+  /** dashboard.cleared = [{ num, side, round, quote, class, after, backup, admin }], `num` the number it is entered under: the admin charges a line again that is entered; the backup flags it as no fault (`backup`: 'CLEARS', else no flag); the admin then answers `admin`: WITHDRAW or KEEP. */
+  const clearedOf = (after: number) => (values.dashboard?.cleared || []).filter((c: any) => c.after === after);
+  /** The number of that charge on the page: the first `step1_idx` after its quote. */
+  const idxOf = (page: string, quote: string) => { const at = page.indexOf(`"quote": ${JSON.stringify(quote.replace(/^\[L4\]\s*/, ''))}`); return at < 0 ? -1 : +(/"step1_idx": (\d+)/.exec(page.slice(at))?.[1] ?? -1); };
+  const flagsOf = (ask: string, after: number) => clearedOf(after).filter((c: any) => c.backup === 'CLEARS').map((c: any) => { const i = idxOf(ask, c.quote); if (i < 0) throw Object.assign(new Error(`SIMULATOR: the line to be cleared is not on the page of the backup: ${c.quote.slice(0, 80)}`), { simStop: true });
+    return { flag_type: 'FLAG_FALSE_POSITIVE', step1_idx: i, reason_code: 'NOT_A_FAULT', explanation: 'The grounds of this line are rows, not the answer of its side.', evidence_quote: c.quote, layers: layersFor(refOf(c.quote), ['Acts 2:30'], 'the line rests on rows, so it is no fault') }; });
   const reading = (cp: any, seat: string, page: string, after: number) => {
     const from = +(/The first new entry is number (\d+)/.exec(page)?.[1] || 1); const known = page.split('The first new entry')[0];
     const links = ['DEFENDER', 'CHALLENGER'].flatMap(side => { const t = String(cp.rounds?.[side === 'DEFENDER' ? 'CR1' : 'DR1'] || ''); const n = Math.max(0, ...[...t.matchAll(side === 'DEFENDER' ? /\bD(\d)\b/g : /\bC(\d)\b/g)].map(m => +m[1])); return Array.from({ length: n }, (_, i) => ({ side, link: i + 1, further_fact: 'NONE', shown_with_topic_open: 'NONE', shown_by: [], why_not: 'A reading of its quoted rows, not a further fact.' })); });
-    return { link_steps: links, entries: plugged(cp, seat, after).filter((e: any) => !known.includes(e.quote)).map((e: any, i: number) => entry(cp, e, from + i)) };
+    return { link_steps: links, entries: plugged(cp, seat, after).filter((e: any) => !known.includes(e.quote) && !clearedOf(after).some((c: any) => c.quote === e.quote)).concat(seat === 'btd_admin' ? clearedOf(after) : []).map((e: any, i: number) => entry(cp, e, e.num ?? from + i)) };
   };
   const responses = (cp: any, seat: string, page: string, after: number) => {
     const heads = [...page.matchAll(/^(?:ENTRY #|ENTRY )?(\d+)\.? \(?(DEFENDER|CHALLENGER)\b[^\n]*$/gm)]; const done = new Set<number>();
@@ -75,8 +81,8 @@ export function makeAdmins(h: any) {
     if (/^FORFEIT_CHECK/.test(st)) return /^ITEM F\d+ \(/m.test(ask) ? forfeitItems(ask, /OVERSIGHT/.test(st)) : forfeits(ask) || null;
     if (/^STEP_TAKEN_BACK/.test(st)) return takenBack(seat, st, ask);
     if (/^BAD_TESTIMONY_P1_/.test(st)) return reading(cp, seat, ask.includes('The first new entry') ? ask : textOf(req), after);
-    if (/^BAD_TESTIMONY_P2_|BACKUP_AUDIT/.test(st)) return { flags: [], missed_class1: [], decisions: [] };
-    if (/^BAD_TESTIMONY_P3_|ADMIN_SENDBACK/.test(st)) return { decisions: [...ask.matchAll(/"?step1_idx"?:?\s*(\d+)/g)].map(m => +m[1]).filter((x, i, a) => a.indexOf(x) === i).map(i => ({ step1_idx: i, action: pick(V(), seat, `keep ${i}`, 'keep') ?? 'KEEP', layers: layersFor('Romans 1:3', ['Acts 2:30'], `entry ${i} is kept as entered`), rationale: 'The words of the entry stand in the round as quoted.', updated_entry: null })) };
+    if (/^BAD_TESTIMONY_P2_|BACKUP_AUDIT/.test(st)) return { flags: flagsOf(textOf(req), after), missed_class1: [], decisions: [] };
+    if (/^BAD_TESTIMONY_P3_|ADMIN_SENDBACK/.test(st)) return { decisions: [...ask.matchAll(/"?step1_idx"?:?\s*(\d+)/g)].map(m => +m[1]).filter((x, i, a) => a.indexOf(x) === i).map(i => ({ step1_idx: i, action: pick(V(), seat, `keep ${i}`, 'keep') ?? clearedOf(after).find((c: any) => idxOf(textOf(req), c.quote) === i)?.admin ?? 'KEEP', layers: layersFor('Romans 1:3', ['Acts 2:30'], `entry ${i} is kept as entered`), rationale: 'The words of the entry stand in the round as quoted.', updated_entry: null })) };
     if (/^BAD_TESTIMONY_P5_/.test(st)) return responses(cp, seat, textOf(req), after);
     if (/^ORDER7_KEYSTONE|^BAD_TESTIMONY_P4_/.test(st)) return keystone(cp, seat, ask);
     if (/^ORDER7_SORT/.test(st)) return facts(ask);

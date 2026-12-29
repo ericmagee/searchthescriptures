@@ -113,6 +113,7 @@ export function makeResponders(engine: any, data: any, values: any) {
       if (/^FACTS MARKED NOT STATED/.test(l)) { kind = 'NOT STATED'; cur = null; continue; }
       if (/^[A-Z][A-Z ,]{12,}$/.test(l)) { kind = l; cur = null; continue; }
       m = /^(\d+)\. (.*)$/.exec(l); if (m && (/^\[[CD]R\d\]/.test(m[2]) || kind === 'NOT STATED')) { out.push(cur = { num: +m[1], side, kind, keystone: first, lines: [m[2]], head: m[2] }); first = false; continue; }
+      if (l.trim()) first = false; // KEYSTONE NULL, or none found: what follows is testimony, not the keystone (W4, Wall 20830)
       if (cur?.kind === 'CHARGE' && /^\[[CD]R\d\]/.test(l)) { if (!cur.head) cur.head = l; else cur.lines.push(l); }
     }
     return out;

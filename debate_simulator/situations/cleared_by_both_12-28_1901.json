@@ -1,0 +1,22 @@
+{
+ "name": "cleared_by_both_12-28_1901",
+ "about": "The debate of 12-28 19:01 from the reading after Round 4, with the stored words of both readers and the three decisions of the admin made whole (live they were dropped: it named no verse). Both readers clear the Oracle's line on D5 as a new charge and refuse its answer as an old entry; D5 must not be conceded by it.",
+ "engine": "b13b8875f",
+ "start": {
+  "material": "start_2026-12-28_1901.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded": "live_debate_2026-12-28_1901.json.gz",
+ "values": {},
+ "recorded_else": "made",
+ "recorded_dashboard": true,
+ "expected": {
+  "by": "Worker_E, before the build",
+  "rule": "W1, Wall 20829 C, on 20828 D: a line that both readers clear in one reading, word for word the line entered, is closed as cleared by both readers and counts 0; where one of them does not clear it, it stays entered",
+  "must": [
+   "conceded = C5",
+   "judges never read = ^ENTERED CONCEDED: LINK D5"
+  ]
+ },
+ "known_bad": "b13b8875f6e874f79244f495e8b2269eb6422758"
+}
