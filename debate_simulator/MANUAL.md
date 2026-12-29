@@ -4,6 +4,31 @@ A change to the debate engine is tested here in seconds, before any live debate.
 
 A simulation is never a debate. Every result says `SIMULATION, NOT A LIVE DEBATE`. It has no road to the live database, and it writes only in this folder.
 
+## Data first, a model only when needed
+
+**Always start with data you plug in yourself.** It costs nothing, it answers in seconds, and you decide what goes in. Call a model, Anthropic's or any other, only when the question cannot be answered without one.
+
+Take the first step that answers your question:
+
+1. **A stored debate.** Use the words the debaters, judges and enforcers really wrote: `recorded`, or `start.material` with the step you need.
+2. **A stored debate with one thing changed.** Put another answer, grade or reply in one place, and leave the rest as it was: `start.edits`, `values`, `plug`.
+3. **Data you write yourself.** Any answer, press, sheet or whole debate you want to see played: `values.debaters`, `plug`.
+4. **One model, in one place.** Only here is anything paid for. All the rest stays plugged in.
+
+| Your question | What you need |
+|---|---|
+| What does the engine do with this answer, grade or reply? | plugged data |
+| What becomes of the link and the result if this answer is graded as meeting the press, or as missing it? | plugged data, the grade too |
+| Is a repair, a rule or a count right? | plugged data |
+| How would a real judge grade this answer? | plugged answers, and one judge as the only model |
+| Will a model obey new words on its page, or write a better answer by itself? | that one model; or wait for the next live debate, which shows it at no extra cost |
+
+**Practice for the Oracle** follows the same order. Take a press where its answer was weak in a stored debate, put a better answer there, written from the sights and conclusions, and play on with the grade you want to see. The engine counts the grade; it does not weigh the answer. Whether the new answer is better is read by a person against the rows, or asked of one judge. The Oracle itself is called only to learn whether it would write that answer on its own.
+
+Before you ask for a paid run, say in one sentence why plugged data cannot answer the question. If you cannot, plug the data in.
+
+Plugged data shows what the engine does. It never shows what a model would do: say which of the two you tested.
+
 ## 1. Quick start
 
 Node 22 or later, and git. Nothing to install, except for `with_the_save` and `whole_debate`, which play the save: once, `cd debate_simulator && npm ci --ignore-scripts`. From the root of the repository:
@@ -35,7 +60,7 @@ node --experimental-strip-types --no-warnings debate_simulator/sim.mts debate_si
 |---|---|---|
 | a rule, a label, a count, a parser | play the situations that reach it on the old and the new commit, then `compare.mts` | what the engine now decides |
 | the order of steps, a repair, a retry | add the fault it mends under `faults` | whether the repair fires, and what it leaves |
-| a prompt | as above; and plug a model in at that slot | without a model: the engine carries the new words and reads the reply. **Only with a model: that a model obeys them.** Say which of the two you tested |
+| a prompt | as above; a model at that slot only if you must know whether it obeys the new words | without a model: the engine carries the new words and reads the reply. **Only with a model: that a model obeys them.** Say which of the two you tested |
 | the save | add `"save": {"limit_ms": 8000}` to the situation; see `with_the_save` | whether the engine's own save goes through the live functions and triggers, what was stored, and the size of the record |
 
 ## 3. The test of one change, step by step
@@ -204,7 +229,9 @@ With no `fam` and `model`, the actual model of that role is asked, by the engine
 
 The dearest each call can be is booked before it is sent. A call that would pass the budget is not sent. The budget is $1 where the situation names none, and never above $1.50. Up to $1.50 needs no leave of the operator; a run that would cost more is his to allow first. Where one question needs two runs, the limit holds for both together, and you watch the sum yourself. Each raw reply is saved in `paid.jsonl` before it is read. A model with no price in the dated list, or no key in your container, is not called. Every model is called at its own vendor with the vendor's key. OpenRouter is not used, because it causes time outs; a slot with `"fam": "openrouter"` is refused.
 
-Use a model only where new wording or a new argument is what you are testing.
+Use a model only as the last step of “Data first, a model only when needed”, at the head of this manual.
+
+**The key for Claude** is read from `SIM_ANTHROPIC_KEY`. Do not name it `ANTHROPIC_API_KEY`: Claude Code reads that name itself, and its sessions could be charged to the key.
 
 **One judge for now.** A run with a model asks one judge alone, until that judge is right (the operator, 28 December). More judges make a run longer and harder to read. The other judges stay made, and their grades in the result mean nothing.
 
