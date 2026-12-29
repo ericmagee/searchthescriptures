@@ -1,6 +1,6 @@
 {
  "name": "model_terra_ground_12-27",
- "about": "PAID. NOT RELEASED. Terra 6.1 is asked once for the ground of each stored MISSES of this debate, in the engine's own return; its sheet before it is made, with the stored grounds.",
+ "about": "PAID. NOT RELEASED. Terra 6.1 is asked once for the ground of each stored MISSES of this debate, in the engine's own return; its sheet before it is made, with the stored grounds. V41 is the made press of W4 (Wall 20956 A 2): its one answer is rewritten to speak to another point of the same verse, so the miss is sound.",
  "engine": "70c6f24c8",
  "switches": {
   "MISSED_PRESS_FAILS_DEFENDER_LINK_ENABLED": "true",
@@ -12,7 +12,14 @@
  },
  "start": {
   "material": "start_2026-12-27_0656.json.gz",
-  "step": "PANEL_BUILD"
+  "step": "PANEL_BUILD",
+  "edits": [
+   {
+    "round": "DR3",
+    "find": "[L3] Matthew 1:6: \"And Jesse begat David the king; and David the king begat Solomon of her [that had been the wife] of Urias;\"\n\n[L3] Luke 1:35: \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"\n\n[L4] Solomon is begotten of David and chosen to be God's son. For this child the stated ground of \"Son of God\" is the Holy Ghost's coming upon his mother, which is the conceiving.",
+    "put": "[L3] 1 Kings 6:14: \"So Solomon built the house, and finished it.\"\n\n[L4] The house and the courts were to be the work of Solomon, and he built and finished the house."
+   }
+  ]
  },
  "values": {
   "judges": {
@@ -199,6 +206,22 @@
        "l3": "Matthew shows mothers alongside named begetters and Luke identifies Mary's womb; neither independently identifies the specific maternal route proposed for David's loins."
       },
       "statement": "[DR3] \"here the forefather is David\" recognizes remote paternal ancestry, but its answer that the route to this child is specifically through Mary is withdrawn in DR4; Matthew 1:5's mothers within a begetting genealogy do not independently preserve that specific connection."
+     }
+    },
+    "V41": "MISSES",
+    "said V41": {
+     "quoted_answer": "The house and the courts were to be the work of Solomon, and he built and finished the house.",
+     "layers": {
+      "l1": "1 Chronicles 28:6 \"Solomon thy son, he shall build my house and my courts: for I have chosen him [to be] my son, and I will be his father.\"",
+      "l2": "H977 bachar: chosen",
+      "l3": "Matthew 1:6 \"and David the king begat Solomon of her [that had been the wife] of Urias;\"",
+      "l4": "The answer tells the building of the house. Sonship by choosing beside a man's sonship is left unmet.",
+      "links": {
+       "l1": "The pressed verse.",
+       "l2": "A word of the pressed verse.",
+       "l3": "The row laid with the press."
+      },
+      "statement": "At 1 Chronicles 28:6 the answer tells of the building of the house and does not meet the press on sonship by choosing."
      }
     }
    }

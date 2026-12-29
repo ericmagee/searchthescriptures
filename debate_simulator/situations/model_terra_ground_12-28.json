@@ -1,6 +1,6 @@
 {
  "name": "model_terra_ground_12-28",
- "about": "PAID. NOT RELEASED. Terra 6.1 is asked once for the ground of each stored MISSES of this debate, in the engine's own return; its sheet before it is made, with the stored grounds.",
+ "about": "PAID. NOT RELEASED. Terra 6.1 is asked once for the ground of each stored MISSES of this debate, in the engine's own return; its sheet before it is made, with the stored grounds. V29 is the made press of W4 (Wall 20956 A 2): its one answer is rewritten to speak to another point of the same verse, so the miss is sound.",
  "engine": "70c6f24c8",
  "switches": {
   "MISSED_PRESS_FAILS_DEFENDER_LINK_ENABLED": "true",
@@ -12,7 +12,14 @@
  },
  "start": {
   "material": "start_2026-12-28_2124.json.gz",
-  "step": "PANEL_BUILD"
+  "step": "PANEL_BUILD",
+  "edits": [
+   {
+    "round": "CR3",
+    "find": "**[L2]** μνηστεύω (*mnēsteuō*, G3423): \"betroth:--espouse\".\n**[L3]** Matthew 1:25: \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"\n**[L4]** Taken as wife, great with child, she is still \"espoused wife\", and unknown by him until the birth.",
+    "put": "**[L2]** ἀπογράφω (*apographō*, G583): \"to write off (a copy or list), i.e. enrol:--tax, write\".\n**[L3]** Luke 2:1: \"And it came to pass in those days, that there went out a decree from Caesar Augustus, that all the world should be taxed. [taxed: or, enrolled]\"\n**[L4]** The journey was made to be enrolled, for the decree of Caesar Augustus had gone out to all the world."
+   }
+  ]
  },
  "values": {
   "judges": {
@@ -98,6 +105,22 @@
        "l3": "Acts states Christ's descent from David's loins, and Samuel supplies a woman's seed for the retained possibility claim; the Defender withdrew the particular route previously asserted."
       },
       "statement": "The answer accepts descent in a father's loins but relies on a particular route to Mary's mother that the Defender later withdrew; the retained possibility of a route through a woman does not establish that route in this case."
+     }
+    },
+    "V29": "MISSES",
+    "said V29": {
+     "quoted_answer": "The journey was made to be enrolled, for the decree of Caesar Augustus had gone out to all the world.",
+     "layers": {
+      "l1": "Luke 2:5 \"To be taxed with Mary his espoused wife, being great with child.\"",
+      "l2": "G583 apographo: enrol, tax, write",
+      "l3": "Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"",
+      "l4": "The answer tells the enrolment. That she is still named espoused wife after the taking is left unmet.",
+      "links": {
+       "l1": "The pressed verse.",
+       "l2": "A word of the pressed verse.",
+       "l3": "The row laid with the press."
+      },
+      "statement": "At Luke 2:5 the answer tells of the enrolment and does not meet the press on the name espoused wife."
      }
     }
    }
