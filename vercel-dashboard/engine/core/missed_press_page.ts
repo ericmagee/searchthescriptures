@@ -2,6 +2,7 @@
  * Where the words on a missed press stand on a page. The words that fail a link are each seat's own, in that seat's own file;
  * this file holds the places alone, and the three lines that fail no link. With no seat on, every page stays byte for byte.
  */
+import { CHALLENGER_MISSED_PRESS_WORDS, challengerMissedPressWordsOn, challengerOpenCaseReturns } from './missed_press_words_challenger.ts';
 import { DEFENDER_MISSED_PRESS_WORDS, defenderMissedPressWordsOn, defenderOpenCaseReturns } from './missed_press_words_defender.ts';
 import type { CanonicalChecklist, LedgerSide } from './verdict_ledger.ts';
 
@@ -22,12 +23,13 @@ export interface OpenCaseReturn { id: string; checks: string[]; line: string }
 function seatsOn(): MissedPressWords[] {
   return [
     ...(defenderMissedPressWordsOn() ? [DEFENDER_MISSED_PRESS_WORDS] : []),
+    ...(challengerMissedPressWordsOn() ? [CHALLENGER_MISSED_PRESS_WORDS] : []),
   ];
 }
 export const missedPressWordsOn = (): boolean => seatsOn().length > 0;
 /** Whether the words of this side are on. Where the side is not known they are not, so that one seat's words reach no press of the other. */
 export const missedPressWordsOnFor = (side: LedgerSide | null): boolean =>
-  side === 'DEFENDER' && defenderMissedPressWordsOn();
+  side === 'DEFENDER' ? defenderMissedPressWordsOn() : side === 'CHALLENGER' && challengerMissedPressWordsOn();
 
 const COUNTS_OLD = 'ANSWER CHECK counts are recorded for visibility only and do not mechanically decide a point.';
 const COUNTS_OLD_TALLY = 'ANSWER CHECK counts are shown for visibility only and do not mechanically decide the tally.';
@@ -113,5 +115,6 @@ export function openCaseReturns(
   }));
   return [
     ...(defenderMissedPressWordsOn() ? defenderOpenCaseReturns(open, checks) : []),
+    ...(challengerMissedPressWordsOn() ? challengerOpenCaseReturns(open, checks) : []),
   ];
 }
