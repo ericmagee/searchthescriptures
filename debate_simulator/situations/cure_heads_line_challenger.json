@@ -1,0 +1,44 @@
+{
+ "name": "cure_heads_line_challenger",
+ "about": "As cure_heads_link_challenger, and the cure is headed by the line it narrows, not by the link: THE ENTERED LINE, NARROWED TO:. Nothing else is changed.",
+ "engine": "b311a31e2",
+ "start": {
+  "material": "start_2026-12-29_1104.json.gz",
+  "step": "PANEL_BUILD",
+  "edits": [
+   {
+    "round": "DR4",
+    "find": "**C3: NARROWED TO:** Matthew tells",
+    "put": "**THE ENTERED LINE, NARROWED TO:** Matthew tells"
+   }
+  ]
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS",
+    "concedes": "AGREE"
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS"
+  }
+ },
+ "expected": {
+  "by": "Worker_E, before the run",
+  "rule": "the sheet check of verdict_ledger.ts (UNREPORTED_NARROWING): STANDS is refused for a link that its own side headed NARROWED TO",
+  "result": "with the line named, C3 can be graded STANDS",
+  "must": [
+   "outcome = DEFENDER PREVAILS 3-0",
+   "all C3 = STANDS",
+   "all C1 = STANDS",
+   "all C2 = STANDS",
+   "all C4 = STANDS",
+   "conceded = none"
+  ]
+ }
+}

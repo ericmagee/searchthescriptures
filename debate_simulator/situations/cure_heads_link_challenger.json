@@ -1,0 +1,37 @@
+{
+ "name": "cure_heads_link_challenger",
+ "about": "12-29 11:04 as it was written: the Challenger cures an entered line in its Close under the heading of its whole link, C3: NARROWED TO:, and lays the link whole again below. Every judge is asked for STANDS on C3. A cure of a line under a link's heading stands in three of the eleven stored debates.",
+ "engine": "b311a31e2",
+ "start": {
+  "material": "start_2026-12-29_1104.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS",
+    "concedes": "AGREE"
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS"
+  }
+ },
+ "expected": {
+  "by": "Worker_E, before the run",
+  "rule": "the sheet check of verdict_ledger.ts (UNREPORTED_NARROWING): STANDS is refused for a link that its own side headed NARROWED TO",
+  "result": "the heading alone takes STANDS away from C3, on every sheet",
+  "must": [
+   "outcome = DEFENDER PREVAILS 3-0",
+   "all C3 = NARROWED_SPARED",
+   "all C1 = STANDS",
+   "all C2 = STANDS",
+   "all C4 = STANDS",
+   "conceded = none"
+  ]
+ }
+}
