@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { firstFault, mendClosingMarks, readWholeSheet, unreadableSheetReason } from '../core/sheet_mend.ts';
+import { firstFault, mendClosingMarks, mendedLine, mendSheet, readWholeSheet, unreadableSheetReason } from '../core/sheet_mend.ts';
 
 const layers = { l1: 'Genesis 4:1 "And Adam knew }}] his wife"', l2: 'knew (H3045) "to {know"', l3: 'Genesis 4:17', links: { l1: 'a', l2: 'b', l3: 'c' }, l4: 'd' };
 const linksLast = { l1: 'v', l2: 'w', l3: 'x', l4: 'd', links: { l1: 'a', l2: 'b', l3: 'c' } };
@@ -158,4 +158,32 @@ test('SM-8: a place that can be mended in two ways, or by no closing mark, keeps
   assert.equal(mendClosingMarks(bad)?.text, text);
   assert.equal(mendClosingMarks(bad.replace('"lines":[1]', '"lines":[[1,[2]]')), null, 'two ways');
   assert.equal(mendClosingMarks(bad.replace('"status":"CONCEDED"', '"status" "CONCEDED"')), null, 'no closing mark');
+});
+
+test('SM-9: a stray word outside every quote is taken out, beside a missing mark too, and the record keeps it (Wall 20838, 2)', () => {
+  withSwitches(true, () => {
+    for (const p of places().slice(0, -1)) {
+      for (const bad of [`${TEXT.slice(0, p + 1)} созна${TEXT.slice(p + 1)}`, `${TEXT.slice(0, p)} созна ${TEXT.slice(p)}`]) {
+        const r = readWholeSheet(bad, CHECKLIST);
+        assert.ok(r.ledger, bad.slice(p - 20, p + 20));
+        same(r.text);
+        assert.match(mendedLine(r.marks), /^STRAY WORD TAKEN OUT BY CODE: созна TAKEN OUT at .*, after /);
+      }
+      const instead = mendSheet(`${TEXT.slice(0, p)} созна${TEXT.slice(p + 1)}`);
+      if (instead) same(instead.text);
+    }
+    const side = (id: string) => TEXT.indexOf('"layers"', TEXT.indexOf(`"id":"${id}"`));
+    for (const id of ['D1', 'C1']) assert.ok(readWholeSheet(`${TEXT.slice(0, side(id) - 1)} aside ${TEXT.slice(side(id) - 1)}`, CHECKLIST).ledger, id);
+  });
+  withSwitches(false, () => assert.equal(readWholeSheet(`${TEXT.slice(0, -1)} созна}`, CHECKLIST).ledger, null, 'not set'));
+});
+
+test('SM-10: a word in the place of a value, a word of a quote that is broken, and more than three words are left to the judge', () => {
+  for (const bad of [
+    TEXT.replace('"status":"STANDS"', '"status":STANDS'),
+    TEXT.replace('"lines":[1]', '"lines":[one]'),
+    TEXT.replace('"reason":"r"', '"reason":"he said "knew" again"'),
+    TEXT.replace('"reason":"r"', '"reason":"he said knew, again'),
+    TEXT.replace('"lines":[1]', '"lines":[1 a b c d]'),
+  ]) assert.equal(mendSheet(bad), null, bad.slice(0, 400));
 });
