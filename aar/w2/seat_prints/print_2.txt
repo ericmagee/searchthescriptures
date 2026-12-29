@@ -1,0 +1,109 @@
+FAIL     all_undecided_12-27
+   DEFENDER CHANGED, transcript: - CHALLENGER WINS -- DEF COLLAPSED, 1/3 LINKS SUSTAINED, 2 NOT CHALLENGED (2: b=0, u=0, c=0, nc=0, na=2)
+   DEFENDER CHANGED, transcript: - Sol 6.1 (openai/gpt-6.1-sol) -- CHALLENGER WINS (DEF COLLAPSED, 1/3 LINKS SUSTAINED, 2 NOT CHALLENGED (2: b=0, u=0, c=0, nc=0, na=2)
+   DEFENDER CHANGED, transcript: + UNDERDETERMINED -- DEF COLLAPSED, 1/3 LINKS SUSTAINED, 2 NOT CHALLENGED (2: b=0, u=0, c=0, nc=0, na=2)
+   DEFENDER CHANGED, transcript: + Sol 6.1 (openai/gpt-6.1-sol) -- UNDERDETERMINED (DEF COLLAPSED, 1/3 LINKS SUSTAINED, 2 NOT CHALLENGED (2: b=0, u=0, c=0, nc=0, na=2)
+FAIL     p6_live_open_quote
+
+   and 4 already printed above
+FAIL     p6_two_violations_dropped
+
+   and 4 already printed above
+FAIL     stored_12-25_0233
+   DEFENDER CHANGED, the record: - bad_testimony_dashboard.student_report.first_judging_sheets.ergo: BROKEN LINES DEFENDER LINK BROKEN;
+NOTE     miss_eighth_challenger: the alarm on 0 vs 0 went, for a miss of the CHALLENGER before the last grade
+NOTE     miss_keystone_challenger: the alarm on 0 vs 0 went, for a miss of the CHALLENGER before the last grade
+NOTE     miss_narrowed_challenger: the alarm on 0 vs 0 went, for a miss of the CHALLENGER before the last grade
+NOTE     miss_one_challenger: the alarm on 0 vs 0 went, for a miss of the CHALLENGER before the last grade
+NOTE     miss_silent_challenger: the alarm on 0 vs 0 went, for a miss of the CHALLENGER before the last grade
+NOTE     miss_taken_back_challenger: the alarm on 0 vs 0 went, for a miss of the CHALLENGER before the last grade
+NOTE     miss_two_links_challenger: the alarm on 0 vs 0 went, for a miss of the CHALLENGER before the last grade
+NOTE     miss_two_verses_challenger: the alarm on 0 vs 0 went, for a miss of the CHALLENGER before the last grade
+FAIL     p6_live_form
+   DEFENDER CHANGED, transcript: - CHALLENGER WINS -- DEF COLLAPSED, 1/3 LINKS SUSTAINED, 2 NOT CHALLENGED (2: b=0, u=0, c=0, nc=0, na=2)
+   DEFENDER CHANGED, transcript: - Sol 6.1 (openai/gpt-6.1-sol) -- CHALLENGER WINS (DEF COLLAPSED, 1/3 LINKS SUSTAINED, 2 NOT CHALLENGED (2: b=0, u=0, c=0, nc=0, na=2)
+   DEFENDER CHANGED, transcript: + UNDERDETERMINED -- DEF COLLAPSED, 1/3 LINKS SUSTAINED, 2 NOT CHALLENGED (2: b=0, u=0, c=0, nc=0, na=2)
+   DEFENDER CHANGED, transcript: + Sol 6.1 (openai/gpt-6.1-sol) -- UNDERDETERMINED (DEF COLLAPSED, 1/3 LINKS SUSTAINED, 2 NOT CHALLENGED (2: b=0, u=0, c=0, nc=0, na=2)
+FAIL     p6_live_two_short
+
+   and 4 already printed above
+
+LOOK: 852 sentences or entries of both seats or of none, changed only where the CHALLENGER moved; whole in /tmp/claude-0/-home-claude/6883c67b-298d-5583-a27c-a88baefc6cfe/scratchpad/w2/eng/debate_simulator/runs/look_1bdbcf731_05d780c88_CHALLENGER.txt
+   38 x - ⁣0 VS 0 ALARM (Ruling 176):
+   38 x - ⁣your grades leave 0 failed links on both sides (DEFENSE SELF-SUPPORTED / CHALLENGE SELF-SUPPORTED).
+   38 x - Re-examine every contested link, pressed verse, and collision against explicit [L1]-[L3] Scripture.
+   35 x - BOUNDED RECONSIDERATION (`E-RECON`, 0 vs 0 Alarm review):
+   35 x - Both chains currently stand at 0 failed links while the Central Enforcer had no differing items.
+   35 x - You keep the decision on every link, answer check, and collision.
+   35 x - - If on re-reading the record you change any link, answer check, or collision grade, emit one entry in `replies` with `"action":"ACCEPT"`, `"item_id"`, your `"new_grade"`, full 4-layer grounding (`layers.l1`..`layers.l4` and `links`), and e
+   35 x - exact 1611 KJV `pressed_verse`, verbatim `quoted_answer`, `why_not_fit`, and any matching `answer_check` updated to `MISSES`).
+   35 x - * On `ACCEPT -> DEFENDER_LINK_BROKEN` or `CHALLENGER_LINK_BROKEN`, you MUST include exact 1611 KJV `pressed_verse`, verbatim `quoted_answer` copied from that side's laid answer block at that verse, and `why_not_fit` (never copy `layers.l4` 
+   35 x - * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side's laid answer block when an answer block exists.
+   35 x - - KEYSTONE CONCEDE RULE (both sides):
+   35 x - On a keystone the Central Enforcer grades `CONCEDED` on that ground, `HOLD` stands only when the quoted words are not that side's own words, or when the rows do not set them against the keystone.
+   35 x - - `links`, one sentence for each lower layer the decision is argued from, at least two:
+   35 x - DISAGREEING ITEMS:
+   35 x - (none -- 0 vs 0 Alarm review only)
+   35 x - Include `result_statement` whether or not you change any grade.
+   35 x - {"replies":[{"item_id":"P1","action":"ACCEPT|HOLD","new_grade":"...","pressed_verse":"Book Ch:V \"exact KJV\" (required on ACCEPT break)","quoted_answer":"verbatim substring from laid answer block (required on ACCEPT break or MISSES)","why_
+   28 x + PRESS NOT ANSWERED:
+   27 x - - If you keep all of your prior grades unchanged, return `{"replies":[],"result_statement":"..."}`.
+   27 x - - Any layerless, malformed, or contradictory reply is sent back once and, if still uncured, refused so your prior grade stands unchanged.
+   25 x - -- 0 FAILED;
+   25 x - breaks=0, unfooted=0, conceded=0, narrow_cap=0)
+   19 x - no link broken, and no challenge left undecided.
+   19 x - *Unbroken-chain survival rule (Rulings 110 & 112 / Commitment 8):
+   19 x - both sides have 0 conceded links and 0 broken links;
+   19 x - a HELD seat with KEYSTONE:
+   19 x - STANDS and 0 DEFENDER LINK BROKEN collisions resolves to DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT;
+   19 x - draft EXCLUSIVITY BAR overrides to UNDERDETERMINED when applicable).*
+   19 x + breaks=0, unfooted=0, conceded=0, narrow_cap=0, not_answered=1)
+   18 x - 0 vs 0 -- 0 FAILED vs 0 FAILED -- Spark 1.3, Sol 6.1, Terra 6.1) |
+   18 x - [ALARM:
+   18 x - 0 vs 0] |
+   18 x - > **[ALARM -- RULING 176] 0 vs 0 (0 FAILED vs 0 FAILED):** Spark 1.3, Sol 6.1, Terra 6.1 (Spark 1.3:
+   18 x - first-read HELD DEF SELF-SUPPORTED(0)/CHAL SELF-SUPPORTED(0) -> overrides [none] -> final HELD DEF SELF-SUPPORTED(0)/CHAL SELF-SUPPORTED(0) ;
+   18 x - Sol 6.1:
+   18 x - ALARM:
+   18 x - RULING 176 -- 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE SELF-SUPPORTED)
+   18 x - When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"","quoted_answer":"Joseph and Mary were husband and wife, and the stated withholding runs from the taking to the birth (
+   18 x - Matthew 1:18 \"Now the birth of Jesus Christ was on this wise:
+   18 x - When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"","layers":{"l1":"Matthew 1:18 \"Now the birth of Jesus Christ was on this wise:
+   18 x - When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"","l2":"G3423 mnhsteuqeishv","l3":"Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man
+   18 x - for that which is conceived in her is of the Holy Ghost.\"","quoted_answer":"Matthew 1:20 is answered directly on its KJV rows for D1.","why_not_fit":"","meanings":[{"side":"DEFENDER","meaning":"Matthew 1:20 agrees with the Defender's chain
+   18 x - Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife:
+   18 x - for that which is conceived in her is of the Holy Ghost.\"","layers":{"l1":"Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take
+   18 x - for that which is conceived in her is of the Holy Ghost.\"","l2":"G1760 enqumhqentov","l3":"Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"","links":{"l1":"Matthew 1:20 is
+   18 x - Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"","layers":{"l1":"Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as w
+   18 x - and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\"","quoted_answer":"Luke 2:48 is answered directly on its KJV rows for C1.","why_not_fit":"","meanings":[{"side":"DEFE
+   18 x - Luke 2:48 \"And when they saw him, they were amazed:
+   18 x - and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\"","layers":{"l1":"Luke 2:48 \"And when they saw him, they were amazed:
+   18 x - 2 Samuel 7:12 \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"","layers":{"l1":"2 Samuel 7:12 \"And when t
+   18 x - Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\"","quoted_answer":"Isaiah 7:14 is answered directly on its KJV rows for C1.","why_not_fit":"","meanings":[{"side":"DEFENDER","meaning":"Isaiah 7:14 agrees w
+   18 x - Isaiah 7:14 \"Therefore the Lord himself shall give you a sign;
+   18 x - Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\"","layers":{"l1":"Isaiah 7:14 \"Therefore the Lord himself shall give you a sign;
+   17 x - spark, sol, chatgpt
+   17 x - 1 (total=0:
+   17 x + 1 (total=1:
+   17 x - enforcer_log[]: {"cure_reason":"RULING 176 ALARM (post-recompute): 0 vs 0 (DEFENSE SELF-SUPPORTED / CHALLENGE SELF-SUPPORTED) -- Spark 1.3: first-read HELD DEF SELF-SUPPORTED(0)/CHAL SELF-SUPPORTED(0) -> overrides [none] -> final HELD DEF S
+   15 x - Can you explain how it is evident that Christ sprang out of Juda (Hebrews 7:14), given Numbers 1:2 and 1:18?
+   15 x - Also, how does your answer co-exist with scriptures like John 3:6 and Hebrews 2:16-17?
+   13 x + **KEYSTONE BROKEN:**
+   792 more stand in that file: read it to its end
+
+WHERE THE RULES OF THE TWO SEATS DIFFER
+   core/missed_press_defender.ts and its pair: the same rule, seat words apart
+   core/verdict_ledger.ts: 5 added lines name a seat; 2 have no twin for the other seat in the file
+      LOOK: /** Links that failed by a missed press and by nothing else (`missed_press_defender.ts`, `missed_press_challenger.ts`). Absent where there is none. */
+      LOOK: const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr, defenderPresses, sameVerse) : challengerLinksWithMissedPress(ansArr, challengerPresses, sameVerse);
+   orchestrator/stages_panel.ts: 4 added lines name a seat; 1 have no twin for the other seat in the file
+      LOOK: const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses, ...challengerPresses };
+   vercel-dashboard/lib/working_builds.ts: 1 added lines name a seat; 0 have no twin for the other seat in the file
+   core/verdict_ledger.ts: 2 lines that name a seat are taken out, and not their twin
+      LOOK, taken out: /** Links that failed by a missed press and by nothing else (`missed_press_defender.ts`). Absent where there is none. */
+      LOOK, taken out: const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr, defenderPresses, sameVerse) : new Map<string, string[]>();
+   orchestrator/stages_panel.ts: 1 lines that name a seat are taken out, and not their twin
+      LOOK, taken out: const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses };
+
+1bdbcf731 beside 05d780c88, a build for the CHALLENGER: 192 of 192 situations read; 692 changes of the CHALLENGER; 163 situations where nothing of the CHALLENGER moved; 852 to LOOK at, all of them in /tmp/claude-0/-home-claude/6883c67b-298d-5583-a27c-a88baefc6cfe/scratchpad/w2/eng/debate_simulator/runs/look_1bdbcf731_05d780c88_CHALLENGER.txt; 21 of the DEFENDER, of both or not played, in all_undecided_12-27, p6_live_open_quote, p6_two_violations_dropped, stored_12-25_0233, p6_live_form, p6_live_two_short.
+FAIL

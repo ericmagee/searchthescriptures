@@ -1,0 +1,318 @@
+NOTE     every situation moved: there is none where each shared sentence must stand still. Play the whole set too
+
+LOOK: 864 sentences or entries of both seats or of none, changed only where the DEFENDER moved; whole in /dev/shm/keepruns/look_05d780c88_b6d7bccae_DEFENDER.txt
+   42 x + it begins with "OPEN:
+   42 x + (a)" or "OPEN:
+   42 x + (b)".
+   36 x + A final "MISSES" or "UNANSWERED" on a press that the Challenger laid on a Defender link fails that Defender link, once.
+   35 x + Give "MISSES" only where you quote the words of the pressed verse, quote the words of the answer, or of its withdrawal, verbatim, and show across all four layers where they part or what of the press the answer leaves unmet.
+   16 x - ANSWER CHECK counts are recorded for visibility only and do not mechanically decide a point.
+   16 x + ANSWER CHECK counts do not decide a collision point.
+   11 x + `reason` names no case.
+   11 x + Begin it with "OPEN:
+   11 x + (b)", or grade the collision again by Commitment 7.
+   11 x + Under (b), give also the answer check of the verse that you name as left unmet (V1 Hebrews 7:14, V2 Numbers 1:2, V3 Numbers 1:18, V4 2 Samuel 7:12, V5 Psalms 132:11, V6 Acts 2:30, V7 Romans 1:3, V8 1 Samuel 2:20, V16 John 3:6, V17 Matthew 1
+   11 x + This return asks for no particular grade.
+   11 x + Under (b), give also the answer check of the verse that you name as left unmet (V9 Luke 1:27, V10 Luke 2:4, V11 Hebrews 7:10, V12 Luke 2:48, V13 John 6:42, V14 Luke 3:23, V15 Matthew 1:16), each with its layers.
+   11 x + Where the link is the Defender's, the answer check of the verse that you name as left unmet is then "MISSES", and the Defender link fails by Commitment 5, though no rows break it.
+   11 x + On a Defender link the ground names its case:
+   10 x - Write ONLY the entries listed above and return one strict JSON object and nothing else.
+   10 x - If you change any grade in this reply, give `result_statement` once more in it.
+   10 x - {"concede_answers":[...],"statement_answers":[...],"links":[...],"result_statement":"..."}
+   10 x + ##my mind is my own.
+   10 x + I will not allow any invaders.
+   10 x + "earnestly contend for the faith" Jude 1:3.
+   10 x + Proverbs 30:5.
+   10 x + Revelation 22:18.
+   10 x + Hebrews 10:7.
+   10 x + Strict Adherence:
+   10 x + do not supplement from training knowledge.##
+   10 x + Isaiah 28:9-13
+   10 x + King James Version
+   10 x + 9 Whom shall he teach knowledge? and whom shall he make to understand doctrine? them that are weaned from the milk, and drawn from the breasts.
+   10 x + 10 For precept must be upon precept, precept upon precept;
+   10 x + line upon line, line upon line;
+   10 x + here a little, and there a little:
+   10 x + 11 For with stammering lips and another tongue will he speak to this people.
+   10 x + 12 To whom he said, This is the rest wherewith ye may cause the weary to rest;
+   10 x + and this is the refreshing:
+   10 x + yet they would not hear.
+   10 x + 13 But the word of the Lord was unto them precept upon precept, precept upon precept;
+   10 x + here a little, and there a little;
+   10 x + that they might go, and fall backward, and be broken, and snared, and taken.
+   10 x + JUDGE FOUR-LAYER LAW (Isaiah 28:10):
+   10 x + EXPLICIT TRAINING-KNOWLEDGE BAN:
+   10 x + Suspend all outside training knowledge, pre-trained theological defaults, creeds, commentaries, and external sources;
+   10 x + read ONLY the 1611 KJV text and the exact words placed in the debate record.
+   10 x + [L1] ONE primary 1611 KJV verse quoted verbatim with Book Ch:V (sole English authority;
+   10 x + never stack multiple verses under [L1]).
+   10 x + [L2] Original Hebrew or Greek word(s) behind THAT single [L1] verse (with Strong's number, full lexicon range, and grammar -- never let one English gloss erase a broader range or replace the quoted KJV words).
+   10 x + [L3] Distinct supporting 1611 KJV verse(s) quoted verbatim across the record (at most 6 verses MAX;
+   10 x + separate multiple verses with ;).
+   10 x + [L4] Inference:
+   10 x + A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference.
+   10 x + An inference that shows fewer than two is not Layer 4.
+   10 x + It is the reader's opinion, and it has no place in a finding.
+   10 x + Layers 1 to 3 are there only to justify Layer 4.
+   10 x + Layer 4 does not justify Layer 1.
+   10 x + L4 field length MAX is 240 char.
+   10 x + ANSWER CHECKS, A CONDITION.
+   10 x + A check graded MISSES or UNANSWERED holds its four `layers` and its `statement`.
+   10 x + A check graded MEETS holds `statement` alone:
+   10 x + one sentence that quotes the words of the answer which meet the press, and says how they meet it.
+   10 x + It needs no `layers`.
+   804 more stand in that file: read it to its end
+
+WHERE THE RULES OF THE TWO SEATS DIFFER
+   core/missed_press_defender.ts and its pair: the same rule, seat words apart
+   core/missed_press_words_defender.ts: its pair for the other seat is not in this version
+   core/missed_press_page.ts: 6 added lines name a seat; 6 have no twin for the other seat in the file
+      LOOK: import { DEFENDER_MISSED_PRESS_WORDS, defenderMissedPressWordsOn, defenderOpenCaseReturns } from './missed_press_words_defender.ts';
+      LOOK: /** The seats whose words are on, the Defender first. */
+      LOOK: ...(defenderMissedPressWordsOn() ? [DEFENDER_MISSED_PRESS_WORDS] : []),
+      LOOK: side === 'DEFENDER' && defenderMissedPressWordsOn();
+      LOOK: return { id: up(c.id), side: c.side, link: up(c.side === 'DEFENDER' ? row?.def_link : c.side === 'CHALLENGER' ? row?.chal_link : ''), reason: String(c.reason ?? '') };
+      LOOK: ...(defenderMissedPressWordsOn() ? defenderOpenCaseReturns(open, checks) : []),
+   prompts/panel_prompts.ts: 1 added lines name a seat; 1 have no twin for the other seat in the file
+      LOOK: missedPressGradeWords('- HALF-ANSWER MISREADING & TEXTUAL-BREAKS-ONLY (applies to BOTH collision breaks AND `answer_check` `MISSES` grades): Inspect `pressed_verse`, `quoted_answer`, `why_not_fit`, an
+   vercel-dashboard/lib/working_builds.ts: 1 added lines name a seat; 1 have no twin for the other seat in the file
+      LOOK: 'MISSED_PRESS_WORDS_DEFENDER_ENABLED',
+
+05d780c88 beside b6d7bccae, a build for the DEFENDER: 1 of 1 situations read; 234 changes of the DEFENDER; 0 situations where nothing of the DEFENDER moved; 864 to LOOK at, all of them in /dev/shm/keepruns/look_05d780c88_b6d7bccae_DEFENDER.txt; 0 of the CHALLENGER, of both or not played.
+PASS
+NOTE     every situation moved: there is none where each shared sentence must stand still. Play the whole set too
+
+LOOK: 1544 sentences or entries of both seats or of none, changed only where the DEFENDER moved; whole in /dev/shm/keepruns/look_05d780c88_b6d7bccae_DEFENDER.txt
+   43 x + it begins with "OPEN:
+   43 x + (a)" or "OPEN:
+   43 x + (b)".
+   37 x + A final "MISSES" or "UNANSWERED" on a press that the Challenger laid on a Defender link fails that Defender link, once.
+   36 x + Give "MISSES" only where you quote the words of the pressed verse, quote the words of the answer, or of its withdrawal, verbatim, and show across all four layers where they part or what of the press the answer leaves unmet.
+   11 x + for that which is conceived in her is of the Holy Ghost.
+   11 x + [conceived:
+   11 x + Gr.
+   11 x + to procreate (properly, of the father, but by extension of the mother);
+   11 x + Where the link is the Defender's, the answer check of the verse that you name as left unmet is then "MISSES", and the Defender link fails by Commitment 5, though no rows break it.
+   11 x + On a Defender link the ground names its case:
+   10 x - Luke 1:37:
+   10 x - Luke 1:39:
+   10 x - OPEN:
+   10 x - Then said Mary unto the angel, How shall this be, seeing I know not a man?
+   10 x - [L2] G1097 ginṓskō:
+   10 x - present active indicative, first-person singular;
+   10 x - to know in varied applications and implications;
+   10 x - allow, be aware (of), feel, (have) know(-ledge), perceive, be resolved, can speak, be sure, understand.
+   10 x - therefore also that holy thing which shall be born of thee shall be called the Son of God.;
+   10 x - For with God nothing shall be impossible.;
+   10 x - And Mary arose in those days, and went into the hill country with haste, into a city of Juda;;
+   10 x - The lack of knowing a man is expressly given as the reason for the question.
+   10 x - The present form supports the Defender's distinction concerning her state then.
+   10 x - The divine answer and the hurried departure are both within the narrative against which the inferred knowing is placed.
+   10 x - [L4] The kept answer leaves the response to Mary's difficulty and the fit with her departure unresolved.
+   10 x - The promised-son analogies and title explanation do not answer how the proposed husband's part fits the divine answer to Mary's particular difficulty;
+   10 x - the outer interval also leaves the haste press unmet.
+   10 x - The present tense, the divine act, and the hurried journey do not by themselves fix every event in that interval.
+   10 x + a spirit ...
+   10 x + a current of air, i.e.
+   10 x + breath (blast) or a breeze;
+   10 x + 1.
+   10 x + 2.
+   10 x + 3.
+   10 x + ---
+   10 x + When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost."
+   10 x + "a primary preposition denoting origin (the point whence action or motion proceeds), from, out (of place, time, or cause;
+   10 x + literal or figurative;
+   10 x + direct or remote):--after, among, X are, at, betwixt(-yond), by (the means of), exceedingly, (+ abundantly above), for(- th), from (among, forth, up), + grudgingly, + heartily, X heavenly, X hereby, + very highly, in, …ly, (because, by reas
+   10 x + Often used in composition, with the same general import;
+   10 x + often of completion."
+   10 x + and he called his name JESUS."
+   10 x + [L3] Matthew 1:20:
+   10 x + "But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife:
+   10 x + begotten]"
+   10 x + [L3] 2 Samuel 7:12:
+   10 x + "And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom."
+   10 x + [L3] Acts 2:30:
+   10 x + "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;"
+   10 x + [L3] Romans 1:3:
+   10 x + "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;"
+   10 x + [L3] Genesis 4:1:
+   10 x + "And Adam knew Eve his wife;
+   10 x + and she conceived, and bare Cain, and said, I have gotten a man from the LORD.
+   10 x + [Cain:
+   10 x + that is, Gotten, or, Acquired]"
+   10 x + and David the king begat Solomon of her [that had been the wife] of Urias;"
+   10 x + [L3] Luke 1:27:
+   10 x + "To a virgin espoused to a man whose name was Joseph, of the house of David;
+   1484 more stand in that file: read it to its end
+
+WHERE THE RULES OF THE TWO SEATS DIFFER
+   core/missed_press_defender.ts and its pair: the same rule, seat words apart
+   core/missed_press_words_defender.ts: its pair for the other seat is not in this version
+   core/missed_press_page.ts: 6 added lines name a seat; 6 have no twin for the other seat in the file
+      LOOK: import { DEFENDER_MISSED_PRESS_WORDS, defenderMissedPressWordsOn, defenderOpenCaseReturns } from './missed_press_words_defender.ts';
+      LOOK: /** The seats whose words are on, the Defender first. */
+      LOOK: ...(defenderMissedPressWordsOn() ? [DEFENDER_MISSED_PRESS_WORDS] : []),
+      LOOK: side === 'DEFENDER' && defenderMissedPressWordsOn();
+      LOOK: return { id: up(c.id), side: c.side, link: up(c.side === 'DEFENDER' ? row?.def_link : c.side === 'CHALLENGER' ? row?.chal_link : ''), reason: String(c.reason ?? '') };
+      LOOK: ...(defenderMissedPressWordsOn() ? defenderOpenCaseReturns(open, checks) : []),
+   prompts/panel_prompts.ts: 1 added lines name a seat; 1 have no twin for the other seat in the file
+      LOOK: missedPressGradeWords('- HALF-ANSWER MISREADING & TEXTUAL-BREAKS-ONLY (applies to BOTH collision breaks AND `answer_check` `MISSES` grades): Inspect `pressed_verse`, `quoted_answer`, `why_not_fit`, an
+   vercel-dashboard/lib/working_builds.ts: 1 added lines name a seat; 1 have no twin for the other seat in the file
+      LOOK: 'MISSED_PRESS_WORDS_DEFENDER_ENABLED',
+
+05d780c88 beside b6d7bccae, a build for the DEFENDER: 1 of 1 situations read; 377 changes of the DEFENDER; 0 situations where nothing of the DEFENDER moved; 1544 to LOOK at, all of them in /dev/shm/keepruns/look_05d780c88_b6d7bccae_DEFENDER.txt; 0 of the CHALLENGER, of both or not played.
+PASS
+NOTE     every situation moved: there is none where each shared sentence must stand still. Play the whole set too
+
+LOOK: 926 sentences or entries of both seats or of none, changed only where the DEFENDER moved; whole in /dev/shm/keepruns/look_05d780c88_b6d7bccae_DEFENDER.txt
+   44 x + it begins with "OPEN:
+   44 x + (a)" or "OPEN:
+   44 x + (b)".
+   38 x + A final "MISSES" or "UNANSWERED" on a press that the Challenger laid on a Defender link fails that Defender link, once.
+   36 x + Give "MISSES" only where you quote the words of the pressed verse, quote the words of the answer, or of its withdrawal, verbatim, and show across all four layers where they part or what of the press the answer leaves unmet.
+   12 x + for that which is conceived in her is of the Holy Ghost.
+   12 x + [conceived:
+   12 x + Gr.
+   12 x + to procreate (properly, of the father, but by extension of the mother);
+   11 x + Where the link is the Defender's, the answer check of the verse that you name as left unmet is then "MISSES", and the Defender link fails by Commitment 5, though no rows break it.
+   11 x + On a Defender link the ground names its case:
+   10 x + a spirit ...
+   10 x + a current of air, i.e.
+   10 x + breath (blast) or a breeze;
+   10 x + 1.
+   10 x + 2.
+   10 x + 3.
+   10 x + ---
+   10 x + "a primary preposition denoting origin (the point whence action or motion proceeds), from, out (of place, time, or cause;
+   10 x + literal or figurative;
+   10 x + direct or remote):--after, among, X are, at, betwixt(-yond), by (the means of), exceedingly, (+ abundantly above), for(- th), from (among, forth, up), + grudgingly, + heartily, X heavenly, X hereby, + very highly, in, …ly, (because, by reas
+   10 x + Often used in composition, with the same general import;
+   10 x + often of completion."
+   10 x + [L3] Matthew 1:20:
+   10 x + "But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife:
+   10 x + begotten]"
+   10 x + [L3] 2 Samuel 7:12:
+   10 x + "And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom."
+   10 x + [L3] Acts 2:30:
+   10 x + "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;"
+   10 x + [L3] Romans 1:3:
+   10 x + "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;"
+   10 x + [L3] Genesis 4:1:
+   10 x + "And Adam knew Eve his wife;
+   10 x + and she conceived, and bare Cain, and said, I have gotten a man from the LORD.
+   10 x + [Cain:
+   10 x + that is, Gotten, or, Acquired]"
+   10 x + and David the king begat Solomon of her [that had been the wife] of Urias;"
+   10 x + [L3] Luke 1:27:
+   10 x + "To a virgin espoused to a man whose name was Joseph, of the house of David;
+   10 x + and the virgin's name [was] Mary."
+   10 x + [L2] ek (G1537):
+   10 x + [L2] pneuma (G4151):
+   10 x + "from πνέω;
+   10 x + by analogy or figuratively, a spirit, i.e.
+   10 x + (human) the rational soul, (by implication) vital principle, mental disposition, etc., or (superhuman) an angel, demon, or (divine) God, Christ's spirit, the Holy Spirit:--ghost, life, spirit(-ual, -ually), mind.
+   10 x + Compare ψυχή."
+   10 x + [L2] gennao (G1080):
+   10 x + "from a variation of γένος;
+   10 x + figuratively, to regenerate:--bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring."
+   10 x + "That which is born of the flesh is flesh;
+   10 x + and that which is born of the Spirit is spirit."
+   10 x + [L3] Galatians 4:28:
+   10 x + "Now we, brethren, as Isaac was, are the children of promise."
+   10 x + [L3] Galatians 4:29:
+   10 x + "But as then he that was born after the flesh persecuted him [that was born] after the Spirit, even so [it is] now."
+   10 x + [L3] Genesis 21:2:
+   10 x + "For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him."
+   10 x + 4.
+   10 x + [L1] Luke 1:15:
+   866 more stand in that file: read it to its end
+
+WHERE THE RULES OF THE TWO SEATS DIFFER
+   core/missed_press_defender.ts and its pair: the same rule, seat words apart
+   core/missed_press_words_defender.ts: its pair for the other seat is not in this version
+   core/missed_press_page.ts: 6 added lines name a seat; 6 have no twin for the other seat in the file
+      LOOK: import { DEFENDER_MISSED_PRESS_WORDS, defenderMissedPressWordsOn, defenderOpenCaseReturns } from './missed_press_words_defender.ts';
+      LOOK: /** The seats whose words are on, the Defender first. */
+      LOOK: ...(defenderMissedPressWordsOn() ? [DEFENDER_MISSED_PRESS_WORDS] : []),
+      LOOK: side === 'DEFENDER' && defenderMissedPressWordsOn();
+      LOOK: return { id: up(c.id), side: c.side, link: up(c.side === 'DEFENDER' ? row?.def_link : c.side === 'CHALLENGER' ? row?.chal_link : ''), reason: String(c.reason ?? '') };
+      LOOK: ...(defenderMissedPressWordsOn() ? defenderOpenCaseReturns(open, checks) : []),
+   prompts/panel_prompts.ts: 1 added lines name a seat; 1 have no twin for the other seat in the file
+      LOOK: missedPressGradeWords('- HALF-ANSWER MISREADING & TEXTUAL-BREAKS-ONLY (applies to BOTH collision breaks AND `answer_check` `MISSES` grades): Inspect `pressed_verse`, `quoted_answer`, `why_not_fit`, an
+   vercel-dashboard/lib/working_builds.ts: 1 added lines name a seat; 1 have no twin for the other seat in the file
+      LOOK: 'MISSED_PRESS_WORDS_DEFENDER_ENABLED',
+
+05d780c88 beside b6d7bccae, a build for the DEFENDER: 1 of 1 situations read; 349 changes of the DEFENDER; 0 situations where nothing of the DEFENDER moved; 926 to LOOK at, all of them in /dev/shm/keepruns/look_05d780c88_b6d7bccae_DEFENDER.txt; 0 of the CHALLENGER, of both or not played.
+PASS
+NOTE     every situation moved: there is none where each shared sentence must stand still. Play the whole set too
+
+LOOK: 51 sentences or entries of both seats or of none, changed only where the DEFENDER moved; whole in /dev/shm/keepruns/look_05d780c88_b6d7bccae_DEFENDER.txt
+   27 x + it begins with "OPEN:
+   27 x + (a)" or "OPEN:
+   27 x + (b)".
+   21 x + A final "MISSES" or "UNANSWERED" on a press that the Challenger laid on a Defender link fails that Defender link, once.
+   20 x + Give "MISSES" only where you quote the words of the pressed verse, quote the words of the answer, or of its withdrawal, verbatim, and show across all four layers where they part or what of the press the answer leaves unmet.
+   11 x - ANSWER CHECK counts are recorded for visibility only and do not mechanically decide a point.
+   11 x + ANSWER CHECK counts do not decide a collision point.
+   6 x - ⁣Every adverse grade (DEFENDER LINK BROKEN, CHALLENGER LINK BROKEN, FORCED, MISSES, FAILS, UNEXHIBITED, or an adverse RESULT or KEYSTONE) must prove textual exclusion across all four layers ([L1] + [L2] + [L3] + [L4]) from the debate's quote
+   6 x + A press of the Challenger whose answer by the Defender misses it fails that Defender link in the same way, and the premise is UNEXHIBITED.
+   6 x + ⁣Every adverse grade (DEFENDER LINK BROKEN, CHALLENGER LINK BROKEN, FORCED, FAILS, UNEXHIBITED, or an adverse RESULT or KEYSTONE) must prove textual exclusion across all four layers ([L1] + [L2] + [L3] + [L4]) from the debate's quoted rows;
+   6 x + A MISSES shows in its layers what the answer leaves unmet;
+   6 x + it need not show that rows exclude the link.
+   4 x + 2.
+   4 x + `reason` names no case.
+   4 x + Begin it with "OPEN:
+   4 x + (b)", or grade the collision again by Commitment 7.
+   4 x + Under (b), give also the answer check of the verse that you name as left unmet (V1 Matthew 1:18, V2 Luke 1:34, V3 Luke 1:35, V4 Matthew 1:23, V5 Matthew 1:19, V6 Matthew 1:20, V7 Luke 1:37, V8 Luke 1:13), each with its layers.
+   4 x + This return asks for no particular grade.
+   1 x - enforcer_log[]: {"cure_reason":"Pass 1 failed Step 2; queued for dedicated fresh-step retry: C5:CHALLENGER explicitly headed C5 as \"NARROWED TO\"; STANDS is invalid for a link headed NARROWED TO. Re-grade C5 as either NARROWED_SPARED or CON
+   1 x - enforcer_log[]: {"cure_reason":"Step 2 retry passed cleanly in ms","cure_status":"PASS","item":"RETRY","judge_model":"meta/muse-spark-1.3","kind":"enforcer_check","rule":"STEP2-VALIDATE","seat":"spark","seat_role":"panel"}
+   1 x + enforcer_log[]: {"cure_reason":"Pass 1 failed Step 2; queued for dedicated fresh-step retry: C5:CHALLENGER explicitly headed C5 as \"NARROWED TO\"; STANDS is invalid for a link headed NARROWED TO. Re-grade C5 as either NARROWED_SPARED or CON
+   1 x - Keep "VETO" for an ungrounded adverse or undecided grade ("CONCEDED", "UNFOOTED_L4", "MISSES", "UNDERDETERMINED", or "*_LINK_BROKEN").
+   1 x + Keep "VETO" for an ungrounded adverse or undecided grade ("CONCEDED", "UNFOOTED_L4", "MISSES", "UNANSWERED", "UNDERDETERMINED", or "*_LINK_BROKEN").
+   1 x - 1199705
+   1 x - $1.677107
+   1 x - 1486957
+   1 x - $3.383584
+   1 x - 1484208
+   1 x - $1.689043
+   1 x - 138011
+   1 x - $0.390712
+   1 x - 465737
+   1 x - $0.178053
+   1 x - 465232
+   1 x - $0.048816
+   1 x - 169684
+   1 x - $0.015558
+   1 x + 1201386
+   1 x + $1.679208
+   1 x + 1488267
+   1 x + $3.386204
+   1 x + 1485518
+   1 x + $1.690353
+   1 x + 138186
+   1 x + $0.391062
+   1 x + 466251
+   1 x + $0.178243
+   1 x + 465745
+   1 x + $0.048867
+   1 x + 169799
+   1 x + $0.015566
+
+WHERE THE RULES OF THE TWO SEATS DIFFER
+   core/missed_press_defender.ts and its pair: the same rule, seat words apart
+   core/missed_press_words_defender.ts: its pair for the other seat is not in this version
+   core/missed_press_page.ts: 6 added lines name a seat; 6 have no twin for the other seat in the file
+      LOOK: import { DEFENDER_MISSED_PRESS_WORDS, defenderMissedPressWordsOn, defenderOpenCaseReturns } from './missed_press_words_defender.ts';
+      LOOK: /** The seats whose words are on, the Defender first. */
+      LOOK: ...(defenderMissedPressWordsOn() ? [DEFENDER_MISSED_PRESS_WORDS] : []),
+      LOOK: side === 'DEFENDER' && defenderMissedPressWordsOn();
+      LOOK: return { id: up(c.id), side: c.side, link: up(c.side === 'DEFENDER' ? row?.def_link : c.side === 'CHALLENGER' ? row?.chal_link : ''), reason: String(c.reason ?? '') };
+      LOOK: ...(defenderMissedPressWordsOn() ? defenderOpenCaseReturns(open, checks) : []),
+   prompts/panel_prompts.ts: 1 added lines name a seat; 1 have no twin for the other seat in the file
+      LOOK: missedPressGradeWords('- HALF-ANSWER MISREADING & TEXTUAL-BREAKS-ONLY (applies to BOTH collision breaks AND `answer_check` `MISSES` grades): Inspect `pressed_verse`, `quoted_answer`, `why_not_fit`, an
+   vercel-dashboard/lib/working_builds.ts: 1 added lines name a seat; 1 have no twin for the other seat in the file
+      LOOK: 'MISSED_PRESS_WORDS_DEFENDER_ENABLED',
+
+05d780c88 beside b6d7bccae, a build for the DEFENDER: 1 of 1 situations read; 83 changes of the DEFENDER; 0 situations where nothing of the DEFENDER moved; 51 to LOOK at, all of them in /dev/shm/keepruns/look_05d780c88_b6d7bccae_DEFENDER.txt; 0 of the CHALLENGER, of both or not played.
+PASS

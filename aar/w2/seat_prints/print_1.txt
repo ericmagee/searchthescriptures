@@ -1,0 +1,123 @@
+NOTE     miss_narrowed_defender: the alarm on 0 vs 0 went, for a miss of the DEFENDER before the last grade
+NOTE     miss_silent_defender: the alarm on 0 vs 0 went, for a miss of the DEFENDER before the last grade
+NOTE     miss_two_verses_defender: the alarm on 0 vs 0 went, for a miss of the DEFENDER before the last grade
+RESULT   p6_live_open_quote: DEFENDER PREVAILS 3-0 -> DEFENDER PREVAILS 2-1
+NOTE     miss_eighth_defender: the alarm on 0 vs 0 went, for a miss of the DEFENDER before the last grade
+NOTE     miss_one_defender: the alarm on 0 vs 0 went, for a miss of the DEFENDER before the last grade
+NOTE     miss_taken_back_defender: the alarm on 0 vs 0 went, for a miss of the DEFENDER before the last grade
+RESULT   p6_live_form: DEFENDER PREVAILS 3-0 -> DEFENDER PREVAILS 2-1
+RESULT   p6_two_violations_dropped: DEFENDER PREVAILS 3-0 -> DEFENDER PREVAILS 2-1
+RESULT   all_undecided_12-27: DEFENDER PREVAILS 3-0 -> DEFENDER PREVAILS 2-1
+NOTE     miss_keystone_defender: the alarm on 0 vs 0 went, for a miss of the DEFENDER before the last grade
+RESULT   miss_keystone_defender: DEFENDER PREVAILS 3-0 -> CHALLENGER PREVAILS 3-0
+RESULT   miss_one_judge_defender: DEFENDER PREVAILS 3-0 -> DEFENDER PREVAILS 2-1
+NOTE     miss_two_links_defender: the alarm on 0 vs 0 went, for a miss of the DEFENDER before the last grade
+RESULT   miss_two_links_defender: DEFENDER PREVAILS 3-0 -> CHALLENGER PREVAILS 3-0
+RESULT   p6_live_two_short: DEFENDER PREVAILS 3-0 -> DEFENDER PREVAILS 2-1
+RESULT   stored_12-28_2124: DEFENDER PREVAILS 3-0 -> CHALLENGER PREVAILS 3-0
+
+LOOK: 1760 sentences or entries of both seats or of none, changed only where the DEFENDER moved; whole in /tmp/claude-0/-home-claude/6883c67b-298d-5583-a27c-a88baefc6cfe/scratchpad/w2/eng/debate_simulator/runs/look_f5263b876_1bdbcf731_DEFENDER.txt
+   45 x - ⁣0 VS 0 ALARM (Ruling 176):
+   45 x - Re-examine every contested link, pressed verse, and collision against explicit [L1]-[L3] Scripture.
+   39 x - ⁣your grades leave 0 failed links on both sides (DEFENSE SELF-SUPPORTED / CHALLENGE SELF-SUPPORTED).
+   32 x + Can you explain how it is evident that Christ sprang out of Juda (Hebrews 7:14), given Numbers 1:2 and 1:18?
+   32 x + Also, how does your answer co-exist with scriptures like John 3:6 and Hebrews 2:16-17?
+   31 x - BOUNDED RECONSIDERATION (`E-RECON`, 0 vs 0 Alarm review):
+   31 x - Both chains currently stand at 0 failed links while the Central Enforcer had no differing items.
+   31 x - You keep the decision on every link, answer check, and collision.
+   31 x - - If on re-reading the record you change any link, answer check, or collision grade, emit one entry in `replies` with `"action":"ACCEPT"`, `"item_id"`, your `"new_grade"`, full 4-layer grounding (`layers.l1`..`layers.l4` and `links`), and e
+   31 x - exact 1611 KJV `pressed_verse`, verbatim `quoted_answer`, `why_not_fit`, and any matching `answer_check` updated to `MISSES`).
+   31 x - * On `ACCEPT -> DEFENDER_LINK_BROKEN` or `CHALLENGER_LINK_BROKEN`, you MUST include exact 1611 KJV `pressed_verse`, verbatim `quoted_answer` copied from that side's laid answer block at that verse, and `why_not_fit` (never copy `layers.l4` 
+   31 x - * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side's laid answer block when an answer block exists.
+   31 x - - KEYSTONE CONCEDE RULE (both sides):
+   31 x - On a keystone the Central Enforcer grades `CONCEDED` on that ground, `HOLD` stands only when the quoted words are not that side's own words, or when the rows do not set them against the keystone.
+   31 x - - `links`, one sentence for each lower layer the decision is argued from, at least two:
+   31 x - DISAGREEING ITEMS:
+   31 x - (none -- 0 vs 0 Alarm review only)
+   31 x - Include `result_statement` whether or not you change any grade.
+   31 x - {"replies":[{"item_id":"P1","action":"ACCEPT|HOLD","new_grade":"...","pressed_verse":"Book Ch:V \"exact KJV\" (required on ACCEPT break)","quoted_answer":"verbatim substring from laid answer block (required on ACCEPT break or MISSES)","why_
+   27 x - - If you keep all of your prior grades unchanged, return `{"replies":[],"result_statement":"..."}`.
+   27 x - - Any layerless, malformed, or contradictory reply is sent back once and, if still uncured, refused so your prior grade stands unchanged.
+   24 x + PRESS NOT ANSWERED:
+   24 x + EXIT INTERVIEW.
+   24 x + The verdict is stored.
+   24 x + Nothing you write here changes a vote, a grade or the result.
+   24 x + Your vote went to the CHALLENGER.
+   24 x + Small questions from our research team:
+   24 x + THE VERSES
+   24 x + Hebrews 7:14 -- G1537 ek:
+   24 x + Hebrews 7:14 -- G2962 kuriov:
+   24 x + Hebrews 7:14 -- G3762 ouden:
+   24 x + from οὐδέ and εἷς;
+   24 x + not even one (man, woman or thing), i.e.
+   24 x + none, nobody, nothing:--any (man), aught, man, neither any (thing), never (man), no (man), none (+ of these things), not (any, at all, -thing), nought.
+   24 x + Hebrews 7:14 -- G2420 ierwsunhv:
+   24 x + from ἱερός;
+   24 x + sacredness, i.e.
+   24 x + (by implication) the priestly office:--priesthood.
+   24 x + Hebrews 7:14 -- G3475 mwshv:
+   24 x + of Hebrew origin;
+   24 x + (מֹשֶׁה);
+   24 x + Moseus, Moses, or Mouses (i.e.
+   24 x + Mosheh), the Hebrew lawgiver:--Moses.
+   24 x + Hebrews 7:14 -- G2980 elalhsen:
+   24 x + a prolonged form of an otherwise obsolete verb;
+   24 x + to talk, i.e.
+   24 x + utter words:--preach, say, speak (after), talk, tell, utter.
+   24 x + Compare λέγω.
+   24 x + Quoted in:
+   24 x + Numbers 1:2 -- H5375 se.'U:
+   24 x + or נָסָה;
+   24 x + (Psalm 4:6 (אֲבַד)), a primitive root;
+   24 x + to lift, in a great variety of applications, literal and figurative, absolute and relative;
+   24 x + accept, advance, arise, (able to, (armor), suffer to) bear(-er, up), bring (forth), burn, carry (away), cast, contain, desire, ease, exact, exalt (self), extol, fetch, forgive, furnish, further, give, go on, help, high, hold up, honorable (
+   24 x + Numbers 1:2 -- H853 'et-:
+   24 x + Numbers 1:2 -- H7218 roSh:
+   24 x + from an unused root apparently meaning to shake;
+   24 x + the head (as most easily shaken), whether literal or figurative (in many applications, of place, time, rank, itc.);
+   24 x + band, beginning, captain, chapiter, chief(-est place, man, things), company, end, [idiom] every (man), excellent, first, forefront, (be-)head, height, (on) high(-est part, (priest)), [idiom] lead, [idiom] poor, principal, ruler, sum, top.
+   24 x + Numbers 1:2 -- H3605 kol-:
+   1700 more stand in that file: read it to its end
+
+WHERE THE RULES OF THE TWO SEATS DIFFER
+   core/missed_press_defender.ts: its pair for the other seat is not in this version
+   core/verdict_ledger.ts: 18 added lines name a seat; 12 have no twin for the other seat in the file
+      LOOK: import { defenderLinksWithMissedPress } from './missed_press_defender.ts';
+      LOOK: /** Links that failed by a missed press and by nothing else (`missed_press_defender.ts`). Absent where there is none. */
+      LOOK: defender_presses_on_links?: PressOnLink[] | null;
+      LOOK: const defenderPresses = (opts?.defender_presses_on_links || []).filter(p => !isNullLink(nulls, p.link));
+      LOOK: const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr, defenderPresses, sameVerse) : new Map<string, string[]>();
+      LOOK: defCalc.rawUnfootedSet.has(resultDefKeystoneId) ||
+      LOOK: defCalc.notAnswered.has(resultDefKeystoneId)));
+      LOOK: chalCalc.rawUnfootedSet.has(chalKeystoneId) ||
+      LOOK: chalCalc.notAnswered.has(chalKeystoneId)));
+      LOOK: `DEF ${derived.defense_standing} (breaks=${d.breaks}, unfooted=${d.unfooted}, conceded=${d.conceded}, narrow_cap=${d.narrow_cap}${notAnsweredTail(d)}, KS=${defKsDetailTag}${defLinksDetailSeg}) | ` +
+      LOOK: `CHAL ${derived.challenge_standing} (breaks=${c.breaks}, unfooted=${c.unfooted}, conceded=${c.conceded}, narrow_cap=${c.narrow_cap}${notAnsweredTail(c)}, KS=${chalKsDetailTag}${chalLinksDetailSeg})]`;
+      LOOK: const [defMissed, chalMissed] = [missedOf('DEF'), missedOf('CHAL')];
+   orchestrator/stages_panel.ts: 4 added lines name a seat; 4 have no twin for the other seat in the file
+      LOOK: import { missedPressFailsDefenderLinkEnabled, pressesOnDefenderLinks } from '../core/missed_press_defender.ts';
+      LOOK: const defenderPresses = missedPressFailsDefenderLinkEnabled()
+      LOOK: ? { defender_presses_on_links: pressesOnDefenderLinks(cp.canonical_checklist || (cp.rounds ? extractCanonicalChecklist(cp.rounds) : null)) }
+      LOOK: const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses };
+   orchestrator/stages_persist.ts: 4 added lines name a seat; 2 have no twin for the other seat in the file
+      LOOK: breakdown_def: derived?.def_breakdown ?? (ld ? { breaks: ld.def_breaks, unfooted: ld.def_unfooted, conceded: ld.def_conceded, narrow_cap: ld.def_narrow_cap, ...(ld.def_not_answered ? { not_answered: l
+      LOOK: breakdown_chal: derived?.chal_breakdown ?? (ld ? { breaks: ld.chal_breaks, unfooted: ld.chal_unfooted, conceded: ld.chal_conceded, narrow_cap: ld.chal_narrow_cap, ...(ld.chal_not_answered ? { not_answ
+   vercel-dashboard/lib/working_builds.ts: 1 added lines name a seat; 1 have no twin for the other seat in the file
+      LOOK: 'MISSED_PRESS_FAILS_DEFENDER_LINK_ENABLED',
+   vercel-dashboard/public/odv1.js: 2 added lines name a seat; 2 have no twin for the other seat in the file
+      LOOK: return {version:m[1],def_standing:m[2],def_breaks:Number(m[3]),def_unfooted:Number(m[4]),def_conceded:Number(m[5]),def_narrow_cap:Number(m[6]),def_not_answered:na('DEF'),keystone:nk(m[7]),def_sustaine
+      LOOK: h+='<div class="h2">Judges</div><div class="card"><div class="item"><div class="g"><span class="sub" style="white-space:normal">Every grade on this card shows '+esc(odVSideT(d))+'.</span></div></div>'
+   core/verdict_ledger.ts: 4 lines that name a seat are taken out, and not their twin
+      LOOK, taken out: defCalc.rawUnfootedSet.has(resultDefKeystoneId)));
+      LOOK, taken out: chalCalc.rawUnfootedSet.has(chalKeystoneId)));
+      LOOK, taken out: `DEF ${derived.defense_standing} (breaks=${d.breaks}, unfooted=${d.unfooted}, conceded=${d.conceded}, narrow_cap=${d.narrow_cap}, KS=${defKsDetailTag}${defLinksDetailSeg}) | ` +
+      LOOK, taken out: `CHAL ${derived.challenge_standing} (breaks=${c.breaks}, unfooted=${c.unfooted}, conceded=${c.conceded}, narrow_cap=${c.narrow_cap}, KS=${chalKsDetailTag}${chalLinksDetailSeg})]`;
+   orchestrator/stages_persist.ts: 2 lines that name a seat are taken out, and not their twin
+      LOOK, taken out: breakdown_def: derived?.def_breakdown ?? (ld ? { breaks: ld.def_breaks, unfooted: ld.def_unfooted, conceded: ld.def_conceded, narrow_cap: ld.def_narrow_cap, total: ld.def_breaks + ld.def_unfooted + ld
+      LOOK, taken out: breakdown_chal: derived?.chal_breakdown ?? (ld ? { breaks: ld.chal_breaks, unfooted: ld.chal_unfooted, conceded: ld.chal_conceded, narrow_cap: ld.chal_narrow_cap, total: ld.chal_breaks + ld.chal_unfoo
+   vercel-dashboard/public/odv1.js: 2 lines that name a seat are taken out, and not their twin
+      LOOK, taken out: return {version:m[1],def_standing:m[2],def_breaks:Number(m[3]),def_unfooted:Number(m[4]),def_conceded:Number(m[5]),def_narrow_cap:Number(m[6]),keystone:nk(m[7]),def_sustained_links:m[8]!==undefined?Nu
+      LOOK, taken out: h+='<div class="h2">Judges</div><div class="card"><div class="item"><div class="g"><span class="sub" style="white-space:normal">Every grade on this card shows '+esc(odVSideT(d))+'.</span></div></div>'
+
+f5263b876 beside 1bdbcf731, a build for the DEFENDER: 182 of 182 situations read; 577 changes of the DEFENDER; 157 situations where nothing of the DEFENDER moved; 1760 to LOOK at, all of them in /tmp/claude-0/-home-claude/6883c67b-298d-5583-a27c-a88baefc6cfe/scratchpad/w2/eng/debate_simulator/runs/look_f5263b876_1bdbcf731_DEFENDER.txt; 0 of the CHALLENGER, of both or not played.
+PASS

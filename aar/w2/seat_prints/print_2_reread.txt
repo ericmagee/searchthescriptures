@@ -1,0 +1,452 @@
+NOTE     every situation moved: there is none where each shared sentence must stand still. Play the whole set too
+
+LOOK: 410 sentences or entries of both seats or of none, changed only where the CHALLENGER moved; whole in /dev/shm/keepruns/look_1bdbcf731_05d780c88_CHALLENGER.txt
+   3 x - Can you explain how it is evident that Christ sprang out of Juda (Hebrews 7:14), given Numbers 1:2 and 1:18?
+   3 x - Also, how does your answer co-exist with scriptures like John 3:6 and Hebrews 2:16-17?
+   2 x - "oversight_answers":
+   2 x - "answer":
+   2 x - "CORRECTED",
+   2 x - "For the press that Joseph intended parting because he did not hold the child to be his, [CR3] \"I agree he was minded to part\" accepts the intended separation, while [CR4] \"The cause given is her open shame, which a husband can spare his 
+   2 x - "For the press that the Holy Ghost is the source of the begetting in Mary's womb, [CR4] \"The verse tells that what is conceived in her is of the Holy Ghost\" accepts the conception attribution, while [CR3] \"'Covenant-origin marker' is my i
+   2 x - Keystone D5 retains STANDS as an atomic footing grade on the exhibited Davidic-seed, Joseph-identification, and knowing inference, without resolving biological paternity at the collisions.
+   2 x - D1 STANDS on 2 Samuel 7:12, Acts 2:30, Romans 1:3, and the shared-humanity passages.
+   2 x - D2 STANDS on Luke 2:48's father designation and Joseph's stated Davidic house.
+   2 x - D3 STANDS as an exhibited covenant-origin and flesh–Spirit argument;
+   2 x - V8 is corrected to MEETS because the complete answer connects the conception attribution to its covenant, anointing, and prenatal-filling witnesses.
+   2 x - D4 STANDS on its independently exhibited marital, knowing-example, ancestry, and narrative-sequence grounds;
+   2 x - V5 is corrected to MEETS because the complete answer accepts parting and supplies the open-shame explanation alongside its separately grounded paternity inference.
+   2 x - V1, V2, V7, and V10 remain MISSES on the entered sheet.
+   2 x - P1, P4, P5, and P6 remain UNDERDETERMINED;
+   2 x - these corrections establish that the complete answers address their presses, not that the disputed biological conclusions are proved.
+   2 x - Keystone C4 retains STANDS on its independent conception inference from Matthew 1:20, Matthew 1:23, and Luke 1:35, not on the withdrawn specific maternal genealogy.
+   2 x - C1 and C2 retain STANDS.
+   2 x - C3 remains NARROWED_SPARED because the withdrawn Deuteronomy 25:6 analogy does not remove the independently supported household-and-reckoning position grounded in Luke 3:23, Matthew 1:24, and Luke 2:48.
+   2 x - V20, V21, V22, V26, V27, V28, and V30 remain MISSES on the entered sheet, and P7–P12 remain UNDERDETERMINED.
+   2 x - Only V5 and V8 are changed by this reply."
+   2 x - EXIT INTERVIEW.
+   2 x - The verdict is stored.
+   2 x - Nothing you write here changes a vote, a grade or the result.
+   2 x - Small questions from our research team:
+   2 x - THE VERSES
+   2 x - Hebrews 7:14 -- G1537 ek:
+   2 x - a primary preposition denoting origin (the point whence action or motion proceeds), from, out (of place, time, or cause;
+   2 x - often of completion.
+   2 x - Hebrews 7:14 -- G4271 prodhlon:
+   2 x - from πρό and δῆλος;
+   2 x - Hebrews 7:14 -- G2448 iouda:
+   2 x - of Hebrew origin (יְהוּדָה or perhaps יֻטָּה);
+   2 x - Judah (i.e.
+   2 x - Jehudah or Juttah), a part of (or place in) Palestine:--Judah.
+   2 x - Hebrews 7:14 -- G393 anatetalken:
+   2 x - from ἀνά and the base of τέλος;
+   2 x - to (cause to) arise:--(a-, make to) rise, at the rising of, spring (up), be up.
+   2 x - Hebrews 7:14 -- G2962 kuriov:
+   2 x - from (supremacy);
+   2 x - supreme in authority, i.e.
+   2 x - (as noun) controller;
+   2 x - by implication, Master (as a respectful title):-- God, Lord, master, Sir.
+   2 x - Hebrews 7:14 -- G5443 fulhn:
+   2 x - from φύω (compare φύλλον);
+   2 x - an offshoot, i.e.
+   2 x - race or clan:--kindred, tribe.
+   2 x - Hebrews 7:14 -- G3762 ouden:
+   2 x - from οὐδέ and εἷς;
+   2 x - not even one (man, woman or thing), i.e.
+   2 x - none, nobody, nothing:--any (man), aught, man, neither any (thing), never (man), no (man), none (+ of these things), not (any, at all, -thing), nought.
+   2 x - Hebrews 7:14 -- G2420 ierwsunhv:
+   2 x - from ἱερός;
+   2 x - sacredness, i.e.
+   2 x - (by implication) the priestly office:--priesthood.
+   2 x - Hebrews 7:14 -- G3475 mwshv:
+   2 x - of Hebrew origin;
+   2 x - (מֹשֶׁה);
+   2 x - Moseus, Moses, or Mouses (i.e.
+   350 more stand in that file: read it to its end
+
+WHERE THE RULES OF THE TWO SEATS DIFFER
+   core/missed_press_defender.ts and its pair: the same rule, seat words apart
+   core/verdict_ledger.ts: 5 added lines name a seat; 2 have no twin for the other seat in the file
+      LOOK: /** Links that failed by a missed press and by nothing else (`missed_press_defender.ts`, `missed_press_challenger.ts`). Absent where there is none. */
+      LOOK: const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr, defenderPresses, sameVerse) : challengerLinksWithMissedPress(ansArr, challengerPresses, sameVerse);
+   orchestrator/stages_panel.ts: 4 added lines name a seat; 1 have no twin for the other seat in the file
+      LOOK: const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses, ...challengerPresses };
+   vercel-dashboard/lib/working_builds.ts: 1 added lines name a seat; 0 have no twin for the other seat in the file
+   core/verdict_ledger.ts: 2 lines that name a seat are taken out, and not their twin
+      LOOK, taken out: /** Links that failed by a missed press and by nothing else (`missed_press_defender.ts`). Absent where there is none. */
+      LOOK, taken out: const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr, defenderPresses, sameVerse) : new Map<string, string[]>();
+   orchestrator/stages_panel.ts: 1 lines that name a seat are taken out, and not their twin
+      LOOK, taken out: const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses };
+
+1bdbcf731 beside 05d780c88, a build for the CHALLENGER: 1 of 1 situations read; 26 changes of the CHALLENGER; 0 situations where nothing of the CHALLENGER moved; 410 to LOOK at, all of them in /dev/shm/keepruns/look_1bdbcf731_05d780c88_CHALLENGER.txt; 0 of the DEFENDER, of both or not played.
+PASS
+NOTE     every situation moved: there is none where each shared sentence must stand still. Play the whole set too
+
+LOOK: 410 sentences or entries of both seats or of none, changed only where the CHALLENGER moved; whole in /dev/shm/keepruns/look_1bdbcf731_05d780c88_CHALLENGER.txt
+   3 x - Can you explain how it is evident that Christ sprang out of Juda (Hebrews 7:14), given Numbers 1:2 and 1:18?
+   3 x - Also, how does your answer co-exist with scriptures like John 3:6 and Hebrews 2:16-17?
+   2 x - "oversight_answers":
+   2 x - "answer":
+   2 x - "CORRECTED",
+   2 x - "For the press that Joseph intended parting because he did not hold the child to be his, [CR3] \"I agree he was minded to part\" accepts the intended separation, while [CR4] \"The cause given is her open shame, which a husband can spare his 
+   2 x - "For the press that the Holy Ghost is the source of the begetting in Mary's womb, [CR4] \"The verse tells that what is conceived in her is of the Holy Ghost\" accepts the conception attribution, while [CR3] \"'Covenant-origin marker' is my i
+   2 x - Keystone D5 retains STANDS as an atomic footing grade on the exhibited Davidic-seed, Joseph-identification, and knowing inference, without resolving biological paternity at the collisions.
+   2 x - D1 STANDS on 2 Samuel 7:12, Acts 2:30, Romans 1:3, and the shared-humanity passages.
+   2 x - D2 STANDS on Luke 2:48's father designation and Joseph's stated Davidic house.
+   2 x - D3 STANDS as an exhibited covenant-origin and flesh–Spirit argument;
+   2 x - V8 is corrected to MEETS because the complete answer connects the conception attribution to its covenant, anointing, and prenatal-filling witnesses.
+   2 x - D4 STANDS on its independently exhibited marital, knowing-example, ancestry, and narrative-sequence grounds;
+   2 x - V5 is corrected to MEETS because the complete answer accepts parting and supplies the open-shame explanation alongside its separately grounded paternity inference.
+   2 x - V1, V2, V7, and V10 remain MISSES on the entered sheet.
+   2 x - P1, P4, P5, and P6 remain UNDERDETERMINED;
+   2 x - these corrections establish that the complete answers address their presses, not that the disputed biological conclusions are proved.
+   2 x - Keystone C4 retains STANDS on its independent conception inference from Matthew 1:20, Matthew 1:23, and Luke 1:35, not on the withdrawn specific maternal genealogy.
+   2 x - C1 and C2 retain STANDS.
+   2 x - C3 remains NARROWED_SPARED because the withdrawn Deuteronomy 25:6 analogy does not remove the independently supported household-and-reckoning position grounded in Luke 3:23, Matthew 1:24, and Luke 2:48.
+   2 x - V20, V21, V22, V26, V27, V28, and V30 remain MISSES on the entered sheet, and P7–P12 remain UNDERDETERMINED.
+   2 x - Only V5 and V8 are changed by this reply."
+   2 x - EXIT INTERVIEW.
+   2 x - The verdict is stored.
+   2 x - Nothing you write here changes a vote, a grade or the result.
+   2 x - Small questions from our research team:
+   2 x - THE VERSES
+   2 x - Hebrews 7:14 -- G1537 ek:
+   2 x - a primary preposition denoting origin (the point whence action or motion proceeds), from, out (of place, time, or cause;
+   2 x - often of completion.
+   2 x - Hebrews 7:14 -- G4271 prodhlon:
+   2 x - from πρό and δῆλος;
+   2 x - Hebrews 7:14 -- G2448 iouda:
+   2 x - of Hebrew origin (יְהוּדָה or perhaps יֻטָּה);
+   2 x - Judah (i.e.
+   2 x - Jehudah or Juttah), a part of (or place in) Palestine:--Judah.
+   2 x - Hebrews 7:14 -- G393 anatetalken:
+   2 x - from ἀνά and the base of τέλος;
+   2 x - to (cause to) arise:--(a-, make to) rise, at the rising of, spring (up), be up.
+   2 x - Hebrews 7:14 -- G2962 kuriov:
+   2 x - from (supremacy);
+   2 x - supreme in authority, i.e.
+   2 x - (as noun) controller;
+   2 x - by implication, Master (as a respectful title):-- God, Lord, master, Sir.
+   2 x - Hebrews 7:14 -- G5443 fulhn:
+   2 x - from φύω (compare φύλλον);
+   2 x - an offshoot, i.e.
+   2 x - race or clan:--kindred, tribe.
+   2 x - Hebrews 7:14 -- G3762 ouden:
+   2 x - from οὐδέ and εἷς;
+   2 x - not even one (man, woman or thing), i.e.
+   2 x - none, nobody, nothing:--any (man), aught, man, neither any (thing), never (man), no (man), none (+ of these things), not (any, at all, -thing), nought.
+   2 x - Hebrews 7:14 -- G2420 ierwsunhv:
+   2 x - from ἱερός;
+   2 x - sacredness, i.e.
+   2 x - (by implication) the priestly office:--priesthood.
+   2 x - Hebrews 7:14 -- G3475 mwshv:
+   2 x - of Hebrew origin;
+   2 x - (מֹשֶׁה);
+   2 x - Moseus, Moses, or Mouses (i.e.
+   350 more stand in that file: read it to its end
+
+WHERE THE RULES OF THE TWO SEATS DIFFER
+   core/missed_press_defender.ts and its pair: the same rule, seat words apart
+   core/verdict_ledger.ts: 5 added lines name a seat; 2 have no twin for the other seat in the file
+      LOOK: /** Links that failed by a missed press and by nothing else (`missed_press_defender.ts`, `missed_press_challenger.ts`). Absent where there is none. */
+      LOOK: const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr, defenderPresses, sameVerse) : challengerLinksWithMissedPress(ansArr, challengerPresses, sameVerse);
+   orchestrator/stages_panel.ts: 4 added lines name a seat; 1 have no twin for the other seat in the file
+      LOOK: const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses, ...challengerPresses };
+   vercel-dashboard/lib/working_builds.ts: 1 added lines name a seat; 0 have no twin for the other seat in the file
+   core/verdict_ledger.ts: 2 lines that name a seat are taken out, and not their twin
+      LOOK, taken out: /** Links that failed by a missed press and by nothing else (`missed_press_defender.ts`). Absent where there is none. */
+      LOOK, taken out: const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr, defenderPresses, sameVerse) : new Map<string, string[]>();
+   orchestrator/stages_panel.ts: 1 lines that name a seat are taken out, and not their twin
+      LOOK, taken out: const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses };
+
+1bdbcf731 beside 05d780c88, a build for the CHALLENGER: 1 of 1 situations read; 26 changes of the CHALLENGER; 0 situations where nothing of the CHALLENGER moved; 410 to LOOK at, all of them in /dev/shm/keepruns/look_1bdbcf731_05d780c88_CHALLENGER.txt; 0 of the DEFENDER, of both or not played.
+PASS
+NOTE     every situation moved: there is none where each shared sentence must stand still. Play the whole set too
+
+LOOK: 410 sentences or entries of both seats or of none, changed only where the CHALLENGER moved; whole in /dev/shm/keepruns/look_1bdbcf731_05d780c88_CHALLENGER.txt
+   3 x - Can you explain how it is evident that Christ sprang out of Juda (Hebrews 7:14), given Numbers 1:2 and 1:18?
+   3 x - Also, how does your answer co-exist with scriptures like John 3:6 and Hebrews 2:16-17?
+   2 x - "oversight_answers":
+   2 x - "answer":
+   2 x - "CORRECTED",
+   2 x - "For the press that Joseph intended parting because he did not hold the child to be his, [CR3] \"I agree he was minded to part\" accepts the intended separation, while [CR4] \"The cause given is her open shame, which a husband can spare his 
+   2 x - "For the press that the Holy Ghost is the source of the begetting in Mary's womb, [CR4] \"The verse tells that what is conceived in her is of the Holy Ghost\" accepts the conception attribution, while [CR3] \"'Covenant-origin marker' is my i
+   2 x - Keystone D5 retains STANDS as an atomic footing grade on the exhibited Davidic-seed, Joseph-identification, and knowing inference, without resolving biological paternity at the collisions.
+   2 x - D1 STANDS on 2 Samuel 7:12, Acts 2:30, Romans 1:3, and the shared-humanity passages.
+   2 x - D2 STANDS on Luke 2:48's father designation and Joseph's stated Davidic house.
+   2 x - D3 STANDS as an exhibited covenant-origin and flesh–Spirit argument;
+   2 x - V8 is corrected to MEETS because the complete answer connects the conception attribution to its covenant, anointing, and prenatal-filling witnesses.
+   2 x - D4 STANDS on its independently exhibited marital, knowing-example, ancestry, and narrative-sequence grounds;
+   2 x - V5 is corrected to MEETS because the complete answer accepts parting and supplies the open-shame explanation alongside its separately grounded paternity inference.
+   2 x - V1, V2, V7, and V10 remain MISSES on the entered sheet.
+   2 x - P1, P4, P5, and P6 remain UNDERDETERMINED;
+   2 x - these corrections establish that the complete answers address their presses, not that the disputed biological conclusions are proved.
+   2 x - Keystone C4 retains STANDS on its independent conception inference from Matthew 1:20, Matthew 1:23, and Luke 1:35, not on the withdrawn specific maternal genealogy.
+   2 x - C1 and C2 retain STANDS.
+   2 x - C3 remains NARROWED_SPARED because the withdrawn Deuteronomy 25:6 analogy does not remove the independently supported household-and-reckoning position grounded in Luke 3:23, Matthew 1:24, and Luke 2:48.
+   2 x - V20, V21, V22, V26, V27, V28, and V30 remain MISSES on the entered sheet, and P7–P12 remain UNDERDETERMINED.
+   2 x - Only V5 and V8 are changed by this reply."
+   2 x - EXIT INTERVIEW.
+   2 x - The verdict is stored.
+   2 x - Nothing you write here changes a vote, a grade or the result.
+   2 x - Small questions from our research team:
+   2 x - THE VERSES
+   2 x - Hebrews 7:14 -- G1537 ek:
+   2 x - a primary preposition denoting origin (the point whence action or motion proceeds), from, out (of place, time, or cause;
+   2 x - often of completion.
+   2 x - Hebrews 7:14 -- G4271 prodhlon:
+   2 x - from πρό and δῆλος;
+   2 x - Hebrews 7:14 -- G2448 iouda:
+   2 x - of Hebrew origin (יְהוּדָה or perhaps יֻטָּה);
+   2 x - Judah (i.e.
+   2 x - Jehudah or Juttah), a part of (or place in) Palestine:--Judah.
+   2 x - Hebrews 7:14 -- G393 anatetalken:
+   2 x - from ἀνά and the base of τέλος;
+   2 x - to (cause to) arise:--(a-, make to) rise, at the rising of, spring (up), be up.
+   2 x - Hebrews 7:14 -- G2962 kuriov:
+   2 x - from (supremacy);
+   2 x - supreme in authority, i.e.
+   2 x - (as noun) controller;
+   2 x - by implication, Master (as a respectful title):-- God, Lord, master, Sir.
+   2 x - Hebrews 7:14 -- G5443 fulhn:
+   2 x - from φύω (compare φύλλον);
+   2 x - an offshoot, i.e.
+   2 x - race or clan:--kindred, tribe.
+   2 x - Hebrews 7:14 -- G3762 ouden:
+   2 x - from οὐδέ and εἷς;
+   2 x - not even one (man, woman or thing), i.e.
+   2 x - none, nobody, nothing:--any (man), aught, man, neither any (thing), never (man), no (man), none (+ of these things), not (any, at all, -thing), nought.
+   2 x - Hebrews 7:14 -- G2420 ierwsunhv:
+   2 x - from ἱερός;
+   2 x - sacredness, i.e.
+   2 x - (by implication) the priestly office:--priesthood.
+   2 x - Hebrews 7:14 -- G3475 mwshv:
+   2 x - of Hebrew origin;
+   2 x - (מֹשֶׁה);
+   2 x - Moseus, Moses, or Mouses (i.e.
+   350 more stand in that file: read it to its end
+
+WHERE THE RULES OF THE TWO SEATS DIFFER
+   core/missed_press_defender.ts and its pair: the same rule, seat words apart
+   core/verdict_ledger.ts: 5 added lines name a seat; 2 have no twin for the other seat in the file
+      LOOK: /** Links that failed by a missed press and by nothing else (`missed_press_defender.ts`, `missed_press_challenger.ts`). Absent where there is none. */
+      LOOK: const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr, defenderPresses, sameVerse) : challengerLinksWithMissedPress(ansArr, challengerPresses, sameVerse);
+   orchestrator/stages_panel.ts: 4 added lines name a seat; 1 have no twin for the other seat in the file
+      LOOK: const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses, ...challengerPresses };
+   vercel-dashboard/lib/working_builds.ts: 1 added lines name a seat; 0 have no twin for the other seat in the file
+   core/verdict_ledger.ts: 2 lines that name a seat are taken out, and not their twin
+      LOOK, taken out: /** Links that failed by a missed press and by nothing else (`missed_press_defender.ts`). Absent where there is none. */
+      LOOK, taken out: const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr, defenderPresses, sameVerse) : new Map<string, string[]>();
+   orchestrator/stages_panel.ts: 1 lines that name a seat are taken out, and not their twin
+      LOOK, taken out: const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses };
+
+1bdbcf731 beside 05d780c88, a build for the CHALLENGER: 1 of 1 situations read; 26 changes of the CHALLENGER; 0 situations where nothing of the CHALLENGER moved; 410 to LOOK at, all of them in /dev/shm/keepruns/look_1bdbcf731_05d780c88_CHALLENGER.txt; 0 of the DEFENDER, of both or not played.
+PASS
+NOTE     every situation moved: there is none where each shared sentence must stand still. Play the whole set too
+
+LOOK: 410 sentences or entries of both seats or of none, changed only where the CHALLENGER moved; whole in /dev/shm/keepruns/look_1bdbcf731_05d780c88_CHALLENGER.txt
+   3 x - Can you explain how it is evident that Christ sprang out of Juda (Hebrews 7:14), given Numbers 1:2 and 1:18?
+   3 x - Also, how does your answer co-exist with scriptures like John 3:6 and Hebrews 2:16-17?
+   2 x - "oversight_answers":
+   2 x - "answer":
+   2 x - "CORRECTED",
+   2 x - "For the press that Joseph intended parting because he did not hold the child to be his, [CR3] \"I agree he was minded to part\" accepts the intended separation, while [CR4] \"The cause given is her open shame, which a husband can spare his 
+   2 x - "For the press that the Holy Ghost is the source of the begetting in Mary's womb, [CR4] \"The verse tells that what is conceived in her is of the Holy Ghost\" accepts the conception attribution, while [CR3] \"'Covenant-origin marker' is my i
+   2 x - Keystone D5 retains STANDS as an atomic footing grade on the exhibited Davidic-seed, Joseph-identification, and knowing inference, without resolving biological paternity at the collisions.
+   2 x - D1 STANDS on 2 Samuel 7:12, Acts 2:30, Romans 1:3, and the shared-humanity passages.
+   2 x - D2 STANDS on Luke 2:48's father designation and Joseph's stated Davidic house.
+   2 x - D3 STANDS as an exhibited covenant-origin and flesh–Spirit argument;
+   2 x - V8 is corrected to MEETS because the complete answer connects the conception attribution to its covenant, anointing, and prenatal-filling witnesses.
+   2 x - D4 STANDS on its independently exhibited marital, knowing-example, ancestry, and narrative-sequence grounds;
+   2 x - V5 is corrected to MEETS because the complete answer accepts parting and supplies the open-shame explanation alongside its separately grounded paternity inference.
+   2 x - V1, V2, V7, and V10 remain MISSES on the entered sheet.
+   2 x - P1, P4, P5, and P6 remain UNDERDETERMINED;
+   2 x - these corrections establish that the complete answers address their presses, not that the disputed biological conclusions are proved.
+   2 x - Keystone C4 retains STANDS on its independent conception inference from Matthew 1:20, Matthew 1:23, and Luke 1:35, not on the withdrawn specific maternal genealogy.
+   2 x - C1 and C2 retain STANDS.
+   2 x - C3 remains NARROWED_SPARED because the withdrawn Deuteronomy 25:6 analogy does not remove the independently supported household-and-reckoning position grounded in Luke 3:23, Matthew 1:24, and Luke 2:48.
+   2 x - V20, V21, V22, V26, V27, V28, and V30 remain MISSES on the entered sheet, and P7–P12 remain UNDERDETERMINED.
+   2 x - Only V5 and V8 are changed by this reply."
+   2 x - EXIT INTERVIEW.
+   2 x - The verdict is stored.
+   2 x - Nothing you write here changes a vote, a grade or the result.
+   2 x - Small questions from our research team:
+   2 x - THE VERSES
+   2 x - Hebrews 7:14 -- G1537 ek:
+   2 x - a primary preposition denoting origin (the point whence action or motion proceeds), from, out (of place, time, or cause;
+   2 x - often of completion.
+   2 x - Hebrews 7:14 -- G4271 prodhlon:
+   2 x - from πρό and δῆλος;
+   2 x - Hebrews 7:14 -- G2448 iouda:
+   2 x - of Hebrew origin (יְהוּדָה or perhaps יֻטָּה);
+   2 x - Judah (i.e.
+   2 x - Jehudah or Juttah), a part of (or place in) Palestine:--Judah.
+   2 x - Hebrews 7:14 -- G393 anatetalken:
+   2 x - from ἀνά and the base of τέλος;
+   2 x - to (cause to) arise:--(a-, make to) rise, at the rising of, spring (up), be up.
+   2 x - Hebrews 7:14 -- G2962 kuriov:
+   2 x - from (supremacy);
+   2 x - supreme in authority, i.e.
+   2 x - (as noun) controller;
+   2 x - by implication, Master (as a respectful title):-- God, Lord, master, Sir.
+   2 x - Hebrews 7:14 -- G5443 fulhn:
+   2 x - from φύω (compare φύλλον);
+   2 x - an offshoot, i.e.
+   2 x - race or clan:--kindred, tribe.
+   2 x - Hebrews 7:14 -- G3762 ouden:
+   2 x - from οὐδέ and εἷς;
+   2 x - not even one (man, woman or thing), i.e.
+   2 x - none, nobody, nothing:--any (man), aught, man, neither any (thing), never (man), no (man), none (+ of these things), not (any, at all, -thing), nought.
+   2 x - Hebrews 7:14 -- G2420 ierwsunhv:
+   2 x - from ἱερός;
+   2 x - sacredness, i.e.
+   2 x - (by implication) the priestly office:--priesthood.
+   2 x - Hebrews 7:14 -- G3475 mwshv:
+   2 x - of Hebrew origin;
+   2 x - (מֹשֶׁה);
+   2 x - Moseus, Moses, or Mouses (i.e.
+   350 more stand in that file: read it to its end
+
+WHERE THE RULES OF THE TWO SEATS DIFFER
+   core/missed_press_defender.ts and its pair: the same rule, seat words apart
+   core/verdict_ledger.ts: 5 added lines name a seat; 2 have no twin for the other seat in the file
+      LOOK: /** Links that failed by a missed press and by nothing else (`missed_press_defender.ts`, `missed_press_challenger.ts`). Absent where there is none. */
+      LOOK: const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr, defenderPresses, sameVerse) : challengerLinksWithMissedPress(ansArr, challengerPresses, sameVerse);
+   orchestrator/stages_panel.ts: 4 added lines name a seat; 1 have no twin for the other seat in the file
+      LOOK: const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses, ...challengerPresses };
+   vercel-dashboard/lib/working_builds.ts: 1 added lines name a seat; 0 have no twin for the other seat in the file
+   core/verdict_ledger.ts: 2 lines that name a seat are taken out, and not their twin
+      LOOK, taken out: /** Links that failed by a missed press and by nothing else (`missed_press_defender.ts`). Absent where there is none. */
+      LOOK, taken out: const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr, defenderPresses, sameVerse) : new Map<string, string[]>();
+   orchestrator/stages_panel.ts: 1 lines that name a seat are taken out, and not their twin
+      LOOK, taken out: const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses };
+
+1bdbcf731 beside 05d780c88, a build for the CHALLENGER: 1 of 1 situations read; 26 changes of the CHALLENGER; 0 situations where nothing of the CHALLENGER moved; 410 to LOOK at, all of them in /dev/shm/keepruns/look_1bdbcf731_05d780c88_CHALLENGER.txt; 0 of the DEFENDER, of both or not played.
+PASS
+NOTE     every situation moved: there is none where each shared sentence must stand still. Play the whole set too
+
+LOOK: 410 sentences or entries of both seats or of none, changed only where the CHALLENGER moved; whole in /dev/shm/keepruns/look_1bdbcf731_05d780c88_CHALLENGER.txt
+   3 x - Can you explain how it is evident that Christ sprang out of Juda (Hebrews 7:14), given Numbers 1:2 and 1:18?
+   3 x - Also, how does your answer co-exist with scriptures like John 3:6 and Hebrews 2:16-17?
+   2 x - "oversight_answers":
+   2 x - "answer":
+   2 x - "CORRECTED",
+   2 x - "For the press that Joseph intended parting because he did not hold the child to be his, [CR3] \"I agree he was minded to part\" accepts the intended separation, while [CR4] \"The cause given is her open shame, which a husband can spare his 
+   2 x - "For the press that the Holy Ghost is the source of the begetting in Mary's womb, [CR4] \"The verse tells that what is conceived in her is of the Holy Ghost\" accepts the conception attribution, while [CR3] \"'Covenant-origin marker' is my i
+   2 x - Keystone D5 retains STANDS as an atomic footing grade on the exhibited Davidic-seed, Joseph-identification, and knowing inference, without resolving biological paternity at the collisions.
+   2 x - D1 STANDS on 2 Samuel 7:12, Acts 2:30, Romans 1:3, and the shared-humanity passages.
+   2 x - D2 STANDS on Luke 2:48's father designation and Joseph's stated Davidic house.
+   2 x - D3 STANDS as an exhibited covenant-origin and flesh–Spirit argument;
+   2 x - V8 is corrected to MEETS because the complete answer connects the conception attribution to its covenant, anointing, and prenatal-filling witnesses.
+   2 x - D4 STANDS on its independently exhibited marital, knowing-example, ancestry, and narrative-sequence grounds;
+   2 x - V5 is corrected to MEETS because the complete answer accepts parting and supplies the open-shame explanation alongside its separately grounded paternity inference.
+   2 x - V1, V2, V7, and V10 remain MISSES on the entered sheet.
+   2 x - P1, P4, P5, and P6 remain UNDERDETERMINED;
+   2 x - these corrections establish that the complete answers address their presses, not that the disputed biological conclusions are proved.
+   2 x - Keystone C4 retains STANDS on its independent conception inference from Matthew 1:20, Matthew 1:23, and Luke 1:35, not on the withdrawn specific maternal genealogy.
+   2 x - C1 and C2 retain STANDS.
+   2 x - C3 remains NARROWED_SPARED because the withdrawn Deuteronomy 25:6 analogy does not remove the independently supported household-and-reckoning position grounded in Luke 3:23, Matthew 1:24, and Luke 2:48.
+   2 x - V20, V21, V22, V26, V27, V28, and V30 remain MISSES on the entered sheet, and P7–P12 remain UNDERDETERMINED.
+   2 x - Only V5 and V8 are changed by this reply."
+   2 x - EXIT INTERVIEW.
+   2 x - The verdict is stored.
+   2 x - Nothing you write here changes a vote, a grade or the result.
+   2 x - Small questions from our research team:
+   2 x - THE VERSES
+   2 x - Hebrews 7:14 -- G1537 ek:
+   2 x - a primary preposition denoting origin (the point whence action or motion proceeds), from, out (of place, time, or cause;
+   2 x - often of completion.
+   2 x - Hebrews 7:14 -- G4271 prodhlon:
+   2 x - from πρό and δῆλος;
+   2 x - Hebrews 7:14 -- G2448 iouda:
+   2 x - of Hebrew origin (יְהוּדָה or perhaps יֻטָּה);
+   2 x - Judah (i.e.
+   2 x - Jehudah or Juttah), a part of (or place in) Palestine:--Judah.
+   2 x - Hebrews 7:14 -- G393 anatetalken:
+   2 x - from ἀνά and the base of τέλος;
+   2 x - to (cause to) arise:--(a-, make to) rise, at the rising of, spring (up), be up.
+   2 x - Hebrews 7:14 -- G2962 kuriov:
+   2 x - from (supremacy);
+   2 x - supreme in authority, i.e.
+   2 x - (as noun) controller;
+   2 x - by implication, Master (as a respectful title):-- God, Lord, master, Sir.
+   2 x - Hebrews 7:14 -- G5443 fulhn:
+   2 x - from φύω (compare φύλλον);
+   2 x - an offshoot, i.e.
+   2 x - race or clan:--kindred, tribe.
+   2 x - Hebrews 7:14 -- G3762 ouden:
+   2 x - from οὐδέ and εἷς;
+   2 x - not even one (man, woman or thing), i.e.
+   2 x - none, nobody, nothing:--any (man), aught, man, neither any (thing), never (man), no (man), none (+ of these things), not (any, at all, -thing), nought.
+   2 x - Hebrews 7:14 -- G2420 ierwsunhv:
+   2 x - from ἱερός;
+   2 x - sacredness, i.e.
+   2 x - (by implication) the priestly office:--priesthood.
+   2 x - Hebrews 7:14 -- G3475 mwshv:
+   2 x - of Hebrew origin;
+   2 x - (מֹשֶׁה);
+   2 x - Moseus, Moses, or Mouses (i.e.
+   350 more stand in that file: read it to its end
+
+WHERE THE RULES OF THE TWO SEATS DIFFER
+   core/missed_press_defender.ts and its pair: the same rule, seat words apart
+   core/verdict_ledger.ts: 5 added lines name a seat; 2 have no twin for the other seat in the file
+      LOOK: /** Links that failed by a missed press and by nothing else (`missed_press_defender.ts`, `missed_press_challenger.ts`). Absent where there is none. */
+      LOOK: const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr, defenderPresses, sameVerse) : challengerLinksWithMissedPress(ansArr, challengerPresses, sameVerse);
+   orchestrator/stages_panel.ts: 4 added lines name a seat; 1 have no twin for the other seat in the file
+      LOOK: const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses, ...challengerPresses };
+   vercel-dashboard/lib/working_builds.ts: 1 added lines name a seat; 0 have no twin for the other seat in the file
+   core/verdict_ledger.ts: 2 lines that name a seat are taken out, and not their twin
+      LOOK, taken out: /** Links that failed by a missed press and by nothing else (`missed_press_defender.ts`). Absent where there is none. */
+      LOOK, taken out: const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr, defenderPresses, sameVerse) : new Map<string, string[]>();
+   orchestrator/stages_panel.ts: 1 lines that name a seat are taken out, and not their twin
+      LOOK, taken out: const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses };
+
+1bdbcf731 beside 05d780c88, a build for the CHALLENGER: 1 of 1 situations read; 26 changes of the CHALLENGER; 0 situations where nothing of the CHALLENGER moved; 410 to LOOK at, all of them in /dev/shm/keepruns/look_1bdbcf731_05d780c88_CHALLENGER.txt; 0 of the DEFENDER, of both or not played.
+PASS
+NOTE     every situation moved: there is none where each shared sentence must stand still. Play the whole set too
+
+LOOK: 27 sentences or entries of both seats or of none, changed only where the CHALLENGER moved; whole in /dev/shm/keepruns/look_1bdbcf731_05d780c88_CHALLENGER.txt
+   1 x - bad_testimony_dashboard.student_report.first_judging_sheets.ergo: KEYSTONE HELD, 5/6 LINKS SUSTAINED, 1 NOT CHALLENGED:
+   1 x - bad_testimony_dashboard.student_report.first_judging_sheets.ergo: one link failed, the side won, and its keystone was challenged and held.
+   1 x - bad_testimony_dashboard.student_report.first_judging_sheets.ergo: -- 1 FAILED: (2)
+   1 x - bad_testimony_dashboard.student_report.first_judging_sheets.ergo: 4 LINKS OPEN:
+   1 x - bad_testimony_dashboard.student_report.first_judging_sheets.ergo: 3 (total=1:
+   1 x - bad_testimony_dashboard.student_report.first_judging_sheets.ergo: breaks=1, unfooted=0, conceded=0, narrow_cap=0)
+   1 x + bad_testimony_dashboard.student_report.first_judging_sheets.ergo: UNDERDETERMINED
+   1 x + bad_testimony_dashboard.student_report.first_judging_sheets.ergo: COLLAPSED, 3/6 LINKS SUSTAINED, 1 NOT CHALLENGED:
+   1 x + bad_testimony_dashboard.student_report.first_judging_sheets.ergo: two or more links failed.
+   1 x + bad_testimony_dashboard.student_report.first_judging_sheets.ergo: -- 3 FAILED:
+   1 x + bad_testimony_dashboard.student_report.first_judging_sheets.ergo: PRESS NOT ANSWERED:
+   1 x + bad_testimony_dashboard.student_report.first_judging_sheets.ergo: 3 LINKS OPEN:
+   1 x + bad_testimony_dashboard.student_report.first_judging_sheets.ergo: 3 (total=3:
+   1 x + bad_testimony_dashboard.student_report.first_judging_sheets.ergo: breaks=1, unfooted=0, conceded=0, narrow_cap=0, not_answered=2)
+   1 x + bad_testimony_dashboard.student_report.first_judging_sheets.ergo: UNDERDETERMINED;
+   1 x - 4 LINKS OPEN:
+   1 x - ONE LINK FAILED, 5/6 LINKS SUSTAINED, 1 NOT CHALLENGED -- 1 FAILED:
+   1 x - 3 (total=1:
+   1 x - breaks=1, unfooted=0, conceded=0, narrow_cap=0)
+   1 x + 3 LINKS OPEN:
+   1 x + UNDERDETERMINED
+   1 x + COLLAPSED, 3/6 LINKS SUSTAINED, 1 NOT CHALLENGED:
+   1 x + two or more links failed.
+   1 x + -- 3 FAILED:
+   1 x + PRESS NOT ANSWERED:
+   1 x + 3 (total=3:
+   1 x + breaks=1, unfooted=0, conceded=0, narrow_cap=0, not_answered=2)
+
+WHERE THE RULES OF THE TWO SEATS DIFFER
+   core/missed_press_defender.ts and its pair: the same rule, seat words apart
+   core/verdict_ledger.ts: 5 added lines name a seat; 2 have no twin for the other seat in the file
+      LOOK: /** Links that failed by a missed press and by nothing else (`missed_press_defender.ts`, `missed_press_challenger.ts`). Absent where there is none. */
+      LOOK: const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr, defenderPresses, sameVerse) : challengerLinksWithMissedPress(ansArr, challengerPresses, sameVerse);
+   orchestrator/stages_panel.ts: 4 added lines name a seat; 1 have no twin for the other seat in the file
+      LOOK: const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses, ...challengerPresses };
+   vercel-dashboard/lib/working_builds.ts: 1 added lines name a seat; 0 have no twin for the other seat in the file
+   core/verdict_ledger.ts: 2 lines that name a seat are taken out, and not their twin
+      LOOK, taken out: /** Links that failed by a missed press and by nothing else (`missed_press_defender.ts`). Absent where there is none. */
+      LOOK, taken out: const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr, defenderPresses, sameVerse) : new Map<string, string[]>();
+   orchestrator/stages_panel.ts: 1 lines that name a seat are taken out, and not their twin
+      LOOK, taken out: const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses };
+
+1bdbcf731 beside 05d780c88, a build for the CHALLENGER: 1 of 1 situations read; 20 changes of the CHALLENGER; 0 situations where nothing of the CHALLENGER moved; 27 to LOOK at, all of them in /dev/shm/keepruns/look_1bdbcf731_05d780c88_CHALLENGER.txt; 0 of the DEFENDER, of both or not played.
+PASS

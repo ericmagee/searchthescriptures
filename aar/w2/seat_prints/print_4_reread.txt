@@ -1,0 +1,76 @@
+NOTE     every situation moved: there is none where each shared sentence must stand still. Play the whole set too
+
+LOOK: 617 sentences or entries of both seats or of none, changed only where the CHALLENGER moved; whole in /dev/shm/keepruns/look_b6d7bccae_8355f34be_CHALLENGER.txt
+   42 x + it begins with "OPEN:
+   42 x + (a)" or "OPEN:
+   42 x + (b)".
+   37 x + A final "MISSES" or "UNANSWERED" on a press that the Defender laid on a Challenger link fails that Challenger link, once.
+   11 x + Where the link is the Challenger's, the answer check of the verse that you name as left unmet is then "MISSES", and the Challenger link fails by Commitment 5, though no rows break it.
+   11 x + On a Challenger link the ground names its case:
+   10 x + "Mary, already espoused, states that she knows no man."
+   10 x + "Within that span the stated means is the Holy Ghost and the power of the Highest."
+   10 x + "This account tells the woman's own word that she knows no man."
+   10 x + "This account tells how the conception shall be."
+   10 x + "Then said Mary unto the angel, How shall this be, seeing I know not a man?"
+   10 x + "And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee:
+   10 x + therefore also that holy thing which shall be born of thee shall be called the Son of God."
+   10 x + Heb.
+   10 x + [L3] Luke 1:32:
+   10 x + "He shall be great, and shall be called the Son of the Highest:
+   10 x + and the Lord God shall give unto him the throne of his father David:"
+   10 x + [L3] Luke 1:13:
+   10 x + "But the angel said unto him, Fear not, Zacharias:
+   10 x + for thy prayer is heard;
+   10 x + and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John."
+   10 x + [L1] Luke 1:34:
+   10 x + [L3] Luke 1:35:
+   10 x + [L3] Judges 13:3:
+   10 x + "And the angel of the LORD appeared unto the woman, and said unto her, Behold now, thou [art] barren, and bearest not:
+   10 x + but thou shalt conceive, and bear a son."
+   10 x + [L3] 2 Kings 4:16:
+   10 x + "And he said, About this season, according to the time of life, thou shalt embrace a son.
+   10 x + And she said, Nay, my lord, [thou] man of God, do not lie unto thine handmaid.
+   10 x + [season:
+   10 x + set time]"
+   10 x + [L3] Luke 1:31:
+   10 x + "And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS."
+   10 x + [L1] Luke 1:35:
+   10 x + [L2] "overshadow" is episkiazo (G1982):
+   10 x + [L3] Acts 1:8:
+   10 x + "But ye shall receive power, after that the Holy Ghost is come upon you:
+   10 x + and ye shall be witnesses unto me both in Jerusalem, and in all Judaea, and in Samaria, and unto the uttermost part of the earth.
+   10 x + [power...:
+   10 x + or, the power of the Holy Ghost coming upon you]"
+   10 x + [L3] Matthew 17:5:
+   10 x + "While he yet spake, behold, a bright cloud overshadowed them:
+   10 x + and behold a voice out of the cloud, which said, This is my beloved Son, in whom I am well pleased;
+   10 x + hear ye him."
+   10 x + [L3] Luke 1:36:
+   10 x + "And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age:
+   10 x + and this is the sixth month with her, who was called barren."
+   10 x + [L3] Luke 1:37:
+   10 x + "For with God nothing shall be impossible."
+   10 x + [L3] Genesis 18:14:
+   10 x + "Is any thing too hard for the LORD? At the time appointed I will return unto thee, according to the time of life, and Sarah shall have a son."
+   10 x + [L4] The dio kai ('therefore') in v.35 connects back to v.32, not forward to biological divine paternity.
+   10 x + [L3] Luke 1:39:
+   10 x + "And Mary arose in those days, and went into the hill country with haste, into a city of Juda;"
+   10 x + [L3] Luke 1:42:
+   10 x + "And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb."
+   10 x + [L3] Luke 1:43:
+   10 x + "And whence [is] this to me, that the mother of my Lord should come to me?"
+   10 x + [L4] The conception is future at Luke 1:31 and present by Luke 1:42.
+   10 x + [L3] Genesis 24:16:
+   557 more stand in that file: read it to its end
+
+WHERE THE RULES OF THE TWO SEATS DIFFER
+   core/missed_press_defender.ts and its pair: the same rule, seat words apart
+   core/missed_press_words_defender.ts and its pair: the same rule, seat words apart
+   core/missed_press_page.ts: 4 added lines name a seat; 1 have no twin for the other seat in the file
+      LOOK: side === 'DEFENDER' ? defenderMissedPressWordsOn() : side === 'CHALLENGER' && challengerMissedPressWordsOn();
+   vercel-dashboard/lib/working_builds.ts: 1 added lines name a seat; 0 have no twin for the other seat in the file
+   core/missed_press_page.ts: 1 lines that name a seat are taken out, and not their twin
+      LOOK, taken out: side === 'DEFENDER' && defenderMissedPressWordsOn();
+
+b6d7bccae beside 8355f34be, a build for the CHALLENGER: 1 of 1 situations read; 243 changes of the CHALLENGER; 0 situations where nothing of the CHALLENGER moved; 617 to LOOK at, all of them in /dev/shm/keepruns/look_b6d7bccae_8355f34be_CHALLENGER.txt; 0 of the DEFENDER, of both or not played.
+PASS

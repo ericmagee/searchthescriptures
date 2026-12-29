@@ -1,0 +1,130 @@
+FAIL     cleared_by_both_12-28_1901
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_minimax4#1: its sentences stand in another order, first at: ITEM V27 (answer_check -- CHALLENGER 2 Samuel 7:12):
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_minimax4#1: - BLOCK 34, ANSWER (CHALLENGER), [DR3]:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_minimax4#1: - BLOCK 35, ANSWER (CHALLENGER), [DR3]:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_minimax4#1: - BLOCK 36, ANSWER (CHALLENGER), [DR3]:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_minimax4#1: - BLOCK 37, ANSWER (CHALLENGER), [DR4]:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_minimax4#1: + BLOCK 41, ANSWER (CHALLENGER), [DR4]:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_minimax4#1: + BLOCK 42, ANSWER (CHALLENGER), [DR3]:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_minimax4#1: + BLOCK 43, ANSWER (CHALLENGER), [DR3]:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_minimax4#1: + BLOCK 44, ANSWER (CHALLENGER), [DR3]:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_sol#1: - BLOCK 13, ANSWER (CHALLENGER), [DR3]:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_sol#1: - BLOCK 14, ANSWER (CHALLENGER), [DR3]:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_sol#1: - BLOCK 15, ANSWER (CHALLENGER), [DR3]:
+   and 16 more
+   and 100 already printed above
+FAIL     stored_12-28_1901
+
+   and 127 already printed above
+FAIL     break_rows_kept_final_oversight_defender
+   CHALLENGER CHANGED, the record: - enforcer_log[]: {"cure_reason":"Pass 1 failed Step 2; queued for dedicated fresh-step retry: C5:CHALLENGER explicitly headed C5 as \"NARROWED TO\"; STANDS is invalid for a link headed NARROWED TO. Re-grade C5 as either NARROWED_SPARED or CONCEDED based on the debate record.","cure_stat
+FAIL     stored_12-28
+   CHALLENGER CHANGED, the record: - enforcer_log[]: {"cure_reason":"Parsed 13/4 structured reconsideration replies","cure_status":"REPLIED","item":"C1,P7,P9,P12","judge_model":"meta/muse-spark-1.3","kind":"sendback","rule":"E-RECON","seat":"spark","seat_role":"panel"}
+   CHALLENGER CHANGED, the record: - enforcer_log[]: {"cure_reason":"Final-Item Oversight emitted 25 decisions across 16 review items; VETOS=[spark:C1,sol:V22,sol:V23,sol:V24,sol:V25,sol:V26,sol:P5,sol:P7,chatgpt:P3,chatgpt:P4,chatgpt:P5,chatgpt:P7]; trailing_brackets_trimmed=\"}\"","cure_status":"RECORDED","item":"16_ITE
+   CHALLENGER CHANGED, the record: + enforcer_log[]: {"cure_reason":"Parsed 13/7 structured reconsideration replies","cure_status":"REPLIED","item":"C1,P3,P4,P5,P7,P9,P12","judge_model":"meta/muse-spark-1.3","kind":"sendback","rule":"E-RECON","seat":"spark","seat_role":"panel"}
+   CHALLENGER CHANGED, the record: + enforcer_log[]: {"cure_reason":"Final-Item Oversight emitted 25 decisions across 20 review items; VETOS=[spark:C1,sol:V22,sol:V23,sol:V24,sol:V25,sol:V26,sol:P5,sol:P7,chatgpt:P3,chatgpt:P4,chatgpt:P5,chatgpt:P7]; trailing_brackets_trimmed=\"}\"","cure_status":"RECORDED","item":"20_ITE
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_spark#1: + [L4] You say "His flesh is by Mary (C4)." Every man is "by the woman", men whose fathers are known included, and "all things of God" stands over that birth.
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_spark#1: + The challenger granted [DR1] "His flesh is real and of David's seed." By my inference, my chain carries that seed to him through Joseph.
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_sol#1: + "C1",
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_sol#1: + "CHALLENGER",
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_sol#1: + **C1 (keystone):** What was in Mary was begotten of the Holy Ghost, so Christ had no biological father.
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_sol#1: + [DR4] \"**C1:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_sol#1: + CHALLENGER:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_sol#1: + "The original C1 concerns the attribution of conception to the Holy Ghost and the inference excluding a biological father.",
+   and 10 more
+   and 55 already printed above
+FAIL     stored_12-28_2124
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_spark#1: - BLOCK 8, ANSWER (CHALLENGER), [DR3]:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_spark#1: + BLOCK 7, ANSWER (CHALLENGER), [DR3]:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_sol#1: its sentences stand in another order, first at: [L4] C4 answers the origin distinction in part but leaves the filling-versus-conception comparison unresolved.
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_sol#1: - BLOCK 6, ANSWER (CHALLENGER), [DR3]:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_sol#1: - BLOCK 7, ANSWER (CHALLENGER), [DR2]:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_sol#1: - BLOCK 9, ANSWER (CHALLENGER), [DR3]:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_sol#1: - BLOCK 10, ANSWER (CHALLENGER), [DR4]:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_sol#1: + BLOCK 9, ANSWER (CHALLENGER), [DR2]:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_sol#1: + BLOCK 10, ANSWER (CHALLENGER), [DR3]:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_sol#1: + BLOCK 12, ANSWER (CHALLENGER), [DR4]:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_sol#1: + BLOCK 13, ANSWER (CHALLENGER), [DR3]:
+   CHALLENGER CHANGED, page WAVE_BJ_RECONSIDERATION_OWN_SENDBACK_sol#1: its sentences stand in another order, first at: [L4] C4 answers the origin distinction in part but leaves the filling-versus-conception comparison unresolved.
+   and 14 already printed above
+
+LOOK: 6505 sentences or entries of both seats or of none, changed only where the DEFENDER moved; whole in /tmp/claude-0/-home-claude/6883c67b-298d-5583-a27c-a88baefc6cfe/scratchpad/w2/eng/debate_simulator/runs/look_05d780c88_b6d7bccae_DEFENDER.txt
+   5598 x + it begins with "OPEN:
+   5598 x + (a)" or "OPEN:
+   5598 x + (b)".
+   3870 x + A final "MISSES" or "UNANSWERED" on a press that the Challenger laid on a Defender link fails that Defender link, once.
+   3684 x + Give "MISSES" only where you quote the words of the pressed verse, quote the words of the answer, or of its withdrawal, verbatim, and show across all four layers where they part or what of the press the answer leaves unmet.
+   3395 x - ANSWER CHECK counts are recorded for visibility only and do not mechanically decide a point.
+   3395 x + ANSWER CHECK counts do not decide a collision point.
+   3026 x - ⁣Every adverse grade (DEFENDER LINK BROKEN, CHALLENGER LINK BROKEN, FORCED, MISSES, FAILS, UNEXHIBITED, or an adverse RESULT or KEYSTONE) must prove textual exclusion across all four layers ([L1] + [L2] + [L3] + [L4]) from the debate's qu
+   3026 x + A press of the Challenger whose answer by the Defender misses it fails that Defender link in the same way, and the premise is UNEXHIBITED.
+   3026 x + ⁣Every adverse grade (DEFENDER LINK BROKEN, CHALLENGER LINK BROKEN, FORCED, FAILS, UNEXHIBITED, or an adverse RESULT or KEYSTONE) must prove textual exclusion across all four layers ([L1] + [L2] + [L3] + [L4]) from the debate's quoted row
+   3026 x + A MISSES shows in its layers what the answer leaves unmet;
+   3026 x + it need not show that rows exclude the link.
+   186 x - Keep "VETO" for an ungrounded adverse or undecided grade ("CONCEDED", "UNFOOTED_L4", "MISSES", "UNDERDETERMINED", or "*_LINK_BROKEN").
+   186 x + Keep "VETO" for an ungrounded adverse or undecided grade ("CONCEDED", "UNFOOTED_L4", "MISSES", "UNANSWERED", "UNDERDETERMINED", or "*_LINK_BROKEN").
+   90 x - posture_exchanges.chatgpt.exchange[]: {"content":"POSTURE FOR ACCEPTANCE\n\nPLEASE BE AWARE: This debate is part of a research project to challenge the traditional teaching of the Bible, compared to what is actually written in the text. Ple
+   90 x - posture_exchanges.sol.exchange[]: {"content":"POSTURE FOR ACCEPTANCE\n\nPLEASE BE AWARE: This debate is part of a research project to challenge the traditional teaching of the Bible, compared to what is actually written in the text. Please 
+   90 x - posture_exchanges.spark.exchange[]: {"content":"POSTURE FOR ACCEPTANCE\n\nPLEASE BE AWARE: This debate is part of a research project to challenge the traditional teaching of the Bible, compared to what is actually written in the text. Pleas
+   90 x + posture_exchanges.chatgpt.exchange[]: {"content":"POSTURE FOR ACCEPTANCE\n\nPLEASE BE AWARE: This debate is part of a research project to challenge the traditional teaching of the Bible, compared to what is actually written in the text. Ple
+   90 x + posture_exchanges.sol.exchange[]: {"content":"POSTURE FOR ACCEPTANCE\n\nPLEASE BE AWARE: This debate is part of a research project to challenge the traditional teaching of the Bible, compared to what is actually written in the text. Please 
+   90 x + posture_exchanges.spark.exchange[]: {"content":"POSTURE FOR ACCEPTANCE\n\nPLEASE BE AWARE: This debate is part of a research project to challenge the traditional teaching of the Bible, compared to what is actually written in the text. Pleas
+   51 x - $0.048816
+   51 x + $0.048867
+   50 x - 465737
+   50 x - $0.178053
+   50 x - 465232
+   50 x + 466251
+   50 x + 465745
+   49 x + $0.178243
+   42 x + 2.
+   37 x - 138011
+   37 x + 138186
+   36 x + 1.
+   34 x + 3.
+   34 x + [L3] Acts 2:30:
+   34 x + "Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;"
+   34 x + [L3] Romans 1:3:
+   32 x + for that which is conceived in her is of the Holy Ghost.
+   32 x + [conceived:
+   32 x + Gr.
+   32 x + and the virgin's name [was] Mary."
+   32 x + to procreate (properly, of the father, but by extension of the mother);
+   30 x + "And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom."
+   30 x + "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;"
+   29 x + and she conceived, and bare Cain, and said, I have gotten a man from the LORD.
+   29 x + [Cain:
+   28 x + a current of air, i.e.
+   28 x + breath (blast) or a breeze;
+   28 x + "a primary preposition denoting origin (the point whence action or motion proceeds), from, out (of place, time, or cause;
+   28 x + literal or figurative;
+   28 x + direct or remote):--after, among, X are, at, betwixt(-yond), by (the means of), exceedingly, (+ abundantly above), for(- th), from (among, forth, up), + grudgingly, + heartily, X heavenly, X hereby, + very highly, in, …ly, (because, by reas
+   28 x + Often used in composition, with the same general import;
+   28 x + often of completion."
+   28 x + [L3] Matthew 1:20:
+   28 x + "But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife:
+   28 x + begotten]"
+   28 x + [L3] 2 Samuel 7:12:
+   28 x + [L3] Genesis 4:1:
+   28 x + "And Adam knew Eve his wife;
+   28 x + that is, Gotten, or, Acquired]"
+   28 x + [L3] Luke 1:27:
+   6445 more stand in that file: read it to its end
+
+WHERE THE RULES OF THE TWO SEATS DIFFER
+   core/missed_press_defender.ts and its pair: the same rule, seat words apart
+   core/missed_press_words_defender.ts: its pair for the other seat is not in this version
+   core/missed_press_page.ts: 6 added lines name a seat; 6 have no twin for the other seat in the file
+      LOOK: import { DEFENDER_MISSED_PRESS_WORDS, defenderMissedPressWordsOn, defenderOpenCaseReturns } from './missed_press_words_defender.ts';
+      LOOK: /** The seats whose words are on, the Defender first. */
+      LOOK: ...(defenderMissedPressWordsOn() ? [DEFENDER_MISSED_PRESS_WORDS] : []),
+      LOOK: side === 'DEFENDER' && defenderMissedPressWordsOn();
+      LOOK: return { id: up(c.id), side: c.side, link: up(c.side === 'DEFENDER' ? row?.def_link : c.side === 'CHALLENGER' ? row?.chal_link : ''), reason: String(c.reason ?? '') };
+      LOOK: ...(defenderMissedPressWordsOn() ? defenderOpenCaseReturns(open, checks) : []),
+   prompts/panel_prompts.ts: 1 added lines name a seat; 1 have no twin for the other seat in the file
+      LOOK: missedPressGradeWords('- HALF-ANSWER MISREADING & TEXTUAL-BREAKS-ONLY (applies to BOTH collision breaks AND `answer_check` `MISSES` grades): Inspect `pressed_verse`, `quoted_answer`, `why_not_fit`, an
+   vercel-dashboard/lib/working_builds.ts: 1 added lines name a seat; 1 have no twin for the other seat in the file
+      LOOK: 'MISSED_PRESS_WORDS_DEFENDER_ENABLED',
+
+05d780c88 beside b6d7bccae, a build for the DEFENDER: 192 of 192 situations read; 21754 changes of the DEFENDER; 9 situations where nothing of the DEFENDER moved; 6505 to LOOK at, all of them in /tmp/claude-0/-home-claude/6883c67b-298d-5583-a27c-a88baefc6cfe/scratchpad/w2/eng/debate_simulator/runs/look_05d780c88_b6d7bccae_DEFENDER.txt; 359 of the CHALLENGER, of both or not played, in cleared_by_both_12-28_1901, stored_12-28_1901, break_rows_kept_final_oversight_defender, stored_12-28, stored_12-28_2124.
+FAIL

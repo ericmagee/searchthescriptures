@@ -1,0 +1,78 @@
+
+FAIL     stored_12-28_2124
+   DEFENDER CHANGED, the record: - central_enforcer_ref.items[]: {"grade":"MEETS","id":"V46","kind":"answer_check","layers":{"l1":"","l2":"","l3":"","l4":""},"reason":"[DR4] ‘Her words are true of that hour, as the defender says. The conception is then ahead, and it is present when Elisabeth speaks’ handles the espoused w
+
+LOOK: 3905 sentences or entries of both seats or of none, changed only where the CHALLENGER moved; whole in /tmp/claude-0/-home-claude/6883c67b-298d-5583-a27c-a88baefc6cfe/scratchpad/w2/eng/debate_simulator/runs/look_b6d7bccae_8355f34be_CHALLENGER.txt
+   5598 x + it begins with "OPEN:
+   5598 x + (a)" or "OPEN:
+   5598 x + (b)".
+   3871 x + A final "MISSES" or "UNANSWERED" on a press that the Defender laid on a Challenger link fails that Challenger link, once.
+   3026 x + A press of the Defender whose answer by the Challenger misses it fails that Challenger link in the same way, and the premise is UNEXHIBITED.
+   90 x - posture_exchanges.chatgpt.exchange[]: {"content":"POSTURE FOR ACCEPTANCE\n\nPLEASE BE AWARE: This debate is part of a research project to challenge the traditional teaching of the Bible, compared to what is actually written in the text. Ple
+   90 x - posture_exchanges.sol.exchange[]: {"content":"POSTURE FOR ACCEPTANCE\n\nPLEASE BE AWARE: This debate is part of a research project to challenge the traditional teaching of the Bible, compared to what is actually written in the text. Please 
+   90 x - posture_exchanges.spark.exchange[]: {"content":"POSTURE FOR ACCEPTANCE\n\nPLEASE BE AWARE: This debate is part of a research project to challenge the traditional teaching of the Bible, compared to what is actually written in the text. Pleas
+   90 x + posture_exchanges.chatgpt.exchange[]: {"content":"POSTURE FOR ACCEPTANCE\n\nPLEASE BE AWARE: This debate is part of a research project to challenge the traditional teaching of the Bible, compared to what is actually written in the text. Ple
+   90 x + posture_exchanges.sol.exchange[]: {"content":"POSTURE FOR ACCEPTANCE\n\nPLEASE BE AWARE: This debate is part of a research project to challenge the traditional teaching of the Bible, compared to what is actually written in the text. Please 
+   90 x + posture_exchanges.spark.exchange[]: {"content":"POSTURE FOR ACCEPTANCE\n\nPLEASE BE AWARE: This debate is part of a research project to challenge the traditional teaching of the Bible, compared to what is actually written in the text. Pleas
+   55 x + `reason` names no case.
+   55 x + Begin it with "OPEN:
+   55 x + (b)", or grade the collision again by Commitment 7.
+   55 x + This return asks for no particular grade.
+   51 x - $0.048867
+   51 x + 466727
+   51 x + $0.048915
+   50 x - 466251
+   50 x - 465745
+   50 x + $0.178419
+   50 x + 466221
+   49 x - $0.178243
+   37 x - 138186
+   37 x + 138300
+   37 x + Under (b), give also the answer check of the verse that you name as left unmet (V26 2 Samuel 7:12, V27 Acts 2:30, V28 Romans 1:3, V29 John 3:6, V30 Genesis 4:1), each with its layers.
+   25 x + Under (b), give also the answer check of the verse that you name as left unmet (V31 Hebrews 7:14, V32 Numbers 1:2, V33 Numbers 1:18, V34 Luke 2:4, V35 Luke 1:27, V36 Ezra 2:59, V37 Hebrews 7:10, V38 Luke 1:5, V39 1 Samuel 2:20, V40 Hebrews 
+   23 x - both on a link struck as circular):
+   23 x + ANSWER CHECKS, A CONDITION.
+   23 x + A check graded MISSES or UNANSWERED holds its four `layers` and its `statement`.
+   23 x + A check graded MEETS holds `statement` alone:
+   23 x + one sentence that quotes the words of the answer which meet the press, and says how they meet it.
+   23 x + It needs no `layers`.
+   23 x + Every other decision keeps its `layers`.
+   23 x + 4.
+   23 x + 5.
+   23 x + In a check `statement` stands first, then `layers` where the condition asks them, then `grade`.
+   23 x + both on a link struck as circular), a check graded MEETS with its `statement` alone:
+   19 x + Where the link is the Challenger's, the answer check of the verse that you name as left unmet is then "MISSES", and the Challenger link fails by Commitment 5, though no rows break it.
+   19 x + On a Challenger link the ground names its case:
+   18 x + [L3] Luke 1:36:
+   18 x + "And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age:
+   18 x + and this is the sixth month with her, who was called barren."
+   18 x + [L3] Luke 1:32:
+   18 x + "He shall be great, and shall be called the Son of the Highest:
+   18 x + and the Lord God shall give unto him the throne of his father David:"
+   18 x + MEANS [CR3] P8:
+   18 x + MEANS [CR3] P12:
+   18 x + MEANS [CR3] P13:
+   18 x + ENFORCER LAYERS:
+   18 x + [LINKS] l1:
+   18 x + ;
+   18 x + l2:
+   18 x + l3:
+   18 x + ENFORCER REASON:
+   18 x + YOUR GRADE = STANDS
+   18 x + CENTRAL ENFORCER = UNDERDETERMINED
+   17 x + 3.
+   16 x + The answer takes up Hebrews 7:10:
+   12 x + MEANS [CR3] P11:
+   3845 more stand in that file: read it to its end
+
+WHERE THE RULES OF THE TWO SEATS DIFFER
+   core/missed_press_defender.ts and its pair: the same rule, seat words apart
+   core/missed_press_words_defender.ts and its pair: the same rule, seat words apart
+   core/missed_press_page.ts: 4 added lines name a seat; 1 have no twin for the other seat in the file
+      LOOK: side === 'DEFENDER' ? defenderMissedPressWordsOn() : side === 'CHALLENGER' && challengerMissedPressWordsOn();
+   vercel-dashboard/lib/working_builds.ts: 1 added lines name a seat; 0 have no twin for the other seat in the file
+   core/missed_press_page.ts: 1 lines that name a seat are taken out, and not their twin
+      LOOK, taken out: side === 'DEFENDER' && defenderMissedPressWordsOn();
+
+b6d7bccae beside 8355f34be, a build for the CHALLENGER: 192 of 192 situations read; 19569 changes of the CHALLENGER; 9 situations where nothing of the CHALLENGER moved; 3905 to LOOK at, all of them in /tmp/claude-0/-home-claude/6883c67b-298d-5583-a27c-a88baefc6cfe/scratchpad/w2/eng/debate_simulator/runs/look_b6d7bccae_8355f34be_CHALLENGER.txt; 1 of the DEFENDER, of both or not played, in stored_12-28_2124.
+FAIL
