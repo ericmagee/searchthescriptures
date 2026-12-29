@@ -6724,6 +6724,8 @@ const refKey = (v: unknown): string => String(v || '').trim().toLowerCase().repl
  *  - STANDS to UNDERDETERMINED, where the misses that the Enforcer found on the answers to that press are all kept back
  *    above: the judge would get the grade without its ground;
  *  - any grade of a press on a link whose concede stands: it cannot change the count.
+ * A break that the Enforcer calls UNDERDETERMINED on such a kept back ground is still returned, without the ground: its
+ * reason, its [L4] and the links to that [L4] are not printed (Wall 20820 C 2, 20829 D 1).
  */
 export function filterWaveBjReconDiffs(
   seated: JudgeSeatOutcome[],
@@ -6732,7 +6734,7 @@ export function filterWaveBjReconDiffs(
 ): {
   diffsBySeat: Map<string, ReturnType<typeof diffLedgerAgainstReference>>;
   disagreeCountById: Map<string, number>;
-  blockedZeroBlindBreaks: Array<{ item_id: string; enforcer_grade: string; press?: boolean }>;
+  blockedZeroBlindBreaks: Array<{ item_id: string; enforcer_grade: string; press?: boolean; unprinted?: boolean }>;
 } {
   const blindBreakCountByKey = new Map<string, number>();
   const blindAdverseAnswerCountById = new Map<string, number>();
@@ -6756,7 +6758,7 @@ export function filterWaveBjReconDiffs(
   const disagreeCountById = new Map<string, number>();
   const diffsBySeat = new Map<string, ReturnType<typeof diffLedgerAgainstReference>>();
   const blockedSeen = new Set<string>();
-  const blockedZeroBlindBreaks: Array<{ item_id: string; enforcer_grade: string; press?: boolean }> = [];
+  const blockedZeroBlindBreaks: Array<{ item_id: string; enforcer_grade: string; press?: boolean; unprinted?: boolean }> = [];
   const headedNarrowed = new Set<string>(
     cp?.rounds
       ? [...extractDeclaredNarrowedLinkIds(cp.rounds, 'DEFENDER'), ...extractDeclaredNarrowedLinkIds(cp.rounds, 'CHALLENGER')]
@@ -6772,17 +6774,23 @@ export function filterWaveBjReconDiffs(
     if (!v) return [];
     return [{ side: v.side, verse: refKey(v.verse), keptBack: grade === 'MISSES' && (blindAdverseAnswerCountById.get(id) || 0) === 0 }];
   });
+  /** The misses that an undecided grade of the Enforcer rests on at this press are all kept back. */
+  const groundKeptBack = (d: ReturnType<typeof diffLedgerAgainstReference>[number], ledger: VerdictLedger): boolean => {
+    const col = ledger.collisions.find(c => c.id.trim().toUpperCase() === d.item_id.trim().toUpperCase());
+    const side = col ? pressedLink(col, checklist)?.side : null;
+    if (!col || !side || d.enforcer_grade !== 'UNDERDETERMINED') return false;
+    const verses = new Set(collisionVersesForCheck(col, checklist).map(refKey));
+    const misses = enforcerMisses.filter(m => m.side === side && verses.has(m.verse));
+    return misses.length > 0 && misses.every(m => m.keptBack);
+  };
   const keepBackPress = (d: ReturnType<typeof diffLedgerAgainstReference>[number], ledger: VerdictLedger, settled: Set<string>): boolean => {
     const id = d.item_id.trim().toUpperCase();
     const col = ledger.collisions.find(c => c.id.trim().toUpperCase() === id);
     const pressed = col ? pressedLink(col, checklist) : null;
     if (!col || !pressed) return false;
-    const { side, link } = pressed;
+    const { link } = pressed;
     if (link && settled.has(link)) return true;
-    if (d.judge_grade !== 'STANDS' || d.enforcer_grade !== 'UNDERDETERMINED') return false;
-    const verses = new Set(collisionVersesForCheck(col, checklist).map(refKey));
-    const misses = enforcerMisses.filter(m => m.side === side && verses.has(m.verse));
-    return misses.length > 0 && misses.every(m => m.keptBack);
+    return d.judge_grade === 'STANDS' && groundKeptBack(d, ledger);
   };
 
   for (const j of seated) {
@@ -6834,6 +6842,14 @@ export function filterWaveBjReconDiffs(
         }
       }
       return true;
+    }).map(d => {
+      if (d.kind !== 'collision' || !groundKeptBack(d, j.verdict_ledger!)) return d;
+      const bk = `${d.item_id.trim().toUpperCase()}|UNPRINTED`;
+      if (!blockedSeen.has(bk)) {
+        blockedSeen.add(bk);
+        blockedZeroBlindBreaks.push({ item_id: d.item_id, enforcer_grade: d.enforcer_grade, unprinted: true });
+      }
+      return { ...d, ground_kept_back: true };
     });
     diffsBySeat.set(j.seat, filteredDiffs);
     for (const d of filteredDiffs) {
@@ -6904,7 +6920,9 @@ export async function runWaveBjReconPhaseForOutcomes(
       rule: 'E-RECON-GUARD',
       item: blk.item_id,
       cure_status: 'RECORD-ONLY',
-      cure_reason: blk.press
+      cure_reason: blk.unprinted
+        ? `Returned without its reason, [L4] and links: E-CENTRAL-REF ${blk.item_id}=${blk.enforcer_grade}; the misses it rests on are kept back`
+        : blk.press
         ? `Not returned: E-CENTRAL-REF ${blk.item_id}=${blk.enforcer_grade}; its link stands conceded, or the misses it rests on are kept back`
         : blk.enforcer_grade === 'STANDS'
         ? `Not returned: E-CENTRAL-REF ${blk.item_id}=STANDS; its own side headed ${blk.item_id} NARROWED TO, and the sheet check refuses STANDS for such a link`
