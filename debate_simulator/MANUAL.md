@@ -150,6 +150,9 @@ A start at `SYNTHESIS` plays from the last round to the verdict. `MID_DEBATE_GRA
 | `entries` | lines the two readers enter as bad testimony: `[{"side":"CHALLENGER","round":"DR4","quote":"<copied from the round>","class":"CLASS 1"}]`; `reader` names one reader where the other must not agree |
 | `response 1`, or `responses` | `NONE`, `WITHDRAWN`, `NARROWED`, `LAYERS SHOWN`, `ANSWERED`: how a side met entry 1 |
 | `keystone line 12` | `YES`, `NO`: whether that line speaks against its own keystone |
+| `keystone_lines` | the same, by the words of the line and not by its number: `[{"line":"<words in the asked line>","answer":"NO","grants":"YES","fact":1}]`; `reader` names one reader. A line that is not asked changes nothing. To concede a keystone this way, a fact is needed: `assumes DEFENDER 3` = `NOT STATED`, and `facts` |
+| `facts` | how the two readers sort a fact that no row states: `[{"fact":"Mary descends from David","sort":"LINE","person":"Mary"}]`; `LINE` or `OTHER` |
+| `laid quote 1` | the second line in which a side laid the line of entry 1 again, with `laid again 1` = `YES`; see `cleared_two_lines_held_defender` |
 | `closing X1`, or `closings` | `NOT A CONTRADICTION`, `CONFIRMED`, `REVERSED READING` |
 | `forfeit F1`, or `forfeits` | `NOT CONFIRMED`, `CONFIRMED` |
 | `assumes DEFENDER 3`, or `assumes` | `STATED`, `NOT STATED`, `INFERRED ACT` |
