@@ -1,6 +1,6 @@
 {
  "name": "break_agreed_defender",
- "about": "A judge breaks a Defender link and the Central Enforcer breaks it too. Nothing sends it back: the break stands and the link fails on that sheet.",
+ "about": "A judge breaks a Defender link and the Central Enforcer breaks it too. Nothing sends it back: the break stands and the link fails on that sheet. Where the build has the rule on a break at a MEETS (D 1), this break shows no rows: it stays on the sheet, marked, and fails no link.",
  "engine": "f5263b876",
  "start": {
   "material": "start_2026-12-26_0849.json.gz",

@@ -1,0 +1,74 @@
+{
+ "name": "break_meets_row_left_out_defender",
+ "about": "The same break with the last row laid at Matthew 1:19 left out. The judge is asked once and gives the same again: the break stands marked and fails no link.",
+ "engine": "f5263b876",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "spark": {
+    "P2": "DEFENDER_LINK_BROKEN",
+    "reconsiders": "ACCEPT",
+    "grounds": "OPEN",
+    "said P2": {
+     "why_not_fit": "The meaning shown at the verse and the link cannot both stand. Each row laid in the answer is met in rows_answered.",
+     "rows_answered": [
+      {
+       "rows": [
+        "Matthew 1:20",
+        "Luke 2:5",
+        "2 Samuel 7:12",
+        "Acts 2:30",
+        "Romans 1:3",
+        "Genesis 4:1",
+        "Matthew 1:18",
+        "Matthew 1:24"
+       ],
+       "answer": "These rows are read with the verse, and none gives a meaning under which the link agrees with it."
+      }
+     ]
+    }
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS",
+   "P2": "DEFENDER_LINK_BROKEN",
+   "said P2": {
+    "why_not_fit": "The meaning shown at the verse and the link cannot both stand. Each row laid in the answer is met in rows_answered.",
+    "rows_answered": [
+     {
+      "rows": [
+       "Matthew 1:20",
+       "Luke 2:5",
+       "2 Samuel 7:12",
+       "Acts 2:30",
+       "Romans 1:3",
+       "Genesis 4:1",
+       "Matthew 1:18",
+       "Matthew 1:24"
+      ],
+      "answer": "These rows are read with the verse, and none gives a meaning under which the link agrees with it."
+     }
+    ]
+   }
+  }
+ },
+ "expected": {
+  "by": "Worker_E, from W2 20963 and W4 20952",
+  "rule": "W2 20963 D and E, W4 20952 E: a break at a verse whose answer is graded MEETS stands and fails its link where it shows itself whole; one that does not is asked for once, stands marked and fails no link. Worker_E: whole in form; the made judge proves nothing on whether its reason is sound",
+  "must": [
+   "spark P2 = DEFENDER_LINK_BROKEN",
+   "text says = ^\\| Panel judge 1 .*DEF SELF-SUPPORTED.*CHAL SELF-SUPPORTED",
+   "text says = ^- P2: .*_LINK_BROKEN \\[BREAK NOT SHOWN"
+  ]
+ }
+}
