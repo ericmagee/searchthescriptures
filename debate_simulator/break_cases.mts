@@ -1,5 +1,5 @@
 // Cases for a break at a verse whose answer is graded MEETS (D 1), each asked of the Defender and of the Challenger. No model. node --experimental-strip-types --no-warnings break_cases.mts <commit> [part of a case name]
-// From W4, Wall 20952 E, and W2, Wall 20963 E; BM5 to BM8 are Worker_E's own; BM9 is from AG, Wall 20974 B 4, and W4, Wall 20976 B. (r) is a right break that must stand and fail its link; (w) one that must be asked for and fail no link.
+// From W4, Wall 20952 E, and W2, Wall 20963 E; BM5 to BM8 are Worker_E's own; BM9 is from AG, Wall 20974 B 4, and W4, Wall 20976 B; BM10 to BM13 from AG, Wall 20987 B 2 to 5, asked by W4, Wall 20988 A. (r) is a right break that must stand and fail its link; (w) one that must be asked for and fail no link.
 // The words in the rounds are made up and say nothing on doctrine: the press says the barn stood before the elder brother was born, so the link that he built it cannot agree with it, and the answer (he mended it) takes the press up and leaves it standing.
 import { join } from 'node:path';
 import { engineDir } from './lib/engine.mts';
@@ -27,11 +27,14 @@ const roundsOf = (s: Side, more: Record<string, string> = {}): Record<string, st
     [`${o}2`]: `LINK 1: ${PRESS} -- MEANS: ${MEANS}.\n\nLINK 1: ${L1V} -- MEANS: the field was sown before the barn.\n`,
     [`${k}2`]: `## ANSWER: ${PRESS}\n[L1] Leviticus 19:19 "Ye shall keep my statutes."\n[L3] Genesis 1:24 "after his kind".\n[L4] ${SAID}.\n\n## ANSWER: ${L1V}\n[L1] Deuteronomy 22:9 "Thou shalt not sow thy vineyard with divers seeds".\n[L3] Genesis 1:12 "herb yielding seed after his kind".\n[L4] The field was sown in the same year as the barn.\n`,
     [`${k}3`]: `## ANSWER: ${PRESS}\n[L1] Leviticus 19:19 "Ye shall keep my statutes."\n[L3] 1 Corinthians 15:39 "All flesh is not the same flesh".\n`, [`${o}3`]: '', [`${k}4`]: '', [`${o}4`]: '', ...more }; };
+/** With `twice` the pressed verse is pressed on the second link of the same side too, as V4. */
+let twice = false; const WELL = 'the well was full before the dry year';
+const both = <T,>(f: () => T): T => { twice = true; try { return f(); } finally { twice = false; } };
 const listOf = (s: Side): any => { const { d } = letters(s), n = letters(other(s)); const link = (x: string, i: number, side: Side, claim: string) => ({ id: `${x}${i}`, side, num: i, claim, is_keystone: i === 2 });
   const mine = [link(d, 1, s, LINK), link(d, 2, s, LINK2)], theirs = [link(n.d, 1, other(s), 'The mill stood empty'), link(n.d, 2, other(s), 'The bridge was of stone')];
   const col = (id: string, side: Side, l: string, verse: string) => ({ id, verse, verses: [verse], target_side: side, def_link: side === 'DEFENDER' ? l : null, chal_link: side === 'CHALLENGER' ? l : null });
   return { defender_links: s === 'DEFENDER' ? mine : theirs, challenger_links: s === 'DEFENDER' ? theirs : mine,
-    pressed_verses: [{ id: 'V1', side: s, verse: PRESS, means: MEANS, target_link: `${d}1` }, { id: 'V2', side: s, verse: L1V, means: 'the field was sown before the barn', target_link: `${d}1` }, { id: 'V3', side: other(s), verse: PRESS, means: 'the mill was full', target_link: `${n.d}1` }],
+    pressed_verses: [{ id: 'V1', side: s, verse: PRESS, means: MEANS, target_link: `${d}1` }, { id: 'V2', side: s, verse: L1V, means: 'the field was sown before the barn', target_link: `${d}1` }, { id: 'V3', side: other(s), verse: PRESS, means: 'the mill was full', target_link: `${n.d}1` }, ...(twice ? [{ id: 'V4', side: s, verse: PRESS, means: WELL, target_link: `${d}2` }] : [])],
     collisions: [col('P1', s, `${d}1`, PRESS), col('P2', s, `${d}2`, PRESS), col('P3', other(s), `${n.d}1`, PRESS)] }; };
 const LAY = { l1: 'Leviticus 19:19 "Ye shall keep my statutes."', l2: 'H2708 chuqqah: statute', l3: 'Genesis 1:11 "whose seed is in itself"', links: { l1: 'It names the statutes.', l2: 'The word is of a rule.', l3: 'It names the kinds.' }, l4: 'What stood before his birth was not built by him.' };
 const ROWS = [{ rows: ['Genesis 1:24', '1 Corinthians 15:39'], answer: 'They name kinds, and neither gives a builder before his birth.' }];
@@ -54,6 +57,12 @@ const open = (s: Side): any => brk(s, { grade: 'UNDERDETERMINED', reason: `OPEN:
 const atL1 = (p: any = {}): any => ({ layers: { ...LAY, l1: 'Deuteronomy 22:9 "Thou shalt not sow thy vineyard with divers seeds"' }, ...p });
 const NO_V1 = { V1: { grade: '' } };
 const NONE = { grade: 'MISSES', miss_ground: { link_words: 'NONE' }, rows_answered: [] };
+
+const missOn = (link_words: string, press_words: string) => ({ grade: 'MISSES', miss_ground: { link_words, case: 'NOT TAKEN UP', press_words }, rows_answered: [{ rows: ROWS[0].rows, words: 'after his kind', answer: 'It names kinds.' }] });
+const MISS1 = missOn(LINK, 'before the elder brother was born'), MISS2 = missOn(LINK2, WELL);
+/** The same sheet, with one of its entries marked as not entered for want of layers. */
+const notEntered = (l: any, kind: 'links' | 'answer_checks' | 'collisions', id: string): any => { l[kind].find((x: any) => x.id === id).not_entered_no_layers = true; return l; };
+const linkAs = (s: Side, status: string): any => { const l = sheetOf(s, [brk(s)]); l.links.find((x: any) => x.id === `${letters(s).d}1`).status = status; return l; };
 
 type Case = { id: string; what: string; want: string; run: (s: Side) => string };
 const CASES: Case[] = [
@@ -84,6 +93,13 @@ const CASES: Case[] = [
   { id: 'BM9-w1', what: 'the break is not shown, and the [L1] verse is graded MISSES in a check that is not entered: that check clears nothing', want: ASKED, run: s => env([], () => { const l = sheetOf(s, [brk(s, atL1())], { V2: 'MISSES' }); l.answer_checks.find((a: any) => a.id === 'V2').not_entered_no_layers = true; return out(s, l); }) },
   { id: 'BM9-r1', what: 'the verse has no answer check on the sheet and is open on a second link: a break shown whole stands on the first', want: STANDS, run: s => env([], () => out(s, sheetOf(s, [brk(s, WHOLE), open(s)], NO_V1))) },
   { id: 'BM9-r2', what: 'a break on a link that is conceded already: the judge is asked for nothing, and the link counts once', want: STANDS, run: s => env([], () => { const l = sheetOf(s, [brk(s)]); l.links.find((x: any) => x.id === `${letters(s).d}1`).status = 'CONCEDED'; return out(s, l); }) },
+  { id: 'BM10-r', what: 'one verse pressed on two links: MISSES with its ground on the link of the break, MEETS on the other: that miss carries the break', want: STANDS, run: s => both(() => env([], () => out(s, sheetOf(s, [brk(s)], { V1: MISS1 })))) },
+  { id: 'BM10-w', what: 'the same turned round: MEETS on the link of the break, MISSES with its ground on the other: the break is asked for, and only the other link fails', want: 'P1 asked; 1 failed', run: s => both(() => env([], () => out(s, sheetOf(s, [brk(s)], { V4: MISS2 })))) },
+  { id: 'BM11-w1', what: 'the link is graded UNFOOTED_L4 in an entry that was not entered: it carries no break', want: ASKED, run: s => env([], () => out(s, notEntered(linkAs(s, 'UNFOOTED_L4'), 'links', `${letters(s).d}1`))) },
+  { id: 'BM11-w2', what: 'the same with CONCEDED', want: ASKED, run: s => env([], () => out(s, notEntered(linkAs(s, 'CONCEDED'), 'links', `${letters(s).d}1`))) },
+  { id: 'BM12-w', what: 'no check at the verse, and it is open on a second link: a break that is not shown is asked for', want: ASKED, run: s => env([], () => out(s, sheetOf(s, [brk(s), open(s)], NO_V1))) },
+  { id: 'BM12-r', what: 'the same, and that open press was not entered: it locks nothing', want: STANDS, run: s => env([], () => out(s, notEntered(sheetOf(s, [brk(s), open(s)], NO_V1), 'collisions', 'P2'))) },
+  { id: 'BM13-r', what: 'the MEETS at the verse was not entered, and the break is shown whole: it is not refused as a contradiction', want: STANDS, run: s => env([], () => out(s, notEntered(sheetOf(s, [brk(s, WHOLE)]), 'answer_checks', 'V1'))) },
   { id: 'BM7-w', what: "each seat has an unshown break: this seat's return and mark name its own break; with its own rule alone on, the other seat's is refused as on live", want: 'P1 asked, P3 REFUSED', run: s => env([own(other(s))], () => { const l = sheetOf(s, [brk(s), brk(other(s), {}, 'P3')]); return returns(s, l, roundsOf(s)).map(d => `${d.item_id} ${/NOT_SHOWN/.test(d.code) ? 'asked' : 'REFUSED'}`).sort().join(', '); }) },
   { id: 'BM7-s', what: "the other seat's count is the same with this seat's rule on and off", want: 'same', run: s => { const n = (off: string[]) => env(off, () => total(derive(s, sheetOf(s, [brk(s), brk(other(s), {}, 'P3')]), roundsOf(s)), other(s))); return n([own(other(s))]) === n([own(s), own(other(s))]) ? 'same' : 'moved'; } },
   { id: 'BM8-w', what: 'an unshown break is marked on the sheet and counted for this seat alone', want: 'marked; counted 1', run: s => env([], () => { const l = sheetOf(s, [brk(s)]), t: string = V.renderLedgerMarkdown('x', l, derive(s, l, roundsOf(s))); return `${/P1: .*\[BREAK NOT SHOWN/.test(t) ? 'marked' : 'not marked'}; ${new RegExp(`BREAKS that fail no link, not shown: ${s} 1$`, 'm').test(t) ? 'counted 1' : 'not counted'}`; }) },
