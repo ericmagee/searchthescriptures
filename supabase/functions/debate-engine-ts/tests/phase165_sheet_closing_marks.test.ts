@@ -126,3 +126,36 @@ test('SM-6: with the list, the send-back names the true place, and a key of the 
   assert.equal(kind('{"links":[{"id":"D1","keystone_lines":[{"line":"G1","status":"STANDS"}]}]}'), 'PLACE');
   assert.equal(kind('{"statement":[{"point":"STRONGEST","line":"a line of the side"}]}'), null, 'the statement keeps its own line');
 });
+
+// 12-28: Spark 1.3 closed four entries directly behind the footing, one on D6 and three on C5, and lost its seat.
+const FIRST_FOOTING = {
+  ...LISTED,
+  links: LISTED.links.map(l => ({ ...l, keystone_lines: l.keystone_lines.slice(0, 2).map(e => ({ footing: e.footing, line: e.line, words: e.words })) })),
+};
+const footingEnds = (text: string): number[] => [...text.matchAll(/\},"line":/g)].map(m => m.index!);
+
+test('SM-7: the same slip in several places, on the links of one side or of both, is mended place by place', () => {
+  const text = JSON.stringify(FIRST_FOOTING);
+  const at = footingEnds(text);
+  assert.equal(at.length, 4);
+  const c1 = text.indexOf('"id":"C1"');
+  for (const where of [at, at.slice(1), at.filter(p => p < c1), at.filter(p => p > c1)]) {
+    for (const slip of ['}}', '']) {
+      let bad = text;
+      for (const p of [...where].reverse()) bad = bad.slice(0, p) + slip + bad.slice(p + 1);
+      const m = mendClosingMarks(bad);
+      assert.equal(m?.text, text, `${where.length} places, ${slip || 'missing'}`);
+      assert.equal(m!.marks.length, where.length);
+      assert.ok(m!.marks.every(x => x.list === 'links' && x.mark === '}' && x.change === (slip ? 'TAKEN OUT' : 'ADDED')));
+    }
+  }
+});
+
+test('SM-8: a place that can be mended in two ways, or by no closing mark, keeps the whole sheet unmended', () => {
+  const text = JSON.stringify(FIRST_FOOTING);
+  let bad = text;
+  for (const p of footingEnds(text).reverse()) bad = `${bad.slice(0, p)}}${bad.slice(p)}`;
+  assert.equal(mendClosingMarks(bad)?.text, text);
+  assert.equal(mendClosingMarks(bad.replace('"lines":[1]', '"lines":[[1,[2]]')), null, 'two ways');
+  assert.equal(mendClosingMarks(bad.replace('"status":"CONCEDED"', '"status" "CONCEDED"')), null, 'no closing mark');
+});
