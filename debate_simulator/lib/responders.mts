@@ -83,7 +83,7 @@ export function makeResponders(engine: any, data: any, values: any) {
       const base: any = { id: v.id, side: v.side, verse: v.verse, grade, reason: grade === 'MEETS' ? `The answer takes up ${v.verse}: "${own.words}"` : `The answer leaves ${v.verse} without its rows.`, quoted_answer: own.words };
       if (grade !== 'MEETS') { base.layers = layersFor(v.verse, [...(v.defender_laid_rows || []), ...(v.challenger_laid_rows || [])], `${v.verse} is left unanswered`); base.missed_half = v.means; }
       base.statement = grade === 'MEETS' ? `It meets the press, for it says "${own.words}"` : `It misses the press at ${v.verse}.`;
-      return Object.assign(base, pick(g, seat, `said ${v.id}`, 'none') || {}); // `said V1`: fields of this answer check as the judge is to have written them (a stored ground, say)
+      return Object.assign(base, pick(g, seat, `said ${v.id}`, 'none') || {}, grade === 'MISSES' ? pick(g, seat, `faulted ${v.id}`, 'none') || {} : {}); // `said V1`: fields of this answer check as the judge is to have written them (a stored ground, say)
     });
     const collisions = cl.collisions.filter((c: any) => want(c.id)).map((c: any) => {
       const grade = pick(g, seat, c.id, 'collision') ?? GRADE.collision; const ref = c.verse; const own = ownWords(cp, c.target_side, ref, false, true);
@@ -185,6 +185,8 @@ export function makeResponders(engine: any, data: any, values: any) {
   };
 
   /** The 0 against 0 alarm asks the judge to look again at its whole sheet: `alarm P8` is a grade it then changes by itself. */
+  /** `faulted V20`, `faulted P8`: fields the judge writes with a MISSES or a break of that item wherever it gives one, at Reconsideration and to Final Oversight too; never with another grade. */
+  const saidOnFault = (seat: string, id: string, grade: string) => /^MISSES$|_LINK_BROKEN$/.test(grade) ? pick(values.judges, seat, `faulted ${id}`, 'none') || {} : {};
   /** Each item the page lists. Beside the Enforcer's grade: ACCEPT or HOLD, ACCEPT by default. An item that is the judge's own to grade again: `regrade P7`, the grade it had by default. */
   const reconsider = (cp: any, seat: string, ask: string) => {
     const heads = [...ask.matchAll(/^(?:\d+\. )?ITEM ([DCVP]\d+|CK) \([^\n]*YOUR GRADE = ([A-Z_0-9]+)(?: \| CENTRAL ENFORCER = ([A-Z_0-9]+))?/gm)].map(m => [m[1], m[2], m[3]]);
@@ -195,7 +197,7 @@ export function makeResponders(engine: any, data: any, values: any) {
       const it = all.find((x: any) => x.id === id) || {}; const side = it.target_side || it.side || 'DEFENDER'; const ref = it.verse || refsIn(it.claim || '')[0] || A; const own = ownWords(cp, side, ref, true);
       const action = theirs ? pick(values.judges, seat, `reconsider ${id}`, 'reconsider') ?? 'ACCEPT' : undefined; const grade = theirs ? (action === 'ACCEPT' ? theirs : mine) : pick(values.judges, seat, `regrade ${id}`, 'regrade') ?? mine;
       const says = `${id} is graded ${grade} on ${ref}`;
-      return { item_id: id, ...(action ? { action } : listed.has(id) ? {} : { action: 'ACCEPT' }), new_grade: grade, pressed_verse: quote(ref), quoted_answer: own.words, why_not_fit: `${ref} does not carry the words quoted.`, layers: layersFor(ref, [...(it.verses || []), ...refsIn(it.claim || '')], says), reason: `${opened(cp, seat, id, grade)}${says}. The answer reads "${own.words}"` };
+      return { item_id: id, ...(action ? { action } : listed.has(id) ? {} : { action: 'ACCEPT' }), new_grade: grade, pressed_verse: quote(ref), quoted_answer: own.words, why_not_fit: `${ref} does not carry the words quoted.`, layers: layersFor(ref, [...(it.verses || []), ...refsIn(it.claim || '')], says), reason: `${opened(cp, seat, id, grade)}${says}. The answer reads "${own.words}"`, ...saidOnFault(seat, id, grade), ...(pick(values.judges, seat, `reconsidered ${id}`, 'none') || {}) }; // `reconsidered V20`: fields of this one reply, `shown` say
     });
   };
   const oversight = (cp: any, seat: string, req: any) => {
@@ -264,7 +266,7 @@ export function makeResponders(engine: any, data: any, values: any) {
     }
     if (/^PANEL_OVERSIGHT_ANSWERS/.test(st)) return { oversight_answers: [...lastAsk(req).matchAll(/^ITEM ([DCVP]\d+|CK) \([^\n]*YOUR GRADE: ([A-Z_0-9]+)/gm)].map(m => { // `after oversight V8`: the grade the judge gives when Final Oversight finds against it; left out, it keeps its own
       const grade = pick(values.judges, seat, `after oversight ${m[1]}`, 'afteroversight') ?? m[2]; const side = cp.canonical_checklist?.pressed_verses?.find((v: any) => v.id === m[1])?.side ?? (m[1][0] === 'C' ? 'CHALLENGER' : 'DEFENDER'); const own = ownWords(cp, side, A, true);
-      return { item_id: m[1], answer: grade === m[2] ? 'KEPT' : 'CORRECTED', grade, pressed_verse: quote(A), quoted_answer: own.words, why_not_fit: null, words: `${m[1]} is graded ${grade} on the rows laid: ${quote(A)}`, layers: layersFor(A, [B], `${m[1]} is graded ${grade}`) }; }) };
+      return { item_id: m[1], answer: grade === m[2] ? 'KEPT' : 'CORRECTED', grade, pressed_verse: quote(A), quoted_answer: own.words, why_not_fit: null, words: `${m[1]} is graded ${grade} on the rows laid: ${quote(A)}`, layers: layersFor(A, [B], `${m[1]} is graded ${grade}`), ...saidOnFault(seat, m[1], grade) }; }) };
     if (/^PANEL_EXIT_INTERVIEW/.test(st)) return 'A made reply. It changes nothing: the verdict is stored.';
     return debaters.respond(cp, req) ?? admins.respond(cp, req);
   };

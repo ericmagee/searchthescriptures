@@ -1,0 +1,68 @@
+{
+ "name": "ground_kept_last_control_challenger",
+ "about": "A judge comes to MISSES on the answer of the Challenger at Matthew 1:19 on its first sheet, and the Central Enforcer agrees, and gives the ground whole. The ground stays with the grade and that link fails; the other seat is as before.",
+ "engine": "f5263b876",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "spark": {
+    "faulted V26": {
+     "miss_ground": {
+      "link_words": "fatherhood was what was supposed",
+      "case": "NOT TAKEN UP",
+      "press_words": "keep her from public shame"
+     },
+     "rows_answered": [
+      {
+       "rows": [
+        "Matthew 1:20"
+       ],
+       "words": "fear not to take unto thee Mary thy wife",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Matthew 1:18"
+       ],
+       "words": "before they came together",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Matthew 5:32"
+       ],
+       "words": "saving for the cause of fornication",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      }
+     ]
+    },
+    "reconsiders": "ACCEPT",
+    "grounds": "OPEN",
+    "V26": "MISSES"
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS",
+   "V26": "MISSES"
+  }
+ },
+ "expected": {
+  "by": "Worker_E",
+  "rule": "W2 20963 A, No. 5 and 6; AG 20974 B 3 (RECON-DROP); W4 20976 B 4: a MISSES fails its link only with its ground, and the ground a judge gives is kept by every road on which it can come to that grade. Worker_E: the ground is made; it says nothing on whether the stored answer misses",
+  "must": [
+   "spark V26 = MISSES",
+   "text says = ^\\| Panel judge 1 .*CHAL (?:ONE LINK FAILED|KEYSTONE BROKEN), 3/4 LINKS SUSTAINED",
+   "text says = ^\\| Panel judge 1 .*DEF SELF-SUPPORTED"
+  ]
+ }
+}

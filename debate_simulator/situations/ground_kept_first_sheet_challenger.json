@@ -1,0 +1,68 @@
+{
+ "name": "ground_kept_first_sheet_challenger",
+ "about": "A judge comes to MISSES on the answer of the Challenger at Hebrews 7:14 on its first sheet, and the Central Enforcer agrees, and gives the ground whole. The ground stays with the grade and that link fails; the other seat is as before.",
+ "engine": "f5263b876",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "spark": {
+    "faulted V20": {
+     "miss_ground": {
+      "link_words": "His flesh came through Mary, and no man begot him",
+      "case": "NOT TAKEN UP",
+      "press_words": "it stands on a stated line"
+     },
+     "rows_answered": [
+      {
+       "rows": [
+        "Romans 1:3"
+       ],
+       "words": "made of the seed of David",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Luke 3:23"
+       ],
+       "words": "being (as was supposed) the son of Joseph",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Matthew 1:25"
+       ],
+       "words": "knew her not till",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      }
+     ]
+    },
+    "reconsiders": "ACCEPT",
+    "grounds": "OPEN",
+    "V20": "MISSES"
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS",
+   "V20": "MISSES"
+  }
+ },
+ "expected": {
+  "by": "Worker_E",
+  "rule": "W2 20963 A, No. 5 and 6; AG 20974 B 3 (RECON-DROP); W4 20976 B 4: a MISSES fails its link only with its ground, and the ground a judge gives is kept by every road on which it can come to that grade. Worker_E: the ground is made; it says nothing on whether the stored answer misses",
+  "must": [
+   "spark V20 = MISSES",
+   "text says = ^\\| Panel judge 1 .*CHAL (?:ONE LINK FAILED|KEYSTONE BROKEN), 3/4 LINKS SUSTAINED",
+   "text says = ^\\| Panel judge 1 .*DEF SELF-SUPPORTED"
+  ]
+ }
+}
