@@ -1,8 +1,9 @@
 import { frozenKeystoneEnabled, nullKeystones } from '../core/frozen_keystone.ts';
 import { missedPressFailsChallengerLinkEnabled, pressesOnChallengerLinks } from '../core/missed_press_challenger.ts';
 import { missedPressFailsDefenderLinkEnabled, pressesOnDefenderLinks } from '../core/missed_press_defender.ts';
+import { defenderBreakShownOn } from '../core/break_shown_defender.ts';
 import { defenderMissGroundOn } from '../core/miss_ground_defender.ts';
-import { groundKept, missGroundReadFor, withMissGround, type MissGround } from '../core/miss_ground_field.ts';
+import { breakRowsOn, groundKept, missGroundReadFor, withMissGround, type MissGround } from '../core/miss_ground_field.ts';
 import { findingRuleLines, findingSides, withFindingFields } from '../core/finding_rules.ts';
 import { challengerMissGroundOn } from '../core/miss_ground_challenger.ts';
 import {
@@ -1940,15 +1941,17 @@ function buildWaveBjDeriveSeatOptions(
 ): DeriveSeatOptions {
   const nulls = nullKeystones(cp);
   const cfo_sides = collectWaveBjCfoSides(cp);
+  const checklist = cp.canonical_checklist || (cp.rounds ? extractCanonicalChecklist(cp.rounds) : null);
   const defenderPresses = missedPressFailsDefenderLinkEnabled()
-    ? { defender_presses_on_links: pressesOnDefenderLinks(cp.canonical_checklist || (cp.rounds ? extractCanonicalChecklist(cp.rounds) : null)) }
+    ? { defender_presses_on_links: pressesOnDefenderLinks(checklist) }
     : {};
   const challengerPresses = missedPressFailsChallengerLinkEnabled()
-    ? { challenger_presses_on_links: pressesOnChallengerLinks(cp.canonical_checklist || (cp.rounds ? extractCanonicalChecklist(cp.rounds) : null)) }
+    ? { challenger_presses_on_links: pressesOnChallengerLinks(checklist) }
     : {};
   const grounds = {
     ...(defenderMissGroundOn() ? { defender_miss_ground_rounds: cp.rounds || {} } : {}),
     ...(challengerMissGroundOn() ? { challenger_miss_ground_rounds: cp.rounds || {} } : {}),
+    ...(defenderBreakShownOn() ? { defender_break_rounds: cp.rounds || {}, defender_break_presses: pressesOnDefenderLinks(checklist) } : {}),
   };
   const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses, ...challengerPresses, ...grounds };
   const cfg = cp.bad_testimony_dashboard?.config || resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
@@ -1959,7 +1962,6 @@ function buildWaveBjDeriveSeatOptions(
   if (entered.length === 0 && !frozenKeystoneEnabled()) {
     return { cfo_sides, ...topic };
   }
-  const checklist = cp.canonical_checklist || (cp.rounds ? extractCanonicalChecklist(cp.rounds) : null);
   const links = [...(checklist?.defender_links || []), ...(checklist?.challenger_links || [])];
   const keystone_ids = links.filter(l => l.is_keystone).map(l => l.id);
   // A declared keystone is the keystone also on a sheet that does not mark it, and where nothing is conceded.
@@ -7333,7 +7335,7 @@ export async function runWaveBjReconPhaseForOutcomes(
                   const grade = new_grade ?? (before?.action === 'ACCEPT' && (before.own_grade || toReply({ item_id, action }).action === 'ACCEPT') ? before.new_grade : undefined);
                   // With another grade than the first reply ends on, nothing of its argument is carried over (Wall 19391 A). The action is read as the reader of a reply reads it: ACCEPT, else HOLD (Wall 19418 B 2).
                   // An item of the 0 vs 0 review whose ground is read ends, when it is held, on the grade that the sheet has (Wall 21009).
-                  const heldOn = alarmItem?.grade === 'MISSES' && missGroundReadFor(cp.canonical_checklist?.pressed_verses?.find(p => p.id.trim().toUpperCase() === idUp)?.side) ? alarmItem.grade : undefined;
+                  const heldOn = breakRowsOn(alarmItem?.grade) || (alarmItem?.grade === 'MISSES' && missGroundReadFor(cp.canonical_checklist?.pressed_verses?.find(p => p.id.trim().toUpperCase() === idUp)?.side)) ? alarmItem?.grade : undefined;
                   const endOf = (r: ReconsiderationReply): string | undefined => (r.action === 'HOLD' && heldOn ? heldOn : finalGrade(r));
                   const ends = sent || heldOn ? endOf(toReply({ item_id, action, new_grade: grade })) : grade;
                   const first = before && norm(ends) === norm(endOf(before)) ? before : undefined;
@@ -8950,7 +8952,7 @@ export async function stagePanelOversightAnswers(
       };
       const n5Active = dashCfg.violationStatementsEnabled && dashCfg.statementHeldAgainstGradesEnabled;
       const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
-      const sides = findingSides(findings, j.verdict_ledger);
+      const sides = findingSides(findings, j.verdict_ledger, cp.canonical_checklist);
       const prompt = buildPhase2OversightFindingPrompt(findings, n5Active, sides);
       const msgs = [...baseThread, { role: 'user', content: prompt }];
       const t0 = Date.now();
@@ -13463,6 +13465,7 @@ async function applyV2ViolationReplyToSeat(
             (Boolean(item.reason) && item.reason !== target.reason) ||
             (Boolean(item.layers) && JSON.stringify(item.layers) !== JSON.stringify(target.layers));
           if (!changed) return false;
+          const same = target.grade === item.grade;
           clearStaleGradeWordsOnChange('collision', target as unknown as Record<string, unknown>, target.grade, item.grade);
           target.grade = item.grade;
           if (item.meanings && item.meanings.length > 0) {
@@ -13486,7 +13489,8 @@ async function applyV2ViolationReplyToSeat(
             delete target.why_not_fit;
           }
           if (item.reason) target.reason = item.reason;
-          if (item.layers) target.layers = item.layers;
+          const joined = same ? groundKept(target.layers, item.layers, item) : item.layers;
+          if (joined) target.layers = joined;
           return true;
         },
         () => landedIds.add(idUp),

@@ -8,7 +8,7 @@
  */
 import { POSTURE_PART2 as INTAKE_POSTURE_PART2, POSTURE_PROMPT as INTAKE_POSTURE_PROMPT } from '../prompts/intake_prompts.ts';
 import { undecidedPressesFinalEnabled } from './undecided_switch.ts';
-import { givenGroundKept, MISS_GROUND_FORM, missGroundOf, type MissGround } from './miss_ground_field.ts';
+import { breakRowsOn, givenGroundKept, MISS_GROUND_FORM, missGroundOf, type MissGround } from './miss_ground_field.ts';
 import { missGroundReturns, missOffItsLink } from './miss_ground_returns.ts';
 import {
   missedPressAgreement,
@@ -513,9 +513,9 @@ export function findUndecidedPressesJudgeDefects(
 }
 
 export function isUndecidedPressesReturnDefect(d: LedgerDefect): boolean {
-  return d.code === 'UNDECIDED_PRESSES_RETURN' || isOpenCaseReturnDefect(d);
+  return d.code === 'UNDECIDED_PRESSES_RETURN' || d.code === 'BREAK_NOT_SHOWN_RETURN' || isOpenCaseReturnDefect(d);
 }
-/** The return on the case of an open press, or on the ground of a "MISSES" (core/missed_press_page.ts, core/miss_ground_returns.ts). */
+/** A break not shown is asked for once too, but a later change that itself brings such a break in is refused, so it is not named here. The return on the case of an open press, or on the ground of a "MISSES" (core/missed_press_page.ts, core/miss_ground_returns.ts). */
 export function isOpenCaseReturnDefect(d: LedgerDefect): boolean {
   return d.code === 'OPEN_CASE_RETURN' || d.code === 'MISS_GROUND_RETURN';
 }
@@ -702,10 +702,11 @@ export function mergeCentralEnforcerUndecidedReturn(
     const rep = byId.get(id);
     if (!rep) return raw;
     updatedIds.push(id);
-    // The ground of a "MISSES" belongs to the grade it was given with: it stays where the return keeps that grade, and not beside another.
+    // The ground of a "MISSES", and the rows of a break, belong to the grade they were given with: they stay where the return keeps that grade, and not beside another.
     const { miss_ground: _ground, rows_answered: _rows, ...kept } = o;
-    if (rep.kind !== 'answer_check') return { ...o, ...rep };
-    if (String(o.grade || '').trim().toUpperCase() !== rep.grade) return { ...kept, ...rep };
+    const first = String(o.grade || '').trim().toUpperCase();
+    if (rep.kind !== 'answer_check' && !breakRowsOn(first) && !breakRowsOn(rep.grade)) return { ...o, ...rep };
+    if (first !== rep.grade) return { ...kept, ...rep };
     return { ...kept, ...rep, ...givenGroundKept(o, rep) };
   });
   return { items: merged, updatedIds };

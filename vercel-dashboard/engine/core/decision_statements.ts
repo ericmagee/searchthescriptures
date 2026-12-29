@@ -5,7 +5,7 @@
  * holds more than one word. In code the statement travels inside the layers of its decision.
  */
 import { withTestField } from './break_words.ts';
-import { type EndsOn, withMissGround } from './miss_ground_field.ts';
+import { type EndsOn, withBreakRows, withMissGround } from './miss_ground_field.ts';
 
 type Env = Record<string, string | undefined>;
 
@@ -39,15 +39,15 @@ export function statementOf(item: unknown): string | undefined {
   return statementText(it.statement) ?? statementText(ly?.statement);
 }
 
-/** The layers of one entry with its statement in them. Unchanged while the switch is off or no statement is given. `on`: for an entry that may hold the ground of its grade. */
+/** The layers of one entry with its statement in them. Unchanged while the switch is off or no statement is given. `on`: for an entry that may hold the ground of its grade, or the rows of its break. */
 export function withStatementOf<T extends { statement?: string }>(layers: T | undefined, item: unknown, on: EndsOn = {}): T | undefined {
   const statement = decisionStatementsEnabled() ? statementOf(item) : undefined;
-  return withMissGround(statement ? ({ ...(layers || {}), statement } as T) : layers, item, on);
+  return withBreakRows(withMissGround(statement ? ({ ...(layers || {}), statement } as T) : layers, item, on), item, on.grade);
 }
 
-/** The layers of a reply in Reconsideration with the ground of its grade. `graded` is the reply with the side of its press; the "statement" goes with them where the reply keeps one. */
+/** The layers of a reply in Reconsideration with the ground of its grade, or the rows of its break, read by `on`; the "statement" goes with them where the reply keeps one. */
 export const layersOfReply = <T extends { statement?: string }>(layers: T | undefined, reply: unknown, on: EndsOn, keepsStatement: boolean): T | undefined =>
-  keepsStatement ? withStatementOf(layers, reply, on) : withMissGround(layers, reply, on);
+  keepsStatement ? withStatementOf(layers, reply, on) : withBreakRows(withMissGround(layers, reply, on), reply, on.grade);
 
 /** `result_statement` as given: one text, or one text for each side. */
 export function resultStatementOf(obj: unknown): string | undefined {
