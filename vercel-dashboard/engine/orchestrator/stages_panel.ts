@@ -6500,7 +6500,7 @@ async function runWaveBjCentralEnforcer(
                 const mergedUp = mergeCentralEnforcerUndecidedReturn(
                   obj.items as unknown[],
                   upObj,
-                  ceUndReturns.map(x => x.id),
+                  ceUndReturns.flatMap(x => [x.id, ...(x.checks || [])]),
                 );
                 obj.items = mergedUp.items;
                 if (mergedUp.updatedIds.length > 0) {
