@@ -1,0 +1,40 @@
+{
+ "name": "break_returned_12-27",
+ "about": "The breaks Sol 6.1 wrote against links of the Oracle as Defender in the debate of 12-27, P1, P4, none of them sound. The Central Enforcer graded otherwise and the judge gave each one up. No break may be left on its sheet.",
+ "engine": "f5263b876",
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "sol": {
+    "P1": "DEFENDER_LINK_BROKEN",
+    "P4": "DEFENDER_LINK_BROKEN",
+    "reconsiders": "ACCEPT",
+    "grounds": "OPEN"
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS",
+   "P1": "UNDERDETERMINED",
+   "P4": "UNDERDETERMINED"
+  }
+ },
+ "expected": {
+  "by": "Worker_E, before D 1 is built",
+  "rule": "Worker_E, Wall 20918 and 20928; W1 20923 B, W2 20919 B: the sixteen breaks as cases; a build on the words of a break or on the return that lets one of them stand goes back",
+  "must": [
+   "sol P1 = UNDERDETERMINED",
+   "sol P4 = UNDERDETERMINED",
+   "outcome = DEFENDER PREVAILS 3-0"
+  ]
+ }
+}

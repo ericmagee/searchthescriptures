@@ -1,0 +1,36 @@
+{
+ "name": "break_given_up_unopened_challenger",
+ "about": "A judge breaks a Challenger link, the Central Enforcer leaves it undecided, and the judge gives the break up, but its reason lacks the word OPEN: that the page asks for. The judge is to be asked once more; a break that its own judge gave up may not stay. On live f5263b876 it is not asked and the break stays (Task L of AG repairs it).",
+ "engine": "f5263b876",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "spark": {
+    "P8": "CHALLENGER_LINK_BROKEN",
+    "reconsiders": "ACCEPT",
+    "grounds_when_asked": "OPEN"
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS",
+   "P8": "UNDERDETERMINED"
+  }
+ },
+ "expected": {
+  "by": "Worker_E, before D 1 is built",
+  "rule": "Worker_E, Wall 20918 and 20928; W1 20923 B, W2 20919 B: the sixteen breaks as cases; a build on the words of a break or on the return that lets one of them stand goes back",
+  "must": [
+   "spark P8 = UNDERDETERMINED"
+  ]
+ }
+}
