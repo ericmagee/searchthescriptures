@@ -176,6 +176,12 @@
   "dashboard": {
    "topic CHALLENGER": "NO"
   },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS",
+   "V5": "MISSES"
+  },
   "judges": {
    "all": {
     "links": "STANDS",
@@ -184,12 +190,7 @@
     "V5": "MISSES"
    }
   },
-  "enforcer": {
-   "links": "STANDS",
-   "answers": "MEETS",
-   "collisions": "STANDS",
-   "V5": "MISSES"
-  }
+  "miss_ground": "SHOWN"
  },
  "max_steps": 120,
  "switches": {

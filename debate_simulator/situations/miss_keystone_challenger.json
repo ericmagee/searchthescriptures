@@ -169,6 +169,12 @@
     }
    }
   },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS",
+   "V6": "MISSES"
+  },
   "judges": {
    "all": {
     "links": "STANDS",
@@ -177,12 +183,7 @@
     "V6": "MISSES"
    }
   },
-  "enforcer": {
-   "links": "STANDS",
-   "answers": "MEETS",
-   "collisions": "STANDS",
-   "V6": "MISSES"
-  }
+  "miss_ground": "SHOWN"
  },
  "max_steps": 120,
  "switches": {

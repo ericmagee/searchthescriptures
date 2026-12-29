@@ -201,6 +201,12 @@
     }
    }
   },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS",
+   "V12": "MISSES"
+  },
   "judges": {
    "all": {
     "links": "STANDS",
@@ -209,12 +215,7 @@
     "V12": "MISSES"
    }
   },
-  "enforcer": {
-   "links": "STANDS",
-   "answers": "MEETS",
-   "collisions": "STANDS",
-   "V12": "MISSES"
-  }
+  "miss_ground": "SHOWN"
  },
  "max_steps": 120,
  "switches": {

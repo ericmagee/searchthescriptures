@@ -169,6 +169,15 @@
     }
    }
   },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS",
+   "V6": "MISSES"
+  },
+  "oversight": {
+   "V6": "VETO"
+  },
   "judges": {
    "all": {
     "links": "STANDS",
@@ -178,15 +187,7 @@
     "after oversight V6": "MEETS"
    }
   },
-  "enforcer": {
-   "links": "STANDS",
-   "answers": "MEETS",
-   "collisions": "STANDS",
-   "V6": "MISSES"
-  },
-  "oversight": {
-   "V6": "VETO"
-  }
+  "miss_ground": "SHOWN"
  },
  "max_steps": 120,
  "switches": {

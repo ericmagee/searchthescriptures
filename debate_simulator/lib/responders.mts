@@ -82,6 +82,9 @@ export function makeResponders(engine: any, data: any, values: any) {
       const grade = pick(g, seat, v.id, 'answer') ?? GRADE.answer; const own = ownWords(cp, v.side, v.verse, true, true); own.words = pick(g, seat, `quote ${v.id}`, 'quote') ?? own.words; // `quote V2`: the words the judge gives as that side's answer
       const base: any = { id: v.id, side: v.side, verse: v.verse, grade, reason: grade === 'MEETS' ? `The answer takes up ${v.verse}: "${own.words}"` : `The answer leaves ${v.verse} without its rows.`, quoted_answer: own.words };
       if (grade !== 'MEETS') { base.layers = layersFor(v.verse, [...(v.defender_laid_rows || []), ...(v.challenger_laid_rows || [])], `${v.verse} is left unanswered`); base.missed_half = v.means; }
+      if (grade === 'MISSES' && values.miss_ground === 'SHOWN') { // the ground the live page asks of a MISSES, on words of the link and of the press; every verse that side laid is named, since the engine asks for each one in its answers
+        const link = [...cl.defender_links, ...cl.challenger_links].find((l: any) => l.id === v.target_link); const laid = [...new Set(roundsOf(cp, v.side).flatMap((r: any) => refsIn(String(r))))];
+        if (link) Object.assign(base, { miss_ground: { link_words: String(link.claim).replace(/\*\*/g, '').split(/[.;]/)[0].trim(), case: 'NOT TAKEN UP', press_words: v.means }, rows_answered: laid.map(r => ({ rows: [r], answer: `${r} is laid in the answer and says nothing of the words of the press.` })) }); }
       base.statement = grade === 'MEETS' ? `It meets the press, for it says "${own.words}"` : `It misses the press at ${v.verse}.`;
       return Object.assign(base, pick(g, seat, `said ${v.id}`, 'none') || {}, grade === 'MISSES' ? pick(g, seat, `faulted ${v.id}`, 'none') || {} : {}); // `said V1`: fields of this answer check as the judge is to have written them (a stored ground, say)
     });

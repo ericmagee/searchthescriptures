@@ -114,6 +114,8 @@ A value for one item goes before the default for its kind, and a judge's own val
 
 An override of a **keystone conceded by its side's own lines** is made up line by line from the block the page prints. `keystone_ground`: for a line whose entry names a fact, `ROWS` (the default), `ROW` or `LINE`; for one that names none, `NOT AGAINST` (the default) or `NOT ITS OWN`. `lift_lines`: the only lines the judge answers, for example `[7, 9]`; a line left out is not lifted. See the nine `keystone_lines_*` situations. The link line of a judge is its own vote and does not say whether a concede stands: read `concedes standing`.
 
+`"miss_ground": "SHOWN"`: each `MISSES` of a made judge carries the ground the live page asks for (NOT TAKEN UP, on words of the link and of the press). Without it the engine sends the grade back and the made judge changes it to `MEETS`.
+
 `oversight`: `<judge> <item>` or `decisions`: `APPROVE`, `VETO`, `ENFORCE_CONCEDED`.
 
 ### A whole debate: the `debaters` values
