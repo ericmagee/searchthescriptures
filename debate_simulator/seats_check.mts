@@ -10,7 +10,7 @@ const say = (d: string, f: (s: Any) => void) => { const p = join(d, 'state.json'
 const page = (d: string, name: RegExp, f: (t: string) => string) => { const n = readdirSync(join(d, 'pages')).find(x => name.test(x)); if (!n) throw new Error(`no page ${name}`); const p = join(d, 'pages', n); writeFileSync(p, f(readFileSync(p, 'utf8'))); };
 const add = (l: string) => (t: string) => `${l}\n${t}`;
 const other = (s: Any) => { const t = new Set((s.canonical_checklist.collisions || []).filter((x: Any) => x.target_side === 'CHALLENGER').map((x: Any) => x.id)); return s.panel_judgments[0].verdict_ledger.collisions.find((x: Any) => t.has(x.id)); };
-const CASES: [string, string, (d: string) => void, number][] = [
+const CASES: [string, string, (d: string, before: string) => void, number][] = [
   ['the build as it is', MOVED, () => {}, 0], ['the build as it is, where nothing moves', STILL, () => {}, 2],
   ['a collision on a Challenger link opened, no standing moved', MOVED, d => say(d, s => { const x = other(s); x.grade = x.grade === 'UNDERDETERMINED' ? 'STANDS' : 'UNDERDETERMINED'; }), 1],
   ['a Challenger entry of the Dashboard added', MOVED, d => say(d, s => { s.bad_testimony_dashboard.phase2_ledger = [...(s.bad_testimony_dashboard.phase2_ledger || []), { side: 'CHALLENGER', verse: 'X 1:1' }]; }), 1],
@@ -36,12 +36,18 @@ const CASES: [string, string, (d: string) => void, number][] = [
   ['words cut from a sentence on both sides, standing alone elsewhere', MOVED, d => page(d, /PANEL_JUDGING/, add('Where both sides have links: the DEFENDER LINK D1 stands; Challenger link C1 fails automatically.\nChallenger link C1 fails automatically.')), 1],
   ['who holds the burden of proof turned', MOVED, d => { page(d, /PANEL_JUDGING/, add('The Challenger link C1 holds the burden of proof.')); }, 1],
   ['a collision whose side is not said', MOVED, d => say(d, s => { s.panel_judgments[0].verdict_ledger.collisions.push({ id: 'P99', grade: 'STANDS' }); }), 1],
+  ['a sentence on a Defender link that also says something of the Challenger, where nothing moved', STILL, d => page(d, /PANEL_JUDGING/, add('On Defender link D1, Challenger fails automatically.')), 1],
+  ['the same, where the Defender moved: it stands under LOOK', MOVED, d => page(d, /PANEL_JUDGING/, add('On Defender link D1, Challenger fails automatically.')), 0],
+  ['a page more, with an entry of the Challenger that no sheet holds', MOVED, d => writeFileSync(join(d, 'pages', '999_PANEL_JUDGING_RETRY_X.txt'), '{"id":"C1","side":"CHALLENGER","status":"UNFOOTED_L4"}'), 1],
+  ["a page more, with a line of the judge's own sheet on a Challenger link", MOVED, d => say(d, s => { const l = s.panel_judgments[0].verdict_ledger.links.find((x: Any) => x.side === 'CHALLENGER'); writeFileSync(join(d, 'pages', '999_PANEL_JUDGING_RETRY_X.txt'), JSON.stringify(l)); }), 0],
+  ['the alarm on 0 vs 0 goes, and the miss that the Central Enforcer graded is of the Challenger', STILL, (d, before) => { for (const x of [d, before]) say(x, s => { const v = s.canonical_checklist.pressed_verses.find((p: Any) => p.side === 'CHALLENGER'); s.central_enforcer_ref.items = [...(s.central_enforcer_ref.items || []).filter((i: Any) => i.id !== v.id), { id: v.id, grade: 'MISSES' }]; }); say(d, s => { s.enforcer_log = s.enforcer_log.filter((e: Any) => e.item !== 'RULING-176-ALARM'); }); }, 1],
+  ['a collision aimed at a Defender link by the list, graded as a break of a Challenger link', MOVED, d => say(d, s => { const t = new Set(s.canonical_checklist.collisions.filter((x: Any) => x.target_side === 'DEFENDER').map((x: Any) => x.id)); const x = s.panel_judgments[0].verdict_ledger.collisions.find((c: Any) => t.has(c.id)); x.grade = 'CHALLENGER_LINK_BROKEN'; }), 1],
   ['a run that was not written', STILL, d => rmSync(join(d, 'state.json')), 1],
 ];
 let wrong = 0, ran = 0;
 const pick = process.env.CHECK_PART?.split("/").map(Number); for (const [what, name, spoil, want] of CASES.filter((_, i) => !pick || i % pick[1] === pick[0])) {
-  const dir = mkdtempSync(join(existsSync('/dev/shm') ? '/dev/shm' : tmpdir(), 'seats-check-')); symlinkSync(join(SIM_ROOT, 'runs', `${name}__${a}`), join(dir, `${name}__${a}`)); const d = join(dir, `${name}__${b}`); cpSync(join(SIM_ROOT, 'runs', `${name}__${b}`), d, { recursive: true });
-  ran++; spoil(d); const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', join(SIM_ROOT, 'seats.mts'), old, now, 'DEFENDER', name, '--have', '--only-read'], { encoding: 'utf8', env: { ...process.env, SEATS_RUNS: dir }, maxBuffer: 1 << 28 }); rmSync(dir, { recursive: true, force: true });
+  const dir = mkdtempSync(join(existsSync('/dev/shm') ? '/dev/shm' : tmpdir(), 'seats-check-')); const d0 = join(dir, `${name}__${a}`); if (spoil.length > 1) cpSync(join(SIM_ROOT, 'runs', `${name}__${a}`), d0, { recursive: true }); else symlinkSync(join(SIM_ROOT, 'runs', `${name}__${a}`), d0, 'junction'); const d = join(dir, `${name}__${b}`); cpSync(join(SIM_ROOT, 'runs', `${name}__${b}`), d, { recursive: true });
+  ran++; spoil(d, d0); const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', join(SIM_ROOT, 'seats.mts'), old, now, 'DEFENDER', name, '--have', '--only-read'], { encoding: 'utf8', env: { ...process.env, SEATS_RUNS: dir }, maxBuffer: 1 << 28 }); rmSync(dir, { recursive: true, force: true });
   const ok = r.status === want; if (!ok) wrong++; console.log(`${ok ? 'AS IT SHOULD' : 'WRONG       '} ends ${r.status}, wanted ${want}: ${what}${ok ? '' : `\n${(r.stdout + r.stderr).slice(-700)}`}`);
 }
 console.log(wrong ? `FAIL: ${wrong} of ${ran}` : `PASS: ${ran} of ${ran}`); process.exitCode = wrong ? 1 : 0;
