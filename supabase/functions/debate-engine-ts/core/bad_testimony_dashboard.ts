@@ -9249,7 +9249,9 @@ export function refusalsWithoutForm(
     .map(r => {
       const e = byNum.get(r.num)!;
       const [form, entry] = [refusalFormOf(r, e, afterRound, rounds), refusedEntryOf(e, afterRound, rounds)];
-      return { num: r.num, form, side: e.side, lacks: refusalLacks(r, entry), ...(form !== 'NOT NEEDED' && restsOnNotStated(r, entry) ? { notStated: true } : {}) };
+      // An answer of Round 3 is still the one refused where Round 4 is silent on the entry (W4, Wall 21226 C).
+      const notStated = effectiveResponse(r, e) === 'NONE' && restsOnNotStated(r, { ...entry, reply_rounds: entry.side_rounds.slice(e.entered_after_round).reverse() });
+      return { num: r.num, form, side: e.side, lacks: refusalLacks(r, entry), ...(notStated ? { notStated: true } : {}) };
     })
     .filter(x => withoutForm(x.form) || x.notStated);
 }

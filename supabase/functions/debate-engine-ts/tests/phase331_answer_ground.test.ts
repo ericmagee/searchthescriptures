@@ -132,6 +132,26 @@ for (const [side, p, other] of [['DEFENDER', 'CR', 'CHALLENGER'], ['CHALLENGER',
     assert.equal(get({ response: 'ANSWERED', carries: 'both rows lead there' }).ground, undefined);
     assert.equal(get({ why: 'As before.' }).ground, 'NOT STATED');
   });
+
+  test(`P331-8 ${side}: the answer stood in Round 3 and Round 4 is silent: NOT STATED goes back once, and nothing else is asked (debate of 12-28 19:01, Wall 21226 B)`, () => {
+    on(side);
+    const four = (over = {}, r4 = 'Of another matter.', rows?: string): any[] =>
+      refusalsWithoutForm({ items: [says({ response_quote: 'And they did eat and drink', ...over })] }, [entry({ status: 'DISPUTED', count: 0 })], 4, { ...rounds(rows), [`${p}4`]: r4 });
+    const [x] = four({ ground: 'NOT STATED' });
+    assert.deepEqual([x?.form, x?.notStated, x?.lacks], ['NOT NEEDED', true, []]);
+    const text = refusalSendBackText([x]);
+    assert.ok(text.includes(mine) && !text.includes('and without'));
+    for (const over of [{}, { ground: 'LINK MISSING' }, { ground: 'OWN ANSWER' }, { together: null }, { ground: 'NOT STATED', response: 'WITHDRAWN' }]) assert.deepEqual(four(over), [], JSON.stringify(over));
+    assert.deepEqual(four({ ground: 'NOT STATED' }, undefined, ONE_ROW), [], 'fewer than two layers');
+    // A newer answer with layers is the one refused.
+    assert.deepEqual(four({ ...NOT_SHOWN, ground: 'NOT STATED' }, rounds(ONE_ROW)[`${p}3`]), []);
+    on(other);
+    assert.deepEqual(four({ ground: 'NOT STATED' }), []);
+    // What stood before the entry was made is no answer to it.
+    on(side);
+    const before = { [`${p}1`]: LINE, [`${p}2`]: rounds()[`${p}3`], [`${p}3`]: 'Of another matter.', [`${p}4`]: 'Of another matter.' };
+    assert.deepEqual(refusalsWithoutForm({ items: [says({ ground: 'NOT STATED' })] }, [entry()], 4, before), []);
+  });
 }
 
 test('P331-7: the two texts are the same sentences with the name of their own side', () => {
