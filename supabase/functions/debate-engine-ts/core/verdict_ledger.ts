@@ -1953,6 +1953,8 @@ export function extractCanonicalChecklist(
 
   const pressed: CanonicalPressedVerse[] = [];
   const seenPressed = new Set<string>();
+  const perPress = checksPerPressEnabled();
+  const pressedAgain: CanonicalPressedVerse[] = [];
   const skippedUnlinked: string[] = [];
   const skippedSeen = new Set<string>();
   const fallbackNotes: string[] = [];
@@ -2063,11 +2065,16 @@ export function extractCanonicalChecklist(
 
     const pKey = `${e.side}|${refCanon}`;
     const wfChecklistOn = judgesWeighFirstOverrideEnabled();
-    if (!seenPressed.has(pKey)) {
+    // A verse pressed again on another link is a press of its own, with its own MEANS. It stands after the others.
+    const again = seenPressed.has(pKey);
+    const linkKey = `${pKey}|${targetId ?? ''}`;
+    if (!again || (perPress && targetId && !seenPressed.has(linkKey))) {
       seenPressed.add(pKey);
+      seenPressed.add(linkKey);
       const refClean = e.ref.trim();
-      pressed.push({
-        id: `V${pressed.length + 1}`,
+      const list = again ? pressedAgain : pressed;
+      list.push({
+        id: `V${list.length + 1}`,
         side: e.side,
         verse: refClean,
         means: (e.means || e.words || e.ref).trim(),
@@ -2094,6 +2101,8 @@ export function extractCanonicalChecklist(
       grp.verses.push(e.ref.trim());
     }
   }
+
+  for (const p of pressedAgain) pressed.push({ ...p, id: `V${pressed.length + 1}` });
 
   const wfChecklistOnCols = judgesWeighFirstOverrideEnabled();
   const collisions: CanonicalCollision[] = [];
@@ -2132,6 +2141,45 @@ export interface ParseJudgeLedgerOptions {
    * STANDS, MEETS, or UNDERDETERMINED; it is stored as 'UNREADABLE' (carrying no vote on that item).
    */
   noDefaultGradeOnInvalid?: boolean;
+}
+
+/** Each press of a verse on a link has an answer check of its own, and a returned check stands under the id of its verse. */
+export function checksPerPressEnabled(): boolean {
+  return /^(?:1|true|yes|on)$/i.test(String((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.CHECKS_PER_PRESS_ENABLED ?? '').trim());
+}
+
+/**
+ * A judge that puts in a check of its own moves every later id by one. A check whose verse is not the verse of its id
+ * goes to the id of its verse, where that id has no check; where it has one, the check put in is left out. No word and
+ * no grade changes. A check that names no verse, or a verse outside the list, stays as it is.
+ */
+export function answerChecksUnderTheirIds<T extends Record<string, unknown>>(
+  checks: T[],
+  listed: CanonicalPressedVerse[] | undefined,
+): T[] {
+  if (!checksPerPressEnabled() || !listed?.length) return checks;
+  const up = (v: unknown): string => String(v ?? '').trim().toUpperCase();
+  const ref = (v: unknown): string => normVerseRef(String(v ?? '')) || '';
+  const byId = new Map(listed.map(p => [up(p.id), p]));
+  const strays = checks.filter(c => {
+    const verse = ref(c.verse);
+    const own = byId.get(up(c.id));
+    return verse && !(own && ref(own.verse) === verse) && listed.some(p => ref(p.verse) === verse);
+  });
+  if (strays.length === 0) return checks;
+  const taken = new Set(checks.filter(c => !strays.includes(c)).map(c => up(c.id)));
+  const idOf = new Map<T, string>();
+  for (const c of strays) {
+    const free = listed.filter(p => ref(p.verse) === ref(c.verse) && !taken.has(up(p.id)));
+    const to = free.find(p => p.side === up(c.side)) ?? free[0];
+    if (!to) continue;
+    taken.add(up(to.id));
+    idOf.set(c, to.id);
+  }
+  console.log(
+    `[debate-engine-ts] answer checks under another id: ${strays.map(c => `${String(c.id)} ${String(c.verse)} -> ${idOf.get(c) ?? 'left out'}`).join('; ')}`,
+  );
+  return checks.flatMap(c => (!strays.includes(c) ? [c] : idOf.has(c) ? [{ ...c, id: idOf.get(c) }] : []));
 }
 
 /**
@@ -2303,8 +2351,10 @@ export function parseJudgeLedgerJson(
       };
     });
 
-  const answer_checks: LedgerAnswerCheck[] = obj.answer_checks
-    .filter(x => x && typeof x === 'object')
+  const answer_checks: LedgerAnswerCheck[] = answerChecksUnderTheirIds(
+    obj.answer_checks.filter(x => x && typeof x === 'object') as Array<Record<string, unknown>>,
+    checklist?.pressed_verses,
+  )
     .map((rawItem, idx) => {
       const it = rawItem as Record<string, unknown>;
       const id = String(it.id || `V${idx + 1}`).trim();
@@ -5652,6 +5702,9 @@ export function checklistWithNullKeystones(checklist: CanonicalChecklist, nulls:
     pressed_verses: checklist.pressed_verses.flatMap(v => {
       if (!isNullLink(nulls, v.target_link)) return [v];
       const other = elsewhere(v);
+      const ref = normVerseRef(v.verse) || v.verse.toLowerCase();
+      // The press on that other link has a check of its own already.
+      if (checklist.pressed_verses.some(x => x !== v && x.side === v.side && x.target_link === other && (normVerseRef(x.verse) || x.verse.toLowerCase()) === ref)) return [];
       return other ? [{ ...v, target_link: other }] : [];
     }),
     collisions: kept,
