@@ -201,12 +201,12 @@
  },
  "expected": {
   "by": "Worker_E, before the build",
-  "rule": "W1, Wall 20829 C, on 20828 D: a line that both readers clear in one reading, word for word the line entered, is closed as cleared by both readers and counts 0; where one of them does not clear it, it stays entered; W3, Wall 20838 1: it stays in the record and in the report as CLEARED BY BOTH READERS, and an answer without its layers clears nothing",
+  "rule": "W1, Wall 20829 C, on 20828 D: a line that both readers clear in one reading, word for word the line entered, is closed as cleared by both readers and counts 0; where one of them does not clear it, it stays entered; W3, Wall 20838 1: it stays in the record and in the report as CLEARED BY BOTH DASHBOARD ADMINS, and an answer without its layers clears nothing",
   "must": [
    "conceded = none",
    "judges read = ^COUNT: 1 of 2 allowed",
    "judges never read = ^ENTERED CONCEDED: LINK D1",
-   "judges read = CLEARED BY BOTH READERS"
+   "judges read = CLEARED BY BOTH DASHBOARD ADMINS"
   ]
  },
  "known_bad": "b13b8875f6e874f79244f495e8b2269eb6422758"
