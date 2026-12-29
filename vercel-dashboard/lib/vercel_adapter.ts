@@ -10,6 +10,7 @@ import {
 } from 'node:zlib';
 import './working_builds.ts';
 import { handleRequest, type EdgeRouterOptions } from '../engine/index.ts';
+import { DATABASE_RESTART_DELAYS_MS, LAST_TRY_OF_A_STEP_MS } from '../engine/orchestrator/transports.ts';
 
 function normalizeRequestHeaders(
   inputHeaders?: HeadersInit | null,
@@ -362,7 +363,7 @@ export interface VercelPlatformHooks {
   env?: Record<string, string | undefined>;
   /** Optional fetch implementation for the Supabase `odv1_chain_ts_step` relay POST. */
   fetchImpl?: typeof fetch;
-  /** Optional retry backoff delays in ms for the `odv1_chain_ts_step` relay POST (default `[2000, 5000]`). */
+  /** Optional retry backoff delays in ms for the `odv1_chain_ts_step` relay POST (default `DATABASE_RESTART_DELAYS_MS`). */
   chainRetryDelaysMs?: number[];
 }
 
@@ -383,6 +384,8 @@ function createPgNetChainHook(
   const rpcUrl = `${baseUrl}/rest/v1/rpc/odv1_chain_ts_step`;
   const errorsUrl = `${baseUrl}/rest/v1/debate_errors`;
   const maxAttempts = delays.length + 1;
+  const lastTryAt = Date.now() + LAST_TRY_OF_A_STEP_MS;
+  const mayTryAgain = (attempt: number): boolean => attempt < maxAttempts && Date.now() + (delays[attempt - 1] ?? 2000) <= lastTryAt;
 
   const recordChainRelayFailure = async (
     runToken: string,
@@ -449,7 +452,7 @@ function createPgNetChainHook(
         const err = new Error(
           `odv1_chain_ts_step RPC HTTP ${res.status}${bodyText ? `: ${bodyText.slice(0, 180)}` : ''}`,
         );
-        if ((res.status >= 500 || res.status === 429) && attempt < maxAttempts) {
+        if ((res.status >= 500 || res.status === 429) && mayTryAgain(attempt)) {
           lastErr = err;
           const waitMs = delays[attempt - 1] ?? 2000;
           if (waitMs > 0) await new Promise(r => setTimeout(r, waitMs));
@@ -459,7 +462,7 @@ function createPgNetChainHook(
         throw err;
       } catch (err) {
         lastErr = err instanceof Error ? err : new Error(String(err));
-        if (!nonRetryable && attempt < maxAttempts) {
+        if (!nonRetryable && mayTryAgain(attempt)) {
           const waitMs = delays[attempt - 1] ?? 2000;
           if (waitMs > 0) await new Promise(r => setTimeout(r, waitMs));
           continue;
@@ -483,7 +486,7 @@ export function buildVercelRouterOptions(
   const serviceKey = (readNodeEnv('SUPABASE_SERVICE_ROLE_KEY', hooks.env) || '').trim();
   const chainFetchFn = overrides.fetchImpl || hooks.fetchImpl || globalThis.fetch;
   const runtimeFetchFn = overrides.fetchImpl || hooks.fetchImpl || DEFAULT_NODE_LONG_TIMEOUT_FETCH;
-  const retryDelays = overrides.chainRetryDelaysMs ?? hooks.chainRetryDelaysMs ?? [2000, 5000];
+  const retryDelays = overrides.chainRetryDelaysMs ?? hooks.chainRetryDelaysMs ?? [...DATABASE_RESTART_DELAYS_MS];
 
   const defaultOnAutoChain =
     !overrides.onAutoChain && supabaseUrl && serviceKey
