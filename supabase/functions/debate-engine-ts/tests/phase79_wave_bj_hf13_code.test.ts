@@ -638,7 +638,7 @@ await test('TRANSCRIPT-GUIDE: formatDebateMarkdown restores full updated "How to
     '**VOID PREMISE.**',
     '**KEYSTONE (both sides).**',
     'contradicted or agreed against by that side\'s own words in any round (automatic concede)',
-    'KEYSTONE: for Defender, CHALLENGER KEYSTONE: for Challenger',
+    'The judge\'s grade of each keystone stands among the links of the judge\'s sheet.',
     '**What the standings mean.**',
     '**SELF-SUPPORTED:**',
     '**UNBROKEN:**',

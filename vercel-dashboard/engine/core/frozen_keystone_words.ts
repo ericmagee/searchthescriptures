@@ -142,5 +142,5 @@ export const reportWordsFrozen = (line: string): string =>
   put(
     line,
     ['A keystone explicitly withdrawn, conceded,', 'A keystone explicitly withdrawn, its declared claim sentence changed, conceded,'],
-    ['or NONE (no keystone named).', 'NULL (no firm position on the topic, or none declared), or NONE (no keystone named).'],
+    ['only when it is BROKEN.', 'only when it is BROKEN or NULL (no firm position on the topic, or none declared).'],
   );

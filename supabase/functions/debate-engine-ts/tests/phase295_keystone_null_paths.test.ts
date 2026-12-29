@@ -121,8 +121,8 @@ test('P295-7: the Summary on the page names each NULL keystone once, and the gui
     assert.ok(row([{ verdict_raw: `${up} -- KEYSTONE NULL: this side declared no keystone.` }]).includes(`>${name}: this side declared no keystone.<`));
   }
   assert.equal(row([{ verdict_raw: 'KEYSTONE: D3 -- BROKEN' }]), '');
-  const guide = 'A keystone explicitly withdrawn, conceded, falls. BROKEN (broken), or NONE (no keystone named).';
-  assert.ok(reportWordsFrozen(guide).includes('NULL (no firm position on the topic, or none declared), or NONE'));
+  const guide = 'A keystone explicitly withdrawn, conceded, falls. The score names a keystone only when it is BROKEN.';
+  assert.ok(reportWordsFrozen(guide).includes('only when it is BROKEN or NULL (no firm position on the topic, or none declared).'));
   process.env.KEYSTONE_FROZEN_ENABLED = '';
   assert.equal(reportWordsFrozen(guide), guide);
   process.env.KEYSTONE_FROZEN_ENABLED = 'true';

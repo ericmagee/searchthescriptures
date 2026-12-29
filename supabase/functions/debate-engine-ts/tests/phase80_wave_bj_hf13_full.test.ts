@@ -842,7 +842,8 @@ await test('T7 (Part 4 Item 3 + Legacy Readers): K-SC exempts KEYSTONE: D5 -- CO
     call_costs: [],
   } as unknown as DebateCheckpoint);
   assert.ok(md.includes('or contradicted or agreed against by that side\'s own words in any round (automatic concede)'));
-  assert.ok(md.includes('On a judge\'s sheet each side\'s keystone line (KEYSTONE: for Defender, CHALLENGER KEYSTONE: for Challenger) prints HELD'));
+  assert.ok(md.includes('The score names a keystone only when it is BROKEN'));
+  assert.ok(md.includes('The judge\'s grade of each keystone stands among the links of the judge\'s sheet.'));
   assert.ok(md.includes('One failed link leaves either side ONE LINK FAILED unless its keystone is broken; the defender still wins when its chain does not fail.'));
   assert.ok(!md.includes('A chain breaks in one of two ways: the challenger shows from the text that a link cannot agree'));
 });

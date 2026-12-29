@@ -133,3 +133,13 @@ test('SK-4: a judge\'s own sentence on a keystone in an older sheet stays; the b
     assert.ok(!/KEYSTONE: (?:[CD]5 -- |NONE)/.test(text), text);
   }
 });
+
+test('SK-5: the page is written whole with the live setting of the frozen keystone and without it', () => {
+  const before = process.env.KEYSTONE_FROZEN_ENABLED;
+  for (const [on, words] of [['', 'only when it is BROKEN. '], ['true', 'only when it is BROKEN or NULL (no firm position on the topic, or none declared). ']]) {
+    process.env.KEYSTONE_FROZEN_ENABLED = on;
+    assert.ok(transcript(seat('DEFENDER WINS', OK, OK)).includes(words), on);
+  }
+  if (before === undefined) delete process.env.KEYSTONE_FROZEN_ENABLED;
+  else process.env.KEYSTONE_FROZEN_ENABLED = before;
+});
