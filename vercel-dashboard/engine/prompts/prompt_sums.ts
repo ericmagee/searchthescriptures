@@ -20,6 +20,8 @@ const DEFENDER = 'prompts/oracle_defender_page.ts';
 const DEFENDER_OTHER = 'prompts/oracle_defender_page_other_topics.ts';
 const SAME_PROCESS =
   '2026-12-29 13:57 CST: "And I want that for the defense, for the defender and for the challenger, same process"';
+const CURE_LINE =
+  'Put before the operator on 2026-12-29 with its exact words. It goes live only on his yes, which the post of the deploy quotes.';
 
 /** The seat files, whole. */
 export const PROMPT_SUMS: LockedText[] = [
@@ -43,6 +45,7 @@ export const PROMPT_SUMS: LockedText[] = [
   { file: DEFENDER_OTHER, name: 'DEFENDER_OTHER_LAYERS_AT_THE_END', sha256: 'eb6c7bc1bffb88aacb915c4e11a91e3c22915242fe4617ace6f1c2b4650b7614', order: SAME_PROCESS },
   { file: 'prompts/oracle_challenger_added_texts.ts', name: 'ADDED_TEXTS', sha256: 'bbaa5ea10483d34505ef5d2d9283df6c9a56997e8444617efac073d0fe687ffc', order: SAME_PROCESS },
   { file: 'prompts/oracle_challenger_added_texts.ts', name: 'ROUNDS_WITHOUT_DD2', sha256: '4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945', order: SAME_PROCESS },
+  { file: 'prompts/oracle_challenger_added_texts.ts', name: 'OPEN_ENTRIES_WITH_CURE_LINE', sha256: 'fd925d09c4d73871629e26617342e05b6fc5bdfdcaac7e35003145693a3a7813', order: CURE_LINE },
   { file: 'prompts/oracle_defender_added_texts.ts', name: 'ADDED_TEXTS', sha256: '3ed0d91134d9e7ddafb5865e2f48c1897745279a9f80c4da35c7eff1b2922014', order: SAME_PROCESS },
   { file: 'prompts/oracle_defender_added_texts.ts', name: 'ROUNDS_WITHOUT_DD2', sha256: '44858467ac795629ea5139b3d16c8623acda30c4bf6bf4d866dae80528c3db8a', order: SAME_PROCESS },
   { file: 'prompts/plain_challenger_added_texts.ts', name: 'ADDED_TEXTS', sha256: '7a622a6045b013a245efc34879fc3e37c90fadf872a3bb38e6389e6f9420648c', order: SAME_PROCESS },

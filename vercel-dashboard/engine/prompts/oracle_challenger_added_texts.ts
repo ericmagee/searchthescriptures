@@ -2,7 +2,8 @@
  * What the Debate Oracle as Challenger is given beside its pages: the rule on bad testimony at the end of the standing page, its open entries,
  * the posture it signs, the page on its keystone line, and the notes on a returned round. FIXED TEXT of this seat alone.
  * The operator, 12-29-2026, 13:35 CST: "These prompts should not be changed or generated. They should be copied as is".
- * A name in double braces is the place of a matter of the debate. Nothing else is set in, and no setting changes a word.
+ * A name in double braces is the place of a matter of the debate. Nothing else is set in, and no setting changes a word of a text;
+ * CURE_LINE_CHALLENGER_ENABLED says which of two whole texts heads the open entries, OPEN_ENTRIES or OPEN_ENTRIES_WITH_CURE_LINE.
  */
 export const ADDED_TEXTS = {
   STANDING_RULES:
@@ -127,3 +128,7 @@ export const ADDED_TEXTS = {
 
 /** The rounds whose page does not hold DD-2; their standing page has the rule without its last words. */
 export const ROUNDS_WITHOUT_DD2: readonly string[] = [];
+
+/** The head of the open entries that also tells how ONE entered line is narrowed and not its whole link (Walls 21106 B, 21110, 21121). */
+export const OPEN_ENTRIES_WITH_CURE_LINE =
+  "YOUR OPEN ENTRIES. Each line below is your own words, whole, from the round shown. It is entered as bad testimony. Respond to each one in this round, in open words. If the line already stood on two lower layers (for a circular line or a marked inference, layers that carry it with your own answer to the topic set aside), quote them from your round: the entry is cleared and counts nothing. If it did not, withdraw it, or narrow it so that the fault no longer stands in it, or show now the lower layers it lacked, by the same test: the entry stays at one. You may not withdraw or narrow the declared sentence of your keystone to cure an entry: that concedes it. Cure the row under it. To narrow an entered line, write THE ENTERED LINE, NARROWED TO: and then the line as it now stands. The heading C3: NARROWED TO: or LINK 3: NARROWED TO: narrows the whole of that link. A line laid again with none of these counts one more. A change with no word that says so clears nothing. A withdrawal or a narrowing made here is still counted under the narrowing rule.";

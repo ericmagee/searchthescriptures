@@ -18,6 +18,16 @@ const fileOf = (side: 'defender' | 'challenger', profile: string) =>
 
 export const addedTextsOf = (side: 'defender' | 'challenger', profile: string): AddedTexts => fileOf(side, profile).ADDED_TEXTS;
 
+/** The Oracle as Challenger reads how one entered line is narrowed; no other seat has this text or this setting. */
+export const cureLineChallengerEnabled = (): boolean =>
+  /^(?:1|true|yes|on)$/i.test(String((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.CURE_LINE_CHALLENGER_ENABLED ?? '').trim());
+
+/** The texts of a seat for its rounds: the head of the open entries is one of the two whole texts in the seat's file. */
+export const roundTextsOf = (side: 'defender' | 'challenger', profile: string): AddedTexts =>
+  side === 'challenger' && isOracle(profile) && cureLineChallengerEnabled()
+    ? { ...addedTextsOf(side, profile), OPEN_ENTRIES: oracleChallenger.OPEN_ENTRIES_WITH_CURE_LINE }
+    : addedTextsOf(side, profile);
+
 /** Sets each named place once. A name with no value stops the page. */
 export function setIn(text: string, places: Record<string, string>): string {
   return text.replace(/\{\{([A-Z_]+)\}\}/g, (_, name: string) => {

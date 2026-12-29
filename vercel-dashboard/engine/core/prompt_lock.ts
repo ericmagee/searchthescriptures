@@ -157,6 +157,8 @@ export async function checkSentPage(sent: {
   /** The rule on bad testimony stands on the page. */
   rule: boolean;
   openEntries?: string;
+  /** The Challenger's open entries stand under the head that tells how one line is narrowed. */
+  cureLine?: boolean;
 }): Promise<string> {
   const { messages, page } = sent;
   const text = page.round[0] === 'C' ? CHALLENGER : sent.fatherTopic ? DEFENDER : DEFENDER_OTHER_TOPICS;
@@ -177,7 +179,8 @@ export async function checkSentPage(sent: {
   const entries = String(sent.openEntries || '').trim();
   const right = roundPage(text, page) + (entries ? '\n\n' + entries : '');
   if (last.role !== 'user' || last.content !== right) return stop(`${at} ${where(last.content, right)}`);
-  if (entries && !openEntriesHold(entries, text.own, page.round[1] === '4')) return stop(`${at} the words around the open entries are not the text of this seat.`);
+  const own = sent.cureLine && text === CHALLENGER ? { ...text.own, OPEN_ENTRIES: challengerAdded.OPEN_ENTRIES_WITH_CURE_LINE } : text.own;
+  if (entries && !openEntriesHold(entries, own, page.round[1] === '4')) return stop(`${at} the words around the open entries are not the text of this seat.`);
   return sumOfMessages(messages);
 }
 

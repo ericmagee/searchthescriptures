@@ -91,7 +91,7 @@ import {
   type L2TagAuditItem,
 } from '../core/round_audit.ts';
 import { namesTheOracle, numbersOfMarkedReplies, withoutMarkLines } from '../core/marked_replies.ts';
-import { addedTextsOf, ownText, setIn, standingPageWithRules } from '../core/debater_added_texts.ts';
+import { addedTextsOf, cureLineChallengerEnabled, ownText, roundTextsOf, setIn, standingPageWithRules } from '../core/debater_added_texts.ts';
 import { runAssumeCheckBuild } from '../handlers/assume_check_build.ts';
 import {
   injectDebaterPostureMessages,
@@ -2678,7 +2678,7 @@ function oracleMatterOf(
   round: OracleRound,
   init: { dpos: string; cpos: string },
   made: Pick<RoundMatter, 'verseSheet' | 'lexicalList' | 'extras'>,
-): { standing: StandingMatter; page: RoundMatter; fatherTopic: boolean; rule: boolean } {
+): { standing: StandingMatter; page: RoundMatter; fatherTopic: boolean; rule: boolean; cureLine: boolean } {
   const formatted = cp.arsenal_raw ? null : formatArsenalBlocks(cp.arsenal);
   const { dpos, cpos } = init;
   const other = { C1: 'CR1', C2: 'CR2', C3: 'CR3', C4: 'CR4', D1: '', D2: 'DR1', D3: 'DR2', D4: 'DR3' }[round];
@@ -2697,6 +2697,7 @@ function oracleMatterOf(
     },
     fatherTopic: resolveBioFatherTopicGate(cp).serve !== false,
     rule: isPhase2DebatersEntriesEffective(resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard)),
+    cureLine: round[0] === 'C' && cureLineChallengerEnabled(),
   };
 }
 
@@ -2713,7 +2714,7 @@ export async function checkPagesBeforeTheFirstCall(cp: DebateCheckpoint): Promis
   };
   const init = getInitPromptsForCheckpoint(probe);
   const seat = side === 'C' ? 'challenger' : 'defender';
-  const own = addedTextsOf(seat, 'oracle');
+  const own = roundTextsOf(seat, 'oracle');
   const names = ['pv', 'cv', 'presses', 'own', 'g1cl', 'g1decl', 'ogrb', 'ogrb_d', 'open', 'ocb2', 'owb', 'mdg', 'cr3_audit'];
   const made = { verseSheet: mark('verse sheet'), lexicalList: mark('lexical list'), extras: marks(names) };
   for (const n of [1, 2, 3, 4]) {
@@ -2884,7 +2885,7 @@ export async function stageSingleRound(
   // `enabled && debatersEntriesEnabled && readingsEnabled && concedeByCountEnabled` (c1)
   // for Rounds 3 & 4 ONLY (`D3`, `C3`, `D4`, `C4`).
   // Strictly own-side OPEN entries only; zero opponent entries, zero corpus rows.
-  const own = addedTextsOf(spec.side, cp.request[spec.side].profile);
+  const own = roundTextsOf(spec.side, cp.request[spec.side].profile);
   let openEntriesBlock = '';
   if (roundKey === 'D3' || roundKey === 'C3' || roundKey === 'D4' || roundKey === 'C4') {
     const btdCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
