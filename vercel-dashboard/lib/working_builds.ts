@@ -113,6 +113,7 @@ export const WORKING_BUILDS: readonly string[] = [
   'MISSED_PRESS_WORDS_CHALLENGER_ENABLED',
   // A MISSES fails its link only with its ground shown, each seat its own (Walls 20930 A, 20939 to 20952).
   'MISS_GROUND_DEFENDER_ENABLED',
+  'MISS_GROUND_CHALLENGER_ENABLED',
 ];
 
 /**
