@@ -12,6 +12,9 @@ import { challengerLinksWithMissedPress, pressesOnChallengerLinks } from './miss
 import { defenderLinksWithMissedPress, pressesOnDefenderLinks } from './missed_press_defender.ts';
 import { defenderMissesWithoutGround } from './miss_ground_defender.ts';
 import { breakRowsOn, missGroundReadFor, missGroundText, groundKept, withBreakRows, withMissGround, type GroundNotShown } from './miss_ground_field.ts';
+import { isOpenGrade, isUnfinishedGrade, type SeatCountRules } from './count_rules.ts';
+import { CHALLENGER_COUNT_RULES } from './count_rules_challenger.ts';
+import { DEFENDER_COUNT_RULES } from './count_rules_defender.ts';
 import { challengerMissesWithoutGround } from './miss_ground_challenger.ts';
 import type { BreakNotShown } from './break_shown.ts';
 import { challengerBreaksNotShown } from './break_shown_challenger.ts';
@@ -5851,10 +5854,9 @@ export function deriveSeatOutcome(
   const brokenChal = new Set<string>();
   for (const c of ledger.collisions || []) {
     if (c.not_entered_no_layers || breaksWithoutShowing.some(b => b.id === c.id)) continue;
-    if (c.grade === 'DEFENDER_LINK_BROKEN' && c.def_link) {
-      brokenDef.add(c.def_link.trim().toUpperCase());
-    } else if (c.grade === 'CHALLENGER_LINK_BROKEN' && c.chal_link) {
-      brokenChal.add(c.chal_link.trim().toUpperCase());
+    for (const [rules, broken] of [[DEFENDER_COUNT_RULES, brokenDef], [CHALLENGER_COUNT_RULES, brokenChal]] as const) {
+      const link = c.grade === rules.brokenGrade ? rules.linkOf(c) : null;
+      if (link) broken.add(link.trim().toUpperCase());
     }
   }
 
@@ -5882,7 +5884,7 @@ export function deriveSeatOutcome(
     });
 
   const computeSide = (
-    side: LedgerSide,
+    rules: SeatCountRules,
     brokenSet: Set<string>,
     enteredConcededSet: Set<string>,
   ): {
@@ -5895,6 +5897,7 @@ export function deriveSeatOutcome(
     narrowedLinks: string[];
     notAnswered: Map<string, string[]>;
   } => {
+    const side = rules.side;
     const sideLinks = (ledger.links || []).filter(l => l.side === side);
     const unfootedSet = new Set<string>();
     const concededSet = new Set<string>();
@@ -5911,11 +5914,12 @@ export function deriveSeatOutcome(
         continue;
       }
       if (l.not_entered_no_layers) continue;
-      if (l.status === 'UNFOOTED_L4') {
+      const countsAs = rules.countsAs[l.status];
+      if (countsAs === 'unfooted') {
         if (!brokenSet.has(id)) unfootedSet.add(id);
-      } else if (l.status === 'CONCEDED') {
+      } else if (countsAs === 'conceded') {
         if (!brokenSet.has(id) && !unfootedSet.has(id)) concededSet.add(id);
-      } else if (l.status === 'NARROWED_SPARED') {
+      } else if (countsAs === 'narrowed') {
         // F2: exclude links already broken in a collision (or failed by a missed press) so a link is never double-counted
         if (!brokenSet.has(id) && !missed.has(id)) {
           narrowedSpared++;
@@ -5938,7 +5942,7 @@ export function deriveSeatOutcome(
     // (a) CK.same_as names an already-failed Challenger link C<k> with both lines quoted, OR
     // (b) CK and some C<k> are BOTH graded UNFOOTED_L4 with the same normalized Layer 1 and Layer 2
     //     (strictly both UNFOOTED_L4 so a collision break on C<k> never hides a distinct UNFOOTED_L4 fault on CK).
-    if (side === 'CHALLENGER' && unfootedSet.has('CK')) {
+    if (rules.ownKeystoneLineCountsOnce && unfootedSet.has('CK')) {
       const ckEntry = sideLinks.find(x => x.id.trim().toUpperCase() === 'CK');
       if (ckEntry) {
         const preFailedSet = new Set<string>([...brokenSet, ...unfootedSet, ...concededSet, ...notAnswered.keys()]);
@@ -5986,7 +5990,7 @@ export function deriveSeatOutcome(
       }
     }
 
-    const narrowCap = Math.max(0, narrowedSpared - 2);
+    const narrowCap = Math.max(0, narrowedSpared - rules.narrowingsAllowed);
     const breaks = brokenSet.size;
     const unfooted = unfootedSet.size;
     const conceded = concededSet.size;
@@ -6003,8 +6007,8 @@ export function deriveSeatOutcome(
     };
   };
 
-  const defCalc = computeSide('DEFENDER', brokenDef, enteredConcededDef);
-  const chalCalc = computeSide('CHALLENGER', brokenChal, enteredConcededChal);
+  const defCalc = computeSide(DEFENDER_COUNT_RULES, brokenDef, enteredConcededDef);
+  const chalCalc = computeSide(CHALLENGER_COUNT_RULES, brokenChal, enteredConcededChal);
 
   // F1 (`WALL-15804` / `Q2`), `WALL-19978`, & `WALL-20042 D1`:
   // - Display keystone (`explicitDefKeystoneId`) is recognized ONLY when explicitly named on the sheet
@@ -6080,17 +6084,8 @@ export function deriveSeatOutcome(
   //   are tracked per side so an unfinished sheet NEVER becomes `SELF-SUPPORTED`.
   // - Link counts: `total_links` = every distinct link of that side (keystone included);
   //   `sustained_links` = `Math.max(0, total_links - bd.total)` (undecided challenges count as sustained).
-  const isUnfinishedGradeToken = (rawGrade: unknown): boolean => {
-    const u = String(rawGrade || '').trim().toUpperCase().replace(/\s+/g, '_');
-    return !u || u === 'UNREADABLE' || u === 'NOT_ENTERED';
-  };
-  const isOpenCollisionGrade = (rawGrade: unknown, notEnteredNoLayers?: boolean): boolean => {
-    if (notEnteredNoLayers === true) return true;
-    const u = String(rawGrade || '').trim().toUpperCase().replace(/\s+/g, '_');
-    return u === 'UNDERDETERMINED' || isUnfinishedGradeToken(u);
-  };
   const buildLinkSummary = (
-    side: LedgerSide,
+    rules: SeatCountRules,
     sideLinks: LedgerLinkEntry[],
     bd: SideBreakdown,
     failedSet: Set<string>,
@@ -6100,6 +6095,7 @@ export function deriveSeatOutcome(
     sideKeystoneFailed: boolean,
     notAnswered: Map<string, string[]>,
   ): SideStandingLinkSummary => {
+    const side = rules.side;
     const pressedSet = new Set<string>();
     const openCandidateSet = new Set<string>();
     const unfinishedItems: string[] = [];
@@ -6112,28 +6108,25 @@ export function deriveSeatOutcome(
       }
     };
     for (const c of ledger.collisions || []) {
-      const rawId = side === 'DEFENDER' ? c.def_link : c.chal_link;
+      const rawId = rules.linkOf(c);
       const id = String(rawId || '').trim().toUpperCase();
-      const targetsSide =
-        (side === 'DEFENDER' && Boolean(c.def_link)) ||
-        (side === 'CHALLENGER' && Boolean(c.chal_link));
-      if (targetsSide && (isUnfinishedGradeToken(c.grade) || c.not_entered_no_layers === true)) {
+      if (rawId && (isUnfinishedGrade(rules, c.grade) || c.not_entered_no_layers === true)) {
         markUnfinished(c.id || id || 'COLLISION');
       }
       if (!id) continue;
       pressedSet.add(id);
-      if (isOpenCollisionGrade(c.grade, c.not_entered_no_layers)) {
+      if (isOpenGrade(rules, c.grade, c.not_entered_no_layers)) {
         openCandidateSet.add(id);
       }
     }
     for (const a of ledger.answer_checks || []) {
       if (!a || a.side !== side) continue;
-      if (isUnfinishedGradeToken(a.grade) || a.not_entered_no_layers === true) {
+      if (isUnfinishedGrade(rules, a.grade) || a.not_entered_no_layers === true) {
         markUnfinished(a.id || 'ANSWER_CHECK');
       }
     }
     const excessNarrowedSet = new Set(
-      narrowedLinks.slice(2).map(id => id.trim().toUpperCase()).filter(Boolean),
+      narrowedLinks.slice(rules.narrowingsAllowed).map(id => id.trim().toUpperCase()).filter(Boolean),
     );
     const distinctLinkIds = new Set<string>();
     const openLinks: string[] = [];
@@ -6144,7 +6137,7 @@ export function deriveSeatOutcome(
       const id = l.id.trim().toUpperCase();
       if (!id) continue;
       distinctLinkIds.add(id);
-      const isUnfinishedLink = isUnfinishedGradeToken(l.status) || l.not_entered_no_layers === true;
+      const isUnfinishedLink = isUnfinishedGrade(rules, l.status) || l.not_entered_no_layers === true;
       if (isUnfinishedLink) markUnfinished(id);
       const isFailedOrExcess = failedSet.has(id) || excessNarrowedSet.has(id);
       const isOpenLink = openCandidateSet.has(id) || isUnfinishedLink;
@@ -6211,7 +6204,7 @@ export function deriveSeatOutcome(
   };
 
   const def_links_summary = buildLinkSummary(
-    'DEFENDER',
+    DEFENDER_COUNT_RULES,
     defLinks,
     defCalc.bd,
     defCalc.failedSet,
@@ -6222,7 +6215,7 @@ export function deriveSeatOutcome(
     defCalc.notAnswered,
   );
   const chal_links_summary = buildLinkSummary(
-    'CHALLENGER',
+    CHALLENGER_COUNT_RULES,
     chalLinks,
     chalCalc.bd,
     chalCalc.failedSet,
@@ -6236,8 +6229,8 @@ export function deriveSeatOutcome(
   // `WALL-19991 A` & `WALL-19988 C`: compute chain failure and sheet result FIRST with ZERO change
   // to who wins, then set the standing label and keystone display status after the sheet's result
   // is known so a losing side (or a side with no named keystone) prints `HELD` nowhere.
-  const defChainBroken = cfoDef || defKeystoneBroken || defCalc.bd.total >= 2;
-  const chalChainBroken = cfoChal || chalKeystoneBroken || chalCalc.bd.total >= 2;
+  const defChainBroken = cfoDef || defKeystoneBroken || defCalc.bd.total >= DEFENDER_COUNT_RULES.failedLinksThatFailTheChain;
+  const chalChainBroken = cfoChal || chalKeystoneBroken || chalCalc.bd.total >= CHALLENGER_COUNT_RULES.failedLinksThatFailTheChain;
   // No chain stands on a NULL keystone, and its side cannot win.
   const def_chain_failed = defChainBroken || defNull;
   const chal_chain_failed = chalChainBroken || chalNull;
@@ -6276,6 +6269,7 @@ export function deriveSeatOutcome(
   };
 
   const deriveSideStanding = (
+    rules: SeatCountRules,
     ksNull: boolean,
     cfo: boolean,
     ksBroken: boolean,
@@ -6289,7 +6283,7 @@ export function deriveSeatOutcome(
   ): { standing: ActiveStandingLabel; noKeystoneNamed: boolean } => {
     // WALL-19995 A (Operator 14:38 CST) + WALL-20000 (Operator 14:44 CST) + WALL-20042 B/D2 + Commitment 15:
     // Case 5: 2+ links failed (or forfeit) -> COLLAPSED (keystone line says BROKEN / NARROWED (EXCESS) if keystone failed).
-    if (cfo || bdTotal >= 2) {
+    if (cfo || bdTotal >= rules.failedLinksThatFailTheChain) {
       return { standing: STANDING_COLLAPSED, noKeystoneNamed: false };
     }
     // The keystone is NULL, whatever the other links are.
@@ -6332,6 +6326,7 @@ export function deriveSeatOutcome(
   const defUnfinishedCount = (def_links_summary.unfinished_items || []).length;
   const chalUnfinishedCount = (chal_links_summary.unfinished_items || []).length;
   const defRes = deriveSideStanding(
+    DEFENDER_COUNT_RULES,
     defNull,
     cfoDef,
     defKeystoneBroken,
@@ -6344,6 +6339,7 @@ export function deriveSeatOutcome(
     defWon,
   );
   const chalRes = deriveSideStanding(
+    CHALLENGER_COUNT_RULES,
     chalNull,
     cfoChal,
     chalKeystoneBroken,
