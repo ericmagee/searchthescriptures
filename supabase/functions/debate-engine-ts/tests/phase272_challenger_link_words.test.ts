@@ -36,9 +36,9 @@ const rounds = (chain: boolean): any => ({
 test('the approved file is the one the operator said yes to', () =>
   assert.equal(createHash('md5').update(LINK_WORDS_FILE).digest('hex'), '1b00e54161e0c7c17514d24910e9ca19'));
 
-test('Round 1: the plain Challenger gets the new words after the old; the Oracle, with its own prompt, does not', () => {
+test('Round 1: the plain Challenger gets the new words after the old (with live frozen keystone baked in, phase325); the Oracle, with its own prompt, does not', () => {
   const [old, now] = linkWords(1);
-  assert.ok(page('C1', false).includes(`${old}\n\n${now}`));
+  assert.ok(page('C1', false).includes(`${old}\n\nEND your reply with a section titled exactly DECLARED CHAIN -- the links your own case stands on: a numbered list, MINIMUM 3 and MAXIMUM 6 (C1..Cn), one line per link, no commentary after the list. Each line but the last gives the claim and the footing it exhibits. YOUR KEYSTONE IS FROZEN.`));
   assert.ok(!page('C1', true).includes(now));
 });
 
@@ -51,7 +51,9 @@ test('both closing pages hold the new phrase once and the old one nowhere, for t
 
 test('no other page of a debater is changed by these words', () => {
   for (const isOracle of [false, true]) for (const key of KEYS) {
-    const changed = key === 'D4' || key === 'C4' || (key === 'C1' && !isOracle);
+    // Plain Challenger C1 bakes in the live frozen keystone (phase325), so beforeLinkWords no longer matches its pre-frozen C1 text.
+    if (key === 'C1' && !isOracle) continue;
+    const changed = key === 'D4' || key === 'C4';
     assert.equal(beforeLinkWords(page(key, isOracle)) !== page(key, isOracle), changed, `${key} ${isOracle}`);
   }
 });

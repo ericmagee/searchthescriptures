@@ -15,6 +15,7 @@ import * as defender from '../prompts/oracle_defender_page.ts';
 import * as defenderOther from '../prompts/oracle_defender_page_other_topics.ts';
 import * as challengerAdded from '../prompts/oracle_challenger_added_texts.ts';
 import * as defenderAdded from '../prompts/oracle_defender_added_texts.ts';
+import * as plainChallenger from '../prompts/plain_challenger_page.ts';
 import * as plainChallengerAdded from '../prompts/plain_challenger_added_texts.ts';
 import * as plainDefenderAdded from '../prompts/plain_defender_added_texts.ts';
 import { PROMPT_SUMS } from '../prompts/prompt_sums.ts';
@@ -26,7 +27,7 @@ const ENGINE = fileURLToPath(new URL('..', import.meta.url));
 const FILE = 'prompts/oracle_challenger_page.ts';
 const DEF_FILE = 'prompts/oracle_defender_page.ts';
 const FILES: Record<string, Record<string, unknown>> = { [FILE]: challenger, [DEF_FILE]: defender, 'prompts/oracle_defender_page_other_topics.ts': defenderOther,
-  'prompts/oracle_challenger_added_texts.ts': challengerAdded, 'prompts/oracle_defender_added_texts.ts': defenderAdded, 'prompts/plain_challenger_added_texts.ts': plainChallengerAdded, 'prompts/plain_defender_added_texts.ts': plainDefenderAdded };
+  'prompts/oracle_challenger_added_texts.ts': challengerAdded, 'prompts/oracle_defender_added_texts.ts': defenderAdded, 'prompts/plain_challenger_page.ts': plainChallenger, 'prompts/plain_challenger_added_texts.ts': plainChallengerAdded, 'prompts/plain_defender_added_texts.ts': plainDefenderAdded };
 const BOTH = ['C', 'D'] as const;
 const read = (f: string): string => fs.readFileSync(path.join(ENGINE, f), 'utf8');
 /** The settings that are live. */

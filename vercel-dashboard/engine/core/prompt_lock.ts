@@ -13,6 +13,7 @@ import * as defenderPage from '../prompts/oracle_defender_page.ts';
 import * as defenderOtherPage from '../prompts/oracle_defender_page_other_topics.ts';
 import * as challengerAdded from '../prompts/oracle_challenger_added_texts.ts';
 import * as defenderAdded from '../prompts/oracle_defender_added_texts.ts';
+import * as plainChallengerPage from '../prompts/plain_challenger_page.ts';
 import * as plainChallengerAdded from '../prompts/plain_challenger_added_texts.ts';
 import * as plainDefenderAdded from '../prompts/plain_defender_added_texts.ts';
 import { PROMPT_SUMS, type LockedText } from '../prompts/prompt_sums.ts';
@@ -47,6 +48,7 @@ const FILES: Record<string, Texts> = {
   'prompts/oracle_defender_page_other_topics.ts': defenderOtherPage,
   'prompts/oracle_challenger_added_texts.ts': challengerAdded,
   'prompts/oracle_defender_added_texts.ts': defenderAdded,
+  'prompts/plain_challenger_page.ts': plainChallengerPage,
   'prompts/plain_challenger_added_texts.ts': plainChallengerAdded,
   'prompts/plain_defender_added_texts.ts': plainDefenderAdded,
 };

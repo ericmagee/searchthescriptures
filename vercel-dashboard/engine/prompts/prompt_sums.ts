@@ -18,6 +18,7 @@ const AS_IT_WON =
 const TWO_BROKEN_LINKS = '2026-12-29 14:02 CST: "two broken links or broken keystone is a loss"';
 const DEFENDER = 'prompts/oracle_defender_page.ts';
 const DEFENDER_OTHER = 'prompts/oracle_defender_page_other_topics.ts';
+const PLAIN_CHALLENGER = 'prompts/plain_challenger_page.ts';
 const SAME_PROCESS =
   '2026-12-29 13:57 CST: "And I want that for the defense, for the defender and for the challenger, same process"';
 const CURE_LINE =
@@ -52,4 +53,10 @@ export const PROMPT_SUMS: LockedText[] = [
   { file: 'prompts/plain_challenger_added_texts.ts', name: 'ROUNDS_WITHOUT_DD2', sha256: '35a41a31488fa4abd59667b956ff937dea63e76790958e3f444c82fe07800faa', order: SAME_PROCESS },
   { file: 'prompts/plain_defender_added_texts.ts', name: 'ADDED_TEXTS', sha256: 'e4591a860bae3c5e6ae0d58215801898be4b8d2598fd6213ac22f4b85077dec7', order: SAME_PROCESS },
   { file: 'prompts/plain_defender_added_texts.ts', name: 'ROUNDS_WITHOUT_DD2', sha256: 'b2dbcab36279562538bf629024fa82eec55c8a30fd358524f4798c13d1a4e4fc', order: SAME_PROCESS },
+  { file: PLAIN_CHALLENGER, name: 'PLAIN_CHALLENGER_STANDING_PAGE', sha256: 'e416543db3c5f7ea77d988701418c972c0bbfba6e401b58b509a81b006734ac6', order: SAME_PROCESS },
+  { file: PLAIN_CHALLENGER, name: 'PLAIN_CHALLENGER_ROUND_1', sha256: '3083214e75c57f26e292730625ad9ab05e22e4f115cb89bd988b79e908870bbe', order: SAME_PROCESS },
+  { file: PLAIN_CHALLENGER, name: 'PLAIN_CHALLENGER_ROUND_2', sha256: '247c427e8ab6fcec754dee56421cba173bc41bf720df1f00297dc68a205dfe0b', order: SAME_PROCESS },
+  { file: PLAIN_CHALLENGER, name: 'PLAIN_CHALLENGER_ROUND_3', sha256: '8e4e6deb09a39848d887f1a767e7fe13ee59e22a2b05a22043b3779fff924191', order: SAME_PROCESS },
+  { file: PLAIN_CHALLENGER, name: 'PLAIN_CHALLENGER_ROUND_4', sha256: 'fca058110fb7d21f9a09bf2d2dbdefae56ff7ce89317bf0f7c2e690d038b165c', order: SAME_PROCESS },
+  { file: PLAIN_CHALLENGER, name: 'PLAIN_CHALLENGER_LAYERS_AT_THE_END', sha256: 'eb6c7bc1bffb88aacb915c4e11a91e3c22915242fe4617ace6f1c2b4650b7614', order: SAME_PROCESS },
 ];

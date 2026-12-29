@@ -92,7 +92,12 @@ async function main() {
         isOracle,
         rounds: { CR3: 'Sample CR3' },
       });
-      if (!isOracle) assert.ok(rendered.includes(expectedClause), `Rendered C3 (isOracle=${isOracle}) must include exact new clause`);
+      // Plain Challenger C3 bakes in the live frozen keystone heading between "LINK ROUND -- exhibit-or-concede." and "For EACH numbered premise..." (phase325).
+      if (!isOracle) assert.ok(
+        rendered.includes('LINK ROUND -- exhibit-or-concede.') &&
+          rendered.includes("For EACH numbered premise in the CHALLENGER'S UNSUPPORTED-L4 PREMISES list, where n is that premise's list number (1, 2, 3...) in CHALLENGER'S UNSUPPORTED-L4 PREMISES (NOT a [DR1] chain number and NOT a defender link number), answer in exactly one of three forms: LINK n: SUPPORTED"),
+        `Rendered C3 (isOracle=${isOracle}) must include exact new clause`,
+      );
       if (!isOracle) assert.equal(
         rendered.includes('LINK 3 [premise 4]'),
         false,
