@@ -1,4 +1,5 @@
 /** Where the words on the ground of a "MISSES" stand on a page: each seat's own text, from its own file, with one reply form. With no seat on, every page stays byte for byte. */
+import { CHALLENGER_MISS_GROUND_WORDS, challengerMissGroundOn } from './miss_ground_challenger.ts';
 import { DEFENDER_MISS_GROUND_WORDS, defenderMissGroundOn } from './miss_ground_defender.ts';
 import { MISS_GROUND_FORM } from './miss_ground_field.ts';
 import type { GroundNotShown } from './miss_ground_defender.ts';
@@ -7,7 +8,7 @@ const FORM_LINE = `Every "MISSES" on such a link holds also: \`${MISS_GROUND_FOR
 
 /** The lines to add under the rule on answer checks; the form is for the pages that grade, not for Final Oversight. */
 export function missGroundLines(indent: string, withForm: boolean): string[] {
-  const words = defenderMissGroundOn() ? [DEFENDER_MISS_GROUND_WORDS] : [];
+  const words = [...(defenderMissGroundOn() ? [DEFENDER_MISS_GROUND_WORDS] : []), ...(challengerMissGroundOn() ? [CHALLENGER_MISS_GROUND_WORDS] : [])];
   return words.length === 0 ? [] : [...words, ...(withForm ? [FORM_LINE] : [])].map(w => `${indent}${w}`);
 }
 

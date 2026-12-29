@@ -11,6 +11,7 @@ import { frozenKeystoneEnabled } from './frozen_keystone_words.ts';
 import { challengerLinksWithMissedPress } from './missed_press_challenger.ts';
 import { defenderLinksWithMissedPress } from './missed_press_defender.ts';
 import { defenderMissesWithoutGround, type GroundNotShown } from './miss_ground_defender.ts';
+import { challengerMissesWithoutGround } from './miss_ground_challenger.ts';
 import { missGroundReturns } from './miss_ground_returns.ts';
 import { missGroundCounts, missGroundMark } from './miss_ground_page.ts';
 import type { MissGround } from './miss_ground_field.ts';
@@ -867,6 +868,7 @@ export interface DeriveSeatOptions {
   challenger_presses_on_links?: PressOnLink[] | null;
   /** The rounds in which the ground of a "MISSES" is looked up; absent where that seat's check is off. */
   defender_miss_ground_rounds?: Record<string, string | null | undefined> | null;
+  challenger_miss_ground_rounds?: Record<string, string | null | undefined> | null;
 }
 
 export interface SideStandingLinkSummary {
@@ -5766,6 +5768,8 @@ export function deriveSeatOutcome(
   const defenderPresses = (opts?.defender_presses_on_links || []).filter(p => !isNullLink(nulls, p.link));
   const challengerPresses = (opts?.challenger_presses_on_links || []).filter(p => !isNullLink(nulls, p.link));
   const defenderNoGround = opts?.defender_miss_ground_rounds ? defenderMissesWithoutGround(ansArr, defenderPresses, opts.defender_miss_ground_rounds, sameVerse) : [];
+  const challengerNoGround = opts?.challenger_miss_ground_rounds ? challengerMissesWithoutGround(ansArr, challengerPresses, opts.challenger_miss_ground_rounds, sameVerse) : [];
+  const noGround = [...defenderNoGround, ...challengerNoGround];
   const cfoSet = new Set((opts?.cfo_sides || []).map(s => String(s || '').trim().toUpperCase()));
   const cfoDef = cfoSet.has('DEFENDER');
   const cfoChal = cfoSet.has('CHALLENGER');
@@ -5825,7 +5829,7 @@ export function deriveSeatOutcome(
     const seenNarrowed = new Set<string>();
     let narrowedSpared = 0;
     // Each seat has its own rule, in its own file.
-    const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr.filter(a => !defenderNoGround.some(g => g.id === a?.id)), defenderPresses, sameVerse) : challengerLinksWithMissedPress(ansArr, challengerPresses, sameVerse);
+    const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr.filter(a => !defenderNoGround.some(g => g.id === a?.id)), defenderPresses, sameVerse) : challengerLinksWithMissedPress(ansArr.filter(a => !challengerNoGround.some(g => g.id === a?.id)), challengerPresses, sameVerse);
 
     for (const l of sideLinks) {
       const id = l.id.trim().toUpperCase();
@@ -6316,7 +6320,7 @@ export function deriveSeatOutcome(
   const broken_lines_flag = brokenParts.length > 0 ? brokenParts.join(', ') : 'none';
 
   return {
-    ...(defenderNoGround.length > 0 ? { ground_not_shown: defenderNoGround } : {}),
+    ...(noGround.length > 0 ? { ground_not_shown: noGround } : {}),
     verdict_tag,
     result_word,
     defense_standing,

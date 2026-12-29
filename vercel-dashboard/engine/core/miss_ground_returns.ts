@@ -1,5 +1,7 @@
 /** The one return on a "MISSES" whose ground is not shown, each seat by its own check in its own file. With no seat on, there is none. */
 import { defenderMissesWithoutGround, defenderMissGroundLine, defenderMissGroundOn } from './miss_ground_defender.ts';
+import { challengerMissesWithoutGround, challengerMissGroundLine, challengerMissGroundOn } from './miss_ground_challenger.ts';
+import { pressesOnChallengerLinks } from './missed_press_challenger.ts';
 import { pressesOnDefenderLinks } from './missed_press_defender.ts';
 import type { CanonicalChecklist, LedgerAnswerCheck } from './verdict_ledger.ts';
 
@@ -12,7 +14,11 @@ export function missGroundReturns(
   rounds: Rounds,
   sameVerse: (a: string, b: string) => boolean,
 ): MissGroundReturn[] {
-  return defenderMissGroundOn()
+  const defender = defenderMissGroundOn()
     ? defenderMissesWithoutGround(checks, pressesOnDefenderLinks(checklist), rounds, sameVerse).filter(g => !g.not_on_link).map(g => ({ id: g.id, verse: g.verse, line: defenderMissGroundLine(g.id, g.verse, g.lacks) }))
     : [];
+  const challenger = challengerMissGroundOn()
+    ? challengerMissesWithoutGround(checks, pressesOnChallengerLinks(checklist), rounds, sameVerse).filter(g => !g.not_on_link).map(g => ({ id: g.id, verse: g.verse, line: challengerMissGroundLine(g.id, g.verse, g.lacks) }))
+    : [];
+  return [...defender, ...challenger];
 }
