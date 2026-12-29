@@ -14,10 +14,10 @@ const read = (p: string): string => fs.readFileSync(new URL(p, import.meta.url),
 const SEATS = [['challenger', 'oracle'], ['defender', 'oracle'], ['challenger', 'plain'], ['defender', 'plain']] as const;
 /** The sha256 of all texts of a seat, name and words. A test that fails here means: a text was changed. Only the operator changes it. */
 const FIXED: Record<string, string> = {
-  oracle_challenger: '852b38330cb89fcd7f19966b7e8b5e4f5315fddd58776e0dd8935369d03d3f72',
-  oracle_defender: '7f2b89ab81f549c3163ebf4864131b5e7c411f4deaebfc69b59d1ee9e69e4fca',
-  plain_challenger: '7f21defd2b1157026f06c204220631159ea4d34881b67cd2811ceae751e0f387',
-  plain_defender: '1e5a152a9347c89f33094c448a00b158b439980f62c64c5fa3a9b245bbe27ff7',
+  oracle_challenger: 'bbaa5ea10483d34505ef5d2d9283df6c9a56997e8444617efac073d0fe687ffc',
+  oracle_defender: '3ed0d91134d9e7ddafb5865e2f48c1897745279a9f80c4da35c7eff1b2922014',
+  plain_challenger: '7a622a6045b013a245efc34879fc3e37c90fadf872a3bb38e6389e6f9420648c',
+  plain_defender: 'e4591a860bae3c5e6ae0d58215801898be4b8d2598fd6213ac22f4b85077dec7',
 };
 
 test('SAT-1 the texts of each seat stand letter for letter', () => {
@@ -47,4 +47,11 @@ test('SAT-3 the standing page: the rule stands before the anchor of the Oracle, 
 test('SAT-4 a matter of the debate stands as given, and a place without its matter stops the page', () => {
   assert.equal(setIn('a {{LINE}} b', { LINE: '$& {{TOPIC}} $1' }), 'a $& {{TOPIC}} $1 b');
   assert.throws(() => setIn('a {{LINE}}', {}), /no value for/);
+});
+
+test('SAT-5 each seat reads the rule as it is live: a line under (3) also enters when the second reader does not object', () => {
+  const clause = "or, for (3), when the first reader finds it and the second, shown it, does not object;";
+  for (const [side, profile] of SEATS)
+    for (const n of ['1', '2', '3', '4'])
+      assert.ok(standingPageWithRules('PAGE', side, profile, (side === 'defender' ? 'D' : 'C') + n, ORACLE_OPERATOR_ANCHOR).includes(clause), `${profile} ${side} round ${n}`);
 });
