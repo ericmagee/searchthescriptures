@@ -1,7 +1,7 @@
 // The keystone line as the engine reads it: the real claims of the stored debates, each with every way of writing the footing that a debater has used, and marks inside the sentence. No model.
 // The claim must come out whole and without the footing, and the same line, or the claim alone, typed again must read SAME. node --experimental-strip-types debate_simulator/keystone_lines.mts <commit>
-import { join } from 'node:path'; import { readdirSync } from 'node:fs'; import { engineDir, SIM_ROOT } from './lib/engine.mts'; import { readMaterial } from './lib/data.mts';
-const { dir, sha } = engineDir(process.argv[2]); process.env.KEYSTONE_FROZEN_ENABLED = 'true'; const K: any = await import(join(dir, 'supabase/functions/debate-engine-ts/core/frozen_keystone.ts'));
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; import { readdirSync } from 'node:fs'; import { engineDir, SIM_ROOT } from './lib/engine.mts'; import { readMaterial } from './lib/data.mts';
+const { dir, sha } = engineDir(process.argv[2]); process.env.KEYSTONE_FROZEN_ENABLED = 'true'; const K: any = await import(pathToFileURL(join(dir, 'supabase/functions/debate-engine-ts/core/frozen_keystone.ts')).href);
 const W = (t: string) => K.keystoneWords(t); const claims: { side: 'DEFENDER' | 'CHALLENGER'; c: string; from: string }[] = [];
 for (const f of readdirSync(join(SIM_ROOT, 'material')).filter(x => x.startsWith('start_')).sort()) for (const [k, side] of [['CR1', 'DEFENDER'], ['DR1', 'CHALLENGER']] as const) { const d = K.declaredKeystone(String((readMaterial(f) as any).rounds[k]), side); const c = String(d.claim).replace(/\*\*/g, '').split(/(?<=[.:]) (?=[A-Z])/)[0].replace(/\s*\(Acts.*$/, '').replace(/[.:;\s]+$/, ''); if (c) claims.push({ side, c, from: `${f.slice(11, 21)} ${side}` }); }
 const FOOT: [string, (c: string) => string][] = [

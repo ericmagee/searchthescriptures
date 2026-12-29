@@ -2,10 +2,12 @@
 // From W4, Wall 20952 E, and W2, Wall 20963 E; BM5 to BM8 are Worker_E's own; BM9 is from AG, Wall 20974 B 4, and W4, Wall 20976 B; BM10 to BM13 from AG, Wall 20987 B 2 to 5, asked by W4, Wall 20988 A; BM14 and BM15 from AG, Wall 20995 A 3; BM16 asked by W2, Wall 21000 C; BM17 from AG, Wall 21002; BM18 from AG, Wall 21014. (r) is a right break that must stand and fail its link; (w) one that must be asked for and fail no link.
 // The words in the rounds are made up and say nothing on doctrine: the press says the barn stood before the elder brother was born, so the link that he built it cannot agree with it, and the answer (he mended it) takes the press up and leaves it standing.
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { engineDir } from './lib/engine.mts';
 const [commit, only = ''] = process.argv.slice(2); const { dir, sha } = engineDir(commit); const E = join(dir, 'supabase/functions/debate-engine-ts');
 const say = console.log.bind(console); console.log = console.warn = console.error = () => {};
-const U: any = await import(join(E, 'core/undecided_presses.ts')); const V: any = await import(join(E, 'core/verdict_ledger.ts')), D: any = await import(join(E, 'core/missed_press_defender.ts')), C: any = await import(join(E, 'core/missed_press_challenger.ts'));
+const load = (p: string) => import(pathToFileURL(join(E, p)).href);
+const U: any = await load('core/undecided_presses.ts'); const V: any = await load('core/verdict_ledger.ts'), D: any = await load('core/missed_press_defender.ts'), C: any = await load('core/missed_press_challenger.ts');
 
 type Side = 'DEFENDER' | 'CHALLENGER';
 const BOTH: Side[] = ['DEFENDER', 'CHALLENGER'];

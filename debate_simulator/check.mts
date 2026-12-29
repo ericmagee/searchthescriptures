@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { engineDir, SIM_ROOT } from './lib/engine.mts';
 import { readMaterial } from './lib/data.mts';
 import { NOT_PROVED } from './lib/head.mts';
@@ -14,7 +15,7 @@ let bad = 0, pages = 0, chars = 0; const only = process.argv[2]; const proofs = 
 for (const proof of proofs) {
 const L = read(`situations/${proof}`), { dir, sha } = engineDir(L.engine), live = readMaterial(L.recorded); console.log(`\n${L.name}, engine ${sha.slice(0, 9)}`); let p0 = pages, b0 = bad;
 // The engine changes some sentences as it sends; the record keeps the text from before that.
-const { fourLayersWords } = await import(join(dir, 'supabase/functions/debate-engine-ts/core/original_words.ts'));
+const { fourLayersWords } = await import(pathToFileURL(join(dir, 'supabase/functions/debate-engine-ts/core/original_words.ts')).href);
 const play = (file: string) => new Promise<void>((ok, no) => { let err = ''; const p = spawn(process.execPath, ['--experimental-strip-types', '--no-warnings', join(SIM_ROOT, 'sim.mts'), file, '--quiet'], { stdio: ['ignore', 'ignore', 'pipe'] }); p.stderr.on('data', d => { err += d; }); p.on('exit', c => c ? no(new Error(err.slice(-600))) : ok()); });
 const run = (name: string) => join(SIM_ROOT, 'runs', `${name}__${sha.slice(0, 9)}`);
 const same = (name: string, stored: string, mine: string | undefined) => {

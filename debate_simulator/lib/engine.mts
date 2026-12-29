@@ -2,7 +2,8 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 export const SIM_ROOT = join(import.meta.dirname, '..');
 const PATHS = ['supabase/functions/debate-engine-ts', 'vercel-dashboard/lib/working_builds.ts'];
@@ -23,6 +24,16 @@ export function hasKsuCompanionInRound(roundText: unknown, unit: KsuSentenceUnit
 `);
 }
 
+export function archiveTo(repo: string, from: string, what: string[], dest: string): void {
+  const tar = `${dest}.tar`;
+  try {
+    execFileSync('git', ['archive', '--format=tar', '-o', tar, from, ...(what.length ? ['--', ...what] : [])], { cwd: repo });
+    execFileSync('tar', ['-xf', basename(tar), '-C', basename(dest)], { cwd: dirname(dest) });
+  } finally {
+    rmSync(tar, { force: true });
+  }
+}
+
 /** `patch`: a file of changes in patches/, laid on this simulator's own copy of the commit. No branch and no commit of the engine holds it. A change that does not fit exactly stops the run. */
 export function engineDir(commit: string, patch?: string): { dir: string; sha: string } {
   const repo = join(SIM_ROOT, '..');
@@ -35,7 +46,7 @@ export function engineDir(commit: string, patch?: string): { dir: string; sha: s
     // Unpacked and patched aside, then put in place whole: two runs that start together cannot spoil it.
     const aside = `${dir}.${process.pid}`; mkdirSync(aside, { recursive: true });
     const have = PATHS.filter(p => { try { git('cat-file', '-e', `${sha}:${p}`); return true; } catch { return false; } });
-    execFileSync('bash', ['-o', 'pipefail', '-c', `git archive ${sha} ${have.join(' ')} | tar x -C "${aside}"`], { cwd: repo });
+    try { archiveTo(repo, sha, have, aside); } catch (e) { rmSync(aside, { recursive: true, force: true }); throw e; }
     if (patch) try { execFileSync('patch', ['-p1', '--fuzz=0', '--no-backup-if-mismatch', '-s', '-i', join(SIM_ROOT, 'patches', `${patch}.patch`)], { cwd: aside, encoding: 'utf8' }); } catch (e: any) { rmSync(aside, { recursive: true, force: true }); throw new Error(`SIMULATOR: ${patch} does not fit ${sha.slice(0, 9)}: ${String(e.stdout || e.message).slice(0, 400)}`); }
     if (!EXACT && existsSync(join(aside, PATHS[0], 'core/cure.ts'))) remember(join(aside, PATHS[0], 'core/cure.ts'));
     try { renameSync(aside, dir); } catch { rmSync(aside, { recursive: true, force: true }); }
@@ -55,12 +66,12 @@ export async function loadEngine(commit: string, switches: Record<string, string
   const wb = join(dir, PATHS[1]);
   let on: string[] = [];
   const { about, not_known = [], ...live } = JSON.parse(readFileSync(join(SIM_ROOT, 'material/live_settings.json'), 'utf8'));
-  Object.assign(process.env, live); if (existsSync(wb)) { const m = await import(wb); on = m.putBuildsToWork(process.env); } // as on the live site: the build puts its own switches on, over the settings of the host
+  Object.assign(process.env, live); if (existsSync(wb)) { const m = await import(pathToFileURL(wb).href); on = m.putBuildsToWork(process.env); } // as on the live site: the build puts its own switches on, over the settings of the host
   Object.assign(process.env, switches);
   const base = join(dir, PATHS[0]);
-  const runner = await import(join(base, 'orchestrator/runner.ts'));
-  const parts = await import(join(base, 'core/sheet_parts.ts'));
-  const transports = await import(join(base, 'orchestrator/transports.ts'));
+  const runner = await import(pathToFileURL(join(base, 'orchestrator/runner.ts')).href);
+  const parts = await import(pathToFileURL(join(base, 'core/sheet_parts.ts')).href);
+  const transports = await import(pathToFileURL(join(base, 'orchestrator/transports.ts')).href);
   return { sha, base, not_known: not_known.filter((k: string) => !(k in switches)), on, runner, parts, transports };
 }
 

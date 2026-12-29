@@ -1,14 +1,16 @@
 // Cases for the frozen keystone, each asked of the Defender and of the Challenger. No model. node --experimental-strip-types debate_simulator/frozen_cases.mts <commit> [part of a case name]
 // `want` says what a right build does. A case that differs is printed with what came out. The words in the rounds are made up for the test and say nothing on doctrine.
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { readdirSync } from 'node:fs';
 import { readMaterial } from './lib/data.mts';
 import { engineDir, SIM_ROOT } from './lib/engine.mts';
 const [commit, only = ''] = process.argv.slice(2); const { dir, sha } = engineDir(commit); const E = join(dir, 'supabase/functions/debate-engine-ts');
 process.env.KEYSTONE_FROZEN_ENABLED = 'true'; process.env.KEYSTONE_OWN_WORDS_CONCEDE_ENABLED = 'true';
 const say = console.log.bind(console); console.log = console.warn = console.error = () => {};
-const K: any = await import(join(E, 'core/frozen_keystone.ts')), W: any = await import(join(E, 'core/frozen_keystone_words.ts')), R: any = await import(join(E, 'core/keystone_rounds_whole.ts')), L: any = await import(join(E, 'orchestrator/stages_keystone_line.ts')), V: any = await import(join(E, 'core/verdict_ledger.ts')), T: any = await import(join(E, 'core/contracts.ts'));
-const LIVE = '6cad2cb0c895dd06602c3ad4c5e292b87124d557'; const V0: any = await import(join(engineDir(LIVE).dir, 'supabase/functions/debate-engine-ts/core/verdict_ledger.ts'));
+const load = (p: string) => import(pathToFileURL(p).href);
+const K: any = await load(join(E, 'core/frozen_keystone.ts')), W: any = await load(join(E, 'core/frozen_keystone_words.ts')), R: any = await load(join(E, 'core/keystone_rounds_whole.ts')), L: any = await load(join(E, 'orchestrator/stages_keystone_line.ts')), V: any = await load(join(E, 'core/verdict_ledger.ts')), T: any = await load(join(E, 'core/contracts.ts'));
+const LIVE = '6cad2cb0c895dd06602c3ad4c5e292b87124d557'; const V0: any = await load(join(engineDir(LIVE).dir, 'supabase/functions/debate-engine-ts/core/verdict_ledger.ts'));
 
 type Side = { up: 'DEFENDER' | 'CHALLENGER'; low: 'defender' | 'challenger'; d: 'D' | 'C'; k: 'CR' | 'DR'; o: 'DR' | 'CR'; od: 'C' | 'D'; claim: string; half: string; lesser: string; theirs: string };
 const F = 'Christ had a biological father, Joseph, and he was of the seed of David.', N = 'Christ had no biological father, for he was conceived of the Holy Ghost.';

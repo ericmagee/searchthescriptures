@@ -2,10 +2,12 @@
 // From AG, Wall 20955 A 5 and 6 (DEF-MG-1 to 7), on the order of W1, Wall 20960 E; MG8 is Worker_E's own; MG10 from AG, Wall 21014. For each: a wrong ground or act that must not pass (w), and a right one that must (r).
 // `want` says what a right build does. The words in the rounds are made up for the test and say nothing on doctrine.
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { engineDir } from './lib/engine.mts';
 const [commit, only = ''] = process.argv.slice(2); const { dir, sha } = engineDir(commit); const E = join(dir, 'supabase/functions/debate-engine-ts');
 const say = console.log.bind(console); console.log = console.warn = console.error = () => {};
-const V: any = await import(join(E, 'core/verdict_ledger.ts')), U: any = await import(join(E, 'core/undecided_presses.ts')), D: any = await import(join(E, 'core/missed_press_defender.ts')), C: any = await import(join(E, 'core/missed_press_challenger.ts')), P: any = await import(join(E, 'prompts/panel_prompts.ts'));
+const load = (p: string) => import(pathToFileURL(join(E, p)).href);
+const V: any = await load('core/verdict_ledger.ts'), U: any = await load('core/undecided_presses.ts'), D: any = await load('core/missed_press_defender.ts'), C: any = await load('core/missed_press_challenger.ts'), P: any = await load('prompts/panel_prompts.ts');
 
 type Side = 'DEFENDER' | 'CHALLENGER';
 const NAMES = ['MISSED_PRESS_FAILS_', 'MISSED_PRESS_WORDS_', 'MISS_GROUND_'] as const;
