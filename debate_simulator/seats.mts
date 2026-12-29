@@ -103,13 +103,13 @@ const tally = (ls: string[]) => ls.reduce((m, l) => m.set(l, (m.get(l) ?? 0) + 1
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 /** The page of a debate names the winner. A sentence that is the same once the winner's name and the word HELD are set aside follows from the result. */
 const WINNER = /^[-*\s]*(?:result:?[*\s]*)?(?:the )?(?:defender|challenger) wins\b[^a-z]*$/i;
-const noResult = (l: string) => WINNER.test(l) ? 'WINNER' : l.replace(/\b(?:the )?(?:DEFENDER|CHALLENGER)\b(?=[^.;]{0,40}\b(?:wins?|prevails?|panel win)\b)/gi, 'WINNER').replace(/KEYSTONE (?:HELD|NOT BROKEN|CHALLENGED, NOT BROKEN)/gi, 'KEYSTONE');
+const noResult = (l: string) => WINNER.test(l) ? 'WINNER' : l.replace(/\b(?:the )?(?:DEFENDER|CHALLENGER)\b(?=[^.;]{0,40}\b(?:wins?|prevails?|panel win)\b)/gi, 'WINNER').replace(/KEYSTONE (?:HELD|NOT BROKEN|CHALLENGED, NOT BROKEN)/gi, 'KEYSTONE').replace(/\bWINNER WINS\b|\bUNDERDETERMINED\b/g, 'THE RESULT');
 
 // ---- the comparison, in three parts at the same time: each part reads its own situations and hands back what it found
 const SLICE = process.env.SEATS_SLICE;
 if (!SLICE && names.length > 6) {
-  const N = 3; const got = await Promise.all(Array.from({ length: N }, (_, i) => new Promise<Any>((ok, no) => execFile(process.execPath, ['--experimental-strip-types', '--no-warnings', '--max-old-space-size=900', process.argv[1], old, now, SEAT, ...(part ? [part] : []), '--only-read'], { maxBuffer: 1 << 28, env: { ...process.env, SEATS_SLICE: `${i}/${N}`, SEATS_WHY: JSON.stringify([...why]) } }, (e, o, err) => { const at = o.lastIndexOf('\nSLICE '); if (at < 0) no(new Error(`part ${i + 1} ended without a result: ${e?.signal ?? e?.code} ${err.slice(-300)}`)); else { console.log(o.slice(0, at).trim()); ok(JSON.parse(o.slice(at + 7))); } }))));
-  (globalThis as Any).seatsParts = got;
+  const N = 3, partsAt = mkdtempSync(join(tmpdir(), 'seats-parts-')); const got = await Promise.all(Array.from({ length: N }, (_, i) => new Promise<Any>((ok, no) => execFile(process.execPath, ['--experimental-strip-types', '--no-warnings', '--max-old-space-size=900', process.argv[1], old, now, SEAT, ...(part ? [part] : []), '--only-read'], { maxBuffer: 1 << 28, env: { ...process.env, SEATS_SLICE: `${i}/${N}`, SEATS_OUT: join(partsAt, String(i)), SEATS_WHY: JSON.stringify([...why]) } }, (e, o, err) => { const at = o.lastIndexOf('\nSLICE '); if (at < 0) no(new Error(`part ${i + 1} ended without a result: ${e?.signal ?? e?.code} ${err.slice(-300)}`)); else { console.log(o.slice(0, at).trim()); ok(JSON.parse(readFileSync(join(partsAt, String(i)), 'utf8'))); } }))));
+  (globalThis as Any).seatsParts = got; rmSync(partsAt, { recursive: true, force: true });
 }
 const PART = SLICE ? SLICE.split('/').map(Number) : null; for (const [k, v] of JSON.parse(process.env.SEATS_WHY || '[]')) why.set(k, v);
 const mineHere = (globalThis as Any).seatsParts ? [] : names.filter((_, i) => !PART || i % PART[1] === PART[0]);
@@ -142,7 +142,7 @@ for (const { s } of mineHere) {
   for (const [l, where] of loose) { if (moved) look.set(l, (look.get(l) ?? 0) + 1); else fail(`of both seats or of none, CHANGED, ${where}: ${l}`, l); }
   if (failed.has(s.name)) console.log(`FAIL     ${s.name}\n${lines.slice(0, 12).join('\n')}${lines.length > 12 ? `\n   and ${lines.length - 12} more` : ''}${again ? `\n   and ${again} already printed above` : ''}`); else if (resultMoved) console.log(`RESULT   ${s.name}: ${r[0]} -> ${r[1]}`);
 }
-if (PART) { console.log(`\nSLICE ${JSON.stringify({ bad, own, asked, still, failed: [...failed], look: [...look] })}`); process.exit(0); }
+if (PART) { writeFileSync(process.env.SEATS_OUT!, JSON.stringify({ bad, own, asked, still, failed: [...failed], look: [...look] })); console.log('\nSLICE ended'); process.exit(0); } // by a file: a pipe cuts a long line at the exit
 for (const g of (globalThis as Any).seatsParts || []) { bad += g.bad; own += g.own; asked += g.asked; still += g.still; for (const f of g.failed) failed.add(f); for (const [l, n] of g.look) look.set(l, (look.get(l) ?? 0) + n); }
 let lookFile = ''; const drift = copiesDiffer(dirs[1].sha); if (drift.length) { bad++; console.log(`FAIL     the copy that the site runs differs from the copy played here: ${drift.join(', ')}`); }
 if (!still && !bad) console.log(`${part ? 'NOTE' : 'FAIL'}     every situation moved: there is none where each shared sentence must stand still${part ? '. Play the whole set too' : ''}`); if (!still && !bad && !part) bad++;
