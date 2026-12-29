@@ -16,7 +16,27 @@ export const missGroundSwitchOn = (name: string, env?: EnvMap): boolean =>
 export const DEFENDER_MISS_GROUND_SWITCH = 'MISS_GROUND_DEFENDER_ENABLED';
 export const CHALLENGER_MISS_GROUND_SWITCH = 'MISS_GROUND_CHALLENGER_ENABLED';
 
+export const DEFENDER_BREAK_SHOWN_SWITCH = 'BREAK_BY_MEANING_DEFENDER_ENABLED';
+export const CHALLENGER_BREAK_SHOWN_SWITCH = 'BREAK_BY_MEANING_CHALLENGER_ENABLED';
+
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+/** The verses named in `rows_answered` with an answer beside them. */
+const rowsAnsweredOf = (it: Record<string, unknown>): string[] =>
+  (Array.isArray(it.rows_answered) ? it.rows_answered : []).flatMap(e => {
+    const r = (e || {}) as Record<string, unknown>;
+    if (!text(r.answer)) return [];
+    return (Array.isArray(r.rows) ? r.rows : [r.rows]).map(text).filter(Boolean);
+  });
+
+/** The same rows on a break, kept with its layers, where the check of the seat whose link it breaks is on (`break_shown_defender.ts`). */
+export function withBreakRows<T>(layers: T | undefined, item: unknown): T | undefined {
+  const it = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+  const side = /^(DEFENDER|CHALLENGER)_LINK_BROKEN$/i.exec(text(it.new_grade) || text(it.grade))?.[1].toUpperCase();
+  if (!side || !missGroundSwitchOn(side === 'DEFENDER' ? DEFENDER_BREAK_SHOWN_SWITCH : CHALLENGER_BREAK_SHOWN_SWITCH)) return layers;
+  const rows_answered = rowsAnsweredOf(it);
+  return rows_answered.length > 0 ? ({ ...(layers || {}), rows_answered } as T) : layers;
+}
 
 export function missGroundOf(item: unknown): MissGround | undefined {
   if (!item || typeof item !== 'object') return undefined;
@@ -24,11 +44,7 @@ export function missGroundOf(item: unknown): MissGround | undefined {
   const g = it.miss_ground;
   if (!g || typeof g !== 'object' || Array.isArray(g)) return undefined;
   const o = g as Record<string, unknown>;
-  const rows = (Array.isArray(it.rows_answered) ? it.rows_answered : []).flatMap(e => {
-    const r = (e || {}) as Record<string, unknown>;
-    if (!text(r.answer)) return [];
-    return (Array.isArray(r.rows) ? r.rows : [r.rows]).map(text).filter(Boolean);
-  });
+  const rows = rowsAnsweredOf(it);
   const out: MissGround = { case: text(o.case).toUpperCase().replace(/^\(?[ABC]\)\s*/, '') };
   for (const k of ['link_words', 'press_words', 'answer_words', 'withdrawal', 'not_shown'] as const) if (text(o[k])) out[k] = text(o[k]);
   if (rows.length > 0) out.rows = rows;
@@ -60,6 +76,8 @@ export function missGroundText(g: MissGround | undefined): string {
   const quoted = (['link_words', 'press_words', 'answer_words', 'withdrawal', 'not_shown'] as const).filter(k => g[k]).map(k => `${k.replace('_', ' ')} "${g[k]}"`);
   return `GROUND OF THE MISS: ${[g.case, ...quoted, ...(g.rows?.length ? [`rows ${g.rows.join(', ')}`] : [])].filter(Boolean).join('; ')}`;
 }
+
+export const BREAK_ROWS_FORM = '"rows_answered":[{"rows":["Book Ch:V","Book Ch:V"],"answer":"<one sentence>"}]';
 
 /** The two fields in a reply form; they stand on a "MISSES" alone. */
 export const MISS_GROUND_FORM =

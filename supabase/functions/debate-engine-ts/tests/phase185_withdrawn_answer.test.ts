@@ -6,6 +6,9 @@ import { applyReconsiderationAndOversight, resolveValidatedReconAcceptGrade } fr
 import { buildReconsiderationUserPrompt, POSTURE_PART2 } from '../prompts/panel_prompts.ts';
 import { runWaveBjReconPhaseForOutcomes } from '../orchestrator/stages_panel.ts';
 
+// These tests hold the rule on a break at a "MEETS" as it is without the builds on a break by meaning; phase315 and phase316 test those.
+for (const n of ['BREAK_BY_MEANING_DEFENDER_ENABLED', 'BREAK_BY_MEANING_CHALLENGER_ENABLED']) delete process.env[n];
+
 const NAME = 'WITHDRAWN_ANSWER_AT_COLLISION_ENABLED';
 async function on<T>(f: () => T | Promise<T>, value = 'true'): Promise<T> {
   const was = process.env[NAME];

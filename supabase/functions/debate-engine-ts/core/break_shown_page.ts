@@ -1,0 +1,29 @@
+/** Where the words on a break by meaning stand, the one return on it, and its mark on the sheet: each seat by its own file. With no seat on, there is none. */
+import { DEFENDER_BREAK_WORDS, defenderBreakNotShownLine, defenderBreakShownOn, defenderBreaksNotShown } from './break_shown_defender.ts';
+import type { BreakNotShown } from './break_shown.ts';
+import { BREAK_ROWS_FORM } from './miss_ground_field.ts';
+import type { LedgerSide, VerdictLedger } from './verdict_ledger.ts';
+
+type Rounds = Record<string, string | null | undefined>;
+const seatsOn = () => [
+  ...(defenderBreakShownOn() ? [{ side: 'DEFENDER' as LedgerSide, words: DEFENDER_BREAK_WORDS, notShown: defenderBreaksNotShown, line: defenderBreakNotShownLine }] : []),
+];
+export const breakShownOnFor = (side: LedgerSide): boolean => seatsOn().some(s => s.side === side);
+
+/** The lines to add under FOOTING NON-CONTRADICTION; the form is for the judges, who give `rows_answered`. */
+export function breakShownLines(indent: string, reader: 'judge' | 'enforcer' | 'oversight'): string[] {
+  const seats = seatsOn();
+  return seats.length === 0 ? [] : [...seats.map(s => s.words[reader]), ...(reader === 'judge' ? [`A break of such a link at an answered verse holds also: \`${BREAK_ROWS_FORM}\`.`] : [])].map(w => `${indent}${w}`);
+}
+
+export const breakShownReturns = (ledger: VerdictLedger, rounds: Rounds): Array<{ id: string; line: string }> =>
+  seatsOn().flatMap(s => s.notShown(ledger, rounds).map(b => ({ id: b.id, line: s.line(b) })));
+
+export const breakNotShownMark = (id: string, notShown: readonly BreakNotShown[] | undefined): string =>
+  notShown?.some(b => b.id === id) ? ' [BREAK NOT SHOWN: it fails no link]' : '';
+
+/** How many such breaks stand on a sheet, by seat, so that a rule that never acts is seen. */
+export function breakNotShownCounts(notShown: readonly BreakNotShown[] | undefined): string[] {
+  const seats = ['DEFENDER', 'CHALLENGER'].filter(side => notShown?.some(b => b.side === side));
+  return seats.length === 0 ? [] : [`- BREAKS that fail no link, not shown: ${seats.map(side => `${side} ${notShown!.filter(b => b.side === side).length}`).join('; ')}`];
+}

@@ -1,8 +1,9 @@
 import { frozenKeystoneEnabled, nullKeystones } from '../core/frozen_keystone.ts';
 import { missedPressFailsChallengerLinkEnabled, pressesOnChallengerLinks } from '../core/missed_press_challenger.ts';
 import { missedPressFailsDefenderLinkEnabled, pressesOnDefenderLinks } from '../core/missed_press_defender.ts';
+import { defenderBreakShownOn } from '../core/break_shown_defender.ts';
 import { defenderMissGroundOn } from '../core/miss_ground_defender.ts';
-import { withMissGround, type MissGround } from '../core/miss_ground_field.ts';
+import { withBreakRows, withMissGround, type MissGround } from '../core/miss_ground_field.ts';
 import { challengerMissGroundOn } from '../core/miss_ground_challenger.ts';
 import {
   auditStatementsOnlyInSendBack,
@@ -1948,6 +1949,7 @@ function buildWaveBjDeriveSeatOptions(
   const grounds = {
     ...(defenderMissGroundOn() ? { defender_miss_ground_rounds: cp.rounds || {} } : {}),
     ...(challengerMissGroundOn() ? { challenger_miss_ground_rounds: cp.rounds || {} } : {}),
+    ...(defenderBreakShownOn() ? { defender_break_rounds: cp.rounds || {} } : {}),
   };
   const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses, ...challengerPresses, ...grounds };
   const cfg = cp.bad_testimony_dashboard?.config || resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
@@ -7054,7 +7056,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             ...parseSameAsFields(o),
             ...(prints.length > 0 && Array.isArray(o.shown) ? { shown: parseReconShown(o.shown) } : {}),
             // A link struck as circular keeps the TEST beside its `reason` (Wall 20325 C).
-            layers: reasonIsCircular(reasonGiven(o)) ? withStatementOf(parseLayersRecord(o.layers), o) : withMissGround(parseLayersRecord(o.layers), o),
+            layers: reasonIsCircular(reasonGiven(o)) ? withStatementOf(parseLayersRecord(o.layers), o) : withBreakRows(withMissGround(parseLayersRecord(o.layers), o), o),
             reason: reasonGiven(o),
           };
         };

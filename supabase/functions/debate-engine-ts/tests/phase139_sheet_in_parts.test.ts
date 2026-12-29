@@ -34,6 +34,9 @@ import {
 } from '../prompts/panel_prompts.ts';
 import type { DebateCheckpoint, JudgeSeatOutcome, OrchestratorTransports } from '../orchestrator/types.ts';
 
+// These tests hold the rule on a break at a "MEETS" as it is without the builds on a break by meaning; phase315 and phase316 test those.
+for (const n of ['BREAK_BY_MEANING_DEFENDER_ENABLED', 'BREAK_BY_MEANING_CHALLENGER_ENABLED']) delete process.env[n];
+
 const KJV: Record<string, string> = {
   'Romans|1|3':
     'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;',
