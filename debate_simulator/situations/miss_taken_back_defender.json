@@ -1,0 +1,196 @@
+{
+ "name": "miss_taken_back_defender",
+ "about": "Each judge marks the answer at the keystone of the DEFENDER as a miss. Final Oversight finds against it and each judge changes it to MEETS. The last grade counts: nothing fails.",
+ "engine": "b13b8875f6e874f79244f495e8b2269eb6422758",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "INIT_SEATS"
+ },
+ "values": {
+  "debaters": {
+   "defender": {
+    "position": "Yes. Christ had a father according to the flesh, Joseph.",
+    "links": [
+     {
+      "claim": "Joseph and Mary were husband and wife, and the stated withholding runs from the taking to the birth",
+      "verse": "Matthew 1:18",
+      "support": [
+       "Matthew 1:24",
+       "Matthew 1:25",
+       "Genesis 4:1"
+      ]
+     },
+     {
+      "claim": "Christ's flesh is bodily seed of David",
+      "verse": "Romans 1:3",
+      "support": [
+       "2 Samuel 7:12",
+       "Acts 2:30"
+      ]
+     },
+     {
+      "claim": "Of the Holy Ghost is the covenant-origin marker and does not name a begetter of flesh",
+      "verse": "Matthew 1:20",
+      "support": [
+       "John 3:6",
+       "Romans 1:3"
+      ]
+     },
+     {
+      "claim": "The rows name Joseph as his father",
+      "verse": "Luke 2:48",
+      "support": [
+       "John 6:42",
+       "Matthew 1:16"
+      ]
+     },
+     {
+      "claim": "Christ had a biological father, Joseph, of the house of David",
+      "verse": "Acts 2:30",
+      "support": [
+       "2 Samuel 7:12",
+       "Luke 1:27"
+      ]
+     }
+    ],
+    "rounds": {
+     "3": {
+      "premises": [
+       {
+        "link": 5,
+        "presses": [
+         {
+          "verse": "2 Samuel 7:12",
+          "means": "The seed set up after David proceeds out of his own body."
+         },
+         {
+          "verse": "Acts 2:30",
+          "means": "Christ is raised up of the fruit of David's loins, according to the flesh."
+         }
+        ]
+       },
+       {
+        "link": 3,
+        "assumes": "she is called a virgin as of the hour of conceiving",
+        "presses": [
+         {
+          "verse": "Isaiah 7:14",
+          "means": "The word names a damsel, and the child is spoken of as to come."
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "challenger": {
+    "position": "No man was Christ's biological father.",
+    "links": [
+     {
+      "claim": "What was begotten in Mary has its origin in the Holy Ghost",
+      "verse": "Matthew 1:20",
+      "support": [
+       "Matthew 1:18"
+      ]
+     },
+     {
+      "claim": "The means of her conceiving, while she knew no man, is the Holy Ghost and the power of the Highest",
+      "verse": "Luke 1:35",
+      "support": [
+       "Luke 1:34",
+       "Luke 1:37"
+      ]
+     },
+     {
+      "claim": "She conceived as a virgin, in fulfilment of the prophet's word",
+      "verse": "Matthew 1:23",
+      "support": [
+       "Matthew 1:22",
+       "Isaiah 7:14"
+      ]
+     },
+     {
+      "claim": "Joseph's fatherhood was what was supposed",
+      "verse": "Luke 3:23",
+      "support": [
+       "Luke 2:49"
+      ]
+     },
+     {
+      "claim": "His flesh came through Mary, and no man begot him",
+      "verse": "Luke 1:42",
+      "support": [
+       "Galatians 4:4",
+       "Genesis 3:15"
+      ]
+     }
+    ],
+    "rounds": {
+     "2": {
+      "premises": [
+       {
+        "link": 4,
+        "presses": [
+         {
+          "verse": "Luke 3:23",
+          "means": "Joseph's fatherhood is what people took to be so."
+         }
+        ]
+       },
+       {
+        "link": 5,
+        "presses": [
+         {
+          "verse": "Hebrews 7:14",
+          "means": "The tribe of our Lord is plain before all men, by a stated line."
+         }
+        ]
+       },
+       {
+        "link": 3,
+        "presses": [
+         {
+          "verse": "Matthew 1:20",
+          "means": "The Holy Ghost is the source of what is begotten in her womb."
+         }
+        ]
+       }
+      ]
+     }
+    }
+   }
+  },
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS",
+    "V2": "MISSES",
+    "after oversight V2": "MEETS"
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS",
+   "V2": "MISSES"
+  },
+  "oversight": {
+   "V2": "VETO"
+  }
+ },
+ "max_steps": 120,
+ "switches": {
+  "KEYSTONE_FROZEN_ENABLED": "true"
+ },
+ "expected": {
+  "by": "Worker_E, before the build",
+  "rule": "W2, Wall 20890 D 1, by rulings 372 and 412 (2) of the operator and his card of 12-03 (Wall 13921): a proven press whose answer misses fails its link, once; conditions of Worker_E (20892 A 5), W4 (20893 D 2, D 3), W1 (20894 C)",
+  "must": [
+   "outcome = DEFENDER PREVAILS 3-0",
+   "text says = ^\\| Panel judge 1 .*DEF SELF-SUPPORTED, 3/3 LINKS SUSTAINED, 2 NOT CHALLENGED",
+   "text says = ^\\| Panel judge 2 .*DEF SELF-SUPPORTED, 3/3 LINKS SUSTAINED, 2 NOT CHALLENGED",
+   "text says = ^\\| Panel judge 3 .*DEF SELF-SUPPORTED, 3/3 LINKS SUSTAINED, 2 NOT CHALLENGED"
+  ]
+ }
+}

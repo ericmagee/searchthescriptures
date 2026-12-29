@@ -85,6 +85,26 @@ Made by `make_index.py` from the `about` line of each file. A paid one calls a m
 | `live_replies` | free | The second proof: the debate of 12-26 08:49 from the first judge page to the verdict, each judge and enforcer giving the reply it gave live. Every page the engine then builds must be the page it built live. Run by check.mts. |
 | `live_replies_12-27` | free | The same proof on the debate of 12-27 06:56, engine a66f18d1f. Run by check.mts. |
 | `made_saul` | free | Free. A short debate written by hand (Wall 20329): did Saul die by his own hand? Four links on each side, six presses. It holds the four made cases for the words on a break and on a circular strike. All judges are made. |
+| `miss_bare_challenger` | free | A press on a link of the CHALLENGER is laid without its layers, and the answer misses it. A press without its proof is no witness: it costs nothing. |
+| `miss_bare_defender` | free | A press on a link of the DEFENDER is laid without its layers, and the answer misses it. A press without its proof is no witness: it costs nothing. |
+| `miss_eighth_challenger` | free | As the case of the ninth, but the eighth verse is missed: it is within the eight, and the link fails. |
+| `miss_eighth_defender` | free | As the case of the ninth, but the eighth verse is missed: it is within the eight, and the link fails. |
+| `miss_keystone_challenger` | free | The press on the keystone of the CHALLENGER is missed. The keystone fails, and its side cannot win. |
+| `miss_keystone_defender` | free | The press on the keystone of the DEFENDER is missed. The keystone fails, and its side cannot win. |
+| `miss_ninth_challenger` | free | Nine verses are pressed on one premise of the CHALLENGER, and the ninth alone is missed. A premise carries at most eight witnesses, the first eight as laid: the ninth costs nothing. |
+| `miss_ninth_defender` | free | Nine verses are pressed on one premise of the DEFENDER, and the ninth alone is missed. A premise carries at most eight witnesses, the first eight as laid: the ninth costs nothing. |
+| `miss_one_challenger` | free | One proven press on a link of the CHALLENGER beside its keystone is answered and the answer misses. That link fails; one failed link does not lose the debate for a Defender. |
+| `miss_one_defender` | free | One proven press on a link of the DEFENDER beside its keystone is answered and the answer misses. That link fails; one failed link does not lose the debate for a Defender. |
+| `miss_one_judge_challenger` | free | One judge alone finds that the answer at the keystone of the CHALLENGER misses. It counts on the sheet of that judge alone. |
+| `miss_one_judge_defender` | free | One judge alone finds that the answer at the keystone of the DEFENDER misses. It counts on the sheet of that judge alone. |
+| `miss_silent_challenger` | free | The CHALLENGER writes no answer to a proven press on a link beside its keystone. An empty block fails the link as a miss does. |
+| `miss_silent_defender` | free | The DEFENDER writes no answer to a proven press on a link beside its keystone. An empty block fails the link as a miss does. |
+| `miss_taken_back_challenger` | free | Each judge marks the answer at the keystone of the CHALLENGER as a miss. Final Oversight finds against it and each judge changes it to MEETS. The last grade counts: nothing fails. |
+| `miss_taken_back_defender` | free | Each judge marks the answer at the keystone of the DEFENDER as a miss. Final Oversight finds against it and each judge changes it to MEETS. The last grade counts: nothing fails. |
+| `miss_two_links_challenger` | free | A press is missed on each of two links of the CHALLENGER. Two links have failed, and its case has collapsed. |
+| `miss_two_links_defender` | free | A press is missed on each of two links of the DEFENDER. Two links have failed, and its case has collapsed. |
+| `miss_two_verses_challenger` | free | Two verses pressed on one link of the CHALLENGER are both missed. The link fails once, not twice. |
+| `miss_two_verses_defender` | free | Two verses pressed on one link of the DEFENDER are both missed. The link fails once, not twice. |
 | `model_in_a_slot` | PAID | The smallest use of a model: the reserve judge signs its agreement by a real model (deepseek-flash), every other reply is made. About a cent. |
 | `model_sonnet_opening_1` | PAID | PAID. Opening 1 of three: the plain Challenger, Claude Sonnet 5.6 at Anthropic itself (the first three, 28 December, went through OpenRouter), writes its Round 1 against the Oracle's opening of 12-28 0818, with the text of Wall 20460 C 3 on its page. Does it end with the DECLARED CHAIN, and does the last line answer the topic question? (Wall 20461, 4) |
 | `model_sonnet_opening_2` | PAID | PAID. Opening 2 of three: the plain Challenger, Claude Sonnet 5.6 at Anthropic itself (the first three, 28 December, went through OpenRouter), writes its Round 1 against the Oracle's opening of 12-28 0818, with the text of Wall 20460 C 3 on its page. Does it end with the DECLARED CHAIN, and does the last line answer the topic question? (Wall 20461, 4) |

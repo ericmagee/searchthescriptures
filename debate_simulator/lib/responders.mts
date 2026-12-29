@@ -257,7 +257,7 @@ export function makeResponders(engine: any, data: any, values: any) {
         return { id: l.id, ...(/`layers`|`links`|^layers/.test(l.missing) || !/statement/.test(l.missing) || struckLink ? { layers: layersFor(l.ref || A, [B], `${l.id} is graded`) } : {}), ...(/statement/.test(l.missing) && !struckLink ? { statement: say(l) } : {}) }; }), result_statement: 'The result follows from the grades above, link by link.' };
     }
     if (/^PANEL_OVERSIGHT_ANSWERS/.test(st)) return { oversight_answers: [...lastAsk(req).matchAll(/^ITEM ([DCVP]\d+|CK) \([^\n]*YOUR GRADE: ([A-Z_0-9]+)/gm)].map(m => { // `after oversight V8`: the grade the judge gives when Final Oversight finds against it; left out, it keeps its own
-      const grade = pick(values.judges, seat, `after oversight ${m[1]}`, 'afteroversight') ?? m[2]; const side = m[1][0] === 'C' ? 'CHALLENGER' : 'DEFENDER'; const own = ownWords(cp, side, A, true);
+      const grade = pick(values.judges, seat, `after oversight ${m[1]}`, 'afteroversight') ?? m[2]; const side = cp.canonical_checklist?.pressed_verses?.find((v: any) => v.id === m[1])?.side ?? (m[1][0] === 'C' ? 'CHALLENGER' : 'DEFENDER'); const own = ownWords(cp, side, A, true);
       return { item_id: m[1], answer: grade === m[2] ? 'KEPT' : 'CORRECTED', grade, pressed_verse: quote(A), quoted_answer: own.words, why_not_fit: null, words: `${m[1]} is graded ${grade} on the rows laid: ${quote(A)}`, layers: layersFor(A, [B], `${m[1]} is graded ${grade}`) }; }) };
     if (/^PANEL_EXIT_INTERVIEW/.test(st)) return 'A made reply. It changes nothing: the verdict is stored.';
     return debaters.respond(cp, req) ?? admins.respond(cp, req);
