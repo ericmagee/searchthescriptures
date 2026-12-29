@@ -223,8 +223,8 @@ async function main() {
     const patchSrc = fs.readFileSync(path.join(REPO_ROOT, 'vercel-dashboard/public/patch.js'), 'utf8');
     const indexSrc = fs.readFileSync(path.join(REPO_ROOT, 'vercel-dashboard/public/index.html'), 'utf8');
 
-    assert.ok(patchSrc.includes('/odv1.js?v=20261228a'), 'patch.js must cache-bust odv1.js to v=20261228a');
-    assert.ok(indexSrc.includes('/patch.js?v=20261228a'), 'index.html must cache-bust patch.js to v=20261228a');
+    assert.ok(patchSrc.includes('/odv1.js?v=20261228b'), 'patch.js must cache-bust odv1.js to v=20261228b');
+    assert.ok(indexSrc.includes('/patch.js?v=20261228b'), 'index.html must cache-bust patch.js to v=20261228b');
 
     const runOdOpen = async (mockPayload: Record<string, unknown>): Promise<string> => {
       const sheetEl = { innerHTML: '' };

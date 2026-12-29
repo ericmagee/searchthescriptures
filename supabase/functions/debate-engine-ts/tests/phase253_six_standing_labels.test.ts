@@ -519,10 +519,10 @@ test('SSL-3: formatStandingDisplay and SQL candidate files hygiene', () => {
 });
 
 test('SSL-4: Regression locks for null/omitted ks, 1-link KEYSTONE BROKEN gate/audit, and excess-narrowing/unpressed-unfinished partitions', () => {
-  // Defect 1 (odv1.js): null/omitted ks preserves winning KEYSTONE HELD / KEYSTONE NOT CHALLENGED; explicit 'NONE' downgrades to ONE LINK FAILED
+  // The printed score names a keystone only when it is BROKEN (or NULL): the stored KEYSTONE HELD / KEYSTONE NOT CHALLENGED prints ONE LINK FAILED
   const { odFormatStand } = loadOdv1Vm();
-  assert.equal(odFormatStand('KEYSTONE HELD', null, null, null, true, false), 'KEYSTONE HELD');
-  assert.equal(odFormatStand('KEYSTONE NOT CHALLENGED', null, null, null, true, false), 'KEYSTONE NOT CHALLENGED');
+  assert.equal(odFormatStand('KEYSTONE HELD', null, null, null, true, false), 'ONE LINK FAILED');
+  assert.equal(odFormatStand('KEYSTONE NOT CHALLENGED', null, null, null, true, false), 'ONE LINK FAILED');
   assert.equal(odFormatStand('KEYSTONE HELD', null, null, 'NONE', true, false), 'ONE LINK FAILED');
   assert.equal(odFormatStand('KEYSTONE HELD', null, null, null, false, false), 'ONE LINK FAILED');
 
@@ -576,8 +576,8 @@ test('SSL-4: Regression locks for null/omitted ks, 1-link KEYSTONE BROKEN gate/a
     grounding_summary: { citations_found: 0, l2_words_checked: 0 },
   } as unknown as DebateCheckpoint;
   const bareMd = formatDebateMarkdown(bareCp);
-  assert.ok(bareMd.includes('DEF KEYSTONE HELD'), 'formatDebateMarkdown must preserve KEYSTONE HELD when ks metadata is omitted');
-  assert.ok(!bareMd.includes('DEF ONE LINK FAILED'), 'formatDebateMarkdown must not downgrade winning KEYSTONE HELD to ONE LINK FAILED');
+  assert.ok(bareMd.includes('DEF ONE LINK FAILED (1)'), 'the printed score names no keystone that is not BROKEN');
+  assert.ok(!bareMd.includes('KEYSTONE HELD'));
 
   // Defect 4 (gate.ts + panel_cure_audit.ts): 1-link chain (L=1, c=1) with KEYSTONE BROKEN produces 0 false E-GCA mismatches
   const oneLinkText = [
@@ -816,9 +816,9 @@ test('SSL-5: WALL-20042 mends (B: keystone UNFOOTED_L4 / 3rd narrowing -> ONE LI
   assert.ok(mdD2.includes('CHALLENGE STANDING: ONE LINK FAILED, 1/2 LINKS SUSTAINED (no keystone named) -- 1 FAILED: C1'));
   assert.ok(!mdD2.includes('and the side did not win'), 'Winning Challenger with no keystone named must omit "and the side did not win"');
   assert.equal(odFormatStand('ONE LINK FAILED', 1, 2, 'NONE', true, true, 0), 'ONE LINK FAILED, 1/2 LINKS SUSTAINED');
-  // Contrast: losing Challenger with non-keystone failure STILL prints the ONE LINK FAILED definition
+  // The losing side prints the same label with its count and no words on the keystone
   assert.equal(
     odFormatStand('ONE LINK FAILED', 1, 2, 'NOT CHALLENGED', false, true, 0),
-    'ONE LINK FAILED, 1/2 LINKS SUSTAINED: one link failed, not the keystone, and the side did not win.',
+    'ONE LINK FAILED, 1/2 LINKS SUSTAINED',
   );
 });

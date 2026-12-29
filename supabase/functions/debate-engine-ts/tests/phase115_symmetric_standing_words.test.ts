@@ -300,8 +300,8 @@ test('SW-3: Downstream parsers, schema, score_panel, transcript, and Dashboard o
     grounding_summary: { citations_found: 0, l2_words_checked: 0 },
   } as unknown as DebateCheckpoint;
   const transcript = formatDebateMarkdown(cpMock);
-  assert.ok(transcript.includes('DEF UNBROKEN, 1/1 LINKS SUSTAINED, 1 NOT CHALLENGED (0: b=0, u=0, c=0, nc=0, KS=NOT CHALLENGED)'));
-  assert.ok(transcript.includes('CHAL UNBROKEN, 1/1 LINKS SUSTAINED, 1 NOT CHALLENGED (0: b=0, u=0, c=0, nc=0, KS=NOT CHALLENGED)'));
+  assert.ok(transcript.includes('DEF UNBROKEN, 1/1 LINKS SUSTAINED, 1 NOT CHALLENGED (0: b=0, u=0, c=0, nc=0)'));
+  assert.ok(transcript.includes('CHAL UNBROKEN, 1/1 LINKS SUSTAINED, 1 NOT CHALLENGED (0: b=0, u=0, c=0, nc=0)'));
   assert.ok(transcript.includes('> **[ALARM -- RULING 176] 0 vs 0 (0 FAILED vs 0 FAILED):**'));
 
   // Dashboard odv1.js VM verification

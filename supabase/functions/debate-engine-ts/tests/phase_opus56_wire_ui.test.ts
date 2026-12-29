@@ -53,8 +53,8 @@ assert.equal(odEng('sonnet'), 'Sonnet 5.6');
 assert.equal(odEng('claude'), 'Sonnet 5.6');
 assert.ok(ODV1_PICK.some(([k, v]) => k === 'opus' && v === 'Opus 5.6'));
 assert.ok(ODV1_PICK.some(([k, v]) => k === 'claude' && v === 'Sonnet 5.6'));
-assert.ok(patchSrc.includes('/odv1.js?v=20261228a'));
-assert.ok(indexSrc.includes('/patch.js?v=20261228a'));
+assert.ok(patchSrc.includes('/odv1.js?v=20261228b'));
+assert.ok(indexSrc.includes('/patch.js?v=20261228b'));
 
 for (const [rawModel, wireModel] of [
   ['claude-opus-5-6', 'claude-opus-5-6'],
