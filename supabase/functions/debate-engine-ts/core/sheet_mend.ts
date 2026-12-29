@@ -5,6 +5,10 @@
  * Code takes out or adds closing marks only, `}` and `]`, never inside a quote, and only near the fault. The mended sheet
  * is used only if one content alone comes out, every key stands where the form has it, and every checklist item is graded.
  * In every other case the judge is asked, and the send-back names the place.
+ *
+ * A stray word (Wall 20816 C, 20838 2): on 12-28 one word stood between two marks of a sheet, outside every quote, and
+ * the seat was lost. Where the closing marks alone do not mend the sheet, code takes such a word out and reads again.
+ * The record keeps the word and its place.
  */
 import { decisionStatementsEnabled } from './decision_statements.ts';
 import { findUngradedChecklistItems, parseJudgeLedgerJson } from './verdict_ledger.ts';
@@ -31,6 +35,8 @@ const MOST_MARKS = 2;
 const MOST_PLACES = 8;
 /** About three seconds on the longest stored sheet; past it the judge is asked. */
 const MOST_READINGS = 1500;
+/** More stray words than this are no slip: the judge is asked. */
+const MOST_STRAY_WORDS = 3;
 
 export interface SheetFault {
   /** SYNTAX: no JSON here. PLACE: JSON, but a key stands where the form of the sheet does not have it. */
@@ -149,7 +155,7 @@ export function firstFault(text: string, ends?: Array<{ end: number; mark: boole
   }
 }
 
-export interface MarkMended { change: 'TAKEN OUT' | 'ADDED'; mark: '}' | ']'; list: string | null; item: string | null; after: string }
+export interface MarkMended { change: 'TAKEN OUT' | 'ADDED'; /** A closing mark, or the stray word that was taken out. */ mark: string; list: string | null; item: string | null; after: string }
 
 const tenBefore = (text: string, pos: number): string => text.slice(Math.max(0, pos - 10), pos);
 
@@ -204,6 +210,42 @@ export function mendClosingMarks(text: string): Mending | null {
   return whole?.length === 1 ? whole[0] : null;
 }
 
+/**
+ * The sheet without the words that stand outside every quote where a value or a mark has just ended, or null where there
+ * is none, or too many. A word in the place of a value (`"grade": STANDS`, `[STANDS]`) is no stray word and stays.
+ */
+function withoutStrayWords(text: string): Mending | null {
+  const token = /"(?:[^"\\]|\\[\s\S])*"|[^\s"{}[\],:]+|[{}[\],:]/g;
+  const marks: MarkMended[] = [];
+  let out = '';
+  let from = 0;
+  let last = '';
+  for (let m = token.exec(text); m; m = token.exec(text)) {
+    const t = m[0];
+    const word = /\p{L}/u.test(t) && t[0] !== '"' && !/^(?:true|false|null)$/.test(t);
+    if (!word || /^[:{[]?$/.test(last)) {
+      last = t;
+      continue;
+    }
+    if (marks.length === MOST_STRAY_WORDS) return null;
+    out += text.slice(from, m.index);
+    from = m.index + t.length;
+    const f = firstFault(out);
+    marks.push({ change: 'TAKEN OUT', mark: t, list: f?.list ?? null, item: f?.item ?? null, after: tenBefore(out.trimEnd(), out.trimEnd().length) });
+  }
+  return marks.length > 0 ? { text: out + text.slice(from), marks } : null;
+}
+
+/** The sheet with its closing marks set right, or else with its stray words out and then its closing marks set right. */
+export function mendSheet(text: string): Mending | null {
+  const marksOnly = mendClosingMarks(text);
+  if (marksOnly) return marksOnly;
+  const bare = withoutStrayWords(text);
+  if (!bare || !firstFault(bare.text)) return bare;
+  const mended = mendClosingMarks(bare.text);
+  return mended && { text: mended.text, marks: [...bare.marks, ...mended.marks] };
+}
+
 /** The JSON of a reply, cut out as `parseJudgeLedgerJson` cuts it. */
 function sheetBody(raw: string): string | null {
   let s = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
@@ -224,15 +266,19 @@ export function readWholeSheet(
   const asGiven = { ledger, text: raw, marks: [] };
   if (ledger || !checklist || !sheetMendEnabled()) return asGiven;
   const body = sheetBody(raw);
-  const mended = body && mendClosingMarks(body);
+  const mended = body && mendSheet(body);
   if (!mended) return asGiven;
   const read = parseJudgeLedgerJson(mended.text, checklist, opts);
   if (!read || findUngradedChecklistItems(read, checklist).length > 0) return asGiven;
   return { ledger: read, text: mended.text, marks: mended.marks };
 }
 
+const isMark = (m: MarkMended): boolean => /^[}\]]$/.test(m.mark);
 export const mendedLine = (marks: MarkMended[]): string =>
-  `CLOSING MARK MENDED BY CODE: ${marks.map(m => `${m.mark} ${m.change} at ${m.list ?? 'the sheet'}${m.item ? `, item ${m.item}` : ''}, after ${m.after}`).join(' ; ')}`;
+  ([['CLOSING MARK MENDED BY CODE', marks.filter(isMark)], ['STRAY WORD TAKEN OUT BY CODE', marks.filter(m => !isMark(m))]] as const)
+    .filter(([, some]) => some.length > 0)
+    .map(([head, some]) => `${head}: ${some.map(m => `${m.mark} ${m.change} at ${m.list ?? 'the sheet'}${m.item ? `, item ${m.item}` : ''}, after ${m.after}`).join(' ; ')}`)
+    .join(' | ');
 
 /** What the send-back says of a sheet that cannot be read: the place, or the words as before. */
 export function unreadableSheetReason(raw: string, before: string): string {
