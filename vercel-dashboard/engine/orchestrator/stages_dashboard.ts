@@ -34,6 +34,8 @@ import {
   buildDashboardLexiconSheet,
   buildDashboardSignOffRetryMessage,
   buildKeystoneVsGrantsEntries,
+  keystonesToRead,
+  withNullSides,
   buildStudentBadTestimonyReportJson,
   buildUserPromptOrder7Keystone,
   buildUserPromptOrder7Sort,
@@ -187,10 +189,6 @@ function attachUnnumberedAddedToCp(
       : (patch as unknown as BadTestimonyDashboardState),
   };
 }
-
-/** A NULL keystone is not evaluated: its readers are not asked, and nothing is conceded under it. */
-const withoutNullSides = <T extends { side: string }>(cp: DebateCheckpoint, entries: T[]): T[] =>
-  entries.filter(e => !nullKeystones(cp).some(k => k.side === e.side));
 
 /**
  * Shared async resolver feeding all 4 dashboard stage callers (WALL-17431..17442, Circular Step D5 s3A):
@@ -1445,7 +1443,7 @@ export async function stageBadTestimonyDashboard(
   const partASlotsPopulated = hasApprovedPartAPrompts(cfg);
   const keystoneGrantsEntries =
     cfg.partAEnabled && partASlotsPopulated
-      ? withoutNullSides(cp, buildKeystoneVsGrantsEntries(roundsRec, cp.canonical_checklist))
+      ? withNullSides(nullKeystones(cp), buildKeystoneVsGrantsEntries(roundsRec, cp.canonical_checklist))
       : [];
 
   // Draft 11 Slice (a) (`readingsEnabled=true`): run Step 1 (P5 + P1) in this step and hand off
@@ -1519,7 +1517,7 @@ export async function stageBadTestimonyDashboard(
       sign_offs: [],
       completed_at: new Date().toISOString(),
     };
-    if (cfg.order7KeystoneConcedeEnabled && keystoneGrantsEntries.length > 0 && transports?.llm) {
+    if (cfg.order7KeystoneConcedeEnabled && keystonesToRead(keystoneGrantsEntries).length > 0 && transports?.llm) {
       const addedCosts: CallCostEntry[] = [];
       const warnings: string[] = [];
       const readingNotes: string[] = [];
@@ -2374,9 +2372,9 @@ export async function stageLastReadingStep1(
     keystoneBesideReadingsEnabled() && !dash?.order7_beside && !readsAnswersFirst && !cp.flags?.regrade &&
     cp.assume_check && !cp.assume_check.skipped &&
     cfg.enabled && cfg.readingsEnabled && cfg.order7KeystoneConcedeEnabled && cfg.partAEnabled && hasApprovedPartAPrompts(cfg)
-      ? withoutNullSides(cp, buildKeystoneVsGrantsEntries(rounds, resolveEffectiveCanonicalChecklist(rounds, cp.canonical_checklist)))
+      ? withNullSides(nullKeystones(cp), buildKeystoneVsGrantsEntries(rounds, resolveEffectiveCanonicalChecklist(rounds, cp.canonical_checklist)))
       : [];
-  if (entries.length === 0) {
+  if (keystonesToRead(entries).length === 0) {
     return holding(await stagePhase2ReadingsStep1(cp, transports, 4, notStatedLines, stepDeadlineMs), dash?.order7_beside);
   }
   const own = watchCalls(transports, stepDeadlineMs);
@@ -2476,7 +2474,7 @@ export async function stagePhase2ReadingsStep1(
   const partASlotsPopulated = hasApprovedPartAPrompts(cfg);
   const keystoneGrantsEntries =
     cfg.partAEnabled && partASlotsPopulated
-      ? withoutNullSides(cp, buildKeystoneVsGrantsEntries(cappedRounds, effectiveChecklist))
+      ? withNullSides(nullKeystones(cp), buildKeystoneVsGrantsEntries(cappedRounds, effectiveChecklist))
       : prevDash?.keystone_grants_entries || [];
 
   const failNotice = PHASE2_D5_READER_FAIL_TEMPLATE.replace('<n>', String(afterRound));
@@ -2500,7 +2498,7 @@ export async function stagePhase2ReadingsStep1(
     });
     const runP4InStep2 =
       afterRound === 4 &&
-      keystoneGrantsEntries.length > 0 &&
+      keystonesToRead(keystoneGrantsEntries).length > 0 &&
       (cfg.order7KeystoneConcedeEnabled || Boolean(String(prompts.keystoneP4Prompt || '').trim()));
     const mergedRoundReadings = roundReadingPatch
       ? mergePhase2RoundReading(prevDash?.phase2_readings_by_round, afterRound, {
@@ -3449,7 +3447,7 @@ export async function stagePhase2ReadingsStep2(
 
   const hasP4Work =
     afterRound === 4 &&
-    keystoneGrantsEntries.length > 0 &&
+    keystonesToRead(keystoneGrantsEntries).length > 0 &&
     (cfg.order7KeystoneConcedeEnabled || Boolean(String(prompts.keystoneP4Prompt || '').trim()));
 
   const persistedFactsNotStated: string[] | undefined =
@@ -4133,7 +4131,7 @@ export async function stagePhase2ReadingsStep2(
       warnings,
     );
     const p4SideResults = await Promise.all(
-      keystoneGrantsEntries.map(withLinesAskedOffPage).map(async ke => {
+      keystonesToRead(keystoneGrantsEntries).map(withLinesAskedOffPage).map(async ke => {
         const sideWarnings: string[] = [];
         const sideReadingNotes: string[] = [];
         let sideDecision: Phase2KeystoneConcedeDecision | null = null;
@@ -4147,7 +4145,7 @@ export async function stagePhase2ReadingsStep2(
           return { side: ke.side, sideDecision, sideReadingNotes, sideWarnings, sideFailed };
         }
         const expectedP4Nums = [...new Set(candidateLines.map(c => c.num))].sort((a, b) => a - b);
-        const otherKe = keystoneGrantsEntries.find(o => o.side !== ke.side) || null;
+        const otherKe = keystonesToRead(keystoneGrantsEntries).find(o => o.side !== ke.side) || null;
         const p4UserPrompt = buildUserPromptP4Keystone(ke.side, ke, cappedRounds, otherKe);
         const [glmP4, lunaP4] = await Promise.all([
           callDashboardModelWithRetry(
@@ -4883,7 +4881,8 @@ async function readLaterRoundsWhole(
  * The keystone readers after Round 4. With the frozen keystone the two readers get, beside the numbered lines, the
  * later rounds of each side whole; what both name there enters with the lines, whatever became of the other reading.
  */
-export async function runOrder7AfterRound4(params: Order7AfterRound4Params): Promise<Order7AfterRound4> {
+export async function runOrder7AfterRound4(all: Order7AfterRound4Params): Promise<Order7AfterRound4> {
+  const params = { ...all, keystoneGrantsEntries: keystonesToRead(all.keystoneGrantsEntries) };
   const { cp, cfg, rounds, warnings, readingNotes } = params;
   const pages = frozenKeystoneEnabled() && cfg.order7KeystoneConcedeEnabled
     ? params.keystoneGrantsEntries
@@ -4901,7 +4900,7 @@ export async function runOrder7AfterRound4(params: Order7AfterRound4Params): Pro
     readOrder7LinesAfterRound4({ ...params, prevDash, stepDeadlineMs }),
     Promise.all(pages.map(({ ke, page }) => readLaterRoundsWhole(params, ke, page, order7Posture, stepDeadlineMs))),
   ]);
-  let last = lastPartANumber(params.keystoneGrantsEntries);
+  let last = lastPartANumber(all.keystoneGrantsEntries);
   for (const [i, { ke }] of pages.entries()) {
     const join = joins[i];
     if (!join) {
