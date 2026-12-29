@@ -1,6 +1,8 @@
 import { frozenKeystoneEnabled, nullKeystones } from '../core/frozen_keystone.ts';
 import { missedPressFailsChallengerLinkEnabled, pressesOnChallengerLinks } from '../core/missed_press_challenger.ts';
 import { missedPressFailsDefenderLinkEnabled, pressesOnDefenderLinks } from '../core/missed_press_defender.ts';
+import { defenderMissGroundOn } from '../core/miss_ground_defender.ts';
+import { withMissGround, type MissGround } from '../core/miss_ground_field.ts';
 import {
   auditStatementsOnlyInSendBack,
   buildAuditAccount,
@@ -1942,7 +1944,8 @@ function buildWaveBjDeriveSeatOptions(
   const challengerPresses = missedPressFailsChallengerLinkEnabled()
     ? { challenger_presses_on_links: pressesOnChallengerLinks(cp.canonical_checklist || (cp.rounds ? extractCanonicalChecklist(cp.rounds) : null)) }
     : {};
-  const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses, ...challengerPresses };
+  const grounds = defenderMissGroundOn() ? { defender_miss_ground_rounds: cp.rounds || {} } : {};
+  const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses, ...challengerPresses, ...grounds };
   const cfg = cp.bad_testimony_dashboard?.config || resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   if (!cfg.concedeByCountEnabled && !cfg.order7KeystoneConcedeEnabled) {
     return { cfo_sides, ...topic };
@@ -6450,6 +6453,7 @@ async function runWaveBjCentralEnforcer(
           obj.items,
           checklist,
           ceRequireLinks,
+          cp.rounds,
         );
         if (ceUndReturns.length > 0) {
           filterNotes.push(
@@ -6529,6 +6533,8 @@ async function runWaveBjCentralEnforcer(
         .map(x => {
           const o = x as Record<string, unknown>;
           const parsedLayers = parseLayersRecord(o.layers);
+          const press = checklist.pressed_verses?.find(p => p.id === String(o.id || '').trim().toUpperCase());
+          const ground = press ? withMissGround<{ miss_ground?: MissGround }>(undefined, { ...o, side: press.side })?.miss_ground : undefined;
           return {
             id: String(o.id || '').trim(),
             kind: enforcerItemKind(String(o.id || '').trim(), o.kind),
@@ -6540,6 +6546,7 @@ async function runWaveBjCentralEnforcer(
                   l3: parsedLayers.l3 || '',
                   ...(parsedLayers.links !== undefined ? { links: parsedLayers.links } : {}),
                   l4: parsedLayers.l4 || '',
+                  ...(ground ? { miss_ground: ground } : {}),
                 }
               : { l1: '', l2: '', l3: '', l4: '' },
             reason: reasonGiven(o) || statementOf(o) || '',
@@ -7043,7 +7050,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             ...parseSameAsFields(o),
             ...(prints.length > 0 && Array.isArray(o.shown) ? { shown: parseReconShown(o.shown) } : {}),
             // A link struck as circular keeps the TEST beside its `reason` (Wall 20325 C).
-            layers: reasonIsCircular(reasonGiven(o)) ? withStatementOf(parseLayersRecord(o.layers), o) : parseLayersRecord(o.layers),
+            layers: reasonIsCircular(reasonGiven(o)) ? withStatementOf(parseLayersRecord(o.layers), o) : withMissGround(parseLayersRecord(o.layers), o),
             reason: reasonGiven(o),
           };
         };
