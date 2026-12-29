@@ -189,7 +189,8 @@
    "page never says = undefined",
    "page never says = takes no firm position",
    "text says = this side declared no keystone, also after it was sent back once",
-   "page says = | Outcome | CHALLENGER PREVAILS |"
+   "page says = | Outcome | CHALLENGER PREVAILS |",
+   "text never says = ^(CHALLENGER )?KEYSTONE: NONE"
   ]
  }
 }
