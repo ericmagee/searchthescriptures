@@ -1,3 +1,4 @@
+import { CURE_LINE_DEFENDER, cureLineDefenderEnabled } from './cure_line_defender.ts';
 import { answerRefused, refusedLineOf, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
 import { displaySeatName } from './model_display_names.ts';
 import { notCarried, refusalForm, refusedAnswerNamesLayerEnabled, twoLayersStoodBefore, withRefusedAnswerRule, type RefusalForm, type RefusalSentBack } from './refused_answer.ts';
@@ -9935,6 +9936,14 @@ export function isPhase2DebatersEntriesEffective(
   return Boolean(cfg.enabled && cfg.debatersEntriesEnabled && cfg.readingsEnabled && cfg.concedeByCountEnabled);
 }
 
+/** How one entered line is narrowed: each side has its own words, before the sentence on a line laid again. */
+function withCureLine(header: string, side: BadTestimonySide): string {
+  const words = side === 'DEFENDER' && cureLineDefenderEnabled() ? CURE_LINE_DEFENDER : '';
+  const next = ' A line laid again with none of these counts one more.';
+  if (words && !header.includes(next)) throw new Error('CURE LINE: the sentence after it is not on the page of open entries');
+  return words ? header.replace(next, () => ` ${words}${next}`) : header;
+}
+
 export function formatDebaterOpenEntriesBlock(
   state: BadTestimonyDashboardState | null | undefined,
   side: BadTestimonySide,
@@ -9961,7 +9970,7 @@ export function formatDebaterOpenEntriesBlock(
     .filter(ec => ec.side === side && ec.source === 'COUNT')
     .map(ec => ec.id);
 
-  const lines: string[] = [getEffectiveOpenEntriesHeader()];
+  const lines: string[] = [withCureLine(getEffectiveOpenEntriesHeader(), side)];
   for (const e of openEntries) {
     const clsLabel = formatBadTestimonyClassPlain(e.class);
     const rawLink = String(e.link_id || '').trim();

@@ -124,6 +124,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'CHANGED_CHECK_RETURNS_ENABLED',
   // A judge's own statement takes the grade that the judge gives a link at Reconsideration (Wall 21104, 1).
   'STATEMENT_FOLLOWS_RECON_ENABLED',
+  // How one entered line is narrowed without its link, each seat its own words (Walls 21106 B, 21121).
+  'CURE_LINE_DEFENDER_ENABLED',
 ];
 
 /**
