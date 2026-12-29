@@ -173,7 +173,10 @@ export function makeResponders(engine: any, data: any, values: any) {
     if (first) return { dashboard_acknowledgment: acknowledge(cp, seat, whole), statement: statement(cp, seat, whole) };
     const nums = new Set([...ask.matchAll(/^Line (\d+)\b/gm)].map(m => +m[1])); const wantsStatement = /(STRONGEST|WEAKEST)/.test(ask.split('RETURN')[0]);
     const v = violationAnswers(cp, ask);
-    return { ...(v.length ? { violation_answers: v } : {}), dashboard_acknowledgment: nums.size ? acknowledge(cp, seat, whole, nums) : [], statement: wantsStatement ? statement(cp, seat, whole) : [] };
+    // `corrects V5`, `corrects P2`: the entry the judge gives again beside its answer to a statement of violation, with these fields and no others
+    const again = (list: any[], to: (x: any) => any) => list.flatMap((x: any) => { const r = v.length ? pick(values.judges, seat, `corrects ${x.id}`, 'none') : undefined; return r ? [{ ...to(x), ...r }] : []; });
+    const checks = again(cp.canonical_checklist?.pressed_verses || [], x => ({ id: x.id, side: x.side, verse: x.verse })), cols = again(cp.canonical_checklist?.collisions || [], x => ({ id: x.id, def_link: x.def_link ?? null, chal_link: x.chal_link ?? null, verse: x.verse }));
+    return { ...(checks.length ? { answer_checks: checks } : {}), ...(cols.length ? { collisions: cols } : {}), ...(v.length ? { violation_answers: v } : {}), dashboard_acknowledgment: nums.size ? acknowledge(cp, seat, whole, nums) : [], statement: wantsStatement ? statement(cp, seat, whole) : [] };
   };
 
   const itemsAsked = (cp: any) => (cp.canonical_checklist ? cp : cp);

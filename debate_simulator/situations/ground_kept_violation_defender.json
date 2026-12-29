@@ -1,0 +1,128 @@
+{
+ "name": "ground_kept_violation_defender",
+ "about": "A judge grades the answer of the Defender at Matthew 1:19 MISSES with its ground whole, but quotes words that stand in no round. A statement of violation is written, and the judge gives the check again with the right words and without its ground. The ground first given stands and that link fails.",
+ "engine": "f5263b876",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "spark": {
+    "faulted V5": {
+     "miss_ground": {
+      "link_words": "Joseph and Mary were husband and wife",
+      "case": "NOT TAKEN UP",
+      "press_words": "would have no cause to do"
+     },
+     "rows_answered": [
+      {
+       "rows": [
+        "Matthew 1:20"
+       ],
+       "words": "fear not to take unto thee Mary thy wife",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Luke 2:5"
+       ],
+       "words": "Mary his espoused wife",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "2 Samuel 7:12"
+       ],
+       "words": "I will set up thy seed after thee",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Acts 2:30"
+       ],
+       "words": "of the fruit of his loins",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Romans 1:3"
+       ],
+       "words": "made of the seed of David",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Genesis 4:1"
+       ],
+       "words": "Adam knew Eve his wife",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Matthew 1:18"
+       ],
+       "words": "before they came together",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Matthew 1:24"
+       ],
+       "words": "took unto him his wife",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Hebrews 6:6"
+       ],
+       "words": "put him to an open shame",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      }
+     ],
+     "quoted_answer": "These words stand in no round of that side at all"
+    },
+    "reconsiders": "ACCEPT",
+    "grounds": "OPEN",
+    "V5": "MISSES",
+    "corrects V5": {
+     "grade": "MISSES",
+     "quoted_answer": "I agree that he was minded to put her away.",
+     "layers": {
+      "l1": "Matthew 1:19 \"was minded to put her away privily\"",
+      "l2": "G630 apoluo",
+      "l3": "Matthew 1:20 \"fear not to take unto thee Mary thy wife\"",
+      "links": {
+       "l1": "It is the row on which the grade is given.",
+       "l2": "It is the word that row uses for the putting away.",
+       "l3": "It is the row laid beside it."
+      },
+      "l4": "The grade is read on the two rows."
+     },
+     "statement": "The press is left unmet."
+    }
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS",
+   "V5": "MISSES"
+  }
+ },
+ "expected": {
+  "by": "Worker_E",
+  "rule": "W2 20963 A, No. 5 and 6; AG 20974 B 3 (RECON-DROP); W4 20976 B 4: a MISSES fails its link only with its ground, and the ground a judge gives is kept by every road on which it can come to that grade. Worker_E: the ground is made; it says nothing on whether the stored answer misses; W2 21000 C 10",
+  "must": [
+   "spark V5 = MISSES",
+   "text says = ^\\| Panel judge 1 .*DEF (?:ONE LINK FAILED|KEYSTONE BROKEN), 3/4 LINKS SUSTAINED",
+   "text says = ^\\| Panel judge 1 .*CHAL SELF-SUPPORTED",
+   "text says = ^- V5 \\(.*MISSES -- ANSWER: \"I agree that he was minded to "
+  ]
+ }
+}

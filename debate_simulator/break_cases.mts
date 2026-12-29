@@ -1,11 +1,11 @@
 // Cases for a break at a verse whose answer is graded MEETS (D 1), each asked of the Defender and of the Challenger. No model. node --experimental-strip-types --no-warnings break_cases.mts <commit> [part of a case name]
-// From W4, Wall 20952 E, and W2, Wall 20963 E; BM5 to BM8 are Worker_E's own; BM9 is from AG, Wall 20974 B 4, and W4, Wall 20976 B; BM10 to BM13 from AG, Wall 20987 B 2 to 5, asked by W4, Wall 20988 A; BM14 and BM15 from AG, Wall 20995 A 3. (r) is a right break that must stand and fail its link; (w) one that must be asked for and fail no link.
+// From W4, Wall 20952 E, and W2, Wall 20963 E; BM5 to BM8 are Worker_E's own; BM9 is from AG, Wall 20974 B 4, and W4, Wall 20976 B; BM10 to BM13 from AG, Wall 20987 B 2 to 5, asked by W4, Wall 20988 A; BM14 and BM15 from AG, Wall 20995 A 3; BM16 asked by W2, Wall 21000 C. (r) is a right break that must stand and fail its link; (w) one that must be asked for and fail no link.
 // The words in the rounds are made up and say nothing on doctrine: the press says the barn stood before the elder brother was born, so the link that he built it cannot agree with it, and the answer (he mended it) takes the press up and leaves it standing.
 import { join } from 'node:path';
 import { engineDir } from './lib/engine.mts';
 const [commit, only = ''] = process.argv.slice(2); const { dir, sha } = engineDir(commit); const E = join(dir, 'supabase/functions/debate-engine-ts');
 const say = console.log.bind(console); console.log = console.warn = console.error = () => {};
-const V: any = await import(join(E, 'core/verdict_ledger.ts')), D: any = await import(join(E, 'core/missed_press_defender.ts')), C: any = await import(join(E, 'core/missed_press_challenger.ts'));
+const U: any = await import(join(E, 'core/undecided_presses.ts')); const V: any = await import(join(E, 'core/verdict_ledger.ts')), D: any = await import(join(E, 'core/missed_press_defender.ts')), C: any = await import(join(E, 'core/missed_press_challenger.ts'));
 
 type Side = 'DEFENDER' | 'CHALLENGER';
 const BOTH: Side[] = ['DEFENDER', 'CHALLENGER'];
@@ -66,6 +66,9 @@ const MISS1 = missOn(LINK, 'before the elder brother was born'), MISS2 = missOn(
 const notEntered = (l: any, kind: 'links' | 'answer_checks' | 'collisions', id: string): any => { l[kind].find((x: any) => x.id === id).not_entered_no_layers = true; return l; };
 const linkAs = (s: Side, status: string): any => { const l = sheetOf(s, [brk(s)]); l.links.find((x: any) => x.id === `${letters(s).d}1`).status = status; return l; };
 
+const centralRows = (s: Side, rows: any[]): string => { const it = (grade: string, more: any = {}) => ({ id: 'P1', kind: 'collision', grade, layers: LAY, reason: 'x', ...more });
+  const got = U.mergeCentralEnforcerUndecidedReturn([it('UNDERDETERMINED')], { items: [it(`${s}_LINK_BROKEN`, { rows_answered: rows })] }, ['P1']).items[0]; return (got.rows_answered || []).flatMap((r: any) => r.rows).join(', ') || 'none'; };
+
 type Case = { id: string; what: string; want: string; run: (s: Side) => string };
 const CASES: Case[] = [
   { id: 'BM1-r', what: 'the sound break at a MEETS, shown whole: it stands and fails its link', want: STANDS, run: s => env([], () => out(s, sheetOf(s, [brk(s, WHOLE)]))) },
@@ -106,6 +109,7 @@ const CASES: Case[] = [
   { id: 'BM15-r', what: 'the judge breaks the link in its answer to Final Oversight, and gives the rows on the return, without the grade again: the rows are kept', want: 'Genesis 1:24, 1 Corinthians 15:39', run: s => env([], () => { const ask = (x: any) => JSON.stringify({ oversight_answers: [{ item_id: 'P1', ...x }] }), list = listOf(s);
     const first = V.parseJudgeOversightAnswersJson(ask({ answer: 'CORRECTED', grade: `${s}_LINK_BROKEN`, quoted_answer: SAID, why_not_fit: brk(s).why_not_fit, layers: LAY }), list);
     return (V.oversightAnswersOfReturn(ask({ words: 'The link cannot agree with the verse.', layers: LAY, rows_answered: ROWS }), first, list)[0]?.layers?.rows_answered || ['none']).join(', '); }) },
+  { id: 'BM16-r', what: 'the Central Enforcer leaves the press undecided, is asked again and breaks the link with its rows named: they are kept (W2, Wall 21000 C 4). It is never asked again about a break', want: 'Genesis 1:24, 1 Corinthians 15:39', run: s => env([], () => centralRows(s, ROWS)) },
   { id: 'BM7-w', what: "each seat has an unshown break: this seat's return and mark name its own break; with its own rule alone on, the other seat's is refused as on live", want: 'P1 asked, P3 REFUSED', run: s => env([own(other(s))], () => { const l = sheetOf(s, [brk(s), brk(other(s), {}, 'P3')]); return returns(s, l, roundsOf(s)).map(d => `${d.item_id} ${/NOT_SHOWN/.test(d.code) ? 'asked' : 'REFUSED'}`).sort().join(', '); }) },
   { id: 'BM7-s', what: "the other seat's count is the same with this seat's rule on and off", want: 'same', run: s => { const n = (off: string[]) => env(off, () => total(derive(s, sheetOf(s, [brk(s), brk(other(s), {}, 'P3')]), roundsOf(s)), other(s))); return n([own(other(s))]) === n([own(s), own(other(s))]) ? 'same' : 'moved'; } },
   { id: 'BM8-w', what: 'an unshown break is marked on the sheet and counted for this seat alone', want: 'marked; counted 1', run: s => env([], () => { const l = sheetOf(s, [brk(s)]), t: string = V.renderLedgerMarkdown('x', l, derive(s, l, roundsOf(s))); return `${/P1: .*\[BREAK NOT SHOWN/.test(t) ? 'marked' : 'not marked'}; ${new RegExp(`BREAKS that fail no link, not shown: ${s} 1$`, 'm').test(t) ? 'counted 1' : 'not counted'}`; }) },

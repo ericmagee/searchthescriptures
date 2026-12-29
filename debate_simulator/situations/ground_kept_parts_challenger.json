@@ -1,0 +1,69 @@
+{
+ "name": "ground_kept_parts_challenger",
+ "about": "Sol 6.1 gives its sheet in parts and grades the answer of the Challenger at Matthew 1:19 MISSES, with its ground whole. The joined sheet keeps the ground and that link fails; the other seat is as before.",
+ "engine": "f5263b876",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "sol": {
+    "faulted V26": {
+     "miss_ground": {
+      "link_words": "fatherhood was what was supposed",
+      "case": "NOT TAKEN UP",
+      "press_words": "keep her from public shame"
+     },
+     "rows_answered": [
+      {
+       "rows": [
+        "Matthew 1:20"
+       ],
+       "words": "fear not to take unto thee Mary thy wife",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Matthew 1:18"
+       ],
+       "words": "before they came together",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      },
+      {
+       "rows": [
+        "Matthew 5:32"
+       ],
+       "words": "saving for the cause of fornication",
+       "answer": "It is laid in the answer and says nothing of the words of the press."
+      }
+     ]
+    },
+    "reconsiders": "ACCEPT",
+    "grounds": "OPEN",
+    "V26": "MISSES"
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS",
+   "V26": "MISSES"
+  }
+ },
+ "expected": {
+  "by": "Worker_E",
+  "rule": "W2 20963 A, No. 5 and 6; AG 20974 B 3 (RECON-DROP); W4 20976 B 4: a MISSES fails its link only with its ground, and the ground a judge gives is kept by every road on which it can come to that grade. Worker_E: the ground is made; it says nothing on whether the stored answer misses; W2 21000 C 12",
+  "must": [
+   "sol V26 = MISSES",
+   "text says = ^\\| Panel judge 2 .*CHAL (?:ONE LINK FAILED|KEYSTONE BROKEN), 3/4 LINKS SUSTAINED",
+   "text says = ^\\| Panel judge 2 .*DEF SELF-SUPPORTED",
+   "sent PANEL_JUDGING_CALL2_PART1/sol says = ."
+  ]
+ }
+}
