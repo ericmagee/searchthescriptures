@@ -2,7 +2,7 @@
 import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const KEYS: Array<[string, string[]]> = [['openai', ['OPENAI_API_KEY']], ['anthropic', ['ANTHROPIC_API_KEY']], ['gemini', ['GEMINI_API_KEY', 'GOOGLE_API_KEY']], ['meta', ['META_API_KEY', 'META_API']], ['deepseek', ['DEEPSEEK_API_KEY']], ['mimo', ['MIMO_API_KEY', 'XIAOMI_API_KEY']], ['zai', ['ZAI_API_KEY', 'Z_AI_API_KEY']]]; // Direct vendor keys only (operator, 28 December): OpenRouter is not used, it causes time outs.
+const KEYS: Array<[string, string[]]> = [['openai', ['OPENAI_API_KEY']], ['anthropic', ['SIM_ANTHROPIC_KEY']], ['gemini', ['GEMINI_API_KEY', 'GOOGLE_API_KEY']], ['meta', ['META_API_KEY', 'META_API']], ['deepseek', ['DEEPSEEK_API_KEY']], ['mimo', ['MIMO_API_KEY', 'XIAOMI_API_KEY']], ['zai', ['ZAI_API_KEY', 'Z_AI_API_KEY']]]; // Direct vendor keys only (operator, 28 December): OpenRouter is not used, it causes time outs.
 // Characters in a token, each a little under what the live debates measured, so that a price is not too small: judge pages 2.4; the debaters' pages at Claude 1.63 and 1.88.
 const perToken = (fam: string) => fam === 'anthropic' ? 1.6 : 2.3;
 /** The live road writes every page for Claude into its one-hour cache, which costs more than plain text. */
