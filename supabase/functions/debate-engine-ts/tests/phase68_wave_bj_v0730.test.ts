@@ -1149,8 +1149,8 @@ await test('T8: Full linear 4-phase orchestrator (Phase 1 Step-2 retry->Reserve 
 
   const md = formatDebateMarkdown(cp);
   assert.ok(
-    md.includes('b=0, u=0, c=0, nc=0, KS=NOT CHALLENGED') || md.includes('b=0, u=0, c=0, nc=0, KS=HELD'),
-    'Result table displays all 4 failure counts + KS',
+    md.includes('b=0, u=0, c=0, nc=0)') && !/nc=\d+, KS=/.test(md),
+    'Result table displays all 4 failure counts, and no keystone that is not broken',
   );
   // DEF-WBJ-6(b): Disqualified seat row in ## Result when a removed seat exists
   const cpWithDisq: DebateCheckpoint = {

@@ -642,8 +642,8 @@ await test('TRANSCRIPT-GUIDE: formatDebateMarkdown restores full updated "How to
     '**What the standings mean.**',
     '**SELF-SUPPORTED:**',
     '**UNBROKEN:**',
-    '**KEYSTONE HELD:**',
-    '**KEYSTONE NOT CHALLENGED:**',
+    'The score names a keystone only when it is BROKEN',
+    '**KEYSTONE BROKEN:**',
     '**ONE LINK FAILED:**',
     '**COLLAPSED:**',
   ];
