@@ -1,0 +1,121 @@
+{
+ "name": "model_terra_ground_12-24",
+ "about": "PAID. NOT RELEASED. Terra 6.1 is asked once for the ground of each stored MISSES of this debate, in the engine's own return; its sheet before it is made, with the stored grounds.",
+ "engine": "70c6f24c8",
+ "switches": {
+  "MISSED_PRESS_FAILS_DEFENDER_LINK_ENABLED": "true",
+  "MISSED_PRESS_FAILS_CHALLENGER_LINK_ENABLED": "true",
+  "MISSED_PRESS_WORDS_DEFENDER_ENABLED": "true",
+  "MISSED_PRESS_WORDS_CHALLENGER_ENABLED": "true",
+  "MISS_GROUND_DEFENDER_ENABLED": "true",
+  "MISS_GROUND_CHALLENGER_ENABLED": "true"
+ },
+ "start": {
+  "material": "start_2026-12-24_2220.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "chatgpt": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS",
+    "V35": "MISSES",
+    "said V35": {
+     "quoted_answer": "The sense \"cohabit (conjugally)\" is answered by the account: the angel says \"take\", Joseph \"took\", and the union has its own word, \"knew\". So the finding precedes the household union. \"Of the Holy Ghost\" is the covenant-origin marker, not the begetter, and the flesh is David's seed.",
+     "layers": {
+      "l1": "Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+      "l2": "G4905 synerchomai: to convene, depart in company with, associate with, or specially cohabit conjugally: accompany, assemble with, come together, come company, go with, resort; second aorist active infinitive.",
+      "l3": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"; Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"; Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"; Acts 11:12 \"And the Spirit bade me go with them, nothing doubting. Moreover these six brethren accompanied me, and we entered into the man's house:\"; John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\"; Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+      "l4": "MISSES the origin component: L1 and L3 describe this pregnancy, but the answer substitutes covenant status without establishing that bridge. Its household sequence is considered, yet does not complete the origin answer.",
+      "links": {
+       "l1": "The press concerns both pregnancy before coming together and the pregnancy's stated relationship to the Holy Ghost.",
+       "l2": "The range permits household association and conjugal cohabitation, so separate verbs do not alone establish an exclusively household meaning.",
+       "l3": "The taking sequence supports the household proposal, but spiritual birth and Davidic ancestry do not establish substituting covenant status for this conception description."
+      }
+     }
+    },
+    "V39": "MISSES",
+    "said V39": {
+     "quoted_answer": "The \"for\" grounds the command: take her, because the child is the seed God claims as his own, heir of David's throne. A husband who begat the child has that to learn.",
+     "layers": {
+      "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+      "l2": "G1080 gennaō: to procreate, properly of the father but by extension of the mother; figuratively, to regenerate; aorist passive participle, nominative singular neuter.",
+      "l3": "2 Samuel 7:14 \"I will be his father, and he shall be my son. If he commit iniquity, I will chasten him with the rod of men, and with the stripes of the children of men:\"; Luke 1:32 \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"; John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\"; Luke 1:15 \"For he shall be great in the sight of the Lord, and shall drink neither wine nor strong drink; and he shall be filled with the Holy Ghost, even from his mother's womb.\"; Galatians 4:29 \"But as then he that was born after the flesh persecuted him [that was born] after the Spirit, even so [it is] now.\"; Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+      "l4": "MISSES: L3 supports divine sonship alongside human ancestry, but does not carry its reassignment of L1's conception explanation to covenant status. The concluding husband-begetter scenario also relies on the disputed identification.",
+      "links": {
+       "l1": "The angel grounds taking Mary in the origin predicated of what is conceived in her.",
+       "l2": "The procreative and regenerative range requires contextual application rather than automatic identification with covenant status.",
+       "l3": "The comparisons establish divine sonship, filling, spiritual birth and ancestry, but their exhibited connections do not establish that this conception clause substitutes covenant identity for conception origin."
+      }
+     }
+    },
+    "V40": "MISSES",
+    "said V40": {
+     "quoted_answer": "The duty is named \"due benevolence\" and \"power\" of the body. \"Come together again\" is the reunion after the time apart and supplies no conjugal sense of the word. As for \"cohabit (conjugally)\" at Matthew 1:18, the angel says \"fear not to take unto thee Mary thy wife\" (1:20), Joseph \"took unto him his wife\" (1:24), and the union is \"And knew her not till\" (1:25).",
+     "layers": {
+      "l1": "1 Corinthians 7:5 \"Defraud ye not one the other, except [it be] with consent for a time, that ye may give yourselves to fasting and prayer; and come together again, that Satan tempt you not for your incontinency.\"",
+      "l2": "G4905 synerchomai: to convene, depart in company with, associate with, or specially cohabit conjugally: accompany, assemble with, come together, come company, go with, resort; present middle or passive deponent subjunctive, second person plural.",
+      "l3": "1 Corinthians 7:3 \"Let the husband render unto the wife due benevolence: and likewise also the wife unto the husband.\"; 1 Corinthians 7:4 \"The wife hath not power of her own body, but the husband: and likewise also the husband hath not power of his own body, but the wife.\"; Mark 3:20 \"And the multitude cometh together again, so that they could not so much as eat bread.\"; 1 Corinthians 11:34 \"And if any man hunger, let him eat at home; that ye come not together unto condemnation. And the rest will I set in order when I come. [condemnation: or, judgment]\"; 1 Corinthians 14:26 \"How is it then, brethren? when ye come together, every one of you hath a psalm, hath a doctrine, hath a tongue, hath a revelation, hath an interpretation. Let all things be done unto edifying.\"; Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"",
+      "l4": "MISSES the claimed absence of conjugal support: L1's incontinency and L3's bodily duties supply that context within L2's range. Other gatherings and Matthew's separate verbs do not negate this contextual support.",
+      "links": {
+       "l1": "The reunion is expressly connected to avoiding temptation through incontinency.",
+       "l2": "The full range includes conjugal cohabitation as well as general assembly.",
+       "l3": "The bodily marital duties support the conjugal application, while crowd and congregational examples show other applications without excluding this one; Matthew's taking does not settle the Corinthians context."
+      }
+     }
+    },
+    "V41": "MISSES",
+    "said V41": {
+     "quoted_answer": "The same words speak of power and presence. The \"therefore\" connects back to Luke 1:32, where the title and \"his father David\" are given before Mary asks.",
+     "layers": {
+      "l1": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+      "l2": "G1904 eperchomai: to supervene, i.e. arrive, occur, impend, attack, figuratively influence; future middle deponent indicative, third person singular. G1982 episkiazō: to cast a shade upon; future active indicative, third person singular.",
+      "l3": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Acts 1:8 \"But ye shall receive power, after that the Holy Ghost is come upon you: and ye shall be witnesses unto me both in Jerusalem, and in all Judaea, and in Samaria, and unto the uttermost part of the earth. [power...: or, the power of the Holy Ghost coming upon you]\"; Matthew 17:5 \"While he yet spake, behold, a bright cloud overshadowed them: and behold a voice out of the cloud, which said, This is my beloved Son, in whom I am well pleased; hear ye him.\"; Luke 1:32 \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"",
+      "l4": "MISSES the explanatory connection: L3's power-and-presence examples address the verbs, but do not establish moving L1's causal explanation away from the answer to Mary's question and back to the earlier title alone.",
+      "links": {
+       "l1": "The verse presents the angel's answer and immediately joins the announced action to the resulting sonship.",
+       "l2": "Power and presence are compatible applications of the verbs but do not by themselves remove their role in this answer.",
+       "l3": "The other occurrences support the proposed vocabulary, and the earlier title supplies context, but Mary's intervening question concerns how the announced event will occur."
+      }
+     }
+    },
+    "V51": "MISSES",
+    "said V51": {
+     "quoted_answer": "The angel gives Joseph the same charge he gave Zacharias, \"thou shalt call his name\", concerning the son of \"thy wife\". Joseph does it.",
+     "layers": {
+      "l1": "Luke 1:13 \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\"",
+      "l2": "G1080 gennaō: to procreate, properly of the father but by extension of the mother; figuratively, to regenerate; future active indicative, third person singular.",
+      "l3": "Matthew 1:21 \"And she shall bring forth a son, and thou shalt call his name JESUS: for he shall save his people from their sins. [JESUS: that is, Saviour, Heb]\"; Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"; Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+      "l4": "MISSES the operative distinction: L1 promises Zacharias a son as well as naming him. L3 establishes Joseph's naming, but the answer does not show why that shared charge establishes the same biological relationship.",
+      "links": {
+       "l1": "The press identifies both the promise to bear Zacharias a son and the separate naming command.",
+       "l2": "The birth verb operates within the promise expressly directed to Zacharias, not merely within the naming instruction.",
+       "l3": "The Matthew comparisons establish Joseph's naming and marital relationship, but the accompanying not knowing and conception explanation prevent naming alone from establishing the asserted biological equivalence."
+      }
+     }
+    }
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS"
+  }
+ },
+ "models": [
+  {
+   "stage": "PANEL_CURING_STEP2_RETRY",
+   "seat": "chatgpt",
+   "max_tokens": 16000,
+   "expect_tokens": 5000
+  }
+ ],
+ "budget_usd": 1.5,
+ "stop": "PANEL_P6_AUDIT"
+}

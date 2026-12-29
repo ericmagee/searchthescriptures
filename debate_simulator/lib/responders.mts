@@ -83,7 +83,7 @@ export function makeResponders(engine: any, data: any, values: any) {
       const base: any = { id: v.id, side: v.side, verse: v.verse, grade, reason: grade === 'MEETS' ? `The answer takes up ${v.verse}: "${own.words}"` : `The answer leaves ${v.verse} without its rows.`, quoted_answer: own.words };
       if (grade !== 'MEETS') { base.layers = layersFor(v.verse, [...(v.defender_laid_rows || []), ...(v.challenger_laid_rows || [])], `${v.verse} is left unanswered`); base.missed_half = v.means; }
       base.statement = grade === 'MEETS' ? `It meets the press, for it says "${own.words}"` : `It misses the press at ${v.verse}.`;
-      return base;
+      return Object.assign(base, pick(g, seat, `said ${v.id}`, 'none') || {}); // `said V1`: fields of this answer check as the judge is to have written them (a stored ground, say)
     });
     const collisions = cl.collisions.filter((c: any) => want(c.id)).map((c: any) => {
       const grade = pick(g, seat, c.id, 'collision') ?? GRADE.collision; const ref = c.verse; const own = ownWords(cp, c.target_side, ref, false, true);

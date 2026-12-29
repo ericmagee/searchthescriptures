@@ -165,6 +165,8 @@ A verse in `presses` with `"bare": true` is pressed without its layers. The situ
 
 The situations `break_...` play a judge's break of a link. `break_returned_...`: the breaks that judges wrote against the Oracle as Defender on 12-25 to 12-28 and gave up when the Central Enforcer graded otherwise, with one of the Challenger; none may stay. `break_agreed_...`: judge and Enforcer both break, and the link fails, one case for each seat. `break_given_up_unopened_...`: the judge gives its break up without the word `OPEN:`; it is to be asked once more. A judge's value `"grounds": "OPEN"` (or `"ground P1"`) makes its reason begin with `OPEN:` and words of the link wherever it ends on UNDERDETERMINED; `"grounds_when_asked": "OPEN"` does so only when it is asked again. LIMIT: a made judge obeys; whether a real judge writes a sound break only a model shows.
 
+`"said V1": { "layers": {...}, "quoted_answer": "...", "statement": "..." }` puts the fields of a stored answer check on a made judge's sheet. The situations `model_terra_ground_...` use it: PAID, NOT RELEASED. A made sheet holds the stored grounds of each MISSES of that debate, and Terra 6.1 answers the engine's one return on them. The pages as it would get them: `reports/ground_trial/`.
+
 In Round 3 a real Challenger heads its answers LINK n by the number of the premise in the Defender's list, and the engine carries that number to the link (Wall 20101). The made Challenger heads them by its own link numbers. So in a made debate a line under such a heading can be bound to another link: name no link in an expectation that rests on it.
 
 `inner tag`: `YES` makes a judge quote a line that names another round inside it; see `fault_inner_round_tag`.

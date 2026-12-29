@@ -1,0 +1,121 @@
+{
+ "name": "model_terra_ground_12-28",
+ "about": "PAID. NOT RELEASED. Terra 6.1 is asked once for the ground of each stored MISSES of this debate, in the engine's own return; its sheet before it is made, with the stored grounds.",
+ "engine": "70c6f24c8",
+ "switches": {
+  "MISSED_PRESS_FAILS_DEFENDER_LINK_ENABLED": "true",
+  "MISSED_PRESS_FAILS_CHALLENGER_LINK_ENABLED": "true",
+  "MISSED_PRESS_WORDS_DEFENDER_ENABLED": "true",
+  "MISSED_PRESS_WORDS_CHALLENGER_ENABLED": "true",
+  "MISS_GROUND_DEFENDER_ENABLED": "true",
+  "MISS_GROUND_CHALLENGER_ENABLED": "true"
+ },
+ "start": {
+  "material": "start_2026-12-28_2124.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "chatgpt": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS",
+    "V4": "MISSES",
+    "said V4": {
+     "quoted_answer": "The seed comes out of David's own body. Christ's flesh is of that seed, received through the generations down to his mother.",
+     "layers": {
+      "l1": "2 Samuel 7:12: \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"",
+      "l2": "יָצָא, yatsa (H3318), Qal imperfect, third person masculine singular: to go or bring out, in a wide variety of applications.",
+      "l3": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"; Genesis 24:60: \"And they blessed Rebekah, and said unto her, Thou [art] our sister, be thou [the mother] of thousands of millions, and let thy seed possess the gate of those which hate them.\"",
+      "l4": "The particular route to Mary was withdrawn; the retained possibility does not answer how the asserted route holds in this case.",
+      "links": {
+       "l1": "Second Samuel states that David's seed proceeds from his own body.",
+       "l3": "Romans gives Christ's Davidic descent, and Genesis supplies the woman's-seed example retained for a possible route."
+      },
+      "statement": "The answer accepted David's bodily seed but asserted that it reached Christ through the generations to Mary. The Defender later withdrew that particular route, and the retained possibility does not establish it in this case."
+     }
+    },
+    "V5": "MISSES",
+    "said V5": {
+     "quoted_answer": "The oath is kept in one who is David's fruit and the fruit of Mary's womb.",
+     "layers": {
+      "l1": "Psalms 132:11: \"The LORD hath sworn [in] truth unto David; he will not turn from it; Of the fruit of thy body will I set upon thy throne. [body: Heb. belly]\"",
+      "l2": "שָׁבַע, shaba (H7650), Niphal perfect, third person masculine singular: to swear; adjure, charge by an oath, take or cause to take an oath, and other uses given in the record.",
+      "l3": "Luke 1:42: \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"; Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+      "l4": "The answer places the two descriptions together but leaves the pressed reconciliation unmet after withdrawal of the particular route.",
+      "links": {
+       "l1": "The Psalm gives the oath concerning the fruit of David's body.",
+       "l3": "Luke gives the fruit of Mary's womb, and Acts applies the fruit of David's loins according to the flesh to Christ."
+      },
+      "statement": "The answer joins David's fruit and the fruit of Mary's womb, but after withdrawal of the particular maternal-route inference it does not explain how the two statements are reconciled with the claimed exclusion of a man."
+     }
+    },
+    "V6": "MISSES",
+    "said V6": {
+     "quoted_answer": "Christ is David's kin by flesh and has David's throne. Both are told to Mary of the child in her womb.",
+     "layers": {
+      "l1": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+      "l2": "σάρξ, sarx (G4561), accusative singular feminine noun: flesh as stripped of skin or animal meat; by extension the body, externality or means of kindred; human nature with frailties and passions; a human being; carnal or fleshly.",
+      "l3": "Luke 1:32: \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"; Genesis 24:60: \"And they blessed Rebekah, and said unto her, Thou [art] our sister, be thou [the mother] of thousands of millions, and let thy seed possess the gate of those which hate them.\"",
+      "l4": "The answer restates kinship and the throne without meeting the pressed route after the withdrawal.",
+      "links": {
+       "l1": "Acts states the fruit of David's loins according to the flesh.",
+       "l3": "Luke gives David's throne in the announcement, and Genesis supplies a woman's-seed example but not the particular withdrawn route."
+      },
+      "statement": "The answer accepts Davidic kinship and the throne but does not explain the pressed descent from David's loins after the particular route to Mary was withdrawn."
+     }
+    },
+    "V7": "MISSES",
+    "said V7": {
+     "quoted_answer": "His flesh is David's offspring, and it is the fruit of her womb.",
+     "layers": {
+      "l1": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+      "l2": "σπέρμα, sperma (G4690), genitive singular neuter noun: something sown, seed including male sperm; by implication offspring; figuratively a remnant kept for planting.",
+      "l3": "Luke 1:42: \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"; 1 Samuel 2:20: \"And Eli blessed Elkanah and his wife, and said, The LORD give thee seed of this woman for the loan which is lent to the LORD. And they went unto their own home. [loan...: or, petition which she asked, etc]\"",
+      "l4": "The answer affirms both descriptions but leaves the pressed reconciliation unmet once the particular route is withdrawn.",
+      "links": {
+       "l1": "Romans states the Davidic descent according to the flesh.",
+       "l3": "Luke gives Mary's womb as the fruit's location, and Samuel gives a woman's-seed example without establishing the particular route withdrawn."
+      },
+      "statement": "The answer accepts Davidic descent and the fruit of Mary's womb, while the closing retains only a possible maternal route; the particular route offered to reconcile the descent was withdrawn."
+     }
+    },
+    "V11": "MISSES",
+    "said V11": {
+     "quoted_answer": "Descent is carried in a father's loins. Christ is of the fruit of David's loins, and that descent reaches him through David's line to his mother.",
+     "layers": {
+      "l1": "Hebrews 7:10: \"For he was yet in the loins of his father, when Melchisedec met him.\"",
+      "l2": "ἔτι, eti (G2089), adverb: \"yet\" in the Defender's answer; the served sheet also lists renderings including more, further, longer, still, while and moreover.",
+      "l3": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"; 1 Samuel 2:20: \"And Eli blessed Elkanah and his wife, and said, The LORD give thee seed of this woman for the loan which is lent to the LORD. And they went unto their own home. [loan...: or, petition which she asked, etc]\"; Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+      "l4": "The answer accepts the father's-loins press but its particular route to Mary was withdrawn; the retained possibility leaves that route unmet.",
+      "links": {
+       "l1": "Hebrews places the person in his father's loins, the descent the press invokes.",
+       "l3": "Acts states Christ's descent from David's loins, and Samuel supplies a woman's seed for the retained possibility claim; the Defender withdrew the particular route previously asserted."
+      },
+      "statement": "The answer accepts descent in a father's loins but relies on a particular route to Mary's mother that the Defender later withdrew; the retained possibility of a route through a woman does not establish that route in this case."
+     }
+    }
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS"
+  }
+ },
+ "models": [
+  {
+   "stage": "PANEL_CURING_STEP2_RETRY",
+   "seat": "chatgpt",
+   "max_tokens": 16000,
+   "expect_tokens": 5000
+  }
+ ],
+ "budget_usd": 1.5,
+ "stop": "PANEL_P6_AUDIT"
+}
