@@ -105,6 +105,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'KEYSTONE_BESIDE_READINGS_ENABLED',
   // The declared keystone is frozen, and the Central Enforcer approves it (operator, 14:07 and 17:15 CST 12-28).
   'KEYSTONE_FROZEN_ENABLED',
+  // A missed press fails its link (md_notes_rulings 372; Wall 20890 D, 20892 to 20895)
+  'MISSED_PRESS_FAILS_DEFENDER_LINK_ENABLED',
 ];
 
 /**
