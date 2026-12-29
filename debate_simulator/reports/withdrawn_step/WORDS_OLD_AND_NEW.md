@@ -6,7 +6,7 @@ NOT LIVE. For your yes by name before it goes live. Printed by a program from th
 
 **On the keystone, for you to see by name.** In part B: 2 (Commitment 15, when a keystone reads WITHDRAWN); 4 (The rule itself, whole, before the rule on kept words, for the judges); 5 (The same for the Central Enforcer); 6 (The same for Final Oversight); 11 (The Enforcer on a withdrawal, the rule before it); 22 (A cure concedes no link); 24 (NEW BLOCK, after the line on the keystone, in every round); 32 (The two approvers, when a judge overrides a concede for a withdrawn step). In part C: K1 to K8, the places where a keystone graded WITHDRAWN is checked. All say one thing: a keystone counts as withdrawn when its own side took back the keystone itself or a whole step of it, in any round; the cure of a bad testimony line is no such withdrawal.
 
-**What the paid test showed, and what it did not.** One model (Terra 6.1), one stored debate (27 December), and one short made debate for the forfeit check; the readers' page was run twice, the other two once; $1.52 in all. The forfeit check answered all four of its items rightly. The readers read every line rightly on their second run. The judge saw that a withdrawal was a cure and rightly kept the link. The same judge also conceded another link, C3, for a verse that had been laid under no link; that was wrong. The line A5 is written against it, and no model has read that line yet. How the debaters, the other judges and the enforcers use these words, only a live debate can show.
+**What the paid test showed, and what it did not.** One model (Terra 6.1), one stored debate (27 December), and one short made debate for the forfeit check. The readers' page and the judge's sheet were each run twice, the forfeit check once; $2.00 in all. The forfeit check answered all four of its items rightly. The readers read every line rightly on their second run. On its first sheet the judge wrongly conceded a link, C3, for a verse that had been laid under no link. The line A5 was written against that, and on the second sheet C3 stood and the link whose step was taken back, C4, was conceded; two seats and I counted it apart and agreed. Not tried by any paid run: a judge's OVERRIDE of such a concede and its two approvers, and these words beside the frozen keystone (part C2). How the debaters, the other judges and the enforcers use the words, only a live debate can show.
 
 ## PART A. NEW SINCE YOUR YES
 
@@ -511,6 +511,82 @@ Written by the team after your yes, so that the same rule stands wherever a keys
 > Both readings find that this line takes back or narrows a step that was laid under no link. It concedes no link by itself.
 > FORFEIT CHECK DISPUTED (<side>)
 > One enforcer confirms that this side later rests a link again on what it took back or gave up. The other does not. It is no forfeit, and the later line concedes nothing by itself. What the earlier words concede is not changed by this.
+
+## PART C2. WHERE THIS RULE AND THE FROZEN KEYSTONE MEET
+
+The frozen keystone changed some of the same sentences. Where both rules are on, those sentences carry both. The old words here are those of the frozen keystone.
+
+### Place 8
+
+**Old words:**
+
+> On a keystone graded "CONCEDED" under the KEYSTONE CONCEDE RULE or the FROZEN KEYSTONE rule the two quotes are given whole.
+
+**New words:**
+
+> On a keystone graded "CONCEDED" under the KEYSTONE CONCEDE RULE or the FROZEN KEYSTONE rule, and on any link graded "CONCEDED" under the WITHDRAWN STEP RULE, the two quotes are given whole.
+
+### Place 16
+
+**Old words:**
+
+> CHANGED, NARROWED_SPARED or CONCEDED under the KEPT-LIMB RULE, and on a keystone's declared claim sentence CONCEDED;
+
+**New words:**
+
+> CHANGED, NARROWED_SPARED or CONCEDED under the KEPT-LIMB RULE or the WITHDRAWN STEP RULE, and on a keystone's declared claim sentence CONCEDED;
+
+### Place K3
+
+**Old words:**
+
+> only when the keystone itself is explicitly CONCEDED (stated) or WITHDRAWN
+
+**New words:**
+
+> only when the keystone itself is explicitly CONCEDED (stated), or when it or a whole step of it is WITHDRAWN under the WITHDRAWN STEP RULE, or when its declared claim sentence is narrowed, changed or taken back in part under the FROZEN KEYSTONE rule
+
+### Place K5
+
+**Old words:**
+
+> WITHDRAWN if it is explicitly withdrawn or conceded (stated);
+
+**New words:**
+
+> WITHDRAWN if it is explicitly conceded (stated), or if it or a whole step of it is withdrawn under the WITHDRAWN STEP RULE, or if its declared claim sentence is narrowed, changed or taken back in part under the FROZEN KEYSTONE rule;
+
+### Place K6
+
+**Old words:**
+
+> an explicit withdrawal, a textual break at a collision,
+
+**New words:**
+
+> an explicit withdrawal of it or of a whole step of it under the WITHDRAWN STEP RULE, a narrowing, a change or a taking back in part of its declared claim sentence under the FROZEN KEYSTONE rule, a textual break at a collision,
+
+### Place K7
+
+**Old words:**
+
+> A keystone explicitly withdrawn, its declared claim sentence changed, conceded,
+
+**New words:**
+
+> A keystone explicitly withdrawn (itself or a whole step of it; the cure of a bad testimony entry is no such withdrawal, but a cure never reaches the declared claim sentence), its declared claim sentence changed, conceded,
+
+### Straight after the paragraph NO CHANGE of the frozen keystone, on every page that has it
+
+**Old words:** none
+
+**New words:**
+
+> NO CHANGE answers this rule only: a step withdrawn under the keystone is judged by the rule on withdrawn steps.
+
+A side could otherwise quote NO CHANGE to keep a keystone from which it took back a whole step.
+
+**A keystone that is NULL.** No words. A step taken back under it is not entered and not printed, because a NULL keystone is not evaluated. The same step under another link still concedes that link.
 
 ## PART D. THE HEADINGS AND REPLY FORMS OF THE NEW PAGES
 
