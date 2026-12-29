@@ -200,6 +200,5 @@
    "text says = ^\\| Panel judge 3 .*CHAL ONE LINK FAILED",
    "text never says = FOOTING FAULT NOT SHOWN"
   ]
- },
- "known_bad": "f5263b876606717762c70637cda6c41f84d72fb8"
+ }
 }

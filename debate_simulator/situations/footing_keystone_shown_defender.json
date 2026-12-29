@@ -191,6 +191,5 @@
    "text says = ^\\| Panel judge 3 .*DEF KEYSTONE BROKEN",
    "outcome = CHALLENGER PREVAILS 3-0"
   ]
- },
- "known_bad": "f5263b876606717762c70637cda6c41f84d72fb8"
+ }
 }
