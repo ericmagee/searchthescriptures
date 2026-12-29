@@ -14,7 +14,7 @@ import type { ReconShown } from './recon_shown.ts';
 import { reasonIsCircular, struckAsCircular } from './break_words.ts';
 import { keystoneStatementEnabled, parseKeystoneEntries, type KeystoneEntry } from './keystone_statement.ts';
 import { breakRuleSignedWordsEnabled, NO_OTHER_LINK_NAMED, openCollisionsWithoutOtherLink } from './break_rule.ts';
-import { findUndecidedPressesJudgeDefects, isUndecidedPressesReturnDefect, undecidedPressesFinalEnabled } from './undecided_presses.ts';
+import { findUndecidedPressesJudgeDefects, isOpenCaseReturnDefect, isUndecidedPressesReturnDefect, undecidedPressesFinalEnabled } from './undecided_presses.ts';
 import { decisionsGroundedOnSilence, silenceNotAGroundEnabled } from './silence_ground.ts';
 import { linkIdNow } from './concede_repairs.ts';
 import { circularGroundQuoted, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from './circular_ground.ts';
@@ -941,6 +941,7 @@ export interface LedgerDefect {
     | 'OVERRIDE_GROUND_NOT_SHOWN'
     | 'OTHER_LINK_NOT_NAMED'
     | 'UNDECIDED_PRESSES_RETURN'
+    | 'OPEN_CASE_RETURN'
     | 'SILENCE_IS_THE_ONLY_GROUND'
     | 'INTERNAL_CONTRADICTION'
     | 'NARROWED_BROKEN_CONTRADICTION'
@@ -4409,6 +4410,8 @@ export interface ValidateLedgerOptions {
  */
 export function pressStandsAsCast(d: LedgerDefect, before: VerdictLedger, after: VerdictLedger, corrected?: { idKey: string }[]): boolean {
   if (!isUndecidedPressesReturnDefect(d)) return false;
+  // A case that is not named is asked for, and refuses no change of a grade, also where the correction itself leaves the press undecided.
+  if (isOpenCaseReturnDefect(d)) return true;
   if (corrected?.some(c => c.idKey === d.item_id.trim().toUpperCase())) return false;
   const gradeIn = (l: VerdictLedger): string | undefined =>
     (l.collisions || []).find(c => c.id.trim().toUpperCase() === d.item_id.trim().toUpperCase())?.grade;
@@ -9149,7 +9152,7 @@ export function applyTempLayerStatementReply(params: {
             params.valOpts,
           );
           const newDefects = trialVal.defects.filter(
-            d => !isWeighFirstFormDefect(d) && !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
+            d => !isWeighFirstFormDefect(d) && !isOpenCaseReturnDefect(d) && !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
           );
           if (newDefects.length === 0) {
             stampUnresolvedWeighFirstLacks(trial, trialVal.defects);
@@ -9313,7 +9316,7 @@ export function applyTempLayerStatementReply(params: {
       params.valOpts,
     );
     const newDefects = trialVal.defects.filter(
-      d => !isWeighFirstFormDefect(d) && !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
+      d => !isWeighFirstFormDefect(d) && !isOpenCaseReturnDefect(d) && !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
     );
     if (newDefects.length === 0) {
       stampUnresolvedWeighFirstLacks(trial, trialVal.defects);
