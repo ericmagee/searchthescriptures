@@ -18,6 +18,8 @@ node --experimental-strip-types --no-warnings debate_simulator/sim.mts debate_si
 | `compare.mts <run A> <run B>` | old against new: each decision and each page that differs |
 | `set.mts <old commit> <new commit> [part of a name] [--on NAME=true]` | plays every kept situation on both versions, about four minutes, and prints which are the same and which differ. Run it after each repair |
 | `gate.mts <live commit> <new commit> [--words <file>] [--on NAME=true] [--part <name>] [--no-tests]` | **the gate: no version goes to the operator before it.** Every kept situation and stored live debate to its end, the corrections refused, each changed sentence on a page against the file of old and new words, type errors, the test set. Writes `reports/gate/`, ends PASS, FAIL or PARTIAL. Needs `npm ci --ignore-scripts` once |
+| `frozen_cases.mts <commit>` | the frozen keystone: every case for both sides, no debate, no model, about two seconds |
+| `keystone_question.mts <commit> --plan` | the price of asking the live Central Enforcer about keystone lines; `--pay` sends it, only on a release |
 | `known_bad.mts <good version>` | the proof that the simulator catches a fault: the good version must meet `expected.must`, the version named under `known_bad` must miss it |
 | `report.mts <run> [<live run>]` | one page in plain words for the operator, written into the folder of the run. A reply made up for a test is marked MADE UP |
 | `check.mts [part of a name]` | proves the simulator true: it plays two live debates (12-26 08:49 on 41b6c6bc0, 12-27 06:56 on a66f18d1f) with the replies they stored, and sets 89 pages beside the live ones, letter for letter |
@@ -214,7 +216,7 @@ With `"switches": {"KEYSTONE_FROZEN_ENABLED": "true"}` a whole debate is played 
 
 `frozen_cases.mts <commit> [part of a name]` asks 104 cases of both sides without a debate, in seconds: what must concede, what must not, the approval of the Central Enforcer, the NULL keystone, and each way out that was tried. Its answers for the enforcer are made: it shows what the engine does with an answer, never whether the model answers rightly. For the result with a NULL keystone it plays 4,096 made sheets and takes from the live version whether a chain stands.
 
-`keystone_question.mts <commit> --plan` (or `--pay`) asks the live Central Enforcer about 22 keystone lines, the sixteen stored and six made, by the build's own step: each once, stop $1.50, never sent twice for one commit. Asked of 01e2a7974 on 28 December: 22 of 22 right, $0.1141 (`reports/frozen_keystone/enforcer_question/`).
+`keystone_question.mts <commit> --plan` (or `--pay`) asks the live Central Enforcer about 22 keystone lines, the sixteen stored and six made, by the build's own step: each once, stop $1.50, never sent twice for one commit. Asked of 01e2a7974 on 28 December: 22 of 22 right, $0.1141 (`reports/frozen_keystone/enforcer_question/`). `--only <words>` asks only the lines whose name holds these words; `--only inside` asks two more, with the mark [L4] inside the sentence. `SPENT_BEFORE=0.1141` before the command takes what was spent earlier under the same release off the stop. Those two on 0cfcbbca2: both right, $0.0099. All together 24 of 24, $0.1240. That release is used up: a new paid test needs a new one.
 
 `"save": {"sql": ["supabase/migrations/..."]}` runs a file of the version played in the simulator's own database before the play, as it must run on the live one before the go-live. The run also warns where the first page of the transcript names another result than the judges.
 
