@@ -2,7 +2,7 @@ import { answerRefused, refusedLineOf, refusedAnswerKeptEnabled, standsInItsRepl
 import { displaySeatName } from './model_display_names.ts';
 import { notCarried, refusalForm, refusedAnswerNamesLayerEnabled, twoLayersStoodBefore, withRefusedAnswerRule, type RefusalForm, type RefusalSentBack } from './refused_answer.ts';
 import type { AnswerRefused } from './entry_reply.ts';
-import { decisionStatementsEnabled, READER_STATEMENT_RULE, STATEMENT_FORM, withStatementOf } from './decision_statements.ts';
+import { decisionStatementsEnabled, READER_STATEMENT_RULE, STATEMENT_FORM, statementOf, statementText, withStatementOf } from './decision_statements.ts';
 import { parseDeclaredLinks } from './round_audit.ts';
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
 import { JUDGE_ENFORCER_OPERATOR_MANTRA } from '../prompts/intake_prompts.ts';
@@ -1080,6 +1080,7 @@ export interface BadTestimonyBackupAuditFlag {
   explanation: string;
   evidence_verified: boolean;
   layers?: FourLayers | null;
+  statement?: string;
 }
 
 export interface BadTestimonySendBackDecision {
@@ -1088,6 +1089,7 @@ export interface BadTestimonySendBackDecision {
   rationale: string;
   updated_entry: Record<string, unknown> | null;
   layers?: FourLayers | null;
+  statement?: string;
 }
 
 export interface BadTestimonyMissedClass1Decision {
@@ -5438,6 +5440,7 @@ export function formatDashboardPartABlock(
 
     // Draft 11 D1: BAD TESTIMONY block printed directly after OTHER CHARGES of each side when Phase II is active.
     const sideBt = phase2Extras.btBySide[ke.side];
+    const sideClearedByBoth = phase2Extras.clearedByBothBySide[ke.side];
     const sideConceded = (state.phase2_entered_conceded || []).filter(ec => ec.side === ke.side);
     const o7Side = state.order7_keystone?.[ke.side];
     const sideO7Joined = o7Side?.status === 'COMPLETED' ? o7Side.joined_lines || [] : [];
@@ -5446,7 +5449,7 @@ export function formatDashboardPartABlock(
     const sideO7NotEntered = o7Side?.status === 'COMPLETED' ? o7Side.not_entered_no_layers_lines || [] : [];
     if (
       phase2Extras.active &&
-      (sideBt.length > 0 || sideConceded.length > 0 || sideO7Disputed.length > 0 || sideO7NotEntered.length > 0)
+      (sideBt.length > 0 || sideClearedByBoth.length > 0 || sideConceded.length > 0 || sideO7Disputed.length > 0 || sideO7NotEntered.length > 0)
     ) {
       lines.push('BAD TESTIMONY');
       let sideCount = 0;
@@ -5475,6 +5478,19 @@ export function formatDashboardPartABlock(
         if (refused) lines.push(refused);
         if (e.quote_set_by_code_note) {
           lines.push(e.quote_set_by_code_note);
+        }
+      }
+      for (const e of sideClearedByBoth) {
+        const laidStr = (e.laid_in_rounds || [e.round]).map(r => `[${r}]`).join(', ');
+        const linkLabel = e.link_id ? `LINK ${e.link_id}` : 'NO LINK';
+        lines.push(
+          `[${e.round}] "${e.quote}" | ${e.class} | ${linkLabel} | laid in ${laidStr} | CLEARED BY BOTH DASHBOARD ADMINS | counts 0`,
+        );
+        if (e.cleared_by_both?.admin_statement) {
+          lines.push(`First Dashboard admin: ${e.cleared_by_both.admin_statement}`);
+        }
+        if (e.cleared_by_both?.backup_statement) {
+          lines.push(`Second Dashboard admin: ${e.cleared_by_both.backup_statement}`);
         }
       }
       lines.push(`COUNT: ${sideCount} of 2 allowed`);
@@ -6649,6 +6665,20 @@ export function renderBadTestimonyDashboardTranscriptSection(
         if (e.dispute_note) lines.push(`  - **Dispute:** ${e.dispute_note}`);
         if (e.glm_reading) lines.push(`  - **GLM 5.3 reading:** ${e.glm_reading}`);
         if (e.luna_reading) lines.push(`  - **Luna 6 reading:** ${e.luna_reading}`);
+      } else if (e.status === 'CLEARED_BY_BOTH_DASHBOARD_ADMINS') {
+        lines.push('  - **Status note:** CLEARED BY BOTH DASHBOARD ADMINS (counts 0)');
+        if (e.cleared_by_both?.admin_statement) {
+          lines.push(`  - **First Dashboard admin:** ${e.cleared_by_both.admin_statement}`);
+        }
+        if (e.cleared_by_both?.backup_statement) {
+          lines.push(`  - **Second Dashboard admin:** ${e.cleared_by_both.backup_statement}`);
+        }
+        if (e.cleared_by_both?.admin_layers) {
+          lines.push(`  - **First Dashboard admin clearing layers:** ${formatReaderFourLayersOneLine(e.cleared_by_both.admin_layers)}`);
+        }
+        if (e.cleared_by_both?.backup_layers) {
+          lines.push(`  - **Second Dashboard admin clearing layers:** ${formatReaderFourLayersOneLine(e.cleared_by_both.backup_layers)}`);
+        }
       } else if (e.status === 'CORRECTED_BY_SIDE') {
         lines.push(
           `  - **Status note:** CORRECTED BY THE SIDE ITSELF${e.response_quote ? ` ("${e.response_quote}")` : ''}`,
@@ -6678,10 +6708,10 @@ export function renderBadTestimonyDashboardTranscriptSection(
     const heldCount = Array.isArray(state.held_layer_decisions) ? state.held_layer_decisions.length : 0;
     if (heldCount > 0) {
       const defCnt = state.phase2_ledger
-        .filter(e => e.side === 'DEFENDER' && e.status !== 'NOT_SHOWN' && e.count > 0)
+        .filter(e => e.side === 'DEFENDER' && e.status !== 'NOT_SHOWN' && e.status !== 'CLEARED_BY_BOTH_DASHBOARD_ADMINS' && e.count > 0)
         .reduce((s, e) => s + e.count, 0);
       const chalCnt = state.phase2_ledger
-        .filter(e => e.side === 'CHALLENGER' && e.status !== 'NOT_SHOWN' && e.count > 0)
+        .filter(e => e.side === 'CHALLENGER' && e.status !== 'NOT_SHOWN' && e.status !== 'CLEARED_BY_BOTH_DASHBOARD_ADMINS' && e.count > 0)
         .reduce((s, e) => s + e.count, 0);
       lines.push('');
       lines.push(
@@ -6956,7 +6986,17 @@ export type Phase2EntryStatus =
   | 'LAYERS_SHOWN'
   | 'DISPUTED'
   | 'NOT_SHOWN'
-  | 'CORRECTED_BY_SIDE';
+  | 'CORRECTED_BY_SIDE'
+  | 'CLEARED_BY_BOTH_DASHBOARD_ADMINS';
+
+export interface Phase2ClearedByBothRecord {
+  after_round: 2 | 3 | 4;
+  reason_code: string;
+  backup_statement: string;
+  admin_statement: string;
+  backup_layers: FourLayers;
+  admin_layers: FourLayers;
+}
 
 export type Phase2DisputeKind = 'ENTRY_MISMATCH' | 'ANSWER_DISPUTED';
 
@@ -7012,6 +7052,156 @@ export interface Phase2LedgerEntry {
   luna_circular_checks?: CircularChecks;
   /** WALL-17985 7(b) (`2fb8771a2`): set to 'LINK_QUESTION' when entered via standalone backup NO LINK SHOWN. */
   entry_source?: 'LINK_QUESTION';
+  /** WALL-20828 D / WALL-20838 #1 / WALL-20840: both readers cleared this entry in the same reading (counts 0). */
+  cleared_by_both?: Phase2ClearedByBothRecord | null;
+}
+
+/**
+ * Exact word-for-word line normalization for matching an already-entered ledger line when both
+ * Dashboard readers clear it in the same reading (`WALL-20829 C`, `WALL-20836 A`).
+ * For `CLASS 1`, strips a leading `[L4]` prefix before comparing word for word.
+ */
+export function normalizeLineForExactClearMatch(quote: unknown, cls?: string | null): string {
+  let s = String(quote || '')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/[*_`]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (String(cls || '').toUpperCase().trim() === 'CLASS 1') {
+    s = s.replace(/^\[L4\][\s*:\-]*/i, '').trim();
+  }
+  return s.toLowerCase();
+}
+
+/**
+ * WALL-20828 D / WALL-20829 C / WALL-20830 B / WALL-20836 A / WALL-20838 #1 / WALL-20840:
+ * When BOTH Dashboard readers clear an already-entered line in the SAME reading (backup P2
+ * `FLAG_FALSE_POSITIVE` AND admin P3 `WITHDRAW` on the same `step1_idx`), BOTH clearing answers
+ * carry a valid multi-word statement AND valid layers (respecting the `CLASS 1` NO VERSE ban),
+ * and the cleared line matches an eligible existing ledger entry on the SAME side, SAME class,
+ * word-for-word (after stripping leading `[L4]` on `CLASS 1`):
+ * - The entry is NOT removed; it stays in the ledger as `CLEARED_BY_BOTH_DASHBOARD_ADMINS` with `count: 0`,
+ *   storing both statements and both layers.
+ * - Cured entries (`WITHDRAWN`, `NARROWED`, `LAYERS_SHOWN`, `CORRECTED_BY_SIDE`), `ANSWERED`,
+ *   `NOT_SHOWN`, `CLEARED_BY_BOTH_DASHBOARD_ADMINS`, and never-entered `ENTRY_MISMATCH` rows are NEVER touched.
+ * - WALL-20860 B: an entry is cleared ONLY if, in that same reading, no card standing after the
+ *   admin's second step (`adminStep2Kept`) is of the same side and class and lies on any line
+ *   of the entry (`quote` or `laid_quotes`). Otherwise the entry stays as it was.
+ * - One reader alone, a missing statement, or missing/invalid layers clears nothing.
+ */
+export function applyClearedByBothReaders(params: {
+  ledger: Phase2LedgerEntry[];
+  adminStep1Kept: BadTestimonyValidatedEntry[];
+  adminStep2Kept?: BadTestimonyValidatedEntry[];
+  p2Flags: BadTestimonyBackupAuditFlag[];
+  p3Decisions: BadTestimonySendBackDecision[];
+  afterRound: 2 | 3 | 4;
+}): {
+  ledger: Phase2LedgerEntry[];
+  clearedNums: number[];
+} {
+  const { ledger, adminStep1Kept, adminStep2Kept, p2Flags, p3Decisions, afterRound } = params;
+  if (!ledger.length || !adminStep1Kept.length || !p2Flags.length || !p3Decisions.length) {
+    return { ledger, clearedNums: [] };
+  }
+
+  const adminByIdx = new Map<number, BadTestimonyValidatedEntry>();
+  for (const e of adminStep1Kept) {
+    adminByIdx.set(e.step1_idx, e);
+  }
+
+  const p2ClearByIdx = new Map<number, BadTestimonyBackupAuditFlag>();
+  for (const f of p2Flags) {
+    if (f.flag_type !== 'FLAG_FALSE_POSITIVE') continue;
+    if (f.evidence_verified === false) continue;
+    if (!p2ClearByIdx.has(f.step1_idx)) {
+      p2ClearByIdx.set(f.step1_idx, f);
+    }
+  }
+  if (p2ClearByIdx.size === 0) {
+    return { ledger, clearedNums: [] };
+  }
+
+  interface ClearCandidate {
+    side: BadTestimonySide;
+    cls: BadTestimonyClass;
+    normLine: string;
+    record: Phase2ClearedByBothRecord;
+  }
+  const candidates: ClearCandidate[] = [];
+  for (const dec of p3Decisions) {
+    if (dec.action !== 'WITHDRAW') continue;
+    const flag = p2ClearByIdx.get(dec.step1_idx);
+    if (!flag) continue;
+    const orig = adminByIdx.get(dec.step1_idx);
+    if (!orig) continue;
+
+    const backupStmt = statementText(flag.explanation) ?? statementOf(flag);
+    const adminStmt = statementText(dec.rationale) ?? statementOf(dec);
+    if (!backupStmt || !adminStmt) continue;
+
+    const noVerseAllowed = orig.class !== 'CLASS 1';
+    if (!hasValidDecisionLayers(flag.layers, noVerseAllowed)) continue;
+    if (!hasValidDecisionLayers(dec.layers, noVerseAllowed)) continue;
+
+    const normLine = normalizeLineForExactClearMatch(orig.quote, orig.class);
+    if (!normLine) continue;
+
+    candidates.push({
+      side: orig.side,
+      cls: orig.class,
+      normLine,
+      record: {
+        after_round: afterRound,
+        reason_code: flag.reason_code || 'NOT_A_FAULT',
+        backup_statement: backupStmt,
+        admin_statement: adminStmt,
+        backup_layers: flag.layers as FourLayers,
+        admin_layers: dec.layers as FourLayers,
+      },
+    });
+  }
+
+  if (candidates.length === 0) {
+    return { ledger, clearedNums: [] };
+  }
+
+  const clearedNums: number[] = [];
+  const nextLedger = ledger.map(ex => {
+    const isEligible =
+      ex.status === 'OPEN' ||
+      (ex.status === 'DISPUTED' && ex.dispute_kind === 'ANSWER_DISPUTED');
+    if (!isEligible) return ex;
+    const exNorm = normalizeLineForExactClearMatch(ex.quote, ex.class);
+    if (!exNorm) return ex;
+    const hit = candidates.find(
+      c => c.side === ex.side && c.cls === ex.class && c.normLine === exNorm,
+    );
+    if (!hit) return ex;
+    if (Array.isArray(adminStep2Kept) && adminStep2Kept.length > 0) {
+      const entryLines = [ex.quote, ...(ex.laid_quotes || [])].filter(Boolean);
+      const stillHeld = adminStep2Kept.some(
+        k =>
+          k.side === ex.side &&
+          k.class === ex.class &&
+          Boolean(k.quote) &&
+          entriesOverlapSameLine(k.quote, entryLines),
+      );
+      if (stillHeld) return ex;
+    }
+    clearedNums.push(ex.num);
+    return {
+      ...ex,
+      status: 'CLEARED_BY_BOTH_DASHBOARD_ADMINS' as const,
+      dispute_kind: null,
+      dispute_note: null,
+      count: 0,
+      cleared_by_both: hit.record,
+    };
+  });
+
+  return { ledger: nextLedger, clearedNums };
 }
 
 /** Words of W1, Wall 18570 C 3. */
@@ -7023,7 +7213,8 @@ function formatReaderFourLayersOneLine(ly: FourLayers): string {
     `[L2] ${ly.l2 || missingLayerMark()}`,
     `[L3] ${ly.l3 || missingLayerMark()}`,
   ];
-  if (ly.links) parts.push(`[LINKS] ${ly.links}`);
+  const linksText = ly.links ? layerLinksText(ly.links) : '';
+  if (linksText) parts.push(`[LINKS] ${linksText}`);
   parts.push(`[L4] ${ly.l4 || missingLayerMark()}`);
   if (ly.statement) parts.push(`STATEMENT: ${ly.statement}`);
   return parts.join(' | ');
@@ -9102,9 +9293,13 @@ export function matchDualReaderEntries(
   return withOneStepCountedOnce(ledger, existingLedger, [...glmStanding, ...(glmBlindStep1 || [])], lunaFirstReading);
 }
 
-/** An entry both readers made, whatever its side did about it since; not one that only one reader made. */
+/** An entry both readers made, whatever its side did about it since; not one that only one reader made or both cleared. */
 function enteredByBoth(e: Phase2LedgerEntry): boolean {
-  return e.status !== 'CORRECTED_BY_SIDE' && !(e.status === 'DISPUTED' && e.dispute_kind !== 'ANSWER_DISPUTED');
+  return (
+    e.status !== 'CORRECTED_BY_SIDE' &&
+    e.status !== 'CLEARED_BY_BOTH_DASHBOARD_ADMINS' &&
+    !(e.status === 'DISPUTED' && e.dispute_kind !== 'ANSWER_DISPUTED')
+  );
 }
 
 /**
@@ -9359,6 +9554,7 @@ export function applyP5ResponseUpdates(
       !(e.prior_count_before_dispute && e.prior_count_before_dispute > 0);
     if (
       e.status === 'ANSWERED' ||
+      e.status === 'CLEARED_BY_BOTH_DASHBOARD_ADMINS' ||
       e.status === 'NOT_SHOWN' ||
       e.status === 'CORRECTED_BY_SIDE' ||
       isEntryMismatch
@@ -9614,7 +9810,8 @@ export function computePhase2ConcedeCounts(
         e.status !== 'ANSWERED' &&
         e.status !== 'DISPUTED' &&
         e.status !== 'NOT_SHOWN' &&
-        e.status !== 'CORRECTED_BY_SIDE',
+        e.status !== 'CORRECTED_BY_SIDE' &&
+        e.status !== 'CLEARED_BY_BOTH_DASHBOARD_ADMINS',
     );
 
     const events: CountEvent[] = [];
@@ -10163,6 +10360,7 @@ export function lastPartANumber(entries: BadTestimonyKeystoneGrantsEntry[] | nul
 function computePhase2PageExtras(state: BadTestimonyDashboardState | null | undefined): {
   active: boolean;
   btBySide: Record<BadTestimonySide, Array<{ pageNum: number; entry: Phase2LedgerEntry }>>;
+  clearedByBothBySide: Record<BadTestimonySide, Phase2LedgerEntry[]>;
   notStatedBySide: Record<BadTestimonySide, Array<{ pageNum: number; fact: string }>>;
   btPageNumByLedgerNum: Map<number, number>;
 } {
@@ -10171,6 +10369,10 @@ function computePhase2PageExtras(state: BadTestimonyDashboardState | null | unde
     btBySide: { DEFENDER: [], CHALLENGER: [] } as Record<
       BadTestimonySide,
       Array<{ pageNum: number; entry: Phase2LedgerEntry }>
+    >,
+    clearedByBothBySide: { DEFENDER: [], CHALLENGER: [] } as Record<
+      BadTestimonySide,
+      Phase2LedgerEntry[]
     >,
     notStatedBySide: { DEFENDER: [], CHALLENGER: [] } as Record<
       BadTestimonySide,
@@ -10202,8 +10404,13 @@ function computePhase2PageExtras(state: BadTestimonyDashboardState | null | unde
     e =>
       e.status !== 'ANSWERED' &&
       e.status !== 'CORRECTED_BY_SIDE' &&
-      e.status !== 'DISPUTED',
+      e.status !== 'DISPUTED' &&
+      e.status !== 'CLEARED_BY_BOTH_DASHBOARD_ADMINS',
   );
+  const clearedByBothBySide: Record<BadTestimonySide, Phase2LedgerEntry[]> = {
+    DEFENDER: (state.phase2_ledger || []).filter(e => e.side === 'DEFENDER' && e.status === 'CLEARED_BY_BOTH_DASHBOARD_ADMINS'),
+    CHALLENGER: (state.phase2_ledger || []).filter(e => e.side === 'CHALLENGER' && e.status === 'CLEARED_BY_BOTH_DASHBOARD_ADMINS'),
+  };
   // A line questioned after the last round counts nothing, and its side had no turn to answer: the judges are not asked on it.
   const btEntries = charged.filter(e => e.status !== 'NOT_SHOWN');
   const rawNotStated = [
@@ -10252,7 +10459,7 @@ function computePhase2PageExtras(state: BadTestimonyDashboardState | null | unde
     }
   }
 
-  return { active: true, btBySide, notStatedBySide, btPageNumByLedgerNum };
+  return { active: true, btBySide, clearedByBothBySide, notStatedBySide, btPageNumByLedgerNum };
 }
 
 /**
@@ -10737,7 +10944,7 @@ export function classRuleOf(cls: string): string {
 }
 /** The entered lines that make the count of a side. */
 export function countedLinesOf(ledger: Phase2LedgerEntry[] | null | undefined, side: string): Phase2LedgerEntry[] {
-  const out = ['ANSWERED', 'DISPUTED', 'NOT_SHOWN', 'CORRECTED_BY_SIDE'];
+  const out = ['ANSWERED', 'DISPUTED', 'NOT_SHOWN', 'CORRECTED_BY_SIDE', 'CLEARED_BY_BOTH_DASHBOARD_ADMINS'];
   return (ledger || []).filter(e => e.side === side && e.count > 0 && !out.includes(e.status));
 }
 export const CLASS_RULE_HEAD = 'THE CLASS RULE (WHOLE):';
@@ -10929,7 +11136,8 @@ export function validateConcedeAnswersVsAcknowledgment(
         e.status !== 'ANSWERED' &&
         e.status !== 'DISPUTED' &&
         e.status !== 'NOT_SHOWN' &&
-        e.status !== 'CORRECTED_BY_SIDE',
+        e.status !== 'CORRECTED_BY_SIDE' &&
+        e.status !== 'CLEARED_BY_BOTH_DASHBOARD_ADMINS',
     );
     const resolveAckForEntry = (entryNum: number, quote: string): JudgeAcknowledgmentItem | undefined => {
       const mappedByLedger = btPageNumByLedgerNum.get(entryNum);
@@ -12205,6 +12413,8 @@ function studentSideAction(entry: Phase2LedgerEntry): string {
         : 'answered it from earlier rounds';
     case 'NOT_SHOWN':
       return 'NOT SHOWN';
+    case 'CLEARED_BY_BOTH_DASHBOARD_ADMINS':
+      return 'CLEARED BY BOTH DASHBOARD ADMINS';
     default: {
       const openNum = roundKeyToRoundNum(entry.round);
       if (dualReaderCrossRoundAgreementEnabled()) {
@@ -12471,7 +12681,8 @@ export function buildStudentBadTestimonyReportJson(
       entry.status !== 'ANSWERED' &&
       entry.status !== 'DISPUTED' &&
       entry.status !== 'NOT_SHOWN' &&
-      entry.status !== 'CORRECTED_BY_SIDE';
+      entry.status !== 'CORRECTED_BY_SIDE' &&
+      entry.status !== 'CLEARED_BY_BOTH_DASHBOARD_ADMINS';
     const linkIdUp = entry.link_id ? entry.link_id.trim().toUpperCase() : '';
     const matchingConcedeRef = linkIdUp
       ? enteredConceded.find(ec => {
@@ -12537,6 +12748,14 @@ export function buildStudentBadTestimonyReportJson(
       faultLine = null;
     } else if (disputed) {
       secondLine = 'DISPUTED';
+      faultLine = null;
+    } else if (entry.status === 'CLEARED_BY_BOTH_DASHBOARD_ADMINS') {
+      const stmts = [
+        entry.cleared_by_both?.admin_statement ? `First Dashboard admin: ${entry.cleared_by_both.admin_statement}` : '',
+        entry.cleared_by_both?.backup_statement ? `Second Dashboard admin: ${entry.cleared_by_both.backup_statement}` : '',
+      ].filter(Boolean);
+      secondLine =
+        stmts.length > 0 ? `CLEARED BY BOTH DASHBOARD ADMINS. ${stmts.join(' ')}` : 'CLEARED BY BOTH DASHBOARD ADMINS';
       faultLine = null;
     } else if (entry.status === 'NOT_SHOWN') {
       secondLine = NOT_SHOWN_REPORT_LINE;

@@ -9,7 +9,7 @@ import {
   withMendedChanges,
 } from '../core/keystone_rounds_whole.ts';
 import type { KeystoneChange, WholeRoundsJoin } from '../core/keystone_rounds_whole.ts';
-import { decisionStatementsEnabled, READER_STATEMENT_RULE } from '../core/decision_statements.ts';
+import { decisionStatementsEnabled, READER_STATEMENT_RULE, statementOf } from '../core/decision_statements.ts';
 import { frozenKeystoneEnabled, readerWordsFrozen } from '../core/frozen_keystone_words.ts';
 import { nullKeystones } from '../core/frozen_keystone.ts';
 import { concedesOfNullKeystonesOut } from '../core/verdict_ledger.ts';
@@ -20,6 +20,7 @@ import { refusalSendBackText, refusedAnswerNamesLayerEnabled, withItemsGivenAgai
 import {
   applyBackupReaderSystemAdditions,
   applyClass2LinkQuestionDecisionsToLedger,
+  applyClearedByBothReaders,
   applyP1EntriesLayersConsequence,
   applyP2FlagsLayersConsequence,
   applyP3DecisionsLayersConsequence,
@@ -1057,6 +1058,7 @@ export function parseBackupAuditFlagsWithMeta(
     const evidenceQuote = String(rec.evidence_quote || '').trim();
     const verified = verifyBackupFlagEvidence(evidenceQuote, rounds, dedupLexText);
     const parsedFlagLayers = parseLayersRecord(rec.layers);
+    const parsedFlagStmt = statementOf(rec);
     out.push({
       step1_idx: idx,
       flag_type: ft,
@@ -1069,6 +1071,7 @@ export function parseBackupAuditFlagsWithMeta(
       explanation: String(rec.explanation || '').trim(),
       evidence_verified: verified,
       ...(parsedFlagLayers ? { layers: parsedFlagLayers } : {}),
+      ...(parsedFlagStmt ? { statement: parsedFlagStmt } : {}),
     });
   }
   return {
@@ -1100,6 +1103,7 @@ function parseSendBackDecisions(obj: Record<string, unknown> | null): {
     if (!Number.isInteger(idx)) continue;
     if (act !== 'KEEP' && act !== 'REVISE' && act !== 'WITHDRAW') continue;
     const parsedDecLayers = parseLayersRecord(rec.layers);
+    const parsedDecStmt = statementOf(rec);
     decisions.push({
       step1_idx: idx,
       action: act,
@@ -1109,6 +1113,7 @@ function parseSendBackDecisions(obj: Record<string, unknown> | null): {
           ? (rec.updated_entry as Record<string, unknown>)
           : null,
       ...(parsedDecLayers ? { layers: parsedDecLayers } : {}),
+      ...(parsedDecStmt ? { statement: parsedDecStmt } : {}),
     });
   }
 
@@ -4017,6 +4022,27 @@ export async function stagePhase2ReadingsStep2(
           ? { ...ex, stood_no_layers_objection: true }
           : ex,
       );
+    }
+
+    // WALL-20828 D / WALL-20829 C / WALL-20830 B / WALL-20838 #1 / WALL-20840:
+    // If both readers cleared an already-entered line in this SAME reading (P2 FLAG_FALSE_POSITIVE
+    // + P3 WITHDRAW, each with statement and valid layers), keep it in the ledger as
+    // CLEARED_BY_BOTH_DASHBOARD_ADMINS (counts 0) with both statements preserved. Never touches cured entries.
+    const p2ThisRoundOkForClear =
+      p2OkThisRound ||
+      prevDash.phase2_readings_by_round?.[`R${afterRound}`]?.p2_backup_audit?.attempt_status === 'OK';
+    const p2FlagsSameReadingForClear =
+      p2ThisRoundOkForClear && Array.isArray(pending.p2_flags) ? pending.p2_flags : [];
+    if (p2FlagsSameReadingForClear.length > 0 && adminSendBackDecisions.length > 0) {
+      const clearedRes = applyClearedByBothReaders({
+        ledger,
+        adminStep1Kept: adminStep1Validation.kept,
+        adminStep2Kept: adminStep2Validation.kept,
+        p2Flags: p2FlagsSameReadingForClear,
+        p3Decisions: adminSendBackDecisions,
+        afterRound,
+      });
+      ledger = clearedRes.ledger;
     }
 
     const linkQResP3 = await runClass2LinkQuestionCall({
