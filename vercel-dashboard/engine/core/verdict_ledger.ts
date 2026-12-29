@@ -8,6 +8,7 @@
  */
 
 import { frozenKeystoneEnabled } from './frozen_keystone_words.ts';
+import { defenderLinksWithMissedPress } from './missed_press_defender.ts';
 import type { ReconShown } from './recon_shown.ts';
 import { reasonIsCircular, struckAsCircular } from './break_words.ts';
 import { keystoneStatementEnabled, parseKeystoneEntries, type KeystoneEntry } from './keystone_statement.ts';
@@ -832,7 +833,17 @@ export interface SideBreakdown {
   unfooted: number;
   conceded: number;
   narrow_cap: number;
+  /** Links that failed by a missed press and by nothing else (`missed_press_defender.ts`). Absent where there is none. */
+  not_answered?: number;
   total: number;
+}
+
+/** A proven press of one side on a link of the other; `side` is the side that has to answer. */
+export interface PressOnLink {
+  id: string;
+  side: LedgerSide;
+  verse: string;
+  link: string;
 }
 
 export interface DeriveSeatOptions {
@@ -843,10 +854,14 @@ export interface DeriveSeatOptions {
   keystone_ids?: string[] | null;
   /** The keystones that are not evaluated: no entry on them counts, and their side cannot win. */
   null_keystones?: NullKeystone[] | null;
+  /** The presses whose "MISSES" or "UNANSWERED" fails their link; absent where the setting is off. */
+  defender_presses_on_links?: PressOnLink[] | null;
 }
 
 export interface SideStandingLinkSummary {
   failed_links: string[];
+  /** The links that failed by a missed press alone, with the missed verses. */
+  not_answered_links?: Array<{ id: string; verses: string[] }>;
   narrowed_links?: string[];
   open_links: string[];
   not_pressed_links: string[];
@@ -997,6 +1012,7 @@ export interface ParsedLedgerDetail {
   def_unfooted: number;
   def_conceded: number;
   def_narrow_cap: number;
+  def_not_answered?: number;
   keystone: 'STANDS' | 'HELD' | 'NOT CHALLENGED' | 'challenged, not broken' | 'NO FOOTING' | 'NARROWED (EXCESS)' | 'BROKEN' | 'NULL' | 'NONE';
   def_sustained_links?: number;
   def_total_links?: number;
@@ -1007,6 +1023,7 @@ export interface ParsedLedgerDetail {
   chal_unfooted: number;
   chal_conceded: number;
   chal_narrow_cap: number;
+  chal_not_answered?: number;
   chal_sustained_links?: number;
   chal_total_links?: number;
   chal_not_challenged_links?: number;
@@ -5723,6 +5740,8 @@ export function deriveSeatOutcome(
     };
   }
 
+  const sameVerse = (a: string, b: string): boolean => (normVerseRef(a) || normText(a)) === (normVerseRef(b) || normText(b));
+  const defenderPresses = (opts?.defender_presses_on_links || []).filter(p => !isNullLink(nulls, p.link));
   const cfoSet = new Set((opts?.cfo_sides || []).map(s => String(s || '').trim().toUpperCase()));
   const cfoDef = cfoSet.has('DEFENDER');
   const cfoChal = cfoSet.has('CHALLENGER');
@@ -5773,6 +5792,7 @@ export function deriveSeatOutcome(
     failedSet: Set<string>;
     failedLinks: string[];
     narrowedLinks: string[];
+    notAnswered: Map<string, string[]>;
   } => {
     const sideLinks = (ledger.links || []).filter(l => l.side === side);
     const unfootedSet = new Set<string>();
@@ -5780,6 +5800,8 @@ export function deriveSeatOutcome(
     const narrowedLinks: string[] = [];
     const seenNarrowed = new Set<string>();
     let narrowedSpared = 0;
+    // Each seat has its own rule, in its own file.
+    const missed = side === 'DEFENDER' ? defenderLinksWithMissedPress(ansArr, defenderPresses, sameVerse) : new Map<string, string[]>();
 
     for (const l of sideLinks) {
       const id = l.id.trim().toUpperCase();
@@ -5793,8 +5815,8 @@ export function deriveSeatOutcome(
       } else if (l.status === 'CONCEDED') {
         if (!brokenSet.has(id) && !unfootedSet.has(id)) concededSet.add(id);
       } else if (l.status === 'NARROWED_SPARED') {
-        // F2: exclude links already broken in a collision so a link is never double-counted
-        if (!brokenSet.has(id)) {
+        // F2: exclude links already broken in a collision (or failed by a missed press) so a link is never double-counted
+        if (!brokenSet.has(id) && !missed.has(id)) {
           narrowedSpared++;
           if (id && !seenNarrowed.has(id)) {
             seenNarrowed.add(id);
@@ -5808,6 +5830,7 @@ export function deriveSeatOutcome(
     }
 
     const rawUnfootedSet = new Set<string>(unfootedSet);
+    const notAnswered = new Map([...missed].filter(([id]) => !brokenSet.has(id) && !rawUnfootedSet.has(id) && !concededSet.has(id)));
 
     // WALL-19070 B 1 & WALL-19081 Point 3: when separate CK is UNFOOTED_L4, count ONE failed link
     // (never double-count CK) if either:
@@ -5845,7 +5868,7 @@ export function deriveSeatOutcome(
       }
     }
 
-    const failedSet = new Set<string>([...brokenSet, ...unfootedSet, ...concededSet]);
+    const failedSet = new Set<string>([...brokenSet, ...unfootedSet, ...concededSet, ...notAnswered.keys()]);
     const failedLinks: string[] = [];
     const seenFailed = new Set<string>();
     for (const l of sideLinks) {
@@ -5866,15 +5889,16 @@ export function deriveSeatOutcome(
     const breaks = brokenSet.size;
     const unfooted = unfootedSet.size;
     const conceded = concededSet.size;
-    const total = breaks + unfooted + conceded + narrowCap;
+    const total = breaks + unfooted + conceded + narrowCap + notAnswered.size;
     return {
-      bd: { breaks, unfooted, conceded, narrow_cap: narrowCap, total },
+      bd: { breaks, unfooted, conceded, narrow_cap: narrowCap, ...(notAnswered.size > 0 ? { not_answered: notAnswered.size } : {}), total },
       unfootedSet,
       rawUnfootedSet,
       concededSet,
       failedSet,
       failedLinks,
       narrowedLinks,
+      notAnswered,
     };
   };
 
@@ -5913,7 +5937,8 @@ export function deriveSeatOutcome(
     (resultDefKeystoneId !== '' &&
       (brokenDef.has(resultDefKeystoneId) ||
         defCalc.concededSet.has(resultDefKeystoneId) ||
-        defCalc.rawUnfootedSet.has(resultDefKeystoneId)));
+        defCalc.rawUnfootedSet.has(resultDefKeystoneId) ||
+        defCalc.notAnswered.has(resultDefKeystoneId)));
   const defKsExcessNarrowed =
     hasDefKeystone &&
     !defKeystoneBroken &&
@@ -5934,7 +5959,8 @@ export function deriveSeatOutcome(
     (chalKeystoneId !== '' &&
       (brokenChal.has(chalKeystoneId) ||
         chalCalc.concededSet.has(chalKeystoneId) ||
-        chalCalc.rawUnfootedSet.has(chalKeystoneId)));
+        chalCalc.rawUnfootedSet.has(chalKeystoneId) ||
+        chalCalc.notAnswered.has(chalKeystoneId)));
   const chalKsExcessNarrowed =
     hasChalKeystone &&
     !chalKeystoneBroken &&
@@ -5971,6 +5997,7 @@ export function deriveSeatOutcome(
     narrowedLinks: string[],
     sideKeystoneId: string,
     sideKeystoneFailed: boolean,
+    notAnswered: Map<string, string[]>,
   ): SideStandingLinkSummary => {
     const pressedSet = new Set<string>();
     const openCandidateSet = new Set<string>();
@@ -6065,6 +6092,7 @@ export function deriveSeatOutcome(
     const misses = (ledger.answer_checks || []).filter(a => a && a.side === side && a.grade === 'MISSES').length;
     return {
       failed_links: failedLinks,
+      ...(notAnswered.size > 0 ? { not_answered_links: [...notAnswered].map(([id, verses]) => ({ id, verses })) } : {}),
       ...(narrowedLinks.length > 0 ? { narrowed_links: narrowedLinks } : {}),
       open_links: openLinks,
       not_pressed_links: notPressedLinks,
@@ -6090,6 +6118,7 @@ export function deriveSeatOutcome(
     defCalc.narrowedLinks,
     keystoneId,
     defKeystoneBroken,
+    defCalc.notAnswered,
   );
   const chal_links_summary = buildLinkSummary(
     'CHALLENGER',
@@ -6100,6 +6129,7 @@ export function deriveSeatOutcome(
     chalCalc.narrowedLinks,
     chalKeystoneId,
     chalKeystoneBroken,
+    chalCalc.notAnswered,
   );
 
   // `WALL-19991 A` & `WALL-19988 C`: compute chain failure and sheet result FIRST with ZERO change
@@ -6394,6 +6424,9 @@ export function aggregatePanelOutcomes(seats: PanelSeatSummary[]): PanelVerdictR
   };
 }
 
+/** Printed only where a link failed so; every earlier line stays as it was. */
+const notAnsweredTail = (bd: SideBreakdown): string => (bd.not_answered ? `, not_answered=${bd.not_answered}` : '');
+
 export function formatSideStandingLine(
   label: 'DEFENSE STANDING' | 'CHALLENGE STANDING',
   standing: StandingLabel,
@@ -6401,7 +6434,7 @@ export function formatSideStandingLine(
   summary?: SideStandingLinkSummary,
   sideWon?: boolean,
 ): string {
-  const detailTail = `(total=${bd.total}: breaks=${bd.breaks}, unfooted=${bd.unfooted}, conceded=${bd.conceded}, narrow_cap=${bd.narrow_cap})`;
+  const detailTail = `(total=${bd.total}: breaks=${bd.breaks}, unfooted=${bd.unfooted}, conceded=${bd.conceded}, narrow_cap=${bd.narrow_cap}${notAnsweredTail(bd)})`;
   const head = formatStandingDisplay(standing, {
     sustainedLinks: summary?.sustained_links,
     totalLinks: summary?.total_links,
@@ -6430,6 +6463,9 @@ export function formatSideStandingLine(
       ? `${bd.total} FAILED: ${failedDetailParts.join('; ')}`
       : `${bd.total} FAILED`,
   );
+  if (summary.not_answered_links?.length) {
+    segments.push(`PRESS NOT ANSWERED: ${summary.not_answered_links.map(l => `${l.id} (${l.verses.join(', ')})`).join('; ')}`);
+  }
   const openCount = summary.open_links.length;
   const openHead = openCount === 1 ? '1 LINK OPEN' : `${openCount} LINKS OPEN`;
   segments.push(openCount > 0 ? `${openHead}: ${summary.open_links.join(', ')}` : openHead);
@@ -6596,8 +6632,8 @@ export function renderLedgerMarkdown(
       : '';
   const detailLine =
     `[LEDGER DETAIL -- v0.73.0 | ` +
-    `DEF ${derived.defense_standing} (breaks=${d.breaks}, unfooted=${d.unfooted}, conceded=${d.conceded}, narrow_cap=${d.narrow_cap}, KS=${defKsDetailTag}${defLinksDetailSeg}) | ` +
-    `CHAL ${derived.challenge_standing} (breaks=${c.breaks}, unfooted=${c.unfooted}, conceded=${c.conceded}, narrow_cap=${c.narrow_cap}, KS=${chalKsDetailTag}${chalLinksDetailSeg})]`;
+    `DEF ${derived.defense_standing} (breaks=${d.breaks}, unfooted=${d.unfooted}, conceded=${d.conceded}, narrow_cap=${d.narrow_cap}${notAnsweredTail(d)}, KS=${defKsDetailTag}${defLinksDetailSeg}) | ` +
+    `CHAL ${derived.challenge_standing} (breaks=${c.breaks}, unfooted=${c.unfooted}, conceded=${c.conceded}, narrow_cap=${c.narrow_cap}${notAnsweredTail(c)}, KS=${chalKsDetailTag}${chalLinksDetailSeg})]`;
 
   const auditLine =
     `[AUDIT v61: ENGINE RESULT -- SEAT: ${seat}; WORD: ${derived.result_word}; RULE: Ruling 185; BROKEN LINES ${derived.broken_lines_flag}; END]`;
@@ -6813,7 +6849,11 @@ export function resultStatementLines(ledger: VerdictLedger): string[] {
  * Parses the write-only `[LEDGER DETAIL -- v0.73.0 ...]` line for Result table / Dashboard rendering.
  */
 export function parseLedgerDetailLine(rawText: string | null | undefined): ParsedLedgerDetail | null {
-  const txt = String(rawText || '');
+  // The part of a missed press is read apart, so that every older line is read as before.
+  const line = String(rawText || '').match(/\[LEDGER DETAIL [^\]]*\]/)?.[0] || '';
+  const missedOf = (side: 'DEF' | 'CHAL'): number => Number(line.match(new RegExp(`\\| ${side} [^|]*?, not_answered=(\\d+)`))?.[1] || 0);
+  const [defMissed, chalMissed] = [missedOf('DEF'), missedOf('CHAL')];
+  const txt = String(rawText || '').replace(/(narrow_cap=\d+), not_answered=\d+/g, '$1');
   const m = txt.match(
     /\[LEDGER DETAIL -- (v[\d.]+) \| DEF (SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|KEYSTONE NULL|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+), KS=(STANDS|HELD|NOT CHALLENGED|challenged,\s*not broken|NO FOOTING|NARROWED \(EXCESS\)|BROKEN|NULL|NONE)(?:, links=(\d+)\/(\d+)(?:, nc=(\d+))?)?\) \| CHAL (SELF-SUPPORTED|UNBROKEN|KEYSTONE HELD|KEYSTONE NOT CHALLENGED|KEYSTONE BROKEN|KEYSTONE NULL|ONE LINK FAILED|PROP-DEPENDENT|COLLAPSED|UNPROVEN) \(breaks=(\d+), unfooted=(\d+), conceded=(\d+), narrow_cap=(\d+)(?:, KS=(STANDS|HELD|NOT CHALLENGED|challenged,\s*not broken|NO FOOTING|NARROWED \(EXCESS\)|BROKEN|NULL|NONE))?(?:, links=(\d+)\/(\d+)(?:, nc=(\d+))?)?\)\]/,
   );
@@ -6848,6 +6888,7 @@ export function parseLedgerDetailLine(rawText: string | null | undefined): Parse
     def_unfooted: Number(m[4]),
     def_conceded: Number(m[5]),
     def_narrow_cap: Number(m[6]),
+    ...(defMissed ? { def_not_answered: defMissed } : {}),
     keystone: normKs(m[7]),
     ...(m[8] !== undefined && m[9] !== undefined
       ? {
@@ -6861,6 +6902,7 @@ export function parseLedgerDetailLine(rawText: string | null | undefined): Parse
     chal_unfooted: Number(m[13]),
     chal_conceded: Number(m[14]),
     chal_narrow_cap: Number(m[15]),
+    ...(chalMissed ? { chal_not_answered: chalMissed } : {}),
     ...(m[16] !== undefined
       ? { chal_keystone: normKs(m[16]) }
       : {}),
