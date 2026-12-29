@@ -16,7 +16,7 @@ import { concedesOfNullKeystonesOut } from '../core/verdict_ledger.ts';
 import { withoutChargesNotAsked } from '../core/record_repairs.ts';
 import { circularChecksEnabled } from '../core/circular_checks.ts';
 import { linkFieldFor } from '../core/reader_link.ts';
-import { refusalSendBackText, refusedAnswerNamesLayerEnabled, withItemsGivenAgain, type RefusalSentBack } from '../core/refused_answer.ts';
+import { refusalSendBackText, refusedAnswerNamesLayerEnabled, withItemsGivenAgain, withoutForm, type RefusalSentBack } from '../core/refused_answer.ts';
 import {
   applyBackupReaderSystemAdditions,
   applyClass2LinkQuestionDecisionsToLedger,
@@ -2860,8 +2860,8 @@ export async function stagePhase2ReadingsStep1(
         const noVerseAllowed = target?.class !== 'CLASS 1';
         const layersWhole = !p5LayersConseqOn || hasValidDecisionLayers(it.layers, noVerseAllowed);
         const heldForForm = refusalsHeld.includes(it.num);
-        const noLayerNamed =
-          layersWhole && !heldForForm && Boolean(target) && /^(?:MISSING|TWO LAYERS SHOWN)$/.test(refusalFormOf(it, target!, afterRound as 3 | 4, cappedRounds));
+        const form = layersWhole && !heldForForm && target ? refusalFormOf(it, target, afterRound as 3 | 4, cappedRounds) : 'NOT NEEDED';
+        const noLayerNamed = withoutForm(form);
         if (layersWhole && !heldForForm) kept.push(it);
         if (layersWhole && !heldForForm && !noLayerNamed) continue;
         if (!noLayerNamed) p5HadLayerDropOrHold = true;
@@ -2887,6 +2887,8 @@ export async function stagePhase2ReadingsStep1(
             ? heldForForm
               ? 'The return of a refusal that names no layer failed or ran out of step time; the entry stays as it was.'
               : 'P5 layers send-back failed or ran out of step time; response update held.'
+            : form === 'NOT READ TOGETHER'
+              ? 'After the one return the refusal of the answer still lacks `together` or `unreached` in its form.'
             : noLayerNamed
               ? 'After the one return the refusal of the answer still names no layer that fails.'
             : 'P5 response update lacked valid layers after send-back; changes nothing.',

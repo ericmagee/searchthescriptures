@@ -1,6 +1,6 @@
 import { answerRefused, refusedLineOf, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
 import { displaySeatName } from './model_display_names.ts';
-import { notCarried, refusalForm, refusedAnswerNamesLayerEnabled, twoLayersStoodBefore, withRefusedAnswerRule, type RefusalForm, type RefusalSentBack } from './refused_answer.ts';
+import { notCarried, refusalForm, refusalLacks, refusedAnswerNamesLayerEnabled, twoLayersStoodBefore, withoutForm, withRefusedAnswerRule, type RefusalForm, type RefusalSentBack, type RefusedEntry } from './refused_answer.ts';
 import type { AnswerRefused } from './entry_reply.ts';
 import { decisionStatementsEnabled, READER_STATEMENT_RULE, STATEMENT_FORM, withStatementOf } from './decision_statements.ts';
 import { parseDeclaredLinks } from './round_audit.ts';
@@ -4078,6 +4078,8 @@ export function parseP5ResponseReply(parsedObj: Record<string, unknown> | null):
       carries: typeof r.carries === 'string' && r.carries.trim() ? r.carries.trim() : null,
       why: typeof r.why === 'string' ? r.why.trim() : '',
       ...(r.fails !== undefined && r.fails !== null ? { fails: r.fails } : {}),
+      ...(typeof r.together === 'string' && r.together.trim() ? { together: r.together.trim() } : {}),
+      ...(r.unreached !== undefined && r.unreached !== null ? { unreached: r.unreached } : {}),
       ...(resp === 'NOT CIRCULAR' ? { check: checkNamed(r.check) } : {}),
       ...(linkSaid(r.link) ? { link_said: linkSaid(r.link)! } : {}),
       ...(parseLayersRecord(r.layers) ? { layers: parseLayersRecord(r.layers) } : {}),
@@ -7325,6 +7327,9 @@ export interface Phase2P5ResponseItem {
   why: string;
   /** With a refusal: the layer that fails and its words, as given. */
   fails?: unknown;
+  /** What the quoted layers give read together, and the words of the step they do not reach (Wall 21157). */
+  together?: string;
+  unreached?: unknown;
   layers?: FourLayers | null;
 }
 
@@ -9217,11 +9222,13 @@ export function refusalFormOf(
   afterRound: 3 | 4,
   rounds: Record<string, string | null | undefined>,
 ): RefusalForm {
-  if (!refusedAnswerNamesLayerEnabled() || effectiveResponse(r, e) !== 'NONE') return 'NOT NEEDED';
+  return refusedAnswerNamesLayerEnabled() && effectiveResponse(r, e) === 'NONE' ? refusalForm(r, refusedEntryOf(e, afterRound, rounds)) : 'NOT NEEDED';
+}
+function refusedEntryOf(e: Phase2LedgerEntry, afterRound: 3 | 4, rounds: Record<string, string | null | undefined>): RefusedEntry {
   const side = e.side === 'DEFENDER' ? 'CR' : 'DR';
   const texts = [1, 2, 3, 4].filter(n => n <= afterRound).map(n => String(rounds[`${side}${n}`] || ''));
   const refusedBefore = e.status === 'DISPUTED' && Boolean(e.answer_refused?.admin.no_layer_named || e.answer_refused?.backup.no_layer_named);
-  return refusalForm(r.fails, { quotes: [e.quote, ...e.laid_quotes], class: e.class, reply_rounds: refusedBefore ? texts.slice(e.entered_after_round).reverse() : texts.slice(-1), side_rounds: texts });
+  return { side: e.side, quotes: [e.quote, ...e.laid_quotes], class: e.class, reply_rounds: refusedBefore ? texts.slice(e.entered_after_round).reverse() : texts.slice(-1), side_rounds: texts };
 }
 
 /** The refusals of one reply that go back once: the first item of each number, as the reply is read. */
@@ -9236,8 +9243,11 @@ export function refusalsWithoutForm(
   const items = parseP5ResponseReply(obj);
   return items
     .filter((r, i) => byNum.has(r.num) && items.findIndex(x => x.num === r.num) === i)
-    .map(r => ({ num: r.num, form: refusalFormOf(r, byNum.get(r.num)!, afterRound, rounds) }))
-    .filter(x => x.form === 'MISSING' || x.form === 'TWO LAYERS SHOWN');
+    .map(r => {
+      const e = byNum.get(r.num)!;
+      return { num: r.num, form: refusalFormOf(r, e, afterRound, rounds), side: e.side, lacks: refusalLacks(r, refusedEntryOf(e, afterRound, rounds)) };
+    })
+    .filter(x => withoutForm(x.form));
 }
 
 /**
@@ -9450,7 +9460,7 @@ export function applyP5ResponseUpdates(
     const lAns = Boolean(lVerifiedRk) || lNot;
     const isCureForm = (r: Phase2P5ResponseItem['response']): boolean =>
       r === 'WITHDRAWN' || r === 'NARROWED' || r === 'LAYERS SHOWN';
-    const [gNoForm, lNoForm] = [g, l].map(r => ['MISSING', 'TWO LAYERS SHOWN'].includes(refusalFormOf(r, orig, afterRound, rounds)));
+    const [gNoForm, lNoForm] = [g, l].map(r => withoutForm(refusalFormOf(r, orig, afterRound, rounds)));
     const had = e.answer_refused;
     delete e.answer_refused;
     const refusals = [{ eff: gEff, noForm: gNoForm }, { eff: lEff, noForm: lNoForm }];

@@ -5,6 +5,8 @@ import { applyP5ResponseUpdates } from '../core/bad_testimony_dashboard.ts';
 import { answerRefusedLine } from '../core/entry_reply.ts';
 import { lineQuestion } from '../core/override_approval.ts';
 import { entryOf } from '../orchestrator/override_approval.ts';
+// `fails` alone is tested here; the two fields beside it have their own settings and stand in phase329.
+for (const side of ['DEFENDER', 'CHALLENGER']) process.env[`ANSWER_READ_TOGETHER_${side}_ENABLED`] = 'false';
 
 async function on<T>(name: string, f: () => T | Promise<T>, value = 'true'): Promise<T> {
   const was = process.env[name];
