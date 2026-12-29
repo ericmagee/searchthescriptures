@@ -9,10 +9,13 @@
 
 import { frozenKeystoneEnabled } from './frozen_keystone_words.ts';
 import { challengerLinksWithMissedPress } from './missed_press_challenger.ts';
-import { defenderLinksWithMissedPress } from './missed_press_defender.ts';
+import { defenderLinksWithMissedPress, pressesOnDefenderLinks } from './missed_press_defender.ts';
 import { defenderMissesWithoutGround } from './miss_ground_defender.ts';
-import { missGroundText, withMissGround, type GroundNotShown } from './miss_ground_field.ts';
+import { missGroundText, withBreakRows, withMissGround, type GroundNotShown } from './miss_ground_field.ts';
 import { challengerMissesWithoutGround } from './miss_ground_challenger.ts';
+import type { BreakNotShown } from './break_shown.ts';
+import { defenderBreaksNotShown } from './break_shown_defender.ts';
+import { breakNotShownCounts, breakNotShownMark, breakShownOnFor, breakShownReturns } from './break_shown_page.ts';
 import { missGroundReturns } from './miss_ground_returns.ts';
 import { missGroundCounts, missGroundMark } from './miss_ground_page.ts';
 import type { MissGround } from './miss_ground_field.ts';
@@ -267,6 +270,8 @@ export interface FourLayers {
   statement?: string;
   /** The ground of a "MISSES" (`miss_ground_field.ts`). */
   miss_ground?: MissGround;
+  /** The verses that a break names in `rows_answered` (`break_shown.ts`). */
+  rows_answered?: string[];
 }
 
 export interface CanonicalLink {
@@ -406,6 +411,11 @@ export function clearStaleGradeWordsOnChange(
   delete target.why_not_fit;
   delete target.rows_answered;
   delete target.reason;
+  const layers = target.layers as FourLayers | undefined;
+  if (layers?.rows_answered && !newGrade.endsWith('_LINK_BROKEN')) {
+    const { rows_answered: _rows, ...kept } = layers;
+    target.layers = kept;
+  }
 }
 
 export interface LedgerLinkEntry {
@@ -875,6 +885,8 @@ export interface DeriveSeatOptions {
   /** The rounds in which the ground of a "MISSES" is looked up; absent where that seat's check is off. */
   defender_miss_ground_rounds?: Record<string, string | null | undefined> | null;
   challenger_miss_ground_rounds?: Record<string, string | null | undefined> | null;
+  /** The rounds, where the Defender's own rule on a break by meaning is on (`break_shown_defender.ts`). */
+  defender_break_rounds?: Record<string, string | null | undefined> | null;
 }
 
 export interface SideStandingLinkSummary {
@@ -910,6 +922,8 @@ export interface DerivedSeatOutcome {
   unfinished_sheet?: boolean;
   /** Each "MISSES" that fails no link because its ground is not shown. */
   ground_not_shown?: GroundNotShown[];
+  /** Breaks at a verse graded "MEETS" that do not show what their seat's rule asks; each fails no link. */
+  breaks_not_shown?: BreakNotShown[];
   def_breakdown: SideBreakdown;
   chal_breakdown: SideBreakdown;
   def_links_summary?: SideStandingLinkSummary;
@@ -962,6 +976,7 @@ export interface LedgerDefect {
     | 'UNDECIDED_PRESSES_RETURN'
     | 'OPEN_CASE_RETURN'
     | 'MISS_GROUND_RETURN'
+    | 'BREAK_NOT_SHOWN_RETURN'
     | 'SILENCE_IS_THE_ONLY_GROUND'
     | 'INTERNAL_CONTRADICTION'
     | 'NARROWED_BROKEN_CONTRADICTION'
@@ -1221,11 +1236,11 @@ function nonConclusionRounds(rounds: Record<string, string | null | undefined>, 
   );
 }
 
-function normVerseRef(s: unknown): string {
+export function normVerseRef(s: unknown): string {
   return normalizeCanonicalKjvRef(s);
 }
 
-function extractVerseRefs(s: unknown): string[] {
+export function extractVerseRefs(s: unknown): string[] {
   const refs = extractAllCanonicalKjvRefs(String(s ?? ''));
   const out: string[] = [];
   for (const r of refs) {
@@ -2798,7 +2813,7 @@ export function parseJudgeOversightAnswersJson(
         typeof it.missed_half === 'string' && it.missed_half.trim() ? it.missed_half.trim() : null,
       ...parseSameAsFields(it),
       words: String(it.words ?? '').trim(),
-      layers: withMissGround(parseLayersRecord(it.layers), { ...it, side: checklist?.pressed_verses?.find(p => p.id.trim().toUpperCase() === item_id)?.side }) || null,
+      layers: withBreakRows(withMissGround(parseLayersRecord(it.layers), { ...it, side: checklist?.pressed_verses?.find(p => p.id.trim().toUpperCase() === item_id)?.side }), it) || null,
     });
   }
   return out;
@@ -2815,6 +2830,7 @@ const mergeEntryLayers = (existing: FourLayers | undefined, incoming: FourLayers
   ...(incoming.l4 !== undefined ? { l4: incoming.l4 } : {}),
   ...(incoming.statement !== undefined ? { statement: incoming.statement } : {}),
   ...(incoming.miss_ground !== undefined ? { miss_ground: incoming.miss_ground } : {}),
+  ...(incoming.rows_answered !== undefined ? { rows_answered: incoming.rows_answered } : {}),
 });
 
 /**
@@ -5328,9 +5344,12 @@ export function validateJudgeLedger(
     );
     defects.push(...findUndecidedPressesJudgeDefects(ledger, checklist, requireLinks));
   }
-  for (const r of missGroundReturns(ledger.answer_checks || [], checklist, rounds, sameVerse)) {
+  const noGround = missGroundReturns(ledger.answer_checks || [], checklist, rounds, sameVerse);
+  const noGroundIds = noGround.map(r => r.id);
+  for (const r of noGround) {
     defects.push({ item_id: r.id, code: 'MISS_GROUND_RETURN', reason: r.line, send_line: r.line });
   }
+  for (const b of breakShownReturns(ledger, rounds, noGroundIds, pressesOnDefenderLinks(checklist))) defects.push({ item_id: b.id, code: 'BREAK_NOT_SHOWN_RETURN', reason: b.line, send_line: b.line });
   if (silenceNotAGroundEnabled()) defects.push(...decisionsGroundedOnSilence(ledger));
   if (circularGroundQuoted()) defects.push(...validateCircularGrounds(ledger.links || [], rounds, checklist, kjvCheckFn));
 
@@ -5545,7 +5564,10 @@ export function validateJudgeLedger(
     const hasValidBacking =
       pressedGrade === 'MISSES' || isTrueUnanswered || hasLinkFailureBacking || hasDistinctMissesBacking;
 
-    if (pressedGrade === 'MEETS' && !hasDistinctMissesBacking && !hasLinkFailureBacking) {
+    // Where the seat has its own rule on such a break, that rule stands in the place of this one (`break_shown_defender.ts`).
+    if (breakShownOnFor(brokenSide)) {
+      // Asked for above, once, where something is missing.
+    } else if (pressedGrade === 'MEETS' && !hasDistinctMissesBacking && !hasLinkFailureBacking) {
       defects.push({
         item_id: c.id,
         code: 'INTERNAL_CONTRADICTION',
@@ -5783,10 +5805,11 @@ export function deriveSeatOutcome(
   const cfoDef = cfoSet.has('DEFENDER');
   const cfoChal = cfoSet.has('CHALLENGER');
 
+  const breaksWithoutShowing: BreakNotShown[] = opts?.defender_break_rounds ? defenderBreaksNotShown(ledger, opts.defender_break_rounds, defenderNoGround.filter(g => !g.not_on_link).map(g => g.id), defenderPresses) : [];
   const brokenDef = new Set<string>();
   const brokenChal = new Set<string>();
   for (const c of ledger.collisions || []) {
-    if (c.not_entered_no_layers) continue;
+    if (c.not_entered_no_layers || breaksWithoutShowing.some(b => b.id === c.id)) continue;
     if (c.grade === 'DEFENDER_LINK_BROKEN' && c.def_link) {
       brokenDef.add(c.def_link.trim().toUpperCase());
     } else if (c.grade === 'CHALLENGER_LINK_BROKEN' && c.chal_link) {
@@ -6330,6 +6353,7 @@ export function deriveSeatOutcome(
 
   return {
     ...(noGround.length > 0 ? { ground_not_shown: noGround } : {}),
+    ...(breaksWithoutShowing.length > 0 ? { breaks_not_shown: breaksWithoutShowing } : {}),
     verdict_tag,
     result_word,
     defense_standing,
@@ -6632,7 +6656,7 @@ export function renderLedgerMarkdown(
     const mText = fmtMeanings(c.meanings);
     const mSeg = mText ? ` -- MEANINGS: ${mText}` : '';
     const baSeg = c.both_agree ? ` -- BOTH AGREE: ${c.both_agree}` : '';
-    const raText = fmtRowsAnswered(c.rows_answered);
+    const raText = fmtRowsAnswered(c.rows_answered) || (c.layers?.rows_answered || []).join(', ');
     const raSeg = raText ? ` -- ROWS ANSWERED: ${raText}` : '';
     const wfLacks =
       Array.isArray(c.weigh_first_lacks) && c.weigh_first_lacks.length > 0
@@ -6640,7 +6664,7 @@ export function renderLedgerMarkdown(
         : '';
     const rsn = c.reason ? ` -- REASON: ${c.reason}` : '';
     const lay = fmtLayers(c.layers);
-    return `- ${c.id}: ${pairLabel} (${c.pressed_verse || c.verse}): ${c.grade}${ne}${q}${why}${mSeg}${baSeg}${raSeg}${wfLacks}${rsn}${lay ? ` -- ${lay}` : ''}`;
+    return `- ${c.id}: ${pairLabel} (${c.pressed_verse || c.verse}): ${c.grade}${ne}${breakNotShownMark(c.id, derived.breaks_not_shown)}${q}${why}${mSeg}${baSeg}${raSeg}${wfLacks}${rsn}${lay ? ` -- ${lay}` : ''}`;
   });
 
   const d = derived.def_breakdown;
@@ -6823,6 +6847,7 @@ export function renderLedgerMarkdown(
     'ANSWER CHECKS',
     ...(ansLines.length ? ansLines : ['- none']),
     ...missGroundCounts(derived.ground_not_shown),
+    ...breakNotShownCounts(derived.breaks_not_shown),
     '',
     'COLLISIONS',
     ...(colLines.length ? colLines : ['- none']),

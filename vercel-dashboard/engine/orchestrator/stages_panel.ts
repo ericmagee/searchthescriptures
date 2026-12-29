@@ -1,8 +1,9 @@
 import { frozenKeystoneEnabled, nullKeystones } from '../core/frozen_keystone.ts';
 import { missedPressFailsChallengerLinkEnabled, pressesOnChallengerLinks } from '../core/missed_press_challenger.ts';
 import { missedPressFailsDefenderLinkEnabled, pressesOnDefenderLinks } from '../core/missed_press_defender.ts';
+import { defenderBreakShownOn } from '../core/break_shown_defender.ts';
 import { defenderMissGroundOn } from '../core/miss_ground_defender.ts';
-import { withMissGround, type MissGround } from '../core/miss_ground_field.ts';
+import { withBreakRows, withMissGround, type MissGround } from '../core/miss_ground_field.ts';
 import { findingRuleLines, findingSides, withFindingFields } from '../core/finding_rules.ts';
 import { challengerMissGroundOn } from '../core/miss_ground_challenger.ts';
 import {
@@ -1949,6 +1950,7 @@ function buildWaveBjDeriveSeatOptions(
   const grounds = {
     ...(defenderMissGroundOn() ? { defender_miss_ground_rounds: cp.rounds || {} } : {}),
     ...(challengerMissGroundOn() ? { challenger_miss_ground_rounds: cp.rounds || {} } : {}),
+    ...(defenderBreakShownOn() ? { defender_break_rounds: cp.rounds || {} } : {}),
   };
   const topic = { ...(nulls.length > 0 ? { null_keystones: nulls } : {}), ...defenderPresses, ...challengerPresses, ...grounds };
   const cfg = cp.bad_testimony_dashboard?.config || resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
@@ -8944,7 +8946,7 @@ export async function stagePanelOversightAnswers(
       };
       const n5Active = dashCfg.violationStatementsEnabled && dashCfg.statementHeldAgainstGradesEnabled;
       const baseThread = Array.isArray(j.conversation_messages) ? [...j.conversation_messages] : [];
-      const sides = findingSides(findings, j.verdict_ledger);
+      const sides = findingSides(findings, j.verdict_ledger, cp.canonical_checklist);
       const prompt = buildPhase2OversightFindingPrompt(findings, n5Active, sides);
       const msgs = [...baseThread, { role: 'user', content: prompt }];
       const t0 = Date.now();
