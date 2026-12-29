@@ -7,6 +7,7 @@ import { makeResponders } from './lib/responders.mts';
 import { makeModels } from './lib/models.mts';
 import { dashboardReplies } from './lib/dashboard_replies.mts';
 import { copiesDiffer } from './lib/engine.mts';
+import { paidCheck } from './lib/paid_check.mts';
 import { headLines, headOf, NOT_PROVED } from './lib/head.mts';
 import { spawnSync } from 'node:child_process';
 
@@ -84,7 +85,7 @@ const missing = new Set<string>(); const data = makeData(S.start.step === 'INIT_
 const responders = makeResponders(engine, data, values);
 const out = join(SIM_ROOT, 'runs', `${name}__${engine.sha.slice(0, 9)}${S.patch ? `_${S.patch}` : ''}${settingsMark(arg('--switches') || '')}${process.argv.includes('--exact') ? '_exact' : ''}${planning ? '_plan' : ''}`); rmSync(join(out, 'pages'), { recursive: true, force: true }); mkdirSync(join(out, 'pages'), { recursive: true });
 const models = S.models?.length ? makeModels(engine, realFetch, data.prices, out, S.budget_usd) : null; if (models) rmSync(join(out, 'paid.jsonl'), { force: true });
-const plan: any[] = []; const seen: Record<string, number> = {}; const calls: any[] = [];
+const plan: any[] = []; const usedSlots = { models: new Set<any>(), plugs: new Set<any>() }; const seen: Record<string, number> = {}; const calls: any[] = [];
 // `recorded`: the replies a live debate stored, each seat's own in order; of an auditor asked again, the final text alone. It is for the proof of the pages, not for tests of a change.
 const recorded: Record<string, string[]> | null = S.recorded ? structuredClone(readMaterial(S.recorded).replies) : null;
 const liveSteps: Record<string, string[]> = S.recorded ? structuredClone(readMaterial(S.recorded).steps || {}) : {}; const lastSaid: Record<string, string> = {};
@@ -104,6 +105,7 @@ let halted: string | null = null; const play = async (req: any) => {
   const save = (reply: string) => writeFileSync(join(out, 'pages', `${String(n).padStart(3, '0')}_${req.stage}_${req.seat}.txt`), `${page}\n\n===== REPLY\n${reply}`);
   const plugged = (S.plug || []).find((p: any) => new RegExp(`^(?:${p.stage})$`).test(req.stage) && (!p.seat || p.seat === req.seat) && (!p.time || p.time === nth));
   const slot = !plugged && (S.models || []).find((p: any) => new RegExp(`^(?:${p.stage})$`).test(req.stage) && (!p.seat || p.seat === req.seat) && (!p.time || p.time === nth));
+  if (slot) usedSlots.models.add(slot); if (plugged) usedSlots.plugs.add(plugged);
   if (slot && !fault && planning) plan.push(models!.quote(req, slot));
   else if (slot && !fault) { row.by = `model ${slot.model || req.model}`; save('(model called, no reply yet)'); try { const r = await models!.call(req, slot); save(r.text); return r; } catch (e: any) { if (e?.simStop) row.by = 'not sent'; else row.by += ', FAILED'; save(`(${row.by}: ${String(e?.message).slice(0, 300)})`); throw e; } }
   // A call that is late or refused brings no reply, so none is made.
@@ -170,7 +172,8 @@ if (testdb) {
 }
 if (planning) { // what is sent before a call is counted at its likely price, the call itself at its highest
   let before = 0, need = 0; say('PLANNED PAID CALLS'); for (const c of plan) { need = Math.max(need, before + c.most); before += c.about; say(`  ${c.stage}/${c.seat} ${c.model}: about $${c.about.toFixed(3)}, at most $${c.most.toFixed(3)}`); }
-  const fits = need <= models!.cap && !halted; say(`  ${plan.length} calls, about $${before.toFixed(2)}; the budget must reach $${need.toFixed(2)}, it is $${models!.cap}: ${halted ? `NOT SENT, the free play stopped: ${halted}` : fits ? 'it fits' : 'NOT SENT'}`); await testdb?.close(); process.exit(fits ? 0 : 3);
+  const { faults, sheet } = paidCheck(S, cp, usedSlots); if (sheet) { writeFileSync(join(out, 'key.md'), sheet); say(`  the key, each press beside the answers of its side: ${join(out, 'key.md')}`); } for (const f of faults) say(`  FAULT: ${f}`);
+  const fits = need <= models!.cap && !halted && !faults.length; say(`  ${plan.length} calls, about $${before.toFixed(2)}; the budget must reach $${need.toFixed(2)}, it is $${models!.cap}: ${halted ? `NOT SENT, the free play stopped: ${halted}` : fits ? 'it fits' : faults.length ? `NOT SENT, ${faults.length} faults` : 'NOT SENT'}`); await testdb?.close(); process.exit(fits ? 0 : 3);
 }
 // A stored debate: how it ended live, beside how it ends here. On the version it ran on, with no reply made up, the two must be the same.
 const lived = S.recorded ? JSON.parse(readFileSync(join(SIM_ROOT, 'material', 'live_results.json'), 'utf8')).debates[S.recorded.slice(12, -8)] : null; const madeUp = calls.filter(c => c.by === 'values').length;
