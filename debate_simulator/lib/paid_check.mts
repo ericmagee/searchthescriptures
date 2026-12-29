@@ -15,20 +15,22 @@ export function answersOn(cp: any, side: string, verse: string, means = ''): str
   return ['### Where its side quotes the words of the press', ...(direct.length ? direct : ['Nowhere.']), `### Elsewhere on ${verse}`, ...(other.length ? other : ['Nowhere.'])];
 }
 
-export function paidCheck(S: any, cp: any, used: { models: Set<any>; plugs: Set<any> }): { faults: string[]; sheet: string } {
+export function paidCheck(S: any, cp: any, used: { models: Set<any>; plugs: Set<any> }, stages: string[]): { faults: string[]; sheet: string } {
   const faults: string[] = []; const cl = cp.canonical_checklist; const presses: any[] = cl?.pressed_verses || []; const have = new Set<string>(cl ? [...cl.defender_links, ...cl.challenger_links, ...presses, ...cl.collisions].map((x: any) => x.id) : []);
   for (const m of S.models || []) if (!used.models.has(m)) faults.push(`no call matches the paid slot ${m.stage}${m.seat ? `/${m.seat}` : ''}`);
   for (const p of S.plug || []) if (!used.plugs.has(p)) faults.push(`the plugged reply for ${p.stage}${p.seat ? `/${p.seat}` : ''} was never asked for`);
-  const groups = [...Object.entries<any>(S.values?.judges || {}), ['the Enforcer', S.values?.enforcer || {}] as [string, any]];
-  for (const [who, g] of groups) for (const [k, v] of Object.entries<any>(g || {})) { for (const id of k.match(ITEM) || []) if (!have.has(id)) faults.push(`${who}: “${k}” names ${id}, which is not on the checklist`);
-    const press = presses.find(p => p.id === (k.match(ITEM) || [])[0]); const q = k.startsWith('quote ') ? v : k.startsWith('said ') ? v?.quoted_answer : null; if (!press || !q) continue;
+  /** A challenge P<n> quotes the answer of the side whose link it is laid on. */
+  const pressOf = (k: string) => { const c = (cl?.collisions || []).find((x: any) => x.id === (k.match(ITEM) || [])[0]); return c ? { id: c.id, side: c.target_side } : undefined; };
+  const groups = [...Object.entries<any>(S.values?.judges || {}), ['the Enforcer', S.values?.enforcer || {}] as [string, any], ['Final Oversight', S.values?.oversight || {}] as [string, any]];
+  for (const [who, g] of groups) for (const [k, v] of Object.entries<any>(g || {})) { for (const id of (k === 'leave_out' ? [v].flat().join(' ') : k).match(ITEM) || []) if (!have.has(id)) faults.push(`${who}: “${k}” names ${id}, which is not on the checklist`);
+    const press = presses.find(p => p.id === (k.match(ITEM) || [])[0]) ?? pressOf(k); const q = k.startsWith('quote ') ? v : /^(?:said|returned|reconsidered|overseen|faulted) /.test(k) ? v?.quoted_answer : null; if (!press || !q) continue;
     const all = plain(roundsOf(cp, press.side).map(r => r[1]).join('\n')); for (const piece of plain(q).split(/\s*(?:\.\.\.|\u2026)\s*/).filter(x => x.length > 12)) if (!all.includes(piece.replace(/^"|"$/g, ''))) faults.push(`${who}: the answer quoted at ${press.id} does not stand in the rounds of the ${press.side}: “${piece.slice(0, 90)}”`); }
-  const out: string[] = []; const key = S.key, judged = (S.models || []).some((m: any) => /PANEL_|RESERVE_|ALTERNATE_|WAVE_BJ_/.test(m.stage));
+  const out: string[] = []; const key = S.key, judged = [...stages, ...(S.models || []).map((m: any) => String(m.stage))].some(s => /PANEL_|RESERVE_|ALTERNATE_|WAVE_BJ_/.test(s));
   if (judged && !key) faults.push('a judge is asked and the situation has no `key`: what is right for each item, by whom, read by whom, and the seat of the Oracle');
   if (key) {
     if (!/^(DEFENDER|CHALLENGER|NONE)$/.test(String(key.oracle))) faults.push('`key.oracle` does not name the seat of the Oracle: DEFENDER, CHALLENGER or NONE');
     const sits = ['defender', 'challenger'].filter(s => cp.request?.[s]?.profile === 'oracle').map(s => s.toUpperCase()).join('') || 'NONE'; if (key.oracle !== sits) faults.push(`the key says that the Oracle sits as ${key.oracle}; in this debate it is ${sits}`);
-    if (!key.by) faults.push('`key.by` is empty'); if (!key.read_by || key.read_by === key.by) faults.push('no second seat has read the key (`key.read_by`)');
+    if (!key.by) faults.push('`key.by` is empty'); if (!key.read_by || plain(key.read_by) === plain(key.by)) faults.push('no second seat has read the key (`key.read_by`)');
     const none = typeof key.items === 'string' && /^NONE: \S.{20,}/.test(key.items); // a trial that weighs no verdict says so and says what it counts instead
     if (!none && !Object.keys(key.items || {}).length) faults.push('`key.items` is empty');
     out.push(`# Key of ${S.name}`, '', `By ${key.by || 'NOBODY'}. Read by ${key.read_by || 'NOBODY YET'}. The Oracle sits as ${key.oracle || 'NOT SAID'}.`, '', 'Beside each press stands what its side wrote on that verse in all four rounds. Read it before the key is called right. An answer that names neither the verse nor the words of the press is not found here: look for it in the rounds.');

@@ -21,7 +21,7 @@ if (S.models?.length && process.env.HTTPS_PROXY && !process.env.NODE_USE_ENV_PRO
 const planning = process.argv.includes('--plan');
 // A situation that asks a paid model is sent only where the command says --pay. A loop over the folder once sent two of them unseen (28 December, 11 calls, $0.64).
 if (S.models?.length && !planning && !process.argv.includes('--pay')) { process.stderr.write(`SIMULATOR: ${name} asks a paid model (${S.models.map((m: any) => m.model || m.stage).join(', ')}). Nothing is sent. Add --plan for the price, or --pay to send it.\n`); process.exit(3); }
-if (S.models?.length && !planning) { const r = spawnSync(process.execPath, [...process.execArgv, ...process.argv.slice(1), '--plan', '--quiet'], { encoding: 'utf8', maxBuffer: 1 << 28 }); process.stdout.write(r.stdout); if (r.status) { process.stderr.write(r.stderr.slice(-600)); process.exit(r.status); } }
+if (S.models?.length && !planning) { const r = spawnSync(process.execPath, [...process.execArgv, ...process.argv.slice(1), '--plan', '--quiet'], { encoding: 'utf8', maxBuffer: 1 << 28 }); process.stdout.write(r.stdout); if (r.status !== 0) { process.stderr.write(String(r.stderr || r.error || 'the plan was cut short').slice(-600)); process.exit(r.status || 3); } }
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (u: any) => { throw new Error(`SIMULATOR: the road to ${String(u?.url ?? u).slice(0, 60)} is closed`); }) as any;
 if (process.argv.includes('--quiet')) { console.warn = () => {}; console.error = () => {}; }
@@ -172,7 +172,7 @@ if (testdb) {
 }
 if (planning) { // what is sent before a call is counted at its likely price, the call itself at its highest
   let before = 0, need = 0; say('PLANNED PAID CALLS'); for (const c of plan) { need = Math.max(need, before + c.most); before += c.about; say(`  ${c.stage}/${c.seat} ${c.model}: about $${c.about.toFixed(3)}, at most $${c.most.toFixed(3)}`); }
-  const { faults, sheet } = paidCheck(S, cp, usedSlots); if (sheet) { writeFileSync(join(out, 'key.md'), sheet); say(`  the key, each press beside the answers of its side: ${join(out, 'key.md')}`); } for (const f of faults) say(`  FAULT: ${f}`);
+  const { faults, sheet } = paidCheck(S, cp, usedSlots, plan.map(c => c.stage)); if (sheet) { writeFileSync(join(out, 'key.md'), sheet); say(`  the key, each press beside the answers of its side: ${join(out, 'key.md')}`); } for (const f of faults) say(`  FAULT: ${f}`);
   const fits = need <= models!.cap && !halted && !faults.length; say(`  ${plan.length} calls, about $${before.toFixed(2)}; the budget must reach $${need.toFixed(2)}, it is $${models!.cap}: ${halted ? `NOT SENT, the free play stopped: ${halted}` : fits ? 'it fits' : faults.length ? `NOT SENT, ${faults.length} faults` : 'NOT SENT'}`); await testdb?.close(); process.exit(fits ? 0 : 3);
 }
 // A stored debate: how it ended live, beside how it ends here. On the version it ran on, with no reply made up, the two must be the same.
