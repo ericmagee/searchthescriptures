@@ -815,6 +815,7 @@ test('Rev 2 Test 4: #6a/b/c V2 rejects uncharged items, accepts valid fix while 
               id: 'D2',
               side: 'DEFENDER',
               status: 'UNFOOTED_L4',
+              reason: 'SHOWN: none; NOT SHOWN: [L1], [L2], [L3]. ',
               layers: {
                 l1: `Luke 2:48 "${SAMPLE_KJV_MAP['luke 2:48']}"`,
                 l2: 'NOT LAID',
@@ -1639,6 +1640,7 @@ test('Rev 2 Test 9: DEFECT-BC-REV2-1..4 Call 2 A4 partial links[], P6 "LINK D2",
     id: 'D2',
     side: 'DEFENDER',
     status: 'UNFOOTED_L4',
+    reason: 'SHOWN: none; NOT SHOWN: [L1], [L2], [L3]. ',
     layers: {
       l1: `Luke 2:48 "${SAMPLE_KJV_MAP['luke 2:48']}"`,
       l2: 'NOT LAID',

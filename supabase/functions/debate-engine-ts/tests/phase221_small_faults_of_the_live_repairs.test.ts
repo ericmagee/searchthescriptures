@@ -55,7 +55,7 @@ for (const [side, p, link, other] of [['DEFENDER', 'CR', 'D1', 'C1'], ['CHALLENG
     const l = ((await on(() => stageSendbackRereadGate(cp, t))) as any).panel_judgments[0].verdict_ledger;
     return [l.links.map((x: any) => `${x.id} ${x.status}`).join(', '), l.result_statement, l.result_statement_older];
   };
-  const said = { reason: 'It has no footing.', statement: 'It has no footing.', layers: LAYERS };
+  const said = { reason: 'SHOWN: none; NOT SHOWN: [L1], [L2], [L3]. It has no footing.', statement: 'It has no footing.', layers: LAYERS };
   const now = (one: string, two: string) => [[link, one], [other, two]].sort((a, b) => Number(b[0] === 'D1') - Number(a[0] === 'D1')).map(x => x.join(' ')).join(', ');
   test(`SF-3 ${side}: where one of two grades of a reply is refused, the statement of the result is marked older`, async () => {
     const yes = { item_id: link, action: 'ACCEPT', new_grade: 'UNFOOTED_L4', ...said };

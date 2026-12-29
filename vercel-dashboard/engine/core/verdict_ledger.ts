@@ -12,6 +12,8 @@ import { challengerLinksWithMissedPress, pressesOnChallengerLinks } from './miss
 import { defenderLinksWithMissedPress, pressesOnDefenderLinks } from './missed_press_defender.ts';
 import { defenderMissesWithoutGround } from './miss_ground_defender.ts';
 import { breakRowsOn, missGroundReadFor, missGroundText, groundKept, withBreakRows, withMissGround, type GroundNotShown } from './miss_ground_field.ts';
+import { footingLinkReturns, footingNotShownCounts, footingNotShownMark, footingsNotShownNow } from './footing_link_page.ts';
+import type { FootingNotShown } from './footing_shown.ts';
 import { isOpenGrade, isUnfinishedGrade, type SeatCountRules } from './count_rules.ts';
 import { CHALLENGER_COUNT_RULES } from './count_rules_challenger.ts';
 import { DEFENDER_COUNT_RULES } from './count_rules_defender.ts';
@@ -896,6 +898,8 @@ export interface DeriveSeatOptions {
   /** The same for the Challenger's own rule (`break_shown_challenger.ts`). */
   challenger_break_rounds?: Record<string, string | null | undefined> | null;
   challenger_break_presses?: PressOnLink[] | null;
+  /** Whether a seat's own rule on ground (a) of "UNFOOTED_L4" is on; which seat, its own file says (`footing_link_defender.ts`, `footing_link_challenger.ts`). */
+  footing_links_shown?: boolean;
 }
 
 export interface SideStandingLinkSummary {
@@ -933,6 +937,8 @@ export interface DerivedSeatOutcome {
   ground_not_shown?: GroundNotShown[];
   /** Breaks at a verse graded "MEETS" that do not show what their seat's rule asks; each fails no link. */
   breaks_not_shown?: BreakNotShown[];
+  /** Links graded "UNFOOTED_L4" on ground (a) whose reason does not show that ground; each fails no link. */
+  footings_not_shown?: FootingNotShown[];
   def_breakdown: SideBreakdown;
   chal_breakdown: SideBreakdown;
   def_links_summary?: SideStandingLinkSummary;
@@ -986,6 +992,7 @@ export interface LedgerDefect {
     | 'OPEN_CASE_RETURN'
     | 'MISS_GROUND_RETURN'
     | 'BREAK_NOT_SHOWN_RETURN'
+    | 'FOOTING_NOT_SHOWN_RETURN'
     | 'SILENCE_IS_THE_ONLY_GROUND'
     | 'INTERNAL_CONTRADICTION'
     | 'NARROWED_BROKEN_CONTRADICTION'
@@ -5389,6 +5396,7 @@ export function validateJudgeLedger(
     defects.push({ item_id: r.id, code: 'MISS_GROUND_RETURN', reason: r.line, send_line: r.line });
   }
   for (const b of breakShownReturns(ledger, rounds, noGroundIds, [...pressesOnDefenderLinks(checklist), ...pressesOnChallengerLinks(checklist)])) defects.push({ item_id: b.id, code: 'BREAK_NOT_SHOWN_RETURN', reason: b.line, send_line: b.line });
+  for (const f of footingLinkReturns(ledger.links)) defects.push({ item_id: f.id, code: 'FOOTING_NOT_SHOWN_RETURN', reason: f.line, send_line: f.line });
   if (silenceNotAGroundEnabled()) defects.push(...decisionsGroundedOnSilence(ledger));
   if (circularGroundQuoted()) defects.push(...validateCircularGrounds(ledger.links || [], rounds, checklist, kjvCheckFn));
 
@@ -5846,6 +5854,7 @@ export function deriveSeatOutcome(
   const cfoChal = cfoSet.has('CHALLENGER');
 
   const idsOf = (g: GroundNotShown[]): string[] => g.filter(x => !x.not_on_link).map(x => x.id);
+  const footingsWithoutShowing = opts?.footing_links_shown ? footingsNotShownNow(ledger.links) : [];
   const breaksWithoutShowing: BreakNotShown[] = [
     ...(opts?.defender_break_rounds ? defenderBreaksNotShown(ledger, opts.defender_break_rounds, idsOf(defenderNoGround), evaluated(opts.defender_break_presses ?? opts.defender_presses_on_links)) : []),
     ...(opts?.challenger_break_rounds ? challengerBreaksNotShown(ledger, opts.challenger_break_rounds, idsOf(challengerNoGround), evaluated(opts.challenger_break_presses ?? opts.challenger_presses_on_links)) : []),
@@ -5914,6 +5923,7 @@ export function deriveSeatOutcome(
         continue;
       }
       if (l.not_entered_no_layers) continue;
+      if (footingsWithoutShowing.some(f => f.id === id)) continue;
       const countsAs = rules.countsAs[l.status];
       if (countsAs === 'unfooted') {
         if (!brokenSet.has(id)) unfootedSet.add(id);
@@ -6391,6 +6401,7 @@ export function deriveSeatOutcome(
   return {
     ...(noGround.length > 0 ? { ground_not_shown: noGround } : {}),
     ...(breaksWithoutShowing.length > 0 ? { breaks_not_shown: breaksWithoutShowing } : {}),
+    ...(footingsWithoutShowing.length > 0 ? { footings_not_shown: footingsWithoutShowing } : {}),
     verdict_tag,
     result_word,
     defense_standing,
@@ -6639,7 +6650,7 @@ export function renderLedgerMarkdown(
       l.status !== 'CONCEDED' && derived.entered_concedes_standing?.includes(l.id.trim().toUpperCase())
         ? ' [ENTERED CONCEDED: IT COUNTS AS CONCEDED]'
         : '';
-    return `- ${l.side} ${l.id}${ks}: ${l.status}${ne}${counts}${l.ground_check ? ` -- ${l.ground_check}` : ''}${tail ? ` -- ${tail}` : ''}${fmtPartChange('link', l.id)}`;
+    return `- ${l.side} ${l.id}${ks}: ${l.status}${ne}${footingNotShownMark(l.id, derived.footings_not_shown)}${counts}${l.ground_check ? ` -- ${l.ground_check}` : ''}${tail ? ` -- ${tail}` : ''}${fmtPartChange('link', l.id)}`;
   });
 
   const fmtRowsAnswered = (entries?: LedgerRowAnsweredEntry[]): string => {
@@ -6880,6 +6891,7 @@ export function renderLedgerMarkdown(
     '',
     'LINKS',
     ...(linkLines.length ? linkLines : ['- none']),
+    ...footingNotShownCounts(derived.footings_not_shown),
     '',
     'ANSWER CHECKS',
     ...(ansLines.length ? ansLines : ['- none']),

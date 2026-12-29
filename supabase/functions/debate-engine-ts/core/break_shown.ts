@@ -1,4 +1,5 @@
 /** What a break at a verse that the judge's own sheet locks shows, looked up in the sheet and in the rounds. Each seat asks it in its own file; nothing here changes a grade. */
+import { footingsNotShownNow } from './footing_link_page.ts';
 import { rowsNotNamed } from './miss_ground.ts';
 import { missOffItsLink } from './miss_ground_returns.ts';
 import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
@@ -44,7 +45,9 @@ function breakLocks(c: LedgerCollisionEntry, side: LedgerSide, sheet: Sheet, rou
   }
   const pressed = pressedOf(c), pressedRef = normVerseRef(pressed);
   const l1 = extractVerseRefs(c.layers?.l1 || '');
-  if ((sheet.links || []).some(l => l.side === side && !l.not_entered_no_layers && up(l.id) === link && ['UNFOOTED_L4', 'CONCEDED'].includes(l.status))) return [];
+  // A link that fails for want of footing or by a concede is not asked; one whose want of footing is not shown is held as any other.
+  const failed = (sheet.links || []).find(l => l.side === side && !l.not_entered_no_layers && up(l.id) === link && ['UNFOOTED_L4', 'CONCEDED'].includes(l.status));
+  if (failed && !(failed.status === 'UNFOOTED_L4' && footingsNotShownNow(sheet.links).some(f => f.id === link))) return [];
   if ([...l1, ...extractVerseRefs(c.layers?.l3 || '')].some(r => r !== pressedRef && grades.get(r) === 'MISSES')) return [];
   if (grades.get(pressedRef) === 'MISSES') return [];
   const unanswered = grades.get(pressedRef) === 'UNANSWERED' || /\bUNANSWERED\b/i.test(`${c.why_not_fit || c.layers?.l4 || ''} ${c.quoted_answer || ''}`);

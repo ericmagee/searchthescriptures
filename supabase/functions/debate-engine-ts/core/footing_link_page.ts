@@ -1,0 +1,22 @@
+/** Where the words on the link from a layer to the inference stand, the one return on it, and its mark on the sheet: each seat by its own file. With no seat on, there is none. */
+import { DEFENDER_FOOTING_LINK_WORDS, defenderFootingLinkOn, defenderFootingNotShownLine, defenderFootingsNotShown } from './footing_link_defender.ts';
+import type { FootingNotShown } from './footing_shown.ts';
+import type { LedgerLinkEntry, LedgerSide } from './verdict_ledger.ts';
+
+const seatsOn = () => [
+  ...(defenderFootingLinkOn() ? [{ side: 'DEFENDER' as LedgerSide, words: DEFENDER_FOOTING_LINK_WORDS, notShown: defenderFootingsNotShown, line: defenderFootingNotShownLine }] : []),
+];
+/** `sides`: the seats a page speaks of, where it does not speak of both. */
+export const footingLinkLines = (indent: string, reader: 'grade' | 'oversight', sides?: readonly LedgerSide[]): string[] => seatsOn().filter(s => !sides || sides.includes(s.side)).map(s => `${indent}${s.words[reader]}`);
+
+type Links = readonly LedgerLinkEntry[] | null | undefined;
+export const footingsNotShownNow = (links: Links): FootingNotShown[] => seatsOn().flatMap(s => s.notShown(links));
+export const footingLinkReturns = (links: Links): Array<{ id: string; line: string }> => seatsOn().flatMap(s => s.notShown(links).map(f => ({ id: f.id, line: s.line(f) })));
+
+export const footingNotShownMark = (id: string, notShown: readonly FootingNotShown[] | undefined): string =>
+  notShown?.some(f => f.id === id.trim().toUpperCase()) ? ' [FOOTING FAULT NOT SHOWN: it fails no link]' : '';
+/** How many such grades stand on a sheet, by seat, so that a rule that never acts is seen. */
+export function footingNotShownCounts(notShown: readonly FootingNotShown[] | undefined): string[] {
+  const seats = ['DEFENDER', 'CHALLENGER'].filter(side => notShown?.some(f => f.side === side));
+  return seats.length === 0 ? [] : [`- LINKS graded UNFOOTED_L4 that fail no link, ground not shown: ${seats.map(side => `${side} ${notShown!.filter(f => f.side === side).length}`).join('; ')}`];
+}
