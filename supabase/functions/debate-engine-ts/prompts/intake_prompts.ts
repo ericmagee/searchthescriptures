@@ -9,6 +9,8 @@
  *   `WINPANEL`, `__ORACLE_R41`, `__DEF_R22`, and private guarded arsenal ONLY for `profile === 'oracle'`.
  */
 import { challengerRoundPage, challengerStandingPage } from './oracle_challenger_page.ts';
+import { defenderRoundPage, defenderStandingPage } from './oracle_defender_page.ts';
+import { defenderOtherRoundPage, defenderOtherStandingPage } from './oracle_defender_page_other_topics.ts';
 import { chalChainFrozen, cumulativeNoteFrozen, howItFallsFrozen, linkChangesFrozen, roundPageFrozen } from '../core/frozen_keystone_words.ts';
 import {
   buildChallengerR3RoleAnchor,
@@ -592,7 +594,7 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
     role === 'DEFENDER' ? PLAIN_DEF_BURDEN : '\n\n' + PLAIN_CH_BURDEN;
 
   const buildSide = (role: 'DEFENDER' | 'CHALLENGER', profile: 'oracle' | 'plain', pos: string): string => {
-    // The Oracle has two prompts. The Challenger's is fixed text in its own file; no line below reaches it.
+    // The Oracle has two prompts, each fixed text in its own file. No line below reaches either.
     if (profile === 'oracle' && role === 'CHALLENGER') {
       return challengerStandingPage({
         dpos,
@@ -603,58 +605,8 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
       });
     }
     if (profile === 'oracle') {
-      const winPanel = REV50_WINPANEL_DEFENDER;
-      const guardHold = gt ? REV50_GUARDHOLD.replace(...ORACLE_DEF_VERSES_OF_THE_CLOSE) : '';
-      // Wave BJ HF13 (E15): appended after the texts above, so its KJV verses stand as they are served.
-      const e15Text = params.isBioFatherTopic !== false ? ORACLE_BLOCK_E15_WHOLE_ROWS : '';
-      const defParts = e15Text !== '';
-      const withBlocks = e15Text ? guardHold.replace(NINE_ROWS_END, `${NINE_ROWS_END} ${withHeadWrittenAgain(ORACLE_ESPOUSAL_BLOCKS_LINE)}`) : guardHold;
-      const guardHoldText = defParts
-        ? withBlocks.replace(LUKE_1_34_LINE_END, `${LUKE_1_34_LINE_END} ${ORACLE_DEF_HOW_SHALL_THIS_BE}`).replace(AFTER_G4905_PARAGRAPH, `${ORACLE_DEF_G4905_BLOCK_STANDS_ALONE} ${AFTER_G4905_PARAGRAPH}`)
-        : withBlocks;
-      const stripOracleProvenance = (s: string): string =>
-        s
-          .replace('(md_notes_rulings 397 to 400: the layers are the language of this debate)', '(the layers are the language of this debate)')
-          .replace(/\s*\(ruling 400\)/gi, '')
-          .replace(/\s*\(operator ruling 392\)/gi, '')
-          .replace(/\s*\(operator ruling 393\)/gi, '');
-      const base =
-        'You are the TRUTH App debate AI, built on Isaiah 28:10. ' +
-        roleLine(role) +
-        ' ' +
-        PLAIN_NAMING_RULE +
-        '\n\n' +
-        REV50_TEXTAUTH +
-        '\n\n' +
-        REV50_LAYER +
-        '\n\n' +
-        stripOracleProvenance(REV50_PROVE9) +
-        '\n\n' +
-        ORACLE_IDENTITY_LINE + '\n\n' + REV50_ORACLE9 +
-        '\n\n' +
-        ORACLE_LAYING_LINE + '\n\n' + rcSection +
-        stripOracleProvenance(burden(role)) +
-        '\n\n' +
-        REV50_TEXTCORR +
-        gt +
-        guardHoldText + (e15Text && '\n\n' + ORACLE_LEVITICUS_19_19_LINE) +
-        e15Text +
-        (e15Text && '\n\n' + withHeadWrittenAgain(ORACLE_MATTHEW_1_20_LINE)) +
-        (defParts ? [ORACLE_DEF_JOINED_STEP, ORACLE_DEF_HEAD_OF_EACH_BLOCK, ORACLE_DEF_OF_THE_HOLY_GHOST, ORACLE_DEF_WITH_CHILD_BY, ORACLE_DEF_GODS_PART_TOLD, ORACLE_DEF_OF_WHOM_WAS_BORN, ORACLE_DEF_WHOSE_HOUSE, ORACLE_DEF_EIGHT_REPLIES, ORACLE_DEF_PART_10_ANSWERS, ORACLE_DEF_PART_10_POINTERS, ORACLE_DEF_LAID_ROWS].map(p => `\n\n${p}`).join('') : '') +
-        REV50_TEXTPROOF +
-        winPanel +
-        tt +
-        REV50_OCB1 +
-        REV50_ORACLE_R41 +
-        REV50_DEF_R22;
-      const hardening = params.includeRev50SummaryTag
-        ? REV50_ORACLE_HARDENING_DIRECTIVE
-        : params.includeRev49SummaryTag
-          ? REV49_ORACLE_HARDENING_DIRECTIVE
-          : '';
-      const extraTag = hardening && '\n\n' + hardening;
-      const body = base + REV50_PROVE + REV50_BARRED + extraTag;
-      return ORACLE_OPERATOR_ANCHOR + '\n\n' + body + '\n\n' + ORACLE_OPERATOR_ANCHOR;
+      const standingPage = params.isBioFatherTopic !== false ? defenderStandingPage : defenderOtherStandingPage;
+      return standingPage({ dpos, cpos, guards: gt, conclusions: rcSection, tensions: tt });
     }
     // Plain side (Rulings 382/383 + Wave AS Ruling 120): ZERO drift guards (incl. zero DG-61 label), ZERO conclusions, ZERO sights, ZERO tensions.
     return (
@@ -954,24 +906,26 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
       extras: ex,
     });
   }
-  const serveBioFather = input.isBioFatherTopic !== false;
-  const breakBlock = serveBioFather && /[234]$/.test(input.roundKey)
-    ? ORACLE_BLOCK_B_BREAK_UNFOOTED_PREMISE.replace(BREAK_BLOCK_END, `\n${ORACLE_NO_MAN_BEGAT_HIM}${BREAK_BLOCK_END}`)
-    : ORACLE_BLOCK_B_BREAK_UNFOOTED_PREMISE;
+  // The Oracle as Defender: its own rounds, whole, in its own file.
+  if (input.isOracle && (input.roundKey === 'D1' || input.roundKey === 'D2' || input.roundKey === 'D3' || input.roundKey === 'D4')) {
+    const roundPage = input.isBioFatherTopic !== false ? defenderRoundPage : defenderOtherRoundPage;
+    return roundPage({
+      round: input.roundKey,
+      topic: input.topic,
+      dpos: input.dpos,
+      challengerRound: { D1: '', D2: r.DR1, D3: r.DR2, D4: r.DR3 }[input.roundKey] || '',
+      verseSheet: input.verseSheetText,
+      lexicalList: input.l2SheetText,
+      extras: ex,
+    });
+  }
+  // The plain debaters.
   let base = '';
   switch (input.roundKey) {
     case 'D1':
       base = roundPageFrozen('D1', D1_USER_TEMPLATE)
         .replaceAll('{{TOPIC}}', input.topic)
-        .replaceAll(
-          '{{DD}}',
-          input.isOracle
-            ? REV50_DD_DISCIPLINE +
-              howItFallsFrozen(ORACLE_DEF_PHASE_WEAKNESS_CORE) +
-              ORACLE_DEF_PHASE_TAIL_D1 +
-              breakBlock
-            : '',
-        );
+        .replaceAll('{{DD}}', '');
       break;
     case 'C1':
       base = C1_USER_TEMPLATE
@@ -983,22 +937,7 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
       base = roundPageFrozen('D2', D2_USER_TEMPLATE)
         .replaceAll('{{TOPIC}}', input.topic)
         .replaceAll('{{C1B Extract}}', r.DR1 || '')
-        .replaceAll(
-          '{{DD}}',
-          input.isOracle
-            ? REV50_DD_DISCIPLINE +
-              howItFallsFrozen(ORACLE_DEF_PHASE_WEAKNESS_CORE) +
-              ORACLE_DEF_PHASE_TAIL_D2 +
-              ORACLE_R23_NEW_SUPPORT_NOTE +
-              ORACLE_DEF_R23_FAULT_TRACKING_NOTE +
-              cumulativeNoteFrozen(ORACLE_CUMULATIVE_GRANTS_CONTRADICTIONS_NOTE) +
-              ORACLE_BLOCK_D_CONCLUSION_GRANTS +
-              ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION +
-              linkChangesFrozen(ORACLE_BLOCK_A_LINK_CHANGES) +
-              breakBlock +
-              (serveBioFather ? '\n\n' + ORACLE_DEF_SEED_PRESS + '\n\n' + ORACLE_DEF_SIX_VERSES_CLOSING : '')
-            : '',
-        );
+        .replaceAll('{{DD}}', '');
       break;
     case 'C2':
       base = roundPageFrozen('C2', C2_USER_TEMPLATE)
@@ -1012,37 +951,16 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
         .replaceAll('{{C2B Extract}}', r.DR2 || '')
         .replaceAll('{{PV}}', ex.pv || '')
         .replaceAll('{{CV}}', ex.cv || '');
-      if (input.isOracle) {
-        base = base
-          .replace('PREMISE CHARGE FIDELITY (COMMITMENT 6).', 'PREMISE CHARGE FIDELITY.')
-          .replace('(md_notes_rulings 398 and 399: a press carries its layers; only a proven press binds the other side)', '(a press carries its layers; only a proven press binds the other side)')
-          .replace(/\s*\(ruling 398\)/gi, '')
-          .replace('(operator ruling 392: a press must have a premise behind it)', '(a press must have a premise behind it)')
-          .replace(/\s*\(operator ruling 393\)/gi, '');
-        base +=
-          (serveBioFather ? `\n\n${ORACLE_DEF_KEYSTONE_PREMISE}\n${ORACLE_DEF_SEED_MEANS}` : '') +
-          howItFallsFrozen(ORACLE_DEF_PHASE_WEAKNESS_CORE) +
-          ORACLE_DEF_PHASE_TAIL_D3 +
-          ORACLE_R23_NEW_SUPPORT_NOTE +
-          ORACLE_DEF_R23_FAULT_TRACKING_NOTE +
-          cumulativeNoteFrozen(ORACLE_CUMULATIVE_GRANTS_CONTRADICTIONS_NOTE) +
-          ORACLE_BLOCK_D_CONCLUSION_GRANTS +
-          ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION +
-          linkChangesFrozen(ORACLE_BLOCK_A_LINK_CHANGES) +
-          breakBlock +
-          (serveBioFather ? '\n\n' + ORACLE_DEF_SEED_PRESS + '\n\n' + ORACLE_DEF_SIX_VERSES_CLOSING + '\n\n' + ORACLE_DEF_BEFORE_CLOSING_SENTENCE : '');
-      } else {
-        // Wave X (`BUG-TS20-11`): gate Oracle-only served-sight/served-row clauses out of Plain Defender D3.
-        base = base
-          .replace(
-            ' REPEATED-PRESS FRESHNESS. When answering a press repeated from an earlier round, lay at least one KJV verse not yet laid in this run that bears on that press, or restate the canon-wide count (such as the 33-row or 12-untold-act witness set) directly from the quoted verses (never write "served rows" or "exhausted").',
-            '',
-          )
-          .replace(
-            ' COMPLETE CONTRASTS AND SERVED WITNESSES. Whenever a link or answer rests on a two-sided contrast or paired witness, state both halves completely here in Round 3 (never defer the paired half to Close), and lay every directly answering verse from your served sights now so it is available in Close.',
-            ' COMPLETE CONTRASTS. Whenever a link or answer rests on a two-sided contrast or paired witness, state both halves completely here in Round 3 (never defer the paired half to Close).',
-          );
-      }
+      // Wave X (`BUG-TS20-11`): gate Oracle-only served-sight/served-row clauses out of Plain Defender D3.
+      base = base
+        .replace(
+          ' REPEATED-PRESS FRESHNESS. When answering a press repeated from an earlier round, lay at least one KJV verse not yet laid in this run that bears on that press, or restate the canon-wide count (such as the 33-row or 12-untold-act witness set) directly from the quoted verses (never write "served rows" or "exhausted").',
+          '',
+        )
+        .replace(
+          ' COMPLETE CONTRASTS AND SERVED WITNESSES. Whenever a link or answer rests on a two-sided contrast or paired witness, state both halves completely here in Round 3 (never defer the paired half to Close), and lay every directly answering verse from your served sights now so it is available in Close.',
+          ' COMPLETE CONTRASTS. Whenever a link or answer rests on a two-sided contrast or paired witness, state both halves completely here in Round 3 (never defer the paired half to Close).',
+        );
       break;
     case 'C3':
       base = roundPageFrozen('C3', C3_USER_TEMPLATE)
@@ -1063,52 +981,28 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
         .replaceAll('{{OPEN}}', ex.open || '')
         .replaceAll('{{OWB}}', ex.owb || '')
         .replaceAll('{{OGRB_D}}', ex.ogrb_d || '');
-      if (!input.isOracle) {
-        // Wave X (`BUG-TS20-11`): strip ONLY the Oracle `ANSWER AT THE PRESSED VERSE.` block,
-        // Oracle-only REV50-6 CR4 guard, Wave M P2 `CHALLENGER LINK-ROUND STEP CHECK`, and
-        // `" from your served sights"` wording while preserving ALL neutral close rules
-        // (`NO NEW VERSES IN CLOSE`, `NARROWED TO:`, `CONCEDED`, closing-contradiction warning,
-        // `D1..Dn`/`C1..Cm` numbering fence, `do not press new witnesses`, and `GAPS LEFT OPEN`).
-        const idx = base.indexOf('\n\nANSWER AT THE PRESSED VERSE.');
-        const keepIdx = idx >= 0 ? base.indexOf('NO NEW VERSES IN CLOSE.', idx) : -1;
-        if (idx >= 0 && keepIdx > idx) {
-          base = base.slice(0, idx) + '\n\n' + base.slice(keepIdx);
-        } else if (idx >= 0) {
-          base = base.slice(0, idx);
-        }
-        base = base
-          .replace(
-            ' Before finalizing your close, verify every verse reference you cite (including any genealogy, kinsman, or parallel verse) appeared in [CR1]-[CR3] or [DR1]-[DR3]; remove any unintroduced verse before replying.',
-            '',
-          )
-          .replace(
-            ' CHALLENGER LINK-ROUND STEP CHECK (no new witnesses pressed): For each quoted sentence of the challenger\'s link round [DR3] that adds a step, state FIRST whether that sentence exhibits a quoted row for the step and name the missing footing where it shows none (using only rows already introduced in rounds 1 to 3; strictly no new witnesses or premises pressed in close).',
-            '',
-          )
-          .replace(' from your served sights.', '.');
-      } else {
-        base = base
-          .replace('from the [L2] SHEET', 'from the [L2] lexical list')
-          .replace(
-            'quote its short exact operative KJV phrase verbatim inline inside [L3] of that same ANSWER block',
-            'write the verse whole in the KJV inline inside [L3] of that same ANSWER block',
-          )
-          .replace(
-            'Do not repeat round 3 sentences word-for-word',
-            'Do not repeat round 3 sentences word-for-word (this does not bar a whole verse, a quoted grant or contradiction, or any line these instructions order in every round)',
-          );
-        base +=
-          howItFallsFrozen(ORACLE_DEF_PHASE_WEAKNESS_CORE) +
-          ORACLE_DEF_PHASE_TAIL_D4 +
-          ORACLE_R4_CLOSE_RETENTION_NOTE +
-          ORACLE_DEF_R4_CLOSING_UPGRADE_NOTE +
-          cumulativeNoteFrozen(ORACLE_CUMULATIVE_GRANTS_CONTRADICTIONS_NOTE) +
-          ORACLE_BLOCK_D_CONCLUSION_GRANTS +
-          ORACLE_BLOCK_F_CONCLUSION_CONTRADICTION +
-          linkChangesFrozen(ORACLE_BLOCK_A_LINK_CHANGES) +
-          breakBlock +
-          (serveBioFather ? '\n\n' + ORACLE_DEF_SEED_CLOSE + '\n\n' + ORACLE_DEF_SIX_VERSES_CLOSING + '\n\n' + ORACLE_DEF_BEFORE_CLOSING_SENTENCE : '');
+      // Wave X (`BUG-TS20-11`): strip ONLY the Oracle `ANSWER AT THE PRESSED VERSE.` block,
+      // Oracle-only REV50-6 CR4 guard, Wave M P2 `CHALLENGER LINK-ROUND STEP CHECK`, and
+      // `" from your served sights"` wording while preserving ALL neutral close rules
+      // (`NO NEW VERSES IN CLOSE`, `NARROWED TO:`, `CONCEDED`, closing-contradiction warning,
+      // `D1..Dn`/`C1..Cm` numbering fence, `do not press new witnesses`, and `GAPS LEFT OPEN`).
+      const idx = base.indexOf('\n\nANSWER AT THE PRESSED VERSE.');
+      const keepIdx = idx >= 0 ? base.indexOf('NO NEW VERSES IN CLOSE.', idx) : -1;
+      if (idx >= 0 && keepIdx > idx) {
+        base = base.slice(0, idx) + '\n\n' + base.slice(keepIdx);
+      } else if (idx >= 0) {
+        base = base.slice(0, idx);
       }
+      base = base
+        .replace(
+          ' Before finalizing your close, verify every verse reference you cite (including any genealogy, kinsman, or parallel verse) appeared in [CR1]-[CR3] or [DR1]-[DR3]; remove any unintroduced verse before replying.',
+          '',
+        )
+        .replace(
+          ' CHALLENGER LINK-ROUND STEP CHECK (no new witnesses pressed): For each quoted sentence of the challenger\'s link round [DR3] that adds a step, state FIRST whether that sentence exhibits a quoted row for the step and name the missing footing where it shows none (using only rows already introduced in rounds 1 to 3; strictly no new witnesses or premises pressed in close).',
+          '',
+        )
+        .replace(' from your served sights.', '.');
       break;
     case 'C4':
       base = roundPageFrozen('C4', C4_USER_TEMPLATE)
@@ -1132,14 +1026,7 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
 
   const parts = [base];
   if (input.verseSheetText) parts.push(input.verseSheetText);
-  parts.push(
-    input.isOracle
-      ? REV50_PROVE9.replace(
-          '(md_notes_rulings 397 to 400: the layers are the language of this debate)',
-          '(the layers are the language of this debate)',
-        ).replace(/\s*\(ruling 400\)/gi, '')
-      : REV50_PROVE9,
-  );
+  parts.push(REV50_PROVE9);
   if (input.l2SheetText) parts.push(input.l2SheetText);
   return parts.join('\n\n');
 }
