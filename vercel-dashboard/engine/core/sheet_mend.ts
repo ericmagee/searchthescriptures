@@ -27,6 +27,8 @@ const LINE_ITEM = ['num', 'line', 'fact', 'ground', 'shown', 'layers'];
 const WITH_STATEMENT = ['links', 'answer_checks', 'collisions', 'concede_answers', 'statement_answers'];
 const LAYER = /^l[1-4]$/;
 const MOST_MARKS = 2;
+/** The same slip can stand in a sheet several times: with one mark for each place, up to so many places. */
+const MOST_PLACES = 8;
 /** About three seconds on the longest stored sheet; past it the judge is asked. */
 const MOST_READINGS = 1500;
 
@@ -151,41 +153,55 @@ export interface MarkMended { change: 'TAKEN OUT' | 'ADDED'; mark: '}' | ']'; li
 
 const tenBefore = (text: string, pos: number): string => text.slice(Math.max(0, pos - 10), pos);
 
-/** The sheet with its closing marks set right, or null where no mending, or more than one, reads whole. */
-export function mendClosingMarks(text: string): { text: string; marks: MarkMended[] } | null {
-  let states: Array<{ text: string; marks: MarkMended[] }> = [{ text, marks: [] }];
+type Mending = { text: string; marks: MarkMended[] };
+
+/** Every sheet that one closing mark taken out or added near its first fault gives; `f` is null where it has none. */
+function oneMarkSet(s: Mending): { f: SheetFault | null; tries: Mending[] } {
+  const ends: Array<{ end: number; mark: boolean; item: number }> = [];
+  const f = firstFault(s.text, ends);
+  if (!f) return { f, tries: [] };
+  const where = { list: f.list, item: f.item };
+  const near = ends.filter(e => e.end > f.from);
+  const out = [...near.filter(e => e.mark).map(e => e.end - 1), ...(/[}\]]/.test(s.text[f.pos] || '') ? [f.pos] : [])];
+  const make = (text: string, mark: MarkMended): Mending => ({ text, marks: [...s.marks, mark] });
+  return { f, tries: [
+    ...out.map(p => make(s.text.slice(0, p) + s.text.slice(p + 1), { change: 'TAKEN OUT', mark: s.text[p] as '}', ...where, after: tenBefore(s.text, p) })),
+    ...near.flatMap(({ end }) => (['}', ']'] as const).map(mark =>
+      make(s.text.slice(0, end) + mark + s.text.slice(end), { change: 'ADDED', mark, ...where, after: tenBefore(s.text, end) }))),
+  ] };
+}
+
+/**
+ * The mendings with the fewest marks that read whole, or null past the limit of readings. `onward`: each mark must bring
+ * the reading past the place it mends, so a slip that stands in several places is mended place by place.
+ */
+function fewestMarks(text: string, most: number, onward: boolean): Mending[] | null {
+  let states: Mending[] = [{ text, marks: [] }];
   let readings = 0;
-  for (let n = 0; n < MOST_MARKS && states.length > 0; n++) {
-    const whole = new Map<string, { text: string; marks: MarkMended[] }>();
-    const next = new Map<string, { text: string; marks: MarkMended[] }>();
+  for (let n = 0; n < most && states.length > 0; n++) {
+    const whole = new Map<string, Mending>();
+    const next = new Map<string, Mending>();
     for (const s of states) {
-      const ends: Array<{ end: number; mark: boolean; item: number }> = [];
-      const f = firstFault(s.text, ends);
+      const { f, tries } = oneMarkSet(s);
       if (!f) return null;
-      const where = { list: f.list, item: f.item };
-      const near = ends.filter(e => e.end > f.from);
-      const tries: Array<{ text: string; mark: MarkMended }> = [];
-      const out = [...near.filter(e => e.mark).map(e => e.end - 1), ...(/[}\]]/.test(s.text[f.pos] || '') ? [f.pos] : [])];
-      for (const p of out) {
-        tries.push({ text: s.text.slice(0, p) + s.text.slice(p + 1), mark: { change: 'TAKEN OUT', mark: s.text[p] as '}', ...where, after: tenBefore(s.text, p) } });
-      }
-      for (const { end } of near) {
-        for (const mark of ['}', ']'] as const) {
-          tries.push({ text: s.text.slice(0, end) + mark + s.text.slice(end), mark: { change: 'ADDED', mark, ...where, after: tenBefore(s.text, end) } });
-        }
-      }
       for (const t of tries) {
         if (++readings > MOST_READINGS) return null;
         const left = firstFault(t.text);
-        const made = { text: t.text, marks: [...s.marks, t.mark] };
-        if (!left) whole.set(JSON.stringify(JSON.parse(t.text)), made);
-        else if (left.kind === 'SYNTAX') next.set(t.text, made);
+        if (!left) whole.set(JSON.stringify(JSON.parse(t.text)), t);
+        else if (onward ? left.pos > f.pos + 1 : left.kind === 'SYNTAX') next.set(t.text, t);
       }
     }
-    if (whole.size > 0) return whole.size === 1 ? [...whole.values()][0] : null;
+    if (whole.size > 0) return [...whole.values()];
     states = [...next.values()];
   }
-  return null;
+  return [];
+}
+
+/** The sheet with its closing marks set right, or null where no mending, or more than one, reads whole. */
+export function mendClosingMarks(text: string): Mending | null {
+  const few = fewestMarks(text, MOST_MARKS, false);
+  const whole = few && few.length === 0 ? fewestMarks(text, MOST_PLACES, true) : few;
+  return whole?.length === 1 ? whole[0] : null;
 }
 
 /** The JSON of a reply, cut out as `parseJudgeLedgerJson` cuts it. */
