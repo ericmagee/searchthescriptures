@@ -1,6 +1,6 @@
 {
  "name": "model_readers_12-28_1901_r3",
- "about": "PAID, NOT RELEASED (Wall 21194, 4). Both Dashboard readers are asked again, with the form that makes them read the quoted rows together before they refuse, on the page after Round 3 of the debate of 12-28 19:01. Stored: the Oracle as Defender, entry 1, taken by GLM and refused by Luna. Without --pay it shows the page and the price. The readers of the facts, the enforcers and the judges are not asked.",
+ "about": "PAID. Sent once on 9d4a8ef13 (Wall 21209, reports/readers_again); NOT RELEASED again before the word of W1 (21221, 4). Both Dashboard readers are asked again, with the form that makes them read the quoted rows together before they refuse, on the page after Round 3 of the debate of 12-28 19:01. Stored: the Oracle as Defender, entry 1, taken by GLM and refused by Luna. Without --pay it shows the page and the price. The readers of the facts, the enforcers and the judges are not asked.",
  "engine": "9d4a8ef13",
  "start": {
   "material": "start_2026-12-28_1901.json.gz",

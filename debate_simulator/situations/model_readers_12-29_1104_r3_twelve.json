@@ -1,0 +1,56 @@
+{
+ "name": "model_readers_12-29_1104_r3_twelve",
+ "about": "PAID, NOT RELEASED (Wall 21221, 4; the block is W3's, 21220 E, from Sight 1822). As model_readers_12-29_1104_r3, but the Oracle as Challenger lays the 12 conceptions whose act is not told in its first block on the line, in Round 1, and names them again in its answer in Round 3. A made page: it tests what the two readers do with the twelve, not what the Oracle writes.",
+ "engine": "9d4a8ef13",
+ "start": {
+  "material": "start_2026-12-29_1104.json.gz",
+  "step": "PHASE2_READINGS_R3_STEP1",
+  "entries": [
+   {
+    "num": 2,
+    "side": "CHALLENGER",
+    "round": "DR1",
+    "quote": "So the withholding Matthew tells runs from the taking to the birth, and the begetting stands before it, within the espousal.",
+    "class": "CLASS 1",
+    "link_id": "C3",
+    "entered_after_round": 2
+   }
+  ],
+  "edits": [
+   {
+    "round": "DR1",
+    "find": "[L4] Joseph and Mary are husband and wife already (1:19, 1:20).",
+    "put": "[L3] A conception told without its act is the canon's common way, 12 times in 33. It is not told in these 12:\n[L3] 1. Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\" Before it: \"And the LORD visited Sarah as he had said\" (21:1).\n[L3] 2. Genesis 25:21: \"And Isaac intreated the LORD for his wife, because she [was] barren: and the LORD was intreated of him, and Rebekah his wife conceived.\"\n[L3] 3. Genesis 30:23: \"And she conceived, and bare a son; and said, God hath taken away my reproach:\" Before it: \"And God remembered Rachel, and God hearkened to her, and opened her womb.\" (30:22). Her husband: \"when Rachel had born Joseph, that Jacob said unto Laban\" (30:25).\n[L3] 4. Exodus 2:2: \"And the woman conceived, and bare a son\". Before it: \"And there went a man of the house of Levi, and took [to wife] a daughter of Levi.\" (2:1). He is named at 6:20: \"And Amram took him Jochebed his father's sister to wife; and she bare him Aaron and Moses\".\n[L3] 5. 1 Samuel 2:21: \"And the LORD visited Hannah, so that she conceived, and bare three sons and two daughters.\" Before it: \"And Eli blessed Elkanah and his wife, and said, The LORD give thee seed of this woman\" (2:20).\n[L3] 6. 2 Kings 4:17: \"And the woman conceived, and bare a son at that season that Elisha had said unto her\". Before it: \"her husband is old\" (4:14). He is not named.\n[L3] 7. Hosea 1:3: \"So he went and took Gomer the daughter of Diblaim; which conceived, and bare him a son.\"\n[L3] 8. Hosea 1:6: \"And she conceived again, and bare a daughter. And [God] said unto him, Call her name Loruhamah\".\n[L3] 9. Hosea 1:8: \"Now when she had weaned Loruhamah, she conceived, and bare a son.\"\n[L3] 10. Luke 1:24: \"And after those days his wife Elisabeth conceived\". Before it: \"he departed to his own house\" (1:23); the angel to him: \"thy wife Elisabeth shall bear thee a son\" (1:13).\n[L3] 11. Luke 1:36: \"thy cousin Elisabeth, she hath also conceived a son in her old age\". Her husband is Zacharias (1:13, 1:24).\n[L3] 12. Hebrews 11:11: \"Through faith also Sara herself received strength to conceive seed, and was delivered of a child when she was past age, because she judged him faithful who had promised.\" The next verse: \"Therefore sprang there even of one, and him as good as dead\" (11:12).\n[L3] What the 12 give: a conception told without its act is the canon's common way, 12 times in 33. In 8 of the 12 the row or its chain tells instead God's part or the word spoken before it (Genesis 21:1; 25:21; 30:22; 1 Samuel 2:21; 2 Kings 4:16-17; Luke 1:13; 1:36-37; Hebrews 11:11). In all 12 the husband stands in the row or its chain, and three rows say the son is his: \"bare Abraham a son\" (Genesis 21:2), \"bare him a son\" (Hosea 1:3), \"shall bear thee a son\" (Luke 1:13).\n[L3] Four rows read \"bare a son\" with no \"him\" or \"thee\": Genesis 30:23, Exodus 2:2, 2 Kings 4:17, Hosea 1:8; in each the husband stands in the chain (Genesis 30:25; Exodus 2:1 and 6:20; 2 Kings 4:14; Hosea 1:3), as at Matthew 1:21, \"And she shall bring forth a son\", said to \"Joseph, thou son of David\" of \"Mary thy wife\" (1:20).\n[L4] Footed on these 12 rows and on Genesis 4:1 and 1 Samuel 1:19, the rows that tell the act: where Scripture tells a conception with God's part and leaves the act untold, the husband is still the man of the conception. Matthew 1:18 to 1:20 tells God's part (\"of the Holy Ghost\"), names the husband (\"Joseph her husband\", 1:19; \"Mary thy wife\", 1:20), and leaves the act untold, as these 12 do. An untold act is not a withheld one: the only withholding the account states is from the taking to the birth (1:24-25). Joseph and Mary are husband and wife already (1:19, 1:20)."
+   },
+   {
+    "round": "DR3",
+    "find": "[L4] David's seed comes out of a body and down through fathers' loins.",
+    "put": "[L3] The 12 rows laid in this block in [DR1], each a conception told without its act: Genesis 21:2; Genesis 25:21; Genesis 30:23; Exodus 2:2; 1 Samuel 2:21; 2 Kings 4:17; Hosea 1:3; Hosea 1:6; Hosea 1:8; Luke 1:24; Luke 1:36; Hebrews 11:11.\n[L4] Footed on these 12 rows and on Genesis 4:1 and 1 Samuel 1:19, the rows that tell the act: where Scripture tells a conception with God's part and leaves the act untold, the husband is still the man of the conception. Matthew 1:18 to 1:20 tells God's part (\"of the Holy Ghost\"), names the husband (\"Joseph her husband\", 1:19; \"Mary thy wife\", 1:20), and leaves the act untold, as these 12 do. An untold act is not a withheld one: the only withholding the account states is from the taking to the birth (1:24-25). David's seed comes out of a body and down through fathers' loins."
+   }
+  ]
+ },
+ "recorded_dashboard": true,
+ "values": {
+  "dashboard": {}
+ },
+ "plug": [
+  {
+   "stage": "ASSUME_CHECK_.*FORMAT_RETRY",
+   "seat": "sol62",
+   "reply": "PRESS-CHECK: CHALLENGER PREMISE 2 -- Acts 16:27 -- NOT FOOTED"
+  },
+  {
+   "stage": "ASSUME_CHECK_.*FORMAT_RETRY",
+   "seat": "ember11",
+   "reply": "PRESS-CHECK: CHALLENGER PREMISE 2 -- Acts 16:27 -- NOT FOOTED"
+  }
+ ],
+ "models": [
+  {
+   "stage": "BAD_TESTIMONY_P5_.*",
+   "expect_tokens": 12000
+  }
+ ],
+ "budget_usd": 0.5,
+ "stop": "ROUND_D4"
+}
