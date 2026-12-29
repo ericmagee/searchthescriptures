@@ -48,6 +48,7 @@ import { notesForPage } from './side_by_side.ts';
 import { concedesOfNullKeystonesOut, nullKeystoneLine } from './verdict_ledger.ts';
 import type { NullKeystone } from './verdict_ledger.ts';
 import { frozenKeystoneEnabled, keystoneHeadingRows, keystoneLinesOfTheOtherSide } from './frozen_keystone.ts';
+import { addedTextsOf, setIn, type AddedTexts } from './debater_added_texts.ts';
 import { debatersAllowanceFrozen, openEntriesFrozen, openEntriesOracleFrozen, readerWordsFrozen, statementWordsFrozen, yesWordsFrozen } from './frozen_keystone_words.ts';
 import { JUDGE_L4_MAX_CHARS, L4_MAX_CHARS } from './cure.ts';
 import { buildGrantsLists, extractNormalizedVerseRefs } from './panel_artifacts.ts';
@@ -9900,9 +9901,6 @@ export function getEffectiveOpenEntriesHeader(
   ));
 }
 
-const PHASE2_C2_ROUND4_EXTRA_SENTENCE =
-  'The lower layers are verses already laid, and responding to an entry is not a new answer.';
-
 function formatBadTestimonyClassPlain(cls: BadTestimonyClass): string {
   switch (cls) {
     case 'CLASS 1':
@@ -9943,13 +9941,15 @@ export function formatDebaterOpenEntriesBlock(
   lexiconMap?: Map<string, string> | Record<string, string>,
   rounds?: Record<string, string | null | undefined>,
   nulls: NullKeystone[] = [],
+  /** The fixed words of the seat that reads the block. */
+  own: AddedTexts = addedTextsOf(side === 'DEFENDER' ? 'defender' : 'challenger', 'plain'),
 ): string {
   if (roundNum !== 3 && roundNum !== 4) return '';
   if (state?.config && !isPhase2DebatersEntriesEffective(state.config)) return '';
   const ledger = Array.isArray(state?.phase2_ledger) ? state!.phase2_ledger : [];
   const openEntries = ledger.filter(e => e.side === side && e.status === 'OPEN');
   if (openEntries.length === 0) {
-    return 'YOUR OPEN ENTRIES: NONE.';
+    return own.OPEN_ENTRIES_NONE;
   }
 
   const { counts_by_side, entered_conceded_links } = computePhase2ConcedeCounts(ledger, [], {
@@ -9961,7 +9961,7 @@ export function formatDebaterOpenEntriesBlock(
     .filter(ec => ec.side === side && ec.source === 'COUNT')
     .map(ec => ec.id);
 
-  const lines: string[] = [getEffectiveOpenEntriesHeader()];
+  const lines: string[] = [own.OPEN_ENTRIES];
   for (const e of openEntries) {
     const clsLabel = formatBadTestimonyClassPlain(e.class);
     const rawLink = String(e.link_id || '').trim();
@@ -9975,22 +9975,21 @@ export function formatDebaterOpenEntriesBlock(
     lines.push(`[L1] ${ly.l1} [L2] ${ly.l2} [L3] ${ly.l3} [L4] ${ly.l4}`);
   }
 
-  let countLine = `COUNT: ${sideCount} of 2 allowed.`;
+  let countLine = setIn(own.OPEN_ENTRIES_COUNT, { COUNT: String(sideCount) });
   if (sideCount === 2) {
-    countLine += ' The next one concedes the link it stands on.';
+    countLine += own.OPEN_ENTRIES_NEXT_CONCEDES;
   } else if (sideCount >= 3) {
     if (concededLinkIds.length > 0) {
       const linkList = concededLinkIds.map(id => (/^LINK\s+/i.test(id) ? id : `LINK ${id}`)).join(', ');
-      const verb = concededLinkIds.length === 1 ? 'is' : 'are';
-      countLine += ` ${linkList} ${verb} conceded unless entries are cleared until the count is 2. A withdrawal, a narrowing or a layer added now clears none.`;
+      countLine += setIn(concededLinkIds.length === 1 ? own.OPEN_ENTRIES_LINK_CONCEDED : own.OPEN_ENTRIES_LINKS_CONCEDED, { LINKS: linkList });
     } else {
-      countLine += ' The next one concedes the link it stands on.';
+      countLine += own.OPEN_ENTRIES_NEXT_CONCEDES;
     }
   }
   lines.push(countLine);
 
   if (roundNum === 4) {
-    lines.push(PHASE2_C2_ROUND4_EXTRA_SENTENCE);
+    lines.push(own.OPEN_ENTRIES_ROUND_4);
   }
 
   return lines.join('\n');

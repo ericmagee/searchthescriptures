@@ -9,11 +9,11 @@ import {
   checkDebaterPostureReply,
   checkWriterPostureReply,
   DEBATER_POSTURE_ACCEPT_LINE,
-  DEBATER_POSTURE_PROMPT,
   recordRolePostureFallbackWarning,
   WRITER_POSTURE_ACCEPT_LINE,
   WRITER_POSTURE_PROMPT,
 } from '../core/debater_posture.ts';
+import { addedTextsOf } from '../core/debater_added_texts.ts';
 import {
   buildPostureReturnPrompt,
   checkPostureReply,
@@ -763,7 +763,7 @@ export async function acceptDebaterPostureForSeat(
       modelSeat: m,
       stage: 'ACCEPT_DEBATER_POSTURE',
       returnStage: 'ACCEPT_DEBATER_POSTURE_RETURN',
-      promptText: DEBATER_POSTURE_PROMPT,
+      promptText: addedTextsOf(side, String(cp.request?.[side]?.profile || '')).POSTURE,
       acceptLine: DEBATER_POSTURE_ACCEPT_LINE,
       checkFn: checkDebaterPostureReply,
       sessionTag: `debater_accept_${side}`,

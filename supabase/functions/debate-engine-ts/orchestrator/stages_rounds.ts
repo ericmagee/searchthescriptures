@@ -24,8 +24,6 @@ import {
 } from '../core/readers_layers_rule.ts';
 import {
   applyPhase2DebaterRoundUserPrompt,
-  applyPhase2DebaterSystemPrompt,
-  entryLineForPage,
   dedupServedLexiconSheet,
   formatDebaterOpenEntriesBlock,
   isBadTestimonyDashboardEnabled,
@@ -91,7 +89,8 @@ import {
   stripStrongGlossParenRefs,
   type L2TagAuditItem,
 } from '../core/round_audit.ts';
-import { namesTheOracle, numbersOfMarkedReplies, ORACLE_NAME_LINE, withoutMarkLines } from '../core/marked_replies.ts';
+import { namesTheOracle, numbersOfMarkedReplies, withoutMarkLines } from '../core/marked_replies.ts';
+import { addedTextsOf, ownText, setIn, standingPageWithRules } from '../core/debater_added_texts.ts';
 import { runAssumeCheckBuild } from '../handlers/assume_check_build.ts';
 import {
   injectDebaterPostureMessages,
@@ -1544,10 +1543,6 @@ export function runLayCheck(
   };
 }
 
-/** The rule as the pages of C2 and D3 print it (L8-9, Wall 19767 C); the page of C3 has no such rule. */
-const PIN_RULE =
-  'PROVEN IN [<round>] names a round of either side, not later than this one, that already quotes that verse with its reference in a block carrying two layer kinds; the meaning you press must be the meaning that block exhibits.';
-
 const PIN_ROUND_ORDER = ['CR1', 'DR1', 'CR2', 'DR2', 'CR3', 'DR3', 'CR4', 'DR4'] as const;
 const PIN_REF_RE = /((?:[1-3]\s)?[A-Z][a-z]+(?:\s(?:of\s)?[A-Z][a-z]+)?)\s(\d{1,3}):(\d{1,3})/g;
 
@@ -2661,10 +2656,7 @@ function getInitPromptsForCheckpoint(cp: DebateCheckpoint) {
       }
     : formatArsenalBlocks(cp.arsenal);
   const topicGate = resolveBioFatherTopicGate(cp);
-  const btdCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
-  const debatersEntriesEnabled = isPhase2DebatersEntriesEffective(btdCfg);
-
-  const built = buildInitSystemPrompts({
+  return buildInitSystemPrompts({
     topic: cp.request.topic,
     defenderProfile: cp.request.defender.profile,
     challengerProfile: cp.request.challenger.profile,
@@ -2677,12 +2669,6 @@ function getInitPromptsForCheckpoint(cp: DebateCheckpoint) {
     includeRev49SummaryTag: true,
     isBioFatherTopic: topicGate.serve,
   });
-  if (!debatersEntriesEnabled) return built;
-  return {
-    ...built,
-    dsys: applyPhase2DebaterSystemPrompt(built.dsys, cp.request.defender.profile, true, ORACLE_OPERATOR_ANCHOR),
-    csys: applyPhase2DebaterSystemPrompt(built.csys, cp.request.challenger.profile, true, ORACLE_OPERATOR_ANCHOR),
-  };
 }
 
 /**
@@ -2838,6 +2824,7 @@ export async function stageSingleRound(
   // `enabled && debatersEntriesEnabled && readingsEnabled && concedeByCountEnabled` (c1)
   // for Rounds 3 & 4 ONLY (`D3`, `C3`, `D4`, `C4`).
   // Strictly own-side OPEN entries only; zero opponent entries, zero corpus rows.
+  const own = addedTextsOf(spec.side, cp.request[spec.side].profile);
   let openEntriesBlock = '';
   if (roundKey === 'D3' || roundKey === 'C3' || roundKey === 'D4' || roundKey === 'C4') {
     const btdCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
@@ -2888,6 +2875,7 @@ export async function stageSingleRound(
         lexMap,
         cp.rounds,
         nullKeystones(cp),
+        own,
       );
     }
   }
@@ -2908,7 +2896,10 @@ export async function stageSingleRound(
     ? applyPhase2DebaterRoundUserPrompt(rawUserPrompt, roundKey, openEntriesBlock)
     : rawUserPrompt;
 
-  const sysPrompt = entryLineForPage(spec.side === 'defender' ? initPrompts.dsys : initPrompts.csys, rawUserPrompt);
+  const standingPage = spec.side === 'defender' ? initPrompts.dsys : initPrompts.csys;
+  const sysPrompt = isPhase2DebatersEntriesEffective(resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard))
+    ? standingPageWithRules(standingPage, spec.side, cp.request[spec.side].profile, roundKey, ORACLE_OPERATOR_ANCHOR)
+    : standingPage;
 
   // Provider-aware __ZH multi-turn history per side (non-system turns; trims overly long legacy histories cleanly)
   const hist = cp.conversation_history || { defender: [], challenger: [] };
@@ -2936,6 +2927,7 @@ export async function stageSingleRound(
       { role: 'user', content: userPrompt },
     ],
     debPostureEx,
+    own.POSTURE,
   );
 
   const maxTok = Math.max(Number(seatCfg.max_tokens || 0), 8192);
@@ -3070,15 +3062,10 @@ export async function stageSingleRound(
 
     if (gate.resend || !c3g.pass || !c4g.pass) {
       const retryNoteParts: string[] = [];
-      if (oracleNamed) retryNoteParts.push(ORACLE_NAME_LINE);
+      if (oracleNamed) retryNoteParts.push(ownText(own, 'NOTE_NAME'));
       if (gate.reasons.includes('BAR')) {
         retryNoteParts.push(
-          'BARRED MOVE DETECTED: remove or properly rebut each barred move (' +
-            barCheck.hits.map(h => `${h.move_name}: ${h.sentence.slice(0, 120)}`).join('; ') +
-            '). ' +
-            // The page's own sentence, BARRED MOVES (Wall 19744 A 6).
-            'When a sentence of yours only denies a requirement the other side imposed, write directly under it: NOT A REQUIREMENT -- rebuts [<the other side\'s round>] "<their words, 6 or more, word for word>". ' +
-            'Answer positively from the KJV verses.',
+          setIn(own.NOTE_BARRED, { HITS: barCheck.hits.map(h => `${h.move_name}: ${h.sentence.slice(0, 120)}`).join('; ') }),
         );
       }
       if (gate.reasons.includes('MATT12425_JOINED')) {
@@ -3086,9 +3073,7 @@ export async function stageSingleRound(
           .flatMap(f => f.answering_blocks)
           .join('; ');
         retryNoteParts.push(
-          `MATTHEW 1:24-25 JOINED-SENTENCE CHECK -- computed by the system from your draft (${blockList || 'Matthew 1:18/1:25'}). ` +
-            'Your answer to Matthew 1:18 or Matthew 1:25 omits the continuous colon-joined KJV sentence across Matthew 1:24-25. ' +
-            'Include the exact joined string verbatim inside your Matthew 1:18/1:25 answer: "took unto him his wife: And knew her not till" (Matthew 1:24-25).',
+          setIn(ownText(own, 'NOTE_MATTHEW_1_24_25'), { BLOCKS: blockList || 'Matthew 1:18/1:25' }),
         );
       }
       if (gate.reasons.includes('D3_ORACLE_WITNESS')) {
@@ -3115,33 +3100,30 @@ export async function stageSingleRound(
           missingDetails.push(`pressed-verse required witnesses: ${reqParts.join('; ')}`);
         }
         retryNoteParts.push(
-          'ORACLE LINK-ROUND WITNESS CHECK -- computed by the system from your draft. ' +
-            'Your Round 3 Link Examination omits required witnesses that must be laid in Round 3 so Round 4 needs zero new verses: ' +
-            (missingDetails.join(' | ') || 'missing required witnesses') +
-            '. Quote each missing KJV witness verbatim inside its answering block across [L1]-[L4] (cite verses only by book, chapter, and verse; never mention prompts, sights, guards, or served rows).',
+          setIn(ownText(own, 'NOTE_WITNESS'), { MISSING: missingDetails.join(' | ') || 'missing required witnesses' }),
         );
       }
       if (gate.reasons.includes('LAYB')) {
         const without = layCheck.missing_blocks;
         retryNoteParts.push(
-          'LAYER STRUCTURE: each block carries [L1], [L2], [L3] and [L4].' +
-            (without.length > 0 ? ` These blocks do not: ${without.map(b => `"${b}"`).join('; ')}.` : ''),
+          own.NOTE_LAYERS + (without.length > 0 ? setIn(own.NOTE_LAYERS_MISSING, { BLOCKS: without.map(b => `"${b}"`).join('; ') }) : ''),
         );
       }
       if (pinMisses.length) {
-        retryNoteParts.push(`PIN CHECK: ${pinMisses.join('; ')}.${roundKey !== 'C3' ? ` ${PIN_RULE}` : ''}`);
+        retryNoteParts.push(setIn(roundKey === 'C3' ? ownText(own, 'NOTE_PIN_ROUND_3') : own.NOTE_PIN, { MISSES: pinMisses.join('; ') }));
       }
       if (!c3g.pass) {
         const missSet = new Set([...c3g.missing, ...c3g.unanswered]);
         retryNoteParts.push(
-          'PRESS CHECK -- computed by the system from the transcript, not by a model. Your Link Examination ' +
-            (c3g.missing.length ? `does not quote the MEANS of ${c3g.missing.join(', ')}. ` : '') +
-            (c3g.unanswered.length ? `quotes the MEANS of ${c3g.unanswered.join(', ')} but gives no layer that answers it. ` : '') +
-            'Under "Answers to the presses" answer each press below: first the line MEANS [CR3] <id>: "<the MEANS, word for word>", then the layers ([L1] to [L4]) that meet that meaning:\n' +
-            presses
+          setIn(ownText(own, 'NOTE_PRESS'), {
+            FAULTS:
+              (c3g.missing.length ? setIn(ownText(own, 'NOTE_PRESS_MISSING'), { IDS: c3g.missing.join(', ') }) : '') +
+              (c3g.unanswered.length ? setIn(ownText(own, 'NOTE_PRESS_UNANSWERED'), { IDS: c3g.unanswered.join(', ') }) : ''),
+            PRESSES: presses
               .filter(p => missSet.has(p.id))
               .map(p => `${p.id} (LINK ${p.n}) ${p.ref} -- MEANS: "${p.means}"`)
               .join('\n'),
+          }),
         );
       }
       if (!c4g.pass) {
@@ -3150,23 +3132,16 @@ export async function stageSingleRound(
         const want = new Set([...c4g.missing, ...misquotedIds]);
         const wanted = grants.filter(g => want.has(`G${g.g}`)).map(g => `G${g.g} [${g.round}] "${g.text}"`);
         retryNoteParts.push(
-          "OPPONENT'S GRANTS CHECK -- computed by the system from the transcript, not by a model. Your Closing Statement " +
-            (c4g.section ? '' : "has no OPPONENT'S GRANTS section. ") +
-            (c4g.missing.length ? `leaves out ${c4g.missing.join(', ')}. ` : '') +
-            (misquotedIds.length ? `misquotes ${misquotedIds.join(', ')}. ` : '') +
-            "Open your Closing Statement with the OPPONENT'S GRANTS section listing each G line verbatim with its round and SUPPORTS: <claim> or SUPPORTS: none -- <why>" +
+          setIn(ownText(own, 'NOTE_GRANTS'), {
+            FAULTS:
+              (c4g.section ? '' : ownText(own, 'NOTE_GRANTS_NO_SECTION')) +
+              (c4g.missing.length ? setIn(ownText(own, 'NOTE_GRANTS_MISSING'), { IDS: c4g.missing.join(', ') }) : '') +
+              (misquotedIds.length ? setIn(ownText(own, 'NOTE_GRANTS_MISQUOTED'), { IDS: misquotedIds.join(', ') }) : ''),
+          }) +
             (wanted.length ? `:\n${wanted.join('\n')}` : '.'),
         );
       }
-      const fullReissueNote =
-        roundKey === 'D3'
-          ? "REISSUE THE COMPLETE ROUND IN FULL: include EVERY Defender LINK 1..N answer block (responding to every premise listed against the defender in [DR2]) AND the complete CHALLENGER'S UNSUPPORTED-L4 PREMISES section. Do NOT emit a partial patch or omit any LINK block."
-          : roundKey === 'C2'
-            ? 'REISSUE THE COMPLETE ROUND IN FULL: include your full round-2 challenge AND the complete UNSUPPORTED-L4 PREMISES section ending with PREMISE COUNT: <number>. Do NOT emit a partial patch or drop existing sections.'
-            : roundKey === 'C3'
-              ? 'REISSUE THE COMPLETE ROUND IN FULL: include EVERY Challenger LINK 1..N answer block (responding to every premise listed against the challenger in [CR3]) AND the complete "Answers to the presses" section (with every MEANS [CR3] P<k>: "<verbatim>" line and its [L1]-[L4] layers). Do NOT emit a partial patch or omit any LINK block or press answer.'
-              : `REISSUE THE COMPLETE ROUND ${roundKey} IN FULL with the violation(s) fixed. Do NOT emit a partial patch or drop existing sections.`;
-      retryNoteParts.push(fullReissueNote);
+      retryNoteParts.push([own.REISSUE_ROUND_1, own.REISSUE_ROUND_2, own.REISSUE_ROUND_3, own.REISSUE_ROUND_4][Number(roundKey[1]) - 1]);
       const retryUserMsg = {
         role: 'user',
         content: retryNoteParts.join('\n\n') || `Correct violations (${resendReasons.join(', ')}) in round ${roundKey} and reissue cleanly.`,
@@ -3460,7 +3435,7 @@ export async function stageSingleRoundRetry(
       retryPostureWarnings,
     );
   }
-  const baseCallMessages = injectDebaterPostureMessages(pending.call_messages, retryDebPostureEx);
+  const baseCallMessages = injectDebaterPostureMessages(pending.call_messages, retryDebPostureEx, addedTextsOf(pending.side, cp.request[pending.side].profile).POSTURE);
   const retryMsgs = [
     ...baseCallMessages,
     { role: 'assistant', content: pending.first_text },

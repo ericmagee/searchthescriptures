@@ -141,8 +141,9 @@ function injectRolePostureMessages(
 export function injectDebaterPostureMessages(
   messages: Array<{ role: string; content: string }>,
   exchange: { placed?: boolean; exchange?: Array<{ role: string; content: string }> } | null | undefined,
+  posture: string = DEBATER_POSTURE_PROMPT,
 ): Array<{ role: string; content: string }> {
-  return injectRolePostureMessages(messages, exchange, DEBATER_POSTURE_PROMPT);
+  return injectRolePostureMessages(messages, exchange, posture);
 }
 
 export function injectWriterPostureMessages(

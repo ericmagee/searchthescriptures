@@ -20,6 +20,7 @@ import {
 } from '../core/frozen_keystone.ts';
 import type { KeystoneSide } from '../core/frozen_keystone.ts';
 import { injectDebaterPostureMessages } from '../core/debater_posture.ts';
+import { addedTextsOf, setIn, type AddedTexts } from '../core/debater_added_texts.ts';
 import { extractDashboardJsonObject } from '../core/bad_testimony_dashboard.ts';
 import { injectEnforcerPostureTurns } from '../prompts/panel_prompts.ts';
 import { resolveEnforcerFailoverChain, seatMaxTokens } from './stages_panel.ts';
@@ -40,6 +41,11 @@ export const notApprovedOpening = (topic: string, undecided: string): string =>
     ...(undecided ? [`What it leaves undecided: "${withStop(undecided)}"`] : []),
     'If the line you return is not approved, your keystone is NULL and your side cannot win.',
   ].join(' ');
+const notApproved = (own: AddedTexts, topic: string, undecided: string): string =>
+  setIn(own.KEYSTONE_NOT_APPROVED, {
+    TOPIC: withStop(topic),
+    UNDECIDED: undecided ? setIn(own.KEYSTONE_UNDECIDED, { UNDECIDED: withStop(undecided) }) : '',
+  });
 /** The page back to a side that declared no keystone (W4, W3 and W1, Wall 20771, 3 b). */
 export const NONE_DECLARED_OPENING =
   'You declared no keystone: your DECLARED CHAIN is missing, or its last link has no words. If the chain you return has no keystone, your keystone is NULL and your side cannot win.';
@@ -90,9 +96,9 @@ const withRecord = (cp: DebateCheckpoint, rec: KeystoneLineRecord): DebateCheckp
   keystone_lines: [...(cp.keystone_lines || []).filter(r => r.round_key !== rec.round_key), rec],
 });
 
-const keystoneFaultOpenings = (faults: string[]): string[] => [
-  ...(faults.some(f => f !== 'MORE_THAN_ONE_SENTENCE') ? [MARK_OPENING] : []),
-  ...(faults.includes('MORE_THAN_ONE_SENTENCE') ? [ONE_SENTENCE_OPENING] : []),
+const keystoneFaultOpenings = (own: AddedTexts, faults: string[]): string[] => [
+  ...(faults.some(f => f !== 'MORE_THAN_ONE_SENTENCE') ? [own.KEYSTONE_MARK] : []),
+  ...(faults.includes('MORE_THAN_ONE_SENTENCE') ? [own.KEYSTONE_ONE_SENTENCE] : []),
 ];
 
 /** The keystone lines of the other side that stood before this round. */
@@ -101,25 +107,26 @@ const others = (cp: DebateCheckpoint, roundKey: RoundKey): string[] => keystoneL
 /** What the page of this round says; '' where the line stands as it should, or there is nothing to compare. */
 export function keystoneLinePage(cp: DebateCheckpoint, roundKey: RoundKey, refused?: KeystoneApproval): string {
   const side = sideOf(roundKey);
+  const own = addedTextsOf(side, String(cp.request?.[side]?.profile || ''));
   const text = String(cp.rounds[MAP_KEY[roundKey]] || '');
   const declared = declaredKeystone(firstRound(cp, side), upper(side));
   if (roundKey[1] === '1') {
     const once = cp.pending_keystone_line?.chain_sent === true;
-    if (!keystoneWords(declared.claim)) return text.trim() ? [NONE_DECLARED_OPENING, declared.link ? CHAIN_CLOSING : WHOLE_CHAIN_CLOSING].join('\n') : '';
+    if (!keystoneWords(declared.claim)) return text.trim() ? [own.KEYSTONE_NONE_DECLARED, declared.link ? own.KEYSTONE_CHAIN_AGAIN : own.KEYSTONE_WHOLE_CHAIN_AGAIN].join('\n') : '';
     const openings = [
-      ...(once ? [] : keystoneFaultOpenings(declared.faults)),
-      ...(refused ? [notApprovedOpening(topicOf(cp), refused.undecided)] : []),
+      ...(once ? [] : keystoneFaultOpenings(own, declared.faults)),
+      ...(refused ? [notApproved(own, topicOf(cp), refused.undecided)] : []),
     ];
-    return openings.length > 0 ? [...openings, CHAIN_CLOSING].join('\n') : '';
+    return openings.length > 0 ? [...openings, own.KEYSTONE_CHAIN_AGAIN].join('\n') : '';
   }
   if (!declared.line) return '';
   const c = checkKeystoneLine(declared.line, text, others(cp, roundKey));
   if (c.state === 'SAME') return '';
   return [
-    c.state === 'MISSING' ? HEADING_OPENING : DIFFERS_OPENING,
-    `YOUR DECLARED LINE: ${c.declared}`,
-    ...(c.state === 'DIFFERENT' ? [`THE LINE OF THIS ROUND: ${c.wrote}`] : []),
-    RETYPE_CLOSING,
+    c.state === 'MISSING' ? own.KEYSTONE_HEADING : own.KEYSTONE_DIFFERS,
+    setIn(own.KEYSTONE_DECLARED_LINE, { LINE: c.declared }),
+    ...(c.state === 'DIFFERENT' ? [setIn(own.KEYSTONE_LINE_OF_THIS_ROUND, { LINE: String(c.wrote) })] : []),
+    own.KEYSTONE_RETYPE,
   ].join('\n');
 }
 
@@ -277,6 +284,7 @@ export async function stageKeystoneLine(cpIn: DebateCheckpoint, transports: Orch
         messages: injectDebaterPostureMessages(
           [...(cp.conversation_history?.[side] || [{ role: 'assistant', content: text }]), { role: 'user', content: page }],
           cp.debater_posture_exchanges?.[side],
+          addedTextsOf(side, String(cp.request?.[side]?.profile || '')).POSTURE,
         ),
         stepDeadlineMs,
       });

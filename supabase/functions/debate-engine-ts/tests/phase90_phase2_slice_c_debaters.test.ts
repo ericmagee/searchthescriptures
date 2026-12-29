@@ -18,6 +18,7 @@ import {
   type BadTestimonyDashboardState,
   type Phase2LedgerEntry,
 } from '../core/bad_testimony_dashboard.ts';
+import { addedTextsOf } from '../core/debater_added_texts.ts';
 import type { CanonicalChecklist } from '../core/verdict_ledger.ts';
 import { stageSingleRound, stageSingleRoundRetry } from '../orchestrator/stages_rounds.ts';
 import type { DebateCheckpoint, OrchestratorTransports, SeatResolution } from '../orchestrator/types.ts';
@@ -45,6 +46,8 @@ import {
   POSTURE_PART2,
 } from '../prompts/panel_prompts.ts';
 import { overrideTwoApproversEnabled } from '../core/panel_pipeline.ts';
+
+const ORACLE_ONLY_START = 'Where a line you hold stood on two lower layers, quote them, in open words';
 
 function md5Lf(text: string): string {
   return createHash('md5').update(text.replace(/\r\n/g, '\n'), 'utf8').digest('hex');
@@ -699,9 +702,9 @@ test('Slice (c) Test 7: End-to-end stageSingleRound (D1/C1/D3/C3/D4/C4) & stageS
   const cpOff = makeBaseCheckpoint(false, ledger);
   await stageSingleRound(cpOff, transports, 'D3');
   await stageSingleRound(cpOff, transports, 'C3');
-  assert.equal(capturedCalls[0].messages[0].content.includes(PHASE2_B1_BAD_TESTIMONY_RULE), false);
+  assert.equal(capturedCalls[0].messages[0].content.includes('BAD TESTIMONY (both sides):'), false);
   assert.equal(capturedCalls[0].messages[capturedCalls[0].messages.length - 1].content.includes('YOUR OPEN ENTRIES'), false);
-  assert.equal(capturedCalls[1].messages[0].content.includes(PHASE2_B1_BAD_TESTIMONY_RULE), false);
+  assert.equal(capturedCalls[1].messages[0].content.includes('BAD TESTIMONY (both sides):'), false);
   assert.equal(capturedCalls[1].messages[capturedCalls[1].messages.length - 1].content.includes('YOUR OPEN ENTRIES'), false);
 
   capturedCalls.length = 0;
@@ -719,23 +722,25 @@ test('Slice (c) Test 7: End-to-end stageSingleRound (D1/C1/D3/C3/D4/C4) & stageS
 
   const byStage = new Map(capturedCalls.map(c => [c.stage, c]));
 
+  // The words each seat reads are its own fixed file (phase324).
+  const oracleRules = addedTextsOf('defender', 'oracle').STANDING_RULES;
+  const plainRules = String(addedTextsOf('challenger', 'plain').STANDING_RULES_PAGE_WITHOUT_DD2);
   // D1 (Oracle Defender): B1+B2+C1+C3 in system, ZERO YOUR OPEN ENTRIES in user
   const d1Sys = byStage.get('ROUND_D1')!.messages[0].content;
   const d1User = byStage.get('ROUND_D1')!.messages[byStage.get('ROUND_D1')!.messages.length - 1].content;
-  assert.ok(d1Sys.includes(PHASE2_B1_BAD_TESTIMONY_RULE));
+  assert.ok(d1Sys.includes(oracleRules));
   assert.ok(d1Sys.includes(PHASE2_B2_KEYSTONE_CONCEDE_RULE));
   assert.ok(d1Sys.includes(PHASE2_C1_DEBATERS_ADD));
-  assert.ok(d1Sys.includes(PHASE2_C3_ORACLE_ONLY));
   assert.equal(d1User.includes('YOUR OPEN ENTRIES'), false);
 
   // C1 (Plain Challenger): B1+B2+C1 in system, NEVER C3, ZERO YOUR OPEN ENTRIES in user
   const c1Sys = byStage.get('ROUND_C1')!.messages[0].content;
   const c1User = byStage.get('ROUND_C1')!.messages[byStage.get('ROUND_C1')!.messages.length - 1].content;
-  assert.ok(c1Sys.includes(PHASE2_B1_BAD_TESTIMONY_RULE));
+  assert.ok(c1Sys.includes(plainRules));
   assert.ok(c1Sys.includes(PHASE2_B2_KEYSTONE_CONCEDE_RULE));
   // The plain page of the round holds no DD-2, so the line names none (A7 of Part 11, Wall 19827 A).
   assert.ok(c1Sys.includes(PHASE2_C1_DEBATERS_ADD_WITHOUT_DD2) && !c1Sys.includes(PHASE2_C1_DEBATERS_ADD));
-  assert.equal(c1Sys.includes(PHASE2_C3_ORACLE_ONLY), false);
+  assert.equal(c1Sys.includes(ORACLE_ONLY_START), false);
   assert.equal(c1User.includes('YOUR OPEN ENTRIES'), false);
 
   // D3 (Oracle Defender): own OPEN entry with hydrated KJV verse text + served lexicon, ZERO Challenger entry, NO R4 sentence
@@ -754,7 +759,7 @@ test('Slice (c) Test 7: End-to-end stageSingleRound (D1/C1/D3/C3/D4/C4) & stageS
   assert.equal(c3User.includes('Defender-only-open-bt-entry-XYZ.'), false);
   assert.equal(c3User.includes('Secret DG-8'), false);
   assert.equal(c3User.includes('Secret Sight 32'), false);
-  assert.equal(c3User.includes(PHASE2_C3_ORACLE_ONLY), false);
+  assert.equal(c3User.includes(ORACLE_ONLY_START), false);
 
   // D4: includes R4 extra sentence
   const d4User = byStage.get('ROUND_D4')!.messages[byStage.get('ROUND_D4')!.messages.length - 1].content;
@@ -795,7 +800,7 @@ test('Slice (c) Test 7: End-to-end stageSingleRound (D1/C1/D3/C3/D4/C4) & stageS
   await stageSingleRoundRetry(cpRetry, transports, 'D3');
   const d3bCall = capturedCalls.find(c => c.stage === 'ROUND_D3B');
   assert.ok(d3bCall, 'ROUND_D3B should have been called');
-  assert.ok(d3bCall!.messages[0].content.includes(PHASE2_B1_BAD_TESTIMONY_RULE));
-  assert.ok(d3bCall!.messages[0].content.includes(PHASE2_C3_ORACLE_ONLY));
+  assert.ok(d3bCall!.messages[0].content.includes('BAD TESTIMONY (both sides):'));
+  assert.ok(d3bCall!.messages[0].content.includes(ORACLE_ONLY_START));
   assert.ok(d3bCall!.messages.some(m => m.content.includes('YOUR OPEN ENTRIES. Each line below is your own words')));
 });
