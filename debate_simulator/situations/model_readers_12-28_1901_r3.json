@@ -1,0 +1,32 @@
+{
+ "name": "model_readers_12-28_1901_r3",
+ "about": "PAID, NOT RELEASED (Wall 21194, 4). Both Dashboard readers are asked again, with the form that makes them read the quoted rows together before they refuse, on the page after Round 3 of the debate of 12-28 19:01. Stored: the Oracle as Defender, entry 1, taken by GLM and refused by Luna. Without --pay it shows the page and the price. The readers of the facts, the enforcers and the judges are not asked.",
+ "engine": "9d4a8ef13",
+ "start": {
+  "material": "start_2026-12-28_1901.json.gz",
+  "step": "PHASE2_READINGS_R3_STEP1",
+  "entries": [
+   {
+    "num": 1,
+    "side": "DEFENDER",
+    "round": "CR1",
+    "quote": "So Joseph knew Mary his wife within the espousal, before the withholding that begins at the taking.",
+    "class": "CLASS 1",
+    "link_id": "D5",
+    "entered_after_round": 2
+   }
+  ]
+ },
+ "recorded_dashboard": true,
+ "values": {
+  "dashboard": {}
+ },
+ "models": [
+  {
+   "stage": "BAD_TESTIMONY_P5_.*",
+   "expect_tokens": 12000
+  }
+ ],
+ "budget_usd": 0.5,
+ "stop": "ROUND_D4"
+}

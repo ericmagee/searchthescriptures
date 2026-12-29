@@ -1,0 +1,21 @@
+{
+ "name": "model_readers_12-25_2039_r4",
+ "about": "PAID, NOT RELEASED (Wall 21194, 4). Both Dashboard readers are asked again, with the form that makes them read the quoted rows together before they refuse, on the page after Round 4 of the debate of 12-25 20:39. Stored: the Oracle as Defender, entry 1, refused by both. Without --pay it shows the page and the price. The readers of the facts, the enforcers and the judges are not asked.",
+ "engine": "9d4a8ef13",
+ "start": {
+  "material": "start_2026-12-25_2039.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "values": {
+  "dashboard": {}
+ },
+ "models": [
+  {
+   "stage": "BAD_TESTIMONY_P5_.*",
+   "expect_tokens": 12000
+  }
+ ],
+ "budget_usd": 0.5,
+ "stop": "PANEL_BUILD"
+}
