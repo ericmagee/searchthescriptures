@@ -110,6 +110,7 @@ export const WORKING_BUILDS: readonly string[] = [
   'MISSED_PRESS_FAILS_CHALLENGER_LINK_ENABLED',
   // The judges' words for it, each seat its own (Walls 20905 C, 20907, 20912, 20915).
   'MISSED_PRESS_WORDS_DEFENDER_ENABLED',
+  'MISSED_PRESS_WORDS_CHALLENGER_ENABLED',
 ];
 
 /**
