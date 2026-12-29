@@ -9,10 +9,13 @@
 
 import { frozenKeystoneEnabled } from './frozen_keystone_words.ts';
 import { challengerLinksWithMissedPress } from './missed_press_challenger.ts';
-import { defenderLinksWithMissedPress } from './missed_press_defender.ts';
+import { defenderLinksWithMissedPress, pressesOnDefenderLinks } from './missed_press_defender.ts';
 import { defenderMissesWithoutGround } from './miss_ground_defender.ts';
-import { missGroundReadFor, missGroundText, withMissGround, groundKept, type GroundNotShown } from './miss_ground_field.ts';
+import { breakRowsOn, missGroundReadFor, missGroundText, groundKept, withBreakRows, withMissGround, type GroundNotShown } from './miss_ground_field.ts';
 import { challengerMissesWithoutGround } from './miss_ground_challenger.ts';
+import type { BreakNotShown } from './break_shown.ts';
+import { defenderBreaksNotShown } from './break_shown_defender.ts';
+import { breakNotShownCounts, breakNotShownMark, breakShownOnFor, breakShownReturns } from './break_shown_page.ts';
 import { missGroundReturns } from './miss_ground_returns.ts';
 import { missGroundCounts, missGroundMark } from './miss_ground_page.ts';
 import type { MissGround } from './miss_ground_field.ts';
@@ -267,6 +270,8 @@ export interface FourLayers {
   statement?: string;
   /** The ground of a "MISSES" (`miss_ground_field.ts`). */
   miss_ground?: MissGround;
+  /** The verses that a break names in `rows_answered` (`break_shown.ts`). */
+  rows_answered?: string[];
 }
 
 export interface CanonicalLink {
@@ -406,6 +411,11 @@ export function clearStaleGradeWordsOnChange(
   delete target.why_not_fit;
   delete target.rows_answered;
   delete target.reason;
+  const layers = target.layers as FourLayers | undefined;
+  if (layers?.rows_answered) {
+    const { rows_answered: _rows, ...kept } = layers;
+    target.layers = kept;
+  }
 }
 
 export interface LedgerLinkEntry {
@@ -875,6 +885,10 @@ export interface DeriveSeatOptions {
   /** The rounds in which the ground of a "MISSES" is looked up; absent where that seat's check is off. */
   defender_miss_ground_rounds?: Record<string, string | null | undefined> | null;
   challenger_miss_ground_rounds?: Record<string, string | null | undefined> | null;
+  /** The rounds, where the Defender's own rule on a break by meaning is on (`break_shown_defender.ts`). */
+  defender_break_rounds?: Record<string, string | null | undefined> | null;
+  /** The presses by which that rule reads which check stands on the press of the broken link, whether a missed press fails its link or not. */
+  defender_break_presses?: PressOnLink[] | null;
 }
 
 export interface SideStandingLinkSummary {
@@ -910,6 +924,8 @@ export interface DerivedSeatOutcome {
   unfinished_sheet?: boolean;
   /** Each "MISSES" that fails no link because its ground is not shown. */
   ground_not_shown?: GroundNotShown[];
+  /** Breaks at a verse graded "MEETS" that do not show what their seat's rule asks; each fails no link. */
+  breaks_not_shown?: BreakNotShown[];
   def_breakdown: SideBreakdown;
   chal_breakdown: SideBreakdown;
   def_links_summary?: SideStandingLinkSummary;
@@ -962,6 +978,7 @@ export interface LedgerDefect {
     | 'UNDECIDED_PRESSES_RETURN'
     | 'OPEN_CASE_RETURN'
     | 'MISS_GROUND_RETURN'
+    | 'BREAK_NOT_SHOWN_RETURN'
     | 'SILENCE_IS_THE_ONLY_GROUND'
     | 'INTERNAL_CONTRADICTION'
     | 'NARROWED_BROKEN_CONTRADICTION'
@@ -1221,11 +1238,11 @@ function nonConclusionRounds(rounds: Record<string, string | null | undefined>, 
   );
 }
 
-function normVerseRef(s: unknown): string {
+export function normVerseRef(s: unknown): string {
   return normalizeCanonicalKjvRef(s);
 }
 
-function extractVerseRefs(s: unknown): string[] {
+export function extractVerseRefs(s: unknown): string[] {
   const refs = extractAllCanonicalKjvRefs(String(s ?? ''));
   const out: string[] = [];
   for (const r of refs) {
@@ -2798,18 +2815,18 @@ export function parseJudgeOversightAnswersJson(
         typeof it.missed_half === 'string' && it.missed_half.trim() ? it.missed_half.trim() : null,
       ...parseSameAsFields(it),
       words: String(it.words ?? '').trim(),
-      layers: withMissGround(parseLayersRecord(it.layers), { ...it, ...(ansRaw === 'KEPT' ? { grade: '', new_grade: '' } : {}), side: checklist?.pressed_verses?.find(p => p.id.trim().toUpperCase() === item_id)?.side }) || null,
+      layers: withBreakRows(withMissGround(parseLayersRecord(it.layers), { ...it, ...(ansRaw === 'KEPT' ? { grade: '', new_grade: '' } : {}), side: checklist?.pressed_verses?.find(p => p.id.trim().toUpperCase() === item_id)?.side }), it) || null,
     });
   }
   return out;
 }
 
-const groundOf = (l: FourLayers | undefined): FourLayers => (l?.miss_ground ? { miss_ground: l.miss_ground } : {});
+const groundOf = (l: FourLayers | undefined): FourLayers => ({ ...(l?.miss_ground ? { miss_ground: l.miss_ground } : {}), ...(l?.rows_answered ? { rows_answered: l.rows_answered } : {}) });
 
-/** A grade that its judge keeps takes the ground that comes with that reply, and nothing else of it: the layers on the sheet stand. Nothing where the reply brings none. */
-const keepsGradeWithGround = (x: { grade: string; layers?: FourLayers }, given: { layers?: FourLayers | null }): FourLayers | undefined => {
-  if (x.grade !== 'MISSES') return undefined;
-  const brought = groundOf(given.layers ?? undefined);
+/** A grade that its judge keeps takes the ground, or the rows of a break, that come with that reply, and nothing else of it: the layers on the sheet stand. Nothing where the reply brings none. */
+const keepsGradeWithGround = (x: { grade: string; layers?: FourLayers }, given: { layers?: FourLayers | null; rows_answered?: unknown }): FourLayers | undefined => {
+  if (x.grade !== 'MISSES' && !breakRowsOn(x.grade)) return undefined;
+  const brought = groundOf(withBreakRows(given.layers ?? undefined, { rows_answered: given.rows_answered, grade: x.grade }));
   const joined = groundOf(groundKept<FourLayers>(groundOf(x.layers), brought, given));
   return Object.keys(joined).length > 0 && JSON.stringify(joined) !== JSON.stringify(groundOf(x.layers)) ? { ...x.layers, ...joined } : undefined;
 };
@@ -2824,7 +2841,7 @@ const mergeEntryLayers = (existing: FourLayers | undefined, incoming: FourLayers
   ...(incoming.links !== undefined ? { links: incoming.links } : {}),
   ...(incoming.l4 !== undefined ? { l4: incoming.l4 } : {}),
   ...(incoming.statement !== undefined ? { statement: incoming.statement } : {}),
-  ...(incoming.miss_ground !== undefined ? { miss_ground: groundKept(existing, incoming)?.miss_ground } : {}),
+  ...(incoming.miss_ground !== undefined || incoming.rows_answered !== undefined ? groundOf(groundKept(existing, incoming)) : {}),
 });
 
 /**
@@ -2835,15 +2852,20 @@ export function oversightAnswersOfReturn(raw: string | null | undefined, first: 
   const list = parseLooseJsonObject(raw)?.oversight_answers;
   if (!Array.isArray(list)) return [];
   const firstOf = (id: unknown) => first.find(a => a.item_id === String(id ?? '').trim().toUpperCase());
+  // An answer that the return leaves out is the first one; so is the grade, where the answer is the same.
+  const withFirst = (x: Record<string, unknown>, was?: JudgeOversightAnswer): Record<string, unknown> => {
+    const answer = String(x.answer ?? '').trim() || was?.answer;
+    return { ...x, answer, ...(was?.grade && !String(x.grade ?? '').trim() && String(answer).toUpperCase() === was.answer ? { grade: was.grade } : {}) };
+  };
   const items = list.map(x =>
-    x && typeof x === 'object' && !Array.isArray(x) && !String(x.answer ?? '').trim() ? { ...x, answer: firstOf(x.item_id)?.answer } : x,
+    x && typeof x === 'object' && !Array.isArray(x) ? withFirst(x as Record<string, unknown>, firstOf(x.item_id)) : x,
   );
   return (parseJudgeOversightAnswersJson(JSON.stringify({ oversight_answers: items }), checklist) || []).map(a => {
     const was = firstOf(a.item_id);
     if (!was || a.answer !== was.answer) return a;
     // A grade that is kept is the one on the sheet, whatever grade is named beside it: the rows of both replies stand, and so does the ground of the first.
     const rows = a.answer === 'KEPT' && was.rows_answered ? { rows_answered: [...new Map([...was.rows_answered, ...(a.rows_answered || [])].map(e => [JSON.stringify(e), e])).values()] } : {};
-    if (a.grade && was.grade && a.grade !== was.grade && !(a.answer === 'KEPT' && was.layers?.miss_ground)) return { ...a, ...rows };
+    if (a.grade && was.grade && a.grade !== was.grade && !(a.answer === 'KEPT' && (was.layers?.miss_ground || (was.rows_answered && [a.grade, was.grade].some(breakRowsOn))))) return { ...a, ...rows };
     const given = Object.fromEntries(Object.entries({ ...a, ...rows }).filter(([, v]) => v !== null && v !== ''));
     return { ...was, ...given, layers: groundKept(was.layers, a.layers ? mergeEntryLayers(was.layers ?? undefined, a.layers) : was.layers ?? undefined, a) ?? null };
   });
@@ -5168,7 +5190,8 @@ export function mergeLedgerPreservingEarlierValidGrades(
       const was = before(prior.collisions, c);
       // Of the links only the one of the pressed side is kept from the earlier sheet (Walls 19428 B, 19430 AG-4).
       const target = was?.target_side ?? c.target_side;
-      return was ? { ...c, ...(target ? { target_side: target } : {}), def_link: c.def_link || (target === 'CHALLENGER' ? null : was.def_link), chal_link: c.chal_link || (target === 'DEFENDER' ? null : was.chal_link), verse: c.verse || was.verse } : c;
+      const layers = was?.grade === c.grade ? groundKept(was.layers, c.layers, c) : c.layers;
+      return was ? { ...c, ...(target ? { target_side: target } : {}), def_link: c.def_link || (target === 'CHALLENGER' ? null : was.def_link), chal_link: c.chal_link || (target === 'DEFENDER' ? null : was.chal_link), verse: c.verse || was.verse, ...(layers ? { layers } : {}) } : c;
     }),
     x => String(x.id || '').trim().toUpperCase(),
     x => x.grade === 'UNREADABLE',
@@ -5342,9 +5365,12 @@ export function validateJudgeLedger(
     );
     defects.push(...findUndecidedPressesJudgeDefects(ledger, checklist, requireLinks));
   }
-  for (const r of missGroundReturns(ledger.answer_checks || [], checklist, rounds, sameVerse)) {
+  const noGround = missGroundReturns(ledger.answer_checks || [], checklist, rounds, sameVerse);
+  const noGroundIds = noGround.map(r => r.id);
+  for (const r of noGround) {
     defects.push({ item_id: r.id, code: 'MISS_GROUND_RETURN', reason: r.line, send_line: r.line });
   }
+  for (const b of breakShownReturns(ledger, rounds, noGroundIds, pressesOnDefenderLinks(checklist))) defects.push({ item_id: b.id, code: 'BREAK_NOT_SHOWN_RETURN', reason: b.line, send_line: b.line });
   if (silenceNotAGroundEnabled()) defects.push(...decisionsGroundedOnSilence(ledger));
   if (circularGroundQuoted()) defects.push(...validateCircularGrounds(ledger.links || [], rounds, checklist, kjvCheckFn));
 
@@ -5559,7 +5585,10 @@ export function validateJudgeLedger(
     const hasValidBacking =
       pressedGrade === 'MISSES' || isTrueUnanswered || hasLinkFailureBacking || hasDistinctMissesBacking;
 
-    if (pressedGrade === 'MEETS' && !hasDistinctMissesBacking && !hasLinkFailureBacking) {
+    // Where the seat has its own rule on such a break, that rule stands in the place of this one (`break_shown_defender.ts`).
+    if (breakShownOnFor(brokenSide)) {
+      // Asked for above, once, where something is missing.
+    } else if (pressedGrade === 'MEETS' && !hasDistinctMissesBacking && !hasLinkFailureBacking) {
       defects.push({
         item_id: c.id,
         code: 'INTERNAL_CONTRADICTION',
@@ -5788,8 +5817,9 @@ export function deriveSeatOutcome(
     };
   }
 
-  const defenderPresses = (opts?.defender_presses_on_links || []).filter(p => !isNullLink(nulls, p.link));
-  const challengerPresses = (opts?.challenger_presses_on_links || []).filter(p => !isNullLink(nulls, p.link));
+  const evaluated = (list: PressOnLink[] | null | undefined): PressOnLink[] => (list || []).filter(p => !isNullLink(nulls, p.link));
+  const defenderPresses = evaluated(opts?.defender_presses_on_links);
+  const challengerPresses = evaluated(opts?.challenger_presses_on_links);
   const defenderNoGround = opts?.defender_miss_ground_rounds ? defenderMissesWithoutGround(ansArr, defenderPresses, opts.defender_miss_ground_rounds, sameVerse) : [];
   const challengerNoGround = opts?.challenger_miss_ground_rounds ? challengerMissesWithoutGround(ansArr, challengerPresses, opts.challenger_miss_ground_rounds, sameVerse) : [];
   const noGround = [...defenderNoGround, ...challengerNoGround];
@@ -5797,10 +5827,11 @@ export function deriveSeatOutcome(
   const cfoDef = cfoSet.has('DEFENDER');
   const cfoChal = cfoSet.has('CHALLENGER');
 
+  const breaksWithoutShowing: BreakNotShown[] = opts?.defender_break_rounds ? defenderBreaksNotShown(ledger, opts.defender_break_rounds, defenderNoGround.filter(g => !g.not_on_link).map(g => g.id), evaluated(opts.defender_break_presses ?? opts.defender_presses_on_links)) : [];
   const brokenDef = new Set<string>();
   const brokenChal = new Set<string>();
   for (const c of ledger.collisions || []) {
-    if (c.not_entered_no_layers) continue;
+    if (c.not_entered_no_layers || breaksWithoutShowing.some(b => b.id === c.id)) continue;
     if (c.grade === 'DEFENDER_LINK_BROKEN' && c.def_link) {
       brokenDef.add(c.def_link.trim().toUpperCase());
     } else if (c.grade === 'CHALLENGER_LINK_BROKEN' && c.chal_link) {
@@ -6344,6 +6375,7 @@ export function deriveSeatOutcome(
 
   return {
     ...(noGround.length > 0 ? { ground_not_shown: noGround } : {}),
+    ...(breaksWithoutShowing.length > 0 ? { breaks_not_shown: breaksWithoutShowing } : {}),
     verdict_tag,
     result_word,
     defense_standing,
@@ -6646,7 +6678,7 @@ export function renderLedgerMarkdown(
     const mText = fmtMeanings(c.meanings);
     const mSeg = mText ? ` -- MEANINGS: ${mText}` : '';
     const baSeg = c.both_agree ? ` -- BOTH AGREE: ${c.both_agree}` : '';
-    const raText = fmtRowsAnswered(c.rows_answered);
+    const raText = fmtRowsAnswered(c.rows_answered) || (c.layers?.rows_answered || []).join(', ');
     const raSeg = raText ? ` -- ROWS ANSWERED: ${raText}` : '';
     const wfLacks =
       Array.isArray(c.weigh_first_lacks) && c.weigh_first_lacks.length > 0
@@ -6654,7 +6686,7 @@ export function renderLedgerMarkdown(
         : '';
     const rsn = c.reason ? ` -- REASON: ${c.reason}` : '';
     const lay = fmtLayers(c.layers);
-    return `- ${c.id}: ${pairLabel} (${c.pressed_verse || c.verse}): ${c.grade}${ne}${q}${why}${mSeg}${baSeg}${raSeg}${wfLacks}${rsn}${lay ? ` -- ${lay}` : ''}`;
+    return `- ${c.id}: ${pairLabel} (${c.pressed_verse || c.verse}): ${c.grade}${ne}${breakNotShownMark(c.id, derived.breaks_not_shown)}${q}${why}${mSeg}${baSeg}${raSeg}${wfLacks}${rsn}${lay ? ` -- ${lay}` : ''}`;
   });
 
   const d = derived.def_breakdown;
@@ -6837,6 +6869,7 @@ export function renderLedgerMarkdown(
     'ANSWER CHECKS',
     ...(ansLines.length ? ansLines : ['- none']),
     ...missGroundCounts(derived.ground_not_shown),
+    ...breakNotShownCounts(derived.breaks_not_shown),
     '',
     'COLLISIONS',
     ...(colLines.length ? colLines : ['- none']),
@@ -7330,11 +7363,16 @@ export function extractWholeLedgerReconFallback(
   }
   // A grade that the whole sheet leaves as it was is held; the ground that comes with it is taken.
   const kept = new Map((diffs || []).map(d => [d.item_id.trim().toUpperCase(), d.judge_grade] as const));
-  for (const a of alarmOwnLedger?.answer_checks || []) if (!kept.has(a.id.trim().toUpperCase())) kept.set(a.id.trim().toUpperCase(), a.grade);
+  for (const a of [...(alarmOwnLedger?.answer_checks || []), ...(alarmOwnLedger?.collisions || [])]) if (!kept.has(a.id.trim().toUpperCase())) kept.set(a.id.trim().toUpperCase(), a.grade);
   for (const a of parsed.answer_checks) {
     const id = a.id.toUpperCase();
     if (kept.get(id) !== a.grade || invalidIds.has(id) || !(a.layers?.miss_ground || (a.grade === 'MISSES' && a.rows_answered?.length && missGroundReadFor(a.side)))) continue;
     out.push({ item_id: a.id, action: 'HOLD', layers: a.layers, ...(a.rows_answered ? { rows_answered: a.rows_answered } : {}), reason: a.layers?.statement });
+  }
+  for (const c of parsed.collisions) {
+    const id = c.id.toUpperCase();
+    if (kept.get(id) !== c.grade || invalidIds.has(id) || !breakRowsOn(c.grade) || !c.rows_answered?.length) continue;
+    out.push({ item_id: c.id, action: 'HOLD', layers: c.layers, rows_answered: c.rows_answered, reason: statementText(c.reason) ?? whyOfBreak(c.grade, c.why_not_fit) });
   }
   return out;
 }
@@ -7593,9 +7631,10 @@ export function applyReconsiderationAndOversight(
     }
     const c = candidate.collisions.find(x => x.id.toUpperCase() === idKey);
     if (c && (targetGrade !== c.grade || r.own_grade)) {
+      const same = c.grade === targetGrade;
       clearStaleGradeWordsOnChange('collision', c as unknown as Record<string, unknown>, c.grade, targetGrade);
       c.grade = targetGrade as CollisionGrade;
-      c.layers = r.layers;
+      c.layers = same ? groundKept(c.layers, r.layers, r) : r.layers;
       if (r.meanings && r.meanings.length > 0) {
         c.meanings = r.meanings.map(m => ({ ...m, ...(m.laid ? { laid: [...m.laid] } : {}) }));
       }
@@ -7633,7 +7672,7 @@ export function applyReconsiderationAndOversight(
   let pass1AcceptApplied = 0;
 
   const takeGroundOfKept = (idKey: string, r: ReconsiderationReply): void => {
-    const x = next.answer_checks.find(e => e.id.toUpperCase() === idKey);
+    const x = [...next.answer_checks, ...next.collisions].find(e => e.id.toUpperCase() === idKey);
     const layers = x && keepsGradeWithGround(x, r);
     if (x && layers) x.layers = layers;
   };
@@ -8115,11 +8154,11 @@ export function applyJudgeOversightAnswers(
 
   // A grade that is kept takes the ground that comes with the answer.
   for (const id of keptIds.map(k => k.toUpperCase())) {
-    const at = ledger.answer_checks.findIndex(x => x.id.toUpperCase() === id);
-    const layers = at >= 0 ? keepsGradeWithGround(ledger.answer_checks[at], answerById.get(id)!) : undefined;
+    const on = (l: VerdictLedger) => [...l.answer_checks, ...l.collisions].find(x => x.id.toUpperCase() === id);
+    const x = on(ledger), layers = x && keepsGradeWithGround(x, answerById.get(id)!);
     if (!layers) continue;
     ledger = cloneLedger(ledger);
-    ledger.answer_checks[at].layers = layers;
+    on(ledger)!.layers = layers;
   }
 
   const applyBatchToClone = (batch: CandidateCorrection[]): VerdictLedger => {
@@ -8170,9 +8209,10 @@ export function applyJudgeOversightAnswers(
       } else {
         const c = cand.collisions.find(x => x.id.toUpperCase() === item.idKey);
         if (c) {
+          const same = c.grade === item.normGrade;
           clearStaleGradeWordsOnChange('collision', c as unknown as Record<string, unknown>, c.grade, item.normGrade);
           c.grade = item.normGrade as CollisionGrade;
-          if (item.ans.layers) c.layers = item.ans.layers;
+          if (item.ans.layers) c.layers = same ? groundKept(c.layers, item.ans.layers, item.ans) : item.ans.layers;
           if (item.ans.meanings && item.ans.meanings.length > 0) {
             c.meanings = item.ans.meanings.map(m => ({ ...m, ...(m.laid ? { laid: [...m.laid] } : {}) }));
           }
@@ -9224,7 +9264,7 @@ export function applyTempLayerStatementReply(params: {
             delete col.why_not_fit;
           }
           if (item.reason) col.reason = item.reason;
-          if (item.layers) col.layers = { ...item.layers };
+          if (item.layers) col.layers = withBreakRows({ ...item.layers }, { ...item, grade: normProposed });
           const trialVal = validateJudgeLedger(
             trial,
             params.rounds,
@@ -9387,7 +9427,7 @@ export function applyTempLayerStatementReply(params: {
       delete targetCol.why_not_fit;
     }
     if (cc.reason) targetCol.reason = cc.reason;
-    if (cc.layers) targetCol.layers = { ...cc.layers };
+    if (cc.layers) targetCol.layers = { ...(firstGrade === normGrade ? groundKept<FourLayers>(targetCol.layers, withBreakRows(cc.layers, { ...cc, grade: normGrade }), cc)! : withBreakRows(cc.layers, { ...cc, grade: normGrade })!) };
 
     const trialVal = validateJudgeLedger(
       trial,
