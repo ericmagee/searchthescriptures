@@ -5,7 +5,7 @@
  * holds more than one word. In code the statement travels inside the layers of its decision.
  */
 import { withTestField } from './break_words.ts';
-import { withMissGround } from './miss_ground_field.ts';
+import { withBreakRows, withMissGround } from './miss_ground_field.ts';
 
 type Env = Record<string, string | undefined>;
 
@@ -42,7 +42,7 @@ export function statementOf(item: unknown): string | undefined {
 /** The layers of one entry with its statement in them. Unchanged while the switch is off or no statement is given. */
 export function withStatementOf<T extends { statement?: string }>(layers: T | undefined, item: unknown): T | undefined {
   const statement = decisionStatementsEnabled() ? statementOf(item) : undefined;
-  return withMissGround(statement ? ({ ...(layers || {}), statement } as T) : layers, item);
+  return withBreakRows(withMissGround(statement ? ({ ...(layers || {}), statement } as T) : layers, item), item);
 }
 
 /** `result_statement` as given: one text, or one text for each side. */
