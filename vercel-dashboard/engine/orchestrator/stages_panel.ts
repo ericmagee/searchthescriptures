@@ -337,6 +337,7 @@ import {
   type JudgeStatementEntry,
   type KjvCheckOutcome,
   type LedgerDefect,
+  type LedgerSide,
   type OversightFinalDecision,
   type OversightPendingFinding,
   type ReconsiderationReply,
@@ -6697,6 +6698,15 @@ function settledConcedes(cp: DebateCheckpoint, ledger: VerdictLedger): Set<strin
   return out;
 }
 
+/** The side and the link that a press is against, from the judge's sheet or, where that leaves it open, from the checklist. */
+function pressedLink(col: VerdictLedger['collisions'][number], checklist?: CanonicalChecklist | null): { side: LedgerSide; link: string } | null {
+  const side = collisionSideForCheck(col, checklist);
+  if (!side) return null;
+  const listed = checklist?.collisions?.find(c => String(c.id || '').trim().toUpperCase() === col.id.trim().toUpperCase());
+  const link = side === 'DEFENDER' ? col.def_link || listed?.def_link : col.chal_link || listed?.chal_link;
+  return { side, link: String(link || '').trim().toUpperCase() };
+}
+
 const refKey = (v: unknown): string => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
 
 /**
@@ -6765,11 +6775,10 @@ export function filterWaveBjReconDiffs(
   const keepBackPress = (d: ReturnType<typeof diffLedgerAgainstReference>[number], ledger: VerdictLedger, settled: Set<string>): boolean => {
     const id = d.item_id.trim().toUpperCase();
     const col = ledger.collisions.find(c => c.id.trim().toUpperCase() === id);
-    const side = col ? collisionSideForCheck(col, checklist) : null;
-    if (!col || !side) return false;
-    const listed = checklist?.collisions?.find(c => String(c.id || '').trim().toUpperCase() === id);
-    const link = side === 'DEFENDER' ? col.def_link || listed?.def_link : col.chal_link || listed?.chal_link;
-    if (link && settled.has(link.trim().toUpperCase())) return true;
+    const pressed = col ? pressedLink(col, checklist) : null;
+    if (!col || !pressed) return false;
+    const { side, link } = pressed;
+    if (link && settled.has(link)) return true;
     if (d.judge_grade !== 'STANDS' || d.enforcer_grade !== 'UNDERDETERMINED') return false;
     const verses = new Set(collisionVersesForCheck(col, checklist).map(refKey));
     const misses = enforcerMisses.filter(m => m.side === side && verses.has(m.verse));
@@ -7786,17 +7795,23 @@ async function runWaveBjOversightPhaseForOutcomes(
         });
       }
     }
+    const settled = settledConcedes(cp, j.verdict_ledger!);
     for (const c of j.verdict_ledger!.collisions) {
       const idUpper = c.id.toUpperCase();
       const r = replyById.get(idUpper);
       const acceptedGrade = resolveValidatedReconAcceptGrade(r, refById.get(idUpper));
       const effectiveGrade = acceptedGrade ?? c.grade;
       const useReplyMeta = Boolean(acceptedGrade) || r?.action === 'HOLD';
+      // A press that the judge turned undecided here is read by Final Oversight, however many judges were sent the change
+      // (Wall 20820 C 1): one open press keeps a link from being sustained. Where its link stands conceded it counts nothing.
+      const movedToUndecided =
+        acceptedGrade === 'UNDERDETERMINED' && c.grade !== 'UNDERDETERMINED' && !settled.has(pressedLink(c, cp.canonical_checklist)?.link || '');
       if (
         effectiveGrade === 'DEFENDER_LINK_BROKEN' ||
         effectiveGrade === 'CHALLENGER_LINK_BROKEN' ||
         r?.action === 'HOLD' ||
-        (Boolean(acceptedGrade) && blindMajorityDisagreedIds.has(idUpper))
+        (Boolean(acceptedGrade) && blindMajorityDisagreedIds.has(idUpper)) ||
+        movedToUndecided
       ) {
         const effPressed = (acceptedGrade ? r?.pressed_verse : undefined) || c.pressed_verse;
         const effQuoted = (acceptedGrade ? r?.quoted_answer : undefined) || c.quoted_answer;
