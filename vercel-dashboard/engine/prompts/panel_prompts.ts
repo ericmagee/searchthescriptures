@@ -2591,6 +2591,8 @@ export function buildReconsiderationUserPrompt(
     judge_grade: string;
     enforcer_grade: string;
     ref: EnforcerReferenceItem;
+    /** The misses that this grade rests on were kept back: its reason, its [L4] and the links to that [L4] are not printed. */
+    ground_kept_back?: boolean;
   }>,
   dualAlarm: boolean,
   phase2Notice = false,
@@ -2615,8 +2617,8 @@ export function buildReconsiderationUserPrompt(
         // A check graded MEETS needs no layers: where none are given, no empty line of them is printed (Wall 19377 C 4).
         (d.kind === 'answer_check' && !['l1', 'l2', 'l3', 'l4'].some(k => String(d.ref.layers[k as 'l1'] || '').trim())
           ? ''
-          : `   ENFORCER LAYERS: [L1] ${d.ref.layers.l1 || ''} | [L2] ${d.ref.layers.l2 || ''} | [L3] ${d.ref.layers.l3 || ''}${linksStr ? ` | [LINKS] ${linksStr}` : ''} | [L4] ${d.ref.layers.l4 || ''}\n`) +
-        `   ENFORCER REASON: ${d.ref.reason}` +
+          : `   ENFORCER LAYERS: [L1] ${d.ref.layers.l1 || ''} | [L2] ${d.ref.layers.l2 || ''} | [L3] ${d.ref.layers.l3 || ''}${d.ground_kept_back ? '' : `${linksStr ? ` | [LINKS] ${linksStr}` : ''} | [L4] ${d.ref.layers.l4 || ''}\n`}`) +
+        (d.ground_kept_back ? '' : `   ENFORCER REASON: ${d.ref.reason}`) +
         (lastWordsLine ? `\n   ${lastWordsLine}` : '') +
         (printed.has(d.item_id.trim().toUpperCase()) ? `\n${printed.get(d.item_id.trim().toUpperCase())}` : '')
       );
