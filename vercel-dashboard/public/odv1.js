@@ -107,6 +107,18 @@ function odBrokenKeystones(J){
  });
  return out.length?'<span style="white-space:normal">'+out.join('<br>')+'</span>':'';
 }
+/* A keystone that is NULL is named in the Summary as on the first page of the transcript: the side, its link and why. */
+function odNullKeystones(J){
+ var out=[];
+ (J||[]).forEach(function(j){
+  var m,re=/^(DEFENDER|CHALLENGER)(?: ([CD]\d+))? -- KEYSTONE NULL: ([^\n]+)$/gm,raw=String(j&&j.verdict_raw||'');
+  while((m=re.exec(raw))!==null){
+   var row=(m[1]==='DEFENDER'?'Defender':'Challenger')+(m[2]&&!/declared no keystone/.test(m[3])?', '+m[2]:'')+': '+esc(m[3].trim());
+   if(out.indexOf(row)<0)out.push(row);
+  }
+ });
+ return out.length?'<span style="white-space:normal">'+out.join('<br>')+'</span>':'';
+}
 function odJudgeWord(j,row){
  if(!j)return 'UNDERDETERMINED';
  var rw=String(j&&j.result_word||'').trim().toUpperCase();
@@ -118,8 +130,8 @@ function odJudgeWord(j,row){
   if(last)return last;
   var ld=odLedgerDetail(raw);
   if(ld){
-   var defStands=(ld.def_standing!=='COLLAPSED'&&ld.def_standing!=='KEYSTONE BROKEN'&&ld.keystone!=='BROKEN'&&ld.keystone!=='NULL');
-   var chalStands=(ld.chal_standing!=='COLLAPSED'&&ld.chal_standing!=='KEYSTONE BROKEN'&&ld.chal_keystone!=='BROKEN'&&ld.chal_keystone!=='NULL'&&(ld.def_standing!=='KEYSTONE NULL'||ld.chal_keystone==='HELD'));
+   var defStands=(ld.def_standing!=='COLLAPSED'&&ld.def_standing!=='KEYSTONE BROKEN'&&ld.def_standing!=='KEYSTONE NULL'&&ld.keystone!=='BROKEN'&&ld.keystone!=='NULL');
+   var chalStands=(ld.chal_standing!=='COLLAPSED'&&ld.chal_standing!=='KEYSTONE BROKEN'&&ld.chal_standing!=='KEYSTONE NULL'&&ld.chal_keystone!=='BROKEN'&&ld.chal_keystone!=='NULL'&&(ld.def_standing!=='KEYSTONE NULL'||ld.chal_keystone==='HELD'));
    return defStands?'DEFENDER WINS':(chalStands?'CHALLENGER WINS':'UNDERDETERMINED');
   }
   var rm,rLast=null,rRe=/^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RESULT[*_`]*\s*:\s*[*_`]*\s*(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)\b/gim;
@@ -136,6 +148,9 @@ function odJudgeWord(j,row){
  var cc=(j&&j.challenger_conceded_links!==null&&j.challenger_conceded_links!==undefined&&j.challenger_conceded_links!==''&&isFinite(Number(j.challenger_conceded_links)))?Number(j.challenger_conceded_links):NaN;
  var defCollapsed=(ds==='COLLAPSED'||ds==='KEYSTONE BROKEN'||ds==='KEYSTONE NULL'||(isFinite(dc)&&dc>=2));
  var chalCollapsed=(cs==='COLLAPSED'||cs==='KEYSTONE BROKEN'||cs==='KEYSTONE NULL'||(isFinite(cc)&&cc>=2));
+ /* Over a Defender that falls by its NULL keystone alone, only a keystone that was pressed and held wins. */
+ var chalHeld=cs==='KEYSTONE HELD'||/^CHALLENGER KEYSTONE: (?:C\d+ -- )?HELD\b/m.test(raw);
+ var byNullAlone=ds==='KEYSTONE NULL'&&!(isFinite(dc)&&dc>=2)&&!chalHeld;
  var hasDefInfo=Boolean(ds)||isFinite(dc);
  var hasChalInfo=Boolean(cs)||isFinite(cc);
  var createdMs=(row&&row.created_at)?Date.parse(row.created_at):NaN;
@@ -147,7 +162,7 @@ function odJudgeWord(j,row){
   if(v==='CHALLENGER_BROKEN'||v==='CHALLENGER_FORFEITED')return defFailed?'UNDERDETERMINED':'DEFENDER WINS';
   if(defFailed){
    if(!hasChalInfo)return (v==='BROKEN'||v==='WITHDRAWN'||v==='FORFEITED')?v:'UNDERDETERMINED';
-   return chalFailed?'UNDERDETERMINED':'CHALLENGER WINS';
+   return chalFailed||byNullAlone?'UNDERDETERMINED':'CHALLENGER WINS';
   }
   if(v==='HELD')return 'DEFENDER WINS';
   if(/^PARTIAL(?:[-_\s]\d+)?$/.test(v))return hasDefInfo?'DEFENDER WINS':'UNDERDETERMINED';
@@ -320,13 +335,14 @@ function odOpen(id){
   var won=d.outcome?((/DEFENDER/i.test(d.outcome)?'Defender, '+odRName(d.defender_engine,d.defender_model)+': ':/CHALLENGER/i.test(d.outcome)?'Challenger, '+odRName(d.challenger_engine,d.challenger_model)+': ':'')+d.outcome):'Not decided: the panel did not finish';
   var ctm=function(s){try{return new Date(s).toLocaleString('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});}catch(e){return String(s||'');}};
   var row=function(k,v){return '<div class="item"><div class="g"><span class="sub">'+k+'</span><span class="ttl">'+v+'</span></div></div>';};
-  var ksRow=odBrokenKeystones(J);
+  var ksRow=odBrokenKeystones(J),nullRow=odNullKeystones(J);
   h+='<div class="h2">Summary</div><div class="card">'
    +row('Result',esc(won))
    +row('Defender',esc(odRName(d.defender_engine,d.defender_model))+' ('+esc(d.defender_model||'model not recorded')+'), '+prof(d.defender_profile)+', arguing '+esc(dpos))
    +row('Challenger',esc(odRName(d.challenger_engine,d.challenger_model))+' ('+esc(d.challenger_model||'model not recorded')+'), '+prof(d.challenger_profile)+', arguing '+esc(cpos))
    +row('Panel',esc(panelDisp||'not finished')+(step2Split?' ('+esc(step2Split)+')':'')+(J.length?' &middot; '+odJLine(J,d):''))
    +(ksRow?row('KEYSTONE BROKEN',ksRow):'')
+   +(nullRow?row('KEYSTONE NULL',nullRow):'')
    +row('Date',esc(ctm(d.created_at))+(d.run_token?' &middot; run '+esc(d.run_token):''))
    +(d.runtime_sec>0?row('Runtime',esc(odDur(d.runtime_sec))):'')
    +'</div>';

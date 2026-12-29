@@ -167,6 +167,14 @@ export interface Option1ChainSurvivalInput {
   challengerExclusivityBar?: string | null;
   /** When true (`rd386` parity), missing challenge standing + missing numeric count returns `word: null`. */
   nullOnMissingChallengeInfo?: boolean;
+  /** The Challenger's keystone was pressed and stands (`challengerKeystoneHeld`). */
+  challengerKeystoneHeld?: boolean;
+}
+
+/** True where the last `CHALLENGER KEYSTONE:` line of a judgment says HELD. */
+export function challengerKeystoneHeld(rawText: string | null | undefined): boolean {
+  const lines = [...String(rawText || '').matchAll(/^[\s*_`>\u2022-]*CHALLENGER KEYSTONE[*_`]*\s*:\s*[*_`]*\s*(.+)$/gim)];
+  return /^(?:(?:C\d+|CK)\s*(?:--|\u2014|\u2013|-|:)?\s*)?HELD\b/i.test(lines.pop()?.[1] || '');
 }
 
 export interface Option1ChainSurvivalResult {
@@ -272,7 +280,9 @@ export function evaluateOption1ChainSurvival(
         keystoneFailedPositively,
       };
     }
-    if (!chalCollapsed && chalBrokenLinks === 0 && !chalExclBar) {
+    // Over a Defender that falls by its NULL keystone alone, only a keystone that was pressed and held wins.
+    const byNullAlone = ds === 'KEYSTONE NULL' && !(dc >= 2) && cs !== 'KEYSTONE HELD' && input.challengerKeystoneHeld !== true;
+    if (!chalCollapsed && chalBrokenLinks === 0 && !chalExclBar && !byNullAlone) {
       return {
         word: 'CHALLENGER WINS',
         why: null,
@@ -285,7 +295,9 @@ export function evaluateOption1ChainSurvival(
       ? chalExclBar
       : chalCollapsed
         ? `CHALLENGE STANDING is ${cs === 'KEYSTONE BROKEN' || cs === 'KEYSTONE NULL' ? cs : 'COLLAPSED'} (Rulings 110 & 122 / two-strike rule: a failed challenger chain cannot hold CHALLENGER WINS)`
-        : `${chalBrokenLinks} CHALLENGER LINK BROKEN collision(s) (Rulings 110 & 122: CHALLENGER WINS requires 0 challenger broken links)`;
+        : byNullAlone && chalBrokenLinks === 0
+          ? 'DEFENSE STANDING is KEYSTONE NULL and the CHALLENGER KEYSTONE is not HELD'
+          : `${chalBrokenLinks} CHALLENGER LINK BROKEN collision(s) (Rulings 110 & 122: CHALLENGER WINS requires 0 challenger broken links)`;
     return {
       word: 'UNDERDETERMINED',
       why,

@@ -7303,6 +7303,8 @@ export interface ApplyReconOversightOptions {
    * a judge's own ACCEPT). Qualified findings return in `pending_oversight_findings` for the judge.
    */
   oversightFindingsToJudgeOnly?: boolean;
+  /** The keystones that are NULL: the highest link that is left to such a side is not its keystone. */
+  null_keystones?: NullKeystone[] | null;
 }
 
 export function applyReconsiderationAndOversight(
@@ -7650,7 +7652,7 @@ export function applyReconsiderationAndOversight(
   //     - Non-keystone `NARROWED_SPARED` link (`A3`): requires >=1 quoted span in `reason` (does NOT require `hasFourValidLayers(ov.layers)`).
   const defLinksInNext = next.links.filter(l => l.side === 'DEFENDER');
   let defKeystoneId = defLinksInNext.find(l => l.is_keystone === true)?.id?.trim().toUpperCase() || '';
-  if (!defKeystoneId && defLinksInNext.length > 0) {
+  if (!defKeystoneId && defLinksInNext.length > 0 && !opts?.null_keystones?.some(k => k.side === 'DEFENDER')) {
     let maxNum = -1;
     for (const l of defLinksInNext) {
       const m = l.id.match(/(\d+)/);

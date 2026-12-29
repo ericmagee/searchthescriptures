@@ -12,7 +12,7 @@
  * Pure Web Standard TypeScript (zero node:* imports, zero raw em/en dashes, zero CRLF).
  */
 
-import { evaluateOption1ChainSurvival } from './contracts.ts';
+import { challengerKeystoneHeld, evaluateOption1ChainSurvival } from './contracts.ts';
 import { displaySeatName } from './model_display_names.ts';
 import { isNonBreakingEnforcerLine, undecidedPressesFinalEnabled } from './undecided_presses.ts';
 import {
@@ -6477,6 +6477,7 @@ export function syncPostSendBackJudgmentLines(
           : null,
         exclusivity: P5b.exclusivity ? P5b.exclusivity.raw : null,
         emptyRawText: !String(text || '').trim(),
+        chalKeystoneHeld: challengerKeystoneHeld(text),
       });
       const resRawLine = textLines[resIdx5b];
       const resCleanLine = resRawLine.replace(/[*_`]+/g, '').trim();
@@ -8441,6 +8442,8 @@ export interface Rd386Input {
   exclusivity?: string | null;
   /** Wave AT (`C1(a)`): true when `verdict_raw` is explicitly empty/missing -> `UNDERDETERMINED`. */
   emptyRawText?: boolean;
+  /** The judgment says HELD of the Challenger's keystone. */
+  chalKeystoneHeld?: boolean;
 }
 
 export interface Rd386Result {
@@ -8885,6 +8888,7 @@ export function rd386(i: Rd386Input | null | undefined): Rd386Result {
     defenderExclusivityBar: defExclBarred,
     challengerExclusivityBar: chalExclBarred,
     nullOnMissingChallengeInfo: true,
+    challengerKeystoneHeld: i?.chalKeystoneHeld === true,
   });
 
   if (res.word === 'DEFENDER WINS') {
@@ -9526,6 +9530,7 @@ export function ert386(
       : null,
     exclusivity: P.exclusivity ? P.exclusivity.raw : null,
     emptyRawText: !String(origRaw || '').trim(),
+    chalKeystoneHeld: challengerKeystoneHeld(JT),
   });
 
   const lb = c400

@@ -89,7 +89,10 @@ test('P293-4: an answer that failed, was cut or cannot be read is asked for once
     const under = await play(s, `KEYSTONE: ${TRUE_WORD}`, [chain(s.d, `KEYSTONE: ${GOOD}`)], (p, n) => (n === 1 ? said('NOT_APPROVED', { undecided: 'NONE' }) : byLine(p)));
     assert.ok(!under.pages[0].includes('undecided') && under.pages[0].includes(`The topic is: ${TOPIC}.`));
     // The side's own call failed: it had no return.
-    assert.deepEqual((await play(s, `KEYSTONE: ${TRUE_WORD}`, [new Error('timeout')])).nulls, []);
+    assert.deepEqual((await play(s, `KEYSTONE: ${TRUE_WORD}`, [new Error('timeout'), new Error('timeout')])).nulls, []);
+    // It failed once: the return is asked for once more, and that one counts.
+    const again = await play(s, `KEYSTONE: ${TRUE_WORD}`, [new Error('timeout'), chain(s.d, `KEYSTONE: ${TRUE_WORD}`)]);
+    assert.deepEqual([again.pages.length, again.nulls], [2, isNull(s)]);
   }
 });
 
@@ -202,7 +205,7 @@ test('P293-11: a side that declares no keystone, also after its one return, is N
       // It comes back without its blank link: the last link that has words is its keystone.
       const shorter = await play(s, last, [`DECLARED CHAIN\n${s.d}1: KEYSTONE: ${GOOD}`]);
       assert.deepEqual([shorter.answers, shorter.nulls, shorter.cp.rounds[s.first]!.includes(`${s.d}2`)], [['APPROVED'], [], false]);
-      for (const bad of [new Error('timeout'), '', cut] as never[]) assert.deepEqual((await play(s, last, [bad])).nulls, [], String(bad));
+      for (const bad of [new Error('timeout'), '', cut] as never[]) assert.deepEqual((await play(s, last, [bad, bad])).nulls, [], String(bad));
     }
     // No chain at all: the page does not speak of other links, and no link is taken out.
     const without = await play(s, NO_CHAIN, ['My case is plain.']);

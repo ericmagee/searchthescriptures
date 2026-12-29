@@ -1,4 +1,4 @@
-import { ContractError, evaluateOption1ChainSurvival } from '../core/contracts.ts';
+import { ContractError, challengerKeystoneHeld, evaluateOption1ChainSurvival } from '../core/contracts.ts';
 import { hasDualSelfSupportedStanding } from '../core/panel_pipeline.ts';
 import { isSeatNotCounted, parseLedgerDetailLine } from '../core/verdict_ledger.ts';
 
@@ -190,11 +190,13 @@ function seatStep1ResultWord(j: PanelSeatScoreInput): 'DEFENDER WINS' | 'CHALLEN
     const defStands =
       ledgerDetail.def_standing !== 'COLLAPSED' &&
       ledgerDetail.def_standing !== 'KEYSTONE BROKEN' &&
+      ledgerDetail.def_standing !== 'KEYSTONE NULL' &&
       ledgerDetail.keystone !== 'BROKEN' &&
       ledgerDetail.keystone !== 'NULL';
     const chalStands =
       ledgerDetail.chal_standing !== 'COLLAPSED' &&
       ledgerDetail.chal_standing !== 'KEYSTONE BROKEN' &&
+      ledgerDetail.chal_standing !== 'KEYSTONE NULL' &&
       ledgerDetail.chal_keystone !== 'BROKEN' &&
       ledgerDetail.chal_keystone !== 'NULL' &&
       // Over a Defender that falls by its NULL keystone alone, only a keystone that was pressed and held wins.
@@ -239,6 +241,7 @@ function seatStep1ResultWord(j: PanelSeatScoreInput): 'DEFENDER WINS' | 'CHALLEN
     challengerBrokenLinks: chalBroken,
     keyState,
     emptyRawText,
+    challengerKeystoneHeld: challengerKeystoneHeld(j.raw_text),
   });
 
   const ew = normEngineWord(j.engine_result_word);

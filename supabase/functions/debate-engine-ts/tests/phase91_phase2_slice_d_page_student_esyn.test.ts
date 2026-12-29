@@ -751,7 +751,7 @@ test('Slice (d) T4: vercel-dashboard/public/odv1.js renders DISPUTED (G2), ANSWE
   const cardMatch = odv1Src.match(/function renderBadTestimonyStudentReportCard\(rep\)\{[\s\S]*?\n\}/);
   const pollMatch = odv1Src.match(/function odPoll\(\)\{[\s\S]*?\n\}/);
   const openMatch = odv1Src.match(/function odOpen\(id\)\{[\s\S]*?\n\}/);
-  const keystoneMatch = odv1Src.match(/function odBrokenKeystones\(J\)\{[\s\S]*?\n\}/);
+  const keystoneMatch = odv1Src.match(/function odBrokenKeystones\(J\)\{[\s\S]*?\n\}[\s\S]*?function odNullKeystones\(J\)\{[\s\S]*?\n\}/);
   assert.ok(cardMatch && pollMatch && openMatch && keystoneMatch, 'extract renderBadTestimonyStudentReportCard, odPoll, odOpen, odBrokenKeystones');
 
   const sheetEl = { innerHTML: '' };

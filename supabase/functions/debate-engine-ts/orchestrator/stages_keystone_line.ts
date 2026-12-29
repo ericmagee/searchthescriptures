@@ -11,6 +11,7 @@ import {
   declaredKeystone,
   keystoneLinesOfTheOtherSide,
   keystoneWords,
+  nullKeystones,
   frozenKeystoneEnabled,
   retypedKeystoneLine,
   withMarkAfterNumber,
@@ -129,7 +130,8 @@ export function afterRoundKeystoneLine(cp: DebateCheckpoint, roundKey: RoundKey)
   const first = `${roundKey[0]}1` as RoundKey;
   let out = cp;
   if (roundKey === first) out = withRoundText(cp, roundKey, withMarkAfterNumber(firstRound(cp, side)));
-  else if (!cp.keystone_lines?.some(r => r.round_key === first)) return cp;
+  // A keystone that is NULL is not evaluated: its line is not compared, and nothing goes back for it.
+  else if (!cp.keystone_lines?.some(r => r.round_key === first) || nullKeystones(cp).some(k => k.side === upper(side))) return cp;
   // Every round 1 goes to the Central Enforcer first; a later round goes back only where its line differs.
   if (roundKey !== first) {
     const { claim, line } = declaredKeystone(firstRound(out, side), upper(side));
@@ -148,7 +150,9 @@ export function readApproval(text: string, seat: string, line: string): { approv
   const answer = str(it?.answer).toUpperCase().replace(/[\s_]+/g, ' ').replace(/\.$/, '');
   const statement = str(it?.statement);
   if (!it || (answer !== 'APPROVED' && answer !== 'NOT APPROVED') || !keystoneWords(statement)) return null;
-  const given = (it.layers && typeof it.layers === 'object' ? it.layers : {}) as Record<string, unknown>;
+  // "layers": "NONE DECLARED" says it of each layer.
+  const none4 = typeof it.layers === 'string' && /^none\s+declared\b/i.test(it.layers.trim());
+  const given = (none4 ? { l1: it.layers, l2: it.layers, l3: it.layers, l4: it.layers } : it.layers && typeof it.layers === 'object' ? it.layers : {}) as Record<string, unknown>;
   const layers = Object.fromEntries(
     ['l1', 'l2', 'l3', 'links', 'l4'].map(k => [k, typeof given[k] === 'object' && given[k] ? JSON.stringify(given[k]) : str(given[k])]).filter(([, v]) => v),
   );
@@ -257,34 +261,38 @@ export async function stageKeystoneLine(cpIn: DebateCheckpoint, transports: Orch
   const headed = (c: DebateCheckpoint): DebateCheckpoint =>
     before?.state === 'MISSING' ? withRoundText(c, roundKey, withHeadingSetByTheEngine(declared.claim, text)) : c;
   let reply = '';
-  let paid: DebateCheckpoint;
-  try {
-    const res = await transports.llm.call({
-      stage: 'KEYSTONE_LINE',
-      seat: seat.seat,
-      fam: seat.fam,
-      model: seat.api_model,
-      max_tokens: Math.max(Number(seat.max_tokens || 0), 8192),
-      cache_key: `${cp.run_token}:${side}:${seat.seat}`,
-      conv_id: `${cp.run_token}:${side}:${seat.seat}`,
-      messages: injectDebaterPostureMessages(
-        [...(cp.conversation_history?.[side] || [{ role: 'assistant', content: text }]), { role: 'user', content: page }],
-        cp.debater_posture_exchanges?.[side],
-      ),
-      stepDeadlineMs,
-    });
-    reply = res.text;
-    paid = { ...cp, call_costs: [...cp.call_costs, toCallCostEntry('KEYSTONE_LINE', seat.seat, seat.api_model, res)] };
-    cp = paid;
-    // An empty reply, or one cut by its length, is a call that failed, as in the other steps of the engine.
-    const finish = String(res.normalized_finish_reason || res.finish_reason || '').toLowerCase();
-    if (!String(reply || '').trim() || finish === 'length' || finish === 'max_tokens') {
-      throw new Error(`the reply was ${String(reply || '').trim() ? 'cut by its length' : 'empty'} (finish_reason=${finish || 'unknown'})`);
+  let failed = '';
+  // A return of round 1 may end in NULL, so a call that failed there is made once more.
+  for (let left = isFirst ? 2 : 1; left > 0; left--) {
+    failed = '';
+    try {
+      const res = await transports.llm.call({
+        stage: 'KEYSTONE_LINE',
+        seat: seat.seat,
+        fam: seat.fam,
+        model: seat.api_model,
+        max_tokens: Math.max(Number(seat.max_tokens || 0), 8192),
+        cache_key: `${cp.run_token}:${side}:${seat.seat}`,
+        conv_id: `${cp.run_token}:${side}:${seat.seat}`,
+        messages: injectDebaterPostureMessages(
+          [...(cp.conversation_history?.[side] || [{ role: 'assistant', content: text }]), { role: 'user', content: page }],
+          cp.debater_posture_exchanges?.[side],
+        ),
+        stepDeadlineMs,
+      });
+      reply = String(res.text || '');
+      cp = { ...cp, call_costs: [...cp.call_costs, toCallCostEntry('KEYSTONE_LINE', seat.seat, seat.api_model, res)] };
+      // An empty reply, or one cut by its length, is a call that failed, as in the other steps of the engine.
+      const finish = String(res.normalized_finish_reason || res.finish_reason || '').toLowerCase();
+      if (reply.trim() && finish !== 'length' && finish !== 'max_tokens') break;
+      failed = `the reply was ${reply.trim() ? 'cut by its length' : 'empty'} (finish_reason=${finish || 'unknown'})`;
+    } catch (e) {
+      failed = String((e as Error)?.message || e).slice(0, 300) || 'the call failed';
     }
-  } catch (e) {
-    // A call that failed is no word of the side: nothing is held against it.
-    return on(withRecord(headed(cp), { ...base, state: 'NOT_ASKED', declared: declared.claim, note: String((e as Error)?.message || e).slice(0, 300) }));
   }
+  // A call that failed is no word of the side: nothing is held against it.
+  if (failed) return on(withRecord(headed(cp), { ...base, state: 'NOT_ASKED', declared: declared.claim, note: failed }));
+  const paid = cp;
 
   if (isFirst) {
     const mended = withReturnedKeystone(text, reply, upper(side));

@@ -1,4 +1,4 @@
-import { nullKeystones } from '../core/frozen_keystone.ts';
+import { frozenKeystoneEnabled, nullKeystones } from '../core/frozen_keystone.ts';
 import {
   auditStatementsOnlyInSendBack,
   buildAuditAccount,
@@ -1940,17 +1940,20 @@ function buildWaveBjDeriveSeatOptions(
     return { cfo_sides, ...topic };
   }
   const entered = cp.bad_testimony_dashboard?.phase2_entered_conceded || [];
-  if (entered.length === 0) {
+  if (entered.length === 0 && !frozenKeystoneEnabled()) {
     return { cfo_sides, ...topic };
   }
   const checklist = cp.canonical_checklist || (cp.rounds ? extractCanonicalChecklist(cp.rounds) : null);
   const links = [...(checklist?.defender_links || []), ...(checklist?.challenger_links || [])];
+  const keystone_ids = links.filter(l => l.is_keystone).map(l => l.id);
+  // A declared keystone is the keystone also on a sheet that does not mark it, and where nothing is conceded.
+  if (entered.length === 0) return { cfo_sides, ...topic, keystone_ids };
   return {
     cfo_sides,
     ...topic,
     entered_conceded_links: withFacts(entered, cp.bad_testimony_dashboard),
     concede_answers: ledger?.concede_answers || [],
-    keystone_ids: links.filter(l => l.is_keystone).map(l => l.id),
+    keystone_ids,
   };
 }
 
@@ -7196,7 +7199,7 @@ export async function runWaveBjReconPhaseForOutcomes(
             checklist: cp.canonical_checklist,
             kjvCheckFn: buildWaveBjKjvCheckFn(cp, hydrated),
             kjvTextByRef: hydrated.kjvMap,
-          }, { oversightFindingsToJudgeOnly: true });
+          }, { oversightFindingsToJudgeOnly: true, null_keystones: nullKeystones(cp) });
           return [...left, ...(tried.refused_own || [])];
         };
         let ownRefused = await refusedOwn();
@@ -7596,7 +7599,8 @@ async function runWaveBjOversightPhaseForOutcomes(
     if (j.derived_outcome?.dual_self_supported_alarm) dualAlarmSeats.push(j.seat);
     const defLinksForSeat = j.verdict_ledger!.links.filter(x => x.side === 'DEFENDER');
     let defKeystoneId = defLinksForSeat.find(x => x.is_keystone === true)?.id?.trim().toUpperCase() || '';
-    if (!defKeystoneId && defLinksForSeat.length > 0) {
+    // The last link that is left is not the keystone of a side whose keystone is NULL.
+    if (!defKeystoneId && defLinksForSeat.length > 0 && !nullKeystones(cp).some(k => k.side === 'DEFENDER')) {
       let maxNum = -1;
       for (const dl of defLinksForSeat) {
         const m = dl.id.match(/(\d+)/);
@@ -8644,6 +8648,7 @@ async function runWaveBjOversightPhaseForOutcomes(
       },
       {
         oversightFindingsToJudgeOnly: dashCfg.violationStatementsEnabled,
+        null_keystones: nullKeystones(cp),
       },
     );
     applied.ledger = withResultStatementAfter(j.verdict_ledger, applied.ledger, j.recon_result_statement, j.recon_result_statement_older || !repliedGradesEntered(j.verdict_ledger, applied.ledger, repliesBySeat[j.seat] || [], ref));

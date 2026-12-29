@@ -32,7 +32,7 @@ function footingStart(s: string): number {
   const end = m ? m.index : s.length;
   for (const k of s.slice(0, end).matchAll(LAYER_MARK_RE)) {
     const behind = s.slice(k.index + k[0].length, end);
-    const glue = /\b(?:grounded|rest(?:s|ing)?|based|stand(?:s|ing)?)?\s*\b(?:on|from)\b/gi;
+    const glue = /\b(?:grounded|foot(?:ed|ing)|founded|rest(?:s|ing)?|based|stand(?:s|ing)?)?\s*\b(?:on|from)\b/gi;
     if (!wordsThatAreNoFooting(behind.replace(LAYER_MARK_RE, ' ').replace(glue, ' '))) return k.index;
     if (m || k[1] === '4') continue;
     const next = behind.split(/\[\s*L[1-4]\b/i)[0];
@@ -244,7 +244,9 @@ export function withReturnedKeystone(round1: string, reply: string | null | unde
     if (i >= 0 && i !== at) lines[i] = withoutMark(lines[i]);
   }
   const layers = sentLines.slice(sentAt + 1, layersUnder(sentLines, sentAt)).filter(l => l.trim());
-  lines.splice(at, layers.length > 0 ? layersUnder(lines, at) - at : 1, `${before.link}: KEYSTONE: ${withoutLabels(now.line)}`, ...layers);
+  // The layers of the first line stay only under the same claim that came back without any: never under another one.
+  const kept = layers.length === 0 && footingStart(withoutLabels(now.line)) < 0 && keystoneWords(now.claim) === keystoneWords(before.claim);
+  lines.splice(at, kept ? 1 : layersUnder(lines, at) - at, `${before.link}: KEYSTONE: ${withoutLabels(now.line)}`, ...layers);
   return lines.join('\n');
 }
 

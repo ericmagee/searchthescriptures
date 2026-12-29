@@ -199,7 +199,7 @@ test('P286-8: an empty reply, or one cut by its length, is a failed call and no 
     for (const [finish, text] of [['stop', ''], ['length', 'DECLARED CH'], ['max_tokens', `MY KEYSTONE, AS DECLARED: Christ had`]]) {
       const one = await stageKeystoneLine(afterRoundKeystoneLine(cpOf(s, { [s.first]: chain(s.d) }, `${s.d}1`), `${s.d}1`), cut(finish, text, true));
       assert.deepEqual([one.keystone_lines?.at(-1)?.state, one.keystone_lines?.at(-1)?.null_link], ['NOT_ASKED', undefined]);
-      assert.equal(one.call_costs.filter(c => c.stage === 'KEYSTONE_LINE').length, 1, 'the call is paid for all the same');
+      assert.equal(one.call_costs.filter(c => c.stage === 'KEYSTONE_LINE').length, 2, 'round 1 is asked once more, and each call is paid for all the same');
       const third = await stageKeystoneLine(afterRoundKeystoneLine(cpOf(s, { [s.first]: chain(s.d), [s.third]: 'MY KEYSTONE, AS DECLARED: Joseph was a just man.' }, `${s.d}3`, FIRST(s)), `${s.d}3`), cut(finish, text));
       assert.equal(third.keystone_lines?.at(-1)?.state, 'NOT_ASKED');
       assert.equal(third.rounds[s.third], 'MY KEYSTONE, AS DECLARED: Joseph was a just man.');
