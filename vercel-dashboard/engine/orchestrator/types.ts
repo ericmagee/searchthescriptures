@@ -1015,6 +1015,8 @@ export interface CheckpointStore {
   /** Wave AM (`BUG-R33-13`): optional live DB status probe for cancel-overwrite guards. */
   readStatus?(runToken: string): Promise<string | null>;
   isCancelled?(runToken: string): Promise<boolean>;
+  /** Called before a debate is marked as failed: from then on each read and write has one short try. */
+  beginLastWord?(): void;
 }
 
 export interface OrchestratorTransports {

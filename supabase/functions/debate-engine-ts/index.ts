@@ -337,6 +337,7 @@ async function persistAsyncFailure(
 ): Promise<void> {
   if (!transports.checkpoints) return;
   const msg = err instanceof Error ? err.message : String(err);
+  transports.checkpoints.beginLastWord?.();
   try {
     const latest = (await transports.checkpoints.load(fallbackCp.run_token)) || fallbackCp;
     if (latest.cancelled) return;
