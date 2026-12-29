@@ -1031,7 +1031,11 @@ export const withNullSides = (nulls: NullKeystone[], entries: BadTestimonyKeysto
     const own = nulls.find(k => k.side === e.side);
     if (!own) return e;
     // Where none was declared, the last link is a link as any other: a charge on it is no charge on a keystone.
-    const charges = own.ids.length > 0 ? e.other_link_charges : [...e.opponent_contradiction_charges, ...e.other_link_charges];
+    // Where one stands NULL, a charge that names it goes out with it, wherever its quoted words stand (Wall 20833 A 1).
+    const nullIds = own.ids.length > 0 ? [...own.ids.map(id => id.toUpperCase()), `${e.side[0]}K`] : [];
+    const charges = own.ids.length > 0
+      ? e.other_link_charges.filter(c => !nullIds.includes(String(c.target_link_id || '').toUpperCase()))
+      : [...e.opponent_contradiction_charges, ...e.other_link_charges];
     return {
       ...e,
       keystone_num: 0,
@@ -5596,7 +5600,8 @@ export function formatDashboardPartABlock(
     }
     // Order 7 SORT (WALL-17761 #2 / 17766 #2(c) / N1): print NO ROW LAID sorting notes (never as [L4])
     // and NOT ENTERED: NO LAYERS sort outcomes beside the side's facts when Order 7 layers enforcement is active.
-    if (phase2Extras.active && state.order7_sort?.layers_enforced) {
+    // The sort serves the question on the keystone, so a side whose keystone is NULL has none.
+    if (phase2Extras.active && !ke.null_line && state.order7_sort?.layers_enforced) {
       const sideSortSpecial = (state.order7_sort.facts || []).filter(
         f =>
           f.side === ke.side &&

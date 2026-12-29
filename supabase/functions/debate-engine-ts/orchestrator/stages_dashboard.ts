@@ -4450,6 +4450,8 @@ export async function runOrder7PostureAndSort(params: {
   const { cp, transports, cfg, prevDash, addedCosts, warnings } = params;
   const effectiveDeadlineMs = params.stepDeadlineMs ?? Date.now() + PHASE2_STEP_BUDGET_MS;
   const topic = String(cp.request?.topic || '').trim();
+  // The sort serves the question on the keystone alone: no fact of a side whose keystone is NULL is sorted (Wall 20833 A 2).
+  const nullSides = nullKeystones(cp).map(k => k.side);
   const rawFacts: Array<{ side: BadTestimonySide; fact: string; reason?: string | null }> =
     cp.assume_check && !cp.assume_check.skipped
       ? (cp.assume_check.both_not_stated || [])
@@ -4459,7 +4461,7 @@ export async function runOrder7PostureAndSort(params: {
               rawSide === 'DEFENDER' ? 'DEFENDER' : rawSide === 'CHALLENGER' ? 'CHALLENGER' : null;
             const fact = String((x as { fact?: string }).fact || '').trim();
             const reason = String((x as { reason?: string | null }).reason || '').trim() || null;
-            return side && fact ? { side, fact, reason } : null;
+            return side && fact && !nullSides.includes(side) ? { side, fact, reason } : null;
           })
           .filter((x): x is { side: BadTestimonySide; fact: string; reason: string | null } => x !== null)
       : [];

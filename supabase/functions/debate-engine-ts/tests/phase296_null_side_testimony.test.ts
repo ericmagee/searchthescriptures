@@ -3,9 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildKeystoneVsGrantsEntries, collectPageNumberedItems, evaluatePhase1DashboardOutcome, extractDashboardSignOffFromReply, formatDashboardPartABlock,
-  getRequiredDashboardSignOffIds, keystonesToRead, lastPartANumber, resolveBadTestimonyDashboardConfig, withNullSides,
+  READER_POSTURE_ACCEPT_LINE, getRequiredDashboardSignOffIds, keystonesToRead, lastPartANumber, resolveBadTestimonyDashboardConfig, withNullSides,
 } from '../core/bad_testimony_dashboard.ts';
 import type { BadTestimonyDashboardState } from '../core/bad_testimony_dashboard.ts';
+import { runOrder7AfterRound4 } from '../orchestrator/stages_dashboard.ts';
 import { KEYSTONE_NONE_LINE, KEYSTONE_NULL_LINE } from '../core/verdict_ledger.ts';
 import type { LedgerSide, NullKeystone } from '../core/verdict_ledger.ts';
 
@@ -84,4 +85,65 @@ test('P296-4: where none was declared, a charge on the last link stands under OT
     const of = (n: NullKeystone) => withNullSides([n], laid).find(e => e.side === s.up)!.other_link_charges.some(c => c.num === 40);
     assert.deepEqual([of({ side: s.up, ids: [], none_declared: true }), of({ side: s.up, ids: [`${s.d}2`] })], [true, false]);
   }
+});
+
+test('P296-5: a charge that names the NULL keystone goes out with it, also where its words come from a later round; a charge on another link stays', () => {
+  const rounds = (s: (typeof SIDES)[number]) => {
+    const [mine, his] = s.d === 'D' ? ['CR2', 'DR3'] : ['DR2', 'CR3'];
+    return {
+      ...ROUNDS,
+      [mine]: 'Now the claim is only about the house of David.\nAnd the first claim is only about his mother.',
+      [his]: `CHANGED ${s.d}2: [${mine}] "Now the claim is only about the house of David."\nCHANGED ${s.d}1: [${mine}] "And the first claim is only about his mother."`,
+    };
+  };
+  for (const s of SIDES) {
+    const made = buildKeystoneVsGrantsEntries(rounds(s));
+    const linksOf = (n: NullKeystone[]) => withNullSides(n, made).find(e => e.side === s.up)!.other_link_charges.map(c => c.target_link_id);
+    assert.deepEqual(linksOf([]), [`${s.d}2`, `${s.d}1`]);
+    assert.deepEqual(linksOf([{ side: s.up, ids: [`${s.d}2`] }]), [`${s.d}1`]);
+    assert.deepEqual(linksOf([{ side: s.up, ids: [`${s.d.toLowerCase()}2`] }]), [`${s.d}1`]);
+    assert.deepEqual(linksOf([{ side: s.up, ids: [], none_declared: true }]), [`${s.d}2`, `${s.d}1`]);
+    const state = { ...stateWith([], []), keystone_grants_entries: withNullSides([{ side: s.up, ids: [`${s.d}2`] }], made) };
+    assert.ok(!collectPageNumberedItems(state).all_items.some(i => i.side === s.up && i.link_id === `${s.d}2`));
+    assert.ok(!formatDashboardPartABlock(state, 'judge').includes('only about the house of David'));
+  }
+});
+
+test('P296-6: the notes of the keystone sort are not printed for a side whose keystone is NULL, and stay for the other side', () => {
+  const note = { sort: 'LINE', no_row_laid: true, note: 'no row' };
+  const facts = SIDES.map((s, i) => ({ num: i + 1, side: s.up, fact: `A sorted fact of ${s.up}.`, terra_c: note, terra_d: note }));
+  const page = (nulls: NullKeystone[]) => formatDashboardPartABlock({ ...stateWith(nulls), order7_sort: { layers_enforced: true, status: 'COMPLETED', facts } } as never, 'judge');
+  for (const s of SIDES) {
+    assert.equal([...page([]).matchAll(/FACT SORT/g)].length, 2);
+    const p = page([{ side: s.up, ids: [`${s.d}2`] }]);
+    assert.ok(!partOf(p, s.up).includes('FACT SORT'));
+    assert.ok(partOf(p, s.other).includes('FACT SORT'));
+  }
+});
+
+test('P296-7: no fact of a NULL side is put to the keystone readers, and with both NULL they are not called', async () => {
+  const ask = async (nulls: readonly (typeof SIDES)[number][]) => {
+    const pages: string[] = [];
+    const transports = { llm: { call: async (r: { stage: string; messages: Array<{ content: string }> }) => {
+      if (!r.stage.startsWith('ACCEPT_')) pages.push(`${r.stage} ${r.messages.at(-1)!.content}`);
+      return { text: r.stage.startsWith('ACCEPT_') ? READER_POSTURE_ACCEPT_LINE : JSON.stringify({ items: [], changes: 'NONE' }), usage: {}, cost_usd: 0, finish_reason: 'stop' };
+    } } };
+    const cp = {
+      run_token: 'T', request: { topic: 'a topic' }, rounds: ROUNDS, call_costs: [], verse_sheets: {},
+      assume_check: { skipped: false, both_not_stated: SIDES.map(s => ({ side: s.up, fact: `A sorted fact of ${s.up}.` })) },
+      keystone_lines: SIDES.map(s => ({ round_key: `${s.d}1`, state: 'SAME', declared: `The keystone of ${s.d} stands.`, ...(nulls.includes(s) ? { null_link: `${s.d}2` } : {}) })),
+    };
+    const entries = withNullSides(nulls.map(s => ({ side: s.up, ids: [`${s.d}2`] })), buildKeystoneVsGrantsEntries(ROUNDS));
+    await runOrder7AfterRound4({ cp, transports, cfg: resolveBadTestimonyDashboardConfig({ enabled: true, order7KeystoneConcedeEnabled: true, order7LayersEnforcementEnabled: true } as never), keystoneGrantsEntries: entries, rounds: ROUNDS, addedCosts: [], warnings: [], readingNotes: [], entryReadingRun: true } as never);
+    return pages;
+  };
+  const sorts = (pages: string[], s: (typeof SIDES)[number]) => pages.filter(p => p.startsWith('ORDER7_SORT') && p.includes(`A sorted fact of ${s.up}.`)).length;
+  const sound = await ask([]);
+  for (const s of SIDES) assert.ok(sorts(sound, s) > 0);
+  for (const s of SIDES) {
+    const pages = await ask([s]);
+    assert.equal(sorts(pages, s), 0);
+    assert.ok(sorts(pages, SIDES.find(o => o !== s)!) > 0);
+  }
+  assert.deepEqual(await ask(SIDES), []);
 });
