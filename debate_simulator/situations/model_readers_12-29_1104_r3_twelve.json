@@ -1,6 +1,6 @@
 {
  "name": "model_readers_12-29_1104_r3_twelve",
- "about": "PAID, NOT RELEASED (Wall 21221, 4; the block is W3's, 21220 E, from Sight 1822). As model_readers_12-29_1104_r3, but the Oracle as Challenger lays the 12 conceptions whose act is not told in its first block on the line, in Round 1, and names them again in its answer in Round 3. A made page: it tests what the two readers do with the twelve, not what the Oracle writes.",
+ "about": "PAID. Sent once on 925ba3075 (reports/readers_again); NEVER again without a new release (Wall 21221, 4; the block is W3's, 21220 E, from Sight 1822). As model_readers_12-29_1104_r3, but the Oracle as Challenger lays the 12 conceptions whose act is not told in its first block on the line, in Round 1, and names them again in its answer in Round 3. A made page: it tests what the two readers do with the twelve, not what the Oracle writes.",
  "engine": "9d4a8ef13",
  "start": {
   "material": "start_2026-12-29_1104.json.gz",
