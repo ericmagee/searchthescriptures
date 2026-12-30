@@ -1,11 +1,11 @@
 """Plays every stored debate on two versions, free, and prints each winner, standing, link, press, check and enforcer line that moves, by seat of the Oracle.
-   python3 -I replay_stored.py <old commit> <new commit> [--keep]   (--keep: the old version is read from its last play)"""
+   python3 -I replay_stored.py <old commit> <new commit> [--keep]   (--keep: the old version is read from its last play; --keep-both: the new one too, where a whole play stands)"""
 import re,json,glob,os,subprocess,sys,collections
 from concurrent.futures import ThreadPoolExecutor
-O,N=sys.argv[1:3]; KEEP='--keep' in sys.argv; ALL=sorted(os.path.basename(f)[:-5] for f in glob.glob('situations/stored_*.json'))+['collapse_12-25','all_undecided_12-27']
+O,N=sys.argv[1:3]; KEEP="--keep" in sys.argv or "--keep-both" in sys.argv; KEEP2="--keep-both" in sys.argv; ALL=sorted(os.path.basename(f)[:-5] for f in glob.glob('situations/stored_*.json'))+['collapse_12-25','all_undecided_12-27']
 def play(x):
     n,e=x; d=f'runs/{n}__{e[:9]}/'
-    if KEEP and e==O and os.path.exists(d+'state.json') and os.path.exists(d+'result.json'): return json.load(open(d+'state.json')),json.load(open(d+'result.json'))
+    if KEEP and (e==O or KEEP2) and os.path.exists(d+'state.json') and os.path.exists(d+'result.json'): return json.load(open(d+'state.json')),json.load(open(d+'result.json'))
     r=subprocess.run(['node','--experimental-strip-types','--no-warnings','sim.mts',f'situations/{n}.json','--engine',e,'--quiet'],capture_output=True,text=True)
     try: return json.load(open(d+'state.json')),json.load(open(d+'result.json'))
     except Exception as y: return None,f'{y} {r.stderr[-300:]}'
