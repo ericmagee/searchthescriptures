@@ -112,7 +112,8 @@ test('P291-10 each seat by itself: the other seat\'s links are not asked, and it
   const least = ' One entry for each side and pressed verse is the least, not the most. `layers` are not limited by `weighed`.';
   const after = 'name no row that is not in `weighed`.';
   assert.equal(d.split(after + least).length, 2);
-  assert.equal(d.replace(least, '').replaceAll('DEFENDER LINK', 'X').replaceAll('Defender', 'Y'), c.replace(least, '').replaceAll('CHALLENGER LINK', 'X').replaceAll('Challenger', 'Y'), 'both seats bear the same');
+  assert.equal(c.split(after + least).length, 2);
+  assert.equal(d.replaceAll('DEFENDER LINK', 'X').replaceAll('Defender', 'Y'), c.replaceAll('CHALLENGER LINK', 'X').replaceAll('Challenger', 'Y'), 'both seats bear the same');
 });
 
 test('P291-11 on a break the rows of its own `layers` may be named, and no other; on another grade they may not', () => {
