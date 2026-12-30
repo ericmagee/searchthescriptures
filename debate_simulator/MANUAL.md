@@ -15,14 +15,25 @@ A simulation is never a debate. Every result says `SIMULATION, NOT A LIVE DEBATE
 | You want | Write in the situation | Example |
 |---|---|---|
 | a decision: a grade, an answer, a finding | `values` | `"judges": {"spark": {"P1": "DEFENDER_LINK_BROKEN"}}` |
-| a whole reply in your own words, at any call | `plug` | `[{"stage": "WAVE_BJ_OVERSIGHT_FINAL", "seat": "ember11", "reply": {"decisions": []}}]` |
+| a whole reply in your own words, at any call | `plug` | `[{"stage": "WAVE_BJ_OVERSIGHT_FINAL", "seat": "ember11", "reply": { ... }}]`, made by `take_reply.py`, see “A whole reply by hand” |
 | what a live debate really said | `recorded`, `recorded_dashboard`, `start.material` | `stored_12-25_1329` |
 | a call that goes wrong | `faults` | `[{"stage": "PANEL_JUDGING", "seat": "spark", "kind": "refused", "code": 429}]` |
 | a real model, at any call | `models` | `[{"stage": "PANEL_JUDGING", "seat": "spark", "fam": "minimax", "model": "minimax/minimax-m4"}]` |
 
 And around the replies: words changed in a round (`start.edits`), a debate you wrote yourself (`start.made`), any field of the record (`start.state`), any setting on or off (`switches`), any version of the engine (`--engine`), a change of code that no branch holds (`--patch`), words changed on a page before a model reads it (`edits` in a slot of `models`).
 
-`stage` is the name of the call and `seat` the role that answers. You need not guess them: play the situation once, free, and read the file names in `runs/<name>__<commit>/pages/`.
+`stage` is the name of the call and `seat` the role that answers. You need not guess them: play the situation once, free, and read the file names in `runs/<name>__<commit>/pages/`. In `faults`, `plug` and `models`, `stage` is a regular expression that must fit the WHOLE name: `PANEL_JUDGING_CALL2` does not reach `PANEL_JUDGING_CALL2_PART1`, `PANEL_JUDGING_CALL2.*` reaches both. Spark gets its second call in one piece, Sol and ChatGPT in parts. Without `time` the entry holds for every call of that name; `"time": 1` holds for the first alone, so the engine’s own second try then gets a good reply.
+
+**Begin with `situations/start_here.json`.** It is the smallest whole situation:
+
+```json
+{"name": "start_here", "about": "...", "engine": "c1be5ccad",
+ "start": {"material": "start_2026-12-27_0656.json.gz", "step": "PANEL_BUILD"},
+ "values": {"judges": {"all": {"links": "STANDS", "answers": "MEETS", "collisions": "UNDERDETERMINED"}},
+            "enforcer": {"links": "STANDS", "answers": "MEETS", "collisions": "UNDERDETERMINED"}}}
+```
+
+`engine` is any commit of the engine; the live one stands in the newest go-live post on the Wall. `material` is a file of `material/`: `ls material/start_*` lists the thirteen stored debates by date and hour.
 
 ### Every part of the live debate, and how to reach it
 
@@ -46,7 +57,7 @@ Start at the step named, or at an earlier one; everything before it is given, ev
 | Audit of each judge, and its answer to a violation | `PANEL_BUILD` | `PANEL_P6_AUDIT_GLM`, `_LUNA`, `PANEL_V2_VIOLATION_REPLY` | `plug`, `values.judges` | `stored_12-28_1901` |
 | Layers asked for; second judging | `PANEL_BUILD` | `PANEL_LAYERS_SENDBACK` | `test D3`, `footing asked D3` | `circular_test_never_shown` |
 | An override of a concession | `PANEL_BUILD` | `..._OVERRIDE_CHECK_ASK`, `PANEL_APPROVED_GROUND` | `concede C4`, `approvers` | `override_approved`, `override_refused` |
-| A judge that never answers; the reserve judge | `PANEL_BUILD` | `PANEL_RESERVE_SUB` | `faults` | `judge_lost_first_call`, `judge_lost_second_call` |
+| A judge that never answers; the reserve judge | `PANEL_BUILD` | `ACCEPT_POSTURE`, `RESERVE_JUDGING` (the step is `PANEL_RESERVE_SUB`) | `faults` | `judge_lost_first_call`, `judge_lost_second_call` |
 | Alternate judges | `PANEL_BUILD` | `ALTERNATE_PASS_1`, `_2`, `..._CALL2` | `leave_out` with `faults` | `alternate_refused` |
 | Central Enforcer | `PANEL_BUILD` | `WAVE_BJ_CENTRAL_ENFORCER`, `..._UNDECIDED_RETURN` | `values.enforcer` | `stored_12-25_1329` |
 | Reconsideration of a judge | `PANEL_BUILD` | `WAVE_BJ_RECONSIDERATION`, `..._OWN_SENDBACK`, `..._RESULT_AGAIN` | `reconsider P1`, `regrade P7`, `alarm P9` | `alarm_own_change` |
@@ -93,7 +104,7 @@ Copy a slot from the table of five ways and name `fam` and `model`. The key is r
 | `zai` | `ZAI_API_KEY` or `Z_AI_API_KEY` |
 | `minimax` | `MINIMAX_API_KEY` or `MiniMax_API` |
 
-A key added to the environment reaches sessions started afterwards. Another vendor is one more entry in `KEYS` in `lib/models.mts`, if the engine has a road to it. A model without a price in the dated list is not called; add its price first.
+A key added to the environment reaches sessions started afterwards. Another vendor is one more entry in `KEYS` in `lib/models.mts`, if the engine has a road to it. A model without a price in the dated list is not called; add its price first. The dated list is `prices` in `material/words.json.gz`; the names in it are the names to write in `model`: `python3 -I -c "import gzip,json;print(sorted(p['model'] for p in json.load(gzip.open('material/words.json.gz'))['prices']))"`. The part before a `/` does not count in that search; write the name as the vendor takes it. `--plan` needs no key of a vendor; only `--pay` does.
 
 ### Where to change your copy
 
@@ -145,7 +156,10 @@ node --experimental-strip-types --no-warnings debate_simulator/sim.mts debate_si
 
 | Command | What it does |
 |---|---|
-| `sim.mts <situation> [--engine <commit>] [--quiet] [--exact]` | plays one situation |
+| `sim.mts <situation> [--engine <commit>] [--quiet] [--exact] [--patch <name>] [--switches A=true,B=false]` | plays one situation, free |
+| `sim.mts <situation> --plan` | the same, and prints the price of every call to a real model; sends nothing |
+| `sim.mts <situation> --pay` | sends those calls, after the plan has passed |
+| `python3 -I take_reply.py <folder in runs> <stage> <seat> <situation> <new file> [--set <field>=<words>]` | copies a reply that the engine accepted into `plug`, with your words in it |
 | `compare.mts <run A> <run B>` | old against new: each decision and each page that differs |
 | `set.mts <old commit> <new commit> [part of a name] [--on NAME=true]` | plays every kept situation on both versions, about four minutes, and prints which are the same and which differ. Run it after each repair. With `--on`, one commit may be set beside itself, the setting off and on. A play under `--switches` or `--on` has its own folder, `<name>__<commit>_sw<mark of the settings>` |
 | `python3 -I replay_stored.py <old commit> <new commit> [--keep]` | **all thirteen stored debates on two versions, about three minutes**: prints each winner, standing, link, press, answer check, call and enforcer line that moves. `--keep` reads the old version from its last play. It starts after the closes, so a change in the rounds, the close check or the summary is not reached: test that function by itself on the stored rounds, and say so |
@@ -211,6 +225,8 @@ A situation is one JSON file in `situations/`.
 | `plug` | a whole reply written by hand |
 | `recorded` | the replies a live debate stored, given again by the same seats. With `"recorded_else": "made"` a made reply stands in where that debate has none, and the result counts them. So one debate can be played on many versions with the judges' words held fixed: what then changes is the work of the engine. **A version that asks a judge for more than the debate stored gets a made reply, and a made reply left to itself writes "UNDERDETERMINED" over that judge's real grades: the change you see is then the simulator's. Give each judge its own final grades under `values.judges`, as every `stored_` situation does, and read `made_up` in `result.json` on both versions before you call a move the work of the engine**; see `collapse_12-25` and `all_undecided_12-27` |
 | `expected` | what must come out: `{"by":"<seat>","rule":"<the rule or ruling it rests on>","result":"<in words>","must":["all C5 = NARROWED_SPARED","conceded = none","outcome = DEFENDER PREVAILS 3-0"]}`. Each line of `must` is `<judge, or all> <item> = <grade>`, `outcome = ...`, `conceded = <links, or none>`, `<judge, or all> count MEETS = 28` (over answers and challenges), `page says = ...` and `page never says = ...` (the first page of the transcript), `text says = <pattern of one line>` and `text never says = ...` (the whole transcript); the run says MET or NOT MET, and the gate fails a version that does not meet it. The seat that writes it did not build the change, and writes it before the run; where it was set down after a run, `by` says so `judges read = <pattern of one line>` and `judges never read = ...` ask the report of bad testimony on the first page sent to each judge; `sent WAVE_BJ_RECONSIDERATION/spark says = <pattern of one line>` and `sent ... never says = ...` ask the last message sent to one seat at one step.; `concedes standing = C1 C2` (or `none`) reads, on every judge's sheet, the concedes the engine still counts after the overrides |
+| `key` | for a run with `models`: who keyed it and what is counted; see “The check comes before the money” |
+| `models`, `budget_usd` | the slots a real model answers, and the most the run may cost |
 | `known_bad` | a version known to be wrong here: `known_bad.mts` must catch it |
 | `switches` | engine settings to turn on or off, for example `{"PRESS_CHECK_MARKS_ENABLED":"true"}` |
 
@@ -331,8 +347,17 @@ Situations named `fault_...` hold a known fault: they must fail on the version t
 ### A whole reply by hand
 
 ```json
-"plug": [ { "stage": "WAVE_BJ_OVERSIGHT_FINAL", "seat": "ember11", "reply": { "decisions": [] } } ]
+"plug": [ { "stage": "WAVE_BJ_OVERSIGHT_FINAL", "seat": "ember11", "reply": { "dashboard_acknowledgment": [ ... ],
+  "decisions": [ { "seat": "...", "item_id": "...", "verdict": "...", "layers": { ... }, "reason": "your words" } ] } } ]
 ```
+
+`reply` is JSON or plain text (a string is sent as it stands). **The engine reads a plugged reply as it reads a live one: where the form is wrong it asks again, and the second, made reply takes the place of yours.** So do not write the form by hand. Take a reply that was accepted and change the words:
+
+```
+python3 -I take_reply.py runs/start_here__c1be5ccad WAVE_BJ_OVERSIGHT_FINAL ember11 situations/start_here.json situations/my_words.json --set "decisions.*.reason=My own words."
+```
+
+Then look at `pages/`: a file with `RETRY` or `SENDBACK` in its name right after your call says that the form was refused. To test the refusal itself, plug the wrong form on purpose.
 
 ### A model in a slot
 
@@ -359,7 +384,7 @@ Use a model only as the last step of “Data first, a model only when needed”,
 
 **A paid run is asked for in words.** A situation with `models` sends nothing unless the command holds `--pay`; without it the simulator stops and says so. `--plan` needs no `--pay`.
 
-**The check comes before the money.** `--plan`, and so every `--pay`, sends nothing and ends with 3 where: a paid slot or a plugged reply is never reached; a value or the key names an item that is not on the checklist; an answer quoted for a judge does not stand in the rounds of its side; words to change do not stand in a round. A trial that asks a judge needs a `key`: `{"by":"Worker_E","read_by":"W4","oracle":"CHALLENGER","items":{"V35":"MEETS"}}`, with the true seat of the Oracle and a second seat that has read it. The plan writes `key.md` beside its run: each press, and what its side wrote on that verse in all four rounds, the places that quote the press first. The check cannot tell whether a key is right; the second reader does that.
+**The check comes before the money.** `--plan`, and so every `--pay`, sends nothing and ends with 3 where: a paid slot or a plugged reply is never reached; a value or the key names an item that is not on the checklist; an answer quoted for a judge does not stand in the rounds of its side; words to change do not stand in a round. A trial that asks a judge needs a `key`: `{"by":"Worker_E","read_by":"W4","oracle":"CHALLENGER","items":{"V35":"MEETS"}}` at the top level of the file, beside `models`, with the true seat of the Oracle and a second seat that has read it. `by` and `read_by` are two different names; `items` names only what you want counted, or is the text `NONE: <what is read instead>`. `oracle` is DEFENDER, CHALLENGER or NONE; which it is for each stored debate stands under “The stored debates”. The plan writes `key.md` beside its run: each press, and what its side wrote on that verse in all four rounds, the places that quote the press first. The check cannot tell whether a key is right; the second reader does that.
 
 **The price comes first.** Before the first paid call the run is played once for free, and every call to a model is printed with its price. If the sum passes the budget, nothing is sent. `--plan` prints that and stops. `about` counts the text that a model has already read in its page before at the lower price of repeated text; `at most` counts everything at full price and the longest reply allowed. The size of a page is taken as 2.3 characters for one token at the judges and 1.6 at Claude, a little less than the live debates measured; at Claude the page is priced as written into the one-hour cache, as live. A judge that is sent back asks for calls which the plan cannot foresee, so a run can end at its budget before the sheet is whole: the replies paid for stay in `paid.jsonl`.
 
@@ -425,7 +450,7 @@ The result opens with the items the operator reads first: the word of each judge
 | `state.json` | the whole record at the end |
 | `transcript.md` | the transcript the engine would file |
 
-Read in this order: `ended` and `ERROR`; `OUTCOME` and the three judges; `sent back`, which is empty in the plain case, so each entry was caused by your values or your change; then `log`.
+Read in this order: `ended` and `ERROR`; `OUTCOME` and the three judges; `sent back`: play the plain case first and set yours beside it. Collisions left `UNDERDETERMINED`, as in `start_here`, are sent back once to all three judges by the engine’s own rule; every further entry was caused by your values or your change; then `log`.
 
 `not in the material` names each word or verse the engine asked for and the dated files do not hold. It is told, never made up.
 

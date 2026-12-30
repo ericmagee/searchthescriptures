@@ -1,0 +1,23 @@
+{
+ "name": "start_here",
+ "about": "The smallest whole situation: one judge panel to the end on made replies. Copy this file and change it.",
+ "engine": "c1be5ccad",
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "UNDERDETERMINED"
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "UNDERDETERMINED"
+  }
+ }
+}
