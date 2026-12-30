@@ -1,6 +1,6 @@
 {
  "name": "cleared_by_both_12-28_1901",
- "about": "The debate of 12-28 19:01 from the reading after Round 4, with the stored words of both readers and the three decisions of the admin made whole (live they were dropped: it named no verse). Both readers clear the Oracle's line on D5 as a new charge and refuse its answer as an old entry; D5 must not be conceded by it.",
+ "about": "The debate of 12-28 19:01 from the reading after Round 4, with the stored words of both readers and the three decisions of the admin made whole (live they were dropped: it named no verse). Both readers clear the Oracle's line on D5 as a new charge and refuse its answer as an old entry; D5 must not be conceded by it. The three checks on a circular line were off that day, so they are off here.",
  "engine": "b13b8875f",
  "start": {
   "material": "start_2026-12-28_1901.json.gz",
@@ -19,5 +19,8 @@
    "judges read = CLEARED BY BOTH DASHBOARD ADMINS"
   ]
  },
- "known_bad": "b13b8875f6e874f79244f495e8b2269eb6422758"
+ "known_bad": "b13b8875f6e874f79244f495e8b2269eb6422758",
+ "switches": {
+  "CIRCULAR_THREE_CHECKS_ENABLED": "false"
+ }
 }
