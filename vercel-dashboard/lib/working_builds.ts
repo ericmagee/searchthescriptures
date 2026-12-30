@@ -138,6 +138,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'OWN_SHEET_QUESTIONS_DEFENDER_ENABLED',
   'WEIGH_FIRST_ROWS_CHALLENGER_ENABLED',
   'OWN_SHEET_QUESTIONS_CHALLENGER_ENABLED',
+  // A whole step that the Defender takes back in open words concedes each link it was laid under.
+  'WITHDRAWN_STEP_DEFENDER_ENABLED',
 ];
 
 /**
