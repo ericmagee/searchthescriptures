@@ -291,11 +291,11 @@ function extractPremiseChunks(roundText: string, side: 'DEFENDER' | 'CHALLENGER'
   if (stop >= 0) tail = tail.slice(0, stop);
 
   return tail
-    .split(/\n(?=[ \t]{0,1}(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:[DC]?\d+|CK|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:))/i)
+    .split(/\n(?=[ \t]{0,1}(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINKS?\s+(?:[DC]?\d+|CK|DK|none)(?:\s*(?:,\s*(?:and\b|&)?|\/|&|\band\b)\s*(?:LINKS?\s+)?(?:[DC]?\d+|CK|DK))*(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:))/i)
     .reduce<{ p: string[]; f: boolean | null }>(
       (a, x, idx, A) => {
         const H = (y: string): boolean =>
-          /^[ \t]{0,1}(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:[DC]?\d+|CK|none)(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:)/i.test(y) &&
+          /^[ \t]{0,1}(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINKS?\s+(?:[DC]?\d+|CK|DK|none)(?:\s*(?:,\s*(?:and\b|&)?|\/|&|\band\b)\s*(?:LINKS?\s+)?(?:[DC]?\d+|CK|DK))*(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:)/i.test(y) &&
           (a.f === null || a.f === /^[ \t]{0,1}#/.test(y));
         if (a.f === null && H(x)) a.f = /^[ \t]{0,1}#/.test(x);
         if (H(x)) a.p.push(x);
@@ -348,21 +348,22 @@ export function buildPressedWitnessLedger(
       if (/^[\s*_]*none\b/i.test(body)) return;
 
       const h = chunk.match(
-        /^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\s*)?\**\s*LINK\s+(?:([DC]?)(\d+)|(CK)|(none))(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:/i,
+        /^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\s*)?\**\s*LINKS?\s+(?:([DC]?)(\d+)|(CK|DK)|(none))(?:\s*(?:,\s*(?:and\b|&)?|\/|&|\band\b)\s*(?:LINKS?\s+)?(?:[DC]?\d+|CK|DK))*(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:/i,
       );
       const bareIdM = !h
         ? side === 'CHALLENGER'
           ? chunk.match(/^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\s*)?\**\s*(?:(C)(\d+)|(CK))(?:['\u2019]s)?\b/i)
-          : chunk.match(/^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\s*)?\**\s*(D)(\d+)(?:['\u2019]s)?\b/i)
+          : chunk.match(/^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\s*)?\**\s*(?:(D)(\d+)|(DK))(?:['\u2019]s)?\b/i)
         : null;
       const topNumM = chunk.match(/^[ \t]{0,1}(?:#{1,6}\s*)?\**\s*(\d+)[.)]/);
       const explicitNum = topNumM ? +topNumM[1] : null;
       const linkPrefix = h && h[1] ? h[1].toUpperCase() : bareIdM && bareIdM[1] ? bareIdM[1].toUpperCase() : '';
       const linkNum = h && h[2] ? +h[2] : bareIdM && bareIdM[2] ? +bareIdM[2] : null;
-      const isCkHead = Boolean((h && h[3]) || (bareIdM && bareIdM[3]));
+      const keystoneTag = ((h && h[3]) || (bareIdM && bareIdM[3]) || '').toUpperCase();
+      const isKeystoneHead = keystoneTag === 'CK' || keystoneTag === 'DK';
       const isNoneHead = Boolean(h && h[4]);
-      const linkRaw: string | null = isCkHead
-        ? 'CK'
+      const linkRaw: string | null = isKeystoneHead
+        ? keystoneTag
         : linkNum !== null
           ? `${linkPrefix}${linkNum}`
           : isNoneHead
@@ -371,7 +372,7 @@ export function buildPressedWitnessLedger(
       const link =
         linkNum !== null
           ? linkNum
-          : isCkHead || isNoneHead
+          : isKeystoneHead || isNoneHead
             ? null
             : side === 'CHALLENGER'
               ? (explicitNum ?? k + 1)

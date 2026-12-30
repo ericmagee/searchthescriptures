@@ -1719,6 +1719,121 @@ function extractDr3DualNumberPremiseMap(dr3: string): Map<number, number> {
 }
 
 /**
+ * BUG-TS90-4 (`WALL-21349 #2` / `WALL-21354 #1` / `WALL-21411 B, C 1` / `WALL-21418 C, D` / `WALL-21419 A`):
+ * extracts every valid declared target link aimed at by a press header (outside quoted text and
+ * before any `STEP:`/`ASSUMES:`/`ROWS GIVE:` body), preserving exact left-to-right first-named order:
+ * 1. `LINK(S) none:` returns `[]` immediately for both seats (`WALL-21411 C 1`).
+ * 2. Where a head opens with `LINK`/`LINKS` (or a leading side-prefixed link list), ONLY the
+ *    leading list counts; any trailing `props` clause adds NOTHING (`WALL-21418 C 1` / `WALL-21419 A`).
+ * 3. Only where NO `LINK` head stands does an explicit `props` / `prop` / `propping` aim clause
+ *    count (`props C1 and C5`, `props C1, C2 and C4`, `props the challenger's C1 and C4`, etc.,
+ *    `WALL-21418 C 2, D 1..3`); bare in-passing mentions (`takes D3 as given`) never count (`WALL-21411 B`).
+ */
+function extractNamedLinksFromPremiseHeader(
+  side: LedgerSide,
+  premiseHeader: string,
+  validIdSet: ReadonlySet<string>,
+  keystoneId: string,
+): string[] {
+  const hdrRaw = String(premiseHeader || '').trim();
+  if (!hdrRaw) return [];
+  const headOnly = hdrRaw.replace(/(?:\r?\n)[ \t]*(?:STEP|ASSUMES|ROWS\s+GIVE)\s*:[\s\S]*$/i, '');
+  const unquoted = headOnly
+    .split(/\r?\n/)
+    .map(line => line.replace(/["\u201C][^"\u201C\u201D\n]*["\u201D]/g, ' '))
+    .join('\n');
+
+  // WALL-21411 A / C(1): `LINK none:` explicitly files on no link for both seats.
+  if (/^\s*(?:#{1,6}\s*)?\*{0,2}\s*(?:\d+[.)]\s*)?\*{0,2}\s*LINKS?\s+none\b/i.test(unquoted)) {
+    return [];
+  }
+
+  const prefix = side === 'DEFENDER' ? 'D' : 'C';
+  const ksTag = `${prefix}K`;
+  const ksUp = String(keystoneId || '').trim().toUpperCase();
+  const otherSideWord = side === 'CHALLENGER' ? 'defender' : 'challenger';
+
+  const hits: Array<{ idx: number; id: string }> = [];
+  const pushToken = (rawTok: string, idx: number, allowBareNumber: boolean): void => {
+    const tok = rawTok.trim().toUpperCase();
+    if (!tok) return;
+    let cand = '';
+    if (/^\d+$/.test(tok)) {
+      if (!allowBareNumber) return;
+      cand = `${prefix}${Number(tok)}`;
+    } else if (tok === ksTag) {
+      cand = ksUp && validIdSet.has(ksUp) ? ksUp : validIdSet.has(ksTag) ? ksTag : '';
+    } else if (tok.startsWith(prefix) && /^\d+$/.test(tok.slice(1))) {
+      cand = `${prefix}${Number(tok.slice(1))}`;
+    }
+    if (cand && validIdSet.has(cand)) {
+      hits.push({ idx, id: cand });
+    }
+  };
+  const dedupeHits = (): string[] => {
+    hits.sort((a, b) => a.idx - b.idx);
+    const out: string[] = [];
+    for (const h of hits) {
+      if (!out.includes(h.id)) out.push(h.id);
+    }
+    return out;
+  };
+
+  // 1a) Leading `LINK(S) ...` head (`WALL-21418 C 1` / `WALL-21419 A`): when a head opens with
+  //     `LINK` / `LINKS`, ONLY the list behind `LINK` counts; any trailing `props` clause adds nothing.
+  if (/^\s*(?:#{1,6}\s*)?\*{0,2}\s*(?:\d+[.)]\s*)?\*{0,2}\s*LINKS?\b/i.test(unquoted)) {
+    const leadingLinkListRe =
+      /^\s*(?:#{1,6}\s*)?\*{0,2}\s*(?:\d+[.)]\s*)?\*{0,2}\s*LINKS?\s+((?:[DC]?\d+|CK|DK)(?:\s*(?:,\s*(?:and\b|&)?|\/|&|\band\b)\s*(?:LINKS?\s+)?(?:[DC]?\d+|CK|DK))*)\b/i;
+    const leadM = leadingLinkListRe.exec(unquoted);
+    if (leadM) {
+      const listStr = leadM[1] || '';
+      const listStart = (leadM.index ?? 0) + leadM[0].indexOf(listStr);
+      const tokRe = /\b(?:[DC]?\d+|CK|DK)\b/gi;
+      for (const tm of listStr.matchAll(tokRe)) {
+        pushToken(tm[0], listStart + (tm.index ?? 0), true);
+      }
+    }
+    return dedupeHits();
+  }
+
+  // 1b) Leading side-prefixed link list without `LINK` keyword, e.g. `1. D3, D4, D5:`, `1. C2 and C5:`.
+  const leadingBareIdListRe = new RegExp(
+    `^\\s*(?:#{1,6}\\s*)?\\*{0,2}\\s*(?:\\d+[.)]\\s*)?\\*{0,2}\\s*((?:${prefix}\\d+|${ksTag})(?:\\s*(?:,\\s*(?:and\\b|&)?|\\/|&|\\band\\b)\\s*(?:LINKS?\\s+)?(?:${prefix}\\d+|${ksTag}))*)\\b`,
+    'i',
+  );
+  const bareM = leadingBareIdListRe.exec(unquoted);
+  if (bareM) {
+    const listStr = bareM[1] || '';
+    const listStart = (bareM.index ?? 0) + bareM[0].indexOf(listStr);
+    const tokRe = /\b(?:[DC]?\d+|CK|DK)\b/gi;
+    for (const tm of listStr.matchAll(tokRe)) {
+      pushToken(tm[0], listStart + (tm.index ?? 0), false);
+    }
+    return dedupeHits();
+  }
+
+  // 2) Explicit `props` / `prop` / `propping` aim clause ONLY where no `LINK` head stands
+  //    (`WALL-21418 C 2, D 1..3` / `WALL-21419 A`), e.g. `props C1 and C5`, `props C1, C2 and C4`,
+  //    `props the challenger's C1 and C4`. Bare digits require `LINK(S)`; non-aim passing mentions
+  //    (`takes D3 as given`, `props the objection to D5 and D4`, `props the reply to D3`) never match.
+  const propsClauseRe =
+    /\b(?:props?|propping)(?:\s*:\s*|\s+(?:(?:is|are)\s+)?)(?:(?:the\s+)?(defender|challenger)(?:'s|\u2019s)?\s+)?(?:(LINKS?)\s+)?((?:[DC]?\d+|CK|DK)(?:\s*(?:,\s*(?:and\b|&)?|\/|&|\band\b)\s*(?:LINKS?\s+)?(?:[DC]?\d+|CK|DK))*)\b/gi;
+  for (const m of unquoted.matchAll(propsClauseRe)) {
+    const owner = (m[1] || '').toLowerCase();
+    if (owner === otherSideWord) continue;
+    const hasLinkKw = Boolean(m[2]);
+    const listStr = m[3] || '';
+    const listStart = (m.index ?? 0) + m[0].lastIndexOf(listStr);
+    const tokRe = /\b(?:[DC]?\d+|CK|DK)\b/gi;
+    for (const tm of listStr.matchAll(tokRe)) {
+      pushToken(tm[0], listStart + (tm.index ?? 0), hasLinkKw);
+    }
+  }
+
+  return dedupeHits();
+}
+
+/**
  * WALL-20101 Point C + WALL-20120 Point 1: resolves a Challenger CR3 premise that carries NO explicit
  * link label (`!e.link_raw`) so zero presses are lost and the fallback NEVER guesses the keystone:
  * 0. If `[DR3]` carries dual-number `LINK n [premise m]` headings with at least one `n !== m`,
@@ -2046,6 +2161,13 @@ export function extractCanonicalChecklist(
     GroupKey,
     { side: LedgerSide; premise: number; targetLink: string; verses: string[] }
   >();
+  // BUG-TS90-4 (`WALL-21349 #2` Pin b): secondary links named on a multi-link press head get
+  // their own collision items appended after primary collisions so earlier P IDs never shift.
+  const extraPremGroups = new Map<
+    GroupKey,
+    { side: LedgerSide; premise: number; targetLink: string; verses: string[] }
+  >();
+  const defKeystoneId = defLinks.find(l => l.is_keystone)?.id.toUpperCase() || '';
 
   let ckPromotedId: string | null = null;
   let ckBoundToSeparateCk = false;
@@ -2054,19 +2176,16 @@ export function extractCanonicalChecklist(
     const isDef = e.side === 'DEFENDER';
     const refCanon = normVerseRef(e.ref) || e.ref.trim().toLowerCase();
     let targetId: string | null = null;
+    let ckBlockedByQuoteGuard = false;
 
     if (isDef) {
-      // 1a: DR2 explicit LINK n: (never item index), must exist in defender_links
-      if (e.link !== null && Number.isInteger(e.link)) {
+      // 1a: DR2 explicit LINK n: / DK (never item index), must exist in defender_links
+      const linkRawUp = String(e.link_raw || '').trim().toUpperCase();
+      if (linkRawUp === 'DK' && defKeystoneId && defIdSet.has(defKeystoneId)) {
+        targetId = defKeystoneId;
+      } else if (e.link !== null && Number.isInteger(e.link)) {
         const cand = `D${e.link}`;
         if (defIdSet.has(cand)) targetId = cand;
-      }
-      if (!targetId) {
-        const note = `[AUDIT: CHECKLIST_UNNAMED_TARGET -- DR2 premise ${e.premise} has no declared Defender link (link=${e.link ?? 'none'})]`;
-        if (!skippedSeen.has(note)) {
-          skippedSeen.add(note);
-          skippedUnlinked.push(note);
-        }
       }
     } else if (chalDeclaredInDr1) {
       // Case A (WALL-19974 C / 19987 B / 19997 C / 19081 Points 1-2 / WALL-20101 C): Challenger declared a [DR1] chain.
@@ -2077,6 +2196,8 @@ export function extractCanonicalChecklist(
             chalKeystoneLink.num > 0 ? findDr1HeadedLinkBlock(dr1, chalKeystoneLink.num) : null;
           if (!e.premise_header || premiseQuotesTargetText(e.premise_header, chalKeystoneLink.claim, headedBlock)) {
             targetId = chalKeystoneId;
+          } else {
+            ckBlockedByQuoteGuard = true;
           }
         }
       } else if (linkRawUp && linkRawUp !== 'NONE' && e.link !== null && Number.isInteger(e.link)) {
@@ -2102,13 +2223,6 @@ export function extractCanonicalChecklist(
           fallbackNotes.push(resolved.auditNote);
         }
       }
-      if (!targetId) {
-        const note = `[AUDIT: CHECKLIST_UNNAMED_TARGET -- CR3 premise ${e.premise} has no declared Challenger link (link=${e.link_raw ?? e.link ?? 'none'})]`;
-        if (!skippedSeen.has(note)) {
-          skippedSeen.add(note);
-          skippedUnlinked.push(note);
-        }
-      }
     } else {
       // Case B (no declared [DR1] chain): fallback to DR3 link blocks + WALL-19081 Points 1-2 CK aim + WALL-20101 C.
       const linkRawUp = String(e.link_raw || '').trim().toUpperCase();
@@ -2116,6 +2230,9 @@ export function extractCanonicalChecklist(
         linkRawUp === 'CK' &&
         chalKeystoneLink &&
         (!e.premise_header || premiseQuotesTargetText(e.premise_header, chalKeystoneLink.claim, null));
+      if (linkRawUp === 'CK' && !aimsAtCk) {
+        ckBlockedByQuoteGuard = true;
+      }
       const premCand = `C${e.premise}`;
       if (aimsAtCk) {
         if (ckPromotedId) {
@@ -2132,18 +2249,52 @@ export function extractCanonicalChecklist(
           ckBoundToSeparateCk = true;
           targetId = 'CK';
         }
-      } else if (chalIdSet.has(premCand)) {
+      } else if (linkRawUp !== 'NONE' && chalIdSet.has(premCand)) {
         targetId = premCand;
-      }
-      if (!targetId) {
-        const note = `[AUDIT: CHECKLIST_UNNAMED_TARGET -- CR3 premise ${e.premise} has no matching DR3 link ${premCand}]`;
-        if (!skippedSeen.has(note)) {
-          skippedSeen.add(note);
-          skippedUnlinked.push(note);
-        }
       }
     }
 
+    // BUG-TS90-4 (`WALL-21349 #2` / `WALL-21354 #1` / `WALL-21411`): collect every valid declared
+    // link aimed at by the press header in first-named order; keep `targetIds[0]` as the sole
+    // missed-press target and file separate collisions for `targetIds.slice(1)`. `LINK none:`
+    // strictly files on no link for both seats; preserve WALL-19081 Point 1 CK block.
+    const isLinkNone = String(e.link_raw || '').trim().toUpperCase() === 'NONE';
+    const validSet = isDef ? defIdSet : chalIdSet;
+    const sideKeystoneId = isDef ? defKeystoneId : (ckPromotedId || chalKeystoneId);
+    const namedIdsRaw =
+      !isLinkNone && (isDef || chalDeclaredInDr1)
+        ? extractNamedLinksFromPremiseHeader(e.side, e.premise_header || '', validSet, sideKeystoneId)
+        : [];
+    const namedIds = ckBlockedByQuoteGuard
+      ? namedIdsRaw.filter(id => id !== chalKeystoneId && id !== 'CK')
+      : namedIdsRaw;
+    let targetIds: string[];
+    if (isLinkNone) {
+      targetIds = [];
+    } else if (targetId) {
+      targetIds = [targetId, ...namedIds.filter(id => id !== targetId)];
+    } else if (isDef && namedIds.length > 0) {
+      targetIds = namedIds;
+    } else {
+      targetIds = [];
+    }
+    targetId = targetIds[0] ?? null;
+
+    if (!targetId) {
+      const note = isDef
+        ? `[AUDIT: CHECKLIST_UNNAMED_TARGET -- DR2 premise ${e.premise} has no declared Defender link (link=${e.link ?? 'none'})]`
+        : chalDeclaredInDr1
+          ? `[AUDIT: CHECKLIST_UNNAMED_TARGET -- CR3 premise ${e.premise} has no declared Challenger link (link=${e.link_raw ?? e.link ?? 'none'})]`
+          : `[AUDIT: CHECKLIST_UNNAMED_TARGET -- CR3 premise ${e.premise} has no matching DR3 link C${e.premise}]`;
+      if (!skippedSeen.has(note)) {
+        skippedSeen.add(note);
+        skippedUnlinked.push(note);
+      }
+    }
+
+    // W4 Pin (a) (`WALL-21349 #2`): emit pressed_verses OUTSIDE any targetIds loop, bound strictly
+    // to `targetId` (`targetIds[0]`, the FIRST link named), so one multi-link head yields only ONE
+    // answer check per verse even when `CHECKS_PER_PRESS_ENABLED=true`.
     const pKey = `${e.side}|${refCanon}`;
     const wfChecklistOn = judgesWeighFirstOverrideEnabled();
     // A verse pressed again on another link is a press of its own, with its own MEANS. It stands after the others.
@@ -2169,17 +2320,22 @@ export function extractCanonicalChecklist(
       });
     }
 
-    if (!targetId) continue;
+    if (targetIds.length === 0) continue;
 
-    // 1 collision per targeted premise (1a: preserves distinct DR2 premises, <= 12 collisions max, ZERO cross-side C1/D1 fallbacks!)
-    const gKey = `${e.side}|${e.premise}|${targetId}`;
-    let grp = premGroups.get(gKey);
-    if (!grp) {
-      grp = { side: e.side, premise: e.premise, targetLink: targetId, verses: [] };
-      premGroups.set(gKey, grp);
-    }
-    if (!grp.verses.some(v => (normVerseRef(v) || v.toLowerCase()) === refCanon)) {
-      grp.verses.push(e.ref.trim());
+    // 1 collision per targeted (premise, link): primary link into premGroups (`P1..Pm`),
+    // secondary multi-link targets (`targetIds.slice(1)`) into extraPremGroups (`P(m+1)..Pk`).
+    for (let ti = 0; ti < targetIds.length; ti++) {
+      const tid = targetIds[ti];
+      const bucket = ti === 0 ? premGroups : extraPremGroups;
+      const gKey = `${e.side}|${e.premise}|${tid}`;
+      let grp = bucket.get(gKey);
+      if (!grp) {
+        grp = { side: e.side, premise: e.premise, targetLink: tid, verses: [] };
+        bucket.set(gKey, grp);
+      }
+      if (!grp.verses.some(v => (normVerseRef(v) || v.toLowerCase()) === refCanon)) {
+        grp.verses.push(e.ref.trim());
+      }
     }
   }
 
@@ -2187,7 +2343,7 @@ export function extractCanonicalChecklist(
 
   const wfChecklistOnCols = judgesWeighFirstOverrideEnabled();
   const collisions: CanonicalCollision[] = [];
-  for (const grp of premGroups.values()) {
+  for (const grp of [...premGroups.values(), ...extraPremGroups.values()]) {
     const colVerseQuery = grp.verses.length > 1 ? grp.verses.join('; ') : grp.verses[0] || '';
     collisions.push({
       id: `P${collisions.length + 1}`,
