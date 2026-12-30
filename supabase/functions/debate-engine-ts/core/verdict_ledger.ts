@@ -22,6 +22,7 @@ import type { BreakNotShown } from './break_shown.ts';
 import { challengerBreaksNotShown } from './break_shown_challenger.ts';
 import { defenderBreaksNotShown } from './break_shown_defender.ts';
 import { breakNotShownCounts, breakNotShownMark, breakShownOnFor, breakShownReturns } from './break_shown_page.ts';
+import { openWordsText } from './open_words_page.ts';
 import { missGroundReturns } from './miss_ground_returns.ts';
 import { missGroundCounts, missGroundMark } from './miss_ground_page.ts';
 import type { MissGround } from './miss_ground_field.ts';
@@ -278,6 +279,8 @@ export interface FourLayers {
   miss_ground?: MissGround;
   /** The verses that a break names in `rows_answered` (`break_shown.ts`). */
   rows_answered?: string[];
+  /** The words that an "UNDERDETERMINED" leaves open (`open_words.ts`). */
+  open_words?: string;
 }
 
 export interface CanonicalLink {
@@ -418,8 +421,8 @@ export function clearStaleGradeWordsOnChange(
   delete target.rows_answered;
   delete target.reason;
   const layers = target.layers as FourLayers | undefined;
-  if (layers?.rows_answered) {
-    const { rows_answered: _rows, ...kept } = layers;
+  if (layers?.rows_answered || layers?.open_words) {
+    const { rows_answered: _rows, open_words: _words, ...kept } = layers;
     target.layers = kept;
   }
 }
@@ -992,6 +995,7 @@ export interface LedgerDefect {
     | 'OTHER_LINK_NOT_NAMED'
     | 'UNDECIDED_PRESSES_RETURN'
     | 'OPEN_CASE_RETURN'
+    | 'OPEN_WORDS_RETURN'
     | 'MISS_GROUND_RETURN'
     | 'BREAK_NOT_SHOWN_RETURN'
     | 'FOOTING_NOT_SHOWN_RETURN'
@@ -5460,7 +5464,7 @@ export function validateJudgeLedger(
       (layersRuleRaw != null && /^(?:1|true|yes|on)$/i.test(layersRuleRaw.trim())) ||
       judgesLeftOutLayersConsequenceEnabled(),
     );
-    defects.push(...findUndecidedPressesJudgeDefects(ledger, checklist, requireLinks));
+    defects.push(...findUndecidedPressesJudgeDefects(ledger, checklist, requireLinks, rounds));
   }
   const noGround = missGroundReturns(ledger.answer_checks || [], checklist, rounds, sameVerse);
   const noGroundIds = noGround.map(r => r.id);
@@ -6703,6 +6707,7 @@ export function renderLedgerMarkdown(
     }
     if (l.l4) parts.push(`[L4] ${l.l4}`);
     if (l.miss_ground) parts.push(missGroundText(l.miss_ground));
+    if (l.open_words) parts.push(openWordsText(l));
     if (l.statement) parts.push(`STATEMENT: ${l.statement}`);
     return parts.join(' | ');
   };

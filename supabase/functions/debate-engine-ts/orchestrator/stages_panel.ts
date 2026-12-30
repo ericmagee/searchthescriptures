@@ -8,6 +8,7 @@ import { defenderFootingLinkOn } from '../core/footing_link_defender.ts';
 import { defenderMissGroundOn } from '../core/miss_ground_defender.ts';
 import { breakRowsOn, groundKept, missGroundReadFor, withMissGround, type MissGround } from '../core/miss_ground_field.ts';
 import { findingRuleLines, findingSides, withFindingFields } from '../core/finding_rules.ts';
+import { withOpenWords } from '../core/open_words_page.ts';
 import { challengerMissGroundOn } from '../core/miss_ground_challenger.ts';
 import {
   auditStatementsOnlyInSendBack,
@@ -6568,6 +6569,7 @@ async function runWaveBjCentralEnforcer(
           const o = x as Record<string, unknown>;
           const parsedLayers = parseLayersRecord(o.layers);
           const press = checklist.pressed_verses?.find(p => p.id === String(o.id || '').trim().toUpperCase());
+          const open_words = withOpenWords<{ open_words?: string }>({}, o, o.grade)?.open_words;
           const ground = press ? withMissGround<{ miss_ground?: MissGround }>(undefined, o, { side: press.side, grade: String(o.grade || '') })?.miss_ground : undefined;
           return {
             id: String(o.id || '').trim(),
@@ -6581,6 +6583,7 @@ async function runWaveBjCentralEnforcer(
                   ...(parsedLayers.links !== undefined ? { links: parsedLayers.links } : {}),
                   l4: parsedLayers.l4 || '',
                   ...(ground ? { miss_ground: ground } : {}),
+                  ...(open_words ? { open_words } : {}),
                 }
               : { l1: '', l2: '', l3: '', l4: '' },
             reason: reasonGiven(o) || statementOf(o) || '',

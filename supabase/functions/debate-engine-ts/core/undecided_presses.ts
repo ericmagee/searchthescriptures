@@ -19,6 +19,7 @@ import {
   missedPressWordsOnFor,
   openCaseReturns,
 } from './missed_press_page.ts';
+import { openWordsField, openWordsReturns } from './open_words_page.ts';
 import { hasValidDecisionLayers, layersNotGiven } from './readers_layers_rule.ts';
 import type {
   CanonicalChecklist,
@@ -443,6 +444,7 @@ export function findUndecidedPressesJudgeDefects(
   ledger: VerdictLedger,
   checklist: CanonicalChecklist | null | undefined,
   requireLinks: boolean,
+  rounds?: Record<string, string | null | undefined> | null,
 ): LedgerDefect[] {
   if (!undecidedPressesFinalEnabled()) return [];
   const gradesBySideVerse = new Map<string, Set<string>>();
@@ -509,15 +511,21 @@ export function findUndecidedPressesJudgeDefects(
   for (const c of cases) {
     if (!out.some(d => d.item_id === c.id)) out.push({ item_id: c.id, code: 'OPEN_CASE_RETURN', reason: c.line, send_line: c.line });
   }
+  // The words left open are asked for in the same return: beside what is asked of that press already, or alone.
+  for (const w of openWordsReturns((ledger.collisions || []).map(c => ({ ...c, side: collisionSideForCheck(c, checklist) })), rounds)) {
+    const asked = out.find(d => d.item_id === w.id);
+    if (asked) asked.reason = asked.send_line = `${asked.send_line} ${w.line}`;
+    else out.push({ item_id: w.id, code: 'OPEN_WORDS_RETURN', reason: w.line, send_line: w.line });
+  }
   return out;
 }
 
 export function isUndecidedPressesReturnDefect(d: LedgerDefect): boolean {
   return d.code === 'UNDECIDED_PRESSES_RETURN' || d.code === 'BREAK_NOT_SHOWN_RETURN' || d.code === 'FOOTING_NOT_SHOWN_RETURN' || isOpenCaseReturnDefect(d);
 }
-/** A break not shown is asked for once too, but a later change that itself brings such a break in is refused, so it is not named here. The return on the case of an open press, or on the ground of a "MISSES" (core/missed_press_page.ts, core/miss_ground_returns.ts). */
+/** A break not shown is asked for once too, but a later change that itself brings such a break in is refused, so it is not named here. The return on the case of an open press, or on the words it leaves open (core/open_words_page.ts), or on the ground of a "MISSES" (core/missed_press_page.ts, core/miss_ground_returns.ts). */
 export function isOpenCaseReturnDefect(d: LedgerDefect): boolean {
-  return d.code === 'OPEN_CASE_RETURN' || d.code === 'MISS_GROUND_RETURN';
+  return d.code === 'OPEN_CASE_RETURN' || d.code === 'OPEN_WORDS_RETURN' || d.code === 'MISS_GROUND_RETURN';
 }
 
 /**
@@ -609,6 +617,12 @@ export function findUndecidedPressesEnforcerReturns(
   for (const c of cases) {
     if (!out.some(x => x.id === c.id)) out.push({ id: c.id, verse: c.id, caseKind: 'b', line: c.line, checks: c.checks });
   }
+  const presses = rows.filter(o => /^P\d+$/.test(idOf(o))).map(o => ({ id: idOf(o), grade: o.grade, reason: o.reason || o.statement, layers: o.layers, side: collisionSideForCheck({ id: idOf(o) }, checklist) }));
+  for (const w of openWordsReturns(presses, rounds)) {
+    const asked = out.find(x => x.id === w.id);
+    if (asked) asked.line = `${asked.line} ${w.line}`;
+    else out.push({ id: w.id, verse: w.id, caseKind: 'b', line: w.line });
+  }
   const given = rows.flatMap(o => {
     const pv = pvById.get(idOf(o));
     const miss_ground = missGroundOf(o);
@@ -621,14 +635,14 @@ export function findUndecidedPressesEnforcerReturns(
 }
 
 /** The same return where a "MISSES" without its ground is among the items asked for. */
-function buildReturnWithMisses(presses: UndecidedReturnItem[], misses: UndecidedReturnItem[], layersShape: string): string {
+function buildReturnWithMisses(presses: UndecidedReturnItem[], misses: UndecidedReturnItem[], layersShape: string, pressLayers: string): string {
   const again = [...new Set(presses.flatMap(x => x.checks || []))].filter(id => !misses.some(m => m.id === id));
   const check = `{"id":"${misses[0].id}","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED",${MISS_GROUND_FORM},"layers":${layersShape},"reason":"..."}`;
   return [
     [...presses, ...misses].map(x => x.line).join('\n'),
     '',
     `Return STRICT JSON holding ONLY these item(s) (${[...presses, ...misses].map(x => x.id).join(', ')})${again.length > 0 ? ` and the answer check(s) among ${again.join(', ')} that you grade again` : ''} and nothing else:`,
-    `{"items":[${presses.length > 0 ? `{"id":"${presses[0].id}","kind":"collision","grade":"...","layers":${layersShape},"reason":"..."},` : ''}${check}]}`,
+    `{"items":[${presses.length > 0 ? `{"id":"${presses[0].id}","kind":"collision","grade":"...","layers":${pressLayers},"reason":"..."},` : ''}${check}]}`,
     'Your other items stay as given. Do not repeat them or change them.',
   ].join('\n');
 }
@@ -644,16 +658,17 @@ export function buildCentralEnforcerUndecidedReturnPrompt(
   const layersShape = requireLinks
     ? '{"l1":"...","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}'
     : '{"l1":"...","l2":"... or NOT LAID","l3":"...","l4":"..."}';
+  const pressLayers = layersShape.replace('{', () => `{${openWordsField()}`);
   const presses = items.filter(x => !/^V\d+$/.test(x.id));
   const misses = items.filter(x => /^V\d+$/.test(x.id));
-  if (misses.length > 0) return buildReturnWithMisses(presses, misses, layersShape);
+  if (misses.length > 0) return buildReturnWithMisses(presses, misses, layersShape, pressLayers);
   const ids = items.map(x => x.id).join(', ');
   const checks = [...new Set(items.flatMap(x => x.checks || []))];
   return [
     items.map(x => x.line).join('\n'),
     '',
     `Return STRICT JSON holding ONLY these collision item(s) (${ids})${checks.length > 0 ? ` and the answer check(s) among ${checks.join(', ')} that you grade again` : ''} and nothing else:`,
-    `{"items":[{"id":"${items[0]?.id || 'P1'}","kind":"collision","grade":"...","layers":${layersShape},"reason":"..."}${
+    `{"items":[{"id":"${items[0]?.id || 'P1'}","kind":"collision","grade":"...","layers":${pressLayers},"reason":"..."}${
       checks.length > 0 ? `,{"id":"${checks[0]}","kind":"answer_check","grade":"MEETS|MISSES|UNANSWERED","layers":${layersShape},"reason":"..."}` : ''
     }]}`,
     'Your other items stay as given. Do not repeat them or change them.',

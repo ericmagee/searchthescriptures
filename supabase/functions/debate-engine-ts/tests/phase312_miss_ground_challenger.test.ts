@@ -22,7 +22,7 @@ import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import { applyJudgeLayersSendBackReply, applyJudgeOversightAnswers, applyReconsiderationAndOversight, applyTempLayerStatementReply, extractWholeLedgerReconFallback, mergeLedgerPreservingEarlierValidGrades, oversightAnswersOfReturn, parseJudgeOversightAnswersJson } from '../core/verdict_ledger.ts';
 import { buildPhase2OversightFindingPrompt, buildReconsiderationUserPrompt } from '../prompts/panel_prompts.ts';
 type Any = any;
-const ON = { MISS_GROUND_CHALLENGER_ENABLED: 'true', MISS_GROUND_DEFENDER_ENABLED: '',  MISSED_PRESS_FAILS_CHALLENGER_LINK_ENABLED: 'true', UNDECIDED_PRESSES_FINAL_ENABLED: 'true', DECISION_STATEMENTS_ENABLED: 'true' };
+const ON = { OPEN_WORDS_DEFENDER_ENABLED: '', OPEN_WORDS_CHALLENGER_ENABLED: '', MISS_GROUND_CHALLENGER_ENABLED: 'true', MISS_GROUND_DEFENDER_ENABLED: '',  MISSED_PRESS_FAILS_CHALLENGER_LINK_ENABLED: 'true', UNDECIDED_PRESSES_FINAL_ENABLED: 'true', DECISION_STATEMENTS_ENABLED: 'true' };
 function withEnv<T>(env: Record<string, string>, f: () => T): T {
   const old = Object.fromEntries(Object.keys(env).map(k => [k, process.env[k]]));
   Object.assign(process.env, env);
