@@ -1,0 +1,152 @@
+{
+ "engine": "ca86d894dac4a2fac5fbf50b506524f17dcba3d1",
+ "start": {
+  "material": "start_2026-12-30_0712.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "values": {},
+ "name": "keystone_12-30_terra_asked",
+ "about": "PAID. The keystone question of the build ca86d894d put to Terra 6.1, both readings, with the fact on Mary sorted LINE by Terra's own answers of the second sort test (Wall 21608). Nothing else is changed. Asked by W1 (Wall 21622).",
+ "plug": [
+  {
+   "stage": "ORDER7_SORT_TERRA_C",
+   "reply": {
+    "items": [
+     {
+      "num": 1,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l2": "gár G1063, conjunction: gives a reason, explanation or emphasis; for, because, seeing, and, as, but, even, indeed, no doubt, then, therefore, verily, what, why, yet.",
+       "l3": "2 Samuel 7:14 \"I will be his father, and he shall be my son. If he commit iniquity, I will chasten him with the rod of men, and with the stripes of the children of men:\"",
+       "l4": "The angel names the Holy Ghost in conception, and the promise names a father-son relation; the claim is unspecified.",
+       "links": {
+        "l1": "The angel’s reason names the Holy Ghost in relation to what is conceived.",
+        "l2": "The conjunction can give a reason or explanation, but its range does not identify the unspecified claim.",
+        "l3": "The quoted promise expressly names a father-son relation."
+       },
+       "statement": "The fact concerns what the angel’s words mean, not a named person’s membership in a line. The rows show a reason concerning conception and a father-son promise, but do not identify what “a claim of that kind” means."
+      },
+      "person": "NONE",
+      "split": "NO"
+     },
+     {
+      "num": 2,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l2": "gennáō G1080, aorist passive participle, nominative neuter singular: procreate, properly of the father, by extension of the mother; figuratively regenerate; bear, beget, be born, bring forth, conceive, be delivered, gender, make, spring.",
+       "l3": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l4": "The rows name the Holy Ghost and David’s seed, but do not say one displaces a father of the flesh.",
+       "links": {
+        "l1": "The angel attributes what is conceived to the Holy Ghost.",
+        "l2": "The word’s range includes uses relating to both father and mother, without itself stating displacement.",
+        "l3": "The flesh row names David’s seed, without specifying the immediate paternal link."
+       },
+       "statement": "The fact concerns whether origin in the Spirit excludes a father of the flesh, not another named person’s membership in a line. The rows and word range do not state that exclusion."
+      },
+      "person": "NONE",
+      "split": "NO"
+     },
+     {
+      "num": 3,
+      "sort": "LINE",
+      "person": "Mary",
+      "split": "YES",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "sperma G4690, genitive neuter singular noun: what is sown, seed including male sperm, offspring, a remnant kept for planting; issue, seed.",
+       "l3": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"; Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "links": {
+        "l1": "David’s seed is predicated of Jesus according to the flesh.",
+        "l2": "The lexicon gives the range of sperma, including seed and offspring, but does not name Mary.",
+        "l3": "Matthew names Mary in the birth, and Luke attaches the house to Joseph’s name."
+       },
+       "l4": "Romans names Jesus as David’s seed; Matthew names Mary in his birth, but neither states Mary’s descent."
+      },
+      "statement": "The fact says Mary's flesh carries David's seed; its first part concerns Mary. The rows name Jesus as David's seed and Mary in his birth, but do not say that Mary is of David's seed.",
+      "note": "NONE"
+     }
+    ]
+   }
+  },
+  {
+   "stage": "ORDER7_SORT_TERRA_D",
+   "reply": {
+    "items": [
+     {
+      "num": 1,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l2": "gár G1063, conjunction: gives a reason, explanation or emphasis; for, because, seeing, and, as, but, even, indeed, no doubt, then, therefore, verily, what, why, yet.",
+       "l3": "2 Samuel 7:14 \"I will be his father, and he shall be my son. If he commit iniquity, I will chasten him with the rod of men, and with the stripes of the children of men:\"",
+       "l4": "L1 gives the angel's words; L3 names a father-son relation, placing the fact on the meaning of the angel's words.",
+       "links": {
+        "l1": "The angel's words give a reason concerning what is conceived.",
+        "l2": "The conjunction's given range includes words that give a reason or explanation.",
+        "l3": "The promise expressly names a father-son relation."
+       },
+       "statement": "The fact concerns what claim lies in the angel's words, not whether a named person other than Christ belongs to a line. The rows present the angel's reason and a father-son relation; the fact is about their meaning."
+      },
+      "person": "NONE",
+      "split": "NO"
+     },
+     {
+      "num": 2,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l2": "gennáō G1080, aorist passive participle, nominative neuter singular: procreate, properly of the father, by extension of the mother; figuratively regenerate; bear, beget, be born, bring forth, conceive, be delivered, gender, make, spring.",
+       "l3": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l4": "L1 concerns what is conceived, and L3 concerns Christ's flesh; the fact concerns his father, not another person's line.",
+       "links": {
+        "l1": "The angel attributes what is conceived to the Holy Ghost.",
+        "l2": "The given range includes senses relating to both father and mother as well as other senses.",
+        "l3": "The row names Jesus Christ as made of David's seed according to the flesh."
+       },
+       "statement": "The fact concerns whether origin in the Spirit displaces a father of the flesh for Christ. The rows address what is conceived and Christ's seed according to the flesh, rather than a named person's membership in a line apart from Christ."
+      },
+      "person": "NONE",
+      "split": "NO"
+     },
+     {
+      "num": 3,
+      "sort": "LINE",
+      "person": "Mary",
+      "split": "YES",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "sperma G4690, genitive neuter singular noun: what is sown, seed including male sperm, offspring, a remnant kept for planting; issue, seed.",
+       "l3": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"; Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "links": {
+        "l1": "David’s seed is predicated of Jesus according to the flesh.",
+        "l2": "The range of sperma describes seed but does not identify Mary as David's seed.",
+        "l3": "Matthew names Mary in the birth, and Luke attaches the house to Joseph’s name."
+       },
+       "l4": "Romans names Jesus as David's seed; Matthew names Mary in his birth, and Luke attaches David's house to Joseph."
+      },
+      "statement": "The fact places David's seed in Mary's flesh. Romans speaks of Jesus, while Matthew names Mary as the one of whom Jesus was born and Luke names Joseph with David's house. The laid rows do not state that Mary is of David's seed.",
+      "note": "NONE"
+     }
+    ]
+   }
+  }
+ ],
+ "recorded": "live_debate_2026-12-30_0712.json.gz",
+ "recorded_else": "made",
+ "models": [
+  {
+   "stage": "ORDER7_KEYSTONE_DEFENDER_TERRA_[CD].*",
+   "max_tokens": 16000,
+   "expect_tokens": 4000
+  }
+ ],
+ "budget_usd": 0.3,
+ "stop": "PANEL_BUILD"
+}

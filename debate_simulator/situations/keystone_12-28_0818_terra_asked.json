@@ -1,0 +1,190 @@
+{
+ "name": "keystone_12-28_0818_terra_asked",
+ "about": "PAID. The keystone question of the build ca86d894d put to Terra 6.1, both readings, with the fact on Mary sorted LINE by Terra's own answers of the second sort test (Wall 21608). Nothing else is changed. Asked by W1 (Wall 21622).",
+ "engine": "ca86d894dac4a2fac5fbf50b506524f17dcba3d1",
+ "start": {
+  "material": "start_2026-12-28_0818.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "recorded": "live_debate_2026-12-28_0818.json.gz",
+ "recorded_else": "made",
+ "values": {},
+ "plug": [
+  {
+   "stage": "ORDER7_SORT_TERRA_C",
+   "reply": {
+    "items": [
+     {
+      "num": 1,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l2": "gár (G1063), conjunction: particle assigning a reason, used in argument, explanation or intensification; and, as, because, but, even, for, indeed, no doubt, seeing, then, therefore, verily, what, why, yet.",
+       "l3": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+       "l4": "The source is a reason given for taking Mary; the prior verse does not state it as the cause of putting her away.",
+       "links": {
+        "l1": "The angel gives the child's source after telling Joseph to take Mary.",
+        "l2": "“For” assigns a reason to that instruction.",
+        "l3": "The earlier verse gives Joseph's intent and his unwillingness to expose Mary."
+       },
+       "statement": "The fact concerns the cause of an intended act, not a named person's membership in a line. The rows distinguish Joseph's intent from the angel's instruction and the reason given with it."
+      },
+      "person": "NONE",
+      "split": "NO"
+     },
+     {
+      "num": 2,
+      "sort": "OTHER",
+      "person": "NONE",
+      "split": "NO",
+      "layers": {
+       "l1": "Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"",
+       "l2": "kaléō (G2564), aorist active indicative, third-person singular: call, properly aloud, with direct and indirect applications; bid, call forth, name or surname.",
+       "l3": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"; Numbers 1:18 \"And they assembled all the congregation together on the first [day] of the second month, and they declared their pedigrees after their families, by the house of their fathers, according to the number of the names, from twenty years old and upward, by their polls.\"",
+       "links": {
+        "l1": "The row gives a birth and a naming.",
+        "l2": "The served range describes calling or naming.",
+        "l3": "The rows name Joseph as Mary's husband and describe pedigrees after fathers' houses."
+       },
+       "l4": "L1 gives a naming; L3 gives a marriage and pedigrees, but does not state the claimed rule."
+      },
+      "statement": "The fact claims a general reckoning by two acts, not that a named person is of a particular line; the layers give a naming, a marriage and pedigrees, not that general rule.",
+      "note": "NONE"
+     },
+     {
+      "num": 3,
+      "sort": "LINE",
+      "person": "Mary",
+      "split": "YES",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "sperma (G4690), genitive neuter singular noun: something sown, seed including male seed; by implication offspring; specially a remnant kept for planting; issue, seed.",
+       "l3": "Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"; Luke 1:42 \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"",
+       "links": {
+        "l1": "The row calls Jesus Christ the seed of David according to the flesh.",
+        "l2": "The served range includes offspring and seed.",
+        "l3": "The rows speak of Christ as fruit of David's loins and of the fruit of the womb."
+       },
+       "l4": "L1 calls Jesus David's seed; L3 speaks of the fruit of the womb, but neither states Mary is of David's line."
+      },
+      "statement": "The fact places Mary in a line from David; its first part is therefore about Mary's line. The layers describe Jesus as David's seed and speak of the fruit of the womb, but do not state that Mary is of David's line.",
+      "note": "NONE"
+     },
+     {
+      "num": 4,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+       "l2": "nomízō (G3543), imperfect passive indicative, third-person singular: do by law or usage, accustom or be usual; by extension deem or regard; suppose, think, be wont.",
+       "l3": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "l4": "Luke 3:23 reports the supposition, while Luke 1:35 gives a title; neither row assesses the supposition as mistaken.",
+       "links": {
+        "l1": "The parenthesis reports how Jesus was regarded.",
+        "l2": "Regarding someone as a son does not itself signify error.",
+        "l3": "The angel's words give the title Son of God, not an assessment of the supposition."
+       },
+       "statement": "The fact concerns the meaning of the supposition in a row, not a named person's membership in a line. The word range includes supposing or regarding, and the supporting row does not assess whether that supposition was mistaken."
+      },
+      "person": "NONE",
+      "split": "NO"
+     }
+    ]
+   }
+  },
+  {
+   "stage": "ORDER7_SORT_TERRA_D",
+   "reply": {
+    "items": [
+     {
+      "num": 1,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l2": "gár (G1063), conjunction: particle assigning a reason, used in argument, explanation or intensification; and, as, because, but, even, for, indeed, no doubt, seeing, then, therefore, verily, what, why, yet.",
+       "l3": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+       "l4": "L1 gives a reason for taking Mary; L3 gives the prior intent to put her away, so the fact concerns a cause.",
+       "links": {
+        "l1": "The angel gives the child's source after telling Joseph to take Mary; the fact concerns a cause, not a person's line.",
+        "l2": "“For” assigns a reason to that instruction, bearing on the asserted cause.",
+        "l3": "The earlier verse gives Joseph's intent and his unwillingness to expose Mary, bearing on the asserted cause of putting away."
+       },
+       "statement": "The fact identifies the child's source as the cause of putting away. L1 and L2 give a reason for taking Mary, while L3 gives Joseph's prior intention; the fact is about a cause, not a named person's descent."
+      },
+      "person": "NONE",
+      "split": "NO"
+     },
+     {
+      "num": 2,
+      "sort": "OTHER",
+      "person": "NONE",
+      "split": "NO",
+      "layers": {
+       "l1": "Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"",
+       "l2": "kaléō (G2564), aorist active indicative, third-person singular: call, properly aloud, with direct and indirect applications; bid, call forth, name or surname.",
+       "l3": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"; Numbers 1:18 \"And they assembled all the congregation together on the first [day] of the second month, and they declared their pedigrees after their families, by the house of their fathers, according to the number of the names, from twenty years old and upward, by their polls.\"",
+       "links": {
+        "l1": "The row records a birth and a naming.",
+        "l2": "The lexicon gives the range of the word used for calling or naming.",
+        "l3": "The rows identify Joseph as Mary's husband and describe pedigrees declared by fathers' houses."
+       },
+       "l4": "The birth and naming and the declaration of pedigrees do not state the claimed rule of reckoning."
+      },
+      "statement": "The fact describes a wife's child and a husband's fathers' line in general, rather than a named person's membership in a line. The rows record birth, naming, marriage and pedigrees, but do not state the claimed rule.",
+      "note": "NONE"
+     },
+     {
+      "num": 3,
+      "sort": "LINE",
+      "person": "Mary",
+      "split": "YES",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "sperma (G4690), genitive neuter singular noun: something sown, seed including male seed; by implication offspring; specially a remnant kept for planting; issue, seed.",
+       "l3": "Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"; Luke 1:42 \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"",
+       "links": {
+        "l1": "The row calls Jesus Christ the seed of David according to the flesh.",
+        "l2": "The lexicon gives the range of the word translated seed.",
+        "l3": "The rows speak of Christ as the fruit of the loins and of the fruit of the womb."
+       },
+       "l4": "Christ is called David's seed and fruit of the loins, but the rows do not say Mary is of David's seed."
+      },
+      "statement": "The fact names Mary as the person reached by a line from David. Its first part concerns her own descent; the laid rows speak of Christ and the fruit of the womb, but do not state that Mary is of David's line or seed.",
+      "note": "NONE"
+     },
+     {
+      "num": 4,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+       "l2": "nomízō (G3543), imperfect passive indicative, third-person singular: do by law or usage, accustom or be usual; by extension deem or regard; suppose, think, be wont.",
+       "l3": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "l4": "L1 reports a supposition, while L3 gives the title Son of God; the fact assesses the supposition.",
+       "links": {
+        "l1": "The parenthesis reports how Jesus was regarded; the fact assesses whether that supposition was mistaken.",
+        "l2": "The range includes supposing or regarding but does not itself signify error, bearing on the asserted assessment.",
+        "l3": "The angel's words give the title Son of God, not an assessment of the supposition."
+       },
+       "statement": "The fact says the supposition in Luke 3:23 was mistaken. L1 reports the supposition, L2 gives the word's range, and L3 gives the angel's words about the child. The fact assesses the meaning of the supposition rather than stating another named person's line."
+      },
+      "person": "NONE",
+      "split": "NO"
+     }
+    ]
+   }
+  }
+ ],
+ "models": [
+  {
+   "stage": "ORDER7_KEYSTONE_CHALLENGER_TERRA_[CD].*",
+   "max_tokens": 16000,
+   "expect_tokens": 4000
+  }
+ ],
+ "budget_usd": 0.3,
+ "stop": "PANEL_BUILD"
+}

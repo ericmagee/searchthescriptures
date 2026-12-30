@@ -1,0 +1,186 @@
+{
+ "name": "keystone_12-25_1329_terra_asked",
+ "about": "PAID. The keystone question of the build ca86d894d put to Terra 6.1, both readings, with the fact on Mary sorted LINE by Terra's own answers of the second sort test (Wall 21608). Nothing else is changed. Asked by W1 (Wall 21622).",
+ "engine": "ca86d894dac4a2fac5fbf50b506524f17dcba3d1",
+ "start": {
+  "material": "start_2026-12-25_1329.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "recorded": "live_debate_2026-12-25_1329.json.gz",
+ "recorded_else": "made",
+ "values": {},
+ "plug": [
+  {
+   "stage": "ORDER7_SORT_TERRA_C",
+   "reply": {
+    "items": [
+     {
+      "num": 1,
+      "sort": "LINE",
+      "person": "Mary",
+      "split": "YES",
+      "layers": {
+       "l1": "Galatians 4:4 \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\"",
+       "l2": "G1096 gínomai, second aorist middle deponent participle, accusative masculine singular: cause to be or become, come into being; broadly be, arise, happen, come to pass, be made, done, fulfilled, or brought about.",
+       "l3": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"; Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "links": {
+        "l1": "The Son is made of a woman, but the verse does not name her line.",
+        "l2": "The participle describes the Son's coming to be, not the woman's line.",
+        "l3": "Romans assigns David's seed to Jesus, and Matthew names Mary as the woman of whom Jesus was born, but neither assigns David's seed to Mary."
+       },
+       "l4": "The Son is made of a woman and of David's seed; the rows do not say that Mary is of David's seed."
+      },
+      "statement": "The fact names Mary as the carrier, so its first part concerns her descent. The rows connect Jesus both to Mary and to David's seed, but do not state that Mary is of that seed.",
+      "note": "NONE"
+     },
+     {
+      "num": 2,
+      "sort": "OTHER",
+      "person": "NONE",
+      "split": "NO",
+      "layers": {
+       "l1": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "l2": "G1080 gennáō, aorist active indicative and aorist passive indicative, both third-person singular: procreate, properly of the father and by extension of the mother; figuratively regenerate; bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring.",
+       "l3": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"; Luke 2:4 \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\"; Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "links": {
+        "l1": "The verse names Mary in relation to Jesus' birth and Joseph as her husband.",
+        "l2": "The forms distinguish the active begetting clause from the passive birth clause, without naming a carrier in the fact's stated way.",
+        "l3": "The rows assign David's seed to Jesus, name Joseph's lineage, and say what is conceived in Mary is of the Holy Ghost."
+       },
+       "l4": "Jesus is born of Mary and made of David's seed; the fact names no carrier in the way it describes."
+      },
+      "statement": "The fact concerns the way David's seed reaches the child, but identifies no person as its carrier. The husband's house is the way said to be passed beside, not a named carrier for sorting.",
+      "note": "NONE"
+     },
+     {
+      "num": 3,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was the son of Heli,\"",
+       "l2": "G3543 nomízō, imperfect passive indicative, third-person singular: do by law or usage, accustom or be usual; by extension deem, regard, suppose, think, be wont.",
+       "l3": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "l4": "L1 and L2 concern the parenthesis and its wording; the fact proposes a meaning for the row.",
+       "links": {
+        "l1": "The fact concerns what the parenthesis in this row means.",
+        "l2": "The word's range bears on the meaning of what was supposed.",
+        "l3": "The announcement supplies context for interpreting the parenthesis."
+       }
+      },
+      "person": "NONE",
+      "split": "NO"
+     },
+     {
+      "num": 4,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+       "l2": "G630 apolýō, aorist active infinitive: free fully, relieve, release, dismiss, depart reflexively, let die figuratively, pardon, divorce, forgive, let go, loose, send away, set at liberty.",
+       "l3": "Matthew 1:20 \"fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"; Matthew 5:32 \"whosoever shall put away his wife, saving for the cause of fornication, causeth her to commit adultery\"",
+       "l4": "L1 states Joseph's intended action, while L3 supplies context; the fact concerns his belief, not his lineage.",
+       "links": {
+        "l1": "The row states Joseph's intended action, while the fact concerns what he held about the child.",
+        "l2": "The infinitive's range concerns dismissal, not itself a belief about paternity.",
+        "l3": "The rows give the source of the conception and a fornication exception, bearing on the proposed belief."
+       }
+      },
+      "person": "Joseph",
+      "split": "NO"
+     }
+    ]
+   }
+  },
+  {
+   "stage": "ORDER7_SORT_TERRA_D",
+   "reply": {
+    "items": [
+     {
+      "num": 1,
+      "sort": "LINE",
+      "person": "Mary",
+      "split": "YES",
+      "layers": {
+       "l1": "Galatians 4:4 \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\"",
+       "l2": "G1096 gínomai, second aorist middle deponent participle, accusative masculine singular: cause to be or become, come into being; broadly be, arise, happen, come to pass, be made, done, fulfilled, or brought about.",
+       "l3": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"; Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "links": {
+        "l1": "The Son is made of a woman, without naming her as David's seed.",
+        "l2": "The participle describes coming to be, without assigning David's seed to Mary.",
+        "l3": "Romans speaks of Jesus as David's seed, and Matthew names Mary as the woman of whom Jesus was born."
+       },
+       "l4": "The Son is made of a woman and of David's seed, but these rows do not say Mary is of David's seed."
+      },
+      "statement": "The fact names Mary as carrier of David's seed, so its first part concerns Mary's descent. The laid rows connect Jesus both with Mary and with David's seed, but do not state that Mary is of that seed.",
+      "note": "NONE"
+     },
+     {
+      "num": 2,
+      "sort": "OTHER",
+      "person": "NONE",
+      "split": "NO",
+      "layers": {
+       "l1": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "l2": "G1080 gennáō, aorist active indicative and aorist passive indicative, both third-person singular: procreate, properly of the father and by extension of the mother; figuratively regenerate; bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring.",
+       "l3": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"; Luke 2:4 \"(because he was of the house and lineage of David:)\"; Matthew 1:20 \"for that which is conceived in her is of the Holy Ghost.\"",
+       "links": {
+        "l1": "Matthew names Mary in relation to Jesus' birth, but the fact does not name her as a carrier.",
+        "l2": "The lexicon gives the range and grammar of the birth and begetting language, not a carrier named by the fact.",
+        "l3": "The rows speak of David's seed, Joseph's lineage in context, and what is conceived, while the fact describes a way beside the husband's house."
+       },
+       "l4": "The birth and descent rows name people, but the fact names no carrier beside the husband's house."
+      },
+      "statement": "The fact describes how David's seed reaches the child beside the husband's house. It does not name or identify a person as the carrier; the husband is the one whose house it says the way is beside.",
+      "note": "NONE"
+     },
+     {
+      "num": 3,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was the son of Heli,\"",
+       "l2": "G3543 nomízō, imperfect passive indicative, third-person singular: do by law or usage, accustom or be usual; by extension deem, regard, suppose, think, be wont.",
+       "l3": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "l4": "L1 and L2 show that the fact concerns the meaning of a parenthesis, not another person's line.",
+       "links": {
+        "l1": "The row contains the parenthesis whose meaning the fact addresses.",
+        "l2": "The word's range bears on the meaning of the parenthesis.",
+        "l3": "The rows supply the context laid for interpreting the parenthesis, not a line fact about another person."
+       }
+      },
+      "person": "Luke",
+      "split": "NO"
+     },
+     {
+      "num": 4,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+       "l2": "G630 apolýō, aorist active infinitive: free fully, relieve, release, dismiss, depart reflexively, let die figuratively, pardon, divorce, forgive, let go, loose, send away, set at liberty.",
+       "l3": "Matthew 1:20 \"fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"; Matthew 5:32 \"whosoever shall put away his wife, saving for the cause of fornication, causeth her to commit adultery\"",
+       "l4": "L1 and L3 bear on Joseph's course and the conception; the fact concerns his belief, not his line.",
+       "links": {
+        "l1": "The row states Joseph's intended course, while the fact concerns what he held about the child.",
+        "l2": "The infinitive's range concerns dismissal and related acts, not Joseph's line.",
+        "l3": "The rows give the conception's source and a fornication exception, bearing on the proposed belief rather than Joseph's line."
+       }
+      },
+      "person": "Joseph",
+      "split": "NO"
+     }
+    ]
+   }
+  }
+ ],
+ "models": [
+  {
+   "stage": "ORDER7_KEYSTONE_CHALLENGER_TERRA_[CD].*",
+   "max_tokens": 16000,
+   "expect_tokens": 4000
+  }
+ ],
+ "budget_usd": 0.3,
+ "stop": "PANEL_BUILD"
+}

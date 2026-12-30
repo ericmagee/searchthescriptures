@@ -1,0 +1,228 @@
+{
+ "name": "keystone_12-27_0656_terra_asked",
+ "about": "PAID. The keystone question of the build ca86d894d put to Terra 6.1, both readings, with the fact on Mary sorted LINE by Terra's own answers of the second sort test (Wall 21608). Nothing else is changed. Asked by W1 (Wall 21622).",
+ "engine": "ca86d894dac4a2fac5fbf50b506524f17dcba3d1",
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "recorded": "live_debate_2026-12-27_0656.json.gz",
+ "recorded_else": "made",
+ "values": {},
+ "plug": [
+  {
+   "stage": "ORDER7_SORT_TERRA_C",
+   "reply": {
+    "items": [
+     {
+      "num": 1,
+      "sort": "OTHER",
+      "person": "NONE",
+      "split": "NO",
+      "layers": {
+       "l1": "Hebrews 7:14 \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+       "l2": "pródēlos (G4271), nominative singular neuter adjective; plain before all men, obvious: evident, manifest (open) beforehand.",
+       "l3": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"; Luke 2:4 \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\"",
+       "links": {
+        "l1": "The Lord's origin in Juda is called evident.",
+        "l2": "The adjective describes how plain that origin is.",
+        "l3": "Luke records the supposed sonship and Joseph's lineage."
+       },
+       "l4": "The Lord's stated origin and Joseph's stated lineage do not say that a house of reckoning makes flesh's tribe evident."
+      },
+      "statement": "The fact concerns what makes the tribe of the flesh evident, not whether a named person is of a line. The rows state the Lord's origin and Joseph's lineage but do not state the claimed rule of reckoning.",
+      "note": "NONE"
+     },
+     {
+      "num": 2,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l2": "ek (G1537), primary preposition of origin, from or out of place, time, or cause, literal or figurative, direct or remote; after, among, X are, at, betwixt(-yond), by (the means of), exceedingly, (+ abundantly above), for(- th), from (among, forth, up), + grudgingly, + heartily, X heavenly, X hereby, + very highly, in, …ly, (because, by reason) of, off (from), on, out among (from, of), over, since, X thenceforth, through, X unto, X vehemently, with(-out); in compounds often of completion.",
+       "l3": "Luke 1:72 \"To perform the mercy [promised] to our fathers, and to remember his holy covenant;\"; Galatians 4:28 \"Now we, brethren, as Isaac was, are the children of promise.\"",
+       "l4": "The rows give a range of origin and mention covenant and promise; they do not identify the phrase's sense as covenant.",
+       "links": {
+        "l1": "The conception is described as of the Holy Ghost.",
+        "l2": "The preposition marks origin in a range of senses.",
+        "l3": "The supporting rows name covenant and promise."
+       },
+       "statement": "The fact concerns the meaning of the words 'of the Holy Ghost', rather than a named person's house, tribe, line or seed."
+      },
+      "person": "NONE",
+      "split": "NO"
+     },
+     {
+      "num": 3,
+      "sort": "LINE",
+      "person": "Mary",
+      "split": "YES",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "sperma (G4690), genitive singular neuter noun; something sown, seed including male sperm, by implication offspring, specially a remnant kept as for planting: issue, seed.",
+       "l3": "Galatians 4:4 \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\"; Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "links": {
+        "l1": "David's seed is stated of Jesus according to the flesh.",
+        "l2": "The noun includes offspring.",
+        "l3": "The birth rows give the woman's role and name Mary."
+       },
+       "l4": "The rows state David's seed of Jesus and name Mary in his birth, but do not state that Mary is of David's seed."
+      },
+      "statement": "The carrier claim has a first part concerning Mary's relation to David's seed and a second part concerning its passage to Jesus. The rows state the seed of Jesus and name Mary at his birth, but do not state the first part of Mary.",
+      "note": "NONE"
+     },
+     {
+      "num": 4,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+       "l2": "láthra (G2977), adverb from λανθάνω; privately: privily, secretly.",
+       "l3": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l4": "The rows state Joseph's intention and what the angel told him, not that Joseph held the child to be his own.",
+       "links": {
+        "l1": "Joseph's stated intention concerns putting Mary away.",
+        "l2": "The adverb describes the manner of the intended dismissal.",
+        "l3": "The angel's speech supplies what Joseph was told."
+       },
+       "statement": "The fact concerns what Joseph held about the child, not Joseph's membership in a house, tribe, line or seed."
+      },
+      "person": "Joseph",
+      "split": "NO"
+     },
+     {
+      "num": 5,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+       "l2": "paradeigmatízō (G3856), aorist active infinitive; to show alongside the public, expose to infamy: make a public example, put to an open shame.",
+       "l3": "Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l4": "Joseph's unwillingness and the reported finding do not state that the public read adultery.",
+       "links": {
+        "l1": "The unwillingness belongs to Joseph.",
+        "l2": "The infinitive describes exposure.",
+        "l3": "The finding is reported without attributing a judgment to the public."
+       },
+       "statement": "The fact concerns a judgment attributed to the public, not a named person's membership in a house, tribe, line or seed."
+      },
+      "person": "NONE",
+      "split": "NO"
+     }
+    ]
+   }
+  },
+  {
+   "stage": "ORDER7_SORT_TERRA_D",
+   "reply": {
+    "items": [
+     {
+      "num": 1,
+      "sort": "OTHER",
+      "person": "NONE",
+      "split": "NO",
+      "layers": {
+       "l1": "Hebrews 7:14 \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+       "l2": "pródēlos (G4271), nominative singular neuter adjective; plain before all men, obvious: evident, manifest (open) beforehand.",
+       "l3": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"; Luke 2:4 \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\"",
+       "links": {
+        "l1": "The Lord's origin in Juda is called evident.",
+        "l2": "The adjective describes how plain that origin is.",
+        "l3": "Luke records the supposed sonship and Joseph's lineage."
+       },
+       "l4": "The Lord's origin is called evident, and Joseph's lineage is recorded; the rows do not say the latter makes the former evident."
+      },
+      "statement": "The fact concerns what makes a tribe evident, not whether a named person other than Christ is of a house, tribe, line, or seed.",
+      "note": "NONE"
+     },
+     {
+      "num": 2,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l2": "ek (G1537), primary preposition of origin, from or out of place, time, or cause, literal or figurative, direct or remote; after, among, X are, at, betwixt(-yond), by (the means of), exceedingly, (+ abundantly above), for(- th), from (among, forth, up), + grudgingly, + heartily, X heavenly, X hereby, + very highly, in, …ly, (because, by reason) of, off (from), on, out among (from, of), over, since, X thenceforth, through, X unto, X vehemently, with(-out); in compounds often of completion.",
+       "l3": "Luke 1:72 \"To perform the mercy [promised] to our fathers, and to remember his holy covenant;\"; Galatians 4:28 \"Now we, brethren, as Isaac was, are the children of promise.\"",
+       "l4": "The conception row and the covenant and promise rows do not state that the phrase carries a covenant sense.",
+       "links": {
+        "l1": "The conception is described as of the Holy Ghost.",
+        "l2": "The preposition marks origin in a range of senses.",
+        "l3": "The supporting rows name covenant and promise."
+       },
+       "statement": "The fact concerns the sense of words, not a named person's membership in a line. The preposition has a range of senses, and the supporting rows name covenant and promise without assigning that sense to the phrase."
+      },
+      "person": "NONE",
+      "split": "NO"
+     },
+     {
+      "num": 3,
+      "sort": "LINE",
+      "person": "Mary",
+      "split": "YES",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "sperma (G4690), genitive singular neuter noun; something sown, seed including male sperm, by implication offspring, specially a remnant kept as for planting: issue, seed.",
+       "l3": "Galatians 4:4 \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\"; Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "links": {
+        "l1": "David's seed is stated of Jesus according to the flesh.",
+        "l2": "The noun includes offspring.",
+        "l3": "The birth rows give the woman's role and name Mary."
+       },
+       "l4": "Jesus is said to be of David's seed and born of Mary; the rows do not say Mary is of David's seed."
+      },
+      "statement": "The carrier fact asks first whether Mary is of David's seed. The rows state Jesus' relation to David and his birth of Mary, but do not state that first part of Mary.",
+      "note": "NONE"
+     },
+     {
+      "num": 4,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+       "l2": "láthra (G2977), adverb from λανθάνω; privately: privily, secretly.",
+       "l3": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l4": "Joseph's stated intention and the angel's words do not say Joseph held the child to be his own.",
+       "links": {
+        "l1": "Joseph's stated intention concerns putting Mary away.",
+        "l2": "The adverb describes the manner of the intended dismissal.",
+        "l3": "The angel's speech supplies what Joseph was told."
+       },
+       "statement": "The fact concerns what Joseph held, not his membership in a line. The rows describe his intention and the angel's message, while the lexicon describes the manner of the intended dismissal."
+      },
+      "person": "Joseph",
+      "split": "NO"
+     },
+     {
+      "num": 5,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+       "l2": "paradeigmatízō (G3856), aorist active infinitive; to show alongside the public, expose to infamy: make a public example, put to an open shame.",
+       "l3": "Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l4": "Joseph's unwillingness and the report that Mary was found with child do not state a public judgment of adultery.",
+       "links": {
+        "l1": "The unwillingness belongs to Joseph.",
+        "l2": "The infinitive describes exposure.",
+        "l3": "The finding is reported without attributing a judgment to the public."
+       },
+       "statement": "The fact concerns a judgment attributed to the public, not a named person's membership in a line. The rows report that Mary was found with child and Joseph's unwillingness to make her a publick example; the lexicon describes exposure, not the public's judgment."
+      },
+      "person": "NONE",
+      "split": "NO"
+     }
+    ]
+   }
+  }
+ ],
+ "models": [
+  {
+   "stage": "ORDER7_KEYSTONE_CHALLENGER_TERRA_[CD].*",
+   "max_tokens": 16000,
+   "expect_tokens": 4000
+  }
+ ],
+ "budget_usd": 0.3,
+ "stop": "PANEL_BUILD"
+}

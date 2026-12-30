@@ -1,0 +1,76 @@
+{
+ "name": "keystone_12-29_1104_terra_asked",
+ "about": "PAID. The keystone question of the build ca86d894d put to Terra 6.1, both readings, with the fact on Mary sorted LINE by Terra's own answers of the second sort test (Wall 21608). Nothing else is changed. Asked by W1 (Wall 21622).",
+ "engine": "ca86d894dac4a2fac5fbf50b506524f17dcba3d1",
+ "start": {
+  "material": "start_2026-12-29_1104.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "recorded": "live_debate_2026-12-29_1104.json.gz",
+ "recorded_else": "made",
+ "values": {},
+ "plug": [
+  {
+   "stage": "ORDER7_SORT_TERRA_C",
+   "reply": {
+    "items": [
+     {
+      "num": 1,
+      "sort": "LINE",
+      "person": "Mary",
+      "split": "YES",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G4690 sperma, genitive singular neuter noun: something sown, seed (including male sperm), offspring, or a remnant kept for planting; issue, seed.",
+       "l3": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"; Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name was Mary.\"",
+       "links": {
+        "l1": "David's seed is predicated of Jesus, not Mary.",
+        "l2": "The word can denote offspring, but the lexicon entry does not identify Mary as David's offspring.",
+        "l3": "Matthew names Mary as the one of whom Jesus was born, while Luke attaches David's house to Joseph."
+       },
+       "l4": "Jesus is called David's seed and born of Mary, but these rows do not say Mary is of David's seed."
+      },
+      "statement": "The fact attributes David's seed to Mary as the person carrying it. Romans attributes the seed to Jesus, and Matthew identifies Mary as the one of whom Jesus was born; neither that connection nor Luke's identification of Joseph as of David's house states that Mary is of David's seed.",
+      "note": "NONE"
+     }
+    ]
+   }
+  },
+  {
+   "stage": "ORDER7_SORT_TERRA_D",
+   "reply": {
+    "items": [
+     {
+      "num": 1,
+      "sort": "LINE",
+      "person": "Mary",
+      "split": "YES",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G4690 sperma, genitive singular neuter noun: something sown, seed (including male sperm), offspring, or a remnant kept for planting; issue, seed.",
+       "l3": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"; Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name was Mary.\"",
+       "links": {
+        "l1": "David's seed is predicated of Jesus.",
+        "l2": "The word can denote offspring.",
+        "l3": "Matthew names Mary as the mother, and Luke attaches David's house to Joseph."
+       },
+       "l4": "Jesus is David's seed and Mary's son, but these rows do not say that Mary is David's seed."
+      },
+      "statement": "The fact carries a first part about Mary being of David's seed; Romans speaks of Jesus, while Matthew and Luke identify Mary and Joseph without stating that first part about her.",
+      "note": "NONE"
+     }
+    ]
+   }
+  }
+ ],
+ "models": [
+  {
+   "stage": "ORDER7_KEYSTONE_DEFENDER_TERRA_[CD].*",
+   "max_tokens": 16000,
+   "expect_tokens": 4000
+  }
+ ],
+ "budget_usd": 0.3,
+ "stop": "PANEL_BUILD"
+}
