@@ -1,10 +1,12 @@
 /** Where the words on `open_words` stand on a page, and the return on them: each seat by its own file. With no seat on, there is none. */
 import { DEFENDER_OPEN_WORDS, defenderOpenWordsOn, defenderOpenWordsReturns } from './open_words_defender.ts';
+import { CHALLENGER_OPEN_WORDS, challengerOpenWordsOn, challengerOpenWordsReturns } from './open_words_challenger.ts';
 import { openWordsOf, type OpenWordsReturn, type UndecidedPress } from './open_words.ts';
 import type { LedgerSide } from './verdict_ledger.ts';
 
 const seatsOn = () => [
   ...(defenderOpenWordsOn() ? [{ side: 'DEFENDER' as LedgerSide, words: DEFENDER_OPEN_WORDS, returns: defenderOpenWordsReturns }] : []),
+  ...(challengerOpenWordsOn() ? [{ side: 'CHALLENGER' as LedgerSide, words: CHALLENGER_OPEN_WORDS, returns: challengerOpenWordsReturns }] : []),
 ];
 export const openWordsOn = (): boolean => seatsOn().length > 0;
 /** For the pages that grade: the judges and the Central Enforcer. */
