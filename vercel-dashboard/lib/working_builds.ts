@@ -140,6 +140,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'OWN_SHEET_QUESTIONS_CHALLENGER_ENABLED',
   // An answer check that names another verse than its id is not taken for it, on the answers of the Defender (BUG-TS87-4).
   'CHECK_NAMES_ITS_VERSE_DEFENDER_ENABLED',
+  // An answer check that names another verse than its id is not taken for it, on the answers of the Challenger (BUG-TS87-4).
+  'CHECK_NAMES_ITS_VERSE_CHALLENGER_ENABLED',
 ];
 
 /**
