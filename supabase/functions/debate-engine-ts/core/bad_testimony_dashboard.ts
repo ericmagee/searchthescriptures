@@ -5495,14 +5495,15 @@ export function formatDashboardPartABlock(
       let sideCount = 0;
       for (const item of sideBt) {
         const e = item.entry;
-        sideCount += e.count > 0 && e.status !== 'NOT_SHOWN' ? e.count : 0;
+        const effCount = effectiveEntryCount(e);
+        sideCount += effCount;
         const laidStr = (e.laid_in_rounds || [e.round]).map(r => `[${r}]`).join(', ');
         const statusLabel = e.status.replace(/_/g, ' ');
         const statusDesc =
           e.status === 'OPEN' || e.status === 'NOT_SHOWN'
             ? statusLabel
             : `${statusLabel}${e.response_round ? ` in [${e.response_round}]` : ''}${e.response_quote ? ` "${e.response_quote}"` : ''}`;
-        const countDesc = e.status === 'NOT_SHOWN' ? 'counts nothing' : `counts ${e.count}`;
+        const countDesc = e.status === 'NOT_SHOWN' ? 'counts nothing' : `counts ${effCount}`;
         const linkLabel = e.link_id ? `LINK ${e.link_id}` : 'NO LINK';
         lines.push(
           `${item.pageNum}. [${e.round}] "${e.quote}" | ${e.class} | ${linkLabel} | laid in ${laidStr} | ${statusDesc} | ${countDesc}`,
@@ -6665,8 +6666,9 @@ export function renderBadTestimonyDashboardTranscriptSection(
         e.status === 'ANSWERED' && !e.not_circular
           ? formatAnsweredEntryLayers(e, kjvMap, lexiconMap, rounds)
           : formatEntryLayersFromCard(e.card, kjvMap, lexiconMap);
+      const displayCount = e.status === 'CORRECTED_BY_SIDE' ? effectiveEntryCount(e) : e.count;
       lines.push(
-        `- **#${e.num} (${e.side} [${e.round}], ${e.class}, ${e.link_id ? `LINK ${e.link_id}` : 'NO LINK'}, ${e.status}, count=${e.count}):** "${e.quote}"`,
+        `- **#${e.num} (${e.side} [${e.round}], ${e.class}, ${e.link_id ? `LINK ${e.link_id}` : 'NO LINK'}, ${e.status}, count=${displayCount}):** "${e.quote}"`,
       );
       lines.push(`  - [L1] ${ly.l1} | [L2] ${ly.l2} | [L3] ${ly.l3} | [L4] ${ly.l4}`);
       if (e.glm_layers) {
@@ -6725,11 +6727,11 @@ export function renderBadTestimonyDashboardTranscriptSection(
     const heldCount = Array.isArray(state.held_layer_decisions) ? state.held_layer_decisions.length : 0;
     if (heldCount > 0) {
       const defCnt = state.phase2_ledger
-        .filter(e => e.side === 'DEFENDER' && e.status !== 'NOT_SHOWN' && e.count > 0)
-        .reduce((s, e) => s + e.count, 0);
+        .filter(e => e.side === 'DEFENDER' && effectiveEntryCount(e) > 0)
+        .reduce((s, e) => s + effectiveEntryCount(e), 0);
       const chalCnt = state.phase2_ledger
-        .filter(e => e.side === 'CHALLENGER' && e.status !== 'NOT_SHOWN' && e.count > 0)
-        .reduce((s, e) => s + e.count, 0);
+        .filter(e => e.side === 'CHALLENGER' && effectiveEntryCount(e) > 0)
+        .reduce((s, e) => s + effectiveEntryCount(e), 0);
       lines.push('');
       lines.push(
         `- **CONCEDE COUNT SUMMARY:** DEFENDER=${defCnt} of 2 allowed, CHALLENGER=${chalCnt} of 2 allowed | **HELD ENTRIES PRESENT (${heldCount} held: HELD: SEND-BACK CALL FAILED; NOT COMPLETE -- a forced concede may have been lost here)**`,
@@ -9605,12 +9607,66 @@ export function applyP5ResponseUpdates(
 }
 
 /**
+ * BUG-TS82-3 (`WALL-21354 #2`): per-seat switches (default OFF) controlling whether a cured
+ * (`CORRECTED_BY_SIDE`) entry counts as 1 toward the side's 2 allowed bad-testimony entries.
+ */
+export function curedEntryCountsEnabled(
+  side: BadTestimonySide,
+  envOverride?: Record<string, string | undefined>,
+): boolean {
+  const key =
+    side === 'DEFENDER'
+      ? 'CURED_ENTRY_COUNTS_DEFENDER_ENABLED'
+      : 'CURED_ENTRY_COUNTS_CHALLENGER_ENABLED';
+  const raw = readDashboardEnv(key, envOverride);
+  return raw != null && /^(?:1|true|yes|on)$/i.test(raw.trim());
+}
+
+/**
+ * BUG-TS82-3 (`WALL-21354 #2`): single clearly named line controlling whether a cured
+ * (`CORRECTED_BY_SIDE`) entry that lands as the 3rd+ counted entry itself concedes its link.
+ * Flip to `false` if a cured 3rd entry should raise the count without itself conceding its link.
+ */
+export const CURED_THIRD_ENTRY_CONCEDES_LINK = true;
+
+export function curedThirdEntryConcedesLink(
+  envOverride?: Record<string, string | undefined>,
+): boolean {
+  const raw = readDashboardEnv('CURED_THIRD_ENTRY_CONCEDES_LINK', envOverride);
+  if (raw != null && raw.trim() !== '') {
+    if (/^(?:0|false|no|off)$/i.test(raw.trim())) return false;
+    if (/^(?:1|true|yes|on)$/i.test(raw.trim())) return true;
+  }
+  return CURED_THIRD_ENTRY_CONCEDES_LINK;
+}
+
+/**
+ * Effective counted weight of a Phase II ledger entry (`BUG-TS82-3`):
+ * - ANSWERED, DISPUTED, NOT_SHOWN always count 0.
+ * - CORRECTED_BY_SIDE counts 1 (or max(1, floor(count))) when that side's switch is ON, else 0.
+ * - All other statuses count max(0, floor(count)).
+ */
+export function effectiveEntryCount(
+  e: Pick<Phase2LedgerEntry, 'side' | 'status' | 'count'>,
+  envOverride?: Record<string, string | undefined>,
+): number {
+  if (e.status === 'ANSWERED' || e.status === 'DISPUTED' || e.status === 'NOT_SHOWN') {
+    return 0;
+  }
+  if (e.status === 'CORRECTED_BY_SIDE') {
+    return curedEntryCountsEnabled(e.side, envOverride) ? Math.max(1, Math.floor(e.count || 0)) : 0;
+  }
+  return Math.max(0, Math.floor(e.count || 0));
+}
+
+/**
  * Draft 11 Part Three #4, B1, B2: computes per-side counts by expanding each countable entry
  * into its individual per-count events (`laid_in_rounds[k]`, in-round position of `laid_quotes[k]`,
- * `entry.num`) ordered strictly chronologically (excluding ANSWERED, DISPUTED, NOT_SHOWN,
- * CORRECTED_BY_SIDE). The 3rd count event and each later count event concedes its bound link
- * (keystone included). Also enters dual-agreed P4 keystone self-contradictions directly outside
- * the 2-allowance.
+ * `entry.num`) ordered strictly chronologically (excluding ANSWERED, DISPUTED, NOT_SHOWN;
+ * CORRECTED_BY_SIDE counts as 1 when that side's `CURED_ENTRY_COUNTS_*_ENABLED` switch is ON).
+ * The 3rd count event and each later count event concedes its bound link (keystone included,
+ * with cured 3rd entries governed by `CURED_THIRD_ENTRY_CONCEDES_LINK`). Also enters
+ * dual-agreed P4 keystone self-contradictions directly outside the 2-allowance.
  */
 export function computePhase2ConcedeCounts(
   ledger: Phase2LedgerEntry[],
@@ -9662,19 +9718,11 @@ export function computePhase2ConcedeCounts(
   }
 
   for (const side of ['DEFENDER', 'CHALLENGER'] as BadTestimonySide[]) {
-    const countable = (ledger || []).filter(
-      e =>
-        e.side === side &&
-        e.count > 0 &&
-        e.status !== 'ANSWERED' &&
-        e.status !== 'DISPUTED' &&
-        e.status !== 'NOT_SHOWN' &&
-        e.status !== 'CORRECTED_BY_SIDE',
-    );
+    const countable = (ledger || []).filter(e => e.side === side && effectiveEntryCount(e) > 0);
 
     const events: CountEvent[] = [];
     for (const e of countable) {
-      const n = Math.max(0, Math.floor(e.count));
+      const n = effectiveEntryCount(e);
       for (let k0 = 0; k0 < n; k0++) {
         // With one step counted once, its lines stand together: the first count is its first line, the later counts are
         // the last lines, which its side laid after it was shown the entry.
@@ -9707,7 +9755,8 @@ export function computePhase2ConcedeCounts(
     let running = 0;
     for (const ev of events) {
       running += 1;
-      if (opts?.concedeByCountEnabled !== false && running >= 3 && ev.entry.link_id) {
+      const thirdConcedes = ev.entry.status !== 'CORRECTED_BY_SIDE' || curedThirdEntryConcedesLink();
+      if (opts?.concedeByCountEnabled !== false && running >= 3 && thirdConcedes && ev.entry.link_id) {
         pushConceded({
           side,
           id: ev.entry.link_id,
@@ -10254,7 +10303,7 @@ function computePhase2PageExtras(state: BadTestimonyDashboardState | null | unde
   const charged = (state.phase2_ledger || []).filter(
     e =>
       e.status !== 'ANSWERED' &&
-      e.status !== 'CORRECTED_BY_SIDE' &&
+      (e.status !== 'CORRECTED_BY_SIDE' || curedEntryCountsEnabled(e.side)) &&
       e.status !== 'DISPUTED',
   );
   // A line questioned after the last round counts nothing, and its side had no turn to answer: the judges are not asked on it.
@@ -10790,8 +10839,7 @@ export function classRuleOf(cls: string): string {
 }
 /** The entered lines that make the count of a side. */
 export function countedLinesOf(ledger: Phase2LedgerEntry[] | null | undefined, side: string): Phase2LedgerEntry[] {
-  const out = ['ANSWERED', 'DISPUTED', 'NOT_SHOWN', 'CORRECTED_BY_SIDE'];
-  return (ledger || []).filter(e => e.side === side && e.count > 0 && !out.includes(e.status));
+  return (ledger || []).filter(e => e.side === side && effectiveEntryCount(e) > 0);
 }
 export const CLASS_RULE_HEAD = 'THE CLASS RULE (WHOLE):';
 /** The class rules that an OVERRIDE of these concedes copies from: of the lines that make the count, and of no other (Wall 19192 B). */
@@ -10975,15 +11023,7 @@ export function validateConcedeAnswersVsAcknowledgment(
     if (role === 'central_enforcer' || !ackEntries || ackEntries.length === 0) continue;
 
     // Resolve line numbers associated with this conceded link or side's countable entries
-    const sideEntries = (phase2Ledger || []).filter(
-      e =>
-        e.side === ec.side &&
-        e.count > 0 &&
-        e.status !== 'ANSWERED' &&
-        e.status !== 'DISPUTED' &&
-        e.status !== 'NOT_SHOWN' &&
-        e.status !== 'CORRECTED_BY_SIDE',
-    );
+    const sideEntries = (phase2Ledger || []).filter(e => e.side === ec.side && effectiveEntryCount(e) > 0);
     const resolveAckForEntry = (entryNum: number, quote: string): JudgeAcknowledgmentItem | undefined => {
       const mappedByLedger = btPageNumByLedgerNum.get(entryNum);
       if (mappedByLedger !== undefined && ackByNum.has(mappedByLedger)) return ackByNum.get(mappedByLedger);
@@ -11037,7 +11077,7 @@ export function validateConcedeAnswersVsAcknowledgment(
         let remainingYesCount = 0;
         for (const se of sideEntries) {
           const a = resolveAckForEntry(se.num, se.quote);
-          if (!a || a.against === 'YES') remainingYesCount += se.count;
+          if (!a || a.against === 'YES') remainingYesCount += effectiveEntryCount(se);
         }
         if (ec.source === 'KEYSTONE_SELF_CONCEDE' || ownWordNums.length > 0 || remainingYesCount > 2) {
           defects.push({
@@ -11056,7 +11096,7 @@ export function validateConcedeAnswersVsAcknowledgment(
         if (a && a.against === 'NO') {
           anyNoEntry = true;
         } else {
-          remainingCount += se.count;
+          remainingCount += effectiveEntryCount(se);
         }
       }
       // Kept after the one return it is a full answer, and no later check charges it (Walls 19363 A 3, 19530 B 1).
@@ -11071,7 +11111,7 @@ export function validateConcedeAnswersVsAcknowledgment(
       // The side's own words concede the keystone. Without the lines that have NO, nothing of the entry would be left.
       const own = (ec.page_line_nums && ec.page_line_nums.length > 0 ? ec.page_line_nums : ec.line_nums) || [];
       const counted = concededByBoth(ec) ? sideEntries : [];
-      const left = counted.reduce((n, se) => n + (resolveAckForEntry(se.num, se.quote)?.against === 'NO' ? 0 : se.count), 0);
+      const left = counted.reduce((n, se) => n + (resolveAckForEntry(se.num, se.quote)?.against === 'NO' ? 0 : effectiveEntryCount(se)), 0);
       if (own.length > 0 && own.every(n => ackByNum.get(n)?.against === 'NO') && left <= 2) {
         defects.push({ link_id: idUp, code: 'AGREE_WITH_ACK_NO', reason: `AGREE on LINK ${idUp} beside NO in THE ACKNOWLEDGMENT on line(s) [${own.join(', ')}].`, send_line: agreeWithNoLine(idUp, own) });
       }
@@ -12520,12 +12560,7 @@ export function buildStudentBadTestimonyReportJson(
     const layersStr = `[L1] ${ly.l1} [L2] ${ly.l2} [L3] ${ly.l3} [L4] ${ly.l4}`;
     const pageNum = extras.btPageNumByLedgerNum.get(entry.num);
 
-    const isCountableEntry =
-      entry.count > 0 &&
-      entry.status !== 'ANSWERED' &&
-      entry.status !== 'DISPUTED' &&
-      entry.status !== 'NOT_SHOWN' &&
-      entry.status !== 'CORRECTED_BY_SIDE';
+    const isCountableEntry = effectiveEntryCount(entry) > 0;
     const linkIdUp = entry.link_id ? entry.link_id.trim().toUpperCase() : '';
     const matchingConcedeRef = linkIdUp
       ? enteredConceded.find(ec => {
