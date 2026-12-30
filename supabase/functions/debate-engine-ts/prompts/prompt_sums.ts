@@ -24,8 +24,9 @@ const SAME_PROCESS =
   '2026-12-29 13:57 CST: "And I want that for the defense, for the defender and for the challenger, same process"';
 const CURE_LINE =
   '2026-12-29 15:46 CST: "Yes, add it as written" (card: "Add this one sentence to the Challenger\'s page before you launch?", WALL-21198)';
-/** The lines on a step taken back (words: WALL-20403 to 20406, 21437). They go live only after the operator has seen the exact words. */
-const WITHDRAWN_STEP = '2026-12-28 08:27 CST: "Yes, build and test" (card on the withdrawn step words, WALL-20396)';
+/** The lines on a step taken back (words: WALL-20403 to 20406, 21437). The operator read the exact words before his yes. */
+const WITHDRAWN_STEP =
+  '2026-12-30 06:34 CST: "Yes, as written" (card: "Put the withdrawn step rule live with these exact words?", WALL-21558)';
 /** The lines on the declared act (words: WALL-21338). The operator read the exact words before his yes. */
 const THE_ACT =
   '2026-12-30 05:27 CST: "Yes, as written" (card: "Put the declared act live with these exact words?", WALL-21544)';
