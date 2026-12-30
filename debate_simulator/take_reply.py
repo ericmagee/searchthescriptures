@@ -30,13 +30,13 @@ run, stage, seat, old, new = a
 pages = sorted(glob.glob(os.path.join(run, 'pages', f'[0-9]*_{stage}_{seat}.txt')))
 pages = [p for p in pages if os.path.basename(p).split('_', 1)[1] == f'{stage}_{seat}.txt']
 if not pages: sys.exit(f'no page {stage}_{seat} in {run}/pages')
-said = open(pages[0]).read().rsplit('\n\n===== REPLY\n', 1)[1]
+said = open(pages[0], encoding='utf-8').read().rsplit('\n\n===== REPLY\n', 1)[1]
 try: reply = json.loads(said)
 except ValueError:
     if sets: sys.exit('this reply is plain text, not JSON: copy it without --set and change it by hand')
     reply = said
 for s in sets:
     path, words = s.split('=', 1); print(path, 'set in', put(reply, path.split('.'), words), 'place(s)')
-S = json.load(open(old)); S['name'] = os.path.splitext(os.path.basename(new))[0]
+S = json.load(open(old, encoding='utf-8')); S['name'] = os.path.splitext(os.path.basename(new))[0]
 S.setdefault('plug', []).insert(0, {'stage': stage, 'seat': seat, 'reply': reply})
-json.dump(S, open(new, 'w'), indent=1, ensure_ascii=False); print('written:', new, '| taken from', pages[0])
+json.dump(S, open(new, 'w', encoding='utf-8'), indent=1, ensure_ascii=False); print('written:', new, '| taken from', pages[0])

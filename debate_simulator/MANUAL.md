@@ -104,7 +104,7 @@ Copy a slot from the table of five ways and name `fam` and `model`. The key is r
 | `zai` | `ZAI_API_KEY` or `Z_AI_API_KEY` |
 | `minimax` | `MINIMAX_API_KEY` or `MiniMax_API` |
 
-A key added to the environment reaches sessions started afterwards. Another vendor is one more entry in `KEYS` in `lib/models.mts`, if the engine has a road to it. A model without a price in the dated list is not called; add its price first. The dated list is `prices` in `material/words.json.gz`; the names in it are the names to write in `model`: `python3 -I -c "import gzip,json;print(sorted(p['model'] for p in json.load(gzip.open('material/words.json.gz'))['prices']))"`. The part before a `/` does not count in that search; write the name as the vendor takes it. `--plan` needs no key of a vendor; only `--pay` does.
+A key added to the environment reaches sessions started afterwards. Another vendor is one more entry in `KEYS` in `lib/models.mts`, if the engine has a road to it. A model without a price in the dated list is not called; add its price first. The dated list is `prices` in `material/words.json.gz`; the names in it are the names to write in `model`: `python3 -I -c "import gzip,json;print(sorted(p['model'] for p in json.load(gzip.open('material/words.json.gz'))['prices']))"`. The part before a `/` does not count in that search; write the name as the engine writes it, `minimax/minimax-m4` for MiniMax; the engine sends that and `minimax-m4` to the vendor alike, as `MiniMax-M4`. `--plan` needs no key of a vendor; only `--pay` does.
 
 ### Where to change your copy
 
@@ -148,10 +148,10 @@ Plugged data shows what the engine does. It never shows what a model would do: s
 
 ## 1. Quick start
 
-Node 22 or later, and git. Nothing to install, except for `with_the_save` and `whole_debate`, which play the save: once, `cd debate_simulator && npm ci --ignore-scripts`. From the root of the repository:
+Node 22 or later, and git. Nothing to install, except for `with_the_save` and `whole_debate`, which play the save: once, in this folder, `npm ci --ignore-scripts`. **Every command in this manual is given from inside the folder `debate_simulator`:** `cd debate_simulator` first. On Windows write `python` where it says `python3`.
 
 ```
-node --experimental-strip-types --no-warnings debate_simulator/sim.mts debate_simulator/situations/first_panel.json --quiet
+node --experimental-strip-types --no-warnings sim.mts situations/first_panel.json --quiet
 ```
 
 | Command | What it does |
@@ -294,7 +294,7 @@ An override of a **keystone conceded by its side's own lines** is made up line b
 | `answered`, `dropped`, `conceded` | which presses it answers, passes over or grants |
 | `faults` | by stage: `bad_pin`, `omit_layers`, `drop_press`, `missing_link_format`, `bar_violation`, `name_oracle` |
 
-`node --experimental-strip-types debate_simulator/test_debaters.mts` proves it. The Oracle's round is sent back once for its witnesses: a made Oracle does not lay them, and the engine is right to ask.
+`node --experimental-strip-types test_debaters.mts` proves it. The Oracle's round is sent back once for its witnesses: a made Oracle does not lay them, and the engine is right to ask.
 
 In `rounds` the key is the number of the round. A press may stand without `assumes`.
 
@@ -302,7 +302,7 @@ In `rounds` the key is the number of the round. A press may stand without `assum
 
 `"start": {"material": "start_2026-12-27_0656.json.gz", "step": "PANEL_BUILD", "made": "made_saul.txt", "sign_again": true}` lays eight whole rounds of your own before the judges; see `made_saul`. The file stands in `material/`: its first line is `TOPIC: ...`, then each round follows under its own head, `=== CR1` to `=== DR4`. Write `{{1 Samuel 31:4|}}` for the reference, a colon and the verse in quotation marks, and `{{1 Samuel 31:4}}` for the same without the colon; the verse is filled from the material as it stands in the record. The stored debate named under `material` then gives only the models, the order of the judges and the agreements; nothing else of it stays. The Dashboard is empty, so no line is entered and no link is conceded by it.
 
-If a verse is missing, the run stops and names it. A word that is missing is named at the end of the run. To add them, read the rows from the live record by hand (`kjv_verses`, `original_words`, `kjv_word_map`, `lexicon_words`, and the function `kjv_renderings`), save them as one file `{"verses":[...],"original_words":[...],"kjv_word_map":[...],"lexicon":[...],"renderings":[...]}`, and run `node --experimental-strip-types debate_simulator/add_words.mts <file> <short name>`. H9030 to H9034 are marks for endings; the live lexicon has no row for them either.
+If a verse is missing, the run stops and names it. A word that is missing is named at the end of the run. To add them, read the rows from the live record by hand (`kjv_verses`, `original_words`, `kjv_word_map`, `lexicon_words`, and the function `kjv_renderings`), save them as one file `{"verses":[...],"original_words":[...],"kjv_word_map":[...],"lexicon":[...],"renderings":[...]}`, and run `node --experimental-strip-types add_words.mts <file> <short name>`. H9030 to H9034 are marks for endings; the live lexicon has no row for them either.
 
 ### Before the panel: the `dashboard` values
 
