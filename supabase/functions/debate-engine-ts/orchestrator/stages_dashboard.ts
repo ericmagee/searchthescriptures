@@ -1,3 +1,4 @@
+import { approvedActsOf, withDeclaredActsIn } from '../core/declared_act.ts';
 import {
   WHOLE_ROUNDS_SYSTEM,
   changesToSendBack,
@@ -1409,7 +1410,8 @@ export async function stageBadTestimonyDashboard(
     };
   }
 
-  const { prompts, promptsStatus } = resolveBadTestimonyPrompts(cfg);
+  const { prompts: fixedPrompts, promptsStatus } = resolveBadTestimonyPrompts(cfg);
+  const prompts = withDeclaredActsIn(fixedPrompts, approvedActsOf(cp));
   const roundsRec = (cp.rounds || {}) as Record<string, string | undefined>;
   const hasAnyRound = ROUND_ORDER.some(([k]) => Boolean(String(roundsRec[k] || '').trim()));
   if (!hasAnyRound) {
@@ -1835,7 +1837,8 @@ export async function stageBadTestimonyDashboardStep2(
   }
 
   const cfg = prev.config || resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
-  const { prompts } = resolveBadTestimonyPrompts(cfg);
+  const { prompts: fixedPrompts } = resolveBadTestimonyPrompts(cfg);
+  const prompts = withDeclaredActsIn(fixedPrompts, approvedActsOf(cp));
   const roundsRec = (cp.rounds || {}) as Record<string, string | undefined>;
   const { lex, unnumberedAdded, wordFormLines, cpWithAdded } =
     prev.unnumbered_l2_added !== undefined && (!circularStepDraft5Enabled() || prev.word_form_lines !== undefined)
@@ -2428,7 +2431,8 @@ export async function stagePhase2ReadingsStep1(
     };
   }
 
-  const { prompts, promptsStatus } = resolveBadTestimonyPrompts(cfg);
+  const { prompts: fixedPrompts, promptsStatus } = resolveBadTestimonyPrompts(cfg);
+  const prompts = withDeclaredActsIn(fixedPrompts, approvedActsOf(cp));
   if (!prompts.step1SystemPrompt.trim()) {
     return {
       ...cp,
@@ -3064,7 +3068,7 @@ export async function stagePhase2ReadingsStep1(
       rawAdminEntries,
       cappedRounds,
       lex.servedMap,
-      { enforceClass1DisputedGround: true, addedSheetMap: lex.addedMap },
+      { enforceClass1DisputedGround: true, declaredActs: approvedActsOf(cp), addedSheetMap: lex.addedMap },
     );
     // W4 WALL-17063 F1: ignore any model-supplied step1_idx/orig_step1_idx in raw P1 JSON so
     // orig_step1_idx always matches the canonical Step 1 index shown to the backup in P2.
@@ -3093,7 +3097,7 @@ export async function stagePhase2ReadingsStep1(
       rawBackupEntries,
       cappedRounds,
       lex.servedMap,
-      { enforceClass1DisputedGround: true, addedSheetMap: lex.addedMap },
+      { enforceClass1DisputedGround: true, declaredActs: approvedActsOf(cp), addedSheetMap: lex.addedMap },
     );
   }
   const p1NotCompleteNotice = Array.isArray(postP5Ledger) ? failNoticeP5Kept : failNotice;
@@ -3405,7 +3409,8 @@ export async function stagePhase2ReadingsStep2(
   }
 
   const cfg = prevDash.config || resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
-  const { prompts, promptsStatus } = resolveBadTestimonyPrompts(cfg);
+  const { prompts: fixedPrompts, promptsStatus } = resolveBadTestimonyPrompts(cfg);
+  const prompts = withDeclaredActsIn(fixedPrompts, approvedActsOf(cp));
   const fullRoundsRec = (cp.rounds || {}) as Record<string, string | undefined>;
   const cappedRounds = sliceRoundsUpTo(fullRoundsRec, afterRound);
   const cappedCp: DebateCheckpoint = {
@@ -3965,7 +3970,7 @@ export async function stagePhase2ReadingsStep2(
       adminSendBackMissedC1Decisions,
     );
     const adminStep2Validation = validateCardsDeterministic(merged, cappedRounds, lex.servedMap, {
-      enforceClass1DisputedGround: true,
+      enforceClass1DisputedGround: true, declaredActs: approvedActsOf(cp),
       addedSheetMap: lex.addedMap,
     });
     commitRefusalNotes([formatDeterministicRefusalNote(afterRound, 'P3 admin', adminStep2Validation)]);

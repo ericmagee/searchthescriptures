@@ -635,15 +635,25 @@ const nullKeystoneRows = (cp: DebateCheckpoint): string[] => {
 /** The answers of the Central Enforcer on the keystone of round 1, under that round. */
 function keystoneApprovals(cp: DebateCheckpoint, roundKey: 'D1' | 'C1'): string {
   const side = roundKey === 'D1' ? 'DEFENDER' : 'CHALLENGER';
-  const given = cp.keystone_lines?.find(r => r.round_key === roundKey)?.approvals || [];
-  return given
+  const record = cp.keystone_lines?.find(r => r.round_key === roundKey);
+  const layersLine = (l?: Record<string, string>): string[] =>
+    l ? [`- Layers of the declared footing: ${Object.entries(l).map(([k, v]) => `[${k.toUpperCase()}] ${v}`).join(' ')}`] : [];
+  const act = record?.act;
+  return (record?.approvals || [])
     .map(a => `\n\n**KEYSTONE (${side}): ${a.answer}**\n${[
       ...(a.line ? [`- Line: ${a.line}`] : []),
       `- Statement: ${a.statement || 'NONE'}`,
       ...(a.answer === 'NOT APPROVED' && a.undecided ? [`- What it leaves undecided: ${a.undecided}`] : []),
-      ...(a.layers ? [`- Layers of the declared footing: ${Object.entries(a.layers).map(([k, v]) => `[${k.toUpperCase()}] ${v}`).join(' ')}`] : []),
+      ...layersLine(a.layers),
     ].join('\n')}`)
-    .join('');
+    .join('') + (act
+      ? `\n\n**DECLARED ACT (${side}, ${act.link}): ${act.answer}**\n${[
+        `- Line: ${act.line}`,
+        ...(act.answer === 'APPROVED' ? [`- The words that state the act: "${act.quote}"`] : []),
+        `- Statement: ${act.statement}`,
+        ...layersLine(act.layers),
+      ].join('\n')}`
+      : '');
 }
 
 /**

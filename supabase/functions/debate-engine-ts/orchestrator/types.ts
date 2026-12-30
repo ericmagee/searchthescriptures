@@ -1,3 +1,4 @@
+import type { ActApproval } from '../core/declared_act.ts';
 import type { PromptLockRecord } from '../core/prompt_lock.ts';
 import type { Changes } from '../core/side_by_side.ts';
 import type {
@@ -316,6 +317,8 @@ export interface KeystoneLineRecord {
   null_link?: string;
   /** Round 1: the side declared no keystone, also after its one return. It is NULL as well. */
   none_declared?: boolean;
+  /** Round 1: the answer of the Central Enforcer on the declared act of the side. */
+  act?: ActApproval;
   note?: string;
 }
 

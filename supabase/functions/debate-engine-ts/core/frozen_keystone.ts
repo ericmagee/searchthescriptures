@@ -9,6 +9,7 @@
 
 import { parseDeclaredChainSection } from './verdict_ledger.ts';
 import type { NullKeystone } from './verdict_ledger.ts';
+import { withActMarkAfterNumber } from './declared_act_words.ts';
 
 export type KeystoneSide = 'DEFENDER' | 'CHALLENGER';
 
@@ -112,7 +113,11 @@ export function keystoneClaimOf(declaredLine: string): string {
 
 /** What the side declared under its keystone: behind the claim on its line, and the layer lines below it. '' where nothing. */
 export function declaredFooting(round1: string | null | undefined, side: KeystoneSide): string {
-  const { line } = declaredKeystone(round1, side);
+  return footingOfLine(round1, declaredKeystone(round1, side).line);
+}
+
+/** The same of any link of the chain: behind its claim on its line, and in the layer lines below it. */
+export function footingOfLine(round1: string | null | undefined, line: string): string {
   if (!line) return '';
   const lines = String(round1 || '').split(/\r?\n/);
   const at = lastLinkAt(lines, line);
@@ -215,6 +220,7 @@ export function withMarkAfterNumber(round1: string): string {
       }
     }
     lines[i] = lines[i].replace(MARK_BEFORE_LINK_RE, '$1$2KEYSTONE: ').replace(MARK_IN_BRACKETS_RE, '$1$2 KEYSTONE: ');
+    if (inChain) lines[i] = withActMarkAfterNumber(lines[i]);
     if (inChain) {
       // "* **D5:**" is not read as a link either; "- **D5:**" is.
       lines[i] = lines[i].replace(/^(\s*)\*(\s+)(?=[*_`]*(?:LINK\s+\d+|[CD]\d+)\b)/i, '$1-$2');
