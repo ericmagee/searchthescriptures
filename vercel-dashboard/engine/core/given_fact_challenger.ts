@@ -17,6 +17,9 @@ export const CHALLENGER_GIVEN_FACT_WORDS = {
   recon:
     'On ground (c) of a Challenger link, in place of the lower layers: quote the words of that side in which the link takes the fact as given, as the layer GIVEN FACT, and as its `link` the words laid that give that fact (a row, the grant of the Defender, or the [L4] of that side that draws it), or NO ROW.',
   fault: 'or, on a Challenger link, it takes a fact as given under ground (c) of "UNFOOTED_L4" (an inferred act, such as a begetting or a knowing, is never an ASSUMES)',
+  /** After the list of faults and the rule on NONE: what (c) spares and what it does not, the two sentences of `grade` (Walls 21721, 21722, 21724). */
+  spares:
+    'On ground (c) of a Challenger link: A reading of what a quoted verse means, what a word carries in context, or the order of events stated in a passage is a reading of the rows, not an ASSUMES; it is tested by its footing. A fact about a person that no row laid names, offered as the meaning of a verse, is still an ASSUMES.',
   /** Beside `same_test` in the statement, and beside SAME MEASURE in the answer to it (Walls 21653, 2 and 21655 A). */
   apart:
     'A Challenger link that takes a fact as given under ground (c), and a Defender link whose [L4] is drawn from its rows without such a fact, an inferred act such as a begetting or a knowing included, do not rest on the same fault, though UNFOOTED is named for both: `same_test` reads NO, and each link is graded on its own ground.',

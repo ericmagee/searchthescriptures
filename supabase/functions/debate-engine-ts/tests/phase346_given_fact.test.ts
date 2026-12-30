@@ -60,12 +60,17 @@ for (const [side, x, own, other, d, c] of SEATS) {
     // The weakest point is written before the grades, so the closed sentence on an act stands there too (Wall 21645 d).
     const ACT = 'an inferred act, such as a begetting or a knowing, is never an ASSUMES';
     assert.ok(own.grade.includes(ACT) && own.fault.endsWith(`(${ACT})`));
+    // So do the two sentences on what (c) spares: a reading of a verse, and not a fact about a person offered as one (Walls 21721, 21722).
+    const at = `On ground (c) of a ${side === 'DEFENDER' ? 'Defender' : 'Challenger'} link: `;
+    assert.ok(own.spares.startsWith(at) && own.grade.includes(` ${own.spares.slice(at.length)} Write \`reason\``));
+    assert.equal(on[4].split(`With NONE, \`l4\` gives, from the rows, why the link stands with the weak point counted against it, resting on at least two of the lower layers shown. ${own.spares} Where the page lists a CHARGE`).length, 2);
+    for (const p of on) assert.ok(!p.includes(other.spares));
     // A fact taken as given and an [L4] drawn from its rows without one are two faults, where the statement asks for `same_test` and where the answer holds SAME MEASURE (Walls 21653, 2 and 21655 A).
     assert.ok(on[4].includes(`from the words of the two lines. ${own.apart} ${SUCH_UNFOOTED_ONLY} `));
     assert.ok(on[5].includes(`that set the two apart. ${own.apart} ${SUCH_UNFOOTED_ONLY}\nA point is taken back`));
     for (const p of on) assert.ok(!p.includes(other.apart));
     // With the words taken out again, each page is the page of today.
-    const back = (p: string): string => p.replace(` ${own.grade}`, '').replace('one of three footing', 'one of two footing').replace(`, ${own.fault}`, '').replace(` ${own.apart} ${SUCH_UNFOOTED_ONLY}`, '')
+    const back = (p: string): string => p.replace(` ${own.grade}`, '').replace('one of three footing', 'one of two footing').replace(`, ${own.fault}`, '').replace(` ${own.spares}`, '').replace(` ${own.apart} ${SUCH_UNFOOTED_ONLY}`, '')
       .split('\n').filter(l => !l.includes(own.form)).join('\n')
       .replace(', has circular footing under (b), or takes a fact as given under (c); VETO', ' or has circular footing under (b); VETO')
       .replace(', in circular footing under (b), or in a fact taken as given under (c); VETO', ' or circular footing under (b); VETO')

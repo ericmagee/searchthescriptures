@@ -53,10 +53,13 @@ export function withGivenFactRecon(words: string): string {
 export const withGivenFactForm = (form: string): string => (seatsOn().length === 0 ? form : form.replace('|CIRCULAR STEP|', '|CIRCULAR STEP|GIVEN FACT|').replace('|NO LINK"}', '|NO LINK|NO ROW"}'));
 
 const FAULT = 'UNFOOTED, it shows fewer than two lower layers;';
-/** The weak point of a judge's own statement. */
+const SPARES_AT = 'resting on at least two of the lower layers shown.';
+/** The weak point of a judge's own statement. The fault is named there first, so what (c) spares stands there too. */
 export function withGivenFactFault(words: string): string {
   const on = seatsOn();
-  return on.length === 0 ? words : put(words, FAULT, `${FAULT.slice(0, -1)}${on.map(s => `, ${s.words.fault}`).join('')};`);
+  if (on.length === 0) return words;
+  const named = put(words, FAULT, `${FAULT.slice(0, -1)}${on.map(s => `, ${s.words.fault}`).join('')};`);
+  return put(named, SPARES_AT, `${SPARES_AT}${on.map(s => ` ${s.words.spares}`).join('')}`);
 }
 
 /** This sentence names no seat: it stands once (Wall 21655 A). */
