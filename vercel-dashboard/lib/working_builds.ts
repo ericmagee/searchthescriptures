@@ -164,6 +164,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'INFERRED_ACT_DEFENDER_ENABLED',
   // The same for a Challenger link, in its own words.
   'INFERRED_ACT_CHALLENGER_ENABLED',
+  // The page of the statement holds both rules on UNFOOTED for a Defender link, and that point shows its ground or binds no grade (Wall 21758).
+  'UNFOOTED_GROUND_DEFENDER_ENABLED',
+  // The same for a Challenger link, from its own files.
+  'UNFOOTED_GROUND_CHALLENGER_ENABLED',
 ];
 
 /**

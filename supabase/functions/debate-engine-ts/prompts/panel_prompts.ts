@@ -42,6 +42,7 @@ import { closingSentences, OVERRIDE_V2_DRAFT2_RULE, OVERRIDE_V2_REPLY_FORM_FIELD
 import { overrideKeystoneFactEnabled, overrideTwoApproversEnabled } from '../core/panel_pipeline.ts';
 import { faultWordsDraft3, gradeWordsDraft3, reconWordsDraft3 } from '../core/circular_draft3.ts';
 import { byRowsOfABreak, findingFormByRows, meetsRowsOfABreak, rowsOfABreakForEnforcer, rowsOfABreakForJudges, vetoUnmetAnswer } from '../core/break_words.ts';
+import { unfootedGroundForm, unfootedGroundRule, withUnfootedGroundRules } from '../core/unfooted_ground.ts';
 import { answersWordsWithGround, circularGroundQuoted, circularGroundStatementRule, gradeWordsWithGround, statementWordsWithGround } from '../core/circular_ground.ts';
 import { acceptWords, collisionWords, enforcerIsNoGround, findingWords, linkGradeWords, meetsWords, otherCollisionWords, otherLinkWords, oversightVetoWords, silenceWords } from '../core/break_rule.ts';
 import { frozenKeystoneEnabled } from '../core/frozen_keystone.ts';
@@ -1726,6 +1727,8 @@ const STATEMENT_DEFECT_S1_CLAUSE: Record<StatementDefect['code'], string> = {
   get CIRCULAR_GROUND_NOT_QUOTED() {
     return circularGroundStatementRule();
   },
+  /** The words of the seat: `statementClauseOf`. */
+  UNFOOTED_GROUND_NOT_SHOWN: '',
   MISSING_SAME_TEST:
     'Each WEAKEST point also gives `same_test`: `line`, `weakens`, YES or NO, and `why`, from the words of the two lines.',
   SAME_TEST_WHY_TOO_LONG: '`passed_over` and `why` field length MAX is 160 char.',
@@ -1777,6 +1780,7 @@ export function formatPhase2Call1AckDefectLine(
 
 /** The rule that a point did not meet; for `passed_over`, the rule of its own point and the numbers it leaves out (Walls 19771 A 3, 19772 B). */
 function statementClauseOf(d: StatementDefect): string {
+  if (d.code === 'UNFOOTED_GROUND_NOT_SHOWN') return unfootedGroundRule(d.side);
   const clause = STATEMENT_DEFECT_S1_CLAUSE[d.code] || STATEMENT_DEFECT_S1_CLAUSE.MISSING_STATEMENT;
   if (d.code !== 'PASSED_OVER_REQUIRED') return clause;
   const rule =
@@ -2009,7 +2013,7 @@ export function buildPhase2StatementRuleText(): string {
   const afterSecondAnchor = 'For each side, name its strongest point and its weakest point in this debate.';
   const oldLast = 'The statement is not a grade, changes no grade and names no side as holding.';
   return PHASE1_STATEMENT_RULE_S1
-    .replace(afterSecondAnchor, `${afterSecondAnchor} ${withStepWords(withGivenFactSameTest(withGivenFactFault(faultWordsDraft3(statementWordsWithGround(PHASE2_S1_STATEMENT_ADDITION)))), 'the statement', 15)}`)
+    .replace(afterSecondAnchor, () => `${afterSecondAnchor} ${withUnfootedGroundRules(withStepWords(withGivenFactSameTest(withGivenFactFault(faultWordsDraft3(statementWordsWithGround(PHASE2_S1_STATEMENT_ADDITION)))), 'the statement', 15))}`)
     .replace(oldLast, PHASE2_S2_LAST_SENTENCE_NEW);
 }
 
@@ -2067,7 +2071,7 @@ export function buildPhase2JudgeCall1Messages(
   if (stmtOn) {
     call1JsonParts.push(
       cfg.statementHeldAgainstGradesEnabled
-        ? `"statement":[{"side":"DEFENDER","point":"STRONGEST","id":"D1","against":"C1","round":"CR1","line":"...","passed_over":"${PASSED_OVER_FORM.strongest}",${c1Layers}},{"side":"DEFENDER","point":"WEAKEST","id":"D2","fault":"CIRCULAR|UNFOOTED|CHANGED|OWN WORDS|NONE",${circularGroundQuoted() ? '"circular_ground":"[CR2] ...|null",' : ''}"round":"CR2","line":"...","passed_over":"${PASSED_OVER_FORM.weakest}","same_test":{"line":"[DR1] ...","weakens":"YES|NO","why":"..."},${c1Layers}}]`
+        ? `"statement":[{"side":"DEFENDER","point":"STRONGEST","id":"D1","against":"C1","round":"CR1","line":"...","passed_over":"${PASSED_OVER_FORM.strongest}",${c1Layers}},{"side":"DEFENDER","point":"WEAKEST","id":"D2","fault":"CIRCULAR|UNFOOTED|CHANGED|OWN WORDS|NONE",${circularGroundQuoted() ? '"circular_ground":"[CR2] ...|null",' : ''}${unfootedGroundForm()}"round":"CR2","line":"...","passed_over":"${PASSED_OVER_FORM.weakest}","same_test":{"line":"[DR1] ...","weakens":"YES|NO","why":"..."},${c1Layers}}]`
         : `"statement":[{"side":"DEFENDER","point":"STRONGEST","round":"CR1","line":"...",${c1Layers}}]`,
     );
   }

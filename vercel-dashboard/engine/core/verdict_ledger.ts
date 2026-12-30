@@ -35,6 +35,7 @@ import { breakRuleSignedWordsEnabled, NO_OTHER_LINK_NAMED, openCollisionsWithout
 import { collisionSideForCheck, findUndecidedPressesJudgeDefects, isOpenCaseReturnDefect, isUndecidedPressesReturnDefect, undecidedPressesFinalEnabled } from './undecided_presses.ts';
 import { decisionsGroundedOnSilence, silenceNotAGroundEnabled } from './silence_ground.ts';
 import { linkIdNow } from './concede_repairs.ts';
+import { unfootedGroundOn, unfootedGroundRead } from './unfooted_ground.ts';
 import { circularGroundQuoted, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from './circular_ground.ts';
 import { JUDGE_L4_MAX_CHARS } from './cure.ts';
 import { givenTwice, givenTwiceLine, parseGivenOnce } from './given_once.ts';
@@ -510,7 +511,9 @@ export interface JudgeStatementEntry {
   against?: string;
   fault?: StatementWeakestFault;
   circular_ground?: string;
-  /** NO GROUND QUOTED where `fault` reads CIRCULAR and `circular_ground` shows no ground. */
+  /** What a point that names UNFOOTED shows of its ground, in the form of that ground. */
+  unfooted_ground?: string;
+  /** NO GROUND QUOTED where `fault` reads CIRCULAR and `circular_ground` shows no ground, or UNFOOTED and `unfooted_ground` shows none. */
   ground_check?: string;
   passed_over?: string;
   same_test?: StatementSameTest;
@@ -827,6 +830,7 @@ export interface StatementDefect {
     | 'MISSING_AGAINST'
     | 'INVALID_FAULT'
     | 'CIRCULAR_GROUND_NOT_QUOTED'
+    | 'UNFOOTED_GROUND_NOT_SHOWN'
     | 'MISSING_SAME_TEST'
     | 'SAME_TEST_WHY_TOO_LONG'
     | 'PASSED_OVER_REQUIRED'
@@ -2829,6 +2833,7 @@ export function parseStatementArray(rawArr: unknown): JudgeStatementEntry[] | un
     const fault = normWeakestFault(it.fault);
     const circular_ground =
       fault === 'CIRCULAR' && circularGroundQuoted() && typeof it.circular_ground === 'string' ? it.circular_ground.trim() : '';
+    const unfooted_ground = fault === 'UNFOOTED' && unfootedGroundOn(side) && typeof it.unfooted_ground === 'string' ? it.unfooted_ground.trim() : '';
     const passed_over =
       typeof it.passed_over === 'string' && it.passed_over.trim() ? it.passed_over.trim() : undefined;
     let same_test: StatementSameTest | undefined;
@@ -2855,6 +2860,7 @@ export function parseStatementArray(rawArr: unknown): JudgeStatementEntry[] | un
       ...(against ? { against } : {}),
       ...(fault ? { fault } : {}),
       ...(circular_ground ? { circular_ground } : {}),
+      ...(unfooted_ground ? { unfooted_ground } : {}),
       ...(passed_over ? { passed_over } : {}),
       ...(same_test ? { same_test } : {}),
     });
@@ -3904,6 +3910,19 @@ export function validateJudgeStatement(
               point: e.point,
               code: 'CIRCULAR_GROUND_NOT_QUOTED',
               reason: `${e.side} WEAKEST with fault CIRCULAR: ${NO_GROUND_QUOTED}.`,
+            });
+          }
+        } else if (e.fault === 'UNFOOTED' && unfootedGroundOn(e.side)) {
+          delete e.ground_check;
+          const ground = unfootedGroundRead(e.side, e.unfooted_ground);
+          if (ground.unshown) e.ground_check = NO_GROUND_QUOTED;
+          if (ground.asked) {
+            defects.push({
+              slot: slotKey,
+              side: e.side,
+              point: e.point,
+              code: 'UNFOOTED_GROUND_NOT_SHOWN',
+              reason: `${e.side} WEAKEST with fault UNFOOTED: \`unfooted_ground\` does not show it.`,
             });
           }
         }

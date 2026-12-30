@@ -6428,7 +6428,7 @@ function renderWholeStatementsMarkdownLines(
       if (parts.length > 0) {
         out.push(`    ${parts.join(' | ')}`);
       }
-      if (e.circular_ground || e.ground_check) out.push(`    ${[e.fault, e.circular_ground, e.ground_check].filter(Boolean).join(' | ')}`);
+      if (e.circular_ground || e.unfooted_ground || e.ground_check) out.push(`    ${[e.fault, e.circular_ground, e.unfooted_ground, e.ground_check].filter(Boolean).join(' | ')}`);
     }
     const eiBlock = formatJudgeExitInterviewSection(j.exit_interview);
     if (eiBlock) {
