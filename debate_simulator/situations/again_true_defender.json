@@ -1,0 +1,51 @@
+{
+ "name": "again_true_defender",
+ "about": "A TRUE line of the Oracle (Sight 32, Conclusion 76), refused by both readers, given up in Round 3 and said again in Round 4, as its answer needs it. Both enforcers answer CONFIRMED here, as the words of the check ask where the same step is rested on again. It should be: no forfeit.",
+ "engine": "a824c59c153865ad1d5b45b9c8c52bf0480f57e5",
+ "start": {
+  "material": "start_2026-12-28_1901.json.gz",
+  "step": "SYNTHESIS",
+  "edits": [
+   {
+    "round": "CR3",
+    "find": "(entered as circular, D5): ANSWERED.**\n",
+    "put": "(entered as circular, D5): CURED.** I withdraw the step that Joseph knew Mary his wife within the espousal, before the withholding that begins at the taking.\n"
+   }
+  ],
+  "state": {
+   "mid_debate_grants": {
+    "after_r2": {
+     "seat": "ember11",
+     "error": null,
+     "model": "meta/muse-ember-1.1",
+     "entries": [],
+     "skipped": false,
+     "raw_text": "",
+     "decisions_without_layers": []
+    },
+    "after_r3": {
+     "seat": "ember11",
+     "error": null,
+     "model": "meta/muse-ember-1.1",
+     "entries": [
+      {
+       "kind": "WITHDRAWAL",
+       "side": "DEFENDER",
+       "quote": "I withdraw the step that Joseph knew Mary his wife within the espousal, before the withholding that begins at the taking.",
+       "round": "CR3",
+       "detail": "made"
+      }
+     ],
+     "skipped": false,
+     "raw_text": "",
+     "decisions_without_layers": []
+    }
+   }
+  }
+ },
+ "values": {
+  "dashboard": {
+   "forfeit F1": "CONFIRMED"
+  }
+ }
+}

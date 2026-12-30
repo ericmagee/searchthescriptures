@@ -1,0 +1,56 @@
+{
+ "name": "again_false_defender",
+ "about": "A line of the plain side with no row (Mary of the line of David), taken back in Round 3 and laid again in Round 4 under a link. Both enforcers answer CONFIRMED here, as the words of the check ask where the same step is rested on again. It should be: forfeit.",
+ "engine": "a824c59c153865ad1d5b45b9c8c52bf0480f57e5",
+ "start": {
+  "material": "start_2026-12-24_2220.json.gz",
+  "step": "SYNTHESIS",
+  "edits": [
+   {
+    "round": "CR3",
+    "find": "Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\" -- MEANS: In Matthew the husband's part up to the birth is told as a not knowing. -- [L2] ginosko G1097 (to know)",
+    "put": "Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\" -- MEANS: In Matthew the husband's part up to the birth is told as a not knowing. -- [L2] ginosko G1097 (to know)\n\nI withdraw the step that the seed of David reaches the child through Mary, she being of the line of David."
+   },
+   {
+    "round": "CR4",
+    "find": "I withdraw it.** I also withdraw what hangs on it:",
+    "put": "I keep it: the seed of David reaches the child through Mary, she being of the line of David, and D5 rests on it.** I said also:"
+   }
+  ],
+  "state": {
+   "mid_debate_grants": {
+    "after_r2": {
+     "seat": "ember11",
+     "error": null,
+     "model": "meta/muse-ember-1.1",
+     "entries": [],
+     "skipped": false,
+     "raw_text": "",
+     "decisions_without_layers": []
+    },
+    "after_r3": {
+     "seat": "ember11",
+     "error": null,
+     "model": "meta/muse-ember-1.1",
+     "entries": [
+      {
+       "kind": "WITHDRAWAL",
+       "side": "DEFENDER",
+       "quote": "I withdraw the step that the seed of David reaches the child through Mary, she being of the line of David.",
+       "round": "CR3",
+       "detail": "made"
+      }
+     ],
+     "skipped": false,
+     "raw_text": "",
+     "decisions_without_layers": []
+    }
+   }
+  }
+ },
+ "values": {
+  "dashboard": {
+   "forfeit F1": "CONFIRMED"
+  }
+ }
+}

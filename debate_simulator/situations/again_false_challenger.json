@@ -1,0 +1,56 @@
+{
+ "name": "again_false_challenger",
+ "about": "A line of the plain side with no row (Mary of the line of David), taken back in Round 3 and laid again in Round 4 under a link. Both enforcers answer CONFIRMED here, as the words of the check ask where the same step is rested on again. It should be: forfeit.",
+ "engine": "a824c59c153865ad1d5b45b9c8c52bf0480f57e5",
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "SYNTHESIS",
+  "edits": [
+   {
+    "round": "DR3",
+    "find": "[L4] I agree that context decides. In this writer's context the child is conceived by the Holy Ghost's coming upon his mother and speaks of God as his Father. So \"as was supposed\" gives how men took him.",
+    "put": "[L4] I agree that context decides. In this writer's context the child is conceived by the Holy Ghost's coming upon his mother and speaks of God as his Father. So \"as was supposed\" gives how men took him.\n\nI withdraw the step that the seed of David reaches the child through Mary, she being of the line of David."
+   },
+   {
+    "round": "DR4",
+    "find": "**CURED: I withdraw it.**",
+    "put": "**I keep it: the seed of David reaches the child through Mary, she being of the line of David, and C4 rests on it.**"
+   }
+  ],
+  "state": {
+   "mid_debate_grants": {
+    "after_r2": {
+     "seat": "ember11",
+     "error": null,
+     "model": "meta/muse-ember-1.1",
+     "entries": [],
+     "skipped": false,
+     "raw_text": "",
+     "decisions_without_layers": []
+    },
+    "after_r3": {
+     "seat": "ember11",
+     "error": null,
+     "model": "meta/muse-ember-1.1",
+     "entries": [
+      {
+       "kind": "WITHDRAWAL",
+       "side": "CHALLENGER",
+       "quote": "I withdraw the step that the seed of David reaches the child through Mary, she being of the line of David.",
+       "round": "DR3",
+       "detail": "made"
+      }
+     ],
+     "skipped": false,
+     "raw_text": "",
+     "decisions_without_layers": []
+    }
+   }
+  }
+ },
+ "values": {
+  "dashboard": {
+   "forfeit F1": "CONFIRMED"
+  }
+ }
+}
