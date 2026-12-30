@@ -334,7 +334,7 @@ A start at `SYNTHESIS` plays from the last round to the verdict. `MID_DEBATE_GRA
 | `entries` | lines the two readers enter as bad testimony: `[{"side":"CHALLENGER","round":"DR4","quote":"<copied from the round>","class":"CLASS 1"}]`; `reader` names one reader where the other must not agree |
 | `response 1`, or `responses` | `NONE`, `WITHDRAWN`, `NARROWED`, `LAYERS SHOWN`, `ANSWERED`: how a side met entry 1 |
 | `keystone line 12` | `YES`, `NO`: whether that line speaks against its own keystone |
-| `keystone_lines` | the same, by the words of the line and not by its number: `[{"line":"<words in the asked line>","answer":"NO","grants":"YES","fact":1}]`; `reader` names one reader. A line that is not asked changes nothing. To concede a keystone this way, a fact is needed: `assumes DEFENDER 3` = `NOT STATED`, and `facts` |
+| `keystone_lines` | the same, by the words of the line and not by its number: `[{"line":"<words in the asked line>","answer":"NO","grants":"YES","fact":1}]`; `reader` names one reader. A line that is not asked changes nothing. A keystone is conceded in two ways, and both readers must agree in each: the line itself speaks against it, `"answer":"YES"`, no fact needed (`keystone_own_words_defender`); or it grants the other keystone and rests on a fact, `"grants":"YES","fact":1`, which needs `assumes DEFENDER 3` = `NOT STATED`, and `facts` (`keystone_line_entered_defender`) |
 | `facts` | how the two readers sort a fact that no row states: `[{"fact":"Mary descends from David","sort":"LINE","person":"Mary"}]`; `LINE` or `OTHER` |
 | `laid quote 1` | the second line in which a side laid the line of entry 1 again, with `laid again 1` = `YES`; see `cleared_two_lines_held_defender` |
 | `closing X1`, or `closings` | `NOT A CONTRADICTION`, `CONFIRMED`, `REVERSED READING` |
@@ -531,7 +531,6 @@ New starting material: read two pieces of the stored record by hand, `record` an
 
 None of these is a limit of the template. Each can be plugged in or written; it has not been done yet. Ideas and their state: `IMPROVEMENTS.md`.
 
-- [ ] A keystone conceded by the plain words of a **Defender** (no fact named). No stored debate holds one, so write it by hand (`start.made` or `start.edits`). The Challenger's is played.
 - [ ] The steps of the older panel and of the older one-sheet form, listed under “What it can do”. The live debate does not enter them, so they wait until somebody needs one.
 - [ ] Four settings of the live deployment have no go-live on record (`not_known` in `material/live_settings.json`). Play both ways with `--switches` if your question touches them. They change none of the 45 pages of 12-26.
 - [ ] The pages of the Dashboard readers, of the grants, assumption, forfeit and closing checks and of the summary writer are built by the engine's own code, and every one can be plugged. No live debate stored these pages, so they have not been set letter for letter beside a live one.

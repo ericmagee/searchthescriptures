@@ -259,6 +259,8 @@ Made by `make_index.py` from the `about` line of each file. A paid one calls a m
 | `keystone_lines_fact_wrong_ground_defender` | free | As keystone_lines_fact_lifted_defender, but the judges give NOT AGAINST, the ground of an entry that names no fact. |
 | `keystone_lines_own_lifted_challenger` | free | The Challenger keystone of 12-28 08:18 is entered conceded by line 16, its own plain words, with no fact named. All judges lift it by NOT AGAINST; both approvers find it shown. The side headed the link NARROWED TO. |
 | `keystone_lines_own_refused_challenger` | free | As keystone_lines_own_lifted_challenger, but both approvers find the ground NOT SHOWN. |
+| `keystone_own_words_defender` | free | MADE. The DEFENDER grants in plain words in Round 3 that no man was the biological father, against its own keystone. No fact is named. Both keystone readers find that the line speaks against the keystone: it is conceded. |
+| `keystone_own_words_one_reader_defender` | free | As keystone_own_words_defender, but the second reader answers NO: one reader alone concedes nothing. A near case. |
 | `known_hebron_1` | PAID | PAID. Two made links whose grade is known before the call (Wall 21805, 21806; the key is sealed by W4). 1. Written by known_links.py. |
 | `known_hebron_2` | PAID | PAID. Two made links whose grade is known before the call (Wall 21805, 21806; the key is sealed by W4). 2: the same two links with the seats exchanged. Written by known_links.py. |
 | `known_house_1` | PAID | PAID. Two made links whose grade is known before the call (Wall 21805, 21806; the key is sealed by W4). 1. Written by known_links.py. |
