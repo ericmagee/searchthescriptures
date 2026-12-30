@@ -22,7 +22,7 @@ test('RR-1: a link entered conceded and graded CONCEDED is no violation; without
   for (const { side, p, other, q } of SIDES) {
     const st = [point(side, `${p}1`, 'CIRCULAR'), point(other, `${q}1`, 'CIRCULAR')];
     const ledger = (grade: string, otherGrade = 'UNFOOTED_L4'): any => ({
-      links: [{ id: `${p}1`, side, status: grade }, { id: `${q}1`, side: other, status: otherGrade }],
+      links: [{ id: `${p}1`, side, status: grade }, { id: `${q}1`, side: other, status: otherGrade, reason: 'SHOWN: [L1]; NOT SHOWN: [L2], [L3].' }],
       answer_checks: [], collisions: [], statement_answers: [],
     });
     const entered = [{ side, id: `${p}1`, source: 'COUNT' as const }];

@@ -128,7 +128,15 @@ for (const [side, x, own, other, d, c] of SEATS) {
     const cl: Any = { defender_links: [{ id: 'D2', side: 'DEFENDER', num: 2, claim: 'a' }], challenger_links: [{ id: 'C2', side: 'CHALLENGER', num: 2, claim: 'b' }], pressed_verses: [], collisions: [] };
     const link: Any = { id: `${x}2`, side, status: 'UNFOOTED_L4', reason: WHOLE };
     assert.deepEqual(validateCircularGrounds([link], {}, cl), []);
-    assert.equal(validateCircularGrounds([{ ...link, reason: 'It fails.' }], {}, cl).length, 1);
+    // A reason in no form gets the one line that asks for a form, and not a second one that leaves ground (c) out (Wall 21678).
+    for (const plain of ['It fails.', D4_AS_WRITTEN]) {
+      assert.deepEqual(validateCircularGrounds([{ ...link, reason: plain }], {}, cl), []);
+      assert.equal(footingsNotShown([{ ...link, reason: plain }], side)[0].neither, true);
+    }
+    assert.equal(validateCircularGrounds([{ ...link, reason: 'The step is circular.' }], {}, cl).length, 1);
+    set(c, d);
+    assert.equal(validateCircularGrounds([{ ...link, reason: D4_AS_WRITTEN }], {}, cl).length, 1);
+    set(d, c);
     const silent = WHOLE.replace(/(ROWS GIVE:).*/, '$1 Luke 1:27 does not state it');
     assert.deepEqual(decisionsGroundedOnSilence({ links: [{ ...link, reason: silent }], answer_checks: [], collisions: [] } as Any), []);
     const ledger: Any = { links: [{ id: 'D2', side: 'DEFENDER' }, { id: 'C2', side: 'CHALLENGER' }], answer_checks: [], collisions: [] };

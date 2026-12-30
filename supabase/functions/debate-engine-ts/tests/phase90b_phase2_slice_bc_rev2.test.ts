@@ -867,7 +867,7 @@ test('Rev 2 Test 5: #7..#15 deterministic core & formatter fixes', () => {
   stmtCk[1] = { ...stmtCk[1], id: 'D2', fault: 'UNFOOTED' };
   stmtCk[3] = { ...stmtCk[3], id: 'CK', fault: 'UNFOOTED' };
   const ledgerCk = makeCleanLedger();
-  ledgerCk.links.find(l => l.id === 'D2')!.status = 'UNFOOTED_L4';
+  Object.assign(ledgerCk.links.find(l => l.id === 'D2')!, { status: 'UNFOOTED_L4', reason: 'SHOWN: [L1]; NOT SHOWN: [L2], [L3].' });
   ledgerCk.links.find(l => l.id === 'CK')!.status = 'STANDS';
   const violsCk = checkJudgeCodeViolations({
     seat: 'sol',

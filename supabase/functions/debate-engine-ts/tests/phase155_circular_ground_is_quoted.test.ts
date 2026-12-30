@@ -90,7 +90,13 @@ test("CG-2: the other side's words are no ground, and a claim declared in severa
   }
 });
 
-test('CG-3: the reason of an UNFOOTED_L4 goes back once, by the agreed lines, and then the grade stands', () => {
+test('CG-3: the reason of an UNFOOTED_L4 goes back once, by the agreed lines, and then the grade stands', t => {
+  // Where a seat knows ground (c), a reason in no form is asked for by the one line of `footing_shown.ts` (phase346, GF-4).
+  for (const seat of ['DEFENDER', 'CHALLENGER']) {
+    const name = `GIVEN_FACT_${seat}_ENABLED`, before = process.env[name];
+    process.env[name] = '';
+    t.after(() => { if (before === undefined) delete process.env[name]; else process.env[name] = before; });
+  }
   on(() => {
     for (const { side, p, r } of SIDES) {
       const link = (reason: string, status = 'UNFOOTED_L4') => ({ id: `${p}1`, side, status, reason }) as any;

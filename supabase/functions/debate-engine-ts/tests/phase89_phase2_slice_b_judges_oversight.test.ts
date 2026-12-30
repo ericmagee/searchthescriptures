@@ -428,7 +428,7 @@ test('Slice (b) Test 2: Run 77 cases (#20) -- sol fault/grade mismatch + spark m
   const twoMeasureLedger = makeCleanLedger({
     links: [
       { id: 'D1', side: 'DEFENDER', status: 'STANDS' },
-      { id: 'D2', side: 'DEFENDER', status: 'UNFOOTED_L4' },
+      { id: 'D2', side: 'DEFENDER', status: 'UNFOOTED_L4', reason: 'SHOWN: [L1]; NOT SHOWN: [L2], [L3].' },
       { id: 'D3', side: 'DEFENDER', status: 'STANDS', is_keystone: true },
       { id: 'C1', side: 'CHALLENGER', status: 'STANDS' },
       { id: 'CK', side: 'CHALLENGER', status: 'STANDS', is_keystone: true },
