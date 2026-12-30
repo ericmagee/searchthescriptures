@@ -23,6 +23,7 @@ import type {
 } from './bad_testimony_dashboard.ts';
 import { declaredKeystone, keystoneHeadingRows, keystoneLinesOfTheOtherSide, keystoneWords, sameLine, withoutKeystoneHeading } from './frozen_keystone.ts';
 import { FROZEN_BLOCK } from './frozen_keystone_words.ts';
+import { noChangeWithStep } from './withdrawn_step.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from './prompt_rules.ts';
 
 export type LaterRounds = Record<string, string | null | undefined>;
@@ -58,7 +59,7 @@ export function wholeRoundsPage(side: BadTestimonySide, rounds: LaterRounds): st
     ...(written.length > 0 ? ['THE LINES UNDER MY KEYSTONE, AS DECLARED:', ...written] : []),
     '',
     ...keys.flatMap(k => [`ROUND ${k[2]} OF ${side}, WHOLE: [${k}]`, String(rounds[k]).trim(), '']),
-    FROZEN_BLOCK,
+    noChangeWithStep(FROZEN_BLOCK),
     WHOLE_ROUNDS_QUESTION,
     `${ORDER7_LINKS_RULE_LINE} ${CHAPTER2_LAYER4_RULE_VERBATIM} ${replyForm(side)}`,
   ].join('\n');

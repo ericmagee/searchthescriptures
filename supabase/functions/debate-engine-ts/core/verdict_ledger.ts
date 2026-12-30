@@ -26,6 +26,7 @@ import { openWordsText } from './open_words_page.ts';
 import { missGroundReturns } from './miss_ground_returns.ts';
 import { missGroundCounts, missGroundMark } from './miss_ground_page.ts';
 import type { MissGround } from './miss_ground_field.ts';
+import { stepRuleOnFor } from './withdrawn_step.ts';
 import type { ReconShown } from './recon_shown.ts';
 import { reasonIsCircular, struckAsCircular } from './break_words.ts';
 import { keystoneStatementEnabled, parseKeystoneEntries, type KeystoneEntry } from './keystone_statement.ts';
@@ -651,11 +652,13 @@ export interface JudgeConcedeAnswer {
 export interface EnteredConcededLinkRef {
   side: LedgerSide;
   id: string;
-  source?: 'COUNT' | 'KEYSTONE_SELF_CONCEDE';
+  source?: 'COUNT' | 'KEYSTONE_SELF_CONCEDE' | 'WITHDRAWN_STEP';
   /** Ledger entry numbers (for COUNT concedes). Kept strictly separate from Part A page line numbers. */
   line_nums?: number[];
   /** Part A page line numbers (for KEYSTONE_SELF_CONCEDE concedes). Kept strictly separate from ledger entry numbers. */
   page_line_nums?: number[];
+  /** The page numbers of the lines that take a step of this link back (`withdrawn_step_entry.ts`), whatever else entered the link. */
+  withdrawn_line_nums?: number[];
   /** The facts that the entry names, where its overrides are checked: an OVERRIDE counts only with GROUND SHOWN. */
   facts?: string[];
   /** An OVERRIDE of this entry counts only with both approvals, of whatever kind the entry is. */
@@ -3933,7 +3936,7 @@ export function validateJudgeStatement(
             side: e.side,
             point: e.point,
             code: 'WITHDRAWN_NON_LOAD_BEARING_LINE',
-            reason: `${e.side} WEAKEST quotes a line withdrawn or narrowed away from that took no step of the link with it.`,
+            reason: `${e.side} WEAKEST quotes a line withdrawn or narrowed away from that took no step of the link with it${stepRuleOnFor(e.side) ? ', or a line withdrawn or narrowed as a CURE' : ''}.`,
           });
         }
         // S1 + Part Three #20 (Run 77 spark case): where the page lists CHARGE, BAD TESTIMONY, or

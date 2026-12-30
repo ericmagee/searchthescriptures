@@ -24,6 +24,7 @@ import { openWordsField, openWordsReturns } from './open_words_page.ts';
 import { caseOfGround } from './open_words.ts';
 import { challengerMissedPressWordsOn } from './missed_press_words_challenger.ts';
 import { defenderMissedPressWordsOn } from './missed_press_words_defender.ts';
+import { withStepWords } from './withdrawn_step.ts';
 import { hasValidDecisionLayers, layersNotGiven } from './readers_layers_rule.ts';
 import type {
   CanonicalChecklist,
@@ -202,11 +203,11 @@ export function applyUndecidedToIntakePostureText(text: string, label: string): 
 }
 
 export function getEffectiveIntakePosturePart2(): string {
-  return applyUndecidedToIntakePostureText(INTAKE_POSTURE_PART2, 'intake_prompts.POSTURE_PART2');
+  return applyUndecidedToIntakePostureText(withStepWords(INTAKE_POSTURE_PART2, 'the older signed text', 1, 2), 'intake_prompts.POSTURE_PART2');
 }
 
 export function getEffectiveIntakePosturePrompt(): string {
-  return applyUndecidedToIntakePostureText(INTAKE_POSTURE_PROMPT, 'intake_prompts.POSTURE_PROMPT');
+  return applyUndecidedToIntakePostureText(withStepWords(INTAKE_POSTURE_PROMPT, 'the older signed page', 1, 2), 'intake_prompts.POSTURE_PROMPT');
 }
 
 export function applyUndecidedToPanelJudgeSysBase(text: string): string {

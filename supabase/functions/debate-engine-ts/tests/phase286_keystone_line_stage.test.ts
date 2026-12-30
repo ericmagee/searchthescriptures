@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { noChangeWithStep } from '../core/withdrawn_step.ts';
 import {
   CHAIN_CLOSING, DIFFERS_OPENING, HEADING_OPENING, MARK_OPENING, ONE_SENTENCE_OPENING,
   afterRoundKeystoneLine, keystoneLinePage, stageKeystoneLine, approvalQuestion, notApprovedOpening,
@@ -172,7 +173,8 @@ test('P286-6: each page has the frozen keystone words once with the setting on, 
     applyPhase2DebaterSystemPrompt('S', 'plain', true),
   ];
   const on = pages();
-  for (const p of on.slice(0, 2)) assert.equal(p.split(FROZEN_BLOCK).length, 2);
+  assert.equal(on[0].split(noChangeWithStep(FROZEN_BLOCK)).length, 2);
+  assert.equal(on[1].split(FROZEN_BLOCK).length, 2);
   // The debaters' page has the same words without the name of a rule it does not explain.
   assert.equal(on[2].split(FROZEN_BLOCK_DEBATERS).length, 2);
   assert.equal(on[2].includes('the KEPT-LIMB RULE governs it'), false);
