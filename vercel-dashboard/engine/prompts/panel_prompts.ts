@@ -67,6 +67,7 @@ import { missGroundFields, missGroundLines } from '../core/miss_ground_page.ts';
 import { findingRuleLines, withFindingFields, type FindingSides } from '../core/finding_rules.ts';
 import { openWordsLines, openWordsText, withOpenWordsInForm } from '../core/open_words_page.ts';
 import { footingLinkLines } from '../core/footing_link_page.ts';
+import { withBrokenLinkRule, withBrokenLinkTextual, withBrokenLinkVeto } from '../core/broken_link.ts';
 import { withGivenFactFault, withGivenFactGround, withGivenFactSameMeasure, withGivenFactSameTest, withGivenFactVeto } from '../core/given_fact.ts';
 import { CHANGED_CHECK_OPENING, changedCheckItem, isChangedCheckReturn } from '../core/changed_checks.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
@@ -1187,7 +1188,7 @@ export const WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5 =
   'Grade "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" ONLY when the pressed 1611 KJV witnesses read together actually contradict or exclude the link -- never merely because a verse does not state the link or leaves an inferred act unstated (when both readings remain open on the quoted text, grade "UNDERDETERMINED").';
 
 export function getWaveBjL4FootingAndExclusionRule(): string {
-  return withGivenFactGround(
+  return withGivenFactGround(withBrokenLinkRule(
     applyUndecidedToFootingRule(
       collisionWords(
         gradeWordsDraft3(
@@ -1198,7 +1199,7 @@ export function getWaveBjL4FootingAndExclusionRule(): string {
         ),
       ),
     ),
-  );
+  ));
 }
 
 /**
@@ -1411,10 +1412,10 @@ export function buildWaveBjLedgerRules1To4Lines(opts: {
     ...missGroundLines('   - ', true),
     applyUndecidedToJudgeHalfAnswerRule('   - HALF-ANSWER RULE (symmetric both sides): When a debater\'s answer handles only half of a pressed verse and misses the operative half that decides the point, grade "MISSES" -- never "MEETS". Symmetrically, a judge break that addresses only half of a side\'s laid answer (ignoring laid [L1]-[L3] witnesses standing in that block or round) is a misreading and NEVER a failed link; a "MISSES" grade, like a break, that addresses only half or a truncated excerpt of a side\'s laid answer (ignoring laid [L1]-[L3] witnesses standing in that block or round) is a misreading and never valid; NEVER grade "MISSES" or a collision break by treating the opposing side\'s contested [L4] reading as bare [L1] text, and apply the identical scrutiny to Defender and Challenger alike.'),
     '4. COLLISIONS (`collisions[]`): Grade every collision ID in the checklist as exactly one of: "STANDS", "DEFENDER_LINK_BROKEN", "CHALLENGER_LINK_BROKEN", or "UNDERDETERMINED".',
-    applyUndecidedToTextualBreaksOnly(
+    withBrokenLinkTextual(applyUndecidedToTextualBreaksOnly(
       silenceWords('   - TEXTUAL-BREAKS-ONLY RULE: Only textual breaks grounded across [L1]-[L4] from the 1611 KJV and quoted debate record count (mere non-statement without proved textual contradiction or exclusion is "UNDERDETERMINED", not a break; a bare Commitment 15 count-only flip or procedural label without a textual break is NOT a collision break).', '"'),
       '"',
-    ),
+    )),
     brokenBarLine,
     otherCollisionWords('   - FOOTING NON-CONTRADICTION: Never break a link on a verse you graded "MEETS", and never break a link whose deciding [L1] verse you graded "MEETS" for that side, or whose collision at that verse you graded "UNDERDETERMINED", unless backed by a distinct "MISSES" verse, "UNFOOTED_L4", or confirmed closing contradiction.', '"'),
     ...footingLinkLines('   - ', 'grade'),
@@ -2540,10 +2541,10 @@ export function buildCentralEnforcerMessages(
       applyUndecidedToEnforcerHalfAnswerRule(
         meetsWords('2. Enforce the HALF-ANSWER RULE (symmetric both sides): a debater\'s answer that handles only half of a pressed verse while missing the operative half that decides the point grades `MISSES` (or breaks the link), NEVER `MEETS`; symmetrically, a break that addresses only half of a side\'s laid answer (ignoring laid `[L1]-[L3]` witnesses in that block or round) is a misreading and NEVER a failed link. A `MISSES` grade, like a break, that addresses only half or a truncated excerpt of a side\'s laid answer (ignoring laid `[L1]-[L3]` witnesses in that block or round) is a misreading and never valid; NEVER grade `MISSES` or a collision break by treating the opposing side\'s contested `[L4]` reading as bare `[L1]` text, and apply the identical scrutiny to Defender and Challenger alike.'),
       ),
-      applyUndecidedToTextualBreaksOnly(
+      withBrokenLinkTextual(applyUndecidedToTextualBreaksOnly(
         silenceWords('3. Enforce TEXTUAL-BREAKS-ONLY: only textual breaks grounded across `[L1]-[L4]` from the 1611 KJV and quoted debate record count (mere non-statement without proved textual contradiction or exclusion is `UNDERDETERMINED`, not a break; a bare flip of the keystone by count or count-only label without a textual break is NOT a collision break).', '`'),
         '`',
-      ),
+      )),
       ...rowsOfABreakForEnforcer(),
       missedPressGradeWords('4. Enforce STRICT UNANSWERED: `UNANSWERED` applies ONLY when no answer block exists at that pressed verse.', true),
       ...missGroundLines('   ', true),
@@ -2895,9 +2896,9 @@ export function buildFinalOversightMessages(
     ...breakShownLines('- ', 'oversight'),
     '- ' +
       getEffectiveWaveBjL4FootingRule(undefined, true) +
-      withGivenFactVeto(oversightVetoWords(commit12GroundADraft5Enabled()
+      withGivenFactVeto(withBrokenLinkVeto(oversightVetoWords(commit12GroundADraft5Enabled()
         ? ' APPROVE "UNFOOTED_L4" when the [L4] fails the rule quoted in (a) or has circular footing under (b); VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the [L4] meets the rule quoted in (a) and no circular step under (b) is quoted, and VETO any "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" that relies on mere non-statement rather than proved textual exclusion.'
-        : ' APPROVE "UNFOOTED_L4" when grounded in fewer than two prior layers ([L1]-[L3]) or circular footing under (b); VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the block exhibits >=2 prior layers ([L1]-[L3]) and no circular step under (b) is quoted, and VETO any "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" that relies on mere non-statement rather than proved textual exclusion.')),
+        : ' APPROVE "UNFOOTED_L4" when grounded in fewer than two prior layers ([L1]-[L3]) or circular footing under (b); VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the block exhibits >=2 prior layers ([L1]-[L3]) and no circular step under (b) is quoted, and VETO any "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" that relies on mere non-statement rather than proved textual exclusion.'))),
     ...[linkGradeWords('-')].filter(line => line !== '-'),
     withStepWords(noChangeWithStep(oversightWordsFrozen('- KEPT-LIMB & ONE-SENTENCE REWRITE CHECK (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (from the Challenger\'s declared [DR1] chain when declared, or [DR3] premise number k when no [DR1] chain was declared), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by link k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence). APPROVE a CONCEDED grade (including a Central Enforcer NARROWED_SPARED-to-CONCEDED override) when more than one Round 1 position sentence of the link was changed (a rewrite), when a later round replaced the Round 1 link with a different claim under the same link number, when a required Round 1 fact was surrendered in THE GRANTS LISTS with no kept words carrying the sentence, or when a NARROWED_SPARED entry omitted the quoted Round 1 sentence or kept words. VETO a CONCEDED grade if only one Round 1 position sentence was narrowed and the kept limb by itself still carries that sentence (or if a quoted opponent grant was misread as that side\'s own concession). A dropped Round 1 step counts as a changed sentence; count each once. On any NARROWED_SPARED link (blind or proposed by the Central Enforcer), emit "ENFORCE_CONCEDED" when more than one Round 1 position sentence or step was changed or dropped (a rewrite), or when the kept words by themselves do not carry the touched Round 1 sentence, quoting in `reason` each changed or dropped Round 1 sentence whole beside its later form (or marked dropped); otherwise emit "APPROVE". Keep "VETO" for blocking an ungrounded adverse grade ("CONCEDED", "UNFOOTED_L4", "MISSES", or "*_LINK_BROKEN").')), 'Final Oversight, the rule on kept words', 6, 9),
     noRowLiftsFrozen('- KEYSTONE CONCEDE CHECK (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic). Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED": emit "APPROVE" where it is graded so, and "ENFORCE_CONCEDED" where it is graded anything else, quoting in `reason` the keystone line and those words, each whole and with its round tag, with `layers` that show the rows that set the two apart. The kept-limb VETO above and the rule that only textual breaks count do not bar it. Where no such words stand, emit "APPROVE" for a keystone graded "STANDS". VETO a keystone graded "CONCEDED" on this ground only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.'),

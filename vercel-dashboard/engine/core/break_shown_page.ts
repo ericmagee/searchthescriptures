@@ -1,6 +1,7 @@
 /** Where the words on a break by meaning stand, the one return on it, and its mark on the sheet: each seat by its own file. With no seat on, there is none. */
 import { CHALLENGER_BREAK_WORDS, challengerBreakNotShownLine, challengerBreakShownOn, challengerBreaksNotShown } from './break_shown_challenger.ts';
 import { DEFENDER_BREAK_WORDS, defenderBreakNotShownLine, defenderBreakShownOn, defenderBreaksNotShown } from './break_shown_defender.ts';
+import { withBrokenLinkSeatText } from './broken_link.ts';
 import type { BreakNotShown } from './break_shown.ts';
 import { BREAK_ROWS_FORM } from './miss_ground_field.ts';
 import type { LedgerSide, PressOnLink, VerdictLedger } from './verdict_ledger.ts';
@@ -15,7 +16,7 @@ export const breakShownOnFor = (side: LedgerSide): boolean => seatsOn().some(s =
 /** The lines to add under FOOTING NON-CONTRADICTION; the form is for the judges, who give `rows_answered`. */
 export function breakShownLines(indent: string, reader: 'judge' | 'enforcer' | 'oversight', sides?: readonly LedgerSide[]): string[] {
   const seats = seatsOn().filter(s => !sides || sides.includes(s.side));
-  return seats.length === 0 ? [] : [...seats.map(s => s.words[reader]), ...(reader === 'judge' ? [`A break of such a link at an answered verse holds also: \`${BREAK_ROWS_FORM}\`.`] : [])].map(w => `${indent}${w}`);
+  return seats.length === 0 ? [] : [...seats.map(s => withBrokenLinkSeatText(s.side as 'DEFENDER' | 'CHALLENGER', s.words[reader])), ...(reader === 'judge' ? [`A break of such a link at an answered verse holds also: \`${BREAK_ROWS_FORM}\`.`] : [])].map(w => `${indent}${w}`);
 }
 
 /** The same field inside a reply form that names each field, or nothing. */

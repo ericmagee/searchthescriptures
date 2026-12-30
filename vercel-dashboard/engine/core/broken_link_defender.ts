@@ -1,0 +1,17 @@
+/**
+ * WHEN A DEFENDER LINK IS BROKEN: the words of the judges' page of the win of 12-18 (df4fd6123), with the grade word of this seat (Walls 21639 to
+ * 21643, 21648). They take the place of the line of 12-20. The Challenger has its own words in its own file.
+ */
+import { defenderBreakShownOn } from './break_shown_defender.ts';
+import { missGroundSwitchOn } from './miss_ground_field.ts';
+
+export const DEFENDER_BROKEN_LINK_SWITCH = 'BROKEN_LINK_WORDS_DEFENDER_ENABLED';
+/** They go only with this seat's text on a break by meaning, which says what "textual exclusion" is (Wall 21648 C 4). */
+export const defenderBrokenLinkOn = (env?: Record<string, string | undefined>): boolean => missGroundSwitchOn(DEFENDER_BROKEN_LINK_SWITCH, env) && defenderBreakShownOn(env);
+
+export const DEFENDER_BROKEN_LINK_WORDS = {
+  grade:
+    'Grade a link "DEFENDER_LINK_BROKEN" when it cannot agree with the meaning of the [L1]/[L2]/[L3] witnesses the other side exhibited against it, read together and shown with their layers (Commitment 3), and the broken side shows no fit, whether or not it answered them.',
+  veto:
+    'VETO any "DEFENDER_LINK_BROKEN" that rests on this, that a single verse does not state the link or its contrary, and not on a meaning of a pressed witness, shown with its layers, that the link cannot agree with.',
+};
