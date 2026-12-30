@@ -54,6 +54,11 @@ node --experimental-strip-types --no-warnings debate_simulator/sim.mts debate_si
 | `check.mts [part of a name]` | proves the simulator true: it plays two live debates (12-26 08:49 on 41b6c6bc0, 12-27 06:56 on a66f18d1f) with the replies they stored, and sets 89 pages beside the live ones, letter for letter |
 | `add_words.mts <rows> <name>` | adds verses and words to the simulator's own data (part 4, a debate written by hand) |
 | `bullet_cases.mts <commit>` | a second: the reason of a reader that stands in the round as a list (dash, number), on both seats, with the near cases that must stay refused |
+| `python3 -I trace_breaks.py` | a second: every break that a judge wrote in the stored live debates, the grade at each later step, and the words of the Central Enforcer and Final Oversight |
+| `bash first_call_many.sh <situation> <commit> <from> <to>` | **PAID**: the first call of one judge asked again on the same page, each answer kept once; it shows whether a rule is applied steadily. Print the price with `--plan` first. An answer stored earlier counts when its page is the same letter for letter |
+| `old_rules.mts <material> --plan\|--pay <run name>` | **PAID with --pay**: the judges' rules of 12-18 put to Terra 6.1 on a later stored debate |
+| `fill_weighed.mts <situation> <commit>` | fills `weighed` in the made reply on the presses, so that a test of the links carries no return on a press |
+| `terra_sorts.mts <commit>` | puts Terra's own answers of the second sort test in the place of the made ones |
 | `make_material.mts <record> <replies> <date_time>` | makes starting material and proof out of a stored debate (part 7) |
 
 `--engine` plays the same situation on another version of the engine. A commit must be in your copy of git; if it is not, fetch its branch.
@@ -327,6 +332,8 @@ Thirteen finished debates hold the judging record that the simulator needs; all 
 `NOT WHOLE` names each reading or audit that did not end, `WITHOUT A PRICE` each call the engine booked without one. `CACHE LOST` names a call whose first message is not that of the call before it in the same conversation: the provider then reads, and charges, the whole page anew. The gate lists what is new of these against live.
 
 `RECORD` is the size of the debate's record at its largest, beside the same debates played here: `WARNING` near the largest that saved whole live, `TOO LARGE` above it. A small situation says nothing on the save.
+
+**Read the sheet after its last step.** A veto of Final Oversight does not take a grade away: the judge is asked once and may keep it. A test that stops before that answer, or in which that answer is made, shows what the reader says and not how the debate ends. One answer of a model is one answer: the same page has given both grades.
 
 ## 6. Rules
 
