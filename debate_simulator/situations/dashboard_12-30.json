@@ -1,0 +1,12 @@
+{
+ "engine": "c3eb04f09",
+ "start": {
+  "material": "start_2026-12-30_0712.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "stop": "PANEL_BUILD",
+ "values": {},
+ "name": "dashboard_12-30",
+ "about": "The Dashboard step after Round 4 of the debate of 12-30 07:12. Every reader says what it said live: the fact on Mary is sorted OTHER and nothing is conceded. The control of dashboard_12-30_fact_*."
+}

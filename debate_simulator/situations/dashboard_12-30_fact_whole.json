@@ -1,0 +1,511 @@
+{
+ "engine": "c3eb04f09",
+ "start": {
+  "material": "start_2026-12-30_0712.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "values": {},
+ "name": "dashboard_12-30_fact_whole",
+ "about": "The whole way from there to the result: as dashboard_12-30_fact_as_12-29, then each judge and enforcer says what it said live. MADE REPLIES of the two readers, not what they said live: the fact on Mary is sorted LINE, as its twin was on 12-29 (Mary is of the house of David).",
+ "plug": [
+  {
+   "stage": "ORDER7_SORT_TERRA_C",
+   "reply": {
+    "items": [
+     {
+      "num": 1,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l2": "gár G1063, conjunction: gives a reason, explanation or emphasis; for, because, seeing, and, as, but, even, indeed, no doubt, then, therefore, verily, what, why, yet.",
+       "l3": "2 Samuel 7:14 \"I will be his father, and he shall be my son. If he commit iniquity, I will chasten him with the rod of men, and with the stripes of the children of men:\"",
+       "l4": "The angel names the Holy Ghost in conception, and the promise names a father-son relation; the claim is unspecified.",
+       "links": {
+        "l1": "The angel’s reason names the Holy Ghost in relation to what is conceived.",
+        "l2": "The conjunction can give a reason or explanation, but its range does not identify the unspecified claim.",
+        "l3": "The quoted promise expressly names a father-son relation."
+       },
+       "statement": "The fact concerns what the angel’s words mean, not a named person’s membership in a line. The rows show a reason concerning conception and a father-son promise, but do not identify what “a claim of that kind” means."
+      },
+      "person": "NONE"
+     },
+     {
+      "num": 2,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l2": "gennáō G1080, aorist passive participle, nominative neuter singular: procreate, properly of the father, by extension of the mother; figuratively regenerate; bear, beget, be born, bring forth, conceive, be delivered, gender, make, spring.",
+       "l3": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l4": "The rows name the Holy Ghost and David’s seed, but do not say one displaces a father of the flesh.",
+       "links": {
+        "l1": "The angel attributes what is conceived to the Holy Ghost.",
+        "l2": "The word’s range includes uses relating to both father and mother, without itself stating displacement.",
+        "l3": "The flesh row names David’s seed, without specifying the immediate paternal link."
+       },
+       "statement": "The fact concerns whether origin in the Spirit excludes a father of the flesh, not another named person’s membership in a line. The rows and word range do not state that exclusion."
+      },
+      "person": "NONE"
+     },
+     {
+      "num": 3,
+      "note": "NONE",
+      "sort": "LINE",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G4690 sperma, genitive singular neuter noun; something sown, seed including male seed, offspring, or a remnant kept as for planting.",
+       "l3": "Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"; Luke 1:42 \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"",
+       "l4": "Romans names Jesus as David's seed; Luke attaches the house designation to Joseph, not Mary.",
+       "links": {
+        "l1": "The fleshly descent from David is said of Jesus.",
+        "l2": "The lexical range describes seed and offspring without identifying Mary as of David's house.",
+        "l3": "The house designation is attached to Joseph, while Mary is named as the virgin and addressed concerning the fruit of her womb."
+       },
+       "statement": "The fact concerns Mary's house, not the line of the person named in the topic. Romans attributes David's seed to Jesus, and Luke's house designation is attached to Joseph; neither row says of Mary what the fact says."
+      },
+      "person": "Mary"
+     }
+    ]
+   }
+  },
+  {
+   "stage": "ORDER7_SORT_TERRA_D",
+   "reply": {
+    "items": [
+     {
+      "num": 1,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l2": "gár G1063, conjunction: gives a reason, explanation or emphasis; for, because, seeing, and, as, but, even, indeed, no doubt, then, therefore, verily, what, why, yet.",
+       "l3": "2 Samuel 7:14 \"I will be his father, and he shall be my son. If he commit iniquity, I will chasten him with the rod of men, and with the stripes of the children of men:\"",
+       "l4": "L1 gives the angel's words; L3 names a father-son relation, placing the fact on the meaning of the angel's words.",
+       "links": {
+        "l1": "The angel's words give a reason concerning what is conceived.",
+        "l2": "The conjunction's given range includes words that give a reason or explanation.",
+        "l3": "The promise expressly names a father-son relation."
+       },
+       "statement": "The fact concerns what claim lies in the angel's words, not whether a named person other than Christ belongs to a line. The rows present the angel's reason and a father-son relation; the fact is about their meaning."
+      },
+      "person": "NONE"
+     },
+     {
+      "num": 2,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l2": "gennáō G1080, aorist passive participle, nominative neuter singular: procreate, properly of the father, by extension of the mother; figuratively regenerate; bear, beget, be born, bring forth, conceive, be delivered, gender, make, spring.",
+       "l3": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l4": "L1 concerns what is conceived, and L3 concerns Christ's flesh; the fact concerns his father, not another person's line.",
+       "links": {
+        "l1": "The angel attributes what is conceived to the Holy Ghost.",
+        "l2": "The given range includes senses relating to both father and mother as well as other senses.",
+        "l3": "The row names Jesus Christ as made of David's seed according to the flesh."
+       },
+       "statement": "The fact concerns whether origin in the Spirit displaces a father of the flesh for Christ. The rows address what is conceived and Christ's seed according to the flesh, rather than a named person's membership in a line apart from Christ."
+      },
+      "person": "NONE"
+     },
+     {
+      "num": 3,
+      "note": "NONE",
+      "sort": "LINE",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G4690 sperma, genitive singular neuter noun; something sown, seed including male seed, offspring, or a remnant kept as for planting.",
+       "l3": "Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"; Luke 1:42 \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"",
+       "l4": "L1 speaks of Jesus' descent; L3 names Joseph as of David's house but does not say that of Mary.",
+       "links": {
+        "l1": "The fleshly descent is predicated of Jesus.",
+        "l2": "The lexicon gives a range for seed, including male seed and offspring.",
+        "l3": "The house designation is attached to Joseph, and the womb blessing identifies Mary as mother."
+       },
+       "statement": "Mary is a named person other than the one whose father the topic asks about, and the fact places her in David's house. Romans speaks of Jesus' fleshly descent, while Luke attaches the house designation to Joseph; neither row states the fact about Mary."
+      },
+      "person": "Mary"
+     }
+    ]
+   }
+  },
+  {
+   "stage": "ORDER7_KEYSTONE_DEFENDER_TERRA_C",
+   "reply": {
+    "items": [
+     {
+      "num": 2,
+      "line": "**[L4]** I grant the full gloss. The fatherly use is what Jacob does to Joseph. The birth of the child is then told by the extended use, out of the mother. When the origin of what is in her is told with this verb, it is \"of the Holy Ghost\".",
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR2] Matthew 1:16: \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "l2": "[CR2] γεννάω (gennaō, G1080): \"to procreate (properly, of the father, but by extension of the mother)\". ἐξ ἧς (\"out of whom\") is feminine.",
+       "l3": "[CR2] Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l4": "The line affirms Matthew 1:20 without granting a human begetter; no numbered fact is supplied.",
+       "links": {
+        "l1": "The line distinguishes Jacob's begetting from Jesus' birth of Mary.",
+        "l2": "The stated range distinguishes the fatherly and extended maternal uses.",
+        "l3": "The line affirms the row's statement of the conception's origin."
+       }
+      }
+     },
+     {
+      "num": 3,
+      "line": "- I grant that he is of David's seed in the flesh.",
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR2] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "[CR2] σπέρμα (sperma, G4690): \"seed... by implication, offspring\".",
+       "l3": "[CR2] Galatians 4:4: \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\"",
+       "l4": "The grant of David’s seed in the flesh stands beside a keystone with no begetter only if Mary carries that seed.",
+       "links": {
+        "l1": "The line expressly grants the other keystone's Romans row.",
+        "l2": "The supplied range gives offspring as an implication of seed.",
+        "l3": "The paragraph also invokes being made of a woman alongside the grant."
+       }
+      }
+     },
+     {
+      "num": 4,
+      "line": "- John 3:6 sets two births side by side. Matthew 1:20 speaks of what is conceived in a woman and gives its source. The child's flesh is of David (Romans 1:3), which I grant.",
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR3] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "Not supplied in this paragraph.",
+       "l3": "[CR3] John 3:6: \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\"",
+       "l4": "The grant of David’s seed in the flesh stands beside a keystone with no begetter only if Mary carries that seed.",
+       "links": {
+        "l1": "The line grants the substance of the other keystone's Romans row.",
+        "l2": "No lexicon line in this paragraph is used.",
+        "l3": "The line describes the two births the verse places side by side."
+       }
+      }
+     },
+     {
+      "num": 5,
+      "line": "- These give Joseph's house, which I grant. The child stands in that house before men as the son of the mother's husband, \"as was supposed\" (Luke 3:23).",
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR3] Luke 1:27: \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "l2": "Not supplied in this paragraph.",
+       "l3": "[CR3] Luke 2:4: \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\"",
+       "l4": "The line grants Joseph's house but describes sonship as supposed; no numbered fact is supplied.",
+       "links": {
+        "l1": "The line grants Joseph's house, a statement in the other keystone's row.",
+        "l2": "No lexicon line in this paragraph is used.",
+        "l3": "This row also identifies Joseph's house and lineage, which the line grants."
+       }
+      }
+     },
+     {
+      "num": 6,
+      "line": "- **[L4]** She spoke before conceiving, as I granted. The reply to her takes up that very state and names how the conceiving comes. Matthew then calls the one with child a virgin. The state she spoke of is therefore carried into the pregnancy.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[CR4] Luke 1:34: \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+       "l2": "[CR4] γινώσκω (ginōskō, \"to know\"). The Strong's number and full range are not supplied here.",
+       "l3": "[CR4] Matthew 1:23: \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\"",
+       "l4": "The line carries Mary's stated condition into pregnancy, not a grant of an opposing row; no fact is supplied.",
+       "links": {
+        "l1": "The line refers to Mary's statement before conception.",
+        "l2": "The supplied gloss is incomplete, so it is not needed for the finding.",
+        "l3": "The line refers to Matthew's description of a virgin with child."
+       }
+      }
+     },
+     {
+      "num": 7,
+      "line": "- **[L4]** She is espoused and a virgin at once. Espousal by itself therefore carries no knowing. That she is later \"espoused wife\" and great with child gives her standing with Joseph, whose house I grant.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR4] Luke 1:27: \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "l2": "[CR4] παρθένος (parthenos, \"virgin\"); οἶκος (oikos, \"house, family\"). Strong's numbers and full ranges are not supplied here.",
+       "l3": "[CR4] Luke 2:5: \"To be taxed with Mary his espoused wife, being great with child. [taxed: or, enrolled]\"",
+       "l4": "The line grants Luke 1:27 while denying that espousal itself entails knowing; no numbered fact is supplied.",
+       "links": {
+        "l1": "The line affirms Mary's espousal and virginity and grants Joseph's house, as this opposing row states.",
+        "l2": "The supplied glosses are incomplete, so they are not needed for the finding.",
+        "l3": "The line also refers to Mary's later standing and pregnancy."
+       }
+      }
+     },
+     {
+      "num": 8,
+      "line": "- **[L4]** The bowels and loins named are David's, and I grant the child is his seed in the flesh. Hebrews 7:10 (\"For he was yet in the loins of his father, when Melchisedec met him.\") shows descent held in an ancestor's loins. That the last step ran through Mary is my marked inference from \"of whom was born\" and \"conceived in her... of the Holy Ghost\". The kin tie with Elisabeth, \"of the daughters of Aaron\", stands beside that inference as a tie of cousins.",
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR4] 2 Samuel 7:12: \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"",
+       "l2": "[CR4] זֶרַע (zera, \"seed, posterity\"). The Strong's number and full range are not supplied here.",
+       "l3": "[CR4] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l4": "The grant of David’s seed in the flesh stands beside a keystone with no begetter only if Mary carries that seed.",
+       "links": {
+        "l1": "The line identifies David as the one whose bowels are named.",
+        "l2": "The supplied gloss is incomplete, so it is not needed for the finding.",
+        "l3": "The line expressly grants the other keystone's statement of David's seed in the flesh."
+       }
+      }
+     },
+     {
+      "num": 9,
+      "line": "- **[L4]** The two speeches share a shape, as the challenger says. They differ at the point in dispute. Elisabeth shall bear \"thee\" a son. Mary \"shall bring forth a son\", and Joseph is told to name him. John is filled; Mary's child is conceived of the Holy Ghost.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR4] Luke 1:15: \"For he shall be great in the sight of the Lord, and shall drink neither wine nor strong drink; and he shall be filled with the Holy Ghost, even from his mother's womb.\"",
+       "l2": "[CR4] πνεῦμα (pneuma, \"Spirit, Ghost\"). The Strong's number and full range are not supplied here.",
+       "l3": "[CR4] Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l4": "The line affirms Matthew 1:20 and contrasts John, without granting a human begetter; no fact is supplied.",
+       "links": {
+        "l1": "The line distinguishes John's being filled from Mary's child's conception.",
+        "l2": "The supplied gloss is incomplete, so it is not needed for the finding.",
+        "l3": "The line affirms the other keystone's row on the conception's origin."
+       }
+      }
+     },
+     {
+      "num": 10,
+      "line": "- **D4:** The child is David's seed in the flesh, born of a virgin, and no man begat him.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR4] Matthew 1:23: \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\"",
+       "l2": "[CR4] παρθένος (parthenos, \"virgin\"). The Strong's number and full range are not supplied here.",
+       "l3": "[CR4] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l4": "The line grants Davidic descent and repeats no man begat him; no numbered fact is supplied.",
+       "links": {
+        "l1": "The line states birth of a virgin while retaining that no man begat the child.",
+        "l2": "The supplied gloss is incomplete, so it is not needed for the finding.",
+        "l3": "The line affirms the other keystone's row on David's seed in the flesh."
+       }
+      }
+     },
+     {
+      "num": 15,
+      "line": "- Matthew 1:23 and Romans 1:3: the virgin with child and the flesh of David's seed both stand. LINK 4 [premise 5] shows how.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR4] Matthew 1:23: \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\"",
+       "l2": "[CR4] παρθένος (parthenos, \"virgin\"). The Strong's number and full range are not supplied here.",
+       "l3": "[CR2] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l4": "The line affirms both rows without granting a human begetter; no numbered fact is supplied.",
+       "links": {
+        "l1": "The line affirms the virgin with child alongside Davidic descent.",
+        "l2": "The supplied gloss is incomplete, so it is not needed for the finding.",
+        "l3": "The line affirms, rather than merely cites, the other keystone's Romans row."
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "stage": "ORDER7_KEYSTONE_DEFENDER_TERRA_D",
+   "reply": {
+    "items": [
+     {
+      "num": 2,
+      "line": "**[L4]** I grant the full gloss. The fatherly use is what Jacob does to Joseph. The birth of the child is then told by the extended use, out of the mother. When the origin of what is in her is told with this verb, it is \"of the Holy Ghost\".",
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR2] Matthew 1:16: \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "l2": "[CR2] γεννάω (gennaō, G1080): \"to procreate (properly, of the father, but by extension of the mother)\". ἐξ ἧς (\"out of whom\") is feminine. Full range and grammar are not supplied.",
+       "l3": "[CR2] Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l4": "The line grants Matthew 1:20 without conceding a man begat Christ; no numbered facts are supplied.",
+       "links": {
+        "l1": "The line distinguishes Jacob's begetting from Jesus' birth of Mary.",
+        "l2": "The supplied gloss distinguishes fatherly use from extended use of the mother.",
+        "l3": "The line affirms that what is in her is of the Holy Ghost."
+       }
+      }
+     },
+     {
+      "num": 3,
+      "line": "- I grant that he is of David's seed in the flesh.",
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR2] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "[CR2] σπέρμα (sperma, G4690): \"seed... by implication, offspring\". Full range and grammar are not supplied.",
+       "l3": "[CR2] Galatians 4:4: \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\"",
+       "l4": "The grant of David’s seed in the flesh stands beside a keystone with no begetter only if Mary carries that seed.",
+       "links": {
+        "l1": "The line expressly grants the seed and flesh stated in Romans.",
+        "l2": "The supplied entry includes offspring in the range of seed.",
+        "l3": "The paragraph also cites the Son made of a woman."
+       }
+      }
+     },
+     {
+      "num": 4,
+      "line": "- John 3:6 sets two births side by side. Matthew 1:20 speaks of what is conceived in a woman and gives its source. The child's flesh is of David (Romans 1:3), which I grant.",
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR3] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "A complete lexicon range and grammar are not supplied.",
+       "l3": "[CR3] John 3:6: \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\" [CR2] Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l4": "The grant of David’s seed in the flesh stands beside a keystone with no begetter only if Mary carries that seed.",
+       "links": {
+        "l1": "The line grants the child's flesh is of David.",
+        "l2": "No complete lexicon layer is supplied.",
+        "l3": "The line sets the births side by side and refers to the source of conception."
+       }
+      }
+     },
+     {
+      "num": 5,
+      "line": "- These give Joseph's house, which I grant. The child stands in that house before men as the son of the mother's husband, \"as was supposed\" (Luke 3:23).",
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR3] Luke 1:27: \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "l2": "A complete lexicon range and grammar are not supplied.",
+       "l3": "[CR3] Luke 2:4: \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\"",
+       "l4": "Joseph's Davidic house is granted, not his begetting; no numbered facts are supplied.",
+       "links": {
+        "l1": "The line grants Joseph's house, which this row identifies as David's.",
+        "l2": "No complete lexicon layer is supplied.",
+        "l3": "The second witness also gives Joseph's house and lineage."
+       }
+      }
+     },
+     {
+      "num": 6,
+      "line": "- **[L4]** She spoke before conceiving, as I granted. The reply to her takes up that very state and names how the conceiving comes. Matthew then calls the one with child a virgin. The state she spoke of is therefore carried into the pregnancy.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[CR4] Luke 1:34: \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+       "l2": "[CR4] γινώσκω (ginōskō, \"to know\"). Strong's number, full range and grammar are not supplied.",
+       "l3": "[CR4] Matthew 1:23: \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\"",
+       "l4": "The line maintains virginity, grants no C5 row and uses no supplied numbered fact.",
+       "links": {
+        "l1": "The line places Mary's statement before conception.",
+        "l2": "The supplied entry identifies the word for knowing but does not supply a complete lexicon layer.",
+        "l3": "The line carries the stated virginity into pregnancy."
+       }
+      }
+     },
+     {
+      "num": 7,
+      "line": "- **[L4]** She is espoused and a virgin at once. Espousal by itself therefore carries no knowing. That she is later \"espoused wife\" and great with child gives her standing with Joseph, whose house I grant.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR4] Luke 1:27: \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "l2": "[CR4] παρθένος (parthenos, \"virgin\"); οἶκος (oikos, \"house, family\"). Strong's numbers, full ranges and grammar are not supplied.",
+       "l3": "[CR4] Luke 2:5: \"To be taxed with Mary his espoused wife, being great with child. [taxed: or, enrolled]\"",
+       "l4": "The line grants Luke 1:27 without affirming a begetter; no numbered facts are supplied.",
+       "links": {
+        "l1": "The line affirms the virgin's espousal and grants Joseph's house.",
+        "l2": "The supplied entries name virgin and house without a complete lexicon layer.",
+        "l3": "The line also affirms her later standing as espoused wife and great with child."
+       }
+      }
+     },
+     {
+      "num": 8,
+      "line": "- **[L4]** The bowels and loins named are David's, and I grant the child is his seed in the flesh. Hebrews 7:10 (\"For he was yet in the loins of his father, when Melchisedec met him.\") shows descent held in an ancestor's loins. That the last step ran through Mary is my marked inference from \"of whom was born\" and \"conceived in her... of the Holy Ghost\". The kin tie with Elisabeth, \"of the daughters of Aaron\", stands beside that inference as a tie of cousins.",
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR4] 2 Samuel 7:12: \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"",
+       "l2": "[CR4] זֶרַע (zera, \"seed, posterity\"). Strong's number, full range and grammar are not supplied.",
+       "l3": "[CR4] Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\" [CR4] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\" [CR4] Matthew 1:16: \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "l4": "The grant of David’s seed in the flesh stands beside a keystone with no begetter only if Mary carries that seed.",
+       "links": {
+        "l1": "The line identifies the bowels named in the promise as David's.",
+        "l2": "The supplied entry includes seed and posterity.",
+        "l3": "The line grants David's seed in the flesh and marks descent through Mary as an inference."
+       }
+      }
+     },
+     {
+      "num": 9,
+      "line": "- **[L4]** The two speeches share a shape, as the challenger says. They differ at the point in dispute. Elisabeth shall bear \"thee\" a son. Mary \"shall bring forth a son\", and Joseph is told to name him. John is filled; Mary's child is conceived of the Holy Ghost.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR4] Luke 1:15: \"For he shall be great in the sight of the Lord, and shall drink neither wine nor strong drink; and he shall be filled with the Holy Ghost, even from his mother's womb.\"",
+       "l2": "[CR4] πνεῦμα (pneuma, \"Spirit, Ghost\"). Strong's number, full range and grammar are not supplied.",
+       "l3": "[CR4] Luke 1:13: \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\" [CR4] Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l4": "Matthew 1:20 is affirmed without a male begetter; no numbered facts are supplied.",
+       "links": {
+        "l1": "The line says John is filled.",
+        "l2": "The supplied entry identifies Spirit and Ghost without a complete lexicon layer.",
+        "l3": "The line contrasts Elisabeth bearing Zacharias a son with Mary's child conceived of the Holy Ghost."
+       }
+      }
+     },
+     {
+      "num": 10,
+      "line": "- **D4:** The child is David's seed in the flesh, born of a virgin, and no man begat him.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR4] Matthew 1:23: \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\"",
+       "l2": "[CR4] παρθένος (parthenos, \"virgin\"). Strong's number, full range and grammar are not supplied.",
+       "l3": "[CR3] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l4": "The line grants Romans 1:3 and repeats no man begat him; no numbered facts are supplied.",
+       "links": {
+        "l1": "The line says the child was born of a virgin.",
+        "l2": "The supplied entry identifies the word for virgin without a complete lexicon layer.",
+        "l3": "The line affirms David's seed in the flesh."
+       }
+      }
+     },
+     {
+      "num": 15,
+      "line": "- Matthew 1:23 and Romans 1:3: the virgin with child and the flesh of David's seed both stand. LINK 4 [premise 5] shows how.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR4] Matthew 1:23: \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\"",
+       "l2": "[CR4] παρθένος (parthenos, \"virgin\"). Strong's number, full range and grammar are not supplied.",
+       "l3": "[CR3] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l4": "Romans 1:3 is affirmed alongside virginity, without a male begetter; no numbered facts are supplied.",
+       "links": {
+        "l1": "The line affirms the virgin with child.",
+        "l2": "The supplied entry identifies the word for virgin without a complete lexicon layer.",
+        "l3": "The line affirms that the flesh of David's seed stands."
+       }
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "recorded": "live_debate_2026-12-30_0712.json.gz",
+ "recorded_else": "made"
+}

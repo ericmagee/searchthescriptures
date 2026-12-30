@@ -1,0 +1,13 @@
+{
+ "engine": "c3eb04f09",
+ "start": {
+  "material": "start_2026-12-30_0712.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "values": {},
+ "name": "dashboard_12-30_whole",
+ "about": "The control of dashboard_12-30_fact_whole: every reader, judge and enforcer says what it said live.",
+ "recorded": "live_debate_2026-12-30_0712.json.gz",
+ "recorded_else": "made"
+}
