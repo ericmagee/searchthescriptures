@@ -246,7 +246,6 @@ export type StepsTakenBack = Partial<Record<BadTestimonySide, StepSideState>>;
 /** What one enforcer alone confirmed in the forfeit check, as the report prints it. */
 export interface StepAgainOnPage {
   side: BadTestimonySide;
-  prior_kind: 'WITHDRAWAL' | 'CONCESSION';
   prior_round: string;
   prior_quote: string;
   later_round: string;
@@ -284,7 +283,7 @@ export function stepReportLines(state: StepSideState | null | undefined, side: B
   for (const n of state?.not_read || []) out.push(W.notEntered, `[${n.round}] "${n.quote}"`, W.notEnteredSays);
   for (const a of (again || []).filter(x => x.side === side)) {
     out.push(
-      W.forfeit.replace('<side>', side), `${a.prior_kind === 'WITHDRAWAL' ? 'WITHDRAWN' : 'CONCEDED'} in [${a.prior_round}] "${a.prior_quote}"`, `LATER LINE: [${a.later_round}] "${a.later_quote}"`,
+      W.forfeit.replace('<side>', side), `WITHDRAWN in [${a.prior_round}] "${a.prior_quote}"`, `LATER LINE: [${a.later_round}] "${a.later_quote}"`,
       W.forfeitSays, `First enforcer: ${a.first}`, `Second enforcer: ${a.second}`,
     );
   }

@@ -1,4 +1,4 @@
-/** A step taken back and rested on again: the forfeit check (entries 23 and 33; rule: Walls 20291 C, 20292, 20295 F, 20318 F; order: Walls 21417, 21486). */
+/** A step taken back and rested on again: the forfeit check (entries 23 and 33; rule: Walls 20291 C, 20292, 20295 F, 20318 F; order: Walls 21417, 21486, 21492: a concession stays under the three gates of the live check). */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
@@ -108,13 +108,14 @@ test('SA-1: the page holds the words of entry 33 for each seat that has an item,
   const texts = SIDES.map(s => said(given, [
     ['(both sides alike). Check each item against', `, ON A ${s} ITEM. Check each item of the ${s} against`],
     ['STEP TAKEN BACK ,', 'STEP TAKEN BACK,'],
-    ['does that side, later, rest', `does the ${s}, in a later round, rest`],
-    ['to the other side?', `to the ${s === 'DEFENDER' ? 'CHALLENGER' : 'DEFENDER'}?`],
-    ['LATER means a later round, or a place below the withdrawal or concession in the same round; a line that stands above it does not count.', 'LATER means a later round: a line in the round of the withdrawal or concession does not count.'],
+    ['FOR A WITHDRAWAL: does that side, later, rest', `Does the ${s}, in a later round, rest`],
+    [' FOR A CONCESSION: does that side, later, rest a link on the ground it gave up to the other side? The fact it granted stays open to both sides; what is barred is the ground it gave up by the grant.', ''],
+    ['LATER means a later round, or a place below the withdrawal or concession in the same round; a line that stands above it does not count.', 'LATER means a later round: a line in the round of the withdrawal does not count.'],
+    ['a recital of the withdrawal or concession', 'a recital of the withdrawal'],
   ]));
   assert.deepEqual(SIDES.map(s => stepAgainWords([s])), texts);
   assert.equal(stepAgainWords(['CHALLENGER', 'DEFENDER', 'DEFENDER']), texts.join('\n'));
-  const item = (side: Side) => ({ id: 'F1', side, round: `${own(side)}2`, kind: 'WITHDRAWAL' as const, quote: 'q', laid: [], later: [] });
+  const item = (side: Side) => ({ id: 'F1', side, round: `${own(side)}2`, quote: 'q', laid: [], later: [] });
   SIDES.forEach((s, i) => {
     const page = stepAgainPage('FORFEIT_CHECK_R3', [item(s)]);
     assert.ok(page.includes(texts[i]) && !page.includes(texts[1 - i]));
@@ -150,7 +151,7 @@ for (const side of SIDES) {
     assert.equal(r.disputed?.length, 0);
     // Each enforcer gets the same page, and neither sees the other's answer.
     assert.equal(r.asked.length, 2);
-    assert.deepEqual(r.asked.map(a => a.stage).sort(), ['FORFEIT_CHECK_R4', 'FORFEIT_CHECK_R4_OVERSIGHT']);
+    assert.deepEqual(r.asked.map(a => a.stage).sort(), ['FORFEIT_CHECK_R4_STEP', 'FORFEIT_CHECK_R4_STEP_OVERSIGHT']);
     const pages = r.asked.map(a => String(a.messages![a.messages!.length - 1].content));
     assert.equal(pages[0], pages[1]);
     assert.doesNotMatch(pages[0], /PRIMARY ENFORCER/);
@@ -195,17 +196,34 @@ for (const side of SIDES) {
     assert.ok(!r.page.split('LATER LINES FOUND BY THE SEARCH:')[1].includes(AGAIN));
   });
 
-  test(`SA-6 ${side}: cases 7 and 8, a concession is an item, and is asked as one`, async () => {
+  test(`SA-6 ${side}: a concession is no item here: it is asked under the three gates, on the page of the live check, letter for letter`, async () => {
     const conceded = 'I concede that "before they came together" (Matthew 1:18) does not date the begetting.';
     const used = 'The link stands: "before they came together" (Matthew 1:18) dates the begetting before any knowing.';
-    const c = debate(side, ['', conceded, '', used], [{ round: 2, kind: 'CONCESSION', quote: conceded }]);
-    const r = await play(c, 'R4', yes(`${me}4`, used), yes(`${me}4`, used));
-    assert.deepEqual(r.forfeit?.offending_sides, [side]);
-    assert.ok(r.page.includes(`CONCEDED [${me}2]: "${conceded}"`));
-    const fact = 'I concede that Joseph is of the house of David, as the angel says.';
-    const open = 'The house of David is the house of Joseph, so the reckoning among men was by his house.';
-    const twin = await play(debate(side, ['', fact, '', open], [{ round: 2, kind: 'CONCESSION', quote: fact }]), 'R4', no(), no());
-    assert.equal(twin.forfeit, null);
+    const c = debate(side, [LAID, `${conceded}\n${WITHDRAWN}`, '', `${used}\n${AGAIN}`], [{ round: 2, kind: 'CONCESSION', quote: conceded }, { round: 2, kind: 'WITHDRAWAL', quote: WITHDRAWN }]);
+    const alone = debate(side, [LAID, `${conceded}\n${WITHDRAWN}`, '', `${used}\n${AGAIN}`], [{ round: 2, kind: 'CONCESSION', quote: conceded }]);
+    const pagesOf = async (cp: DebateCheckpoint, env: Record<string, string | undefined>) => {
+      const pages: Record<string, string> = {};
+      const t = { llm: { call: async (q: LlmCallRequest) => { pages[q.stage] ??= String(q.messages!.at(-1)!.content); return { text: no(), finish_reason: 'stop' }; } }, db: { readVersesByRefs: async () => ROWS } } as unknown as OrchestratorTransports;
+      await withEnv({ ...ON, ...env }, () => runMidDebateConcededGroundForfeitCheck(cp, 'R4', t));
+      return pages;
+    };
+    const off = { STEP_AGAIN_DEFENDER_ENABLED: undefined, STEP_AGAIN_CHALLENGER_ENABLED: undefined };
+    const [on, live] = [await pagesOf(c, {}), await pagesOf(alone, off)];
+    assert.ok(on.FORFEIT_CHECK_R4.includes(conceded) && !on.FORFEIT_CHECK_R4.includes(WITHDRAWN));
+    assert.equal(on.FORFEIT_CHECK_R4, live.FORFEIT_CHECK_R4);
+    assert.ok(on.FORFEIT_CHECK_R4_STEP.includes(WITHDRAWN) && !on.FORFEIT_CHECK_R4_STEP.includes(conceded));
+    assert.equal(on.FORFEIT_CHECK_R4_STEP, on.FORFEIT_CHECK_R4_STEP_OVERSIGHT);
+    // The closing enforcer names no kind: the words of its line decide, and each line is asked on one page alone.
+    const close = debate(side, ['', '', `${conceded}\n${WITHDRAWN}`, `${used}\n${AGAIN}`], []);
+    (close as unknown as Record<string, unknown>).close_enforcer = { skipped: false, confirmed: [conceded, WITHDRAWN].map(q => ({ side, earlier_round: `${me}3`, earlier_q: q })) };
+    const both = await pagesOf(close, {});
+    assert.ok(both.FORFEIT_CHECK_R4.includes(conceded) && !both.FORFEIT_CHECK_R4.includes(WITHDRAWN));
+    assert.ok(both.FORFEIT_CHECK_R4_STEP.includes(WITHDRAWN) && !both.FORFEIT_CHECK_R4_STEP.includes(conceded));
+    // One line under two names, in two lists or whole in one and in part in the other: one check reads it, the one on a step taken back.
+    const mixed = 'I withdraw Matthew 1:25 as a ground for D4, and I concede that it does not date the begetting.';
+    const twice = debate(side, [LAID, mixed, '', AGAIN], [{ round: 2, kind: 'CONCESSION', quote: mixed }, { round: 2, kind: 'WITHDRAWAL', quote: mixed.slice(0, 41) }]);
+    (twice as unknown as Record<string, unknown>).close_enforcer = { skipped: false, confirmed: [{ side, earlier_round: `${me}2`, earlier_q: mixed }] };
+    assert.deepEqual(Object.keys(await pagesOf(twice, {})).sort(), ['FORFEIT_CHECK_R4_STEP', 'FORFEIT_CHECK_R4_STEP_OVERSIGHT']);
   });
 
   test(`SA-7 ${side}: one enforcer alone: DISPUTED, whichever of the two it is; it concedes nothing`, async () => {
@@ -253,7 +271,7 @@ for (const side of SIDES) {
     const y = yes(`${me}4`, AGAIN);
     const mended = await play(cp(), 'R4', [`FORFEIT: F1 -- CONFIRMED -- ${LAYERS}`, y], y);
     assert.deepEqual(mended.forfeit?.offending_sides, [side]);
-    assert.equal(mended.asked.filter(a => a.stage === 'FORFEIT_CHECK_R4_SENDBACK').length, 1);
+    assert.equal(mended.asked.filter(a => a.stage === 'FORFEIT_CHECK_R4_STEP_SENDBACK').length, 1);
     const turned = await play(cp(), 'R4', ['FORFEIT: F1 -- NOT CONFIRMED -- no layers here', y], y);
     assert.equal(turned.forfeit, null);
     const lost = await play(cp(), 'R4', ['FORFEIT: F1 -- NOT CONFIRMED -- no layers here', new Error('gone')], y);
@@ -272,7 +290,7 @@ for (const side of SIDES) {
       assert.notEqual(hole, y);
       for (const at of [0, 1]) {
         const say = (again: Reply): [Reply, Reply] => (at === 0 ? [[hole, again] as string[], y] : [y, [hole, again] as string[]]);
-        const back = `FORFEIT_CHECK_R4${at === 0 ? '' : '_OVERSIGHT'}_SENDBACK`;
+        const back = `FORFEIT_CHECK_R4_STEP${at === 0 ? '' : '_OVERSIGHT'}_SENDBACK`;
         const mended = await play(cp(), 'R4', ...say(y), need);
         assert.deepEqual(mended.asked.map(a => a.stage).filter(x => /SENDBACK/.test(x)), [back]);
         const sent = mended.asked.find(a => a.stage === back)!;
@@ -296,18 +314,7 @@ for (const side of SIDES) {
     assert.equal(narrow.asked.length, 0);
     const last = await play(debate(side, ['', '', '', `Some words first.\n${WITHDRAWN}`], []), 'R4', no(), no());
     assert.equal(last.asked.length, 0);
-    for (const agree of ['I agree that the title gives the bond.', 'I grant the finding comes first in the order.']) {
-      const c = await play(debate(side, ['', agree, 'The hinge is another row now.', ''], [{ round: 2, kind: 'CONCESSION', quote: agree }]), 'R3', no(), no());
-      assert.equal(c.asked.length, 0, 'an agreement with no later line is not asked');
-      assert.equal(c.notes?.length, 1);
-      assert.ok(c.notes![0].includes(`1 CONCESSION NOT ASKED`) && c.notes![0].includes(`${side} [${own(side)}2] "${agree}"`));
-      const kept = `${agree.slice(0, -1)}, so the link stands.`;
-      const used = await play(debate(side, ['', agree, kept, ''], [{ round: 2, kind: 'CONCESSION', quote: agree }]), 'R3', no(), no());
-      assert.equal(used.asked.length, 2, 'with a later line it is asked');
-    }
-    for (const up of ['I give up that reading.', 'I do not rest on it.']) assert.equal((await play(debate(side, ['', up, 'The hinge is another row now.', ''], [{ round: 2, kind: 'CONCESSION', quote: up }]), 'R3', no(), no())).asked.length, 2, up);
-    const bare = 'The synelthein timing is conceded.';
-    const r = await play(debate(side, ['', bare, 'The hinge is another row now.', ''], [{ round: 2, kind: 'CONCESSION', quote: bare }]), 'R3', no(), no());
+    const r = await play(debate(side, ['', WITHDRAWN, 'The hinge is another row now.', ''], [{ round: 2, kind: 'WITHDRAWAL', quote: WITHDRAWN }]), 'R3', no(), no());
     assert.equal(r.asked.length, 2);
     assert.match(r.page, /LATER LINES FOUND BY THE SEARCH: NONE/);
   });
@@ -356,7 +363,7 @@ for (const side of SIDES) {
       const r = await go(found(side, odd, undefined, where), `${odd}\n${AGAIN}`, y, y);
       assert.deepEqual(r.next.mid_debate_forfeit?.offending_sides, [side], where);
       assert.equal(r.next.stage_cursor, 'PERSIST_AND_DRIVE');
-      assert.deepEqual(r.stages.sort(), ['FORFEIT_CHECK_R4_READERS', 'FORFEIT_CHECK_R4_READERS_OVERSIGHT']);
+      assert.deepEqual(r.stages.sort(), ['FORFEIT_CHECK_R4_STEP_READERS', 'FORFEIT_CHECK_R4_STEP_READERS_OVERSIGHT']);
       assert.equal(r.next.call_costs.length, 2);
     }
     const split = await go(found(side, odd), `${odd}\n${AGAIN}`, y, no());
@@ -366,10 +373,10 @@ for (const side of SIDES) {
     const slow = await go(found(side, odd), `${odd}\n${AGAIN}`, y, new Error('timed out'));
     assert.equal(slow.next.mid_debate_forfeit, undefined);
     assert.match(slow.next.enforcer_log![0].cure_reason || '', /not complete/);
-    // Listed as a concession and left out for want of a later line; both readers call the same words a withdrawal: asked now.
+    // Listed as a narrowing by the enforcer; both readers call the same words a withdrawal: asked now.
     const mild = 'Granted, the row speaks of other things.';
     const later = await (async () => {
-      const c = debate(side, [LAID, '', mild, AGAIN], [{ round: 3, kind: 'CONCESSION', quote: mild }]);
+      const c = debate(side, [LAID, '', mild, AGAIN], [{ round: 3, kind: 'NARROWING', quote: mild }]);
       c.bad_testimony_dashboard = { steps_taken_back: { [side]: { ...found(side, mild), entered: [{ ...found(side, mild).entered[0], round: `${me}3` }] } } } as unknown as DebateCheckpoint['bad_testimony_dashboard'];
       const stages: string[] = [];
       const t = { llm: { call: async (q: LlmCallRequest) => { stages.push(q.stage); return { text: y, finish_reason: 'stop' }; } }, db: { readVersesByRefs: async () => ROWS } } as unknown as OrchestratorTransports;
@@ -380,6 +387,8 @@ for (const side of SIDES) {
     // One reader alone, or a narrowing: not asked. Words the check before the readers held already: not asked twice.
     assert.equal((await go(found(side, odd, ['WITHDRAWN', 'NARROWED'], 'disputed'), `${odd}\n${AGAIN}`, y, y)).stages.length, 0);
     assert.equal((await go(found(side, `${WITHDRAWN} It is given up.`), `${WITHDRAWN} It is given up.\n${AGAIN}`, y, y, [{ round: 3, kind: 'WITHDRAWAL', quote: WITHDRAWN }])).stages.length, 0);
+    // Held by the three gates as a concession: not read again here.
+    assert.equal((await go(found(side, odd), `${odd}\n${AGAIN}`, y, y, [{ round: 3, kind: 'CONCESSION', quote: odd }])).stages.length, 0);
     // Taken back in the close: no round follows it.
     const closed = found(side, odd);
     (closed.entered as Array<{ round: string }>)[0].round = `${me}4`;
@@ -426,7 +435,7 @@ test('SA-16: a list that no enforcer made whole gives no item of its own', () =>
   c.mid_debate_grants!.after_r3!.skipped = true;
   assert.deepEqual(takenBackSoFar(c, 'R3'), []);
   assert.equal(typeof runStepAgainCheck, 'function');
-  assert.match(formatStepAgainItem({ id: 'F1', side: 'DEFENDER', round: 'CR2', kind: 'WITHDRAWAL', quote: 'q', laid: [], later: [] }), /WITHDRAWN \[CR2\]/);
+  assert.match(formatStepAgainItem({ id: 'F1', side: 'DEFENDER', round: 'CR2', quote: 'q', laid: [], later: [] }), /WITHDRAWN \[CR2\]/);
 });
 
 for (const side of SIDES) {
@@ -456,7 +465,7 @@ for (const side of SIDES) {
   });
 
   test(`SA-20 ${side}: the judges' report prints a disputed check under its own side alone, and only with the rule on`, async () => {
-    const again = [{ side, prior_kind: 'WITHDRAWAL' as const, prior_round: `${own(side)}2`, prior_quote: WITHDRAWN, later_round: `${own(side)}4`, later_quote: AGAIN, first: 'CONFIRMED -- a', second: 'NOT CONFIRMED -- b' }];
+    const again = [{ side, prior_round: `${own(side)}2`, prior_quote: WITHDRAWN, later_round: `${own(side)}4`, later_quote: AGAIN, first: 'CONFIRMED -- a', second: 'NOT CONFIRMED -- b' }];
     const lines = await withEnv(ON, async () => stepReportLines(null, side, again));
     assert.deepEqual(lines.slice(0, 3), [`FORFEIT CHECK DISPUTED (${side})`, `WITHDRAWN in [${own(side)}2] "${WITHDRAWN}"`, `LATER LINE: [${own(side)}4] "${AGAIN}"`]);
     assert.deepEqual(lines.slice(4), ['First enforcer: CONFIRMED -- a', 'Second enforcer: NOT CONFIRMED -- b']);

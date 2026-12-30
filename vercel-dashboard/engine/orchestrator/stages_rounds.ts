@@ -126,7 +126,7 @@ import {
 } from '../prompts/panel_prompts.ts';
 import { runErgoOversightGate } from './stages_panel.ts';
 import { stepAgainSides } from '../core/step_again.ts';
-import { forfeitOf, runStepAgainCheck } from './step_again.ts';
+import { forfeitOf, readAsWithdrawn, runStepAgainCheck, takenBackSoFar } from './step_again.ts';
 import { toCallCostEntry, toFailedCallCostEntry } from './transports.ts';
 import type {
   CallCostEntry,
@@ -4205,6 +4205,9 @@ export const FORFEIT_PRIOR_WITHDRAWAL_RE =
 export const FORFEIT_RECAP_OR_DISAVOW_RE =
   /\b(?:i\s+(?:withdrew|dropped|conceded|abandoned|retracted|granted|rest\s+nothing\s+on|no\s+longer\s+(?:rest|rely|claim|press))|as\s+i\s+(?:withdrew|dropped|conceded)|having\s+(?:withdrawn|dropped|conceded)|keep(?:s|ing)?\s+the\s+withdrawal|was\s+withdrawn|is\s+withdrawn|remains?\s+withdrawn|not\s+rested\s+on|dropped\s+earlier|without\s+(?:resting\s+on|relying\s+on|the\s+dropped|the\s+withdrawn)|apart\s+from\s+(?:the\s+)?(?:dropped|withdrawn)|(?:my|the)\s+kept\s+limb|kept\s+words\s+alone|stands\s+without\s+it|narrowed\s+limb\s+alone)\b/i;
 
+/** The closing enforcer names no kind: its line is a concession where it says so, else a withdrawal. */
+export const concedesInWords = (quote: string): boolean => /\bconced|\bsurrender/i.test(quote);
+
 const FORFEIT_STOPWORDS = new Set([
   'about', 'after', 'again', 'against', 'alone', 'already', 'also', 'although', 'among', 'another',
   'answer', 'answered', 'because', 'before', 'being', 'between', 'both', 'challenger', 'chapter',
@@ -4295,6 +4298,7 @@ export function extractForfeitVerseKeys(text: string): Set<string> {
 function collectForfeitCandidatesForPhase(
   cp: DebateCheckpoint,
   phase: 'R2' | 'R3' | 'R4',
+  concessionsOnly: ReadonlyArray<'DEFENDER' | 'CHALLENGER'> = [],
 ): ForfeitCandidate[] {
   const sideSpecs: Array<{
     side: 'DEFENDER' | 'CHALLENGER';
@@ -4332,6 +4336,8 @@ function collectForfeitCandidatesForPhase(
     // (`close_enforcer.confirmed` at `R4`). No deterministic `buildGrantsLists` fallback: if
     // Enforcer mid-debate grants are absent or skipped and no confirmed Enforcer entries exist,
     // fail closed with 0 candidates and 0 LLM calls.
+    const withdrawalsToo = !concessionsOnly.includes(spec.side);
+    const withdrawn = withdrawalsToo ? [] : takenBackSoFar(cp, phase);
     const priorGrants: Array<{ round: string; quote: string }> = [];
     const seenPrior = new Set<string>();
     const addPrior = (round: string, quote: string, trustEnforcerKind = false) => {
@@ -4340,6 +4346,7 @@ function collectForfeitCandidatesForPhase(
       const q = String(quote || '').trim();
       if (q.length < 10) return;
       if (!trustEnforcerKind && !FORFEIT_PRIOR_WITHDRAWAL_RE.test(q)) return;
+      if (readAsWithdrawn(withdrawn, { side: spec.side, round: rUp, quote: q })) return;
       const k = `${rUp}|${q.toLowerCase().replace(/\s+/g, ' ')}`;
       if (seenPrior.has(k)) return;
       seenPrior.add(k);
@@ -4356,7 +4363,7 @@ function collectForfeitCandidatesForPhase(
     ];
     for (const e of mdgEntries) {
       if (String(e.side || '').toUpperCase() !== spec.side) continue;
-      if (e.kind === 'WITHDRAWAL' || e.kind === 'CONCESSION') {
+      if ((e.kind === 'WITHDRAWAL' && withdrawalsToo) || e.kind === 'CONCESSION') {
         addPrior(e.round, e.quote, true);
       }
     }
@@ -4369,7 +4376,7 @@ function collectForfeitCandidatesForPhase(
         if (cSide !== spec.side) continue;
         const priorR = String(cObj.earlier_round || cObj.round || (spec.side === 'DEFENDER' ? 'CR3' : 'DR3')).toUpperCase();
         const priorQ = String(cObj.earlier_q || cObj.quote || cObj.prior_q || '').trim();
-        if (priorQ) addPrior(priorR, priorQ, false);
+        if (priorQ && (withdrawalsToo || concedesInWords(priorQ))) addPrior(priorR, priorQ, false);
       }
     }
 
@@ -4428,8 +4435,6 @@ export function buildCheckpointKjvMap(cp: DebateCheckpoint): Map<string, string>
   }
   return map;
 }
-
-const withReviewNotes = <T extends { review_notes: string[] }>(state: T, notes: string[]): T => ({ ...state, review_notes: [...state.review_notes, ...notes] });
 
 /** Fetches the verses that a FORFEIT reply names and the sheets do not hold. */
 export async function hydrateForfeitVerses(
@@ -4492,14 +4497,14 @@ export async function runMidDebateConcededGroundForfeitCheck(
   phase: 'R2' | 'R3' | 'R4',
   transports: OrchestratorTransports | undefined,
 ): Promise<ForfeitCheckResult> {
-  // A side whose setting is on is read by the check on a step taken back; the other by the three gates below.
+  // What a side withdrew is read by the check on a step taken back while the setting of its seat is on. Its concessions, and
+  // every item of a seat whose setting is off, stay under the three gates below (Wall 21492).
   const sides = stepAgainSides();
   if (sides.length === 0) return runThreeGateForfeitCheck(cp, phase, transports);
   const [again, gates] = await Promise.all([
     runStepAgainCheck(cp, phase, transports),
-    sides.length === 2 ? null : runThreeGateForfeitCheck(cp, phase, transports, sides),
+    runThreeGateForfeitCheck(cp, phase, transports, sides),
   ]);
-  if (!gates) return again;
   const findings = [...(again.forfeit?.findings || []), ...(gates.forfeit?.findings || [])];
   return {
     ...again,
@@ -4515,19 +4520,17 @@ interface ForfeitCheckResult {
   costs: CallCostEntry[];
   /** From the check on a step taken back: what one enforcer alone confirmed. It concedes nothing. */
   disputed?: StepAgainDisputed[];
-  /** From the same: the concessions that were not asked, for the record. */
-  notes?: string[];
 }
 
 async function runThreeGateForfeitCheck(
   cp: DebateCheckpoint,
   phase: 'R2' | 'R3' | 'R4',
   transports: OrchestratorTransports | undefined,
-  leaveOut: ReadonlyArray<'DEFENDER' | 'CHALLENGER'> = [],
+  concessionsOnly: ReadonlyArray<'DEFENDER' | 'CHALLENGER'> = [],
 ): Promise<ForfeitCheckResult> {
   const logs: EnforcerLogEntry[] = [];
   const costs: CallCostEntry[] = [];
-  const candidates = collectForfeitCandidatesForPhase(cp, phase).filter(c => !leaveOut.includes(c.side));
+  const candidates = collectForfeitCandidatesForPhase(cp, phase, concessionsOnly);
   if (candidates.length === 0) {
     return { forfeit: null, logs, costs };
   }
@@ -5129,7 +5132,6 @@ export async function stageMidDebateGrants(
           review_notes: [
             ...prevState.review_notes,
             ...grantAnchorWarnings,
-            ...(forfeitCheck.notes || []),
             `[AUDIT: W-AL-1 WHOLE-DEBATE FORFEIT (${forfeitCheck.forfeit.stage}) -- ${forfeitCheck.forfeit.offending_sides.join('+')} -> ${forfeitCheck.forfeit.framework_verdict} / ${forfeitCheck.forfeit.outcome}]`,
           ],
         },
@@ -5138,7 +5140,6 @@ export async function stageMidDebateGrants(
     }
     return {
       ...updatedAfterGrants,
-      ...(forfeitCheck.notes?.length ? { enforcer_state: withReviewNotes(updatedAfterGrants.enforcer_state || prevState, forfeitCheck.notes) } : {}),
       ...(forfeitCheck.disputed?.length ? { step_again_disputed: [...(cp.step_again_disputed || []), ...forfeitCheck.disputed] } : {}),
       call_costs: mergedCosts,
       enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, mergedCosts),
@@ -11516,7 +11517,6 @@ export async function stagePrePanelCloseChal(
         ...preForfeitCp.enforcer_state!,
         review_notes: [
           ...(preForfeitCp.enforcer_state?.review_notes || []),
-          ...(r4Forfeit.notes || []),
           `[AUDIT: W-AL-1 WHOLE-DEBATE FORFEIT (${r4Forfeit.forfeit.stage}) -- ${r4Forfeit.forfeit.offending_sides.join('+')} -> ${r4Forfeit.forfeit.framework_verdict} / ${r4Forfeit.forfeit.outcome}]`,
         ],
       },
@@ -11525,7 +11525,6 @@ export async function stagePrePanelCloseChal(
   }
   return {
     ...preForfeitCp,
-    ...(r4Forfeit.notes?.length ? { enforcer_state: withReviewNotes(preForfeitCp.enforcer_state!, r4Forfeit.notes) } : {}),
     ...(r4Forfeit.disputed?.length ? { step_again_disputed: [...(cp.step_again_disputed || []), ...r4Forfeit.disputed] } : {}),
     call_costs: finalCosts,
     enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, finalCosts),

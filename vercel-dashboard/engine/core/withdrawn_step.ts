@@ -210,6 +210,6 @@ export const STEP_REPORT = {
   notEntered: 'WITHDRAWN STEP NOT ENTERED: A READING DID NOT PASS ITS CHECKS',
   notEnteredSays: 'This line concedes nothing by itself.',
   forfeit: 'FORFEIT CHECK DISPUTED (<side>)',
-  forfeitSays: 'One enforcer confirms that this side later rests a link again on what it took back or gave up. The other does not. It is no forfeit, and the later line concedes nothing by itself. What the earlier words concede is not changed by this.',
+  forfeitSays: 'One enforcer confirms that this side later rests a link again on what it took back. The other does not. It is no forfeit, and the later line concedes nothing by itself. What the earlier words concede is not changed by this.',
   noLinkSays: 'Both readings find that this line takes back or narrows a step that was laid under no link. It concedes no link by itself.',
 } as const;

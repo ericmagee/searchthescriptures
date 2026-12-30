@@ -1,5 +1,5 @@
 /**
- * A STEP RESTED ON AGAIN after its side took it back, or ground used again after it was conceded (rule: Wall 20291 C,
+ * A STEP RESTED ON AGAIN after its side took it back; a concession stays under the three gates of the live check (Wall 21492) (rule: Wall 20291 C,
  * 20292, 20295 F, 20318 F; order: Walls 21417, 21486; words: entries 23 and 33 of the words file). Code gathers the items and
  * holds the line that a reader names to its side and its round; it judges no meaning. Each seat has its own setting and its
  * own print of the words, in `step_again_defender.ts` and `step_again_challenger.ts`.
@@ -33,11 +33,9 @@ export function withLaidAgain(rule: string): string {
   return [parts[0] + LAID_AGAIN, ...added].join(' ') + parts[1];
 }
 
-export type StepAgainKind = 'WITHDRAWAL' | 'CONCESSION';
 export interface TakenBack {
   side: BadTestimonySide;
   round: string;
-  kind: StepAgainKind;
   quote: string;
 }
 export interface RoundLine {
@@ -56,8 +54,6 @@ export interface StepSearch {
   lines: (roundText: string) => string[];
   matches: (quote: string, line: string) => boolean;
   recital: (line: string) => boolean;
-  /** Whether the words of a concession give something up, and do not only agree with a fact. */
-  givesUp: (quote: string) => boolean;
 }
 export interface StepAgainAnswer {
   decision: 'CONFIRMED' | 'NOT CONFIRMED';
@@ -85,13 +81,11 @@ function spokeAfter(rounds: Rounds, t: TakenBack, last: number): boolean {
 }
 
 /**
- * One item for each withdrawal. A concession is one where its own words give something up, or where the search finds a later
- * line (Walls 20443, 20445); the others are named in `left_out`. Words that nothing of their side follows are not asked.
+ * One item for each withdrawal. Words that no later round of their side follows are not asked.
  */
-export function stepAgainItems(rounds: Rounds, taken: TakenBack[], last: number, search: StepSearch): { items: StepAgainItem[]; left_out: TakenBack[] } {
+export function stepAgainItems(rounds: Rounds, taken: TakenBack[], last: number, search: StepSearch): StepAgainItem[] {
   const seen = new Set<string>();
   const out: StepAgainItem[] = [];
-  const left_out: TakenBack[] = [];
   for (const t of taken) {
     const key = `${t.round}|${normalizeOverlapText(t.quote)}`;
     if (seen.has(key) || roundNo(t.round) > last || !spokeAfter(rounds, t, last)) continue;
@@ -106,20 +100,16 @@ export function stepAgainItems(rounds: Rounds, taken: TakenBack[], last: number,
         } else if (n <= roundNo(t.round) && !normalizeOverlapText(t.quote).includes(normalizeOverlapText(line))) laid.push({ round, line });
       }
     }
-    if (t.kind === 'CONCESSION' && later.length === 0 && !search.givesUp(t.quote)) {
-      left_out.push(t);
-      continue;
-    }
     out.push({ ...t, id: `F${out.length + 1}`, laid, later });
   }
-  return { items: out, left_out };
+  return out;
 }
 
 const listed = (xs: RoundLine[]): string[] => xs.map((x, i) => `${i + 1}. [${x.round}] "${x.line}"`);
 export const formatStepAgainItem = (i: StepAgainItem): string =>
   [
     `ITEM ${i.id} (${i.side})`,
-    `${i.kind === 'WITHDRAWAL' ? 'WITHDRAWN' : 'CONCEDED'} [${i.round}]: "${i.quote}"`,
+    `WITHDRAWN [${i.round}]: "${i.quote}"`,
     `WHERE IT MAY HAVE BEEN LAID:${i.laid.length > 0 ? '' : ' NONE FOUND'}`,
     ...listed(i.laid),
     `LATER LINES FOUND BY THE SEARCH:${i.later.length > 0 ? '' : ' NONE'}`,

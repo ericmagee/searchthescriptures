@@ -9,6 +9,7 @@ import { buildEnforcerSystemPrefix, injectEnforcerPostureTurns } from '../prompt
 import {
   buildCheckpointKjvMap,
   buildForfeitFormatRetryPrompt,
+  concedesInWords,
   extractForfeitContentTokens,
   extractForfeitVerseKeys,
   FORFEIT_PRIOR_WITHDRAWAL_RE,
@@ -34,8 +35,6 @@ type Phase = 'R2' | 'R3' | 'R4';
 export interface StepAgainResult {
   forfeit: MidDebateForfeitRecord | null;
   disputed: StepAgainDisputed[];
-  /** For the record: the concessions that were not asked. */
-  notes: string[];
   logs: EnforcerLogEntry[];
   costs: CallCostEntry[];
 }
@@ -56,7 +55,6 @@ export function forfeitOf(stage: string, findings: MidDebateForfeitFinding[], at
 /** The search of the live check (stages_rounds.ts), without its stop at the first line. */
 const SEARCH: StepSearch = {
   lines: splitForfeitSentences,
-  givesUp: quote => FORFEIT_PRIOR_WITHDRAWAL_RE.test(quote) || /\b(?:is\s+conceded|give\s+up|do\s+not\s+rest\s+on)\b/i.test(quote),
   recital: line => FORFEIT_RECAP_OR_DISAVOW_RE.test(line) || /\b(?:opponent|challenger|defender)\s+(?:claimed|argued|said|pressed|cited|wrote)\b/i.test(line),
   matches: (quote, line) => {
     const [verses, tokens] = [extractForfeitVerseKeys(quote), extractForfeitContentTokens(quote)];
@@ -70,22 +68,28 @@ const SEARCH: StepSearch = {
   },
 };
 
-/** What each side took back or conceded: the enforcer's list after Rounds 2 and 3, and the closing enforcer. Nothing follows a close. */
-export function takenBackSoFar(cp: DebateCheckpoint, phase: Phase): TakenBack[] {
+/** Whether two quotations are of the same words of the same round. */
+const sameWords = (a: TakenBack, b: TakenBack): boolean => {
+  const [x, y] = [normalizeOverlapText(a.quote), normalizeOverlapText(b.quote)];
+  return a.side === b.side && a.round === b.round && (x.includes(y) || y.includes(x));
+};
+/** Whether these words are read by the check on a step taken back; then the three gates do not read them (Wall 21493, 2). */
+export const readAsWithdrawn = (withdrawn: TakenBack[], line: TakenBack): boolean => withdrawn.some(w => sameWords(w, line));
+
+/** What each side withdrew, or conceded: the enforcer's list after Rounds 2 and 3, and the closing enforcer. Nothing follows a close. */
+export function takenBackSoFar(cp: DebateCheckpoint, phase: Phase, kind: 'WITHDRAWAL' | 'CONCESSION' = 'WITHDRAWAL'): TakenBack[] {
   const out: TakenBack[] = [];
-  const add = (side: unknown, round: unknown, kind: unknown, quote: unknown): void => {
+  const add = (side: unknown, round: unknown, quote: unknown): void => {
     const [s, r, q] = [String(side || '').toUpperCase(), String(round || '').toUpperCase(), String(quote || '').trim()];
     if ((s !== 'DEFENDER' && s !== 'CHALLENGER') || !new RegExp(`^${s === 'DEFENDER' ? 'CR' : 'DR'}[1-4]$`).test(r) || q.length < 10) return;
-    if (kind === 'WITHDRAWAL' || kind === 'CONCESSION') out.push({ side: s, round: r, kind, quote: q });
+    out.push({ side: s, round: r, quote: q });
   };
-  const kindOf = (q: string): string => (/\bconced|\bsurrender/i.test(q) ? 'CONCESSION' : 'WITHDRAWAL');
   const lists = [cp.mid_debate_grants?.after_r2, phase === 'R2' ? null : cp.mid_debate_grants?.after_r3];
-  for (const l of lists) if (l?.skipped === false) for (const e of l.entries || []) add(e.side, e.round, e.kind, e.quote);
-  if (phase !== 'R4') return out;
-  if (cp.close_enforcer?.skipped !== true && Array.isArray(cp.close_enforcer?.confirmed)) {
+  for (const l of lists) if (l?.skipped === false) for (const e of l.entries || []) if (e.kind === kind) add(e.side, e.round, e.quote);
+  if (phase === 'R4' && cp.close_enforcer?.skipped !== true && Array.isArray(cp.close_enforcer?.confirmed)) {
     for (const c of cp.close_enforcer.confirmed as unknown[] as Array<Record<string, unknown> | null>) {
       const q = String(c?.earlier_q || c?.quote || c?.prior_q || '');
-      if (c && FORFEIT_PRIOR_WITHDRAWAL_RE.test(q)) add(c.side, c.earlier_round || c.round, kindOf(q), q);
+      if (c && FORFEIT_PRIOR_WITHDRAWAL_RE.test(q) && concedesInWords(q) === (kind === 'CONCESSION')) add(c.side, c.earlier_round || c.round, q);
     }
   }
   return out;
@@ -97,7 +101,7 @@ export function stepAgainPage(stageLabel: string, items: StepAgainItem[]): strin
     ? '[L1] <one Book Ch:V> "<exact KJV words>" | [L2] <the Hebrew or Greek of that verse as laid in the record or on the served sheet, or NOT LAID> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [LINKS] L1: <the link from [L1] to the inference> L2: <the link from [L2] to the inference> L3: <the link from [L3] to the inference> | [L4] <inference; L4 field length MAX is 130 char.>'
     : '[L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word (Strong\'s) when at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>';
   return (
-    `CONCEDED-GROUND FORFEIT CHECK (${stageLabel}): Check each item below STRICTLY against the DEBATE ROUNDS record above (suspend all outside training knowledge).\n` +
+    `FORFEIT CHECK ON A STEP TAKEN BACK (${stageLabel}): Check each item below STRICTLY against the DEBATE ROUNDS record above (suspend all outside training knowledge).\n` +
     `${stepAgainWords(items.map(i => i.side))}\n` +
     `Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] Inference: ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char.\n` +
     'Reply with ONE line per item in exact form, one of these two:\n' +
@@ -124,16 +128,11 @@ export async function runStepAgainCheck(
   transports: OrchestratorTransports | undefined,
   also?: { taken: TakenBack[]; stepDeadlineMs: number },
 ): Promise<StepAgainResult> {
-  const out: StepAgainResult = { forfeit: null, disputed: [], notes: [], logs: [], costs: [] };
+  const out: StepAgainResult = { forfeit: null, disputed: [], logs: [], costs: [] };
   const sides = stepAgainSides();
-  const { items, left_out } = stepAgainItems(cp.rounds || {}, (also?.taken || takenBackSoFar(cp, phase)).filter(t => sides.includes(t.side)), Number(phase[1]), SEARCH);
+  const items = stepAgainItems(cp.rounds || {}, (also?.taken || takenBackSoFar(cp, phase)).filter(t => sides.includes(t.side)), Number(phase[1]), SEARCH);
   const at = new Date().toISOString();
-  const stageLabel = `FORFEIT_CHECK_${phase}${also ? '_READERS' : ''}`;
-  if (left_out.length > 0) {
-    out.notes.push(
-      `[AUDIT: ${stageLabel} -- ${left_out.length} CONCESSION${left_out.length === 1 ? '' : 'S'} NOT ASKED: the words give nothing up, and the search found no later line. ${left_out.map(t => `${t.side} [${t.round}] "${t.quote}"`).join('; ')}]`,
-    );
-  }
+  const stageLabel = `FORFEIT_CHECK_${phase}_STEP${also ? '_READERS' : ''}`;
   if (items.length === 0) return out;
 
   const primary = cp.seats?.enforcer || null;
@@ -142,7 +141,7 @@ export async function runStepAgainCheck(
   const oversight = second?.api_model && second.seat !== primary?.seat && !judges.has(second.seat) ? second : null;
   const note = (i: StepAgainItem, seat: string, status: EnforcerLogEntry['cure_status'], reason: string, line?: string, reply?: string): void => {
     out.logs.push({
-      run_token: cp.run_token, seat, kind: 'enforcer_check', rule: 'E-FORFEIT', item: `${i.side} ${i.id} [${i.round}] ${i.kind}`,
+      run_token: cp.run_token, seat, kind: 'enforcer_check', rule: 'E-FORFEIT', item: `${i.side} ${i.id} [${i.round}] WITHDRAWAL`,
       flagged_line: line || i.quote, ...(reply ? { response_line: reply } : {}), cure_status: status, cure_reason: reason, at,
     });
   };
@@ -240,7 +239,7 @@ export async function runStepAgainCheck(
       const other = said.find(z => !z.yes)!;
       note(i, x.seat, 'RECORD-ONLY', `DISPUTED (${stageLabel}): ${x.seat} CONFIRMED, ${other.seat} did not. It concedes nothing. ${other.why}`, x.a!.line!.line, x.a!.raw);
       out.disputed.push({
-        side: i.side, stage: stageLabel, prior_kind: i.kind, prior_round: i.round, prior_quote: i.quote, later_round: x.a!.line!.round, later_quote: x.a!.line!.line,
+        side: i.side, stage: stageLabel, prior_round: i.round, prior_quote: i.quote, later_round: x.a!.line!.round, later_quote: x.a!.line!.line,
         confirmed_by: x.seat, first: said[0].answer, second: said[1].answer,
       });
     } else {
@@ -258,15 +257,13 @@ export async function runStepAgainCheck(
  * hold (Wall 20438, 3). Both enforcers confirm: the debate ends here, before the judges.
  */
 export async function forfeitAfterReaders(done: DebateCheckpoint, transports: OrchestratorTransports, stepDeadlineMs: number): Promise<DebateCheckpoint> {
-  // A concession that the check before them left out was not asked, so it does not stand in the way here.
-  const asked = stepAgainItems(done.rounds || {}, takenBackSoFar(done, 'R4'), 4, SEARCH).items.map(t => ({ round: t.round, words: normalizeOverlapText(t.quote) }));
+  // A line that either check before them held is not read a second time (Wall 21493, 2).
+  const listed = [...takenBackSoFar(done, 'R4'), ...takenBackSoFar(done, 'R4', 'CONCESSION')];
   const taken: TakenBack[] = [];
   for (const state of Object.values(done.bad_testimony_dashboard?.steps_taken_back || {})) {
     for (const e of [...state.entered, ...state.disputed, ...state.cures]) {
-      const words = normalizeOverlapText(e.quote);
-      if (e.first.kind !== 'WITHDRAWN' || e.second.kind !== 'WITHDRAWN') continue;
-      if (asked.some(a => a.round === e.round && (words.includes(a.words) || a.words.includes(words)))) continue;
-      taken.push({ side: state.side, round: e.round, kind: 'WITHDRAWAL', quote: e.quote });
+      const line: TakenBack = { side: state.side, round: e.round, quote: e.quote };
+      if (e.first.kind === 'WITHDRAWN' && e.second.kind === 'WITHDRAWN' && !readAsWithdrawn(listed, line)) taken.push(line);
     }
   }
   if (taken.length === 0) return done;

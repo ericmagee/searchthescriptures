@@ -403,7 +403,6 @@ export interface MidDebateForfeitFinding {
 export interface StepAgainDisputed {
   side: 'DEFENDER' | 'CHALLENGER';
   stage: string;
-  prior_kind: 'WITHDRAWAL' | 'CONCESSION';
   prior_round: string;
   prior_quote: string;
   later_round: string;
