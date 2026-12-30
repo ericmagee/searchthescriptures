@@ -273,6 +273,8 @@ With `"switches": {"KEYSTONE_FROZEN_ENABLED": "true"}` a whole debate is played 
 
 `keystone_question.mts <commit> --plan` (or `--pay`) asks the live Central Enforcer about 22 keystone lines, the sixteen stored and six made, by the build's own step: each once, stop $1.50, never sent twice for one commit. Asked of 01e2a7974 on 28 December: 22 of 22 right, $0.1141 (`reports/frozen_keystone/enforcer_question/`). `--only <words>` asks only the lines whose name holds these words; `--only inside` asks two more, with the mark [L4] inside the sentence. `SPENT_BEFORE=0.1141` before the command takes what was spent earlier under the same release off the stop. Those two on 0cfcbbca2: both right, $0.0099. All together 24 of 24, $0.1240. That release is used up: a new paid test needs a new one.
 
+`act_question.mts <commit> --plan` (or `--pay`) asks the live Central Enforcer about six declared acts, three of each side, by the build's own step on whole stored Round 1 texts with `DECLARED ACT:` set by hand: each once, both seats, stop $0.90 less `SPENT_BEFORE`, never sent twice for one commit. The situations `model_act_*` ask the two Dashboard readers on whole rounds that bear the mark. PAID: each needs a release.
+
 `"save": {"sql": ["supabase/migrations/..."]}` runs a file of the version played in the simulator's own database before the play, as it must run on the live one before the go-live. The run also warns where the first page of the transcript names another result than the judges.
 
 ### The Dashboard step with the words of a live debate
