@@ -1,0 +1,26 @@
+{
+ "name": "broken_c_12-30_0712_terra",
+ "about": "PAID, NOT TO BE SENT BEFORE W1 SAYS YES (Wall 21661, 3). One whole first sheet of Terra 6.1 with the words on a broken link, commit C on B, the last part with the presses included.",
+ "engine": "6a7824f20",
+ "start": {
+  "material": "start_2026-12-30_0712.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "stop": "PANEL_CURING",
+ "values": {},
+ "models": [
+  {
+   "stage": "PANEL_JUDGING|PANEL_CALL1_SENDBACK.*|PANEL_JUDGING_CALL2_PART.*",
+   "seat": "chatgpt",
+   "max_tokens": 16000,
+   "expect_tokens": 3500
+  }
+ ],
+ "budget_usd": 0.9,
+ "key": {
+  "oracle": "CHALLENGER",
+  "by": "W4_2026_11_06, filed before any answer, md5 98cb50e19ac7b8877cbc04cbe21e6eb1 (Wall 21628)",
+  "read_by": "compared by W4 after the answers, side hidden",
+  "items": "NONE: counted is each link failed or broken, its ground and reason, for either side."
+ }
+}
