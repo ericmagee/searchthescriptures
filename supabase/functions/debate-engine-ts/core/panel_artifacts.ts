@@ -1473,7 +1473,7 @@ export function buildL2WordCheckBlock(l2?: L2CheckReportInput | null): string {
     const whyStr =
       t.status === 'COUNTED'
         ? ''
-        : ` (${String(t.why || '').replace(/\s*\(cited:[^)]*\)/, '').slice(0, 160)})`;
+        : ` (${String(t.why || '').replace(/\s*\(cited:[^)]*\)/, '')})`;
     const tagPrefix = t.status === 'CONTRAST VERIFIED' ? '[contrast]' : '[L2]';
     L.push(`${String(t.side || '')} [${String(t.round || '')}] ${tagPrefix} ${wordsStr}: ${String(t.status || '')}${whyStr}`);
   }

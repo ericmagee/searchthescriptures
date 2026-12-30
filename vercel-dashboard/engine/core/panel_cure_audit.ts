@@ -4603,7 +4603,7 @@ export function runRechk2024(
       line: lineStr,
       ...(extraLines && extraLines.length > 0 ? { extra_lines: extraLines } : {}),
       original: matchedOrig,
-      audit_tag: `[AUDIT v39: K-RECHK -- CHANGE: ${id}; RULE: ${String(it.rule || 'K-B')}; NEW: ${whyStr}; LINE: ${lineStr.slice(0, 300)}; ORIGINAL: ${matchedOrig.slice(0, 300)}; TRIAL rule, record-only ; END]`,
+      audit_tag: `[AUDIT v39: K-RECHK -- CHANGE: ${id}; RULE: ${String(it.rule || 'K-B')}; NEW: ${whyStr}; LINE: ${lineStr}; ORIGINAL: ${matchedOrig}; TRIAL rule, record-only ; END]`,
     });
   }
 
@@ -4691,7 +4691,7 @@ export function runRechk2024(
         why: whyStr,
         line: actualRulingLine,
         original: mv.orig,
-        audit_tag: `[AUDIT v39: K-RECHK -- CHANGE: ${id}; RULE: K-CNT; NEW: ${whyStr}; LINE: ${actualRulingLine.slice(0, 300)}; ORIGINAL: ${mv.orig.slice(0, 300)}; TRIAL rule, record-only ; END]`,
+        audit_tag: `[AUDIT v39: K-RECHK -- CHANGE: ${id}; RULE: K-CNT; NEW: ${whyStr}; LINE: ${actualRulingLine}; ORIGINAL: ${mv.orig}; TRIAL rule, record-only ; END]`,
       });
     }
   }
@@ -4721,7 +4721,7 @@ export function runRechk2024(
         why: v.why,
         line: v.line,
         original: matchedOrig,
-        audit_tag: `[AUDIT v39: K-RECHK -- CHANGE: ${id}; RULE: K-TALLY; NEW: ${v.why}; LINE: ${v.line.slice(0, 300)}; ORIGINAL: ${matchedOrig.slice(0, 300)}; SOFT rule, non-evicting ; END]`,
+        audit_tag: `[AUDIT v39: K-RECHK -- CHANGE: ${id}; RULE: K-TALLY; NEW: ${v.why}; LINE: ${v.line}; ORIGINAL: ${matchedOrig}; SOFT rule, non-evicting ; END]`,
       });
     }
   }

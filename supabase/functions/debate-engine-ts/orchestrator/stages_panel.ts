@@ -440,12 +440,6 @@ import type {
 // WALL-17400 #4(a) agreed output floor (`49152` vs `32768`; Sol/Terra/Spark keep stored `64000`;
 // output limit ONLY, zero reasoning/effort fields touched per `engine_manual 04.0`).
 export const DEFAULT_PANEL_MAX_TOKENS = 49152;
-/**
- * Wave L (`v0.21.0`, `BUG-TS9-ENFORCER-FOUR-LAYERS`): stored/forwarded Enforcer reason slice for
- * E-REREAD log rows and pkgDLU Gate reasons (was 500 chars), so a four-layer reason is never cut
- * mid-[L4].
- */
-export const ENFORCER_WHY_LOG_SLICE = 900;
 /** Bounded per-judge HTTP timeout (9 min, used where posture may run in the same 720s step, e.g. PANEL_RESERVE_SUB). */
 export const PANEL_CALL_TIMEOUT_MS = Math.min(DIRECT_CALL_TIMEOUT_MS, 540_000);
 /** Wave K (`v0.20.0`): bounded per-judge HTTP timeout (11 min, capped under 720s stepDeadlineMs) for already-postured primary judges in PANEL_JUDGING; Wave L (`v0.21.0`) also uses it for ALT_JUDGE (posture accepted in a prior step). */
@@ -18168,7 +18162,7 @@ async function runSeatRereadAndGateFromPending(
           why:
             `Second reading (E-REREAD ${x.rrId}, pkgDLU) disagreed with your replaced deciding line` +
             (v?.right ? ` (RIGHT: ${v.right})` : '') +
-            (v?.why ? `: ${v.why.slice(0, ENFORCER_WHY_LOG_SLICE)}` : '. Revise the deciding line to match your graded collisions.'),
+            (v?.why ? `: ${v.why}` : '. Revise the deciding line to match your graded collisions.'),
         });
       }
     });

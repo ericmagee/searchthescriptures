@@ -2916,7 +2916,7 @@ export function rev590Hits(
         side: side === 'CHALLENGER' ? 'CHALLENGER' : 'DEFENDER',
         link: linkNum,
         line: hit.trim(),
-        why: `E-REVCLOSE (pkgACX): ${prefix} was confirmed reversed in Closing Statement (${String(c.why || 'closing reversal').slice(0, 140)})`,
+        why: `E-REVCLOSE (pkgACX): ${prefix} was confirmed reversed in Closing Statement (${String(c.why || 'closing reversal')})`,
       });
     }
   }
