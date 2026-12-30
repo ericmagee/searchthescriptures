@@ -138,6 +138,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'OWN_SHEET_QUESTIONS_DEFENDER_ENABLED',
   'WEIGH_FIRST_ROWS_CHALLENGER_ENABLED',
   'OWN_SHEET_QUESTIONS_CHALLENGER_ENABLED',
+  // The Round 1 page of the Defender holds the original words of its verses (BUG-TS86-8).
+  'ROUND_ONE_WORD_LIST_DEFENDER_ENABLED',
 ];
 
 /**
