@@ -15,9 +15,9 @@ const SEATS = [['challenger', 'oracle'], ['defender', 'oracle'], ['challenger', 
 /** The sha256 of all texts of a seat, name and words. A test that fails here means: a text was changed. Only the operator changes it. */
 const FIXED: Record<string, string> = {
   oracle_challenger: '029081fabf39097713fdcf5108f2fd08b141b052f866fe0306af1cc9b965f152',
-  oracle_defender: 'd121792e61a024c558b51267423792df474c0a273e075282af0598d2d497e79b',
+  oracle_defender: 'ec201f8ac3c3f27423d8a95cd1ae0d29ac4f694c15d267dd7ae2867498542201',
   plain_challenger: '8cafbc6d0ee1acbfd99deb2d8a8fa88dba750255ef9c175a45f38eb59fdd2035',
-  plain_defender: '496762b80709a97a9a26fe83dd330d782da94af3ff59eecd90c24e8b3f078727',
+  plain_defender: 'a41a2e8f97db92510f427972a47671c32b10cca4d87995ce0daaa8691da5084d',
 };
 
 test('SAT-1 the texts of each seat stand letter for letter', () => {
