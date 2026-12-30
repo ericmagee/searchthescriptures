@@ -1,6 +1,6 @@
 {
  "name": "break_given_up_unopened_challenger",
- "about": "A judge breaks a Challenger link, the Central Enforcer leaves it undecided, and the judge gives the break up, but its reason lacks the word OPEN: that the page asks for. The judge is to be asked once more; a break that its own judge gave up may not stay. On live f5263b876 it is not asked and the break stays (Task L of AG repairs it).",
+ "about": "A judge breaks a Challenger link, the Central Enforcer leaves it undecided, and the judge gives the break up, but its reason lacks the word OPEN: that the page asks for. The judge is to be asked once more; a break that its own judge gave up may not stay. On live f5263b876 it is not asked and the break stays (Task L of AG repairs it). STATE, 12-30: still NOT MET on live, and known: W1 took the repair (Task L) off the list, Wall 21516 A, since no debate had shown it. Look for it again after the change of the break words, live since 12-30.",
  "engine": "f5263b876",
  "start": {
   "material": "start_2026-12-26_0849.json.gz",
