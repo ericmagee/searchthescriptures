@@ -10,6 +10,7 @@ import { breakRowsOn, groundKept, missGroundReadFor, withMissGround, type MissGr
 import { findingRuleLines, findingSides, withFindingFields } from '../core/finding_rules.ts';
 import { withOpenWords } from '../core/open_words_page.ts';
 import { challengerMissGroundOn } from '../core/miss_ground_challenger.ts';
+import { isRowsNotWeighedDefect, rowsLaidBlock, weighFirstRowsEnabled } from '../core/weigh_first_rows.ts';
 import {
   auditStatementsOnlyInSendBack,
   buildAuditAccount,
@@ -1780,6 +1781,7 @@ export async function hydrateWaveBjKjvMap(
       for (const ac of ldg.answer_checks || []) addTextRefs(ac?.layers?.l1 || '');
       for (const col of ldg.collisions || []) addTextRefs(col?.layers?.l1 || '');
     }
+    if (weighFirstRowsEnabled()) for (const col of ldg.collisions || []) for (const w of col.weighed || []) addTextRefs(w.row);
     if (hydrateWeighFirst) {
       for (const ac of ldg.answer_checks || []) {
         addTextRefs(ac.verse || '');
@@ -2480,6 +2482,12 @@ function keystoneBlockOf(cp: DebateCheckpoint): { keystoneBlock?: string } {
   return lines.length > 0 ? { keystoneBlock: formatKeystoneLines(lines) } : {};
 }
 
+function rowsLaidOf(cp: DebateCheckpoint): { rowsLaid?: string } {
+  if (!weighFirstRowsEnabled()) return {};
+  const rowsLaid = rowsLaidBlock(cp.rounds, cp.canonical_checklist || extractCanonicalChecklist(cp.rounds), buildAuditOptsForCheckpoint(cp).kjvMap);
+  return rowsLaid ? { rowsLaid } : {};
+}
+
 /** The faults of the keystone statement, for the one return. They never take a judge's vote. */
 function keystoneStatementDefects(cp: DebateCheckpoint, ledger: VerdictLedger | null): LedgerDefect[] {
   if (!keystoneStatementEnabled() || !ledger) return [];
@@ -2834,7 +2842,8 @@ export async function runWaveBjStep2RetryInFreshStep(
         j.step2_pending_defects.every(d => isB3Defect(d) || isS4Defect(d));
       const besideKeystoneStatement = j.step2_pending_defects.filter(d => d.phase2_part !== 'KEYSTONE_STATEMENT');
       const onlyKeystoneStatement = besideKeystoneStatement.length === 0;
-      const besideUndecidedReturn = j.step2_pending_defects.filter(d => !isUndecidedPressesReturnDefect(d));
+      // A return on a press alone asks for that press alone.
+      const besideUndecidedReturn = j.step2_pending_defects.filter(d => !isUndecidedPressesReturnDefect(d) && !isRowsNotWeighedDefect(d));
       const onlyUndecidedReturn = besideUndecidedReturn.length === 0;
       const retryPrompt = onlyPhase2AnswerDefects
         ? buildPhase2Call2SendBackPrompt(
@@ -3319,6 +3328,8 @@ export async function runWaveBjStep2RetryInFreshStep(
           answer_checks: (j.verdict_ledger.answer_checks || []).map(a => ({ ...a })),
           collisions: (j.verdict_ledger.collisions || []).map(c => ({ ...c })),
         };
+        const rowsNotWeighed = (j.step2_pending_defects || []).filter(isRowsNotWeighedDefect);
+        if (rowsNotWeighed.length > 0) stampUnresolvedWeighFirstLacks(preservedLedger, rowsNotWeighed);
         logSlotProgress(stageLabel, seatCfg.seat, 'step2_retry', Date.now() - rT0, false, 'undecided_return_kept');
         logs.push({
           run_token: cp.run_token,
@@ -4434,6 +4445,7 @@ export async function runSecondJudgingForUnlayeredOutcomes(
           judgesLayersRuleEnabled: true,
           judgesLeftOutLayersConsequenceEnabled: true,
           ...keystoneBlockOf(cp),
+          ...rowsLaidOf(cp),
           ...classRulesFor(cp),
         });
 
@@ -12506,6 +12518,7 @@ async function judgesGiveSheets(
         ...(judgesLayersCfgC2.enabled ? { judgesLayersRuleEnabled: true } : {}),
         ...(judgesLayersCfgC2.consequence_enabled ? { judgesLeftOutLayersConsequenceEnabled: true } : {}),
         ...keystoneBlockOf(cp),
+        ...rowsLaidOf(cp),
         ...classRulesFor(cp),
       });
       if (sheetParts) {
@@ -20218,6 +20231,7 @@ export async function stageAltCure(
             ...(judgesLayersCfgAltC2.enabled ? { judgesLayersRuleEnabled: true } : {}),
             ...(judgesLayersCfgAltC2.consequence_enabled ? { judgesLeftOutLayersConsequenceEnabled: true } : {}),
             ...keystoneBlockOf(cp),
+            ...rowsLaidOf(cp),
             ...classRulesFor(cp),
           });
           if (sheetParts) {

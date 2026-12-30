@@ -37,6 +37,9 @@ import type { DebateCheckpoint, JudgeSeatOutcome, OrchestratorTransports } from 
 // These tests hold the rule on a break at a "MEETS" as it is without the builds on a break by meaning; phase315 and phase316 test those.
 for (const n of ['BREAK_BY_MEANING_DEFENDER_ENABLED', 'BREAK_BY_MEANING_CHALLENGER_ENABLED']) delete process.env[n];
 
+// The older weigh first setting never runs beside the rows of the newest answers (phase291), so a test of the older one turns the newer off.
+const NO_WEIGHED = { WEIGH_FIRST_ROWS_DEFENDER_ENABLED: 'false', WEIGH_FIRST_ROWS_CHALLENGER_ENABLED: 'false' };
+
 const KJV: Record<string, string> = {
   'Romans|1|3':
     'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;',
@@ -584,7 +587,7 @@ test('SP-11: a second judging is given in parts, in its own conversation; the fi
 });
 
 test('SP-W12: weigh first ON: a collision with no meanings goes back before the next part, once', async () => {
-  await withEnv({ ...ON, JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'true', JUDGES_LAYERS_RULE_ENABLED: 'true' }, async () => {
+  await withEnv({ ...ON, JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'true', ...NO_WEIGHED, JUDGES_LAYERS_RULE_ENABLED: 'true' }, async () => {
     const m = (d = 'AGREES', c = 'AGREES') => [
       { side: 'DEFENDER', meaning: 'It names the birth.', laid: [], ruling: d },
       { side: 'CHALLENGER', meaning: 'It names the birth.', laid: [], ruling: c },
@@ -616,7 +619,7 @@ test('SP-W12: weigh first ON: a collision with no meanings goes back before the 
   });
 });
 
-const WEIGH = { ...ON, UNDECIDED_PRESSES_FINAL_ENABLED: 'false', JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'true', JUDGES_LAYERS_RULE_ENABLED: 'true' };
+const WEIGH = { ...ON, UNDECIDED_PRESSES_FINAL_ENABLED: 'false', JUDGES_WEIGH_FIRST_OVERRIDE_ENABLED: 'true', ...NO_WEIGHED, JUDGES_LAYERS_RULE_ENABLED: 'true' };
 const ruled = (d: string, c: string) => [
   { side: 'DEFENDER', meaning: 'It names the birth.', laid: [], ruling: d },
   { side: 'CHALLENGER', meaning: 'It names the birth.', laid: [], ruling: c },

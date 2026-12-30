@@ -7,6 +7,8 @@
  * any judge or enforcer prompt.
  */
 
+import { isOwnSheetQuestion, withOverrideFirst } from '../core/own_sheet_questions.ts';
+import { rowsLaidBlock, weighFirstLines, withWeighedForm } from '../core/weigh_first_rows.ts';
 import {
   decisionStatementsEnabled,
   RESULT_STATEMENT_AGAIN,
@@ -388,7 +390,7 @@ function applyPhase2CommitmentEdits(
     }
     const c15Anchor = 'this is a concession, not a broken link. This binds both sides alike.';
     if (out.includes(c15Anchor)) {
-      out = out.replace(c15Anchor, `${c15Anchor} ${overrideTwoApproversEnabled() ? TWO_APPROVERS_COMMITMENT15_ADD : PHASE2_A6_COMMITMENT15_ADD}`);
+      out = out.replace(c15Anchor, `${c15Anchor} ${overrideTwoApproversEnabled() ? withOverrideFirst(TWO_APPROVERS_COMMITMENT15_ADD) : PHASE2_A6_COMMITMENT15_ADD}`);
     }
   }
   if (answerCheckConditionEnabled()) {
@@ -1319,7 +1321,8 @@ const WAVE_BJ_LEDGER_JSON_FIELDS_DRAFT7 =
 const WAVE_BJ_LEDGER_JSON_FIELDS_WITH_LAYERS_DRAFT7 =
   '"links":[{"id":"D1","side":"DEFENDER","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"status":"STANDS"},{"id":"C2","side":"CHALLENGER","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"status":"UNFOOTED_L4","reason":"..."}],"answer_checks":[{"id":"V1","side":"DEFENDER","verse":"Book Ch:V","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"MEETS"},{"id":"V2","side":"DEFENDER","verse":"Book Ch:V","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"MISSES","quoted_answer":"...","rows_answered":[{"rows":["Book Ch:V"],"words":"...","answer":"..."}],"missed_half":"<only on half-answer MISSES when meaning not ruled against>"}],"collisions":[{"id":"P1","def_link":"D1","chal_link":null,"verse":"Book Ch:V","meanings":[{"side":"DEFENDER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES"},{"side":"CHALLENGER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES"}],"both_agree":"...","layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"UNDERDETERMINED","reason":"..."},{"id":"P2","def_link":"D4","chal_link":null,"verse":"Book Ch:V","meanings":[{"side":"DEFENDER","meaning":"...","laid":["Book Ch:V"],"ruling":"RULED AGAINST"},{"side":"CHALLENGER","meaning":"...","laid":["Book Ch:V"],"ruling":"AGREES"}],"rows_answered":[{"rows":["Book Ch:V"],"words":"...","answer":"..."}],"layers":{"l1":"Book Ch:V \\"exact KJV\\"","l2":"... or NOT LAID","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."},"grade":"DEFENDER_LINK_BROKEN","pressed_verse":"Book Ch:V \\"exact KJV\\"","quoted_answer":"verbatim substring from answer block","why_not_fit":"..."}]';
 
-function getWaveBjLedgerJsonFields(
+const getWaveBjLedgerJsonFields = (judgesLayersOn: boolean): string => withWeighedForm(waveBjLedgerJsonFields(judgesLayersOn));
+function waveBjLedgerJsonFields(
   judgesLayersOn: boolean,
   weighFirstOn = judgesWeighFirstOverrideEnabled(),
 ): string {
@@ -1411,6 +1414,7 @@ export function buildWaveBjLedgerRules1To4Lines(opts: {
     ...footingLinkLines('   - ', 'grade'),
     ...breakShownLines('   - ', 'judge'),
     ...(wfOn ? ['   - ' + WEIGH_FIRST_MEANINGS_SPEC, '   - ' + WEIGH_FIRST_ROWS_ANSWERED_SPEC] : []),
+    ...weighFirstLines('   - '),
   ];
 }
 
@@ -1490,10 +1494,11 @@ export function buildVerdictLedgerJudgeMessages(
   });
   const labelMapBlock = formatChallengerLabelMapBlock(input.rounds, checklist);
   const labelMapSection = labelMapBlock ? `${labelMapBlock}\n\n` : '';
+  const rowsLaid = rowsLaidBlock(input.rounds, checklist);
   const userText =
     `${jfl}DEBATE TOPIC: ${input.topic}\n\n` +
     `SHARED CANONICAL CHECKLIST (grade EVERY item ID):\n${JSON.stringify(checklist, null, 2)}\n\n` +
-    `${labelMapSection}DEBATE TRANSCRIPT:\n${transcriptText}${agrEcho}`;
+    `${labelMapSection}DEBATE TRANSCRIPT:\n${transcriptText}${rowsLaid ? `\n\n${rowsLaid}` : ''}${agrEcho}`;
   msgs.push({ role: 'user', content: userText });
   return msgs;
 }
@@ -1534,7 +1539,7 @@ export function buildVerdictLedgerRetryUserPrompt(
     (opts?.includeStatementAnswers ? '"statement_answers":[...],' : '');
   const n5 = opts?.n5Active !== undefined ? opts.n5Active : phase2Notice;
   const resultForm = resultStatementTail(opts?.resultStatement !== false);
-  const asksChecks = !opts?.onlyItemsAtFault || defects.some(d => /^V\d+$/i.test(d.item_id.trim()) || d.code === 'OPEN_CASE_RETURN');
+  const asksChecks = !opts?.onlyItemsAtFault || defects.some(d => /^V\d+$/i.test(d.item_id.trim()) || d.code === 'OPEN_CASE_RETURN' || isOwnSheetQuestion(d.send_line));
   const reconShown = opts?.reconShownPrints && opts.reconShownPrints.length > 0 ? opts.reconShownPrints : null;
   const lines = [
     ...(phase2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(n5), ''] : []),
@@ -2123,6 +2128,8 @@ export function buildPhase2JudgeCall2UserPrompt(
     judgesLeftOutLayersConsequenceEnabled?: boolean;
     /** The keystone statement with its printed lines (`formatKeystoneLines`); absent while its switch is off. */
     keystoneBlock?: string;
+    /** The rows of the newest answers at the pressed verses (`rowsLaidBlock`); absent while its switch is off. */
+    rowsLaid?: string;
     /** The class rules that an OVERRIDE of a concede by count copies from; absent where no side is conceded by count. */
     classRules?: string;
     /** The sheet is asked for in parts: the result is then asked for with the last part. */
@@ -2150,6 +2157,7 @@ export function buildPhase2JudgeCall2UserPrompt(
     parts.push(sealedBlock, '');
   }
   parts.push(COMPREHENSION_LINE, '');
+  if (cfg.rowsLaid) parts.push(cfg.rowsLaid, '');
   parts.push('ATOMIC VERDICT LEDGER RULES (Wave BJ v0.73.3):', ...rules1To4);
   if (cfg.concedeByCountEnabled) {
     parts.push(

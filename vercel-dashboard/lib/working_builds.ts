@@ -133,6 +133,9 @@ export const WORKING_BUILDS: readonly string[] = [
   'CHANGED_CHECK_RETURNS_ENABLED',
   // A judge's own statement takes the grade that the judge gives a link at Reconsideration (Wall 21104, 1).
   'STATEMENT_FOLLOWS_RECON_ENABLED',
+  // A judge weighs the rows of the newest answers of a verse before its grade; a wanting sheet is asked about itself once.
+  'WEIGH_FIRST_ROWS_DEFENDER_ENABLED',
+  'OWN_SHEET_QUESTIONS_DEFENDER_ENABLED',
 ];
 
 /**

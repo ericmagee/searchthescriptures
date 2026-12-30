@@ -1,6 +1,7 @@
 /** The answer to a concede: an approved ground is shown once to each judge who holds it, and an answer that parts from its own sheet goes back once (Wall 19376 B, 19363 A). */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { ownSheetQuestionsOn } from '../core/own_sheet_questions.ts';
 import { AGREE_AFTER_A_REFUSAL, answerBesideAnotherGrade, sameGround } from '../core/concede_repairs.ts';
 import { validateConcedeAnswersVsAcknowledgment } from '../core/bad_testimony_dashboard.ts';
 import { parseConcedeAnswersArray, parseJudgeLedgerJson } from '../core/verdict_ledger.ts';
@@ -328,7 +329,8 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
     on();
     const [d] = check(['NO']);
     assert.equal(d.code, 'AGREE_WITH_ACK_NO');
-    assert.match(formatPhase2ConcedeDefectLine(d), /answers NO on line 8, .*OVERRIDE with the ground and its layers, or AGREE with the reason the entry is right, each with its layers(?: and its statement)?\./);
+    // With the question on the judge's own sheet (phase292) the agreed words of Wall 20680 A stand in the place of the older sentence.
+    assert.match(formatPhase2ConcedeDefectLine(d), ownSheetQuestionsOn(side) ? /ONE QUESTION ON YOUR OWN SHEET\. On LINK [DC]1 you answered NO: .*Either answer is open to you; your vote stands as you now give it\./ : /answers NO on line 8, .*OVERRIDE with the ground and its layers, or AGREE with the reason the entry is right, each with its layers(?: and its statement)?\./);
     assert.deepEqual(check(['YES']), []);
     assert.deepEqual(check(['NO'], false), [], 'the second reply is a full answer');
     assert.deepEqual(check(['NO', 'YES'], true, [8, 9]), [], 'a line that has YES still concedes the keystone');

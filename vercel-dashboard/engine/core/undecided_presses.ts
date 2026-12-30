@@ -6,6 +6,7 @@
  * `JUDGES_NEW_SIGNED_WORDS_ENABLED`, or `BREAK_RULE_SIGNED_WORDS_ENABLED`.
  * No code changes any grade.
  */
+import { meetsBesideOpenLine, openGroundIsOnTheAnswer, ownSheetQuestionsOn } from './own_sheet_questions.ts';
 import { POSTURE_PART2 as INTAKE_POSTURE_PART2, POSTURE_PROMPT as INTAKE_POSTURE_PROMPT } from '../prompts/intake_prompts.ts';
 import { undecidedPressesFinalEnabled } from './undecided_switch.ts';
 import { breakRowsOn, givenGroundKept, MISS_GROUND_FORM, missGroundOf, type MissGround } from './miss_ground_field.ts';
@@ -20,6 +21,9 @@ import {
   openCaseReturns,
 } from './missed_press_page.ts';
 import { openWordsField, openWordsReturns } from './open_words_page.ts';
+import { caseOfGround } from './open_words.ts';
+import { challengerMissedPressWordsOn } from './missed_press_words_challenger.ts';
+import { defenderMissedPressWordsOn } from './missed_press_words_defender.ts';
 import { hasValidDecisionLayers, layersNotGiven } from './readers_layers_rule.ts';
 import type {
   CanonicalChecklist,
@@ -432,6 +436,9 @@ export interface UndecidedReturnItem {
   checks?: string[];
 }
 
+/** Under (b) the "MISSES" on the link is the case, on any of its verses, so a "MEETS" at this one stands beside it without fault. */
+const caseBHasItsRule = (side: LedgerSide | null): boolean => (side === 'DEFENDER' ? defenderMissedPressWordsOn() : side === 'CHALLENGER' && challengerMissedPressWordsOn());
+
 /**
  * Judge Text 10 check (WALL-19998 Text 7 (a)-(b)):
  * Finds any UNDERDETERMINED collision that qualifies for the ONE targeted return:
@@ -463,6 +470,7 @@ export function findUndecidedPressesJudgeDefects(
   }
 
   const out: LedgerDefect[] = [];
+  const ownQuestions: LedgerDefect[] = [];
   for (const c of ledger.collisions || []) {
     if (String(c.grade || '').trim().toUpperCase() !== 'UNDERDETERMINED') continue;
     const id = String(c.id || '').trim().toUpperCase();
@@ -489,6 +497,13 @@ export function findUndecidedPressesJudgeDefects(
           reason: line,
           send_line: line,
         });
+      } else if (answerMeets && ownSheetQuestionsOn(side) && !(caseOfGround(String(c.reason)) === 'b' && caseBHasItsRule(side)) && openGroundIsOnTheAnswer(c.reason)) {
+        const at = new Set(verses.map(normRef));
+        const checks = (ledger.answer_checks || [])
+          .filter(ac => at.has(normRef(ac.verse)) && (!side || ac.side === side))
+          .map(ac => ({ id: String(ac.id || '').trim().toUpperCase(), line: String(ac.layers?.statement || ac.quoted_answer || ac.layers?.l4 || 'MEETS') }));
+        const line = meetsBesideOpenLine({ collision: id, verse: verseLabel || id, checks, reason: String(c.reason || '') });
+        ownQuestions.push({ item_id: id, code: 'UNDECIDED_PRESSES_RETURN', reason: line, send_line: line });
       }
     } else if (answerMeets) {
       const line = formatText10CaseA(id, verseLabel || id);
@@ -511,6 +526,8 @@ export function findUndecidedPressesJudgeDefects(
   for (const c of cases) {
     if (!out.some(d => d.item_id === c.id)) out.push({ item_id: c.id, code: 'OPEN_CASE_RETURN', reason: c.line, send_line: c.line });
   }
+  // Where the return on the case asks already, it stands alone.
+  for (const q of ownQuestions) if (!out.some(d => d.item_id === q.item_id)) out.push(q);
   // The words left open are asked for in the same return: beside what is asked of that press already, or alone.
   for (const w of openWordsReturns((ledger.collisions || []).map(c => ({ ...c, side: collisionSideForCheck(c, checklist) })), rounds)) {
     const asked = out.find(d => d.item_id === w.id);
