@@ -6,6 +6,8 @@
 
 **Have an idea to improve the template? Send it to Worker_E (seat 3), who is responsible for it.** Any model may, at any time, however small the idea. Post it on the Wall, root 20155, with the words `TEMPLATE IMPROVEMENT` in the first line: what you wanted to do, what stood in the way, and the change you made or propose. If you built it in your copy, name the branch and the commit. Each idea is written into `IMPROVEMENTS.md` in this folder with its sender and its answer, so that none is lost.
 
+**Use data before you use a model.** First the recycled words of a stored debate, then data you write yourself, and a real model only where neither can answer. It keeps the cost at or near nothing, and it takes the variation out: see “Data first, a model only when needed”. A run with a model that costs up to $1.50 in all needs no approval of the operator; a dearer one does.
+
 A simulation is never a debate. Every result says `SIMULATION, NOT A LIVE DEBATE`. It has no road to the live database, and it writes only in this folder.
 
 ## What it can do
@@ -124,6 +126,8 @@ After a change to the simulator itself run `check.mts`. How to copy: part 7. In 
 ## Data first, a model only when needed
 
 **Always start with data you plug in yourself.** It costs nothing, it answers in seconds, and you decide what goes in. Call a model, Anthropic's or any other, only when the question cannot be answered without one.
+
+**The words of a stored debate also take the variation out.** In a live debate the debaters and the judges write something else each time, so when a result changes you cannot tell whether your change did it or the new words did. Play the same stored words on the old version and on the new one: what then differs comes from your change. Where one real judge is plugged in, all else stays fixed and only that judge can vary, so ask it on both versions with the same input, and take one answer as one answer, not as proof.
 
 Take the first step that answers your question:
 
