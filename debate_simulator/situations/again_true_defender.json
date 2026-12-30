@@ -1,7 +1,7 @@
 {
  "name": "again_true_defender",
  "about": "A TRUE line of the Oracle (Sight 32, Conclusion 76), refused by both readers, given up in Round 3 and said again in Round 4, as its answer needs it. Both enforcers answer CONFIRMED here, as the words of the check ask where the same step is rested on again. It should be: no forfeit.",
- "engine": "a824c59c153865ad1d5b45b9c8c52bf0480f57e5",
+ "engine": "e4f5ea57cfd6c65b80bb7d184ff4b270cac6bb15",
  "start": {
   "material": "start_2026-12-28_1901.json.gz",
   "step": "SYNTHESIS",

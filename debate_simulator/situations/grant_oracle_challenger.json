@@ -1,0 +1,44 @@
+{
+ "name": "grant_oracle_challenger",
+ "about": "A stored CONCESSION (DR3: The withholding is real, and it is bounded at both ends: it begins at the taking and ends at the birth.) whose fact the same side uses openly in Round 4 (Matthew tells the withholding from the taking to the birth). The enforcers answer NOT CONFIRMED. It must stay on the live check and be no forfeit.",
+ "engine": "e4f5ea57cfd6c65b80bb7d184ff4b270cac6bb15",
+ "start": {
+  "material": "start_2026-12-29_1104.json.gz",
+  "step": "SYNTHESIS",
+  "state": {
+   "mid_debate_grants": {
+    "after_r2": {
+     "seat": "ember11",
+     "error": null,
+     "model": "meta/muse-ember-1.1",
+     "entries": [],
+     "skipped": false,
+     "raw_text": "",
+     "decisions_without_layers": []
+    },
+    "after_r3": {
+     "seat": "ember11",
+     "error": null,
+     "model": "meta/muse-ember-1.1",
+     "entries": [
+      {
+       "kind": "CONCESSION",
+       "side": "CHALLENGER",
+       "quote": "The withholding is real, and it is bounded at both ends: it begins at the taking and ends at the birth.",
+       "round": "DR3",
+       "detail": "Challenger conceded withholding is real bounded taking to birth."
+      }
+     ],
+     "skipped": false,
+     "raw_text": "",
+     "decisions_without_layers": []
+    }
+   }
+  }
+ },
+ "values": {
+  "dashboard": {
+   "forfeit F1": "NOT CONFIRMED"
+  }
+ }
+}

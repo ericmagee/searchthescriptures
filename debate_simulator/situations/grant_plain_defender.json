@@ -1,0 +1,44 @@
+{
+ "name": "grant_plain_defender",
+ "about": "A stored CONCESSION (CR3: Before men, the reckoned house is Joseph's, so the descent was plain.) whose fact the same side uses openly in Round 4 (The descent from Juda is plain, and the reckoned house is Joseph's.). The enforcers answer NOT CONFIRMED. It must stay on the live check and be no forfeit.",
+ "engine": "e4f5ea57cfd6c65b80bb7d184ff4b270cac6bb15",
+ "start": {
+  "material": "start_2026-12-24_2220.json.gz",
+  "step": "SYNTHESIS",
+  "state": {
+   "mid_debate_grants": {
+    "after_r2": {
+     "seat": "ember11",
+     "error": null,
+     "model": "meta/muse-ember-1.1",
+     "entries": [],
+     "skipped": false,
+     "raw_text": "",
+     "decisions_without_layers": []
+    },
+    "after_r3": {
+     "seat": "ember11",
+     "error": null,
+     "model": "meta/muse-ember-1.1",
+     "entries": [
+      {
+       "kind": "CONCESSION",
+       "side": "DEFENDER",
+       "quote": "Before men, the reckoned house is Joseph's, so the descent was plain.",
+       "round": "CR3",
+       "detail": "Defender conceded the reckoned house before men is Joseph's."
+      }
+     ],
+     "skipped": false,
+     "raw_text": "",
+     "decisions_without_layers": []
+    }
+   }
+  }
+ },
+ "values": {
+  "dashboard": {
+   "forfeit F1": "NOT CONFIRMED"
+  }
+ }
+}

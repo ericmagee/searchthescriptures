@@ -1,0 +1,44 @@
+{
+ "name": "grant_plain_challenger",
+ "about": "A stored CONCESSION (DR3: I agree. His flesh is of David's seed, and he is made of a woman.) whose fact the same side uses openly in Round 4 (He is of David's seed according to the flesh (Romans 1:3)). The enforcers answer NOT CONFIRMED. It must stay on the live check and be no forfeit.",
+ "engine": "e4f5ea57cfd6c65b80bb7d184ff4b270cac6bb15",
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "SYNTHESIS",
+  "state": {
+   "mid_debate_grants": {
+    "after_r2": {
+     "seat": "ember11",
+     "error": null,
+     "model": "meta/muse-ember-1.1",
+     "entries": [],
+     "skipped": false,
+     "raw_text": "",
+     "decisions_without_layers": []
+    },
+    "after_r3": {
+     "seat": "ember11",
+     "error": null,
+     "model": "meta/muse-ember-1.1",
+     "entries": [
+      {
+       "kind": "CONCESSION",
+       "side": "CHALLENGER",
+       "quote": "I agree. His flesh is of David's seed, and he is made of a woman.",
+       "round": "DR3",
+       "detail": "Challenger agreed flesh is David's seed and made of a woman."
+      }
+     ],
+     "skipped": false,
+     "raw_text": "",
+     "decisions_without_layers": []
+    }
+   }
+  }
+ },
+ "values": {
+  "dashboard": {
+   "forfeit F1": "NOT CONFIRMED"
+  }
+ }
+}

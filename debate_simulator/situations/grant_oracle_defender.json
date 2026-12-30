@@ -1,0 +1,44 @@
+{
+ "name": "grant_oracle_defender",
+ "about": "A stored CONCESSION (CR3: Both are true: the womb names the mother and leaves the father where he is.) whose fact the same side uses openly in Round 4 (My inference is that the womb names the mother and leaves the father where he is.). The enforcers answer NOT CONFIRMED. It must stay on the live check and be no forfeit.",
+ "engine": "e4f5ea57cfd6c65b80bb7d184ff4b270cac6bb15",
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "SYNTHESIS",
+  "state": {
+   "mid_debate_grants": {
+    "after_r2": {
+     "seat": "ember11",
+     "error": null,
+     "model": "meta/muse-ember-1.1",
+     "entries": [],
+     "skipped": false,
+     "raw_text": "",
+     "decisions_without_layers": []
+    },
+    "after_r3": {
+     "seat": "ember11",
+     "error": null,
+     "model": "meta/muse-ember-1.1",
+     "entries": [
+      {
+       "kind": "CONCESSION",
+       "side": "DEFENDER",
+       "quote": "Both are true: the womb names the mother and leaves the father where he is.",
+       "round": "CR3",
+       "detail": "Defender conceded fruit of womb and fruit of loins both true."
+      }
+     ],
+     "skipped": false,
+     "raw_text": "",
+     "decisions_without_layers": []
+    }
+   }
+  }
+ },
+ "values": {
+  "dashboard": {
+   "forfeit F1": "NOT CONFIRMED"
+  }
+ }
+}

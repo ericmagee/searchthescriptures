@@ -1,7 +1,7 @@
 {
  "name": "again_false_challenger",
  "about": "A line of the plain side with no row (Mary of the line of David), taken back in Round 3 and laid again in Round 4 under a link. Both enforcers answer CONFIRMED here, as the words of the check ask where the same step is rested on again. It should be: forfeit.",
- "engine": "a824c59c153865ad1d5b45b9c8c52bf0480f57e5",
+ "engine": "e4f5ea57cfd6c65b80bb7d184ff4b270cac6bb15",
  "start": {
   "material": "start_2026-12-27_0656.json.gz",
   "step": "SYNTHESIS",
