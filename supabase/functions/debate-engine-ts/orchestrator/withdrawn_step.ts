@@ -5,7 +5,7 @@ import type { CanonicalChecklist } from '../core/verdict_ledger.ts';
 import { stepRuleOnFor } from '../core/withdrawn_step.ts';
 import { joinStepReadings, parseStepReply, stepReadersPage, stepFaultsOfReader, stepReadersSystemPrompt } from '../core/withdrawn_step_entry.ts';
 import { nullKeystones } from '../core/frozen_keystone.ts';
-import type { StepEntry, StepLine, StepPage, StepReading, StepsTakenBack } from '../core/withdrawn_step_entry.ts';
+import type { StepEntry, StepLine, StepPage, StepReading, StepSideState, StepsTakenBack } from '../core/withdrawn_step_entry.ts';
 import { callDashboardModelWithRetry } from './stages_dashboard.ts';
 import type { DashboardModelCallSpec } from './stages_dashboard.ts';
 import type { CallCostEntry, DebateCheckpoint, OrchestratorTransports } from './types.ts';
@@ -13,6 +13,9 @@ import type { CallCostEntry, DebateCheckpoint, OrchestratorTransports } from './
 /** The numbered lines of a side's own words, as the report holds them. */
 export const stepLinesOf = (ke: BadTestimonyKeystoneGrantsEntry): StepLine[] =>
   [...ke.grants, ...ke.other_side_called_grants].map(g => ({ num: g.num, round: g.round, quote: g.quote })).sort((a, b) => a.num - b.num);
+
+/** GLM once ran to the end of the step (442 s). Held to this, a fresh attempt still fits in the 700 s of the step. */
+export const STEP_FIRST_ATTEMPT_MS = 330_000;
 
 export async function readStepsTakenBack(p: {
   cp: DebateCheckpoint;
@@ -31,6 +34,7 @@ export async function readStepsTakenBack(p: {
     {
       label: 'GLM', role: 'ADMIN_STEP1', seat: 'btd_admin', model: p.cfg.adminModel, fam: p.cfg.adminFam, maxTokens: p.cfg.adminMaxTokens,
       temperature: p.cfg.adminTemperature, timeoutMs: p.cfg.adminTimeoutMs, stream: p.cfg.adminFam === 'zai', systemPrompt: system, requiredArrayKey: 'items',
+      firstAttemptMs: STEP_FIRST_ATTEMPT_MS,
     },
     {
       label: 'LUNA', role: 'BACKUP_STEP1', seat: 'btd_backup', model: p.cfg.backupModel, fam: p.cfg.backupFam, maxTokens: p.cfg.backupMaxCompletionTokens,
@@ -55,9 +59,11 @@ export async function readStepsTakenBack(p: {
         out[ke.side] = { side: ke.side, status: 'NO_LINES', entered: [], disputed: [], cures: [], not_read: [] };
         return;
       }
+      const answers: NonNullable<StepSideState['answers']> = [];
       const read = async ({ label, ...reader }: (typeof readers)[number]): Promise<StepReading[] | null> => {
         const ask = async (stage: string, userPrompt: string, maxAttempts?: number): Promise<StepReading[] | null> => {
           const res = await callDashboardModelWithRetry(p.cp, p.transports, { ...reader, stage, userPrompt, ...(maxAttempts ? { maxAttempts } : {}) }, p.addedCosts, p.stepDeadlineMs, p.warnings);
+          answers.push({ stage, record: res.record });
           return res.record.attempt_status === 'OK' ? parseStepReply(res.parsedObj) : null;
         };
         const stage = `STEP_TAKEN_BACK_${ke.side}_${label}`;
@@ -76,13 +82,13 @@ export async function readStepsTakenBack(p: {
       };
       const [first, second] = await Promise.all(readers.map(read));
       if (!first || !second) {
-        out[ke.side] = { side: ke.side, status: 'INCOMPLETE', entered: [], disputed: [], cures: [], not_read: [] };
+        out[ke.side] = { side: ke.side, status: 'INCOMPLETE', entered: [], disputed: [], cures: [], not_read: [], answers };
         return;
       }
       const joined = joinStepReadings(page, first, second);
       // A NULL keystone is not evaluated: a step taken back under it is neither entered nor printed.
       const counted = (e: StepEntry): boolean => !nulls.some(k => k.side === ke.side && k.ids.some(id => id.toUpperCase() === e.link_id));
-      out[ke.side] = { ...joined, entered: joined.entered.filter(counted), disputed: joined.disputed.filter(counted), cures: joined.cures.filter(counted) };
+      out[ke.side] = { ...joined, entered: joined.entered.filter(counted), disputed: joined.disputed.filter(counted), cures: joined.cures.filter(counted), answers };
     }),
   );
   return out;
