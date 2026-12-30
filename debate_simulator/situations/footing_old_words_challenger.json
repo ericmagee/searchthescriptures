@@ -201,7 +201,7 @@
    "text says = ^\\| Panel judge 1 .*CHAL SELF-SUPPORTED",
    "text says = ^\\| Panel judge 2 .*CHAL SELF-SUPPORTED",
    "text says = ^\\| Panel judge 3 .*CHAL SELF-SUPPORTED",
-   "sent PANEL_CURING_STEP2_RETRY/sol says = LINK C4 of the Challenger is graded \"UNFOOTED_L4\" on ground \\(a\\)",
+   "sent PANEL_CURING_STEP2_RETRY/sol says = LINK C4 of the Challenger is graded \"UNFOOTED_L4\"(, and .reason. holds neither| on ground \\(a\\))",
    "text says = FOOTING FAULT NOT SHOWN",
    "text says = fail no link, ground not shown: CHALLENGER 1"
   ]

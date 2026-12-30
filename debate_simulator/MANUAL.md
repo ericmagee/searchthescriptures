@@ -534,7 +534,6 @@ None of these is a limit of the template. Each can be plugged in or written; it 
 - [ ] The steps of the older panel and of the older one-sheet form, listed under “What it can do”. The live debate does not enter them, so they wait until somebody needs one.
 - [ ] Four settings of the live deployment have no go-live on record (`not_known` in `material/live_settings.json`). Play both ways with `--switches` if your question touches them. They change none of the 45 pages of 12-26.
 - [ ] The pages of the Dashboard readers, of the grants, assumption, forfeit and closing checks and of the summary writer are built by the engine's own code, and every one can be plugged. No live debate stored these pages, so they have not been set letter for letter beside a live one.
-- [ ] Eight small points of AG (Wall 21084, 1 to 5 and 10 to 12); see the last row of `IMPROVEMENTS.md`.
 
 ## 9. When something looks wrong
 

@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const file = resolve(process.argv[2]); const S = JSON.parse(readFileSync(file, 'utf8'));
-if (arg('--patch')) S.patch = arg('--patch'); for (const x of (arg('--switches') || '').split(',').filter(Boolean)) (S.switches ??= {})[x.split('=')[0]] = x.split('=')[1];
+if (arg('--patch')) S.patch = arg('--patch'); for (const x of (arg('--switches') || '').split(',').map(x => x.trim()).filter(Boolean)) (S.switches ??= {})[x.split('=')[0]] = x.split('=')[1];
 const name = S.name || basename(file, '.json'); const commit = arg('--engine') || S.engine;
 // A model is reached through this machine's proxy, which Node uses only when it is started so.
 if (S.models?.length && process.env.HTTPS_PROXY && !process.env.NODE_USE_ENV_PROXY) process.exit(spawnSync(process.execPath, [...process.execArgv, ...process.argv.slice(1)], { stdio: 'inherit', env: { ...process.env, NODE_USE_ENV_PROXY: '1' } }).status ?? 1);
@@ -78,7 +78,7 @@ if (liveDebate) for (const [side, u, k] of [['defender', 'D', 'CR'], ['challenge
 const onItsPage = (req: any, slot: any) => { if (!slot.page && !slot.edits) return req; const messages = req.messages.map((m: any) => ({ ...m })), last = messages.at(-1); if (slot.page) { if (!liveDebate?.[slot.page]) throw Object.assign(new Error(`SIMULATOR: no live page ${slot.page}; name the debate under start.history`), { simStop: true }); last.content = liveDebate[slot.page]; }
   for (const e of slot.edits || []) { const n = last.content.split(e.find).length - 1; if (n !== 1) throw Object.assign(new Error(`SIMULATOR: the words to change stand ${n} times on the page of ${req.stage}: ${String(e.find).slice(0, 80)}`), { simStop: true }); last.content = last.content.replace(e.find, () => e.put); } return { ...req, messages }; };
 // Words changed in a round before the start: start.edits = [{ round, find, put }]. The first place where `find` stands is taken.
-for (const e of S.start.edits || []) { const t = String(cp.rounds?.[e.round] || ''); if (!t.includes(e.find)) throw new Error(`SIMULATOR: the words to change do not stand in ${e.round}: ${e.find.slice(0, 80)}`); cp.rounds[e.round] = t.replace(e.find, () => e.put); for (const r of cp.round_records || []) if (r.round_key === e.round) r.text = cp.rounds[e.round]; }
+for (const e of S.start.edits || []) { const t = String(cp.rounds?.[e.round] || ''); if (!t.includes(e.find)) { process.stderr.write(`SIMULATOR: the words to change do not stand in ${e.round}: ${e.find.slice(0, 80)}\n`); process.exit(3); } cp.rounds[e.round] = t.replace(e.find, () => e.put); for (const r of cp.round_records || []) if (r.round_key === e.round) r.text = cp.rounds[e.round]; }
 // Lines entered as bad testimony before the start: start.entries = [{ side, round, quote, class, link_id, entered_after_round, num }]; num only where a stored reply names the entry by its number.
 for (const e of S.start.entries || []) {
   if (!String(cp.rounds?.[e.round] || '').includes(e.quote)) throw new Error(`SIMULATOR: the quote of an entry does not stand in ${e.round}: ${e.quote.slice(0, 80)}`);

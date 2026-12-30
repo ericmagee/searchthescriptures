@@ -12,6 +12,7 @@ import { NOT_PROVED } from './lib/head.mts';
 const read = (f: string) => JSON.parse(readFileSync(join(SIM_ROOT, f), 'utf8'));
 const md5 = (s: string) => createHash('md5').update(s).digest('hex');
 let bad = 0, pages = 0, chars = 0; const only = process.argv[2]; const proofs = readdirSync(join(SIM_ROOT, 'situations')).filter(f => /^live_replies.*\.json$/.test(f) && (!only || f.includes(only)));
+if (!proofs.length) { console.error(`CHECK: no kept proof has ${only} in its name, so nothing was compared. Name one of the debates, not a commit, or give no name.`); process.exit(3); }
 for (const proof of proofs) {
 const L = read(`situations/${proof}`), { dir, sha } = engineDir(L.engine), live = readMaterial(L.recorded); console.log(`\n${L.name}, engine ${sha.slice(0, 9)}`); let p0 = pages, b0 = bad;
 // The engine changes some sentences as it sends; the record keeps the text from before that.

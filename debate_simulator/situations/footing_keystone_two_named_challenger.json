@@ -202,7 +202,9 @@
    "text says = ^\\| Panel judge 2 .*CHAL SELF-SUPPORTED",
    "text says = ^\\| Panel judge 3 .*CHAL SELF-SUPPORTED",
    "sent PANEL_CURING_STEP2_RETRY/sol says = LINK C5 of the Challenger is graded \"UNFOOTED_L4\" on ground \\(a\\)",
-   "outcome = DEFENDER PREVAILS 3-0"
+   "outcome = DEFENDER PREVAILS 3-0",
+   "text says = FOOTING FAULT NOT SHOWN",
+   "text says = fail no link, ground not shown: CHALLENGER 1"
   ]
  },
  "known_bad": "ba5039bab0003a389a2fe5ea7a3f98cf87572c8f"
