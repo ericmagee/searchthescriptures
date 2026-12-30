@@ -380,7 +380,7 @@ Use a model only as the last step of “Data first, a model only when needed”,
 
 ### The save
 
-`"save": {"limit_ms": 8000}` plays the engine's own save in a database of the simulator's own (PostgreSQL 17 inside the process), with the live save functions and their triggers. Its road to any address outside is refused. Every call of the engine is one transaction; one that takes longer than the limit is rolled back, as live. **The time is this machine's, not the live server's:** use it to set one version beside another, never to say that a save fits live. Triggers that only stamp or guard the audit log, and those of `app_state`, are left out. `node --experimental-strip-types debate_simulator/test_testdb.mts` proves it.
+`"save": {"limit_ms": 8000}` plays the engine's own save in a database of the simulator's own (PostgreSQL 17 inside the process), with the live save functions and their triggers. Its road to any address outside is refused. Every call of the engine is one transaction; one that takes longer than the limit is rolled back, as live. **The time is this machine's, not the live server's:** use it to set one version beside another, never to say that a save fits live. Triggers that only stamp or guard the audit log, and those of `app_state`, are left out. `node --experimental-strip-types test_testdb.mts` proves it.
 
 **A paid run is asked for in words.** A situation with `models` sends nothing unless the command holds `--pay`; without it the simulator stops and says so. `--plan` needs no `--pay`.
 
