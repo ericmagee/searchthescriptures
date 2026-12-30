@@ -25,6 +25,10 @@ const SAME_PROCESS =
 const CURE_LINE =
   '2026-12-29 15:46 CST: "Yes, add it as written" (card: "Add this one sentence to the Challenger\'s page before you launch?", WALL-21198)';
 
+/** The lines on the declared act (words: WALL-21338). They go live only after the operator has seen the exact words. */
+const THE_ACT =
+  '2026-12-29 19:52 CST: "Yes, build and test it" (card on the declared act, WALL-21328)';
+
 /** The seat files, whole. */
 export const PROMPT_SUMS: LockedText[] = [
   { file: CHALLENGER, name: 'CHALLENGER_STANDING_PAGE', sha256: 'ccd4a1428bbf4b9f4163c3300cda76547d801afe15288fb52b77947ce6db9498', order: TWO_BROKEN_LINKS },
@@ -34,16 +38,16 @@ export const PROMPT_SUMS: LockedText[] = [
   { file: CHALLENGER, name: 'CHALLENGER_ROUND_4', sha256: '018ff3137f9878eea8305cdc2e1f4228f74097afce690f3d8bbfd8173e9b65c6', order: AS_IT_WON },
   { file: CHALLENGER, name: 'CHALLENGER_LAYERS_AT_THE_END', sha256: '0f29bf5f5ffcf5c773e84d5496bed179c6db108cd8fa5ddb07e2d92f67895bbb', order: AS_IT_WON },
   { file: DEFENDER, name: 'DEFENDER_STANDING_PAGE', sha256: '431d0d81631b0708db779f783ea2d21839dfd4b8b27e100668e19b9da26e2971', order: SAME_PROCESS },
-  { file: DEFENDER, name: 'DEFENDER_ROUND_1', sha256: '2d132548e3b5006638c7ac661c0b41784e93678178d78f27d47db4e3c0f81755', order: SAME_PROCESS },
-  { file: DEFENDER, name: 'DEFENDER_ROUND_2', sha256: 'ac695bf29631a97e3d4710f329faa9e8605c33157a234b10ec10c5b1f1db0da1', order: SAME_PROCESS },
-  { file: DEFENDER, name: 'DEFENDER_ROUND_3', sha256: 'f61232bf7f2ac0c6dbfef24cbafbce288cc02d6d36e561299ce0e95794b218ca', order: SAME_PROCESS },
-  { file: DEFENDER, name: 'DEFENDER_ROUND_4', sha256: '38612658fc986e1ab4a3307d4abfe1b15acfb702d30d58bd183781ed5d2129ba', order: SAME_PROCESS },
+  { file: DEFENDER, name: 'DEFENDER_ROUND_1', sha256: 'dc5f92ae943a11e9a4569af5979ff0b49419973795e99a3b0c367a31838e212d', order: THE_ACT },
+  { file: DEFENDER, name: 'DEFENDER_ROUND_2', sha256: '7a09dfa5a19f657f9ab419b08d4682f5379570a8fb06cedca0d745b1aca274d8', order: THE_ACT },
+  { file: DEFENDER, name: 'DEFENDER_ROUND_3', sha256: 'd30a7b93a554852238c56a0e356d3b1834b40c4ad610418874e6caa6f0a60df0', order: THE_ACT },
+  { file: DEFENDER, name: 'DEFENDER_ROUND_4', sha256: '328d930df326b1db68b419274f690bd3736ced6193175b6dc0f3d05a08fbcb33', order: THE_ACT },
   { file: DEFENDER, name: 'DEFENDER_LAYERS_AT_THE_END', sha256: 'eb6c7bc1bffb88aacb915c4e11a91e3c22915242fe4617ace6f1c2b4650b7614', order: SAME_PROCESS },
   { file: DEFENDER_OTHER, name: 'DEFENDER_OTHER_STANDING_PAGE', sha256: 'ffed91d5415582cecd07d03ad19852a0bf7ea3606350d8b693622deaf2051c1f', order: SAME_PROCESS },
-  { file: DEFENDER_OTHER, name: 'DEFENDER_OTHER_ROUND_1', sha256: '2d132548e3b5006638c7ac661c0b41784e93678178d78f27d47db4e3c0f81755', order: SAME_PROCESS },
-  { file: DEFENDER_OTHER, name: 'DEFENDER_OTHER_ROUND_2', sha256: 'cb730c506b0a671f7c76696c16093fc4a2a9e7429d4a7e8301a8b56dea6843d7', order: SAME_PROCESS },
-  { file: DEFENDER_OTHER, name: 'DEFENDER_OTHER_ROUND_3', sha256: '677ea29e3c746c11f57061337949caaad9a3340ee4626ec8a72ca62c663efdc6', order: SAME_PROCESS },
-  { file: DEFENDER_OTHER, name: 'DEFENDER_OTHER_ROUND_4', sha256: '0c3236357debadffb163e465e09622da05db9a7e9ef9443b7ac2ad28cbb66a2b', order: SAME_PROCESS },
+  { file: DEFENDER_OTHER, name: 'DEFENDER_OTHER_ROUND_1', sha256: 'dc5f92ae943a11e9a4569af5979ff0b49419973795e99a3b0c367a31838e212d', order: THE_ACT },
+  { file: DEFENDER_OTHER, name: 'DEFENDER_OTHER_ROUND_2', sha256: '4de52e7c239ae107128275810ad1b9570fef00d2873fedbeef31f2b6f3b9ce19', order: THE_ACT },
+  { file: DEFENDER_OTHER, name: 'DEFENDER_OTHER_ROUND_3', sha256: '2692e73ae5981b09dcea6669ad909ff8796022e44984f0176603e75cd1012187', order: THE_ACT },
+  { file: DEFENDER_OTHER, name: 'DEFENDER_OTHER_ROUND_4', sha256: '5aee2b9599b9acd3400903487ef1a597a81adf999a4afd60d1930e11431729cf', order: THE_ACT },
   { file: DEFENDER_OTHER, name: 'DEFENDER_OTHER_LAYERS_AT_THE_END', sha256: 'eb6c7bc1bffb88aacb915c4e11a91e3c22915242fe4617ace6f1c2b4650b7614', order: SAME_PROCESS },
   { file: 'prompts/oracle_challenger_added_texts.ts', name: 'ADDED_TEXTS', sha256: 'bbaa5ea10483d34505ef5d2d9283df6c9a56997e8444617efac073d0fe687ffc', order: SAME_PROCESS },
   { file: 'prompts/oracle_challenger_added_texts.ts', name: 'ROUNDS_WITHOUT_DD2', sha256: '4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945', order: SAME_PROCESS },
@@ -61,9 +65,9 @@ export const PROMPT_SUMS: LockedText[] = [
   { file: PLAIN_CHALLENGER, name: 'PLAIN_CHALLENGER_ROUND_4', sha256: 'fca058110fb7d21f9a09bf2d2dbdefae56ff7ce89317bf0f7c2e690d038b165c', order: SAME_PROCESS },
   { file: PLAIN_CHALLENGER, name: 'PLAIN_CHALLENGER_LAYERS_AT_THE_END', sha256: 'eb6c7bc1bffb88aacb915c4e11a91e3c22915242fe4617ace6f1c2b4650b7614', order: SAME_PROCESS },
   { file: PLAIN_DEFENDER, name: 'PLAIN_DEFENDER_STANDING_PAGE', sha256: '78dba467efc9b9b4b9ecac192f598e802b65aeb08c24a02ea6b6e06e9f39d9dc', order: SAME_PROCESS },
-  { file: PLAIN_DEFENDER, name: 'PLAIN_DEFENDER_ROUND_1', sha256: '059f5db1106d839b3df7778f132862106c8c763869c3956a8e39bedb4f956f33', order: SAME_PROCESS },
-  { file: PLAIN_DEFENDER, name: 'PLAIN_DEFENDER_ROUND_2', sha256: '4db93152d32fadee4d1e12582fd4c8b9fc8ae9b31bddd484734ed664f518c90f', order: SAME_PROCESS },
-  { file: PLAIN_DEFENDER, name: 'PLAIN_DEFENDER_ROUND_3', sha256: 'aab6a279bffc47fe06c5ec340a35471bacd92ada27676e797c066633da890b17', order: SAME_PROCESS },
-  { file: PLAIN_DEFENDER, name: 'PLAIN_DEFENDER_ROUND_4', sha256: 'd9c4feabb9a4d21b44bd1dee683c533410a724417cc4d641e61dc780ffc22384', order: SAME_PROCESS },
+  { file: PLAIN_DEFENDER, name: 'PLAIN_DEFENDER_ROUND_1', sha256: '2ba6f99a1a3ed3d6e5907aab846f3fcc33d7e44c5e94cdc209d24ac192904ba9', order: THE_ACT },
+  { file: PLAIN_DEFENDER, name: 'PLAIN_DEFENDER_ROUND_2', sha256: '49878dc33d6baa0178a5cb0d7c97289a26bb8a7b2b715f7b3bb61361d3845b5e', order: THE_ACT },
+  { file: PLAIN_DEFENDER, name: 'PLAIN_DEFENDER_ROUND_3', sha256: 'de62750d08108f704039fee4ae6e2580a7b3a904cc095770ebbf829220ae3d75', order: THE_ACT },
+  { file: PLAIN_DEFENDER, name: 'PLAIN_DEFENDER_ROUND_4', sha256: '987ec98af2029511a714cd7bd4d2eddbb37c0161dcd18b8f2f607941a9df3cdb', order: THE_ACT },
   { file: PLAIN_DEFENDER, name: 'PLAIN_DEFENDER_LAYERS_AT_THE_END', sha256: 'eb6c7bc1bffb88aacb915c4e11a91e3c22915242fe4617ace6f1c2b4650b7614', order: SAME_PROCESS },
 ];
