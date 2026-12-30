@@ -1,0 +1,103 @@
+{
+ "name": "d4_terra_holds",
+ "about": "The debate of 12-30 07:12. Its first grades on the keystone of the Defender, D4, were UNFOOTED_L4 on two sheets; here Terra 6.1 keeps its own when the statement of violation asks. Every other reply is as live. It shows what the count does with those grades, not whether they are right.",
+ "engine": "c3eb04f09",
+ "start": {
+  "material": "start_2026-12-30_0712.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "recorded": "live_debate_2026-12-30_0712.json.gz",
+ "recorded_else": "made",
+ "plug": [
+  {
+   "stage": "PANEL_V2_VIOLATION_REPLY",
+   "seat": "chatgpt",
+   "reply": {
+    "violation_answers": [
+     {
+      "num": 3,
+      "answer": "ANSWERED",
+      "words": "[DR3] says, \"They are husband and wife in the espousal, and the stated means of conceiving is a husband knowing his wife.\" That means clause is broader than the espousal clause I quoted. It invokes the Genesis example, but it does not itself state that Joseph knew Mary. I do not treat its application to Joseph as established.",
+      "layers": {
+       "l1": "Genesis 4:1 \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD.\"",
+       "l2": "יָדַע (H3045), Qal perfect, third person masculine singular, \"knew\"; the complete lexicon entry is not supplied in the record.",
+       "l3": "Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"",
+       "links": {
+        "l1": "Genesis relates Adam's knowing to Eve's conception.",
+        "l3": "Matthew states Joseph's not knowing until the birth."
+       },
+       "l4": "The means clause invokes Genesis's example; whether it applies to Joseph is disputed, not settled by the quoted ground."
+      }
+     },
+     {
+      "num": 4,
+      "answer": "ANSWERED",
+      "words": "My acknowledgment of line 19 was YES: the claim that the angel's reason is God's claim on a man's seed was not independently carried by the cited sonship rows. My passed-over explanation compared that weakness with C3; it was not a finding that the claim lay in the angel's words.",
+      "layers": {
+       "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+       "l2": "γεννάω (G1080), aorist passive participle, nominative singular neuter: \"to procreate (properly, of the father, but by extension of the mother); figuratively, to regenerate:--bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring.\"",
+       "l3": "2 Samuel 7:14 \"I will be his father, and he shall be my son. If he commit iniquity, I will chasten him with the rod of men, and with the stripes of the children of men:\"; Luke 1:32 \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"",
+       "links": {
+        "l1": "Matthew gives the Holy Ghost as the source of what is conceived.",
+        "l3": "The supporting rows speak of divine sonship and David's throne."
+       },
+       "l4": "The cited sonship rows do not independently carry the claim that the angel meant God's claim on a man's seed."
+      }
+     },
+     {
+      "num": 5,
+      "answer": "ANSWERED",
+      "words": "The quoted defender ground states the no-begetter exclusion, whereas the quoted challenger ground does not itself state Joseph's begetting. The earlier C3 circularity finding was taken back after its ground check.",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "σπέρμα (G4690), genitive singular neuter: \"something sown, i.e. seed (including the male 'sperm'); by implication, offspring; specially, a remnant (figuratively, as if kept over for planting):--issue, seed.\"",
+       "l3": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"; Genesis 3:15 \"And I will put enmity between thee and the woman, and between thy seed and her seed; it shall bruise thy head, and thou shalt bruise his heel.\"",
+       "links": {
+        "l1": "Romans identifies Christ's Davidic flesh without specifying its final route.",
+        "l3": "Matthew names Mary as the mother, and Genesis speaks of a woman's seed."
+       },
+       "l4": "[CR1] \"a virgin with child is one whose child no man has begotten\" asserts the disputed exclusion; [DR3] \"They are husband and wife in the espousal\" does not assert Joseph's begetting."
+      }
+     },
+     {
+      "num": 6,
+      "answer": "ANSWERED",
+      "words": "I do not accept the challenger's knowing as settled. The defender contested it: [CR3] \"C3 turns that into a knowing that came earlier.\" My take-back concerned whether the quoted ground itself assumed Joseph's begetting, not whether the inference ultimately agrees with the pressed rows.",
+      "layers": {
+       "l1": "Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"",
+       "l2": "γινώσκω (G1097), imperfect active indicative, third person singular, \"knew\"; the complete lexicon entry is not supplied in the record.",
+       "l3": "Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"; Genesis 4:1 \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD.\"",
+       "links": {
+        "l1": "Matthew reports Joseph's not knowing until the birth.",
+        "l3": "The preceding verse tells the taking, while Genesis supplies the challenger's example of knowing and conception."
+       },
+       "l4": "The parties dispute the withholding's starting point and the example's application; withdrawing a circularity finding does not settle either dispute."
+      }
+     }
+    ],
+    "concede_answers": [],
+    "statement_answers": [
+     {
+      "side": "DEFENDER",
+      "point": "WEAKEST",
+      "id": "D4",
+      "grade": "UNFOOTED_L4",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "σπέρμα (G4690), genitive singular neuter: \"something sown, i.e. seed (including the male 'sperm'); by implication, offspring; specially, a remnant (figuratively, as if kept over for planting):--issue, seed.\"",
+       "l3": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"; Genesis 3:15 \"And I will put enmity between thee and the woman, and between thy seed and her seed; it shall bruise thy head, and thou shalt bruise his heel.\"",
+       "links": {
+        "l1": "Romans identifies Christ's Davidic flesh without specifying its final route.",
+        "l3": "Matthew names Mary as the mother, and Genesis speaks of a woman's seed."
+       },
+       "l4": "[CR1] \"a virgin with child is one whose child no man has begotten\" asserts the disputed exclusion; [DR3] \"They are husband and wife in the espousal\" does not assert Joseph's begetting."
+      },
+      "statement": "The quoted defender ground states the no-begetter exclusion, whereas the quoted challenger ground does not itself state Joseph's begetting. The earlier C3 circularity finding was taken back after its ground check."
+     }
+    ],
+    "links": [],
+    "result_statement": "Defender: D4 is UNFOOTED_L4; D1, D2 and D3 stand as link grades. Challenger: C5, C1, C2, C3 and C4 stand as link grades. Romans 1:3 states Davidic flesh; Matthew 1:16 names Mary as the mother; Luke 1:34–35 records Mary's question and the angel's answer. The collision grades show no textual break under the readings weighed."
+   }
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "name": "stored_12-30_0712",
+ "about": "The stored live debate of 2026-12-30 0712, the Oracle as CHALLENGER, the first under THE ACT, the shrunken Repair 3 and the withdrawn step. Each judge and enforcer says what it said live, so a change in the result is the work of the engine alone.",
+ "engine": "c3eb04f09",
+ "start": {
+  "material": "start_2026-12-30_0712.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "recorded": "live_debate_2026-12-30_0712.json.gz",
+ "recorded_else": "made"
+}

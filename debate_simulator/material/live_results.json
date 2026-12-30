@@ -264,6 +264,28 @@
      "UNBROKEN"
     ]
    }
+  },
+  "2026-12-30_0712": {
+   "run_token": "ODV1-mya5mzf3-0voar816",
+   "outcome": "DEFENDER PREVAILS",
+   "split": "3-0",
+   "judges": {
+    "spark": [
+     "HELD",
+     "SELF-SUPPORTED",
+     "SELF-SUPPORTED"
+    ],
+    "sol": [
+     "HELD",
+     "SELF-SUPPORTED",
+     "SELF-SUPPORTED"
+    ],
+    "chatgpt": [
+     "HELD",
+     "SELF-SUPPORTED",
+     "SELF-SUPPORTED"
+    ]
+   }
   }
  }
 }
