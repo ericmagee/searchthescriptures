@@ -271,6 +271,9 @@ function makeCp(overrides: Partial<DebateCheckpoint> = {}): DebateCheckpoint {
 import { rememberVerseWords, rememberWords } from '../core/original_words.ts';
 import { fourLayersRequired } from '../core/readers_layers_rule.ts';
 import { stageGrantsBesideReadings, stagePhase2ReadingsStep1 } from '../orchestrator/stages_dashboard.ts';
+
+// This file holds the forfeit check of the three gates; the check on a step taken back has phase341.
+for (const k of ['STEP_AGAIN_DEFENDER_ENABLED', 'STEP_AGAIN_CHALLENGER_ENABLED']) process.env[k] = 'false';
 // ============================================================================
 // WAL-0: Version bump, Plain csys lock, hygiene, and F6 zero-hit check
 // ============================================================================

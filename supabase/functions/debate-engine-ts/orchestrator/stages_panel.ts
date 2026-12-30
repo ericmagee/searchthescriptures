@@ -10965,7 +10965,12 @@ async function cureSingleSeat(
  * Stage 11 (`PANEL_BUILD`): builds strictly neutral Rev 50 judge prompts for all 3 panel seats
  * (unwrapping PostureExchange cleanly and preserving __agrTail).
  */
-export function stagePanelBuild(cp: DebateCheckpoint): DebateCheckpoint {
+export function stagePanelBuild(given: DebateCheckpoint): DebateCheckpoint {
+  // The judges' report shows what one enforcer alone confirmed in the check on a step taken back (Wall 20439 C).
+  const cp: DebateCheckpoint =
+    given.step_again_disputed?.length && given.bad_testimony_dashboard
+      ? { ...given, bad_testimony_dashboard: { ...given.bad_testimony_dashboard, step_again_disputed: given.step_again_disputed } }
+      : given;
   if (!cp.seats) throw new Error('PANEL_BUILD: seats not resolved');
   const checklist = checklistWithNullKeystones(cp.canonical_checklist || extractCanonicalChecklist(cp.rounds), nullKeystones(cp));
   const unlinkedLogs: EnforcerLogEntry[] = [];

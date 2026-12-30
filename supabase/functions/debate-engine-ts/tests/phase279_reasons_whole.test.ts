@@ -14,6 +14,9 @@ import { extractDashboardSignOffFromReply } from '../core/bad_testimony_dashboar
 import { runMidDebateConcededGroundForfeitCheck } from '../orchestrator/stages_rounds.ts';
 import type { DebateCheckpoint, LlmCallRequest, ModelSeatConfig, OrchestratorTransports, VerseRow } from '../orchestrator/types.ts';
 
+// This file holds the forfeit check of the three gates; the check on a step taken back has phase341.
+for (const k of ['STEP_AGAIN_DEFENDER_ENABLED', 'STEP_AGAIN_CHALLENGER_ENABLED']) process.env[k] = 'false';
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const KJV_ROWS: VerseRow[] = [

@@ -18,6 +18,8 @@ import { nullKeystones } from '../core/frozen_keystone.ts';
 import { concedesOfNullKeystonesOut } from '../core/verdict_ledger.ts';
 import { noChangeWithStep, STEP_REPORT, withdrawnStepEnabled } from '../core/withdrawn_step.ts';
 import { readStepsTakenBack } from './withdrawn_step.ts';
+import { stepAgainSides } from '../core/step_again.ts';
+import { forfeitAfterReaders } from './step_again.ts';
 import { withoutChargesNotAsked } from '../core/record_repairs.ts';
 import { circularChecksEnabled } from '../core/circular_checks.ts';
 import { linkFieldFor } from '../core/reader_link.ts';
@@ -4409,7 +4411,8 @@ export async function stagePhase2ReadingsStep2(
     }
   }
 
-  return finalizeStep2(ledger, keystoneDecisions, order7Overrides);
+  const done = await finalizeStep2(ledger, keystoneDecisions, order7Overrides);
+  return order7Overrides.steps_taken_back && stepAgainSides().length > 0 ? forfeitAfterReaders(done, transports, stepDeadlineMs) : done;
 }
 
 // ============================================================================

@@ -18,6 +18,8 @@ import {
 } from './cleared_by_both_challenger.ts';
 import { noChangeWithStep, stepRuleOnFor, withStepWords } from './withdrawn_step.ts';
 import { stepReportLines } from './withdrawn_step_entry.ts';
+import type { StepAgainOnPage } from './withdrawn_step_entry.ts';
+import { withLaidAgain } from './step_again.ts';
 import type { StepSideState } from './withdrawn_step_entry.ts';
 import { notCarried, refusalForm, refusalLacks, refusedAnswerNamesLayerEnabled, twoLayersStoodBefore, withoutForm, withRefusedAnswerRule, type RefusalForm, type RefusalSentBack, type RefusedEntry } from './refused_answer.ts';
 import type { AnswerRefused } from './entry_reply.ts';
@@ -569,7 +571,7 @@ export function getClass2LinkQuestionSystemPrompt(): string {
 export function getEffectivePhase2BadTestimonyRule(
   envOverride?: Record<string, string | undefined>,
 ): string {
-  let out = withStepWords(PHASE2_B1_BAD_TESTIMONY_RULE, 'the bad testimony rule', 22);
+  let out = withLaidAgain(withStepWords(PHASE2_B1_BAD_TESTIMONY_RULE, 'the bad testimony rule', 22));
   if (!class2LinkQuestionEnabled(envOverride)) return sharedRuleDraft3(out);
   out = out.replace(
     '(2) relies on a fact no quoted row states, where the step is not marked as inference or shows fewer than two lower layers;',
@@ -1499,6 +1501,8 @@ export interface BadTestimonyDashboardState {
   phase2_entered_conceded?: EnteredConcededLinkRef[];
   /** What each side took back in its own words, as the two readers read it after Round 4. */
   steps_taken_back?: Partial<Record<BadTestimonySide, StepSideState>>;
+  /** What one enforcer alone confirmed in the check on a step taken back, set in for the judges' report. */
+  step_again_disputed?: StepAgainOnPage[];
   phase2_reading_notes?: string[];
   /** Item C (WALL-17040): internal deterministic refusal visibility notes (never printed on Judges Page or Student Report). */
   phase2_refusal_notes?: string[];
@@ -5512,7 +5516,7 @@ export function formatDashboardPartABlock(
     const sideO7OwnWords = o7Side?.status === 'COMPLETED' ? o7Side.own_words_lines || [] : [];
     const sideO7Disputed = o7Side?.status === 'COMPLETED' ? o7Side.disputed_lines || [] : [];
     const sideO7NotEntered = o7Side?.status === 'COMPLETED' ? o7Side.not_entered_no_layers_lines || [] : [];
-    const stepLines = stepReportLines(state.steps_taken_back?.[ke.side], ke.side);
+    const stepLines = stepReportLines(state.steps_taken_back?.[ke.side], ke.side, state.step_again_disputed);
     if (
       phase2Extras.active &&
       (stepLines.length > 0 || sideBt.length > 0 || sideClearedByBoth.length > 0 || sideConceded.length > 0 || sideO7Disputed.length > 0 || sideO7NotEntered.length > 0)

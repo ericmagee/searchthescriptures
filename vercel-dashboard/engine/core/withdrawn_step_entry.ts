@@ -243,6 +243,17 @@ export function joinStepReadings(p: StepPage, first: StepReading[], second: Step
 
 export type StepsTakenBack = Partial<Record<BadTestimonySide, StepSideState>>;
 
+/** What one enforcer alone confirmed in the forfeit check, as the report prints it. */
+export interface StepAgainOnPage {
+  side: BadTestimonySide;
+  prior_kind: 'WITHDRAWAL' | 'CONCESSION';
+  prior_round: string;
+  prior_quote: string;
+  later_round: string;
+  later_quote: string;
+  first: string;
+  second: string;
+}
 const tagged = (words: string): string => {
   const m = /^["'\s]*\[?((?:CR|DR)[1-4])\]?\s*:?\s*([\s\S]*)$/i.exec(words.trim());
   const bare = (m ? m[2] : words).trim().replace(/^["\u201c]([\s\S]*)["\u201d]$/, '$1');
@@ -250,8 +261,8 @@ const tagged = (words: string): string => {
 };
 const byLink = (xs: StepEntry[]): Array<[string, StepEntry[]]> => [...new Set(xs.map(e => e.link_id))].map(id => [id, xs.filter(e => e.link_id === id)]);
 
-/** The blocks of one side in the judges' report: entered, disputed, cures, and lines not entered. */
-export function stepReportLines(state: StepSideState | null | undefined, side: BadTestimonySide): string[] {
+/** The blocks of one side in the judges' report: entered, disputed, cures, lines not entered, and a disputed forfeit check. */
+export function stepReportLines(state: StepSideState | null | undefined, side: BadTestimonySide, again?: StepAgainOnPage[] | null): string[] {
   if (!stepRuleOnFor(side)) return [];
   const out: string[] = [];
   const W = STEP_REPORT;
@@ -271,5 +282,11 @@ export function stepReportLines(state: StepSideState | null | undefined, side: B
   }
   for (const n of state?.no_link || []) out.push(`[${n.round}] "${n.quote}"`, W.noLinkSays);
   for (const n of state?.not_read || []) out.push(W.notEntered, `[${n.round}] "${n.quote}"`, W.notEnteredSays);
+  for (const a of (again || []).filter(x => x.side === side)) {
+    out.push(
+      W.forfeit.replace('<side>', side), `${a.prior_kind === 'WITHDRAWAL' ? 'WITHDRAWN' : 'CONCEDED'} in [${a.prior_round}] "${a.prior_quote}"`, `LATER LINE: [${a.later_round}] "${a.later_quote}"`,
+      W.forfeitSays, `First enforcer: ${a.first}`, `Second enforcer: ${a.second}`,
+    );
+  }
   return out;
 }

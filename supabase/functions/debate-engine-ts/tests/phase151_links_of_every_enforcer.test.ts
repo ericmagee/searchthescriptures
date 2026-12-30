@@ -11,6 +11,9 @@ import { checkEnforcerFourLayerSubstance, checkEnforcerLine } from '../core/pane
 import { runMidDebateConcededGroundForfeitCheck, stagePrePanelAssumeAndSyn } from '../orchestrator/stages_rounds.ts';
 import { stageJudgeContradiction } from '../orchestrator/stages_panel.ts';
 
+// This file holds the forfeit check of the three gates; the check on a step taken back has phase341.
+for (const k of ['STEP_AGAIN_DEFENDER_ENABLED', 'STEP_AGAIN_CHALLENGER_ENABLED']) process.env[k] = 'false';
+
 const ROWS = JSON.parse(fs.readFileSync(new URL('./fixtures/served_words.json', import.meta.url), 'utf8'));
 rememberVerseWords(['matthew 1:18', 'matthew 1:20', 'matthew 1:25'], ROWS.original_words);
 rememberWords(ROWS.words, ROWS.words);

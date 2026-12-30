@@ -44,6 +44,9 @@ const LIVE: Record<string, string> = {
   BAD_TESTIMONY_DEBATERS_ENTRIES_ENABLED: 'true',
   JUDGES_LAYERS_RULE_ENABLED: 'true',
   KEYSTONE_FROZEN_ENABLED: 'true',
+  // The forfeit check on a step taken back has settings and words of its own (phase341).
+  STEP_AGAIN_DEFENDER_ENABLED: 'false',
+  STEP_AGAIN_CHALLENGER_ENABLED: 'false',
 };
 /** The settings of the live version, with this one on or off. */
 function asLive<T>(on: On, fn: () => T, more: Record<string, string> = {}): T {

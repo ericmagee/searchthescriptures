@@ -399,6 +399,21 @@ export interface MidDebateForfeitFinding {
   oversight_why: string;
 }
 
+/** One enforcer confirmed that a side rested again on what it took back; the other did not. It concedes nothing. */
+export interface StepAgainDisputed {
+  side: 'DEFENDER' | 'CHALLENGER';
+  stage: string;
+  prior_kind: 'WITHDRAWAL' | 'CONCESSION';
+  prior_round: string;
+  prior_quote: string;
+  later_round: string;
+  later_quote: string;
+  confirmed_by: string;
+  /** The answers of the Central Enforcer and of Final Oversight, as the judges' report prints them. */
+  first: string;
+  second: string;
+}
+
 export interface MidDebateForfeitRecord {
   offending_sides: Array<'DEFENDER' | 'CHALLENGER'>;
   stage: string;
@@ -844,6 +859,8 @@ export interface DebateCheckpoint {
   drive_file_name: string | null;
   /** Wave AL (`W-AL-1`): confirmed live mid-debate conceded-ground forfeit record (short-circuits to PERSIST_AND_DRIVE). */
   mid_debate_forfeit?: MidDebateForfeitRecord | null;
+  /** With the check on a step taken back: what one enforcer alone confirmed (Wall 20291 C 5). */
+  step_again_disputed?: StepAgainDisputed[];
   salvage_written: boolean;
   done: boolean;
   /** Wave AM (`BUG-R33-13`): true when `debate_checkpoints.status === 'cancelled'` stopped execution cleanly. */

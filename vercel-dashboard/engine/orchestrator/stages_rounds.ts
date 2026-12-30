@@ -125,11 +125,14 @@ import {
   type Phase2CommitmentFlags,
 } from '../prompts/panel_prompts.ts';
 import { runErgoOversightGate } from './stages_panel.ts';
+import { stepAgainSides } from '../core/step_again.ts';
+import { forfeitOf, runStepAgainCheck } from './step_again.ts';
 import { toCallCostEntry, toFailedCallCostEntry } from './transports.ts';
 import type {
   CallCostEntry,
   DebateCheckpoint,
   EnforcerLogEntry,
+  StepAgainDisputed,
   MidDebateForfeitFinding,
   MidDebateForfeitRecord,
   MidDebateGrantEntry,
@@ -2631,7 +2634,7 @@ export function resolveBioFatherTopicGate(
   };
 }
 
-function getPhase2CommitmentFlagsForRoundsCp(cp: DebateCheckpoint): Phase2CommitmentFlags | undefined {
+export function getPhase2CommitmentFlagsForRoundsCp(cp: DebateCheckpoint): Phase2CommitmentFlags | undefined {
   const btdCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   if (!btdCfg.enabled) return undefined;
   if (
@@ -4196,10 +4199,10 @@ export function mergeErgoNarrowingsIntoText(
   return baseLines.join('\n');
 }
 
-const FORFEIT_PRIOR_WITHDRAWAL_RE =
+export const FORFEIT_PRIOR_WITHDRAWAL_RE =
   /\b(?:i\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:withdraw|drop|concede|surrender|abandon|retract|no\s+longer\s+(?:rest|rely|claim|press)|rest\s+nothing\s+on)|we\s+(?:withdraw|drop|concede|surrender|abandon|retract)|(?:limb\s+)?dropped\s*:|LINK\s+\d+(?:\s*(?:\[[^\]\n]*\]|\([^)\n]*\)))?[*_`]*\s*:[*_`]*\s*CONCEDED|withdrawn\s+as\s+a\s+witness|dropped\s+the\s+(?:claim|limb|bridge|witness|argument|line))\b/i;
 
-const FORFEIT_RECAP_OR_DISAVOW_RE =
+export const FORFEIT_RECAP_OR_DISAVOW_RE =
   /\b(?:i\s+(?:withdrew|dropped|conceded|abandoned|retracted|granted|rest\s+nothing\s+on|no\s+longer\s+(?:rest|rely|claim|press))|as\s+i\s+(?:withdrew|dropped|conceded)|having\s+(?:withdrawn|dropped|conceded)|keep(?:s|ing)?\s+the\s+withdrawal|was\s+withdrawn|is\s+withdrawn|remains?\s+withdrawn|not\s+rested\s+on|dropped\s+earlier|without\s+(?:resting\s+on|relying\s+on|the\s+dropped|the\s+withdrawn)|apart\s+from\s+(?:the\s+)?(?:dropped|withdrawn)|(?:my|the)\s+kept\s+limb|kept\s+words\s+alone|stands\s+without\s+it|narrowed\s+limb\s+alone)\b/i;
 
 const FORFEIT_STOPWORDS = new Set([
@@ -4267,7 +4270,7 @@ export function splitForfeitSentences(text: string): string[] {
   return out;
 }
 
-function extractForfeitContentTokens(text: string): Set<string> {
+export function extractForfeitContentTokens(text: string): Set<string> {
   const out = new Set<string>();
   const words = String(text || '')
     .toLowerCase()
@@ -4281,7 +4284,7 @@ function extractForfeitContentTokens(text: string): Set<string> {
   return out;
 }
 
-function extractForfeitVerseKeys(text: string): Set<string> {
+export function extractForfeitVerseKeys(text: string): Set<string> {
   const out = new Set<string>();
   for (const m of String(text || '').matchAll(/\b((?:[1-3]\s+)?[A-Z][a-z]+)\s+(\d{1,3}):(\d{1,3})\b/g)) {
     out.add(`${m[1].replace(/\s+/g, ' ').trim().toLowerCase()} ${m[2]}:${m[3]}`);
@@ -4414,7 +4417,7 @@ function collectForfeitCandidatesForPhase(
   return out;
 }
 
-function buildCheckpointKjvMap(cp: DebateCheckpoint): Map<string, string> {
+export function buildCheckpointKjvMap(cp: DebateCheckpoint): Map<string, string> {
   const map = new Map<string, string>();
   for (const rows of Object.values(cp.verse_sheets || {})) {
     if (!Array.isArray(rows)) continue;
@@ -4424,6 +4427,43 @@ function buildCheckpointKjvMap(cp: DebateCheckpoint): Map<string, string> {
     }
   }
   return map;
+}
+
+const withReviewNotes = <T extends { review_notes: string[] }>(state: T, notes: string[]): T => ({ ...state, review_notes: [...state.review_notes, ...notes] });
+
+/** Fetches the verses that a FORFEIT reply names and the sheets do not hold. */
+export async function hydrateForfeitVerses(
+  replyText: string,
+  kjvMap: Map<string, string>,
+  transports: OrchestratorTransports,
+): Promise<void> {
+  const citedRefs = extractFourLayerVerseRefs(replyText);
+  const missingRefs: VerseRef[] = [];
+  for (const r of citedRefs) {
+    if (!kjvMap.has(r.key)) {
+      const dbBook = e4lCanonDbBook(r.book) || r.book;
+      missingRefs.push({ book: dbBook, chapter: r.chapter, verse: r.verse });
+    }
+  }
+  if (missingRefs.length > 0) {
+    const dbAny = transports.db as unknown as {
+      readVersesByRefs?: (refs: VerseRef[]) => Promise<VerseRow[]>;
+      readKjvVerses?: (refs: VerseRef[]) => Promise<VerseRow[]>;
+    };
+    const reader = dbAny?.readVersesByRefs || dbAny?.readKjvVerses;
+    if (typeof reader === 'function') {
+      try {
+        const fetched = await reader.call(transports.db, missingRefs);
+        for (const r of fetched || []) {
+          if (r && r.book && r.text) {
+            kjvMap.set(`${String(r.book).toLowerCase()} ${r.chapter}:${r.verse}`, String(r.text));
+          }
+        }
+      } catch {
+        // fail-closed downstream in checkEnforcerFourLayerSubstance if verse absent
+      }
+    }
+  }
 }
 
 /** The words of `buildCloseFormatRetryPrompt`, for the lines of the forfeit check. */
@@ -4451,14 +4491,43 @@ export async function runMidDebateConcededGroundForfeitCheck(
   cp: DebateCheckpoint,
   phase: 'R2' | 'R3' | 'R4',
   transports: OrchestratorTransports | undefined,
-): Promise<{
+): Promise<ForfeitCheckResult> {
+  // A side whose setting is on is read by the check on a step taken back; the other by the three gates below.
+  const sides = stepAgainSides();
+  if (sides.length === 0) return runThreeGateForfeitCheck(cp, phase, transports);
+  const [again, gates] = await Promise.all([
+    runStepAgainCheck(cp, phase, transports),
+    sides.length === 2 ? null : runThreeGateForfeitCheck(cp, phase, transports, sides),
+  ]);
+  if (!gates) return again;
+  const findings = [...(again.forfeit?.findings || []), ...(gates.forfeit?.findings || [])];
+  return {
+    ...again,
+    forfeit: again.forfeit && gates.forfeit ? forfeitOf(again.forfeit.stage, findings, again.forfeit.at) : again.forfeit || gates.forfeit,
+    logs: [...again.logs, ...gates.logs],
+    costs: [...again.costs, ...gates.costs],
+  };
+}
+
+interface ForfeitCheckResult {
   forfeit: MidDebateForfeitRecord | null;
   logs: EnforcerLogEntry[];
   costs: CallCostEntry[];
-}> {
+  /** From the check on a step taken back: what one enforcer alone confirmed. It concedes nothing. */
+  disputed?: StepAgainDisputed[];
+  /** From the same: the concessions that were not asked, for the record. */
+  notes?: string[];
+}
+
+async function runThreeGateForfeitCheck(
+  cp: DebateCheckpoint,
+  phase: 'R2' | 'R3' | 'R4',
+  transports: OrchestratorTransports | undefined,
+  leaveOut: ReadonlyArray<'DEFENDER' | 'CHALLENGER'> = [],
+): Promise<ForfeitCheckResult> {
   const logs: EnforcerLogEntry[] = [];
   const costs: CallCostEntry[] = [];
-  const candidates = collectForfeitCandidatesForPhase(cp, phase);
+  const candidates = collectForfeitCandidatesForPhase(cp, phase).filter(c => !leaveOut.includes(c.side));
   if (candidates.length === 0) {
     return { forfeit: null, logs, costs };
   }
@@ -4579,35 +4648,7 @@ export async function runMidDebateConcededGroundForfeitCheck(
 
   // Hydrate KJV map for 4-layer verification
   const kjvMap = buildCheckpointKjvMap(cp);
-  const hydrateForReply = async (replyText: string): Promise<void> => {
-    const citedRefs = extractFourLayerVerseRefs(replyText);
-    const missingRefs: VerseRef[] = [];
-    for (const r of citedRefs) {
-      if (!kjvMap.has(r.key)) {
-        const dbBook = e4lCanonDbBook(r.book) || r.book;
-        missingRefs.push({ book: dbBook, chapter: r.chapter, verse: r.verse });
-      }
-    }
-    if (missingRefs.length > 0) {
-      const dbAny = transports.db as unknown as {
-        readVersesByRefs?: (refs: VerseRef[]) => Promise<VerseRow[]>;
-        readKjvVerses?: (refs: VerseRef[]) => Promise<VerseRow[]>;
-      };
-      const reader = dbAny?.readVersesByRefs || dbAny?.readKjvVerses;
-      if (typeof reader === 'function') {
-        try {
-          const fetched = await reader.call(transports.db, missingRefs);
-          for (const r of fetched || []) {
-            if (r && r.book && r.text) {
-              kjvMap.set(`${String(r.book).toLowerCase()} ${r.chapter}:${r.verse}`, String(r.text));
-            }
-          }
-        } catch {
-          // fail-closed downstream in checkEnforcerFourLayerSubstance if verse absent
-        }
-      }
-    }
-  };
+  const hydrateForReply = (replyText: string): Promise<void> => hydrateForfeitVerses(replyText, kjvMap, transports);
 
   // Parse Primary Enforcer replies
   const parsedPrimary = new Map<string, { decision: 'CONFIRMED' | 'NOT CONFIRMED'; why: string; raw: string }>();
@@ -5088,6 +5129,7 @@ export async function stageMidDebateGrants(
           review_notes: [
             ...prevState.review_notes,
             ...grantAnchorWarnings,
+            ...(forfeitCheck.notes || []),
             `[AUDIT: W-AL-1 WHOLE-DEBATE FORFEIT (${forfeitCheck.forfeit.stage}) -- ${forfeitCheck.forfeit.offending_sides.join('+')} -> ${forfeitCheck.forfeit.framework_verdict} / ${forfeitCheck.forfeit.outcome}]`,
           ],
         },
@@ -5096,6 +5138,8 @@ export async function stageMidDebateGrants(
     }
     return {
       ...updatedAfterGrants,
+      ...(forfeitCheck.notes?.length ? { enforcer_state: withReviewNotes(updatedAfterGrants.enforcer_state || prevState, forfeitCheck.notes) } : {}),
+      ...(forfeitCheck.disputed?.length ? { step_again_disputed: [...(cp.step_again_disputed || []), ...forfeitCheck.disputed] } : {}),
       call_costs: mergedCosts,
       enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, mergedCosts),
       enforcer_log: mergedLogs,
@@ -9606,7 +9650,7 @@ async function buildPrePanelKjvMap(
 const ROUND_ENFORCER_STAGE_RE =
   /(?:ENFORCER|CLOSE_ENFORCER|ASSUME_CHECK|SYNTHESIS_ENFORCER|MID_DEBATE_GRANTS_R[23])/i;
 
-function mergeRoundEnforcerSeatsUsed(
+export function mergeRoundEnforcerSeatsUsed(
   existing: string[] | undefined,
   costs: CallCostEntry[],
 ): string[] {
@@ -11472,6 +11516,7 @@ export async function stagePrePanelCloseChal(
         ...preForfeitCp.enforcer_state!,
         review_notes: [
           ...(preForfeitCp.enforcer_state?.review_notes || []),
+          ...(r4Forfeit.notes || []),
           `[AUDIT: W-AL-1 WHOLE-DEBATE FORFEIT (${r4Forfeit.forfeit.stage}) -- ${r4Forfeit.forfeit.offending_sides.join('+')} -> ${r4Forfeit.forfeit.framework_verdict} / ${r4Forfeit.forfeit.outcome}]`,
         ],
       },
@@ -11480,6 +11525,8 @@ export async function stagePrePanelCloseChal(
   }
   return {
     ...preForfeitCp,
+    ...(r4Forfeit.notes?.length ? { enforcer_state: withReviewNotes(preForfeitCp.enforcer_state!, r4Forfeit.notes) } : {}),
+    ...(r4Forfeit.disputed?.length ? { step_again_disputed: [...(cp.step_again_disputed || []), ...r4Forfeit.disputed] } : {}),
     call_costs: finalCosts,
     enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, finalCosts),
     enforcer_log: finalLogs,
