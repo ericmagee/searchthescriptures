@@ -116,8 +116,12 @@ export const formatStepAgainItem = (i: StepAgainItem): string =>
     ...listed(i.later),
   ].join('\n');
 
-/** The answers of one enforcer, by item. The later line is taken off here, before the layers are checked. */
-export function parseStepAgainReply(text: string): Map<string, StepAgainAnswer> {
+/**
+ * The answers of one enforcer, by item. The later line is taken off here, before the layers are checked.
+ * A line of a debater can hold "[L1]" itself. So the layers of the answer begin at the last "[L1]" before which
+ * the whole line named is found in its round; where none is found, at the first one after a closing quote.
+ */
+export function parseStepAgainReply(text: string, rounds: Rounds = {}): Map<string, StepAgainAnswer> {
   const out = new Map<string, StepAgainAnswer>();
   const sep = '\\s*(?:--|\\u2014|\\u2013|:)\\s*';
   const head = new RegExp(`^FORFEIT\\s*:\\s*(F\\d+)${sep}(CONFIRMED|NOT\\s+CONFIRMED)\\b(?:${sep})?(.*)$`, 'i');
@@ -126,9 +130,18 @@ export function parseStepAgainReply(text: string): Map<string, StepAgainAnswer> 
     const m = head.exec(raw);
     if (!m) continue;
     const decision = /^NOT/i.test(m[2]) ? 'NOT CONFIRMED' : 'CONFIRMED';
-    const cut = m[3].search(/\[L1\]/i);
-    const before = cut >= 0 ? m[3].slice(0, cut) : m[3];
-    const l = /^LINE\s*\[?\s*((?:CR|DR)[1-4])\s*\]?\s*:?\s*["\u201c]?(.*?)["\u201d]?\s*(?:--|\u2014|\u2013)?\s*$/i.exec(before.trim());
+    const lineBefore = (cut: number) =>
+      /^LINE\s*\[?\s*((?:CR|DR)[1-4])\s*\]?\s*:?\s*["\u201c]?(.*?)["\u201d]?\s*(?:--|\u2014|\u2013)?\s*$/i.exec(m[3].slice(0, cut).trim());
+    const cuts = [...m[3].matchAll(/\[L1\]/gi)].map(x => x.index as number);
+    const isFound = (cut: number): boolean => {
+      const l = lineBefore(cut);
+      const line = l ? normalizeOverlapText(l[2]) : '';
+      return line.length >= 8 && normalizeOverlapText(String(rounds[l![1].toUpperCase()] || '')).includes(line);
+    };
+    const cut = cuts.filter(isFound).pop()
+      ?? cuts.find(c => /["\u201d]\s*(?:--|\u2014|\u2013)?\s*$/.test(m[3].slice(0, c)) && !!lineBefore(c)?.[2].trim())
+      ?? cuts[0] ?? -1;
+    const l = lineBefore(cut >= 0 ? cut : m[3].length);
     out.set(m[1].toUpperCase(), {
       decision,
       line: decision === 'CONFIRMED' && l && l[2].trim() ? { round: l[1].toUpperCase(), line: l[2].trim() } : null,

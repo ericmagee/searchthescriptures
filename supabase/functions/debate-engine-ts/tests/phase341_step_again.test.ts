@@ -515,3 +515,21 @@ test('SA-22: each seat reads on its own fixed page what its own withdrawn line c
     assert.ok(page.includes('If in a later round you rest a link again on a step you withdrew, you forfeit the debate.'));
   }
 });
+
+const AGAIN_L1 = '[L1] Matthew 1:18: "before they came together" stands before any knowing, so the withdrawn step carries the link again.';
+const AGAIN_MID = 'The withdrawn step carries the link again: it is "bounded" [L1] by Matthew 1:25, and the link rests there.';
+for (const side of SIDES)
+  test(`SA-16: ${side}: a later line that holds [L1] itself is read whole, and two readers who name it make the forfeit`, async () => {
+    for (const line of [AGAIN_L1, AGAIN_MID]) {
+      const c = debate(side, [LAID, WITHDRAWN, '', line], [{ round: 2, kind: 'WITHDRAWAL', quote: WITHDRAWN }]);
+      const said = yes(`${own(side)}4`, line);
+      const a = parseStepAgainReply(said, c.rounds as Record<string, string>).get('F1')!;
+      assert.equal(a.line?.line, line);
+      assert.ok(a.why.startsWith('[L1] Matthew 1:25'), a.why.slice(0, 60));
+      const r = await play(c, 'R4', said, said);
+      assert.deepEqual(r.forfeit?.offending_sides, [side]);
+      // the wrong case: the same form with a line that stands in no later round
+      const wrong = yes(`${own(side)}4`, line.replace('withdrawn', 'unspoken').replace('before any', 'after any').replace('carries', 'drops'));
+      assert.equal((await play(c, 'R4', wrong, wrong)).forfeit ?? null, null);
+    }
+  });

@@ -183,7 +183,7 @@ export async function runStepAgainCheck(
     const first = await call(stage, messages);
     if (reader.failed) return reader;
     await hydrateForfeitVerses(first, kjvMap, transports);
-    reader.answers = parseStepAgainReply(first);
+    reader.answers = parseStepAgainReply(first, cp.rounds || {});
     const held = items.flatMap(i => {
       const a = reader.answers.get(i.id);
       const reason = faultOf(i, a);
@@ -194,7 +194,7 @@ export async function runStepAgainCheck(
       // The first answer stands where the return is lost, and a return never turns NOT CONFIRMED into CONFIRMED.
       reader.failed = '';
       await hydrateForfeitVerses(again, kjvMap, transports);
-      const back = parseStepAgainReply(again);
+      const back = parseStepAgainReply(again, cp.rounds || {});
       for (const h of held) {
         const [was, now] = [reader.answers.get(h.id), back.get(h.id)];
         if (now && !(was?.decision === 'NOT CONFIRMED' && now.decision === 'CONFIRMED')) reader.answers.set(h.id, now);
