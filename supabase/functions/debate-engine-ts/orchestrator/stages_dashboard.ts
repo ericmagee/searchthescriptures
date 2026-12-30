@@ -1,5 +1,5 @@
 import { approvedActsOf, withDeclaredActsIn } from '../core/declared_act.ts';
-import { refsQuotedBy, refsQuotedInRounds, takeSplits, twoPartFactOnFor, type QuotedRows } from '../core/two_part_fact.ts';
+import { refsQuotedBy, refsQuotedInRounds, standsIn, versesWithoutMarks, takeSplits, twoPartFactOnFor, type QuotedRows } from '../core/two_part_fact.ts';
 import {
   WHOLE_ROUNDS_SYSTEM,
   changesToSendBack,
@@ -4522,7 +4522,11 @@ async function quotedRowsForSort(
       out[side] = null;
       const checked = extractOrder7KeystoneRefs(refsQuotedBy(cp.grounding_full?.items, side).join('; '));
       const seen = new Set(checked.map(r => r.key));
-      const refs = [...checked, ...extractOrder7KeystoneRefs(refsQuotedInRounds(cp.rounds as unknown as Record<string, string>, side).join('; ')).filter(r => !seen.has(r.key))];
+      const rounds = cp.rounds as unknown as Record<string, string>;
+      const marked = extractOrder7KeystoneRefs(refsQuotedInRounds(rounds, side).join('; ')).filter(r => !seen.has(r.key));
+      marked.forEach(r => seen.add(r.key));
+      const bare = versesWithoutMarks(rounds, side).flatMap(b => extractOrder7KeystoneRefs(b.ref).filter(r => !seen.has(r.key)).map(r => ({ ...r, words: b.words })));
+      const refs = [...checked, ...marked, ...bare.filter((r, i) => bare.findIndex(x => x.key === r.key) === i)];
       const read = !cp.grounding_full || !transports.db?.readVersesByRefs
         ? { ok: false as const, error: 'no check of the quotations, or no King James text' }
         : refs.length === 0
@@ -4534,7 +4538,10 @@ async function quotedRowsForSort(
         warnings.push(`Order 7 SORT (${side}): the rows that side quoted could not be laid (${read.ok ? `no text for ${missing.map(r => r.ref).join(', ')}` : read.error.slice(0, 200)}). A split fact of that side reads OTHER.`);
         return;
       }
-      out[side] = refs.map(r => ({ ref: r.ref, text: text.get(r.key) || text.get(r.ref.toLowerCase()) || '' })).filter(r => r.text);
+      out[side] = refs
+        .map(r => ({ ref: r.ref, key: r.key, text: text.get(r.key) || text.get(r.ref.toLowerCase()) || '' }))
+        .filter(r => r.text && (seen.has(r.key) || bare.some(b => b.key === r.key && standsIn(b.words, r.text))))
+        .map(({ ref, text: verse }) => ({ ref, text: verse }));
     }),
   );
   return out;

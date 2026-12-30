@@ -12,7 +12,7 @@ import {
   resolveBadTestimonyDashboardConfig,
   type BadTestimonySide,
 } from '../core/bad_testimony_dashboard.ts';
-import { QUOTED_ROWS_LABEL, refsQuotedBy, refsQuotedInRounds, rowsForFact, samePerson, splitRefusal, STATED_FIRST_PART, STATED_LINE_UPON_LINE, TWO_PART_FACT_RULE, TWO_PART_FACT_SWITCH } from '../core/two_part_fact.ts';
+import { QUOTED_ROWS_LABEL, refsQuotedBy, refsQuotedInRounds, rowsForFact, samePerson, splitRefusal, STATED_FIRST_PART, STATED_LINE_UPON_LINE, standsIn, TWO_PART_FACT_RULE, TWO_PART_FACT_SWITCH, versesWithoutMarks } from '../core/two_part_fact.ts';
 import { runOrder7PostureAndSort } from '../orchestrator/stages_dashboard.ts';
 import type { DebateCheckpoint, LlmCallRequest, OrchestratorTransports } from '../orchestrator/types.ts';
 
@@ -142,13 +142,22 @@ test('TP-8: a descent over several verses is laid whole where that side quoted i
   assert.deepEqual(refs([l23, l24, l25]), ['Luke 3:23', 'Luke 3:24', 'Luke 3:25']);
 });
 
+test('TP-9: another man of the same name in a step of a descent is not laid, unless the descent itself reaches him', () => {
+  const l30 = { ref: 'Luke 3:30', text: 'Which was [the son] of Simeon, which was [the son] of Juda, which was [the son] of Joseph, which was [the son] of Jonan, which was [the son] of Eliakim,' };
+  const m12 = { ref: 'Matthew 1:12', text: 'And after they were brought to Babylon, Jechonias begat Salathiel; and Salathiel begat Zorobabel;' };
+  const refs = (fact: string) => rowsForFact(TOPIC, fact, [...ALL, l30, m12]).map(r => r.ref);
+  assert.ok(!refs('Joseph carries the seed of David').includes('Luke 3:30'));
+  assert.ok(refs('Joseph carries the seed of David').includes('Luke 1:27'), 'a row that states no descent stays');
+  assert.deepEqual(refs('Zorobabel carries the seed of David'), ['Matthew 1:12'], 'a person told only in the descent keeps his row');
+});
+
 type Item = { sort: string; person: string; split?: string };
 /** The stage whole, on made replies; the facts are those of one side. */
-async function runSort(side: BadTestimonySide, fact: string, c: Item, d: Item, over: { readFails?: boolean; quotes?: string[] } = {}) {
+async function runSort(side: BadTestimonySide, fact: string, c: Item, d: Item, over: { readFails?: boolean; quotes?: string[]; rounds?: Record<string, string> } = {}) {
   const warnings: string[] = [];
   const pages: string[] = [];
   const cp = {
-    run_token: 'tp', request: { topic: TOPIC }, rounds: {},
+    run_token: 'tp', request: { topic: TOPIC }, rounds: over.rounds ?? {},
     assume_check: { skipped: false, both_not_stated: [{ side, fact, premise_num: 1, reason: '[L1] Romans 1:3 "' + KJV['Romans 1:3'] + '" | [L4] not said' }] },
     grounding_full: { items: (over.quotes ?? Object.keys(KJV)).map(ref => ({ ref, side, status: 'MATCHES' })) },
   } as unknown as DebateCheckpoint;
@@ -181,6 +190,20 @@ for (const side of SIDES) {
     for (const p of r.pages) assert.ok(p.includes(KJV['Luke 1:27']) && p.includes(KJV['Matthew 1:16']) && p.includes(TWO_PART_FACT_RULE));
     assert.equal(r.sort.facts[0].terra_c?.split, true);
     assert.equal(r.warnings.includes('NO LAYERS'), false);
+  }));
+
+  test(`TP-10 ${side}: a verse laid with no quotation marks is found where its own words follow it, in the rounds of that side alone`, () => withEnv(BOTH, async () => {
+    const mine = side === 'DEFENDER' ? 'CR1' : 'DR1';
+    const theirs = side === 'DEFENDER' ? 'DR1' : 'CR1';
+    const bare = `[L3] Luke 1:27 ${KJV['Luke 1:27']}`;
+    assert.deepEqual(versesWithoutMarks({ [mine]: `footed on Luke 2:4 Luke 1:27 To a virgin espoused to a man whose` }, side).filter(v => standsIn(v.words, KJV['Luke 1:27'])).map(v => v.ref), ['Luke 1:27']);
+    assert.ok(standsIn(['the', "virgin's", 'name', 'was', 'mary'], KJV['Luke 1:27']));
+    const own = await runSort(side, FACT, line('Mary'), line('Mary'), { quotes: [], rounds: { [mine]: bare } });
+    assert.ok(own.pages[0].includes(`${QUOTED_ROWS_LABEL} Luke 1:27 "${KJV['Luke 1:27']}"`));
+    for (const rounds of [{ [theirs]: bare }, { [mine]: '[L3] Luke 1:27 names the house of David and the virgin by her name' }]) {
+      const no = await runSort(side, FACT, line('Mary'), line('Mary'), { quotes: [], rounds });
+      assert.ok(!no.pages[0].includes(QUOTED_ROWS_LABEL));
+    }
   }));
 
   test(`TP-5 ${side}: nothing is agreed where the persons differ, the person is refused, the first part is STATED, or the rows cannot be read; a refusal is recorded`, () => withEnv(BOTH, async () => {

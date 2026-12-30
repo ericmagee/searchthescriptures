@@ -103,9 +103,22 @@ export function refsQuotedBy(items: ReadonlyArray<Record<string, unknown>> | nul
   return [...new Set((items || []).filter(i => i.side === side && /^MATCHES\b/.test(String(i.status ?? ''))).map(i => String(i.ref ?? '').trim()).filter(Boolean))];
 }
 
+type Rounds = Record<string, string | null | undefined> | null | undefined;
+const roundsOf = (rounds: Rounds, side: BadTestimonySide): string =>
+  Object.entries(rounds || {}).filter(([k]) => (side === 'DEFENDER' ? /^CR\d/ : /^DR\d/).test(k)).map(([, t]) => String(t ?? '')).join('\n');
+const wordsOf = (s: string): string[] => plain(s).toLowerCase().replace(/[^a-z' ]+/g, ' ').split(' ').filter(w => /[a-z]/.test(w));
+
+/** The verses that this side laid with no quotation marks, "[L3] Luke 4:22 And all bare him witness, ...", each with the six words that follow it. They count only once `standsIn` has found those words in the verse. */
+export function versesWithoutMarks(rounds: Rounds, side: BadTestimonySide): Array<{ ref: string; words: string[] }> {
+  return [...roundsOf(rounds, side).matchAll(/\b((?:[1-3] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \d{1,3}:\d{1,3})\*{0,2}[:,]?\*{0,2} +(?=(\[?[A-Za-z][^\n]{1,160}))/g)]
+    .map(m => ({ ref: m[1], words: wordsOf(m[2]).slice(0, 6) }))
+    .filter(x => x.words.length === 6);
+}
+export const standsIn = (words: string[], verse: string): boolean => ` ${wordsOf(verse).join(' ')} `.includes(` ${words.join(' ')} `);
+
 /** The verses that this side quoted in its rounds by "Matthew 13:55 (" or "Matthew 13:55: " and the words, a form that the check of the quotations can pass over. */
-export function refsQuotedInRounds(rounds: Record<string, string | null | undefined> | null | undefined, side: BadTestimonySide): string[] {
-  const text = Object.entries(rounds || {}).filter(([k]) => (side === 'DEFENDER' ? /^CR\d/ : /^DR\d/).test(k)).map(([, t]) => String(t ?? '')).join('\n');
+export function refsQuotedInRounds(rounds: Rounds, side: BadTestimonySide): string[] {
+  const text = roundsOf(rounds, side);
   return [...new Set([...text.matchAll(/\b((?:[1-3] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \d{1,3}:\d{1,3}(?:\s?[-\u2013]\s?\d{1,3})?)\*{0,2}[:,]?\*{0,2}\s*\(?\s*["\u201c]/g)].map(m => m[1]))];
 }
 
@@ -132,7 +145,10 @@ export function rowsForFact(topic: string, fact: string, rows: QuotedRow[]): Quo
   const near = all.filter(n => rows.some(r => holds(r, n) && subject.some(x => holds(r, x))));
   const told = near.length ? near : all;
   const names = [...new Set([...persons, ...told])];
-  return withDescent(rows.filter(r => names.some(n => holds(r, n))), rows);
+  // Where a row tells the person together with the one of the topic, a step of a descent that does not name that one tells another man of the same name (Luke 3:30).
+  const beside = (r: QuotedRow): boolean => subject.some(x => holds(r, x));
+  const another = (r: QuotedRow, n: string): boolean => DESCENT.test(r.text) && !beside(r) && rows.some(o => o !== r && holds(o, n) && beside(o));
+  return withDescent(rows.filter(r => names.some(n => holds(r, n) && !another(r, n))), rows);
 }
 
 const DESCENT = /\bbegat\b|\bthe son\]? of\b/i;
