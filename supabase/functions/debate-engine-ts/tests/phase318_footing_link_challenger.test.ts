@@ -10,7 +10,8 @@ import { deriveSeatOutcome, renderLedgerMarkdown, validateJudgeLedger } from '..
 import { buildCentralEnforcerMessages, buildFinalOversightMessages, buildReconsiderationUserPrompt, buildVerdictLedgerJudgeMessages } from '../prompts/panel_prompts.ts';
 
 type Any = any;
-const set = (v: string): void => void Object.assign(process.env, { FOOTING_LINK_CHALLENGER_ENABLED: v, FOOTING_LINK_DEFENDER_ENABLED: '' });
+/** Ground (c) has its own test, phase346. */
+const set = (v: string): void => void Object.assign(process.env, { FOOTING_LINK_CHALLENGER_ENABLED: v, FOOTING_LINK_DEFENDER_ENABLED: '', GIVEN_FACT_DEFENDER_ENABLED: '', GIVEN_FACT_CHALLENGER_ENABLED: '' });
 const EMPTY: Any = { links: [], pressed_verses: [], collisions: [] };
 const text = (m: Any[]): string => m.map(z => z.content).join('\n');
 const pages = (): string[] => [text(buildVerdictLedgerJudgeMessages({ rounds: {} } as Any, EMPTY)), text(buildCentralEnforcerMessages({}, EMPTY)), text(buildFinalOversightMessages({}, [], [])), buildReconsiderationUserPrompt([])];

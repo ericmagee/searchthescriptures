@@ -3,6 +3,7 @@
  * and Wall 18529 part B, e). A judge that quotes only what the link concludes has shown no circular step. The same for
  * both sides. No grade is changed here.
  */
+import { givenFactLack } from './given_fact.ts';
 import { loose, quotationsOf, quotedPieces, blocksOfLink, blocksOfSide, underTags, versesOf, wordCount } from './side_blocks.ts';
 import type { Block, Rounds } from './side_blocks.ts';
 import { CIRCULAR_D3_GROUND, circularDraft3Enabled, linksNamedIn, withoutHeadName } from './circular_draft3.ts';
@@ -240,6 +241,8 @@ export function validateCircularGrounds(
     const link = findLink(links, e.id);
     if (!link || e.status !== 'UNFOOTED_L4') return [];
     const reason = e.reason || '';
+    // A fact taken as given is ground (c); its own form is asked for in `footing_shown.ts`.
+    if (givenFactLack(link.side, reason) !== null) return [];
     const lack = /\bcircular/i.test(reason.replace(NOT_CIRCULAR, ' '))
       ? circularReasonLack(reason, rounds, link, links, kjv)
       : /\bL(?:ayer\s*)?[1-3]\b|\blayers?\b/i.test(reason)

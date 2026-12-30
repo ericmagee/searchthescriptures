@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { buildUserPromptP6Audit, phase2P6AuditPrompt, PHASE2_P6_AUDIT_PROMPT } from '../core/bad_testimony_dashboard.ts';
 import { applyReadersLayersRule } from '../core/readers_layers_rule.ts';
 
+// The text held here is the one without ground (c), which has its own test, phase346.
+for (const n of ['GIVEN_FACT_DEFENDER_ENABLED', 'GIVEN_FACT_CHALLENGER_ENABLED']) delete process.env[n];
+
 const OLD = '"sentence":"<whole>"';
 const NEW = '"sentence":"<whole, from the SIGNED COMMITMENTS>"';
 const NAMES = ['AUDIT_FORM_NAMES_COMMITMENTS_ENABLED', 'READERS_ENFORCERS_LAYERS_RULE_ENABLED'];

@@ -15,6 +15,9 @@ import {
   WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5,
 } from '../prompts/panel_prompts.ts';
 
+// The text held here is the one without ground (c), which has its own test, phase346.
+for (const n of ['GIVEN_FACT_DEFENDER_ENABLED', 'GIVEN_FACT_CHALLENGER_ENABLED']) delete process.env[n];
+
 // Ground (a) is compared here with the whole stored rule; the words that ask for a quoted ground under (b) have their own test (phase155).
 delete process.env.CIRCULAR_GROUND_QUOTED_ENABLED;
 

@@ -156,6 +156,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'TWO_PART_FACT_DEFENDER_ENABLED',
   // The same on the facts of the Challenger.
   'TWO_PART_FACT_CHALLENGER_ENABLED',
+  // A Defender link that takes a fact as given which its rows do not give has no footing (the judges' page of the win of 12-18; Wall 21614).
+  'GIVEN_FACT_DEFENDER_ENABLED',
+  // The same for a Challenger link, in its own words.
+  'GIVEN_FACT_CHALLENGER_ENABLED',
 ];
 
 /**

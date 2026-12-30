@@ -8,6 +8,7 @@ import { extractMeansHeaderQuote } from './panel_artifacts.ts';
 import { challengerPremiseMapForRounds, findDr1KeystoneL4Block, hasDeclaredChallengerChain, ownLinkId, type CanonicalChecklist, type CanonicalPressedVerse, type LedgerSide } from './verdict_ledger.ts';
 import { TAKES_BACK_VERB } from './entry_reply.ts';
 import { belongsTo, isRuleLine, wordsWithdrawn } from './withdrawn_answer.ts';
+import { givenFactOnFor, withGivenFactForm, withGivenFactRecon } from './given_fact.ts';
 import { applyUndecidedToReconShownWords } from './undecided_presses.ts';
 
 type Rounds = Record<string, string | null | undefined>;
@@ -35,7 +36,7 @@ A broken link: quote the side's whole answer at the pressed verse, and for each 
 NEVER grade "MISSES" or a collision break by treating the opposing side's contested [L4] reading as bare [L1] text, and apply the identical scrutiny to Defender and Challenger alike.`;
 
 export function getEffectiveReconShownWords(): string {
-  return applyUndecidedToReconShownWords(RECON_SHOWN_WORDS);
+  return withGivenFactRecon(applyUndecidedToReconShownWords(RECON_SHOWN_WORDS));
 }
 
 /** Word for word from Wall 19150 A; the second sentence stands signed in Commitment 2. */
@@ -325,7 +326,7 @@ const FORMS: Record<Kind, string> = {
 };
 export function reconShownForms(prints: ReconPrint[]): string {
   const kinds = (['answer_check', 'link', 'collision'] as const).filter(k => prints.some(p => p.kind === k));
-  return `In each reply, before \`layers\`, ${kinds.map(k => FORMS[k]).join('; ')}.`;
+  return `In each reply, before \`layers\`, ${kinds.map(k => (k === 'link' ? withGivenFactForm(FORMS[k]) : FORMS[k])).join('; ')}.`;
 }
 
 export type ReconShown = Record<string, string>;
@@ -336,6 +337,7 @@ export function parseReconShown(raw: unknown): ReconShown[] {
 }
 
 const NO_SENTENCE = /^["'\s]*NO SENTENCE\b/i;
+const NO_ROW = /^["'\s]*NO ROW\b/i;
 const NO_LINK = /^["'\s]*NO LINK\b/i;
 /** A quote stands in a text when every piece of it does; an ellipsis parts it. */
 function stands(quote: string, texts: string[], normalizeQuotes = false): boolean {
@@ -452,13 +454,23 @@ export function reconShownFaults(p: ReconPrint, finalGrade: string, shown: Recon
         if (!stands(s.words || '', said, on)) faults.add('the circular step is not quoted from the rounds of that side');
         else if (back) faults.add(`that side withdrew the quoted step in [${back}]`);
       }
-      for (const layer of circular.length > 0 ? [] : ['L1', 'L2', 'L3'].filter(l => own.some(t => t.includes(`[${l}]`)))) {
+      const given_fact = givenFactOnFor(side) ? at(/GIVEN FACT/i) : [];
+      for (const s of given_fact) {
+        const back = takenBackIn(s.words || '', p.sides[0], rounds);
+        if (!stands(s.words || '', said, on)) faults.add('the words that take the fact as given are not quoted from the rounds of that side');
+        else if (back) faults.add(`that side withdrew the quoted words in [${back}]`);
+        const none = NO_ROW.test(s.link || '');
+        const gives = refsOf(s.link || '').length > 0 || stands(s.link || '', roundsOf('DEFENDER', rounds).concat(roundsOf('CHALLENGER', rounds)).map(r => r.text), on);
+        if (!none && !gives) faults.add('no words laid are quoted that give the fact, and NO ROW is not written');
+        else if (none && p.lift && grade === 'STANDS') faults.add('STANDS is given, and no words laid are quoted that give the fact');
+      }
+      for (const layer of circular.length > 0 || given_fact.length > 0 ? [] : ['L1', 'L2', 'L3'].filter(l => own.some(t => t.includes(`[${l}]`)))) {
         const given = at(new RegExp(`\\b${layer}\\b`, 'i'));
         if (!given.some(s => stands(s.words || '', own, on))) faults.add(`the [${layer}] of the block is not quoted`);
         else if (!given.some(s => NO_LINK.test(s.link || '') || stands(s.link || '', own, on))) faults.add(`the link from [${layer}] to the step is not quoted, and NO LINK is not written`);
       }
       // Ground (a) falls only where two or more are shown, each with its link (Wall 19167 C).
-      if (p.lift && grade === 'STANDS' && upper(p.judge_grade) === 'UNFOOTED_L4' && circular.length === 0) {
+      if (p.lift && grade === 'STANDS' && upper(p.judge_grade) === 'UNFOOTED_L4' && circular.length === 0 && given_fact.length === 0) {
         const linked = ['L1', 'L2', 'L3'].filter(l =>
           at(new RegExp(`\\b${l}\\b`, 'i')).some(s => stands(s.words || '', own, on) && !NO_LINK.test(s.link || '') && stands(s.link || '', own, on)));
         if (linked.length < 2) faults.add('STANDS is given, and fewer than two of the lower layers are quoted, each with its link to the step');

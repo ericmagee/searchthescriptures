@@ -1,4 +1,5 @@
 import { correctedItLine, noBesideAgreeLine, ownSheetQuestionsEnabled, ownSheetQuestionsOn } from './own_sheet_questions.ts';
+import { givenFactApart, withGivenFactAudit } from './given_fact.ts';
 import { layQuotedRows, samePerson, twoPartFactEnabled, twoPartFactOnFor, withTwoPartFact, type QuotedRows } from './two_part_fact.ts';
 import { markedSentenceOf, withoutActMark, type ApprovedActs } from './declared_act.ts';
 import { answerRefused, refusedLineOf, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
@@ -11446,7 +11447,7 @@ export function findStatementVsGradePartings(
       Boolean(defWk.fault && chalWk.fault && defWk.fault !== 'NONE' && defWk.fault === chalWk.fault);
     const sameTestYes = defWk.same_test?.weakens === 'YES' || chalWk.same_test?.weakens === 'YES';
     const concedeSettles = concedeSettlesTwoMeasures([defId, defWk.fault, defLnk], [chalId, chalWk.fault, chalLnk], enteredConcededLinks);
-    if (!concedeSettles && defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
+    if (!concedeSettles && !givenFactApart([defWk.fault, defLnk], [chalWk.fault, chalLnk]) && defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
       const defSa = findSa('DEFENDER', 'WEAKEST');
       const chalSa = findSa('CHALLENGER', 'WEAKEST');
       const quotedSetApart =
@@ -11659,7 +11660,7 @@ export function checkJudgeCodeViolations(params: {
       Boolean(defWk.fault && chalWk.fault && defWk.fault !== 'NONE' && defWk.fault === chalWk.fault);
     const sameTestYes = defWk.same_test?.weakens === 'YES' || chalWk.same_test?.weakens === 'YES';
     const concedeSettles = concedeSettlesTwoMeasures([defId, defWk.fault, defLnk], [chalId, chalWk.fault, chalLnk], params.enteredConcededLinks);
-    if (!concedeSettles && defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
+    if (!concedeSettles && !givenFactApart([defWk.fault, defLnk], [chalWk.fault, chalLnk]) && defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
       const defSa = findStmtAnswer('DEFENDER', 'WEAKEST');
       const chalSa = findStmtAnswer('CHALLENGER', 'WEAKEST');
       const quotedSetApart =
@@ -12142,8 +12143,8 @@ export const auditFormNamesCommitmentsEnabled = (): boolean =>
   );
 export const phase2P6AuditPrompt = (): string =>
   auditFormNamesCommitmentsEnabled()
-    ? PHASE2_P6_AUDIT_PROMPT.replace('"sentence":"<whole>"', '"sentence":"<whole, from the SIGNED COMMITMENTS>"')
-    : PHASE2_P6_AUDIT_PROMPT;
+    ? withGivenFactAudit(PHASE2_P6_AUDIT_PROMPT).replace('"sentence":"<whole>"', '"sentence":"<whole, from the SIGNED COMMITMENTS>"')
+    : withGivenFactAudit(PHASE2_P6_AUDIT_PROMPT);
 
 /**
  * Draft 11 P6: matches GLM and Luna P6 replies for one judge.

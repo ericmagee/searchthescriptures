@@ -67,6 +67,7 @@ import { missGroundFields, missGroundLines } from '../core/miss_ground_page.ts';
 import { findingRuleLines, withFindingFields, type FindingSides } from '../core/finding_rules.ts';
 import { openWordsLines, openWordsText, withOpenWordsInForm } from '../core/open_words_page.ts';
 import { footingLinkLines } from '../core/footing_link_page.ts';
+import { withGivenFactFault, withGivenFactGround, withGivenFactVeto } from '../core/given_fact.ts';
 import { CHANGED_CHECK_OPENING, changedCheckItem, isChangedCheckReturn } from '../core/changed_checks.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 import {
@@ -1186,13 +1187,15 @@ export const WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5 =
   'Grade "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" ONLY when the pressed 1611 KJV witnesses read together actually contradict or exclude the link -- never merely because a verse does not state the link or leaves an inferred act unstated (when both readings remain open on the quoted text, grade "UNDERDETERMINED").';
 
 export function getWaveBjL4FootingAndExclusionRule(): string {
-  return applyUndecidedToFootingRule(
-    collisionWords(
-      gradeWordsDraft3(
-        gradeWordsWithGround(
-          commit12GroundADraft5Enabled() ? WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5 : WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
+  return withGivenFactGround(
+    applyUndecidedToFootingRule(
+      collisionWords(
+        gradeWordsDraft3(
+          gradeWordsWithGround(
+            commit12GroundADraft5Enabled() ? WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE_DRAFT5 : WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE,
+          ),
+          circularAnswerRule(),
         ),
-        circularAnswerRule(),
       ),
     ),
   );
@@ -2006,7 +2009,7 @@ export function buildPhase2StatementRuleText(): string {
   const afterSecondAnchor = 'For each side, name its strongest point and its weakest point in this debate.';
   const oldLast = 'The statement is not a grade, changes no grade and names no side as holding.';
   return PHASE1_STATEMENT_RULE_S1
-    .replace(afterSecondAnchor, `${afterSecondAnchor} ${withStepWords(faultWordsDraft3(statementWordsWithGround(PHASE2_S1_STATEMENT_ADDITION)), 'the statement', 15)}`)
+    .replace(afterSecondAnchor, `${afterSecondAnchor} ${withStepWords(withGivenFactFault(faultWordsDraft3(statementWordsWithGround(PHASE2_S1_STATEMENT_ADDITION))), 'the statement', 15)}`)
     .replace(oldLast, PHASE2_S2_LAST_SENTENCE_NEW);
 }
 
@@ -2731,7 +2734,7 @@ export function buildReconsiderationUserPrompt(
         ? '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists, `rows_answered` answering every printed row of that side, and `missed_half` (words of the pressed verse left out) when that side\'s meaning is not ruled against.'
         : '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists.',
       ...missGroundLines('  * ', true),
-      ...footingLinkLines('  * ', 'grade'),
+      ...footingLinkLines('  * ', 'grade', undefined, true),
       ...breakShownLines('  * ', 'judge'),
       ...enforcerIsNoGround(),
       noRowLiftsFrozen('- KEYSTONE CONCEDE RULE (both sides): a side whose own words, in any round, speak against its own keystone or agree with the other side against it has conceded it. On a keystone the Central Enforcer grades `CONCEDED` on that ground, `HOLD` stands only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.'),
@@ -2768,7 +2771,7 @@ export function buildReconsiderationUserPrompt(
       ? '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists, `rows_answered` answering every printed row of that side, and `missed_half` (words of the pressed verse left out) when that side\'s meaning is not ruled against.'
       : '  * On `ACCEPT -> MISSES`, you MUST include verbatim `quoted_answer` copied from that side\'s laid answer block when an answer block exists.',
     ...missGroundLines('  * ', true),
-    ...footingLinkLines('  * ', 'grade'),
+    ...footingLinkLines('  * ', 'grade', undefined, true),
     ...breakShownLines('  * ', 'judge'),
     ...(prints.length > 0
       ? [reconWordsDraft3(getEffectiveReconShownWords()), ...(prints.some(p => p.lift) ? [LIFT_WORDS] : []), reconShownForms(prints)]
@@ -2892,9 +2895,9 @@ export function buildFinalOversightMessages(
     ...breakShownLines('- ', 'oversight'),
     '- ' +
       getEffectiveWaveBjL4FootingRule(undefined, true) +
-      oversightVetoWords(commit12GroundADraft5Enabled()
+      withGivenFactVeto(oversightVetoWords(commit12GroundADraft5Enabled()
         ? ' APPROVE "UNFOOTED_L4" when the [L4] fails the rule quoted in (a) or has circular footing under (b); VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the [L4] meets the rule quoted in (a) and no circular step under (b) is quoted, and VETO any "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" that relies on mere non-statement rather than proved textual exclusion.'
-        : ' APPROVE "UNFOOTED_L4" when grounded in fewer than two prior layers ([L1]-[L3]) or circular footing under (b); VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the block exhibits >=2 prior layers ([L1]-[L3]) and no circular step under (b) is quoted, and VETO any "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" that relies on mere non-statement rather than proved textual exclusion.'),
+        : ' APPROVE "UNFOOTED_L4" when grounded in fewer than two prior layers ([L1]-[L3]) or circular footing under (b); VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the block exhibits >=2 prior layers ([L1]-[L3]) and no circular step under (b) is quoted, and VETO any "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" that relies on mere non-statement rather than proved textual exclusion.')),
     ...[linkGradeWords('-')].filter(line => line !== '-'),
     withStepWords(noChangeWithStep(oversightWordsFrozen('- KEPT-LIMB & ONE-SENTENCE REWRITE CHECK (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (from the Challenger\'s declared [DR1] chain when declared, or [DR3] premise number k when no [DR1] chain was declared), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by link k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence). APPROVE a CONCEDED grade (including a Central Enforcer NARROWED_SPARED-to-CONCEDED override) when more than one Round 1 position sentence of the link was changed (a rewrite), when a later round replaced the Round 1 link with a different claim under the same link number, when a required Round 1 fact was surrendered in THE GRANTS LISTS with no kept words carrying the sentence, or when a NARROWED_SPARED entry omitted the quoted Round 1 sentence or kept words. VETO a CONCEDED grade if only one Round 1 position sentence was narrowed and the kept limb by itself still carries that sentence (or if a quoted opponent grant was misread as that side\'s own concession). A dropped Round 1 step counts as a changed sentence; count each once. On any NARROWED_SPARED link (blind or proposed by the Central Enforcer), emit "ENFORCE_CONCEDED" when more than one Round 1 position sentence or step was changed or dropped (a rewrite), or when the kept words by themselves do not carry the touched Round 1 sentence, quoting in `reason` each changed or dropped Round 1 sentence whole beside its later form (or marked dropped); otherwise emit "APPROVE". Keep "VETO" for blocking an ungrounded adverse grade ("CONCEDED", "UNFOOTED_L4", "MISSES", or "*_LINK_BROKEN").')), 'Final Oversight, the rule on kept words', 6, 9),
     noRowLiftsFrozen('- KEYSTONE CONCEDE CHECK (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic). Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED": emit "APPROVE" where it is graded so, and "ENFORCE_CONCEDED" where it is graded anything else, quoting in `reason` the keystone line and those words, each whole and with its round tag, with `layers` that show the rows that set the two apart. The kept-limb VETO above and the rule that only textual breaks count do not bar it. Where no such words stand, emit "APPROVE" for a keystone graded "STANDS". VETO a keystone graded "CONCEDED" on this ground only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.'),

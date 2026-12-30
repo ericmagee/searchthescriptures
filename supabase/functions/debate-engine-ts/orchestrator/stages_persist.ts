@@ -1,4 +1,5 @@
 import { frozenKeystoneEnabled, reportWordsFrozen } from '../core/frozen_keystone_words.ts';
+import { givenFactReport } from '../core/given_fact.ts';
 import { nullKeystones } from '../core/frozen_keystone.ts';
 import {
   buildCheckpointKjvAndLexiconMaps,
@@ -1043,7 +1044,7 @@ export function formatDebateMarkdown(
     '**What else decides a link.**',
     [
       commit12GroundADraft5Enabled()
-        ? `- **UNFOOTED_L4 and unanswered pressed witnesses.** A link is graded UNFOOTED_L4 (and counts as a failed link) when its [L4] fails the Chapter 2 rule ("${CHAPTER2_LAYER4_RULE_VERBATIM}") or rests on circular footing, or when a witness carried under PRESSED WITH: beside a numbered premise on the opposing list goes unanswered. Only a verse under PRESSED WITH: counts as a pressed witness; an incidental verse on a "cited in" line or mentioned in prose is not a witness and leaving it unanswered does not count.`
+        ? `- **UNFOOTED_L4 and unanswered pressed witnesses.** A link is graded UNFOOTED_L4 (and counts as a failed link) when its [L4] fails the Chapter 2 rule ("${CHAPTER2_LAYER4_RULE_VERBATIM}") or rests on circular footing, or when a witness carried under PRESSED WITH: beside a numbered premise on the opposing list goes unanswered. Only a verse under PRESSED WITH: counts as a pressed witness; an incidental verse on a "cited in" line or mentioned in prose is not a witness and leaving it unanswered does not count.${givenFactReport()}`
         : '- **UNFOOTED_L4 and unanswered pressed witnesses.** A link is graded UNFOOTED_L4 (and counts as a failed link) when it asserts a conclusion with no layer footing or fewer than two lower layers exhibited, or when a witness carried under PRESSED WITH: beside a numbered premise on the opposing list goes unanswered. Only a verse under PRESSED WITH: counts as a pressed witness; an incidental verse on a "cited in" line or mentioned in prose is not a witness and leaving it unanswered does not count.',
       withStepWords('- **CONCEDED.** A link is graded CONCEDED when that side explicitly surrenders the link, replaces its Round 1 claim with a different claim under the same link number, or enters its own grant of a fact that a Round 1 position sentence of that link needs with no kept words carrying it.', 'the report, CONCEDED', 28),
       withStepWords('- **NARROWING vs. REWRITE.** A narrowing touches at most one Round 1 position sentence of a link (a dropped Round 1 step counts as a changed sentence) and is NARROWED_SPARED only when the kept words by themselves still carry that touched sentence. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is graded CONCEDED. Up to two valid narrowings are spared; each narrowing after the second counts as a failed link.', 'the report, NARROWING', 29, 30),
