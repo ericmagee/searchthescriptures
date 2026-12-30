@@ -144,6 +144,7 @@ export const WORKING_BUILDS: readonly string[] = [
   'CHECK_NAMES_ITS_VERSE_CHALLENGER_ENABLED',
   // Reconsideration shown quotes normalize boundary single marks beside double marks and accept the named MEANS part in the judge's own words (Wall 21516 B).
   'RECON_SHOWN_PART_DEFENDER_ENABLED',
+  'RECON_SHOWN_PART_CHALLENGER_ENABLED',
 ];
 
 /**
