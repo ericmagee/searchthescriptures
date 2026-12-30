@@ -25,9 +25,9 @@ const SAME_PROCESS =
 const CURE_LINE =
   '2026-12-29 15:46 CST: "Yes, add it as written" (card: "Add this one sentence to the Challenger\'s page before you launch?", WALL-21198)';
 
-/** The lines on the declared act (words: WALL-21338). They go live only after the operator has seen the exact words. */
+/** The lines on the declared act (words: WALL-21338). The operator read the exact words before his yes. */
 const THE_ACT =
-  '2026-12-29 19:52 CST: "Yes, build and test it" (card on the declared act, WALL-21328)';
+  '2026-12-30 05:27 CST: "Yes, as written" (card: "Put the declared act live with these exact words?", WALL-21544)';
 
 /** The seat files, whole. */
 export const PROMPT_SUMS: LockedText[] = [
