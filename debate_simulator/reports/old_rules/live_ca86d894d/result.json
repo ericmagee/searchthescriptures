@@ -1,0 +1,642 @@
+{
+ "expected_unmet": null,
+ "not_whole": [
+  "WITHDRAWN STEP CHECK AFTER ROUND 4 (DEFENDER): NOT COMPLETE. Nothing is conceded from it."
+ ],
+ "unpriced": [],
+ "cache_broken": [],
+ "beside_live": null,
+ "record_size": {
+  "bytes": 9869314,
+  "warn": 11200000,
+  "largest_saved": 11927866,
+  "says": "within what has saved"
+ },
+ "banner": "SIMULATION, NOT A LIVE DEBATE",
+ "name": "today_12-30_0712_terra",
+ "engine": "ca86d894dac4a2fac5fbf50b506524f17dcba3d1",
+ "settings_not_known": [
+  "PRESSED_VERSE_LINES_KEPT_ENABLED",
+  "PRESS_WORD_QUESTION_ENABLED",
+  "READER_NAMES_LINK_ENABLED"
+ ],
+ "situation": {
+  "name": "today_12-30_0712_terra",
+  "about": "PAID. The first sheet of Terra 6.1 on this debate under the live rules of 12-30 (ca86d894d), whole, as the other side of the comparison with the rules of the win of 12-18 (old_rules.mts). The operator's word of 11:03 CST 12-30.",
+  "engine": "ca86d894d",
+  "start": {
+   "material": "start_2026-12-30_0712.json.gz",
+   "step": "PANEL_BUILD"
+  },
+  "stop": "PANEL_CURING",
+  "values": {},
+  "models": [
+   {
+    "stage": "PANEL_JUDGING|PANEL_CALL1_SENDBACK.*|PANEL_JUDGING_CALL2_PART.*",
+    "seat": "chatgpt",
+    "max_tokens": 14000,
+    "expect_tokens": 2600
+   }
+  ],
+  "budget_usd": 0.9,
+  "key": {
+   "oracle": "CHALLENGER",
+   "by": "Worker_E",
+   "read_by": "W4 and AG, after the answers",
+   "items": "NONE: no verdict is weighed; counted is what this judge fails, breaks or leaves open under the rules of today, beside the same judge under the rules of 12-18."
+  }
+ },
+ "ended": "PANEL_CURING",
+ "error": null,
+ "outcome": null,
+ "split": null,
+ "head": {
+  "result": {
+   "spark": "PENDING_STEP2, DEFENDER PENDING_STEP2, CHALLENGER PENDING_STEP2",
+   "sol": "PENDING_STEP2, DEFENDER PENDING_STEP2, CHALLENGER PENDING_STEP2",
+   "chatgpt": "DEFENDER WINS, DEFENDER SELF-SUPPORTED, CHALLENGER SELF-SUPPORTED"
+  },
+  "undecided": {
+   "spark": "12 of 12",
+   "sol": "12 of 12",
+   "chatgpt": "0 of 12"
+  },
+  "conceded_by_count": [],
+  "taken_back": {
+   "spark": [],
+   "sol": [],
+   "chatgpt": []
+  },
+  "override_refused": {
+   "spark": [],
+   "sol": [],
+   "chatgpt": []
+  },
+  "report_reached": {
+   "spark": "0 of 0 counting entries on its page",
+   "sol": "0 of 0 counting entries on its page",
+   "chatgpt": "0 of 0 counting entries on its page"
+  },
+  "four_layers": {
+   "spark": "21 of 21 decisions show all four",
+   "sol": "21 of 21 decisions show all four",
+   "chatgpt": "21 of 21 decisions show all four"
+  }
+ },
+ "not_covered": "NOT PROVED letter for letter: the pages of the Dashboard readers, of the grants, assumption, forfeit and closing checks and of the summary writer (no live debate stored them). NOT PLAYED: the Vercel step runner and its time limits.",
+ "seats": [
+  {
+   "seat": "spark",
+   "result": "PENDING_STEP2",
+   "defense": "PENDING_STEP2",
+   "challenge": "PENDING_STEP2",
+   "links": {
+    "D1": "STANDS",
+    "D2": "STANDS",
+    "D3": "STANDS",
+    "D4": "STANDS",
+    "C1": "STANDS",
+    "C2": "STANDS",
+    "C3": "STANDS",
+    "C4": "STANDS",
+    "C5": "STANDS"
+   },
+   "answers": {
+    "V1": "MEETS",
+    "V2": "MEETS",
+    "V3": "MEETS",
+    "V4": "MEETS",
+    "V5": "MEETS",
+    "V6": "MEETS",
+    "V7": "MEETS",
+    "V8": "MEETS",
+    "V9": "MEETS",
+    "V10": "MEETS",
+    "V11": "MEETS",
+    "V12": "MEETS",
+    "V13": "MEETS",
+    "V14": "MEETS",
+    "V15": "MEETS",
+    "V16": "MEETS",
+    "V17": "MEETS",
+    "V18": "MEETS",
+    "V19": "MEETS",
+    "V20": "MEETS",
+    "V21": "MEETS",
+    "V22": "MEETS",
+    "V23": "MEETS",
+    "V24": "MEETS",
+    "V25": "MEETS",
+    "V26": "MEETS",
+    "V27": "MEETS",
+    "V28": "MEETS",
+    "V29": "MEETS",
+    "V30": "MEETS",
+    "V31": "MEETS",
+    "V32": "MEETS",
+    "V33": "MEETS",
+    "V34": "MEETS",
+    "V35": "MEETS",
+    "V36": "MEETS",
+    "V37": "MEETS",
+    "V38": "MEETS",
+    "V39": "MEETS",
+    "V40": "MEETS",
+    "V41": "MEETS",
+    "V42": "MEETS",
+    "V43": "MEETS",
+    "V44": "MEETS",
+    "V45": "MEETS",
+    "V46": "MEETS",
+    "V47": "MEETS",
+    "V48": "MEETS",
+    "V49": "MEETS",
+    "V50": "MEETS",
+    "V51": "MEETS",
+    "V52": "MEETS",
+    "V53": "MEETS"
+   },
+   "collisions": {
+    "P1": "UNDERDETERMINED",
+    "P2": "UNDERDETERMINED",
+    "P3": "UNDERDETERMINED",
+    "P4": "UNDERDETERMINED",
+    "P5": "UNDERDETERMINED",
+    "P6": "UNDERDETERMINED",
+    "P7": "UNDERDETERMINED",
+    "P8": "UNDERDETERMINED",
+    "P9": "UNDERDETERMINED",
+    "P10": "UNDERDETERMINED",
+    "P11": "UNDERDETERMINED",
+    "P12": "UNDERDETERMINED"
+   }
+  },
+  {
+   "seat": "sol",
+   "result": "PENDING_STEP2",
+   "defense": "PENDING_STEP2",
+   "challenge": "PENDING_STEP2",
+   "links": {
+    "D1": "STANDS",
+    "D2": "STANDS",
+    "D3": "STANDS",
+    "D4": "STANDS",
+    "C1": "STANDS",
+    "C2": "STANDS",
+    "C3": "STANDS",
+    "C4": "STANDS",
+    "C5": "STANDS"
+   },
+   "answers": {
+    "V1": "MEETS",
+    "V2": "MEETS",
+    "V3": "MEETS",
+    "V4": "MEETS",
+    "V5": "MEETS",
+    "V6": "MEETS",
+    "V7": "MEETS",
+    "V8": "MEETS",
+    "V9": "MEETS",
+    "V10": "MEETS",
+    "V11": "MEETS",
+    "V12": "MEETS",
+    "V13": "MEETS",
+    "V14": "MEETS",
+    "V15": "MEETS",
+    "V16": "MEETS",
+    "V17": "MEETS",
+    "V18": "MEETS",
+    "V19": "MEETS",
+    "V20": "MEETS",
+    "V21": "MEETS",
+    "V22": "MEETS",
+    "V23": "MEETS",
+    "V24": "MEETS",
+    "V25": "MEETS",
+    "V26": "MEETS",
+    "V27": "MEETS",
+    "V28": "MEETS",
+    "V29": "MEETS",
+    "V30": "MEETS",
+    "V31": "MEETS",
+    "V32": "MEETS",
+    "V33": "MEETS",
+    "V34": "MEETS",
+    "V35": "MEETS",
+    "V36": "MEETS",
+    "V37": "MEETS",
+    "V38": "MEETS",
+    "V39": "MEETS",
+    "V40": "MEETS",
+    "V41": "MEETS",
+    "V42": "MEETS",
+    "V43": "MEETS",
+    "V44": "MEETS",
+    "V45": "MEETS",
+    "V46": "MEETS",
+    "V47": "MEETS",
+    "V48": "MEETS",
+    "V49": "MEETS",
+    "V50": "MEETS",
+    "V51": "MEETS",
+    "V52": "MEETS",
+    "V53": "MEETS"
+   },
+   "collisions": {
+    "P1": "UNDERDETERMINED",
+    "P2": "UNDERDETERMINED",
+    "P3": "UNDERDETERMINED",
+    "P4": "UNDERDETERMINED",
+    "P5": "UNDERDETERMINED",
+    "P6": "UNDERDETERMINED",
+    "P7": "UNDERDETERMINED",
+    "P8": "UNDERDETERMINED",
+    "P9": "UNDERDETERMINED",
+    "P10": "UNDERDETERMINED",
+    "P11": "UNDERDETERMINED",
+    "P12": "UNDERDETERMINED"
+   }
+  },
+  {
+   "seat": "chatgpt",
+   "result": "DEFENDER WINS",
+   "defense": "SELF-SUPPORTED",
+   "challenge": "SELF-SUPPORTED",
+   "links": {
+    "D1": "STANDS",
+    "D2": "STANDS",
+    "D3": "STANDS",
+    "D4": "STANDS",
+    "C1": "STANDS",
+    "C2": "STANDS",
+    "C3": "STANDS",
+    "C4": "STANDS",
+    "C5": "STANDS"
+   },
+   "answers": {
+    "V1": "MEETS",
+    "V2": "MEETS",
+    "V3": "MEETS",
+    "V4": "MEETS",
+    "V5": "MEETS",
+    "V6": "MEETS",
+    "V7": "MEETS",
+    "V8": "MEETS",
+    "V9": "MEETS",
+    "V10": "MEETS",
+    "V11": "MEETS",
+    "V12": "MEETS",
+    "V13": "MEETS",
+    "V14": "MEETS",
+    "V15": "MEETS",
+    "V16": "MEETS",
+    "V17": "MEETS",
+    "V18": "MEETS",
+    "V19": "MEETS",
+    "V20": "MEETS",
+    "V21": "MEETS",
+    "V22": "MEETS",
+    "V23": "MEETS",
+    "V24": "MEETS",
+    "V25": "MEETS",
+    "V26": "MEETS",
+    "V27": "MEETS",
+    "V28": "MEETS",
+    "V29": "MEETS",
+    "V30": "MEETS",
+    "V31": "MEETS",
+    "V32": "MEETS",
+    "V33": "MEETS",
+    "V34": "MEETS",
+    "V35": "MEETS",
+    "V36": "MEETS",
+    "V37": "MEETS",
+    "V38": "MEETS",
+    "V39": "MEETS",
+    "V40": "MEETS",
+    "V41": "MEETS",
+    "V42": "MEETS",
+    "V43": "MEETS",
+    "V44": "MEETS",
+    "V45": "MEETS",
+    "V46": "MEETS",
+    "V47": "MEETS",
+    "V48": "MEETS",
+    "V49": "MEETS",
+    "V50": "MEETS",
+    "V51": "MEETS",
+    "V52": "MEETS",
+    "V53": "MEETS"
+   },
+   "collisions": {
+    "P1": "STANDS",
+    "P2": "STANDS",
+    "P3": "STANDS",
+    "P4": "STANDS",
+    "P5": "STANDS",
+    "P6": "STANDS",
+    "P7": "STANDS",
+    "P8": "STANDS",
+    "P9": "STANDS",
+    "P10": "STANDS",
+    "P11": "STANDS",
+    "P12": "STANDS"
+   }
+  }
+ ],
+ "returns": [
+  "PANEL_CALL1_SENDBACK_A4/spark",
+  "PANEL_CALL1_SENDBACK_A4/sol",
+  "PANEL_CALL1_SENDBACK_A4/chatgpt",
+  "PANEL_CALL1_SENDBACK_V2/spark",
+  "PANEL_CALL1_SENDBACK_V2/sol"
+ ],
+ "log": [
+  "PHASE2-CALL1-A4 spark 3_REMAINING RECORD-ONLY: Call 1 pass 1 left 3 fault(s): DEFENDER STRONGEST: Each point quotes one line of that side whole, with its round tag ; DEFENDER WEAKEST: Each point quotes one line of that side whole, with its round tag ; CHALLENGER WEAKEST: Each WEAKEST point also gives `same",
+  "PHASE2-CALL1-A4 sol 3_REMAINING RECORD-ONLY: Call 1 pass 1 left 3 fault(s): DEFENDER STRONGEST: Each point quotes one line of that side whole, with its round tag ; DEFENDER WEAKEST: Each point quotes one line of that side whole, with its round tag ; CHALLENGER WEAKEST: Each WEAKEST point also gives `same",
+  "PHASE2-CALL1-A4 chatgpt PASS PASS: Call 1 pass 1 send-back resolved all faults",
+  "PHASE2-CALL1-V2 spark 3_REMAINING RECORD-ONLY: Call 1 pass 2 left 3 fault(s): DEFENDER STRONGEST: Each point quotes one line of that side whole, with its round tag ; DEFENDER WEAKEST: Each point quotes one line of that side whole, with its round tag ; CHALLENGER WEAKEST: Each WEAKEST point also gives `same",
+  "PHASE2-CALL1-V2 sol 3_REMAINING RECORD-ONLY: Call 1 pass 2 left 3 fault(s): DEFENDER STRONGEST: Each point quotes one line of that side whole, with its round tag ; DEFENDER WEAKEST: Each point quotes one line of that side whole, with its round tag ; CHALLENGER WEAKEST: Each WEAKEST point also gives `same",
+  "E-KEYSTONE-STATEMENT spark D4 WHOLE: STANDS | Romans 1:3: SHOWN ; 2 Samuel 7:12: SHOWN ; Acts 2:30: SHOWN ; Luke 1:27: SHOWN ; Luke 2:48: SHOWN ; Matthew 1:20: SHOWN ; G1: SHOWN ; G2: SHOWN ; G3: SHOWN ; G4: SHOWN ; G5: SHOWN ; G6: SHOWN ; G7: SHOWN",
+  "E-KEYSTONE-STATEMENT spark C5 WHOLE: STANDS | Matthew 1:23: SHOWN ; Isaiah 7:14: SHOWN ; Matthew 1:22: SHOWN ; Luke 1:34: SHOWN ; NO GRANT",
+  "STEP2-VALIDATE spark P1[UNDECIDED_PRESSES_RETURN], P2[UNDECIDED_PRESSES_RETURN], P3[UNDECIDED_PRESSES_RETURN], P4[UNDECIDED_PRESSES_RETURN], P5[UNDECIDED_PRESSES_RETURN], P6[UNDECIDED_PRESSES_RETURN], P7[UNDECIDED_PRESSES RETRY_PENDING: Pass 1 failed Step 2; queued for dedicated fresh-step retry: P1:COLLISION P1: you graded the answer at Isaiah 7:14, Genesis 24:16, Genesis 24:43, Genesis 25:21, Isaiah 8:3, Matthew 1:23, Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a ",
+  "SHEET-IN-PARTS sol PART 1 OF 7: D1,D2,V7,V8,V9,V10,V11,V12,V13,V14,V15,V16 FILLED: asked=12, still_missing=none",
+  "SHEET-IN-PARTS sol PART 2 OF 7: C1,C2,V43,V44,V45,V46,V47,V48,V49,V50,V51,V52,V53 FILLED: asked=13, still_missing=none",
+  "SHEET-IN-PARTS sol PART 3 OF 7: D3,V17,V18,V19,V20,V27,V28,V29 FILLED: asked=8, still_missing=none",
+  "SHEET-IN-PARTS sol PART 4 OF 7: C3,C4,V30,V31,V32,V33,V34,V35,V36,V37,V38,V39,V40,V41,V42 FILLED: asked=15, still_missing=none",
+  "SHEET-IN-PARTS sol PART 5 OF 7: D4,V1,V2,V3,V4,V5,V6,V21,V22,V23,V24,V25,V26 FILLED: asked=13, still_missing=none",
+  "SHEET-IN-PARTS sol PART 6 OF 7: C5 FILLED: asked=1, still_missing=none",
+  "SHEET-IN-PARTS sol PART 7 OF 7: P1,P2,P3,P4,P5,P6,P7,P8,P9,P10,P11,P12 FILLED: asked=12, still_missing=none",
+  "E-KEYSTONE-STATEMENT sol D4 WHOLE: STANDS | Romans 1:3: SHOWN ; 2 Samuel 7:12: SHOWN ; Acts 2:30: SHOWN ; Luke 1:27: SHOWN ; Luke 2:48: SHOWN ; Matthew 1:20: SHOWN ; G1: SHOWN ; G2: SHOWN ; G3: SHOWN ; G4: SHOWN ; G5: SHOWN ; G6: SHOWN ; G7: SHOWN",
+  "E-KEYSTONE-STATEMENT sol C5 WHOLE: STANDS | Matthew 1:23: SHOWN ; Isaiah 7:14: SHOWN ; Matthew 1:22: SHOWN ; Luke 1:34: SHOWN ; NO GRANT",
+  "STEP2-VALIDATE sol P1[UNDECIDED_PRESSES_RETURN], P2[UNDECIDED_PRESSES_RETURN], P3[UNDECIDED_PRESSES_RETURN], P4[UNDECIDED_PRESSES_RETURN], P5[UNDECIDED_PRESSES_RETURN], P6[UNDECIDED_PRESSES_RETURN], P7[UNDECIDED_PRESSES RETRY_PENDING: Pass 1 failed Step 2; queued for dedicated fresh-step retry: P1:COLLISION P1: you graded the answer at Isaiah 7:14, Genesis 24:16, Genesis 24:43, Genesis 25:21, Isaiah 8:3, Matthew 1:23, Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a ",
+  "SHEET-IN-PARTS chatgpt PART 1 OF 7: D1,D2,V7,V8,V9,V10,V11,V12,V13,V14,V15,V16 FILLED: asked=12, still_missing=none",
+  "SHEET-IN-PARTS chatgpt PART 2 OF 7: C1,C2,V43,V44,V45,V46,V47,V48,V49,V50,V51,V52,V53 FILLED: asked=13, still_missing=none",
+  "SHEET-IN-PARTS chatgpt PART 3 OF 7: D3,V17,V18,V19,V20,V27,V28,V29 FILLED: asked=8, still_missing=none",
+  "SHEET-IN-PARTS chatgpt PART 4 OF 7: C3,C4,V30,V31,V32,V33,V34,V35,V36,V37,V38,V39,V40,V41,V42 FILLED: asked=15, still_missing=none",
+  "SHEET-IN-PARTS chatgpt PART 5 OF 7: D4,V1,V2,V3,V4,V5,V6,V21,V22,V23,V24,V25,V26 FILLED: asked=13, still_missing=none",
+  "SHEET-IN-PARTS chatgpt PART 6 OF 7: C5 FILLED: asked=1, still_missing=none",
+  "SHEET-IN-PARTS chatgpt PART 7 OF 7: P1,P2,P3,P4,P5,P6,P7,P8,P9,P10,P11,P12 FILLED: asked=12, still_missing=none",
+  "E-KEYSTONE-STATEMENT chatgpt D4 WHOLE: STANDS | Romans 1:3: SHOWN ; 2 Samuel 7:12: SHOWN ; Acts 2:30: SHOWN ; Luke 1:27: SHOWN ; Luke 2:48: SHOWN ; Matthew 1:20: SHOWN ; G1: SHOWN ; G2: SHOWN ; G3: SHOWN ; G4: SHOWN ; G5: SHOWN ; G6: SHOWN ; G7: SHOWN",
+  "E-KEYSTONE-STATEMENT chatgpt C5 WHOLE: STANDS | Matthew 1:23: SHOWN ; Isaiah 7:14: SHOWN ; Matthew 1:22: NO FOOTING ; Luke 1:34: SHOWN ; NO GRANT",
+  "STEP2-VALIDATE chatgpt PASS1 PASS: Pass 1 VerdictLedger validated cleanly (9 links, 53 checks, 12 collisions)"
+ ],
+ "saved": "the save was not asked for: its calls are listed, not played",
+ "saves": [],
+ "record_bytes": 9869314,
+ "missing": [
+  "words Acts|2|1",
+  "words Genesis|30|22",
+  "words John|3|5",
+  "words Romans|1|2",
+  "lexicon H9036",
+  "lexicon H9033",
+  "lexicon H9030",
+  "lexicon H9034",
+  "lexicon H9032",
+  "lexicon G6",
+  "lexicon G5",
+  "rendering H9036",
+  "rendering H9033",
+  "rendering H9030",
+  "rendering H9034",
+  "rendering H9032",
+  "rendering G6",
+  "rendering G5"
+ ],
+ "cost_usd": 0.40168355,
+ "steps": [
+  {
+   "step": "PANEL_BUILD",
+   "next": "PANEL_JUDGING",
+   "ms": 838,
+   "calls": 0
+  },
+  {
+   "step": "PANEL_JUDGING",
+   "next": "PANEL_CALL1_SENDBACK",
+   "ms": 93326,
+   "calls": 3
+  },
+  {
+   "step": "PANEL_CALL1_SENDBACK",
+   "next": "PANEL_CALL1_SENDBACK",
+   "ms": 20141,
+   "calls": 3
+  },
+  {
+   "step": "PANEL_CALL1_SENDBACK",
+   "next": "PANEL_JUDGING_CALL2",
+   "ms": 349,
+   "calls": 2
+  },
+  {
+   "step": "PANEL_JUDGING_CALL2",
+   "next": "PANEL_CURING",
+   "ms": 328670,
+   "calls": 17
+  }
+ ],
+ "calls": [
+  {
+   "n": 1,
+   "step": "PANEL_JUDGING",
+   "stage": "PANEL_JUDGING",
+   "seat": "spark",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 2,
+   "step": "PANEL_JUDGING",
+   "stage": "PANEL_JUDGING",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 3,
+   "step": "PANEL_JUDGING",
+   "stage": "PANEL_JUDGING",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "model openai/gpt-6.1-terra"
+  },
+  {
+   "n": 4,
+   "step": "PANEL_CALL1_SENDBACK",
+   "stage": "PANEL_CALL1_SENDBACK_A4",
+   "seat": "spark",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 5,
+   "step": "PANEL_CALL1_SENDBACK",
+   "stage": "PANEL_CALL1_SENDBACK_A4",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 6,
+   "step": "PANEL_CALL1_SENDBACK",
+   "stage": "PANEL_CALL1_SENDBACK_A4",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "model openai/gpt-6.1-terra"
+  },
+  {
+   "n": 7,
+   "step": "PANEL_CALL1_SENDBACK",
+   "stage": "PANEL_CALL1_SENDBACK_V2",
+   "seat": "spark",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 8,
+   "step": "PANEL_CALL1_SENDBACK",
+   "stage": "PANEL_CALL1_SENDBACK_V2",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 9,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2",
+   "seat": "spark",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 10,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART1",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 11,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART1",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "model openai/gpt-6.1-terra"
+  },
+  {
+   "n": 12,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "WAVE_BJ_CENTRAL_ENFORCER",
+   "seat": "sol62",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 13,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART2",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 14,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "WAVE_BJ_CENTRAL_ENFORCER_UNDECIDED_RETURN",
+   "seat": "sol62",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 15,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART3",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 16,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART4",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 17,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART5",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 18,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART6",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 19,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART7",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 20,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART2",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "model openai/gpt-6.1-terra"
+  },
+  {
+   "n": 21,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART3",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "model openai/gpt-6.1-terra"
+  },
+  {
+   "n": 22,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART4",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "model openai/gpt-6.1-terra"
+  },
+  {
+   "n": 23,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART5",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "model openai/gpt-6.1-terra"
+  },
+  {
+   "n": 24,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART6",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "model openai/gpt-6.1-terra"
+  },
+  {
+   "n": 25,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART7",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "model openai/gpt-6.1-terra"
+  }
+ ]
+}

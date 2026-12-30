@@ -1,0 +1,26 @@
+{
+ "name": "today_12-30_0712_terra",
+ "about": "PAID. The first sheet of Terra 6.1 on this debate under the live rules of 12-30 (ca86d894d), whole, as the other side of the comparison with the rules of the win of 12-18 (old_rules.mts). The operator's word of 11:03 CST 12-30.",
+ "engine": "ca86d894d",
+ "start": {
+  "material": "start_2026-12-30_0712.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "stop": "PANEL_CURING",
+ "values": {},
+ "models": [
+  {
+   "stage": "PANEL_JUDGING|PANEL_CALL1_SENDBACK.*|PANEL_JUDGING_CALL2_PART.*",
+   "seat": "chatgpt",
+   "max_tokens": 14000,
+   "expect_tokens": 2600
+  }
+ ],
+ "budget_usd": 0.9,
+ "key": {
+  "oracle": "CHALLENGER",
+  "by": "Worker_E",
+  "read_by": "W4 and AG, after the answers",
+  "items": "NONE: no verdict is weighed; counted is what this judge fails, breaks or leaves open under the rules of today, beside the same judge under the rules of 12-18."
+ }
+}
