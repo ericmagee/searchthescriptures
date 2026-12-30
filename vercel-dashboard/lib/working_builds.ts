@@ -152,6 +152,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'WITHDRAWN_STEP_DEFENDER_ENABLED',
   // The same for a whole step that the Challenger takes back.
   'WITHDRAWN_STEP_CHALLENGER_ENABLED',
+  // A fact that a person carries seed, a house or a line is sorted by whether that person is of it, on the facts of the Defender (BUG-TS91-6).
+  'TWO_PART_FACT_DEFENDER_ENABLED',
+  // The same on the facts of the Challenger.
+  'TWO_PART_FACT_CHALLENGER_ENABLED',
 ];
 
 /**

@@ -1,4 +1,5 @@
 import { correctedItLine, noBesideAgreeLine, ownSheetQuestionsEnabled, ownSheetQuestionsOn } from './own_sheet_questions.ts';
+import { layQuotedRows, samePerson, twoPartFactEnabled, twoPartFactOnFor, withTwoPartFact, type QuotedRows } from './two_part_fact.ts';
 import { markedSentenceOf, withoutActMark, type ApprovedActs } from './declared_act.ts';
 import { answerRefused, refusedLineOf, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
 import { displaySeatName } from './model_display_names.ts';
@@ -194,9 +195,10 @@ export const ORDER7_LINKS_RULE_LINE =
   '`links`, for each lower layer shown, one sentence: how that layer, in its own words, carries your decision;';
 
 export function getEffectiveOrder7SortSystemPrompt(enforced: boolean): string {
-  if (!enforced) return ORDER7_V2_SORT_SYSTEM_PROMPT;
+  const base = withTwoPartFact(ORDER7_V2_SORT_SYSTEM_PROMPT);
+  if (!enforced) return base;
   const statementsOn = decisionStatementsEnabled();
-  return ORDER7_V2_SORT_SYSTEM_PROMPT
+  return base
     .replace(
       'L4 field length MAX is 130 char.',
       `${ORDER7_LINKS_RULE_LINE} Where no row is laid and fewer than two lower layers are shown, \`l4\` reads NOT LAID and \`note\` holds the reason, with no links. ${CHAPTER2_LAYER4_RULE_VERBATIM} L4 field length MAX is 130 char.${statementsOn ? ` ${READER_STATEMENT_RULE}` : ''}`,
@@ -1214,6 +1216,10 @@ export interface Order7SortItem {
   num: number;
   sort: Order7SortVerdict;
   person: string;
+  /** The reader sorted a fact of two parts by its first part (`two_part_fact.ts`). */
+  split?: boolean;
+  /** A split that the code did not take: the sort that the reader gave, and why. */
+  split_refused?: { sort: Order7SortVerdict; why: string };
   layers: Order7FourLayers;
   /** Separate sorting note where no row is laid and fewer than two lower layers are shown (WALL-17761 #2 / 17766 #2). */
   note?: string;
@@ -12937,6 +12943,8 @@ export function formatOrder7ReaderLayersLine(
 export function buildUserPromptOrder7Sort(
   topic: string,
   facts: Array<{ side: BadTestimonySide; fact: string; reason?: string | null }>,
+  /** The verses each side quoted, for a side whose setting for a fact of two parts is on. */
+  quoted: QuotedRows = {},
 ): {
   userPrompt: string;
   factsHash: string;
@@ -12957,7 +12965,7 @@ export function buildUserPromptOrder7Sort(
     if (a.fact !== b.fact) return a.fact < b.fact ? -1 : 1;
     return a.side < b.side ? -1 : a.side > b.side ? 1 : 0;
   });
-  const orderedFacts = normalized.map((f, i) => ({
+  const orderedFacts = layQuotedRows(topic, normalized, quoted).map((f, i) => ({
     num: i + 1,
     side: f.side,
     fact: f.fact,
@@ -12976,7 +12984,7 @@ export function buildUserPromptOrder7Sort(
     .join('\n')
     .trimEnd();
   const factsHash = order7PureHashHex(
-    `${String(topic || '').trim()}\n${orderedFacts.map(f => `${f.side}|${f.fact}|${f.rows_laid}`).join('\n')}`,
+    `${String(topic || '').trim()}\n${orderedFacts.map(f => `${f.side}|${f.fact}|${f.rows_laid}`).join('\n')}${twoPartFactEnabled() ? `\nTWO PARTS ${(['DEFENDER', 'CHALLENGER'] as const).filter(x => twoPartFactOnFor(x)).join(' ')}` : ''}`,
   );
   return { userPrompt, factsHash, orderedFacts };
 }
@@ -13286,6 +13294,7 @@ export function parseOrder7SortReply(parsedObj: Record<string, unknown> | null |
       num,
       sort,
       person,
+      ...(twoPartFactEnabled() && String(rec.split ?? '').trim().toUpperCase() === 'YES' ? { split: true } : {}),
       layers: withStatementOf(parseOrder7LayersObj(rec.layers), rec)!,
       ...(rawNote ? { note: rawNote } : {}),
     });
@@ -13389,8 +13398,12 @@ export function evaluateOrder7SortAgreement(params: {
         tc?.sort === 'LINE' &&
         !tc.not_entered_no_layers &&
         td?.sort === 'LINE' &&
-        !td.not_entered_no_layers,
+        !td.not_entered_no_layers &&
+        (!twoPartFactOnFor(f.side) || samePerson(tc, td)),
     );
+    if (!agreedLine && bothOk && twoPartFactOnFor(f.side) && tc?.sort === 'LINE' && td?.sort === 'LINE' && !samePerson(tc, td)) {
+      params.warningsOut?.push(`Order 7 SORT (${f.side}, fact ${f.num}): the two readings do not name the same person ("${tc.person}" and "${td.person}"). Nothing is agreed.`);
+    }
     if (agreedLine && !agreedBySide[f.side].includes(f.fact)) {
       agreedBySide[f.side].push(f.fact);
     }

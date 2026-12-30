@@ -1,4 +1,5 @@
 import { approvedActsOf, withDeclaredActsIn } from '../core/declared_act.ts';
+import { refsQuotedBy, refsQuotedInRounds, takeSplits, twoPartFactOnFor, type QuotedRows } from '../core/two_part_fact.ts';
 import {
   WHOLE_ROUNDS_SYSTEM,
   changesToSendBack,
@@ -4508,6 +4509,37 @@ export async function ensureOrder7PostureSigned(params: {
   };
 }
 
+/** The verses that each side quoted, whole from the King James text, for the sides whose setting for a fact of two parts is on. */
+async function quotedRowsForSort(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+  sides: BadTestimonySide[],
+  warnings: string[],
+): Promise<QuotedRows> {
+  const out: QuotedRows = {};
+  await Promise.all(
+    sides.filter(side => twoPartFactOnFor(side)).map(async side => {
+      out[side] = null;
+      const checked = extractOrder7KeystoneRefs(refsQuotedBy(cp.grounding_full?.items, side).join('; '));
+      const seen = new Set(checked.map(r => r.key));
+      const refs = [...checked, ...extractOrder7KeystoneRefs(refsQuotedInRounds(cp.rounds as unknown as Record<string, string>, side).join('; ')).filter(r => !seen.has(r.key))];
+      const read = !cp.grounding_full || !transports.db?.readVersesByRefs
+        ? { ok: false as const, error: 'no check of the quotations, or no King James text' }
+        : refs.length === 0
+          ? { ok: true as const, rows: [] }
+          : await readOrder7VersesWithOneRetry(transports.db.readVersesByRefs, refs.map(r => ({ book: r.book, chapter: r.chapter, verse: r.verse })));
+      const text = new Map((read.ok ? read.rows : []).map(r => [`${String(r.book).trim()} ${r.chapter}:${r.verse}`.toLowerCase(), String(r.text || '').trim()]));
+      const missing = checked.filter(r => !text.get(r.key) && !text.get(r.ref.toLowerCase()));
+      if (!read.ok || missing.length > 0) {
+        warnings.push(`Order 7 SORT (${side}): the rows that side quoted could not be laid (${read.ok ? `no text for ${missing.map(r => r.ref).join(', ')}` : read.error.slice(0, 200)}). A split fact of that side reads OTHER.`);
+        return;
+      }
+      out[side] = refs.map(r => ({ ref: r.ref, text: text.get(r.key) || text.get(r.ref.toLowerCase()) || '' })).filter(r => r.text);
+    }),
+  );
+  return out;
+}
+
 export async function runOrder7PostureAndSort(params: {
   cp: DebateCheckpoint;
   transports: OrchestratorTransports;
@@ -4536,7 +4568,8 @@ export async function runOrder7PostureAndSort(params: {
           .filter((x): x is { side: BadTestimonySide; fact: string; reason: string | null } => x !== null)
       : [];
 
-  const { userPrompt, factsHash, orderedFacts } = buildUserPromptOrder7Sort(topic, rawFacts);
+  const quoted = await quotedRowsForSort(cp, transports, [...new Set(rawFacts.map(f => f.side))], warnings);
+  const { userPrompt, factsHash, orderedFacts } = buildUserPromptOrder7Sort(topic, rawFacts, quoted);
   if (orderedFacts.length === 0) {
     return {
       order7Posture: prevDash?.order7_posture ?? null,
@@ -4648,8 +4681,8 @@ export async function runOrder7PostureAndSort(params: {
     ),
   ]);
 
-  let terraCItems = cRes.record.attempt_status === 'OK' ? parseOrder7SortReply(cRes.parsedObj) : [];
-  let terraDItems = dRes.record.attempt_status === 'OK' ? parseOrder7SortReply(dRes.parsedObj) : [];
+  let terraCItems = cRes.record.attempt_status === 'OK' ? takeSplits(topic, parseOrder7SortReply(cRes.parsedObj), orderedFacts, quoted, 'terra-C', warnings) : [];
+  let terraDItems = dRes.record.attempt_status === 'OK' ? takeSplits(topic, parseOrder7SortReply(dRes.parsedObj), orderedFacts, quoted, 'terra-D', warnings) : [];
 
   // WALL-17686 A.1 / WALL-17701 Item 2: 1-shot send-back on ORDER7_SORT items lacking valid layers;
   // failed send-back call -> HELD (status='INCOMPLETE', held_sendback_error=true, enters nothing).
