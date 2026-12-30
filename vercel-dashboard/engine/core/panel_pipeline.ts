@@ -2020,20 +2020,23 @@ function e4lExtractLaidTransliterationMap(rt: string): Map<string, Set<string>> 
     }
     set.add(sn);
   };
-  // Pattern 1: Strong's number followed by a written/transliterated form on the sheet or in rounds:
-  // e.g. `G2590 karpos:`, `G4690 (sperma)`, `G4690 *sperma*`, `G4690 sperma ("seed")`, `G4690: sperma`.
+  // Pattern 1: Strong's number followed by a written/transliterated form on the same line:
+  // e.g. `G2590 karpos:`, `G4690 (sperma)`, `G4690 (sperma, "seed")`, `G4690 *sperma*`,
+  // `G4690 sperma ("seed")`, `G4690: sperma`. Excludes multi-word English glosses in parens
+  // like `G1080 (to procreate)` or `G3751 (physical loins)` and never crosses newlines (`BUG-TS90-7`).
   const afterRe =
-    /\b([GH]\d{1,5})\b(?:\s*[:=-]\s*[*_]*([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})[*_]*|\s+\(\s*[*_]*([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})[*_]*|\s+[*_]+([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})[*_]+|\s+([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})(?=\s*[:(,)]))/gi;
+    /\b([GH]\d{1,5})\b(?:[ \t]*[:=-][ \t]*[*_]*([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})[*_]*|[ \t]+\([ \t]*[*_]*([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})[*_]*(?=[ \t]*[,):;])|[ \t]+[*_]+([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})[*_]+|[ \t]+([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})(?=[ \t]*[:(,)]))/gi;
   for (const m of s.matchAll(afterRe)) {
     record(m[2] || m[3] || m[4] || m[5] || '', m[1]);
   }
-  // Pattern 2: unquoted written/transliterated form immediately before a Strong's number:
-  // e.g. `*karpos* (G2590`, `(ginosko, G1097`, `sperma (G4690)`, `zera', H2233`.
-  // Excludes quoted English glosses like `"seed" (G4690)` or `G4690, "seed"`.
+  // Pattern 2: unquoted written/transliterated form immediately before a Strong's number on the same line:
+  // e.g. `*karpos* (G2590)`, `*karpos* G2590`, `(ginosko, G1097)`, `sperma (G4690)`, `zera', H2233`.
+  // Requires explicit comma/paren punctuation or markdown emphasis (never bare prose like `beside G16`
+  // or cross-newline `GRANTS\n\nG1`) and excludes quoted English glosses like `"seed" (G4690)` (`BUG-TS90-7`).
   const beforeRe =
-    /(?<![A-Za-z0-9"\u201c])[*_]*([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})[*_]*(?![A-Za-z0-9"\u201d])(?:\s*,\s*|\s*\(\s*|\s+)\b([GH]\d{1,5})\b/gi;
+    /(?<![A-Za-z0-9"\u201c])(?:[*_]*([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})[*_]*(?![A-Za-z0-9"\u201d])(?:[ \t]*,[ \t]*|[ \t]*\([ \t]*)|[*_]+([A-Za-z\u00C0-\u024F\u1E00-\u1FFF][A-Za-z\u00C0-\u024F\u1E00-\u1FFF\u02bc\u02bb\u02be\u02bf'\u2019-]{1,})[*_]+(?![A-Za-z0-9"\u201d])[ \t]+)\b([GH]\d{1,5})\b/gi;
   for (const m of s.matchAll(beforeRe)) {
-    record(m[1], m[2]);
+    record(m[1] || m[2] || '', m[3]);
   }
   return out;
 }
