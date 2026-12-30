@@ -72,7 +72,7 @@ export async function loadEngine(commit: string, switches: Record<string, string
   const runner = await import(pathToFileURL(join(base, 'orchestrator/runner.ts')).href);
   const parts = await import(pathToFileURL(join(base, 'core/sheet_parts.ts')).href);
   const transports = await import(pathToFileURL(join(base, 'orchestrator/transports.ts')).href);
-  return { sha, base, not_known: not_known.filter((k: string) => !(k in switches)), on, runner, parts, transports };
+  return { sha, base, not_known: not_known.filter((k: string) => !(k in switches) && process.env[k] === undefined), on, runner, parts, transports };
 }
 
 /** The settings given on the command line, as they stand in the name of a run folder. Two plays of one commit under different settings never share a folder. */
