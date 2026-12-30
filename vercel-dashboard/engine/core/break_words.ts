@@ -3,6 +3,7 @@
  * the statement: Wall 20325 E and 20332 A 2). Both sides alike. They work with the words on undecided presses, under the
  * same setting, `UNDECIDED_PRESSES_FINAL_ENABLED`. While it is off, every page and check is as before. No grade is changed here.
  */
+import { withBrokenLinkRows } from './broken_link.ts';
 import { circularDraft3Enabled } from './circular_draft3.ts';
 import { decisionStatementsEnabled } from './decision_statements.ts';
 import { undecidedPressesFinalEnabled } from './undecided_switch.ts';
@@ -14,7 +15,7 @@ const testHolds = (): boolean => breakWordsEnabled() && !circularDraft3Enabled()
 export const testShownEnabled = (): boolean => testHolds() && decisionStatementsEnabled();
 
 const rowsOfABreak = (field: string, asked: string): string =>
-  `ROWS OF A BREAK (both sides alike): a break rests on the pressed verse and on each verse in \`layers.l3\`. For each of them, read what the side that holds the link answered on it, in any round, and did not withdraw. An answer says how the verse agrees with the link, or why it does not speak against it; a verse only quoted is not yet answered. For each verse so answered, \`${field}\` gives its reference, quotes the deciding words of that answer with their round tag, names the lower layer they cannot agree with, and says from the words of that layer why they cannot. A verse whose answer is not shown to fail carries nothing for the break. The break stands only where the verses that are left, read together, contradict or exclude the link; else it is no break, and ${asked}`;
+  withBrokenLinkRows(`ROWS OF A BREAK (both sides alike): a break rests on the pressed verse and on each verse in \`layers.l3\`. For each of them, read what the side that holds the link answered on it, in any round, and did not withdraw. An answer says how the verse agrees with the link, or why it does not speak against it; a verse only quoted is not yet answered. For each verse so answered, \`${field}\` gives its reference, quotes the deciding words of that answer with their round tag, names the lower layer they cannot agree with, and says from the words of that layer why they cannot. A verse whose answer is not shown to fail carries nothing for the break. The break stands only where the verses that are left, read together, contradict or exclude the link; else it is no break, and ${asked}`);
 
 /** The end of the judges' broken bar. */
 export const rowsOfABreakForJudges = (): string =>

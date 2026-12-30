@@ -16,7 +16,7 @@ import { mergeCentralEnforcerUndecidedReturn } from '../core/undecided_presses.t
 import { startSheetParts, takeSheetPartReply } from '../core/sheet_parts.ts';
 
 type Any = any;
-const ON = { FOOTING_LINK_CHALLENGER_ENABLED: '', BREAK_BY_MEANING_CHALLENGER_ENABLED: 'true', BREAK_BY_MEANING_DEFENDER_ENABLED: '', UNDECIDED_PRESSES_FINAL_ENABLED: 'true', DECISION_STATEMENTS_ENABLED: 'true' };
+const ON = { BROKEN_LINK_WORDS_DEFENDER_ENABLED: '', BROKEN_LINK_WORDS_CHALLENGER_ENABLED: '', FOOTING_LINK_CHALLENGER_ENABLED: '', BREAK_BY_MEANING_CHALLENGER_ENABLED: 'true', BREAK_BY_MEANING_DEFENDER_ENABLED: '', UNDECIDED_PRESSES_FINAL_ENABLED: 'true', DECISION_STATEMENTS_ENABLED: 'true' };
 const OFF = { ...ON, BREAK_BY_MEANING_CHALLENGER_ENABLED: '' };
 function withEnv<T>(env: Record<string, string>, f: () => T): T {
   const old = Object.fromEntries(Object.keys(env).map(k => [k, process.env[k]]));
