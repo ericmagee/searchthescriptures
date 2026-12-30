@@ -42,6 +42,8 @@ const CHANGED: Record<string, [string, string][]> = {
      "[L2] lexical list row"],
   ],
   C1: [
+    ["a mark, a capital or a spelling put right.",
+     "a mark, a capital or a spelling put right. NO CHANGE answers this rule only: a step withdrawn under the keystone is judged by the rule on withdrawn steps."],
     ["Each line gives the claim and the footing it exhibits.",
      "Each line but the last gives the claim and the footing it exhibits. YOUR KEYSTONE IS FROZEN. Your last link is your keystone, and it must be your own answer to the topic: a claim that a verse could speak against. Write KEYSTONE: straight after its number, then one claim sentence, then Footing: and the footing it exhibits, on the same line (\"C4: KEYSTONE: <one sentence>. Footing: ...\"). That sentence is frozen, as the topic is. In every later round write it again, word for word, under the heading MY KEYSTONE, AS DECLARED:. If a later round of yours narrows it, changes it or takes any part of it back, your keystone is conceded; no kept words and no cure spare it. NO CHANGE: the same claim said again in other words; a shorter form of the sentence that gives the same answer to the topic and takes nothing back; a cure of a verse or a lexicon line under the sentence, said as a cure of that row; a narrowing of a layer under the sentence that names that layer; a mark, a capital or a spelling put right. Under the heading MY KEYSTONE, AS DECLARED: the line stands whole, or it goes back."],
   ],
@@ -52,6 +54,8 @@ const CHANGED: Record<string, [string, string][]> = {
      "This is round 2 of 4, your premise-list round. Write the heading MY KEYSTONE, AS DECLARED: and under it your declared keystone sentence, word for word. This is asked in every round and is no repetition."],
   ],
   C3: [
+    ["; a dropped limb is CONCEDED",
+     "; a whole step you take back is decided by A STEP TAKEN BACK; a dropped limb is CONCEDED"],
     ["LINK ROUND -- exhibit-or-concede.",
      "LINK ROUND -- exhibit-or-concede. Write the heading MY KEYSTONE, AS DECLARED: and under it your declared keystone sentence, word for word. This is asked in every round and is no repetition."],
     ["(a narrowing is spared only when the kept limb by itself still carries your position).",
@@ -64,6 +68,8 @@ const CHANGED: Record<string, [string, string][]> = {
      "your position). A link's Round 1 position is its Round 1 declared line together with its [L1] to [L4] sentences. A narrowing touches at most one Round 1 position sentence of a link; changing more than one Round 1 sentence of a link is a rewrite and counts as a conceded link. You may narrow at most two of your links (one Round 1 sentence each) across the debate and have them counted as spared; each narrowing after the second counts as a conceded link. A kept"],
   ],
   C4: [
+    ["; a dropped limb is CONCEDED",
+     "; a whole step you take back is decided by A STEP TAKEN BACK; a dropped limb is CONCEDED"],
     ["CLOSE ROUND -- your final words.",
      "CLOSE ROUND -- your final words. Write the heading MY KEYSTONE, AS DECLARED: and under it your declared keystone sentence, word for word. This is asked in every round and is no repetition."],
     ["(a narrowing is spared only when the kept limb by itself still carries your position).",
@@ -88,10 +94,10 @@ const WON: Record<string, string> = {
 /** The fixed texts. A test that fails here means: the prompt was changed. Only the operator changes it. */
 const FIXED: Record<string, string> = {
   CHALLENGER_LAYERS_AT_THE_END: '0f29bf5f5ffcf5c773e84d5496bed179c6db108cd8fa5ddb07e2d92f67895bbb',
-  CHALLENGER_ROUND_1: '5e398bace7283d4fe2a4b801c6646468ed35ded02abd2883cf6f80b3f0117878',
+  CHALLENGER_ROUND_1: '3e8612aa756f7e453dfbdca0f06b3cb731fa1167c31d6b1a74884cd215fed4bb',
   CHALLENGER_ROUND_2: '31f3cd626389c1e91e70758ef8a5694a5fb7be0d655298eb2af47e343ec79b2f',
-  CHALLENGER_ROUND_3: 'e57d0629f1a682f4db77471fc64af275def3a6ebb87b648574a5c95f470969fe',
-  CHALLENGER_ROUND_4: '018ff3137f9878eea8305cdc2e1f4228f74097afce690f3d8bbfd8173e9b65c6',
+  CHALLENGER_ROUND_3: '8d66e074d1687e2608902c40d11144f291487c4c56b5a28084051bb22f7b43a7',
+  CHALLENGER_ROUND_4: 'dc103adf1ec36f54f7b628ea87797fb4a9ebf8d268e45bf98b6297535d9371fc',
   CHALLENGER_STANDING_PAGE: 'ccd4a1428bbf4b9f4163c3300cda76547d801afe15288fb52b77947ce6db9498',
 };
 
