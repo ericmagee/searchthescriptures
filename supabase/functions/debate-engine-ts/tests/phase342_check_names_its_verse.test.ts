@@ -102,6 +102,9 @@ for (const side of SIDES) {
     assert.deepEqual(part([side], RIGHT), [all, []]);
     const moved: Check[] = [{ id: 'V1', verse: 'Luke 1:35', grade: 'MISSES' }, { id: 'V2', verse: 'Matthew 1:20', grade: 'MEETS' }, { id: 'V3', verse: 'Matthew 1:25', grade: 'MISSES' }, { id: 'V4', verse: 'Matthew 1:18', grade: 'MEETS' }];
     assert.deepEqual(part([side], moved), [all, []]);
+    // An id that the list does not have, with no other id moved, answers nothing: as before.
+    const unknown = [{ ...RIGHT[0], id: 'V01' }, ...RIGHT.slice(1)];
+    for (const on of [[side], []] as LedgerSide[][]) assert.deepEqual(part(on, unknown), [['V2 MISSES', 'V3 MEETS'], ['V1']]);
     assert.deepEqual(part([], moved), [['V1 MISSES', 'V2 MEETS', 'V3 MISSES'], []]);
   });
 }

@@ -10313,10 +10313,17 @@ function checksAtTheirVerse(given: unknown[], asked: UnfinishedSheetItem[], chec
   const ids = new Set(asked.filter(a => a.kind === 'answer_check').map(a => a.id));
   const own = (checklist.pressed_verses || []).filter(p => checkVerseOnFor(p.side) && ids.has(sheetItemId(p.id)));
   if (own.length === 0) return given;
-  // An id that the checklist does not have is one too many: its verse says where it belongs.
   const idOf = (x: unknown): string => sheetItemId((x as { id?: unknown } | null)?.id);
-  const read = (x: unknown): boolean => Boolean(x) && typeof x === 'object' && (own.some(p => sheetItemId(p.id) === idOf(x)) || !checklist.pressed_verses.some(p => sheetItemId(p.id) === idOf(x)));
-  return [...given.filter(x => !read(x)), ...answerChecksUnderTheirIds(given.filter(read) as Record<string, unknown>[], own)];
+  const isAsked = (x: unknown): boolean => Boolean(x) && typeof x === 'object' && own.some(p => sheetItemId(p.id) === idOf(x));
+  const placed = (read: (x: unknown) => boolean): unknown[] => answerChecksUnderTheirIds(given.filter(read) as Record<string, unknown>[], own);
+  const known = given.filter(isAsked);
+  const first = placed(isAsked);
+  // A check under an id that the checklist does not have answers nothing. Only where the ids of the reply are proven moved
+  // (an asked id names another verse) does such an id say no more than the others, and its verse says where it belongs.
+  const moved = first.length !== known.length || first.some((x, i) => idOf(x) !== idOf(known[i]));
+  if (!moved) return given;
+  const read = (x: unknown): boolean => isAsked(x) || (Boolean(x) && typeof x === 'object' && !checklist.pressed_verses.some(p => sheetItemId(p.id) === idOf(x)));
+  return [...given.filter(x => !read(x)), ...placed(read)];
 }
 
 export interface UnfinishedSheetReplyResult {
