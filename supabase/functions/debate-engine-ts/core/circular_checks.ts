@@ -1,3 +1,7 @@
+import { DECLARED_ACTS_RULE } from './declared_act.ts';
+import { declaredActEnabled } from './declared_act_words.ts';
+import { quotationsOf, underTags } from './side_blocks.ts';
+
 /**
  * Three checks before a step is entered as circular, the answer NOT CIRCULAR, and one step counted once until its side
  * has been shown the entry. Words: W1, Wall 18570 part C, the end of check (2) as in Wall 18575 part C. The same for
@@ -54,9 +58,10 @@ export const SECOND_OBJECTED = 'Found by the first reader. The second, shown it,
 export const REPEATS_FIELD = 'the number of the earlier entry of that side whose step this is, or NONE';
 
 export const LAYERS_FORM = '{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}';
-const CHECKS_FORM =
+const SAME_ACT_FORM = `"same_act":{"answer":"YES|NO|NO MARK","words":"<verbatim with round tag, or null>","layers":${LAYERS_FORM}},`;
+const checksForm = (): string =>
   '"circular_checks":<null, or for CLASS 1 ' +
-  `{"reason_quoted":{"answer":"YES|NO","words":"<verbatim with round tag>","layers":${LAYERS_FORM}},` +
+  `{"reason_quoted":{"answer":"YES|NO","words":"<verbatim with round tag>","layers":${LAYERS_FORM}},${declaredActEnabled() ? SAME_ACT_FORM : ''}` +
   `"kind_of_step":{"kind":"ANSWER|ACT|FURTHER FACT","answer":"YES|NO","answer_words":"<verbatim, or null>","layers":${LAYERS_FORM}},` +
   `"rows_fall_short":{"topic_open":"YES|NO","answer_settled":"YES|NO","layers":${LAYERS_FORM}}}>`;
 
@@ -77,8 +82,10 @@ const put = (text: string, from: string, to: string): string => {
 
 const RULE_PLACE = '\nA CLASS 1 entry gives `disputed_ground_used`';
 
+/** The three checks; where each side has declared its act, the rule on it stands before check (2). */
+const threeChecks = (): string => (declaredActEnabled() ? put(THREE_CHECKS_RULE, '\n(2) KIND OF STEP.', `\n${DECLARED_ACTS_RULE}\n(2) KIND OF STEP.`) : THREE_CHECKS_RULE);
 /** The rule for a circular line with the three checks before its last paragraph. */
-export const withThreeChecks = (rule: string): string => put(rule, RULE_PLACE, `\n${THREE_CHECKS_RULE}${RULE_PLACE}`);
+export const withThreeChecks = (rule: string): string => put(rule, RULE_PLACE, `\n${threeChecks()}${RULE_PLACE}`);
 
 export function readerPromptWithChecks(prompt: string, role: 'P1' | 'P2' | 'P3'): string {
   if (!prompt) return prompt;
@@ -86,18 +93,19 @@ export function readerPromptWithChecks(prompt: string, role: 'P1' | 'P2' | 'P3')
   const checks = circularChecksEnabled();
   if (checks) out = withThreeChecks(out);
   if (role === 'P1') {
-    const add = [...(checks ? [CHECKS_FORM] : []), ...(oneStepCountsOnceEnabled() ? [`"num":<n>,"repeats":"<${REPEATS_FIELD}>"`] : [])];
+    const add = [...(checks ? [checksForm()] : []), ...(oneStepCountsOnceEnabled() ? [`"num":<n>,"repeats":"<${REPEATS_FIELD}>"`] : [])];
     if (add.length > 0) out = put(out, '"reason":"<brief 1-sentence summary>"', `"reason":"<brief 1-sentence summary>",${add.join(',')}`);
   }
   if (role === 'P3' && checks) {
-    out = put(out, '"reason":"<...>"}}],"missed_class1_decisions"', `"reason":"<...>",${CHECKS_FORM}}}],"missed_class1_decisions"`);
+    out = put(out, '"reason":"<...>"}}],"missed_class1_decisions"', `"reason":"<...>",${checksForm()}}}],"missed_class1_decisions"`);
     out = put(out, '\n- Copy every "quote" and non-null "curing_quote" VERBATIM from the rounds below.', `\n- ${MISSED_CLASS1_RULE}\n- Copy every "quote" and non-null "curing_quote" VERBATIM from the rounds below.`);
     out = put(out, '"rationale":"<1-2 factual sentences>","accepted_entry"', '"rationale":"<1-2 factual sentences>","changed_because":"<verbatim with round tag, or null>","accepted_entry"');
   }
   return out;
 }
 
-export function responsePromptWithChecks(prompt: string, class1Rule: string): string {
+/** `answerRule`: the rule without its last paragraph, which orders a field that this reader does not have (Wall 19729, L6-9 c). */
+export function responsePromptWithChecks(prompt: string, answerRule: string): string {
   if (!prompt) return prompt;
   let out = prompt;
   // Part of the count, so it stands also where the three checks do not work.
@@ -105,13 +113,15 @@ export function responsePromptWithChecks(prompt: string, class1Rule: string): st
     out = put(out, '\n`response`, from the words of the round after the entry:', ` ${LAID_AGAIN_ADD}\n\`response\`, from the words of the round after the entry:`);
   }
   if (!circularChecksEnabled()) return out;
-  out = put(out, '\nNONE: none of these.', `\n${NOT_CIRCULAR_RESPONSE}\n${withThreeChecks(class1Rule)}\nNONE: none of these.`);
+  out = put(out, '\nNONE: none of these.', `\n${NOT_CIRCULAR_RESPONSE}\n${answerRule}\n${threeChecks()}\nNONE: none of these.`);
   out = put(out, 'WITHDRAWN|NARROWED|NONE"', 'WITHDRAWN|NARROWED|NOT CIRCULAR|NONE"');
-  return put(out, '"why":"<one sentence from the words of the round>"', `"check":"<${Object.values(CHECK_NAMES).join('|')}, or null>","why":"<one sentence from the words of the round>"`);
+  return put(out, '"why":"<one sentence from the words of the round>"', `${declaredActEnabled() ? SAME_ACT_FORM : ''}"check":"<${Object.values(CHECK_NAMES).join('|')}, or null>","why":"<one sentence from the words of the round>"`);
 }
 
 export interface CircularChecks {
   reason_quoted: { answer: string; words: string; layers?: unknown };
+  /** Whether the charged sentence states the act its side declared; asked where the mark THE ACT stands before it. */
+  same_act?: { answer: string; words: string; layers?: unknown };
   kind_of_step: { kind: string; answer: string; answer_words: string | null; layers?: unknown };
   /** `answer` is drawn by code from the two answers of the reader; empty where one of them is not given. */
   rows_fall_short: { answer: string; topic_open: string; answer_settled: string; layers?: unknown };
@@ -130,12 +140,14 @@ export function parseCircularChecks(raw: unknown): CircularChecks | null {
   const a = rec(r?.reason_quoted);
   const b = rec(r?.kind_of_step);
   const c = rec(r?.rows_fall_short);
+  const act = declaredActEnabled() ? rec(r?.same_act) : null;
   if (!a || !b || !c) return null;
   const open = upper(c.topic_open);
   const settled = upper(c.answer_settled);
   const given = [open, settled].every(x => x === 'YES' || x === 'NO');
   return {
     reason_quoted: { answer: upper(a.answer), words: text(a.words), ...(a.layers ? { layers: a.layers } : {}) },
+    ...(act ? { same_act: { answer: upper(act.answer), words: text(act.words), ...(act.layers ? { layers: act.layers } : {}) } } : {}),
     kind_of_step: { kind: upper(b.kind).replace(/[_-]/g, ' '), answer: upper(b.answer), answer_words: text(b.answer_words) || null, ...(b.layers ? { layers: b.layers } : {}) },
     rows_fall_short: { answer: !given ? '' : open === 'NO' && settled === 'YES' ? 'YES' : 'NO', topic_open: open, answer_settled: settled, ...(c.layers ? { layers: c.layers } : {}) },
   };
@@ -147,13 +159,14 @@ export function checksWithoutLayers(place: string, item: Record<string, unknown>
   const entry = entryOf(item);
   const checks = rec(entry.circular_checks);
   if (!checks || upper(entry.class) !== 'CLASS 1') return [];
-  return CHECK_KEYS.filter(k => rec(checks[k]) && !layersAreValid(rec(checks[k])!.layers)).map(k => `${place}.${k}`);
+  const asked = [...CHECK_KEYS, ...(['YES', 'NO'].includes(upper(rec(checks.same_act)?.answer)) && declaredActEnabled() ? (['same_act'] as const) : [])];
+  return asked.filter(k => rec(checks[k]) && !layersAreValid(rec(checks[k])!.layers)).map(k => `${place}.${k}`);
 }
 
 /** The object that carries the entry of a decision: the decision itself, its changed entry or its accepted one. */
 const entryOf = (item: Record<string, unknown>): Record<string, unknown> => rec(item.updated_entry) ?? rec(item.accepted_entry) ?? item;
 
-const CHECK_PLACE = /^([a-z0-9_]+)\[(\d+)\]\.(reason_quoted|kind_of_step|rows_fall_short)$/;
+const CHECK_PLACE = /^([a-z0-9_]+)\[(\d+)\]\.(reason_quoted|same_act|kind_of_step|rows_fall_short)$/;
 
 /** The check that a place of `checksWithoutLayers` names, in a copy whose parts are its own, so that it may be written to. */
 export function checkAt(obj: Record<string, unknown>, place: string): Record<string, unknown> | null {
@@ -175,13 +188,34 @@ const plain = (s: string): string =>
   String(s || '').toLowerCase().replace(/["'\u2018\u2019\u201C\u201D`*_~()[\]{}.,;:!?]/g, ' ').replace(/\s+/g, ' ').trim();
 const untagged = (s: string): string => plain(String(s || '').replace(/\[?\b(?:CR|DR)[1-4]\b\]?\s*:?/g, ' '));
 
+const wordsIn = (s: string): number => s.split(/\s+/).filter(Boolean).length;
+/** What the blocks lay as rows: the text under [L1] to [L3], and each quotation. */
+const rowsIn = (blocks: string[]): string[] =>
+  blocks.flatMap(b => [...underTags(b).filter(x => x.tag !== 'L4').map(x => x.content), ...quotationsOf(b)]).map(plain).filter(Boolean);
+
 /**
  * Null where the three checks carry the entry, else why the entry is refused. `where` holds the block of the charged
- * line and the links that block names: a reason borrowed from elsewhere is not the reason for this step.
+ * line and the links that block names: a reason borrowed from elsewhere is not the reason for this step. `marked` is
+ * the sentence that bears the side's own approved mark THE ACT, where the charge is laid on one: ACT stands there alone,
+ * and only where the reader says, with words of that sentence, that it states the same act. Any other step that a reader
+ * calls ACT is a further fact.
  */
-export function whyChecksRefuse(raw: unknown, quote: string, where: string[], layersAreValid: (layers: unknown) => boolean): string | null {
+export function whyChecksRefuse(raw: unknown, quote: string, where: string[], layersAreValid: (layers: unknown) => boolean, marked: string | null = null): string | null {
   const c = parseCircularChecks(raw);
   if (!c) return 'CLASS1_CHECK_MISSING';
+  if (declaredActEnabled()) {
+    let same = false;
+    if (marked) {
+      const said = c.same_act;
+      if (said?.answer !== 'YES' && said?.answer !== 'NO') return 'CLASS1_SAME_ACT_MISSING';
+      if (!layersAreValid(said.layers)) return 'CLASS1_CHECK_WITHOUT_LAYERS';
+      same = said.answer === 'YES';
+      const words = untagged(said.words);
+      if (same && (!words || !` ${plain(marked)} `.includes(` ${words} `))) return 'CLASS1_SAME_ACT_WORDS_NOT_IN_THE_SENTENCE';
+    }
+    if (same) c.kind_of_step.kind = 'ACT';
+    else if (c.kind_of_step.kind === 'ACT') Object.assign(c.kind_of_step, { kind: 'FURTHER FACT', answer: 'YES' });
+  }
   for (const k of CHECK_KEYS) {
     if (c[k].answer === 'NO') return `CLASS1_CHECK_NO: ${CHECK_NAMES[k]}`;
     if (c[k].answer !== 'YES') return 'CLASS1_CHECK_MISSING';
@@ -190,10 +224,14 @@ export function whyChecksRefuse(raw: unknown, quote: string, where: string[], la
   if (CHECK_KEYS.some(k => !layersAreValid(c[k].layers))) return 'CLASS1_CHECK_WITHOUT_LAYERS';
   const reason = untagged(c.reason_quoted.words);
   if (!reason || !where.some(w => plain(w).includes(reason))) return 'CLASS1_REASON_NOT_FOUND';
-  if (reason === plain(quote)) return 'CLASS1_REASON_IS_THE_LINE';
+  const line = plain(quote);
+  // The charged line with a word or two beside it is still that line (Wall 21266 B, pin 2 b).
+  if (reason === line || (declaredActEnabled() && wordsIn(` ${reason} `.replace(` ${line} `, ' ')) < 3)) return 'CLASS1_REASON_IS_THE_LINE';
   if (c.kind_of_step.kind !== 'FURTHER FACT') {
     const words = untagged(c.kind_of_step.answer_words || '');
     if (!words || !` ${reason} `.includes(` ${words} `)) return 'CLASS1_ANSWER_WORDS_NOT_IN_REASON';
+    // That side's yes or no is a sentence of its own, never a word of a row or what stands under [L1] to [L3] (pin 2 c).
+    if (declaredActEnabled() && (wordsIn(words) < 3 || rowsIn(where).some(r => ` ${r} `.includes(` ${words} `)))) return 'CLASS1_ANSWER_WORDS_ARE_NO_ANSWER';
   }
   return null;
 }
@@ -220,11 +258,14 @@ const formOf = (l: unknown): string => {
 
 /** The three checks of an entry, one line each, for the record. */
 export function circularCheckLines(c: CircularChecks): string[] {
-  return CHECK_KEYS.map((k, i) => {
+  const same = c.same_act && c.same_act.answer !== 'NO MARK'
+    ? [`SAME ACT: ${c.same_act.answer}${c.same_act.words ? ` "${c.same_act.words}"` : ''} | ${formOf(c.same_act.layers)}`] : [];
+  return CHECK_KEYS.flatMap((k, i) => {
     const said = k === 'reason_quoted' ? `"${c.reason_quoted.words}"`
       : k === 'kind_of_step' ? `${c.kind_of_step.kind}${c.kind_of_step.answer_words ? `, "${c.kind_of_step.answer_words}"` : ''}`
       : `topic open ${c.rows_fall_short.topic_open}, answer settled ${c.rows_fall_short.answer_settled}`;
-    return `(${i + 1}) ${CHECK_NAMES[k]}: ${c[k].answer}${said ? ` ${said}` : ''} | ${formOf(c[k].layers)}`;
+    const line = `(${i + 1}) ${CHECK_NAMES[k]}: ${c[k].answer}${said ? ` ${said}` : ''} | ${formOf(c[k].layers)}`;
+    return k === 'kind_of_step' ? [...same, line] : [line];
   });
 }
 

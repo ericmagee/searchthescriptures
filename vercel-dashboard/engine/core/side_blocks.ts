@@ -3,6 +3,7 @@ import { normalizeForVerbatimMatch } from './factual_appeal.ts';
 import { extractNormalizedVerseRefs } from './panel_artifacts.ts';
 import { challengerPremiseMapForRounds, hasDeclaredChallengerChain, ownLinkId } from './verdict_ledger.ts';
 import type { CanonicalLink, LedgerSide } from './verdict_ledger.ts';
+import { withoutActMark } from './declared_act_words.ts';
 
 export type Rounds = Record<string, string | null | undefined>;
 export type Block = { round: string; links: Set<string>; verses: Set<string>; text: string };
@@ -19,13 +20,14 @@ export const OPPONENTS_WORDS = /^(?:GAPS\s+LEFT\s+OPEN|OPPONENT['\u2019]?S\s+(?:
  * (`[premise m]` first) to the link that premise aims at by the collision map (WALL-20101 B).
  */
 export function ownLinksNamed(
-  line: string,
+  text: string,
   side: LedgerSide,
   round: string,
   isHeading = false,
   chalDeclaredInDr1 = false,
   chalPremMap?: ReadonlyMap<number, string> | null,
 ): string[] {
+  const line = withoutActMark(text);
   const p = side === 'DEFENDER' ? 'D' : 'C';
   const linkRound = Number(round[2]) >= 3;
   if (side === 'CHALLENGER' && !chalDeclaredInDr1 && !linkRound) return [];
