@@ -15,6 +15,8 @@ import { applyChallengerClearedByBothReaders, isChallengerClearedByBoth } from '
 import { frozenKeystoneEnabled, readerWordsFrozen } from '../core/frozen_keystone_words.ts';
 import { nullKeystones } from '../core/frozen_keystone.ts';
 import { concedesOfNullKeystonesOut } from '../core/verdict_ledger.ts';
+import { noChangeWithStep, STEP_REPORT, withdrawnStepEnabled } from '../core/withdrawn_step.ts';
+import { readStepsTakenBack } from './withdrawn_step.ts';
 import { withoutChargesNotAsked } from '../core/record_repairs.ts';
 import { circularChecksEnabled } from '../core/circular_checks.ts';
 import { linkFieldFor } from '../core/reader_link.ts';
@@ -3504,6 +3506,7 @@ export async function stagePhase2ReadingsStep2(
       concedeByCountEnabled: cfg.concedeByCountEnabled,
       order7KeystoneConcedeEnabled: cfg.order7KeystoneConcedeEnabled,
       rounds: cappedRounds,
+      steps_taken_back: overrides?.steps_taken_back,
     });
     const updatedState: BadTestimonyDashboardState = {
       ...prevDash,
@@ -4138,30 +4141,48 @@ export async function stagePhase2ReadingsStep2(
   let order7Overrides: Partial<BadTestimonyDashboardState> = {};
   if (hasP4Work && cfg.order7KeystoneConcedeEnabled) {
     const held = prevDash.order7_beside;
-    const o7 = held ?? await runOrder7AfterRound4({
-      cp: cappedCp,
-      transports,
-      cfg,
-      prevDash,
-      keystoneGrantsEntries,
-      rounds: cappedRounds,
-      addedCosts,
-      warnings,
-      readingNotes,
-      entryReadingRun: true,
-      stepDeadlineMs,
-    });
+    const [o7, stepsTakenBack] = await Promise.all([
+      held ?? runOrder7AfterRound4({
+        cp: cappedCp,
+        transports,
+        cfg,
+        prevDash,
+        keystoneGrantsEntries,
+        rounds: cappedRounds,
+        addedCosts,
+        warnings,
+        readingNotes,
+        entryReadingRun: true,
+        stepDeadlineMs,
+      }),
+      withdrawnStepEnabled()
+        ? readStepsTakenBack({
+            cp: cappedCp,
+            transports,
+            cfg,
+            ledger,
+            keystoneGrantsEntries,
+            checklist: effectiveChecklist,
+            rounds: cappedRounds,
+            addedCosts,
+            warnings,
+            stepDeadlineMs,
+          })
+        : undefined,
+    ]);
     if (held) {
       warnings.push(...held.warnings.filter(w => !warnings.includes(w)));
       const entered = entriesOfRound4Entered(readingNotes);
       for (const n of held.notes.map(n => (entered ? n + ENTRIES_WERE_ENTERED : n))) if (!readingNotes.includes(n)) readingNotes.push(n);
     }
     keystoneDecisions.push(...o7.keystoneDecisions);
+    for (const s of Object.values(stepsTakenBack || {})) if (s.status === 'INCOMPLETE') readingNotes.push(STEP_REPORT.lost.replace('<side>', s.side));
     order7Overrides = {
       ...(held ? { order7_beside: undefined } : {}),
       order7_posture: o7.order7Posture,
       order7_sort: o7.order7Sort,
       order7_keystone: o7.order7Keystone,
+      ...(stepsTakenBack ? { steps_taken_back: stepsTakenBack } : {}),
     };
   } else if (hasP4Work) {
     recordAdminReaderPostureFallbackWarning(
@@ -4205,7 +4226,7 @@ export async function stagePhase2ReadingsStep2(
               temperature: cfg.adminTemperature,
               timeoutMs: cfg.adminTimeoutMs,
               stream: cfg.adminFam === 'zai',
-              systemPrompt: readerWordsFrozen(String(prompts.keystoneP4Prompt || '')),
+              systemPrompt: noChangeWithStep(readerWordsFrozen(String(prompts.keystoneP4Prompt || ''))),
               userPrompt: p4UserPrompt,
               requiredArrayKey: 'items',
             },
@@ -4226,7 +4247,7 @@ export async function stagePhase2ReadingsStep2(
               temperature: null,
               timeoutMs: cfg.backupTimeoutMs,
               stream: false,
-              systemPrompt: readerWordsFrozen(String(prompts.keystoneP4Prompt || '')),
+              systemPrompt: noChangeWithStep(readerWordsFrozen(String(prompts.keystoneP4Prompt || ''))),
               userPrompt: p4UserPrompt,
               requiredArrayKey: 'items',
             },
@@ -4265,7 +4286,7 @@ export async function stagePhase2ReadingsStep2(
                 temperature: cfg.adminTemperature,
                 timeoutMs: cfg.adminTimeoutMs,
                 stream: cfg.adminFam === 'zai',
-                systemPrompt: readerWordsFrozen(String(prompts.keystoneP4Prompt || '')),
+                systemPrompt: noChangeWithStep(readerWordsFrozen(String(prompts.keystoneP4Prompt || ''))),
                 requiredArrayKey: 'items',
               },
               addedCosts,
@@ -4289,7 +4310,7 @@ export async function stagePhase2ReadingsStep2(
                 temperature: null,
                 timeoutMs: cfg.backupTimeoutMs,
                 stream: false,
-                systemPrompt: readerWordsFrozen(String(prompts.keystoneP4Prompt || '')),
+                systemPrompt: noChangeWithStep(readerWordsFrozen(String(prompts.keystoneP4Prompt || ''))),
                 requiredArrayKey: 'items',
               },
               addedCosts,

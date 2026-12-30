@@ -27,6 +27,7 @@ import {
   type LastWordsTable,
 } from '../core/last_words.ts';
 import { formatReconPrints, getEffectiveReconShownWords, LIFT_WORDS, RECON_SHOWN_WORDS, reconShownForms, type ReconPrint } from '../core/recon_shown.ts';
+import { noChangeWithStep, withdrawnStepEnabled, withStepWords } from '../core/withdrawn_step.ts';
 import { WITHDRAWN_ANSWER_MARKS, WITHDRAWN_ANSWER_REPLY, type AskedWithdrawnAnswer } from '../core/withdrawn_answer.ts';
 import {
   JUDGE_L4_MAX_CHARS_RULE,
@@ -386,7 +387,8 @@ function applyPhase2CommitmentEdits(
   if (concedeByCountEnabled) {
     const c1Anchor = 'The pre-checks are aids that decide nothing.';
     if (out.includes(c1Anchor)) {
-      out = out.replace(c1Anchor, `${c1Anchor} ${overrideTwoApproversEnabled() ? TWO_APPROVERS_COMMITMENT1_ADD : PHASE2_A6_COMMITMENT1_ADD}`);
+      const add = overrideTwoApproversEnabled() ? TWO_APPROVERS_COMMITMENT1_ADD : PHASE2_A6_COMMITMENT1_ADD;
+      out = out.replace(c1Anchor, `${c1Anchor} ${withStepWords(add, 'Commitment 1', 3)}`);
     }
     const c15Anchor = 'this is a concession, not a broken link. This binds both sides alike.';
     if (out.includes(c15Anchor)) {
@@ -402,7 +404,7 @@ function applyPhase2CommitmentEdits(
       out = out.replace(PHASE2_A6_COMMITMENT9_OLD, PHASE2_A6_COMMITMENT9_NEW);
     }
   }
-  return commitment15Frozen(out);
+  return withStepWords(noChangeWithStep(commitment15Frozen(out)), 'Commitments 10 and 15', 1, 2);
 }
 
 /**
@@ -464,7 +466,8 @@ export function buildPanelPosturePrompt(
     !concedeByCountEnabled &&
     !acknowledgmentEnabled &&
     !undecidedPressesFinalEnabled() &&
-    !frozenKeystoneEnabled()
+    !frozenKeystoneEnabled() &&
+    !withdrawnStepEnabled()
   ) {
     return PANEL_POSTURE_PROMPT;
   }
@@ -1385,7 +1388,7 @@ export function buildWaveBjLedgerRules1To4Lines(opts: {
   const compactnessAndReasonLine = otherLinkWords(
     compactnessOrLayersHead +
     compactnessSuffix +
-    reasonWordsFrozen(' REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. On these items `reason` field length MAX is 160 char. On any link whose own side heads it "NARROWED TO" (whatever grade you give it), and on every "NARROWED_SPARED" entry, `reason` MUST quote each changed or dropped Round 1 position sentence whole beside its later form (or marked dropped), plus the kept words if you grade it "NARROWED_SPARED". On a keystone graded "CONCEDED" under the KEYSTONE CONCEDE RULE the two quotes are given whole.') +
+    withStepWords(reasonWordsFrozen(' REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. On these items `reason` field length MAX is 160 char. On any link whose own side heads it "NARROWED TO" (whatever grade you give it), and on every "NARROWED_SPARED" entry, `reason` MUST quote each changed or dropped Round 1 position sentence whole beside its later form (or marked dropped), plus the kept words if you grade it "NARROWED_SPARED". On a keystone graded "CONCEDED" under the KEYSTONE CONCEDE RULE the two quotes are given whole.'), 'the judges, REASON RULE', 8) +
     positionsReasonSuffix +
     ' The rest of `reason` after those quotes: field length MAX is 160 char. On a collision, `reason` names the pressed verse and the answering verse by book, chapter and verse.',
   );
@@ -1397,7 +1400,7 @@ export function buildWaveBjLedgerRules1To4Lines(opts: {
   return [
     rule1Line,
     compactnessAndReasonLine,
-    keptLimbWordsFrozen(linkGradeWords('2. LINKS (`links[]`): Grade every link ID in the shared CANONICAL CHECKLIST as exactly one of: "STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4". A load-bearing drop is "CONCEDED"; an auxiliary narrowing whose kept limb still carries the position is "NARROWED_SPARED" (the engine automatically applies the symmetric 2-narrowing cap under Ruling 184). ' + (judgesLayersOn && decisionStatementsEnabled() ? 'Every grade of a link MUST carry its four layers, with `links`, and its statement.' : 'Every adverse grade ("CONCEDED" or "UNFOOTED_L4") MUST carry four-layer grounding (`layers.l1`..`layers.l4`).') + ' KEPT-LIMB RULE (both sides): a narrowing touches at most one Round 1 position sentence of a link; a dropped Round 1 step counts as a changed sentence; count each once. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is "CONCEDED". A narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries the touched sentence of that side\'s Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side\'s own grant of a fact a Round 1 position sentence of that link needs, and no kept words of that side carry the sentence without that fact. KEYSTONE CONCEDE RULE (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic); the checklist marks it `is_keystone: true` (D<n> for the defender; C<n> or CK for the challenger). Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED"; no kept words spare it, and the kept-limb test does not apply. Words quoted from the other side are not that side\'s own words. `reason` MUST quote the keystone line and those words, each whole and with its round tag, and `layers` MUST show the rows that set the two apart. Both sides\' keystones take the same link grades ("STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4"); when separate ID CK is graded "UNFOOTED_L4" alongside numbered C<k> links, include `"same_as": {"link":"C<k>","ck_line":"...","link_line":"..."}` or `"same_as":"NONE"`. ROUND 1 POSITION DEFINITION (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (from the Challenger\'s declared [DR1] chain when declared, or [DR3] premise number k when no [DR1] chain was declared), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by link k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence).')),
+    withStepWords(noChangeWithStep(keptLimbWordsFrozen(linkGradeWords('2. LINKS (`links[]`): Grade every link ID in the shared CANONICAL CHECKLIST as exactly one of: "STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4". A load-bearing drop is "CONCEDED"; an auxiliary narrowing whose kept limb still carries the position is "NARROWED_SPARED" (the engine automatically applies the symmetric 2-narrowing cap under Ruling 184). ' + (judgesLayersOn && decisionStatementsEnabled() ? 'Every grade of a link MUST carry its four layers, with `links`, and its statement.' : 'Every adverse grade ("CONCEDED" or "UNFOOTED_L4") MUST carry four-layer grounding (`layers.l1`..`layers.l4`).') + ' KEPT-LIMB RULE (both sides): a narrowing touches at most one Round 1 position sentence of a link; a dropped Round 1 step counts as a changed sentence; count each once. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is "CONCEDED". A narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries the touched sentence of that side\'s Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side\'s own grant of a fact a Round 1 position sentence of that link needs, and no kept words of that side carry the sentence without that fact. KEYSTONE CONCEDE RULE (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic); the checklist marks it `is_keystone: true` (D<n> for the defender; C<n> or CK for the challenger). Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED"; no kept words spare it, and the kept-limb test does not apply. Words quoted from the other side are not that side\'s own words. `reason` MUST quote the keystone line and those words, each whole and with its round tag, and `layers` MUST show the rows that set the two apart. Both sides\' keystones take the same link grades ("STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4"); when separate ID CK is graded "UNFOOTED_L4" alongside numbered C<k> links, include `"same_as": {"link":"C<k>","ck_line":"...","link_line":"..."}` or `"same_as":"NONE"`. ROUND 1 POSITION DEFINITION (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (from the Challenger\'s declared [DR1] chain when declared, or [DR3] premise number k when no [DR1] chain was declared), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by link k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence).'))), 'the judges, LINKS', 4, 7),
     '   - ' + getEffectiveWaveBjL4FootingRule(),
     ...openWordsLines('   - '),
     meetsWords('3. ANSWER CHECKS (`answer_checks[]`): Grade every pressed verse ID in the checklist as exactly one of: "MEETS", "MISSES", or "UNANSWERED".'),
@@ -1726,8 +1729,13 @@ const STATEMENT_DEFECT_S1_CLAUSE: Record<StatementDefect['code'], string> = {
   PASSED_OVER_REQUIRED:
     'Where the page lists a CHARGE, a BAD TESTIMONY line or a FACT MARKED NOT STATED against a side, that side\'s weakest point is one of those lines, or `passed_over` gives their numbers and why none of them is weaker than the line chosen.',
   PASSED_OVER_TOO_LONG: '`passed_over` and `why` field length MAX is 160 char.',
-  WITHDRAWN_NON_LOAD_BEARING_LINE:
-    'A line it withdrew or narrowed away from that took no step of the link with it is not a weakest point.',
+  get WITHDRAWN_NON_LOAD_BEARING_LINE() {
+    return withStepWords(
+      'A line it withdrew or narrowed away from that took no step of the link with it is not a weakest point.',
+      'the statement sent back',
+      15,
+    );
+  },
 };
 
 const ACK_DEFECT_A1_CLAUSE: Record<AcknowledgmentDefect['code'], string> = {
@@ -1871,7 +1879,7 @@ export function buildPhase2B3RuleText(role: 'judge' | 'central_enforcer' | 'fina
     : judgesWeighFirstOverrideEnabled()
       ? OVERRIDE_KEYSTONE_DRAFT2_RULE
       : PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE;
-  const effectiveRule = PHASE2_B3_CONCEDE_ANSWERS_RULE.replace(PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE, () => keystoneWords);
+  const effectiveRule = withStepWords(PHASE2_B3_CONCEDE_ANSWERS_RULE, 'the answer to a concede', 18).replace(PHASE2_B3_LEGACY_KEYSTONE_OVERRIDE_SENTENCE, () => keystoneWords);
   const [para1, para2] = effectiveRule.split('\n\n');
   const ceSkipNote = ' (This sentence is left out for the Central Enforcer.)';
   const ackAgreementSentence =
@@ -1893,9 +1901,10 @@ export function buildPhase2B3RuleText(role: 'judge' | 'central_enforcer' | 'fina
 /** Draft 11 A4: the part of B3 a faulty AGREE or OVERRIDE did not meet, each a verbatim piece of the approved text. */
 const B3_LAYERS_PART =
   "`layers`, `l1` to `l4`, for the line on which your answer turns, where `l4` answers the [L4] of that line's entry and rests on at least two of the lower layers shown.";
-const B3_ENTRY_PART =
+const B3_ENTRY_PART_LIVE =
   "For each link the page heads ENTERED CONCEDED, give one entry: `id`; `answer`, AGREE or OVERRIDE; `lines`, every entered line that makes the count, or every line of that side's own words that concedes the keystone, whole, each with its round tag; and " +
   B3_LAYERS_PART;
+const b3EntryPart = (): string => withStepWords(B3_ENTRY_PART_LIVE, 'the concede sent back', 18);
 const B3_ACK_PART =
   'Your answer agrees with THE ACKNOWLEDGMENT: a line on which an OVERRIDE rests has NO there.';
 const B3_COUNT_PART =
@@ -1915,8 +1924,8 @@ export function formatPhase2ConcedeDefectLine(
     ? `${statementAfter(B3_LAYERS_PART)} ${VERBATIM_LINKS_RULE_LINE}`
     : statementAfter(B3_LAYERS_PART);
   const effectiveB3Entry = judgesLeftOutLayersConsequenceEnabled()
-    ? `${statementAfter(B3_ENTRY_PART)} ${VERBATIM_LINKS_RULE_LINE}`
-    : statementAfter(B3_ENTRY_PART);
+    ? `${statementAfter(b3EntryPart())} ${VERBATIM_LINKS_RULE_LINE}`
+    : statementAfter(b3EntryPart());
   // An answer that is missing goes back with the rule of the OVERRIDE (draft 4 of its words, section 2).
   if (d.code === 'MISSING_CONCEDE_ANSWER' && overrideKeystoneFactEnabled()) {
     return `LINK ${d.link_id}: ${effectiveB3Entry}\n${overrideTwoApproversEnabled() ? [overrideRuleNow(overrideLinesRule(role)), d.class_rules].filter(Boolean).join('\n') : overrideRuleNow(KEYSTONE_OVERRIDE_WORDS)}`;
@@ -1997,7 +2006,7 @@ export function buildPhase2StatementRuleText(): string {
   const afterSecondAnchor = 'For each side, name its strongest point and its weakest point in this debate.';
   const oldLast = 'The statement is not a grade, changes no grade and names no side as holding.';
   return PHASE1_STATEMENT_RULE_S1
-    .replace(afterSecondAnchor, `${afterSecondAnchor} ${faultWordsDraft3(statementWordsWithGround(PHASE2_S1_STATEMENT_ADDITION))}`)
+    .replace(afterSecondAnchor, `${afterSecondAnchor} ${withStepWords(faultWordsDraft3(statementWordsWithGround(PHASE2_S1_STATEMENT_ADDITION)), 'the statement', 15)}`)
     .replace(oldLast, PHASE2_S2_LAST_SENTENCE_NEW);
 }
 
@@ -2074,7 +2083,7 @@ export function buildPhase2JudgeCall1Messages(
     'You are ONE of three INDEPENDENT blind judges of a completed debate. You have not seen the other judges and you will not. Judge ONLY the 1611 King James text and the exact words placed in the debate record below. Grade each side symmetrically by its role; neither reading is presumed.',
     ...(ackRule ? ['', ackRule] : []),
     ...(cfg.concedeByCountEnabled
-      ? ['', getEffectivePhase2BadTestimonyRule(), '', allowanceWordsFrozen(PHASE2_B2_KEYSTONE_CONCEDE_RULE)]
+      ? ['', getEffectivePhase2BadTestimonyRule(), '', noChangeWithStep(allowanceWordsFrozen(PHASE2_B2_KEYSTONE_CONCEDE_RULE))]
       : []),
     ...(stmtRule ? ['', stmtRule] : []),
     '',
@@ -2171,7 +2180,7 @@ export function buildPhase2JudgeCall2UserPrompt(
     );
   }
   if (cfg.statementHeldAgainstGradesEnabled) {
-    parts.push('', answersWordsWithGround(statementWordsFrozen(PHASE2_S4_STATEMENT_ANSWERS_RULE)));
+    parts.push('', withStepWords(answersWordsWithGround(statementWordsFrozen(PHASE2_S4_STATEMENT_ANSWERS_RULE)), 'the answer to my own statement', 16));
   }
 
   if (cfg.keystoneBlock) parts.push('', cfg.keystoneBlock);
@@ -2538,7 +2547,7 @@ export function buildCentralEnforcerMessages(
       otherCollisionWords('5. Enforce FOOTING NON-CONTRADICTION: never break a link on a verse graded `MEETS`, and never break a link whose deciding `[L1]` verse you graded `MEETS` for that side, or whose collision at that verse you graded `UNDERDETERMINED`, unless backed by a distinct `MISSES` verse, `UNFOOTED_L4`, or confirmed closing contradiction.', '`'),
       ...footingLinkLines('   - ', 'grade'),
       ...breakShownLines('   - ', 'enforcer'),
-      keptLimbWordsFrozen('5b. Enforce the KEPT-LIMB RULE (both sides): a narrowing touches at most one Round 1 position sentence of a link; a dropped Round 1 step counts as a changed sentence; count each once. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is "CONCEDED". A narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries the touched sentence of that side\'s Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side\'s own grant of a fact a Round 1 position sentence of that link needs, and no kept words of that side carry the sentence without that fact. ROUND 1 POSITION DEFINITION (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (from the Challenger\'s declared [DR1] chain when declared, or [DR3] premise number k when no [DR1] chain was declared), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by link k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence).'),
+      withStepWords(noChangeWithStep(keptLimbWordsFrozen('5b. Enforce the KEPT-LIMB RULE (both sides): a narrowing touches at most one Round 1 position sentence of a link; a dropped Round 1 step counts as a changed sentence; count each once. Changing or dropping more than one Round 1 position sentence or step of a link is a rewrite and is "CONCEDED". A narrowing is "NARROWED_SPARED" ONLY when the kept limb by itself still carries the touched sentence of that side\'s Round 1 position. Every "NARROWED_SPARED" entry MUST quote, in `reason`, the touched Round 1 position sentence and name the kept words that carry it; an entry without both is "CONCEDED". A link whose text in Round 2, Round 3 or Round 4 replaces the Round 1 link with a different claim under the same link number is "CONCEDED". A link is "CONCEDED" when THE GRANTS LISTS hold that side\'s own grant of a fact a Round 1 position sentence of that link needs, and no kept words of that side carry the sentence without that fact. ROUND 1 POSITION DEFINITION (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (from the Challenger\'s declared [DR1] chain when declared, or [DR3] premise number k when no [DR1] chain was declared), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by link k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence).')), 'the Central Enforcer, 5b', 5, 7),
       '5c. Enforce the KEYSTONE CONCEDE RULE (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic); the checklist marks it `is_keystone: true` (D<n> for the defender; C<n> or CK for the challenger). Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED"; no kept words spare it, and the kept-limb test does not apply. Words quoted from the other side are not that side\'s own words. `reason` MUST quote the keystone line and those words, each whole and with its round tag, and `layers` MUST show the rows that set the two apart. Both sides\' keystones take the same link grades ("STANDS", "NARROWED_SPARED", "CONCEDED", or "UNFOOTED_L4"); when separate ID CK is graded "UNFOOTED_L4" alongside numbered C<k> links, include `"same_as": {"link":"C<k>","ck_line":"...","link_line":"..."}` or `"same_as":"NONE"`.',
       ...(lastWordsOn ? [LAST_WORDS_RULE] : []),
       ...(p2Concede
@@ -2887,7 +2896,7 @@ export function buildFinalOversightMessages(
         ? ' APPROVE "UNFOOTED_L4" when the [L4] fails the rule quoted in (a) or has circular footing under (b); VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the [L4] meets the rule quoted in (a) and no circular step under (b) is quoted, and VETO any "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" that relies on mere non-statement rather than proved textual exclusion.'
         : ' APPROVE "UNFOOTED_L4" when grounded in fewer than two prior layers ([L1]-[L3]) or circular footing under (b); VETO any "UNFOOTED_L4" that applies the retired stating-verse test when the block exhibits >=2 prior layers ([L1]-[L3]) and no circular step under (b) is quoted, and VETO any "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" that relies on mere non-statement rather than proved textual exclusion.'),
     ...[linkGradeWords('-')].filter(line => line !== '-'),
-    oversightWordsFrozen('- KEPT-LIMB & ONE-SENTENCE REWRITE CHECK (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (from the Challenger\'s declared [DR1] chain when declared, or [DR3] premise number k when no [DR1] chain was declared), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by link k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence). APPROVE a CONCEDED grade (including a Central Enforcer NARROWED_SPARED-to-CONCEDED override) when more than one Round 1 position sentence of the link was changed (a rewrite), when a later round replaced the Round 1 link with a different claim under the same link number, when a required Round 1 fact was surrendered in THE GRANTS LISTS with no kept words carrying the sentence, or when a NARROWED_SPARED entry omitted the quoted Round 1 sentence or kept words. VETO a CONCEDED grade if only one Round 1 position sentence was narrowed and the kept limb by itself still carries that sentence (or if a quoted opponent grant was misread as that side\'s own concession). A dropped Round 1 step counts as a changed sentence; count each once. On any NARROWED_SPARED link (blind or proposed by the Central Enforcer), emit "ENFORCE_CONCEDED" when more than one Round 1 position sentence or step was changed or dropped (a rewrite), or when the kept words by themselves do not carry the touched Round 1 sentence, quoting in `reason` each changed or dropped Round 1 sentence whole beside its later form (or marked dropped); otherwise emit "APPROVE". Keep "VETO" for blocking an ungrounded adverse grade ("CONCEDED", "UNFOOTED_L4", "MISSES", or "*_LINK_BROKEN").'),
+    withStepWords(noChangeWithStep(oversightWordsFrozen('- KEPT-LIMB & ONE-SENTENCE REWRITE CHECK (both sides): A link\'s Round 1 position is its declared line plus its layers: for Defender D<k>, the [CR1] DECLARED CHAIN line for D<k> together with its [L1] to [L4] sentences in [CR1]; for Challenger C<k> (from the Challenger\'s declared [DR1] chain when declared, or [DR3] premise number k when no [DR1] chain was declared), the [DR1] claim sentence(s) together with their [L1] to [L4] sentences in [DR1] on the point charged by link k (including its [DR1] DECLARED CHAIN line plus [L1] to [L4] layers when [DR1] declared one; never a [DR2] sentence). APPROVE a CONCEDED grade (including a Central Enforcer NARROWED_SPARED-to-CONCEDED override) when more than one Round 1 position sentence of the link was changed (a rewrite), when a later round replaced the Round 1 link with a different claim under the same link number, when a required Round 1 fact was surrendered in THE GRANTS LISTS with no kept words carrying the sentence, or when a NARROWED_SPARED entry omitted the quoted Round 1 sentence or kept words. VETO a CONCEDED grade if only one Round 1 position sentence was narrowed and the kept limb by itself still carries that sentence (or if a quoted opponent grant was misread as that side\'s own concession). A dropped Round 1 step counts as a changed sentence; count each once. On any NARROWED_SPARED link (blind or proposed by the Central Enforcer), emit "ENFORCE_CONCEDED" when more than one Round 1 position sentence or step was changed or dropped (a rewrite), or when the kept words by themselves do not carry the touched Round 1 sentence, quoting in `reason` each changed or dropped Round 1 sentence whole beside its later form (or marked dropped); otherwise emit "APPROVE". Keep "VETO" for blocking an ungrounded adverse grade ("CONCEDED", "UNFOOTED_L4", "MISSES", or "*_LINK_BROKEN").')), 'Final Oversight, the rule on kept words', 6, 9),
     noRowLiftsFrozen('- KEYSTONE CONCEDE CHECK (both sides): a side\'s keystone is the last line of its own Round 1 DECLARED CHAIN (where it declared no chain, its own Round 1 sentence that answers the topic). Read every round of each side for that side\'s own words that speak against its own keystone, or agree with the other side against it. Where a side does so in any round, its keystone is "CONCEDED": emit "APPROVE" where it is graded so, and "ENFORCE_CONCEDED" where it is graded anything else, quoting in `reason` the keystone line and those words, each whole and with its round tag, with `layers` that show the rows that set the two apart. The kept-limb VETO above and the rule that only textual breaks count do not bar it. Where no such words stand, emit "APPROVE" for a keystone graded "STANDS". VETO a keystone graded "CONCEDED" on this ground only when the quoted words are not that side\'s own words, or when the rows do not set them against the keystone.'),
     '- OMITTED RECONSIDERATION ITEMS (`recon_status === "OMITTED"`): When a judge silently omitted a Central Enforcer disagreement in Reconsideration without a four-layer `HOLD` refutation, verify its adverse grade strictly against the transcript and VETO if ungrounded.',
     '- B2.5 SAFEGUARD: Where `blind_majority_disagreed === true` (`>=2` blind judges disagreed with a Central Enforcer reversal -- including any `0/3`-blind `answer_check` `MISSES` reversal), that reversal will NOT apply unless you explicitly `"APPROVE"` it with valid four-layer grounding. Before approving any `blind_majority_disagreed` `MISSES` or break reversal, verify the answering side\'s full laid block in the transcript and VETO if `quoted_answer` or the rationale omits laid `[L1]-[L3]` witnesses that answer the charge or applies an asymmetric standard across Defender and Challenger.',
