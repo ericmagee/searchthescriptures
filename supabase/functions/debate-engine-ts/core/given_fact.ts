@@ -7,6 +7,7 @@ import { CHALLENGER_GIVEN_FACT_WORDS, challengerGivenFactLine, challengerGivenFa
 import { DEFENDER_GIVEN_FACT_WORDS, defenderGivenFactLine, defenderGivenFactOn, defenderNeitherGroundLine } from './given_fact_defender.ts';
 import { CHALLENGER_INFERRED_ACT_VETO, challengerInferredActOn } from './inferred_act_challenger.ts';
 import { DEFENDER_INFERRED_ACT_VETO, defenderInferredActOn } from './inferred_act_defender.ts';
+import { noAddressLine, NO_ROW_QUOTED, rowShownOn } from './row_shown.ts';
 
 type Side = 'DEFENDER' | 'CHALLENGER';
 export const givenFactOnFor = (side: unknown): boolean => (side === 'DEFENDER' ? defenderGivenFactOn() : side === 'CHALLENGER' && challengerGivenFactOn());
@@ -99,7 +100,7 @@ export function givenFactLack(side: unknown, reason: unknown): string | null {
   if (!m) return '`reason` does not hold STEP, ASSUMES and ROWS GIVE in that order';
   if (EMPTY.test(m[1])) return '`reason` names no step after STEP';
   if (EMPTY.test(m[2])) return '`reason` names no fact after ASSUMES';
-  return /\b\d+:\d+/.test(m[3]) ? '' : '`reason` quotes no row after ROWS GIVE';
+  return /\b\d+:\d+/.test(m[3]) ? '' : NO_ROW_QUOTED;
 }
 /**
  * A `reason` in plain words: neither the lists of ground (a) nor the form of ground (c), and not a circular step, ground (b). It is asked for
@@ -123,5 +124,5 @@ export function givenFactApart([, def]: Weak, [, chal]: Weak): boolean {
     l?.status === 'UNFOOTED_L4' && !l.not_entered_no_layers && (givenFactLack(side, l.reason) !== null || givenFactNeither(side, l.reason));
   return onC(def, 'DEFENDER') !== onC(chal, 'CHALLENGER');
 }
-export const givenFactReturnLine = (side: Side, id: string, lacks: string): string => (side === 'DEFENDER' ? defenderGivenFactLine(id, lacks) : challengerGivenFactLine(id, lacks));
+export const givenFactReturnLine = (side: Side, id: string, lacks: string): string => (lacks === NO_ROW_QUOTED && rowShownOn(side) ? noAddressLine(side, id) : side === 'DEFENDER' ? defenderGivenFactLine(id, lacks) : challengerGivenFactLine(id, lacks));
 export const neitherGroundReturnLine = (side: Side, id: string): string => (side === 'DEFENDER' ? defenderNeitherGroundLine(id) : challengerNeitherGroundLine(id));

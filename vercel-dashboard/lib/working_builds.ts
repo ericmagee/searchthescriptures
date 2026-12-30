@@ -180,6 +180,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'BROKEN_LINK_WORDS_DEFENDER_ENABLED',
   // The same for a Challenger link, with its own grade word.
   'BROKEN_LINK_WORDS_CHALLENGER_ENABLED',
+  // A Defender point shows its rows by their own words too and names a listed fact after ASSUMES; the return of a grade says that chapter and verse are missing (Wall 21837).
+  'ROW_SHOWN_DEFENDER_ENABLED',
+  // The same for a Challenger point and grade, from its own file.
+  'ROW_SHOWN_CHALLENGER_ENABLED',
 ];
 
 /**

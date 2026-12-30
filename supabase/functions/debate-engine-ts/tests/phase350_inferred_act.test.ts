@@ -9,7 +9,7 @@ import { buildCentralEnforcerMessages, buildFinalOversightMessages, buildVerdict
 
 type Any = any;
 const set = (d: string, c: string, given = 'true'): void => void Object.assign(process.env, {
-  GIVEN_FACT_DEFENDER_ENABLED: given, GIVEN_FACT_CHALLENGER_ENABLED: given, FOOTING_LINK_DEFENDER_ENABLED: 'true', FOOTING_LINK_CHALLENGER_ENABLED: 'true',
+  ROW_SHOWN_DEFENDER_ENABLED: '', ROW_SHOWN_CHALLENGER_ENABLED: '', GIVEN_FACT_DEFENDER_ENABLED: given, GIVEN_FACT_CHALLENGER_ENABLED: given, FOOTING_LINK_DEFENDER_ENABLED: 'true', FOOTING_LINK_CHALLENGER_ENABLED: 'true',
   INFERRED_ACT_DEFENDER_ENABLED: d, INFERRED_ACT_CHALLENGER_ENABLED: c,
 });
 const link = (id: string, reason: string, status = 'UNFOOTED_L4'): Any => ({ id, side: id[0] === 'D' ? 'DEFENDER' : 'CHALLENGER', status, reason });

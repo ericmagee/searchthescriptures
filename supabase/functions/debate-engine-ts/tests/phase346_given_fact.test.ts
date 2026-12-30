@@ -16,7 +16,7 @@ import { buildCentralEnforcerMessages, buildFinalOversightMessages, buildPhase2J
 type Any = any;
 const set = (d: string, c: string): void => void Object.assign(process.env, {
   INFERRED_ACT_DEFENDER_ENABLED: '', INFERRED_ACT_CHALLENGER_ENABLED: '', UNFOOTED_GROUND_DEFENDER_ENABLED: '', UNFOOTED_GROUND_CHALLENGER_ENABLED: '', // phase350 and phase351 stand on the same pages
-  GIVEN_FACT_DEFENDER_ENABLED: d, GIVEN_FACT_CHALLENGER_ENABLED: c, FOOTING_LINK_DEFENDER_ENABLED: 'true', FOOTING_LINK_CHALLENGER_ENABLED: 'true', RECON_ANSWERS_SHOWN_ENABLED: 'true', LIFT_NEEDS_QUOTE_ENABLED: 'true',
+  ROW_SHOWN_DEFENDER_ENABLED: '', ROW_SHOWN_CHALLENGER_ENABLED: '', GIVEN_FACT_DEFENDER_ENABLED: d, GIVEN_FACT_CHALLENGER_ENABLED: c, FOOTING_LINK_DEFENDER_ENABLED: 'true', FOOTING_LINK_CHALLENGER_ENABLED: 'true', RECON_ANSWERS_SHOWN_ENABLED: 'true', LIFT_NEEDS_QUOTE_ENABLED: 'true',
 });
 const EMPTY: Any = { links: [], pressed_verses: [], collisions: [] };
 const text = (m: Any[]): string => m.map(z => z.content).join('\n');

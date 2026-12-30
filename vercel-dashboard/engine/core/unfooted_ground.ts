@@ -8,6 +8,7 @@ import { circularGroundQuoted } from './circular_ground.ts';
 import { footingLack } from './footing_shown.ts';
 import { givenFactLack } from './given_fact.ts';
 import { namesInferredAct } from './inferred_act.ts';
+import { NO_ROW_QUOTED, rowQuotedFromRecord } from './row_shown.ts';
 import { challengerUnfootedGroundOn, challengerUnfootedGroundRule } from './unfooted_ground_challenger.ts';
 import { defenderUnfootedGroundOn, defenderUnfootedGroundRule } from './unfooted_ground_defender.ts';
 
@@ -28,9 +29,10 @@ export const unfootedGroundForm = (): string => (unfootedGroundOn('DEFENDER') ||
 
 const OF_A_LINE = /\b(?:house|line|lineage|seed|tribe|family|stock|descends?|descent|descended)\b/i;
 /** `asked`: the ground is not shown whole. `unshown`: nor does the point bind a grade. */
-export function unfootedGroundRead(side: unknown, given: unknown): { asked: boolean; unshown: boolean } {
+export function unfootedGroundRead(side: unknown, given: unknown, inRecord?: (words: string) => boolean): { asked: boolean; unshown: boolean } {
   const said = String(given ?? '').replace(/[*_`]/g, '').trim();
-  const lack = givenFactLack(side, said);
+  const read = givenFactLack(side, said);
+  const lack = read === NO_ROW_QUOTED && rowQuotedFromRecord(side, said, inRecord) ? '' : read;
   if (lack === null) {
     const shown = /^\W*(?:\(a\)\W*)?SHOWN\s*:/i.test(said) && footingLack({ status: 'UNFOOTED_L4', reason: said.replace(/^\W*\(a\)\W*/i, '') }) === null;
     return { asked: !shown, unshown: !shown };

@@ -37,6 +37,7 @@ import { collisionSideForCheck, findUndecidedPressesJudgeDefects, isOpenCaseRetu
 import { decisionsGroundedOnSilence, silenceNotAGroundEnabled } from './silence_ground.ts';
 import { linkIdNow } from './concede_repairs.ts';
 import { standsGroundsReturns } from './stands_grounds.ts';
+import { namesListedFact, standsInRecordVerse } from './row_shown.ts';
 import { unfootedGroundOn, unfootedGroundRead } from './unfooted_ground.ts';
 import { circularGroundQuoted, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from './circular_ground.ts';
 import { JUDGE_L4_MAX_CHARS } from './cure.ts';
@@ -3918,7 +3919,7 @@ export function validateJudgeStatement(
           }
         } else if (e.fault === 'UNFOOTED' && unfootedGroundOn(e.side)) {
           delete e.ground_check;
-          const ground = unfootedGroundRead(e.side, e.unfooted_ground);
+          const ground = unfootedGroundRead(e.side, e.unfooted_ground, words => standsInRecordVerse(words, recordRefSet, ref => findVerseTextForRef(ref, rounds), kjvCheckFn));
           if (ground.unshown) e.ground_check = NO_GROUND_QUOTED;
           if (ground.asked) {
             defects.push({
@@ -3981,7 +3982,9 @@ export function validateJudgeStatement(
           ]),
         ).sort((a, b) => a - b);
         if (listedNums.length > 0) {
-          const matchesListed = listedNums.some(num => lineMatchesChargeNum(sideMeta, num));
+          const matchesListed =
+            listedNums.some(num => lineMatchesChargeNum(sideMeta, num)) ||
+            (e.ground_check !== NO_GROUND_QUOTED && namesListedFact(e.side, e, (sideMeta?.not_stated || []).map(num => sideMeta?.lines_by_num?.[num] || '')));
           if (!matchesListed) {
             const po = String(e.passed_over || '').trim();
             const poNums = passedOverNumbers(po);
