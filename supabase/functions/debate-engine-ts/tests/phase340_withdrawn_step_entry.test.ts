@@ -8,11 +8,13 @@ import fs from 'node:fs';
 import test from 'node:test';
 import {
   applyP5ResponseUpdates,
+  buildKeystoneVsGrantsEntries,
   collectPageNumberedItems,
   computePhase2ConcedeCounts,
   formatDashboardPartABlock,
   resolveBadTestimonyDashboardConfig,
   validateConcedeAnswersVsAcknowledgment,
+  withNullSides,
   type BadTestimonyDashboardState,
   type BadTestimonyKeystoneGrantsEntry,
   type Phase2LedgerEntry,
@@ -125,6 +127,20 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
     const r = await read(m, () => [says(m, { laid_under: [`${m.L}1`, `${m.L}3`] })]);
     assert.deepEqual(r.entered.map(e => e.id), [`${m.L}1`]);
     assert.ok(!stepReportLines(r.state, side).join('\n').includes(`LINK ${m.L}3`));
+  });
+
+  on(`WE-15b ${side}: a side whose keystone is NULL is still asked about its other links, though the report shows no line of it`, async () => {
+    const m = made(side);
+    const nulls = [{ side, ids: [`${m.L}3`] }] as unknown as Parameters<typeof withNullSides>[0];
+    m.ke = withNullSides(nulls, buildKeystoneVsGrantsEntries(m.cp.rounds as Record<string, string>, m.checklist));
+    const own = m.ke.find(k => k.side === side)!;
+    assert.ok(own.null_line && own.grants.length === 0);
+    (m.cp as { keystone_lines?: unknown }).keystone_lines = [{ round_key: `${side[0]}1`, null_link: `${m.L}3` }];
+    const num = buildKeystoneVsGrantsEntries(m.cp.rounds as Record<string, string>, m.checklist).find(k => k.side === side)!.grants.find(g => g.quote.includes(WITHDRAW))!.num;
+    const asked: LlmCallRequest[] = [];
+    const r = await read(m, () => [says(m, { num, laid_under: [`${m.L}1`, `${m.L}3`] })], asked);
+    assert.deepEqual(asked.map(q => q.seat).sort(), ['btd_admin', 'btd_backup']);
+    assert.deepEqual(r.entered.map(e => [e.id, e.source]), [[`${m.L}1`, 'WITHDRAWN_STEP']]);
   });
 
   on(`WE-2 ${side}: the two readers part: DISPUTED, and nothing is conceded`, async () => {
