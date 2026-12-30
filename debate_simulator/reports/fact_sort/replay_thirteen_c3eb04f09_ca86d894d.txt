@@ -1,0 +1,16 @@
+== stored_12-24_2220 | UNDERDETERMINED 0-0-3 | made replies 52 52 | THE SAME
+== stored_12-25_0004 | DEFENDER PREVAILS 3-0 | made replies 39 39 | THE SAME
+== stored_12-25_0233 | CHALLENGER PREVAILS 3-0 | made replies 29 29 | THE SAME
+== stored_12-25_1329 | DEFENDER PREVAILS 2-1 | made replies 30 30 | THE SAME
+== stored_12-26_0849 | DEFENDER PREVAILS 3-0 | made replies 19 19 | THE SAME
+== stored_12-28 | DEFENDER PREVAILS 3-0 | made replies 9 9 | THE SAME
+== stored_12-28_1901 | DEFENDER PREVAILS 3-0 | made replies 33 33 | THE SAME
+== stored_12-28_2124 | DEFENDER PREVAILS 3-0 | made replies 8 8 | THE SAME
+== stored_12-29_1104 | DEFENDER PREVAILS 3-0 | made replies 5 5 | THE SAME
+== stored_12-29_1731 | CHALLENGER PREVAILS 3-0 | made replies 19 19 | THE SAME
+== stored_12-30_0712 | DEFENDER PREVAILS 3-0 | made replies 1 1 | THE SAME
+== collapse_12-25 | DEFENDER PREVAILS 3-0 | made replies 26 26 | THE SAME
+== all_undecided_12-27 | DEFENDER PREVAILS 3-0 | made replies 5 5 | THE SAME
+13 stored debates, 13 the same, 0 with a move
+
+[exited with code 0]
