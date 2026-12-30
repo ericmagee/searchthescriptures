@@ -54,6 +54,9 @@ for (const [side, x, own, other, d, c] of SEATS) {
     assert.match(on[2], /VETO any "UNFOOTED_L4" that applies the retired stating-verse test when [^;.]*no fact taken as given under \(c\) is named,/);
     assert.match(on[2], /APPROVE "UNFOOTED_L4" when [^;]*under \(c\); VETO/);
     assert.ok(on[4].includes(`UNFOOTED, it shows fewer than two lower layers, ${own.fault};`));
+    // The weakest point is written before the grades, so the closed sentence on an act stands there too (Wall 21645 d).
+    const ACT = 'an inferred act, such as a begetting or a knowing, is never an ASSUMES';
+    assert.ok(own.grade.includes(ACT) && own.fault.endsWith(`(${ACT})`));
     // With the words taken out again, each page is the page of today.
     const back = (p: string): string => p.replace(` ${own.grade}`, '').replace('one of three footing', 'one of two footing').replace(`, ${own.fault}`, '')
       .split('\n').filter(l => !l.includes(own.form)).join('\n')
@@ -143,7 +146,7 @@ for (const [side, x, own, other, d, c] of SEATS) {
   });
 }
 
-test('GF-6 a link failed on ground (c) and a link charged as circular are not one fault; two on ground (c) are (Wall 21624 B 3)', () => {
+test('GF-6 a link failed on ground (c) is not sent back with the other side\'s link; that link answers for its own fault (Walls 21624 B 3, 21646)', () => {
   const pt = (side: string, id: string, fault: string): Any => ({ side, point: 'WEAKEST', id, fault, round: side === 'DEFENDER' ? 'CR3' : 'DR3', line: 'a line', layers: { l1: 'a', l2: 'b', l3: 'c', l4: 'd' } });
   const link = (id: string, side: string, status: string, reason = ''): Any => ({ id, side, status, reason, is_keystone: false });
   const kinds = (df: string, dl: Any, cf: string, cl: Any): string[] => {
@@ -161,9 +164,11 @@ test('GF-6 a link failed on ground (c) and a link charged as circular are not on
   assert.deepEqual(kinds('CIRCULAR', d, 'CIRCULAR', spared(c)), ['C3']);
   assert.deepEqual(kinds('CIRCULAR', spared(d), 'CIRCULAR', c), ['D4']);
   assert.deepEqual(kinds('UNFOOTED', d, 'CIRCULAR', c), []);
-  // Both weakest points on the same fault, one spared: two measures, as today.
-  assert.ok(kinds('UNFOOTED', d, 'UNFOOTED', spared(c)).includes('D4_vs_C3'));
-  assert.ok(kinds('UNFOOTED', spared(d), 'UNFOOTED', c).includes('D4_vs_C3'));
+  // The first paid sheet of 12-30: UNFOOTED on both sides, D4 failed on (c), and C3, an act, spared. C3 alone is asked for.
+  assert.deepEqual(kinds('UNFOOTED', d, 'UNFOOTED', spared(c)), ['C3']);
+  assert.deepEqual(kinds('UNFOOTED', spared(d), 'UNFOOTED', c), ['D4']);
+  // A link failed on ground (a), and the same fault spared on the other side: two measures, as today.
+  assert.ok(kinds('UNFOOTED', { ...d, reason: 'SHOWN: [L1]; NOT SHOWN: [L2], [L3]. None.' }, 'UNFOOTED', spared(c)).includes('D4_vs_C3'));
   assert.deepEqual(kinds('UNFOOTED', d, 'UNFOOTED', c), []);
   // With a reason that is not whole, or the setting off, as today.
   assert.ok(kinds('CIRCULAR', { ...d, reason: 'It fails.' }, 'CIRCULAR', spared(c)).includes('D4_vs_C3'));

@@ -16,7 +16,7 @@ export const CHALLENGER_GIVEN_FACT_WORDS = {
   form: 'On ground (c) of a Challenger link `reason` holds that form in place of the two lists of ground (a).',
   recon:
     'On ground (c) of a Challenger link, in place of the lower layers: quote the words of that side in which the link takes the fact as given, as the layer GIVEN FACT, and as its `link` the words laid that give that fact (a row, the grant of the Defender, or the [L4] of that side that draws it), or NO ROW.',
-  fault: 'or, on a Challenger link, it takes a fact as given under ground (c) of "UNFOOTED_L4"',
+  fault: 'or, on a Challenger link, it takes a fact as given under ground (c) of "UNFOOTED_L4" (an inferred act, such as a begetting or a knowing, is never an ASSUMES)',
 };
 
 export const challengerGivenFactLine = (id: string, lacks: string): string =>

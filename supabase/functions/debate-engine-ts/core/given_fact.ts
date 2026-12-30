@@ -89,13 +89,14 @@ export const givenFactReport = (): string => {
   return on.length === 0 ? '' : ` A link of ${on.join(' or ')} is graded UNFOOTED_L4 as well when it takes as given a fact about a person, house, time or act that the rows laid, joined line upon line, do not give.`;
 };
 /**
- * A link failed on ground (c) and a link of the other side whose weakest point is named CIRCULAR do not rest on the same fault, so SAME
- * MEASURE does not bind them (Wall 21624 B 3). Two links that both fail on (c) do; the link named CIRCULAR still owes the grade its fault calls for.
+ * A link failed on ground (c) and a link of the other side whose weakest point is named CIRCULAR or UNFOOTED are not sent back as a pair, for
+ * SAME MEASURE could then lift the first (Walls 21624 B 3, 21646, 21647). The other link still answers for its own weakest point: it is sent
+ * back by itself where its grade is not the one its fault calls for.
  */
 type Weak = [fault: unknown, link: { side?: unknown; status?: unknown; reason?: unknown } | undefined];
 export function givenFactApart(def: Weak, chal: Weak): boolean {
   const onC = ([, l]: Weak, side: Side): boolean => l?.status === 'UNFOOTED_L4' && givenFactLack(side, l.reason) === '';
   const [d, c] = [onC(def, 'DEFENDER'), onC(chal, 'CHALLENGER')];
-  return d !== c && (d ? chal : def)[0] === 'CIRCULAR';
+  return d !== c && /^(?:CIRCULAR|UNFOOTED)$/.test(String((d ? chal : def)[0]));
 }
 export const givenFactReturnLine = (side: Side, id: string, lacks: string): string => (side === 'DEFENDER' ? defenderGivenFactLine(id, lacks) : challengerGivenFactLine(id, lacks));
