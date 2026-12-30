@@ -31,6 +31,7 @@ import { formatUnsupportedSeatReason, isHttp402BillingError, toCallCostEntry } f
 import type {
   CallCostEntry,
   DebateCheckpoint,
+  EnforcerLogEntry,
   ModelSeatConfig,
   OrchestratorTransports,
   PostureExchange,
@@ -503,6 +504,74 @@ export async function acceptEnforcerPostureForSeat(
       ...(billingRefused ? { billingRefused: true } : {}),
     };
   }
+}
+
+/**
+ * Ensures an Enforcer seat has an accepted posture exchange before a post-intake enforcer or
+ * Final Oversight call (`BUG-TS90-6`, `WALL-21326 #4`).
+ * - Returns existing exchange with 0 calls when already accepted (`placed === true`, >= 2 turns).
+ * - Signs lazily via `acceptEnforcerPostureForSeat` ONLY when the seat previously errored
+ *   (`status === 'ERROR'`, e.g. resumed after failure) OR `ACCEPT_POSTURE` already completed and
+ *   this seat is unplaced without an explicit `REFUSE` (e.g. failover backup seat).
+ * - Never re-asks an explicit `REFUSE` seat and never fires on unit-test checkpoints that skip
+ *   `ACCEPT_POSTURE` with empty `enforcer_posture_exchanges`.
+ */
+export async function ensureEnforcerPostureSigned(
+  cp: DebateCheckpoint,
+  seatCfg: ModelSeatConfig,
+  transports: OrchestratorTransports,
+  timeoutMs?: number,
+  stepDeadlineMs?: number,
+): Promise<{
+  exchange: PostureExchange | null;
+  costs: CallCostEntry[];
+  logs: EnforcerLogEntry[];
+  signedNow: boolean;
+}> {
+  const existing = cp.enforcer_posture_exchanges?.[seatCfg.seat];
+  if (
+    existing?.placed === true &&
+    Array.isArray(existing.exchange) &&
+    existing.exchange.length >= 2
+  ) {
+    return { exchange: existing, costs: [], logs: [], signedNow: false };
+  }
+  const needsSign =
+    existing?.status === 'ERROR' ||
+    Boolean(
+      cp.completed_stages?.includes('ACCEPT_POSTURE') &&
+        existing?.placed !== true &&
+        existing?.status !== 'REFUSE',
+    );
+  if (!needsSign) {
+    return { exchange: existing ?? null, costs: [], logs: [], signedNow: false };
+  }
+  const res = await acceptEnforcerPostureForSeat(cp, seatCfg, transports, timeoutMs, stepDeadlineMs);
+  const rawReply = String(res.exchange.return_reply || res.exchange.first_reply || '');
+  const logEntry: EnforcerLogEntry = {
+    run_token: cp.run_token,
+    seat: res.exchange.seat,
+    seat_role: 'enforcer',
+    judge_model: seatCfg.api_model || null,
+    kind: 'enforcer_check',
+    rule: 'E-POSTURE',
+    item: `ENFORCER_POSTURE:${res.exchange.seat}`,
+    flagged_line: null,
+    response_line: rawReply ? rawReply : null,
+    reply_error:
+      res.exchange.status === 'ERROR'
+        ? res.exchange.faults?.join('; ') || 'posture call error'
+        : null,
+    cure_status: 'RECORD-ONLY',
+    cure_reason: `ENFORCER POSTURE (${res.exchange.seat}, model=${seatCfg.api_model || 'unknown'}): status=${res.exchange.status}, placed=${String(res.exchange.placed)}${res.exchange.faults?.length ? `, faults=${res.exchange.faults.join('; ')}` : ''}`,
+    at: new Date().toISOString(),
+  };
+  return {
+    exchange: res.exchange,
+    costs: res.costs,
+    logs: [logEntry],
+    signedNow: true,
+  };
 }
 
 /**

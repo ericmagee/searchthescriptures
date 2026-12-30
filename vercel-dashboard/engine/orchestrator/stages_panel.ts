@@ -396,7 +396,7 @@ import {
   injectEnforcerPostureTurns,
   JUDGE_ENFORCER_OPERATOR_MANTRA,
 } from '../prompts/panel_prompts.ts';
-import { acceptPostureForSeat, BACKUP_ENFORCER_ROSTER } from './stages_intake.ts';
+import { acceptPostureForSeat, BACKUP_ENFORCER_ROSTER, ensureEnforcerPostureSigned } from './stages_intake.ts';
 import { callInParts, inParts } from './parts_call.ts';
 import { storedAnswerNums } from '../core/record_repairs.ts';
 import {
@@ -5839,6 +5839,7 @@ function centralEnforcerThread(
   enfSeat: ModelSeatConfig,
   checklist: CanonicalChecklist,
   warnings: string[],
+  postureExchange?: PostureExchange | null,
 ): { msgs: Array<{ role: string; content: string }>; dashboard: BadTestimonyDashboardState | null } {
   let dashboard: BadTestimonyDashboardState | null = cp.bad_testimony_dashboard ?? null;
   const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
@@ -5856,7 +5857,9 @@ function centralEnforcerThread(
   if (warnings.length > 0 && dashboard) {
     dashboard = { ...dashboard, warnings: [...(dashboard.warnings || []), ...warnings] };
   }
-  const postureMsgs = injectEnforcerPostureTurns(baseMsgs, cp.enforcer_posture_exchanges?.[enfSeat.seat]);
+  const activeExchange =
+    postureExchange !== undefined ? postureExchange : cp.enforcer_posture_exchanges?.[enfSeat.seat];
+  const postureMsgs = injectEnforcerPostureTurns(baseMsgs, activeExchange);
   // N9 & Draft 11 A1/A2/B3: Central Enforcer stays blind to judges (no acknowledgment; keeps live B question).
   const { kjvMap, lexiconMap } = buildCheckpointKjvAndLexiconMaps(cp);
   return { msgs: appendDashboardPartAToUserMessages(postureMsgs, dashboard, 'central_enforcer', kjvMap, lexiconMap), dashboard };
@@ -5938,12 +5941,28 @@ async function runWaveBjCentralEnforcer(
   const newLogs = [...cp.enforcer_log];
   let refTable: EnforcerReferenceTable = { items: [] };
   let updatedDashboard: BadTestimonyDashboardState | null = cp.bad_testimony_dashboard ?? null;
+  let updatedEnforcerPostures = cp.enforcer_posture_exchanges;
   const ceAnchorWarnings: string[] = [];
   let lastWords: LastWordsTable | null = lastWordsCheckEnabled() ? lastWordsNoneChecked(checklist) : null;
 
   if (transports && enfSeat) {
     const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
-    const thread = centralEnforcerThread(cp, enfSeat, checklist, ceAnchorWarnings);
+    const postureCheck = await ensureEnforcerPostureSigned(
+      cp,
+      enfSeat,
+      transports,
+      PANEL_CALL_TIMEOUT_MS,
+      stepDeadlineMs,
+    );
+    if (postureCheck.signedNow && postureCheck.exchange) {
+      newCosts.push(...postureCheck.costs);
+      newLogs.push(...postureCheck.logs);
+      updatedEnforcerPostures = {
+        ...(cp.enforcer_posture_exchanges || {}),
+        [enfSeat.seat]: postureCheck.exchange,
+      };
+    }
+    const thread = centralEnforcerThread(cp, enfSeat, checklist, ceAnchorWarnings, postureCheck.exchange);
     const msgs = thread.msgs;
     updatedDashboard = thread.dashboard;
     const centralPromptForLog = formatWaveBjPromptForLog(msgs);
@@ -6653,6 +6672,9 @@ async function runWaveBjCentralEnforcer(
     central_enforcer_ref: lastWords ? { ...refTable, last_words: lastWords } : refTable,
     ...(updatedDashboard !== (cp.bad_testimony_dashboard ?? null)
       ? { bad_testimony_dashboard: updatedDashboard }
+      : {}),
+    ...(updatedEnforcerPostures !== cp.enforcer_posture_exchanges
+      ? { enforcer_posture_exchanges: updatedEnforcerPostures }
       : {}),
     ...(mergedCeWarnings.length > 0 ? { warnings: mergedCeWarnings } : {}),
     wave_bj_phase: null,
@@ -7660,6 +7682,8 @@ async function runWaveBjOversightPhaseForOutcomes(
   logs: EnforcerLogEntry[];
   badTestimonyDashboard?: BadTestimonyDashboardState | null;
   pendingOversightFindingsBySeat?: Record<string, OversightPendingFinding[]>;
+  enforcerPostureExchanges?: Record<string, PostureExchange>;
+  anchorWarnings?: string[];
 }> {
   const ref: EnforcerReferenceTable = cp.central_enforcer_ref || { items: [] };
   const stepDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
@@ -7930,6 +7954,7 @@ async function runWaveBjOversightPhaseForOutcomes(
           (updatedDashboard?.phase2_entered_conceded?.length || 0) > 0)),
   );
   const ovAnchorWarnings: string[] = [];
+  let updatedEnforcerPostures = cp.enforcer_posture_exchanges;
   if (shouldCallOversight && transports && oversightSeat) {
     const hasRounds = Boolean(cp.rounds?.CR1 || cp.rounds?.DR1 || cp.rounds?.CR4 || cp.rounds?.DR4);
     const grantsListsBlock = hasRounds ? buildGrantsLists(cp.rounds).text : null;
@@ -7959,7 +7984,22 @@ async function runWaveBjOversightPhaseForOutcomes(
         warnings: [...(updatedDashboard.warnings || []), ...ovAnchorWarnings],
       };
     }
-    const postureOvMsgs = injectEnforcerPostureTurns(baseOvMsgs, cp.enforcer_posture_exchanges?.[oversightSeat.seat]);
+    const postureCheck = await ensureEnforcerPostureSigned(
+      cp,
+      oversightSeat,
+      transports,
+      PANEL_CALL_TIMEOUT_MS,
+      stepDeadlineMs,
+    );
+    if (postureCheck.signedNow && postureCheck.exchange) {
+      addedCosts.push(...postureCheck.costs);
+      addedLogs.push(...postureCheck.logs);
+      updatedEnforcerPostures = {
+        ...(cp.enforcer_posture_exchanges || {}),
+        [oversightSeat.seat]: postureCheck.exchange,
+      };
+    }
+    const postureOvMsgs = injectEnforcerPostureTurns(baseOvMsgs, postureCheck.exchange);
     const { kjvMap: ovKjvMap, lexiconMap: ovLexMap } = buildCheckpointKjvAndLexiconMaps(cp);
     const ovMsgs = phase2Active
       ? appendDashboardPartBToUserMessages(
@@ -8857,6 +8897,9 @@ async function runWaveBjOversightPhaseForOutcomes(
     logs: addedLogs,
     badTestimonyDashboard: updatedDashboard,
     anchorWarnings: ovAnchorWarnings,
+    ...(updatedEnforcerPostures !== cp.enforcer_posture_exchanges
+      ? { enforcerPostureExchanges: updatedEnforcerPostures }
+      : {}),
     ...(hasPendingV5 ? { pendingOversightFindingsBySeat } : {}),
   };
 }
@@ -8915,6 +8958,9 @@ async function runWaveBjReconsiderationAndOversight(
       ...(ov.badTestimonyDashboard !== (cpAfterRecon.bad_testimony_dashboard ?? null)
         ? { bad_testimony_dashboard: ov.badTestimonyDashboard }
         : {}),
+      ...(ov.enforcerPostureExchanges
+        ? { enforcer_posture_exchanges: ov.enforcerPostureExchanges }
+        : {}),
       ...(mergedOvWarnings1.length > 0 ? { warnings: mergedOvWarnings1 } : {}),
       panel_judgments: ov.updatedOutcomes,
       call_costs: allCosts,
@@ -8954,6 +9000,9 @@ async function runWaveBjReconsiderationAndOversight(
     ...cp,
     ...(ov.badTestimonyDashboard !== (cp.bad_testimony_dashboard ?? null)
       ? { bad_testimony_dashboard: ov.badTestimonyDashboard }
+      : {}),
+    ...(ov.enforcerPostureExchanges
+      ? { enforcer_posture_exchanges: ov.enforcerPostureExchanges }
       : {}),
     ...(mergedOvWarnings2.length > 0 ? { warnings: mergedOvWarnings2 } : {}),
     panel_judgments: ov.updatedOutcomes,
@@ -20745,6 +20794,9 @@ export async function stageAltCure(
         ...(ov.badTestimonyDashboard !== (cpAfterRecon.bad_testimony_dashboard ?? null)
           ? { bad_testimony_dashboard: ov.badTestimonyDashboard }
           : {}),
+        ...(ov.enforcerPostureExchanges
+          ? { enforcer_posture_exchanges: ov.enforcerPostureExchanges }
+          : {}),
         ...(mergedAltOvWarnings1.length > 0 ? { warnings: mergedAltOvWarnings1 } : {}),
         call_costs: allCosts,
         enforcer_log: [...mergedLogs, ...ov.logs],
@@ -20773,6 +20825,9 @@ export async function stageAltCure(
       ...cp,
       ...(ov.badTestimonyDashboard !== (cp.bad_testimony_dashboard ?? null)
         ? { bad_testimony_dashboard: ov.badTestimonyDashboard }
+        : {}),
+      ...(ov.enforcerPostureExchanges
+        ? { enforcer_posture_exchanges: ov.enforcerPostureExchanges }
         : {}),
       ...(mergedAltOvWarnings2.length > 0 ? { warnings: mergedAltOvWarnings2 } : {}),
       call_costs: allCosts,
