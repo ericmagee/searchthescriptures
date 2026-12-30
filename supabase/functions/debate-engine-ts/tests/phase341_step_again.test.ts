@@ -502,3 +502,16 @@ for (const side of SIDES) {
     }
   });
 }
+
+test('SA-22: each seat reads on its own fixed page what its own withdrawn line costs when it is laid again, and nothing of the other seat', () => {
+  const live = 'So does a line withdrawn or narrowed and then laid again as it was.';
+  for (const s of SIDES) for (const who of ['oracle', 'plain']) {
+    const page = fs.readFileSync(fileURLToPath(new URL(`../prompts/${who}_${s.toLowerCase()}_added_texts.ts`, import.meta.url)), 'utf8');
+    const other = s === 'DEFENDER' ? 'CHALLENGER' : 'DEFENDER';
+    const rules = page.split(live).slice(1);
+    assert.ok(rules.length >= 1);
+    for (const after of rules) assert.ok(after.startsWith(` Where the ${s} withdrew that line and lays it again in a later round, it is also a step taken back: the one more is counted, and where the forfeit check confirms it, the ${s} forfeits the debate. Where the ${s} narrowed it, the one more is all.`));
+    assert.ok(!page.includes(`Where the ${other} withdrew that line`));
+    assert.ok(page.includes('If in a later round you rest a link again on a step you withdrew, you forfeit the debate.'));
+  }
+});

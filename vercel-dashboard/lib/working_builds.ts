@@ -147,6 +147,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'WITHDRAWN_STEP_CHALLENGER_ENABLED',
   // A step that the Defender took back and rests a link on again in a later round: both enforcers are asked, each alone.
   'STEP_AGAIN_DEFENDER_ENABLED',
+  // The same for a step that the Challenger took back.
+  'STEP_AGAIN_CHALLENGER_ENABLED',
 ];
 
 /**
