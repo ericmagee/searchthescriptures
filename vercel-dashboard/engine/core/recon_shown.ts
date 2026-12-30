@@ -17,6 +17,13 @@ const isOn = (name: string): boolean =>
 export const reconShownEnabled = (): boolean => isOn('RECON_ANSWERS_SHOWN_ENABLED');
 /** A judge lifts CONCEDED or UNFOOTED_L4 only with that side's own words (Wall 19150 A). It works on the page above. */
 export const liftNeedsQuoteEnabled = (): boolean => isOn('LIFT_NEEDS_QUOTE_ENABLED');
+/** Single marks beside double marks and the named part of MEANS in the judge's own words (Wall 21516 B). One setting per seat. */
+export const DEFENDER_RECON_SHOWN_PART_SWITCH = 'RECON_SHOWN_PART_DEFENDER_ENABLED';
+export const CHALLENGER_RECON_SHOWN_PART_SWITCH = 'RECON_SHOWN_PART_CHALLENGER_ENABLED';
+export const reconShownPartOnFor = (side: unknown): boolean =>
+  side === 'DEFENDER'
+    ? isOn(DEFENDER_RECON_SHOWN_PART_SWITCH)
+    : side === 'CHALLENGER' && isOn(CHALLENGER_RECON_SHOWN_PART_SWITCH);
 
 /** Word for word from Walls 19052 and 19055 B 1. It stands in place of the page's line on HOLD. */
 export const RECON_SHOWN_WORDS = `ACCEPT and HOLD are shown in the same way, from the words printed under the item.
@@ -51,11 +58,16 @@ export interface ReconPrint extends Omit<Asked, 'ref'> {
   blocks: Array<{ side: LedgerSide; round: string; text: string }>;
   /** To STANDS from CONCEDED or UNFOOTED_L4: that side's own words are asked for. */
   lift: boolean;
+  /** MEANS lines of other presses on the same checklist, used to refuse a part taken from another press (Wall 21516 B). */
+  other_means?: string[];
 }
 
 const refsOf = (s: string): string[] => extractAllCanonicalKjvRefs(s).map(r => r.key);
-const plain = (s: string): string =>
+const plainRaw = (s: string): string =>
   s.replace(/\[(?:[CD]R[1-4]|L[1-4])\]/gi, ' ').toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9']+/g, ' ').trim();
+const plainQuotes = (s: string): string =>
+  plainRaw(s).replace(/(?:^|\s)'+|'+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
+const plain = (s: string, normalizeQuotes = false): string => (normalizeQuotes ? plainQuotes(s) : plainRaw(s));
 const prefix = (side: LedgerSide): string => (side === 'DEFENDER' ? 'CR' : 'DR');
 const upper = (s: string): string => s.trim().toUpperCase();
 
@@ -88,7 +100,8 @@ function blocksOfRound(text: string): string[] {
 export function answerBlocks(rounds: Rounds, side: LedgerSide, verse: string, means = ''): Array<{ side: LedgerSide; round: string; text: string }> {
   const target = refsOf(verse)[0];
   if (!target) return [];
-  const press = plain(means);
+  const normQuotes = reconShownPartOnFor(side);
+  const press = plain(means, normQuotes);
   return [2, 3, 4].flatMap(n =>
     blocksOfRound(String(rounds[`${prefix(side)}${n}`] || '')).filter(text => {
       const lines = text.split('\n');
@@ -97,7 +110,7 @@ export function answerBlocks(rounds: Rounds, side: LedgerSide, verse: string, me
       if (n === 2) return false;
       if (names(l => /^\W*\[L1\]/i.test(l))) return true;
       return lines.some(l => {
-        const q = plain(extractMeansHeaderQuote(l.replace(/[*_`#]+/g, '').trim(), side) || '');
+        const q = plain(extractMeansHeaderQuote(l.replace(/[*_`#]+/g, '').trim(), side) || '', normQuotes);
         return press.length > 0 && q.length >= 12 && (press.includes(q) || q.includes(press));
       });
     }).map(text => ({ side, round: `${prefix(side)}${n}`, text })),
@@ -194,20 +207,21 @@ function withoutWithdrawals(paragraphs: string[]): string {
 
 /** The round in which that side took back quoted words that it had laid in an earlier round (Wall 19387 D 1). */
 function takenBackIn(quote: string, side: LedgerSide, rounds: Rounds): string | null {
+  const normQuotes = reconShownPartOnFor(side);
   const inner = [...quote.matchAll(/["\u201C]([^"\u201C\u201D]+)["\u201D]/g)].map(m => m[1]);
-  const parts = (inner.length > 0 ? inner : [quote]).flatMap(q => q.split(/\[?\.\.\.\]?|\u2026/)).map(plain).filter(Boolean);
+  const parts = (inner.length > 0 ? inner : [quote]).flatMap(q => q.split(/\[?\.\.\.\]?|\u2026/)).map(q => plain(q, normQuotes)).filter(Boolean);
   const all = roundsOf(side, rounds);
-  const laid = all.findIndex(r => stands(quote, [r.text]));
+  const laid = all.findIndex(r => stands(quote, [r.text], normQuotes));
   if (laid < 0) return null;
   const long = (s: string): boolean => s.split(' ').length >= 4;
   let back: string | null = null;
   // The last word of that side decides: words laid again later stand; a withdrawal said again lays nothing (Wall 19443 A 3).
   for (const r of all.slice(laid + 1)) {
     const paragraphs = r.text.split(/\n\s*\n/);
-    const gone = paragraphs.flatMap((x, i) => wordsWithdrawn(x, paragraphs[i + 1], paragraphs[i - 1]).map(plain));
+    const gone = paragraphs.flatMap((x, i) => wordsWithdrawn(x, paragraphs[i + 1], paragraphs[i - 1]).map(w => plain(w, normQuotes)));
     const hit = (q: string): boolean => gone.some(w => ` ${w} `.includes(` ${q} `) || (long(w) && ` ${q} `.includes(` ${w} `)));
     if (parts.every(hit) || parts.some(q => long(q) && hit(q))) back = r.round;
-    else if (back && stands(quote, [withoutWithdrawals(paragraphs)])) back = null;
+    else if (back && stands(quote, [withoutWithdrawals(paragraphs)], normQuotes)) back = null;
   }
   return back;
 }
@@ -215,11 +229,12 @@ function takenBackIn(quote: string, side: LedgerSide, rounds: Rounds): string | 
 /** The blocks of that side's rounds that hold words an enforcer quotes for a circular step, where no printed block holds them. */
 function quotedBlocks(rounds: Rounds, side: LedgerSide, reason: string, printed: ReconPrint['blocks']): ReconPrint['blocks'] {
   if (!/\bCIRCULAR\b/i.test(reason)) return [];
+  const normQuotes = reconShownPartOnFor(side);
   const out: ReconPrint['blocks'] = [];
   for (const m of reason.matchAll(/["\u201C]([^"\u201C\u201D]+)["\u201D]/g)) {
-    if (plain(m[1]).split(' ').length < 4 || stands(m[1], [...printed, ...out].map(b => b.text)) || takenBackIn(m[1], side, rounds)) continue;
+    if (plain(m[1], normQuotes).split(' ').length < 4 || stands(m[1], [...printed, ...out].map(b => b.text), normQuotes) || takenBackIn(m[1], side, rounds)) continue;
     for (const r of roundsOf(side, rounds)) {
-      const text = blocksOfRound(r.text).find(t => stands(m[1], [t]));
+      const text = blocksOfRound(r.text).find(t => stands(m[1], [t], normQuotes));
       if (!text) continue;
       out.push({ side, round: r.round, text });
       break;
@@ -271,7 +286,13 @@ export function reconPrints(rounds: Rounds, checklist: CanonicalChecklist | null
         }
       }
     }
-    return { ...item, lift: false, sides, means, blocks };
+    const other_means =
+      kind === 'answer_check'
+        ? checklist.pressed_verses
+            .filter(pv => upper(pv.id) !== upper(item_id) && Boolean(pv.means))
+            .map(pv => pv.means!)
+        : undefined;
+    return { ...item, lift: false, sides, means, blocks, ...(other_means && other_means.length > 0 ? { other_means } : {}) };
   });
 }
 
@@ -317,13 +338,83 @@ export function parseReconShown(raw: unknown): ReconShown[] {
 const NO_SENTENCE = /^["'\s]*NO SENTENCE\b/i;
 const NO_LINK = /^["'\s]*NO LINK\b/i;
 /** A quote stands in a text when every piece of it does; an ellipsis parts it. */
-function stands(quote: string, texts: string[]): boolean {
-  const all = texts.map(t => ` ${plain(t)} `);
+function stands(quote: string, texts: string[], normalizeQuotes = false): boolean {
+  const all = texts.map(t => ` ${plain(t, normalizeQuotes)} `);
   const holds = (parts: string[]): boolean => {
-    const words = parts.flatMap(q => q.split(/\[?\.\.\.\]?|\u2026/)).map(plain).filter(Boolean);
+    const words = parts.flatMap(q => q.split(/\[?\.\.\.\]?|\u2026/)).map(q => plain(q, normalizeQuotes)).filter(Boolean);
     return words.length > 0 && words.every(w => all.some(t => t.includes(` ${w} `)));
   };
   return holds([quote]) || holds([...quote.matchAll(/["\u201C]([^"\u201C\u201D]+)["\u201D]/g)].map(m => m[1]));
+}
+
+/** Small/function words and form/boilerplate words that carry no part-name weight (Walls 20337 B, 20338, 20339, 20340 B, 21516 B). */
+const PART_IGNORE_WORDS = new Set([
+  // Small/function words
+  'a', 'an', 'the', 'and', 'or', 'of', 'to', 'in', 'on', 'for', 'by', 'with', 'at', 'from', 'as',
+  'is', 'are', 'was', 'were', 'be', 'been', 'being',
+  'that', 'this', 'these', 'those', 'it', 'its', 'he', 'she', 'his', 'her', 'they', 'their', 'them',
+  'who', 'whom', 'which', 'what', 'whether', 'how', 'when', 'where', 'why',
+  'not', 'no', 'nor', 'so', 'but', 'if', 'then', 'than', 'all', 'any', 'each', 'both',
+  'into', 'upon', 'about', 'over', 'under', 'up', 'out',
+  'does', 'did', 'do', 'has', 'have', 'had', 'can', 'could', 'will', 'would', 'may', 'might', 'must', 'shall', 'should',
+  'other', 'such', 'same', 'own', 'here', 'there', 'while', 'also', 'only', 'still', 'yet',
+  // Form/boilerplate/stub words
+  'means', 'meaning', 'line', 'press', 'answer', 'answers', 'answered', 'side', 'defender', 'challenger', 'round', 'block',
+  'quote', 'quotes', 'quoted', 'sentence', 'word', 'words', 'meets', 'meet', 'met', 'misses', 'miss', 'missed',
+  'accepts', 'accept', 'accepted', 'addresses', 'address', 'addressed', 'stands', 'stand',
+  'part', 'parts', 'point', 'points', 'claim', 'claims', 'clause', 'clauses', 'component', 'components',
+  'verse', 'link', 'row', 'first', 'second', 'third',
+  'text', 'scripture', 'scriptures', 'statement', 'statements', 'passage', 'passages',
+  'portion', 'portions', 'section', 'sections', 'element', 'elements', 'aspect', 'aspects', 'premise', 'premises',
+  'placeholder', 'tbd', 'todo', 'unmet', 'missing', 'omitted', 'applicable', 'relevant', 'specific', 'remaining',
+  'none', 'null', 'undefined', 'whole', 'entire', 'full', 'directly', 'fully', 'clearly', 'plainly', 'expressly', 'explicitly', 'n', 'na',
+]);
+
+const carryingWords = (s: string): string[] => {
+  const seen = new Set<string>();
+  for (const w of plainQuotes(s).replace(/'/g, ' ').split(/\s+/)) {
+    if (w.length >= 2 && !PART_IGNORE_WORDS.has(w)) seen.add(w);
+  }
+  return [...seen];
+};
+
+/**
+ * Symmetric named-part check for BOTH MEETS and MISSES (Walls 20337 B, 20338, 20339, 20340 B, 21516 B):
+ * 1. Refuses blanks, angle-bracket placeholders (`<...>`), and stubs/boilerplate with 0 carrying words.
+ * 2. Refuses a word (or words) held by every distinct MEANS line on the checklist (`otherMeans`).
+ * 3. Accepts when `part` stands verbatim in this press's MEANS line (with boundary single quotes normalized).
+ * 4. Refuses when `part` stands verbatim in another press's distinct MEANS line (`otherMeans`) while not standing in this press's MEANS line.
+ * 5. Accepts in the judge's own words when `part` has >= 2 different carrying words, or 1 carrying word (>= 4 letters) sharing its first 4 letters with a carrying word in this press's MEANS line.
+ */
+export function partNamed(part: string | undefined, means: string[], otherMeans: string[] = []): boolean {
+  const raw = String(part || '').trim();
+  if (!raw || means.length === 0) return false;
+  if (/^["'\u201C\u2018]*<[^>]+>["'\u201D\u2019]*$/.test(raw)) return false;
+  const cw = carryingWords(raw);
+  if (cw.length === 0) return false;
+  const ownNorms = new Set(means.map(plainQuotes));
+  const distinctOthers = otherMeans.filter(om => {
+    const n = plainQuotes(om);
+    return Boolean(n) && !ownNorms.has(n);
+  });
+  const otherWordSets = distinctOthers.map(carryingWords);
+  if (distinctOthers.length > 0 && cw.every(w => otherWordSets.every(ow => ow.includes(w)))) {
+    return false;
+  }
+  if (stands(raw, means, true)) return true;
+  if (distinctOthers.length > 0) {
+    if (stands(raw, distinctOthers, true)) return false;
+    const selfWords = carryingWords(means.join(' '));
+    const hasOwnOverlap = cw.some(w => selfWords.some(sw => sw === w || (w.length >= 4 && sw.length >= 4 && sw.slice(0, 4) === w.slice(0, 4))));
+    if (!hasOwnOverlap && otherWordSets.some(ow => cw.every(w => ow.includes(w)))) return false;
+  }
+  if (cw.length >= 2) return true;
+  if (cw.length === 1 && cw[0].length >= 4) {
+    const p4 = cw[0].slice(0, 4);
+    const meansWords = carryingWords(means.join(' '));
+    if (meansWords.some(w => w.length >= 4 && w.slice(0, 4) === p4)) return true;
+  }
+  return false;
 }
 
 /** What the judge has not shown for the grade it ends on. */
@@ -333,19 +424,23 @@ export function reconShownFaults(p: ReconPrint, finalGrade: string, shown: Recon
   const faults = new Set<string>();
   if (p.kind === 'answer_check') {
     if (grade !== 'MEETS' && grade !== 'MISSES') return [];
+    const side = p.sides[0] ?? p.means[0]?.side ?? p.blocks[0]?.side;
+    const on = reconShownPartOnFor(side);
     const means = p.means.map(m => m.text);
     if (shown.length === 0) faults.add('`shown` is not given');
     for (const s of shown) {
-      if (means.length > 0 && !stands(s.means || '', means)) faults.add('the MEANS line is not quoted');
-      if (means.length > 0 && !stands(s.part || '', means)) faults.add('no part of the MEANS line is named');
+      if (means.length > 0 && !stands(s.means || '', means, on)) faults.add('the MEANS line is not quoted');
+      if (means.length > 0 && !(on ? partNamed(s.part, means, p.other_means) : stands(s.part || '', means, false))) faults.add('no part of the MEANS line is named');
       if (NO_SENTENCE.test(s.words || '')) {
         if (grade === 'MEETS') faults.add('MEETS is given, and no sentence of the answer is quoted');
         continue;
       }
-      if (!stands(s.words || '', own)) faults.add(`the quoted words do not stand in the answer: "${(s.words || '').slice(0, 80)}"`);
+      if (!stands(s.words || '', own, on)) faults.add(`the quoted words do not stand in the answer: "${(s.words || '').slice(0, 80)}"`);
       if (grade === 'MISSES' && !refsOf(s.verse || '')[0]) faults.add('the words of the verse that rule against the sentence are not quoted');
     }
   } else if (p.kind === 'link') {
+    const side = p.sides[0] ?? p.blocks[0]?.side;
+    const on = reconShownPartOnFor(side);
     const grades = [p.judge_grade, p.enforcer_grade].map(upper);
     const at = (re: RegExp) => shown.filter(s => re.test(s.layer || ''));
     if (grades.includes('UNFOOTED_L4')) {
@@ -354,31 +449,32 @@ export function reconShownFaults(p: ReconPrint, finalGrade: string, shown: Recon
       // The ground may stand in another round of that side than the block printed (Wall 19377 C 1).
       for (const s of circular) {
         const back = takenBackIn(s.words || '', p.sides[0], rounds);
-        if (!stands(s.words || '', said)) faults.add('the circular step is not quoted from the rounds of that side');
+        if (!stands(s.words || '', said, on)) faults.add('the circular step is not quoted from the rounds of that side');
         else if (back) faults.add(`that side withdrew the quoted step in [${back}]`);
       }
       for (const layer of circular.length > 0 ? [] : ['L1', 'L2', 'L3'].filter(l => own.some(t => t.includes(`[${l}]`)))) {
         const given = at(new RegExp(`\\b${layer}\\b`, 'i'));
-        if (!given.some(s => stands(s.words || '', own))) faults.add(`the [${layer}] of the block is not quoted`);
-        else if (!given.some(s => NO_LINK.test(s.link || '') || stands(s.link || '', own))) faults.add(`the link from [${layer}] to the step is not quoted, and NO LINK is not written`);
+        if (!given.some(s => stands(s.words || '', own, on))) faults.add(`the [${layer}] of the block is not quoted`);
+        else if (!given.some(s => NO_LINK.test(s.link || '') || stands(s.link || '', own, on))) faults.add(`the link from [${layer}] to the step is not quoted, and NO LINK is not written`);
       }
       // Ground (a) falls only where two or more are shown, each with its link (Wall 19167 C).
       if (p.lift && grade === 'STANDS' && upper(p.judge_grade) === 'UNFOOTED_L4' && circular.length === 0) {
         const linked = ['L1', 'L2', 'L3'].filter(l =>
-          at(new RegExp(`\\b${l}\\b`, 'i')).some(s => stands(s.words || '', own) && !NO_LINK.test(s.link || '') && stands(s.link || '', own)));
+          at(new RegExp(`\\b${l}\\b`, 'i')).some(s => stands(s.words || '', own, on) && !NO_LINK.test(s.link || '') && stands(s.link || '', own, on)));
         if (linked.length < 2) faults.add('STANDS is given, and fewer than two of the lower layers are quoted, each with its link to the step');
       }
     }
     if (grades.includes('CONCEDED') || (p.lift && grade === 'STANDS')) {
       const said = roundsOf(p.sides[0], rounds).map(r => r.text);
-      if (!at(/OWN/i).some(s => stands(s.words || '', said))) faults.add("the side's own words are not quoted");
+      if (!at(/OWN/i).some(s => stands(s.words || '', said, on))) faults.add("the side's own words are not quoted");
     }
   } else if (/_LINK_BROKEN$/.test(grade)) {
-    const side = grade.replace('_LINK_BROKEN', '');
+    const side = grade.replace('_LINK_BROKEN', '') as LedgerSide;
+    const on = reconShownPartOnFor(side);
     const answer = p.blocks.filter(b => b.side === side).map(b => b.text);
     if (shown.length === 0) faults.add('`shown` is not given');
     for (const s of shown) {
-      if (answer.length > 0 && !stands(s.step || '', answer)) faults.add(`the step does not stand in the answer: "${(s.step || '').slice(0, 80)}"`);
+      if (answer.length > 0 && !stands(s.step || '', answer, on)) faults.add(`the step does not stand in the answer: "${(s.step || '').slice(0, 80)}"`);
       if (!refsOf(s.verse || '')[0]) faults.add('the words of the verse that the step cannot agree with are not quoted');
     }
   }
