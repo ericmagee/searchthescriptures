@@ -9859,11 +9859,11 @@ export function formatEntryLayersFromCard(
         pushVerseOrRange(lastBook, lastChapter, v1, v2);
         continue;
       }
-      // 4) Direct map hit or fallback literal
+      // 4) Direct map hit or unrecognized Ch:V ref (drop trailing unquoted prose/paraphrase segments, BUG-TS90-8)
       const directHit = kjvCi.get(seg.toLowerCase());
       if (directHit) {
         out.push(formatKjvHit(seg, directHit));
-      } else if (seg) {
+      } else if (/\b\d+:\d+\b/.test(seg)) {
         out.push(seg);
       }
     }
