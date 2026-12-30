@@ -1,4 +1,5 @@
 import { checkSentAgain, checkSentPage, type OracleRound, type RoundMatter, type StandingMatter } from '../core/prompt_lock.ts';
+import { roundOneWordListOnFor } from '../core/round_one_word_list.ts';
 import { frozenKeystoneEnabled, nullKeystones } from '../core/frozen_keystone.ts';
 import {
   challengerDeclaredChainPageBlock,
@@ -125,6 +126,7 @@ import {
   closeEnforcerLayoutForSeat,
   formatArsenalBlocks,
   formatL2Sheet,
+  L2_SHEET_CAP_C,
   formatVerseSheet,
   ORACLE_DEF_PART_10_ANSWERS,
   oraclePagePartsOf,
@@ -1420,6 +1422,39 @@ export function stripGrantLabelsForStrongs(text: string): string {
     return s;
   });
   return out.join('\n');
+}
+
+/**
+ * The word list of a Round 1 page, one rule for both sides. Where the words of its verses do not all fit, the verses
+ * that the page and the texts behind it name most often stand first, each with all its words, until the cut.
+ */
+export function roundOneWordList(
+  owRows: Array<Record<string, unknown>>,
+  lxRows: Array<Record<string, unknown>>,
+  named: string[],
+  texts: string[],
+): string {
+  const NO_CUT = Number.MAX_SAFE_INTEGER;
+  const fits = (list: string): boolean => list.length - (list.indexOf('\n') + 1) <= L2_SHEET_CAP_C;
+  const all = formatL2Sheet(owRows, lxRows, named, NO_CUT);
+  if (fits(all)) return all;
+  const byVerse = new Map<string, Array<Record<string, unknown>>>();
+  for (const w of owRows) {
+    const verse = `${w.book} ${w.chapter}:${w.verse}`;
+    byVerse.set(verse, [...(byVerse.get(verse) || []), w]);
+  }
+  const text = texts.join('\n');
+  const timesNamed = (verse: string): number => text.split(verse).slice(1).filter(after => !/^\d/.test(after)).length;
+  const order = [...byVerse.keys()].map(verse => ({ verse, n: timesNamed(verse) })).sort((a, b) => b.n - a.n);
+  const taken: Array<Record<string, unknown>> = [];
+  let list = named.length > 0 ? formatL2Sheet([], lxRows, named) : '';
+  for (const { verse } of order) {
+    taken.push(...(byVerse.get(verse) || []));
+    const next = formatL2Sheet(taken, lxRows, named, NO_CUT);
+    if (!fits(next)) break;
+    list = next;
+  }
+  return list;
 }
 
 export function extractStrongsFromTexts(texts: string[]): string[] {
@@ -2870,15 +2905,34 @@ export async function stageSingleRound(
     pageNames ? sheetHead.replace(/\.$/, ', and of the verses that your page names.') : sheetHead,
   );
 
-  // P0-2: Sequential L2 Sheet on rounds D2..C4:
+  // P0-2: Sequential L2 Sheet (Round 1: the verses on the page; rounds D2..C4: the verses the rounds cite):
   // Step 1: readOriginalWords(citedRefs) -> Step 2: union owRows strongs_number + prior prose Strong's -> Step 3: readLexiconWords(allStrongs)
   let l2SheetText = '';
   // A page that orders a lexicon line whole has that line in its list.
   const pageStrongs = isOracle ? extractStrongsFromTexts(oraclePagePartsOf(roundKey, topicGate.serve)) : [];
-  if (['D1', 'C1'].includes(roundKey)) {
+  if (['D1', 'C1'].includes(roundKey) && !roundOneWordListOnFor(roundKey)) {
     if (pageStrongs.length > 0 && transports.db.readLexiconWords) {
       l2SheetText = formatL2Sheet([], await transports.db.readLexiconWords(pageStrongs), pageStrongs);
     }
+  } else if (['D1', 'C1'].includes(roundKey)) {
+    // Wall 20670 D 1, 20677 C 3: Round 1 has its word list too, for both sides, with the one cut of every round:
+    // the original words of the verses that this page serves, read from the lexicon alone.
+    const onPage = (sheetRows || []).filter(r => r?.book && verseSheetText.includes(`\n${r.book} ${r.chapter}:${r.verse} `));
+    const owRows =
+      onPage.length > 0 && transports.db.readOriginalWords
+        ? await transports.db.readOriginalWords(
+            onPage.map(r => ({ book: String(r.book), chapter: Number(r.chapter), verse: Number(r.verse) })),
+          )
+        : [];
+    const named = [...new Set([...pageStrongs, ...(roundKey === 'C1' ? extractStrongsFromTexts([cp.rounds.CR1 || '']) : [])])];
+    const numbers = new Set<string>(named);
+    for (const w of owRows) {
+      const sn = String(w?.strongs_number || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+      if (sn) numbers.add(sn);
+    }
+    const lxRows = numbers.size > 0 && transports.db.readLexiconWords ? await transports.db.readLexiconWords([...numbers]) : [];
+    const behindThePage = [...(isOracle ? oraclePagePartsOf(roundKey, topicGate.serve) : []), ...priorTexts];
+    if (lxRows.length > 0) l2SheetText = roundOneWordList(owRows, lxRows, named, behindThePage);
   } else if (citedRefs.length > 0) {
     // The words are read for the verses that the rounds cite, not for those that only the page names.
     const inRounds = new Set(citedVerseList(priorTexts, isOracle));
