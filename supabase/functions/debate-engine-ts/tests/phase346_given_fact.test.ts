@@ -5,7 +5,7 @@ import { checkJudgeCodeViolations, findStatementVsGradePartings, phase2P6AuditPr
 import { validateCircularGrounds } from '../core/circular_ground.ts';
 import { findingRuleLines, findingSides } from '../core/finding_rules.ts';
 import { footingsNotShown } from '../core/footing_shown.ts';
-import { SUCH_UNFOOTED_ONLY, givenFactLack, givenFactReport } from '../core/given_fact.ts';
+import { SUCH_UNFOOTED_ONLY, givenFactLack, givenFactNeither, givenFactReport } from '../core/given_fact.ts';
 import { CHALLENGER_GIVEN_FACT_WORDS as C } from '../core/given_fact_challenger.ts';
 import { DEFENDER_GIVEN_FACT_WORDS as D } from '../core/given_fact_defender.ts';
 import { reconPrints, reconShownFaults, reconShownForms } from '../core/recon_shown.ts';
@@ -26,6 +26,9 @@ const pages = (): string[] => [
 const swap = (s: string): string => s.replace(/defender|challenger/gi, m => ({ defender: 'challenger', challenger: 'defender', Defender: 'Challenger', Challenger: 'Defender', DEFENDER: 'CHALLENGER', CHALLENGER: 'DEFENDER' })[m]!);
 const SEATS = [['DEFENDER', 'D', D, C, 'true', ''], ['CHALLENGER', 'C', C, D, '', 'true']] as const;
 const WHOLE = "STEP: David's flesh reached him through her -- ASSUMES: Mary is of the house of David -- ROWS GIVE: Luke 1:27 \"to a man whose name was Joseph, of the house of David\"";
+
+/** The reason of D4 on the paid sheet of the debate of 12-30 07:12, word for word (Wall 21668). */
+const D4_AS_WRITTEN = "The asserted maternal route assumes Mary's flesh carries David's seed, a connection not established by these rows.";
 
 /** The closed words: Wall 21617, 3, with the sentences of 21627, 1 and 2, and the 160 characters (order 21629). */
 const CLOSED =
@@ -101,11 +104,23 @@ for (const [side, x, own, other, d, c] of SEATS) {
     assert.equal(fails('SHOWN: [L1]; NOT SHOWN: [L2], [L3]. It ASSUMES: more.'), 2);
     assert.equal(fails('SHOWN: [L1], [L3]; NOT SHOWN: [L2]. It ASSUMES: more.'), 0);
     assert.equal(fails('The rows do not establish it.'), 0);
+    // In neither form: it counts nothing yet, and is asked for in the form of the ground it fails on, whichever that is (Walls 21670, 21671).
+    for (const plain of [D4_AS_WRITTEN, 'The rows do not establish it.', '']) {
+      assert.equal(fails(plain), 0, plain);
+      const lines = asked(plain);
+      assert.equal(lines.length, 2, plain);
+      assert.equal(lines[0], `LINK ${x}1 of the ${side === 'DEFENDER' ? 'Defender' : 'Challenger'} is graded "UNFOOTED_L4", and \`reason\` holds neither the two lists of ground (a), SHOWN and NOT SHOWN, nor the form of ground (c), STEP, ASSUMES, ROWS GIVE. Give this link once more, whole, in the form of the ground it fails on, or grade it again, with its layers. This return asks for no particular grade.`);
+    }
+    assert.deepEqual(asked('A circular step: the [L4] rests on itself.'), []);
+    assert.match(asked('SHOWN: [L1], [L3]; NOT SHOWN: [L2]. It ASSUMES: more.')[0], /on ground \(a\), and `reason` names L1 and L3 under SHOWN/);
+    assert.match(asked('SHOWN: [L1].')[0], /on ground \(a\)/);
     // The other seat, and this one with its setting off, know no ground (c).
     assert.equal(givenFactLack(side === 'DEFENDER' ? 'CHALLENGER' : 'DEFENDER', WHOLE), null);
     set(c, d);
     assert.equal(fails(WHOLE), 0);
     assert.equal(footingsNotShown(sheet(WHOLE).links, side)[0].given_fact, undefined);
+    assert.match(asked(D4_AS_WRITTEN)[0], /on ground \(a\), and `reason` does not begin with the two lists/);
+    assert.equal(givenFactNeither(side, D4_AS_WRITTEN), false);
   });
 
   test(`GF-4 no other check takes the ground away: circular ground, silence, the page of a finding (${side})`, () => {
@@ -153,8 +168,9 @@ for (const [side, x, own, other, d, c] of SEATS) {
 test('GF-6 a link failed on ground (c) is not sent back with the other side\'s link; that link answers for its own fault (Walls 21624 B 3, 21646)', () => {
   const pt = (side: string, id: string, fault: string): Any => ({ side, point: 'WEAKEST', id, fault, round: side === 'DEFENDER' ? 'CR3' : 'DR3', line: 'a line', layers: { l1: 'a', l2: 'b', l3: 'c', l4: 'd' } });
   const link = (id: string, side: string, status: string, reason = ''): Any => ({ id, side, status, reason, is_keystone: false });
-  const kinds = (df: string, dl: Any, cf: string, cl: Any): string[] => {
-    const st = [pt('DEFENDER', 'D4', df), pt('CHALLENGER', 'C3', cf)];
+  const kinds = (df: string, dl: Any, cf: string, cl: Any, sameTest = 'NO'): string[] => {
+    const same_test = { weakens: sameTest, why: 'x' };
+    const st = [{ ...pt('DEFENDER', 'D4', df), same_test }, { ...pt('CHALLENGER', 'C3', cf), same_test }];
     const led: Any = { links: [dl, cl], statement_answers: [], concede_answers: [] };
     const first = findStatementVsGradePartings(st, led, {}).map((q: Any) => q.item_id);
     const second = checkJudgeCodeViolations({ seat: 'sol', ledger: led, sealedStatement: st, rounds: {} } as Any).map((v: Any) => v.item_id).filter((i: Any) => /^(?:D4|C3|D4_vs_C3)$/.test(i));
@@ -174,9 +190,20 @@ test('GF-6 a link failed on ground (c) is not sent back with the other side\'s l
   // A link failed on ground (a), and the same fault spared on the other side: two measures, as today.
   assert.ok(kinds('UNFOOTED', { ...d, reason: 'SHOWN: [L1]; NOT SHOWN: [L2], [L3]. None.' }, 'UNFOOTED', spared(c)).includes('D4_vs_C3'));
   assert.deepEqual(kinds('UNFOOTED', d, 'UNFOOTED', c), []);
-  // With a reason that is not whole, or the setting off, as today.
-  assert.ok(kinds('CIRCULAR', { ...d, reason: 'It fails.' }, 'CIRCULAR', spared(c)).includes('D4_vs_C3'));
+  // Whatever the fault of the other link, where the same-fault test reads YES (Wall 21670), and while the failed link is out for its form.
+  for (const reason of [WHOLE, WHOLE.replace(/ -- ROWS GIVE.*/, ''), D4_AS_WRITTEN]) {
+    for (const f of ['NONE', 'OTHER', 'CHANGED']) {
+      assert.ok(!kinds('UNFOOTED', { ...d, reason }, f, spared(c), 'YES').includes('D4_vs_C3'), `${f}: ${reason}`);
+      assert.ok(!kinds(f, spared(d), 'UNFOOTED', { ...c, reason }, 'YES').includes('D4_vs_C3'), `${f}: ${reason}`);
+    }
+    assert.deepEqual(kinds('UNFOOTED', { ...d, reason }, 'NONE', spared(c), 'YES'), []);
+    assert.deepEqual(kinds('UNFOOTED', { ...d, reason }, 'UNFOOTED', spared(c)), ['C3']);
+  }
+  for (const reason of ['SHOWN: [L1]; NOT SHOWN: [L2], [L3]. None.', 'A circular step.']) assert.ok(kinds('UNFOOTED', { ...d, reason }, 'NONE', spared(c), 'YES').includes('D4_vs_C3'), reason);
+  assert.ok(kinds('UNFOOTED', { ...d, reason: D4_AS_WRITTEN, not_entered_no_layers: true }, 'NONE', spared(c), 'YES').includes('D4_vs_C3'));
+  // With the setting off, as today.
   set('', '');
+  assert.ok(kinds('UNFOOTED', { ...d, reason: D4_AS_WRITTEN }, 'NONE', spared(c), 'YES').includes('D4_vs_C3'));
   assert.ok(kinds('CIRCULAR', d, 'CIRCULAR', spared(c)).includes('D4_vs_C3'));
 });
 

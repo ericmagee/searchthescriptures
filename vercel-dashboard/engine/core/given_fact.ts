@@ -3,8 +3,8 @@
  * Oversight, Reconsideration, the return of a finding, the weak point of the statement, and what a `reason` of that ground shows.
  * Each seat has its own words and its own setting. With both off, every page and every count is as before.
  */
-import { CHALLENGER_GIVEN_FACT_WORDS, challengerGivenFactLine, challengerGivenFactOn } from './given_fact_challenger.ts';
-import { DEFENDER_GIVEN_FACT_WORDS, defenderGivenFactLine, defenderGivenFactOn } from './given_fact_defender.ts';
+import { CHALLENGER_GIVEN_FACT_WORDS, challengerGivenFactLine, challengerGivenFactOn, challengerNeitherGroundLine } from './given_fact_challenger.ts';
+import { DEFENDER_GIVEN_FACT_WORDS, defenderGivenFactLine, defenderGivenFactOn, defenderNeitherGroundLine } from './given_fact_defender.ts';
 
 type Side = 'DEFENDER' | 'CHALLENGER';
 export const givenFactOnFor = (side: unknown): boolean => (side === 'DEFENDER' ? defenderGivenFactOn() : side === 'CHALLENGER' && challengerGivenFactOn());
@@ -95,20 +95,27 @@ export function givenFactLack(side: unknown, reason: unknown): string | null {
   if (EMPTY.test(m[2])) return '`reason` names no fact after ASSUMES';
   return /\b\d+:\d+/.test(m[3]) ? '' : '`reason` quotes no row after ROWS GIVE';
 }
+/**
+ * A `reason` in plain words: neither the lists of ground (a) nor the form of ground (c), and not a circular step, ground (b). It is asked for
+ * in the form of the ground it fails on, whichever that is (Walls 21670, 21671).
+ */
+export const givenFactNeither = (side: unknown, reason: unknown): boolean =>
+  givenFactOnFor(side) && givenFactLack(side, reason) === null && !/^\W*SHOWN\s*:/i.test(String(reason ?? '').replace(/[*_`]/g, '').trim()) && !/\bcircular\b/i.test(String(reason ?? ''));
 /** The page of the report on what fails a link. */
 export const givenFactReport = (): string => {
   const on = seatsOn().map(s => `the ${s.side === 'DEFENDER' ? 'Defender' : 'Challenger'}`);
   return on.length === 0 ? '' : ` A link of ${on.join(' or ')} is graded UNFOOTED_L4 as well when it takes as given a fact about a person, house, time or act that the rows laid, joined line upon line, do not give.`;
 };
 /**
- * A link failed on ground (c) and a link of the other side whose weakest point is named CIRCULAR or UNFOOTED are not sent back as a pair, for
- * SAME MEASURE could then lift the first (Walls 21624 B 3, 21646, 21647). The other link still answers for its own weakest point: it is sent
- * back by itself where its grade is not the one its fault calls for.
+ * A link failed on ground (c) and a link of the other side are not sent back as a pair, whatever the fault of that other link, for SAME MEASURE
+ * could then lift the first (Walls 21624 B 3, 21646, 21647, 21670). The pair waits as well while the reason of the failed link is out for its
+ * form. The other link still answers for its own weakest point: it is sent back by itself where its grade is not the one its fault calls for.
  */
-type Weak = [fault: unknown, link: { side?: unknown; status?: unknown; reason?: unknown } | undefined];
-export function givenFactApart(def: Weak, chal: Weak): boolean {
-  const onC = ([, l]: Weak, side: Side): boolean => l?.status === 'UNFOOTED_L4' && givenFactLack(side, l.reason) === '';
-  const [d, c] = [onC(def, 'DEFENDER'), onC(chal, 'CHALLENGER')];
-  return d !== c && /^(?:CIRCULAR|UNFOOTED)$/.test(String((d ? chal : def)[0]));
+type Weak = [fault: unknown, link: { side?: unknown; status?: unknown; reason?: unknown; not_entered_no_layers?: unknown } | undefined];
+export function givenFactApart([, def]: Weak, [, chal]: Weak): boolean {
+  const onC = (l: Weak[1], side: Side): boolean =>
+    l?.status === 'UNFOOTED_L4' && !l.not_entered_no_layers && (givenFactLack(side, l.reason) !== null || givenFactNeither(side, l.reason));
+  return onC(def, 'DEFENDER') !== onC(chal, 'CHALLENGER');
 }
 export const givenFactReturnLine = (side: Side, id: string, lacks: string): string => (side === 'DEFENDER' ? defenderGivenFactLine(id, lacks) : challengerGivenFactLine(id, lacks));
+export const neitherGroundReturnLine = (side: Side, id: string): string => (side === 'DEFENDER' ? defenderNeitherGroundLine(id) : challengerNeitherGroundLine(id));

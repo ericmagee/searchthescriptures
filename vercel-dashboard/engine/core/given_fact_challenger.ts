@@ -24,3 +24,6 @@ export const CHALLENGER_GIVEN_FACT_WORDS = {
 
 export const challengerGivenFactLine = (id: string, lacks: string): string =>
   `LINK ${id} of the Challenger is graded "UNFOOTED_L4" on ground (c), and ${lacks}. Give this link once more, whole, in the form STEP, ASSUMES, ROWS GIVE, or grade it again, with its layers. This return asks for no particular grade.`;
+/** The return of a reason in neither form (words: Wall 21670, order 21671). */
+export const challengerNeitherGroundLine = (id: string): string =>
+  `LINK ${id} of the Challenger is graded "UNFOOTED_L4", and \`reason\` holds neither the two lists of ground (a), SHOWN and NOT SHOWN, nor the form of ground (c), STEP, ASSUMES, ROWS GIVE. Give this link once more, whole, in the form of the ground it fails on, or grade it again, with its layers. This return asks for no particular grade.`;

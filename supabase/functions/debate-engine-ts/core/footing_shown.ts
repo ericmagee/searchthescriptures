@@ -1,8 +1,8 @@
 /** What the reason of an "UNFOOTED_L4" shows of its ground, read in the form that each seat's own words ask for. Nothing here changes a grade. */
-import { givenFactLack } from './given_fact.ts';
+import { givenFactLack, givenFactNeither } from './given_fact.ts';
 import type { LedgerLinkEntry, LedgerSide } from './verdict_ledger.ts';
 
-export interface FootingNotShown { id: string; side: LedgerSide; lacks: string; /** The reason is of ground (c), a fact taken as given. */ given_fact?: true }
+export interface FootingNotShown { id: string; side: LedgerSide; lacks: string; /** The reason is of ground (c), a fact taken as given. */ given_fact?: true; /** The reason holds the form of no ground, on a seat that knows ground (c). */ neither?: true }
 
 const TWO_LISTS = /^\W*SHOWN\s*:\s*([^;]*);\s*NOT SHOWN\s*:/i;
 
@@ -32,10 +32,10 @@ export function footingLack(l: Pick<LedgerLinkEntry, 'status' | 'reason' | 'not_
 }
 
 export const footingsNotShown = (links: readonly LedgerLinkEntry[] | null | undefined, side: LedgerSide): FootingNotShown[] =>
-  (links || []).flatMap(l => {
+  (links || []).flatMap((l): FootingNotShown[] => {
     if (l?.side !== side) return [];
     const given = l.status === 'UNFOOTED_L4' && !l.not_entered_no_layers ? givenFactLack(side, l.reason) : null;
     if (given !== null) return given ? [{ id: l.id.trim().toUpperCase(), side, lacks: given, given_fact: true as const }] : [];
     const lacks = footingLack(l);
-    return lacks ? [{ id: l.id.trim().toUpperCase(), side, lacks }] : [];
+    return lacks ? [{ id: l.id.trim().toUpperCase(), side, lacks, ...(givenFactNeither(side, l.reason) ? { neither: true as const } : {}) }] : [];
   });

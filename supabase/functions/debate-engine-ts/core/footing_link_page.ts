@@ -1,7 +1,7 @@
 /** Where the words on the link from a layer to the inference stand, the one return on it, and its mark on the sheet: each seat by its own file. With no seat on, there is none. */
 import { CHALLENGER_FOOTING_LINK_WORDS, challengerFootingLinkOn, challengerFootingNotShownLine, challengerFootingsNotShown } from './footing_link_challenger.ts';
 import { DEFENDER_FOOTING_LINK_WORDS, defenderFootingLinkOn, defenderFootingNotShownLine, defenderFootingsNotShown } from './footing_link_defender.ts';
-import { givenFactLines, givenFactReturnLine } from './given_fact.ts';
+import { givenFactLines, givenFactReturnLine, neitherGroundReturnLine } from './given_fact.ts';
 import type { FootingNotShown } from './footing_shown.ts';
 import type { LedgerLinkEntry, LedgerSide } from './verdict_ledger.ts';
 
@@ -18,7 +18,7 @@ export const footingLinkLines = (indent: string, reader: 'grade' | 'oversight', 
 
 type Links = readonly LedgerLinkEntry[] | null | undefined;
 export const footingsNotShownNow = (links: Links): FootingNotShown[] => seatsOn().flatMap(s => s.notShown(links));
-export const footingLinkReturns = (links: Links): Array<{ id: string; line: string }> => seatsOn().flatMap(s => s.notShown(links).map(f => ({ id: f.id, line: f.given_fact ? givenFactReturnLine(s.side, f.id, f.lacks) : s.line(f) })));
+export const footingLinkReturns = (links: Links): Array<{ id: string; line: string }> => seatsOn().flatMap(s => s.notShown(links).map(f => ({ id: f.id, line: f.given_fact ? givenFactReturnLine(s.side, f.id, f.lacks) : f.neither ? neitherGroundReturnLine(s.side, f.id) : s.line(f) })));
 
 export const footingNotShownMark = (id: string, notShown: readonly FootingNotShown[] | undefined): string =>
   notShown?.some(f => f.id === id.trim().toUpperCase()) ? ' [FOOTING FAULT NOT SHOWN: it fails no link]' : '';
