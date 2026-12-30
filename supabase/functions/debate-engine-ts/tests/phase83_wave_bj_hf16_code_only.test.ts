@@ -217,7 +217,7 @@ await test('T1 (BUG-TS75-3 / W4 Bug 4): cecRev skips bare ## headings (X12) and 
 
   // (c) WALL-16612 F4 (ODV1-33490 shape): when a narrowing/drop heading (`<= 600` chars) plus attached
   // sibling `[L4]` exceeds 600 chars, the narrowing/drop heading MUST stay whole (never sliced mid-word
-  // or stripped of `LINK 1: NARROWED TO`) while `[L4]` takes only the remaining room.
+  // or stripped of `LINK 1: NARROWED TO`), and since Wall 20609 C 2 the `[L4]` beside it stays whole too.
   const f4HeadingIsa =
     '## LINK 1: NARROWED TO: Isaiah 7:14 gives a sign to the house of David in Ahaz\'s day, while Matthew 1:23 quotes parthenos in the Greek Gospel narrative for Christ\'s birth, and the two rows stand together without erasing the Hebrew sense of almah. I drop the claim that Isaiah 7:14 alone closes Matthew 1:23 without Matthew\'s own wording.';
   const f4HeadingMatt =
@@ -252,13 +252,13 @@ await test('T1 (BUG-TS75-3 / W4 Bug 4): cecRev skips bare ## headings (X12) and 
   const f4Matt = f4Cands.find(c => c.n === 'Matthew 1:19');
   assert.ok(f4Isa, 'F4 (ODV1-33490 shape): Isaiah 7:14 narrowing >600c combined must emit cecRev pair');
   assert.ok(
-    f4Isa!.earlier_q.includes(f4HeadingIsa) && f4Isa!.earlier_q.includes('[L4]') && f4Isa!.earlier_q.length <= 600,
-    `F4: Isaiah 7:14 narrowing heading must stay whole with trimmed [L4] <= 600c; got (${f4Isa!.earlier_q.length}c): ${f4Isa!.earlier_q}`,
+    f4Isa!.earlier_q.includes(f4HeadingIsa) && f4Isa!.earlier_q.includes(f4LongL4),
+    `F4: Isaiah 7:14 narrowing heading and its [L4] must both stay whole (Wall 20609 C 2); got (${f4Isa!.earlier_q.length}c): ${f4Isa!.earlier_q}`,
   );
   assert.ok(f4Matt, 'F4 (ODV1-33490 shape): Matthew 1:19 narrowing >600c combined must emit cecRev pair');
   assert.ok(
-    f4Matt!.earlier_q.includes(f4HeadingMatt) && f4Matt!.earlier_q.includes('[L4]') && f4Matt!.earlier_q.length <= 600,
-    `F4: Matthew 1:19 narrowing heading must stay whole with trimmed [L4] <= 600c; got (${f4Matt!.earlier_q.length}c): ${f4Matt!.earlier_q}`,
+    f4Matt!.earlier_q.includes(f4HeadingMatt) && f4Matt!.earlier_q.includes(f4LongL4),
+    `F4: Matthew 1:19 narrowing heading and its [L4] must both stay whole (Wall 20609 C 2); got (${f4Matt!.earlier_q.length}c): ${f4Matt!.earlier_q}`,
   );
 
   // Real stored Run 75 + sweep across all 10 tracked checkpoints (fail-loud F3)
