@@ -16,7 +16,7 @@
    "expect_tokens": 4000
   }
  ],
- "budget_usd": 1.5,
+ "budget_usd": 0.89,
  "key": {
   "oracle": "CHALLENGER",
   "by": "W4_2026_11_06, sealed before any call (Wall 21708, md5 35c6e92df3959335ae5b127449bd3f42, for the broken link words)",

@@ -1,0 +1,26 @@
+{
+ "name": "first_call_12-25_1329_terra",
+ "about": "PAID. The first call of Terra 6.1 alone, asked again and again on one page (first_call_many.sh), to count how often it names each link UNFOOTED. The answer of one call does not tell a new word from chance (Wall 21732).",
+ "engine": "ed78abdf9",
+ "start": {
+  "material": "start_2026-12-25_1329.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "stop": "PANEL_CALL1_SENDBACK",
+ "values": {},
+ "models": [
+  {
+   "stage": "PANEL_JUDGING",
+   "seat": "chatgpt",
+   "max_tokens": 14000,
+   "expect_tokens": 2600
+  }
+ ],
+ "budget_usd": 0.4,
+ "key": {
+  "oracle": "DEFENDER",
+  "by": "W4_2026_11_06, sealed before any call (Wall 21708, md5 35c6e92df3959335ae5b127449bd3f42, for the broken link words)",
+  "read_by": "W4 and AG, after the answers, side hidden",
+  "items": "NONE: no verdict is weighed; counted is, for either side, each link and press by grade and reason, the control beside the new build."
+ }
+}
