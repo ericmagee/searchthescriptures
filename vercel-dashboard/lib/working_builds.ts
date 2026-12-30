@@ -160,6 +160,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'GIVEN_FACT_DEFENDER_ENABLED',
   // The same for a Challenger link, in its own words.
   'GIVEN_FACT_CHALLENGER_ENABLED',
+  // A Defender link is broken when it cannot agree with the meaning of the pressed witnesses, read together (the judges' page of the win of 12-18; Wall 21643).
+  'BROKEN_LINK_WORDS_DEFENDER_ENABLED',
+  // The same for a Challenger link, with its own grade word.
+  'BROKEN_LINK_WORDS_CHALLENGER_ENABLED',
 ];
 
 /**
