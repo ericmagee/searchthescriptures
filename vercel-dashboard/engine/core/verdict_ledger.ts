@@ -35,6 +35,7 @@ import { breakRuleSignedWordsEnabled, NO_OTHER_LINK_NAMED, openCollisionsWithout
 import { collisionSideForCheck, findUndecidedPressesJudgeDefects, isOpenCaseReturnDefect, isUndecidedPressesReturnDefect, undecidedPressesFinalEnabled } from './undecided_presses.ts';
 import { decisionsGroundedOnSilence, silenceNotAGroundEnabled } from './silence_ground.ts';
 import { linkIdNow } from './concede_repairs.ts';
+import { standsGroundsReturns } from './stands_grounds.ts';
 import { unfootedGroundOn, unfootedGroundRead } from './unfooted_ground.ts';
 import { circularGroundQuoted, NO_GROUND_QUOTED, statementGroundQuoted, validateCircularGrounds } from './circular_ground.ts';
 import { JUDGE_L4_MAX_CHARS } from './cure.ts';
@@ -1012,6 +1013,7 @@ export interface LedgerDefect {
     | 'MISS_GROUND_RETURN'
     | 'BREAK_NOT_SHOWN_RETURN'
     | 'FOOTING_NOT_SHOWN_RETURN'
+    | 'STANDS_GROUNDS_RETURN'
     | 'SILENCE_IS_THE_ONLY_GROUND'
     | 'INTERNAL_CONTRADICTION'
     | 'NARROWED_BROKEN_CONTRADICTION'
@@ -5668,6 +5670,7 @@ export function validateJudgeLedger(
   }
   for (const b of breakShownReturns(ledger, rounds, noGroundIds, [...pressesOnDefenderLinks(checklist), ...pressesOnChallengerLinks(checklist)])) defects.push({ item_id: b.id, code: 'BREAK_NOT_SHOWN_RETURN', reason: b.line, send_line: b.line });
   for (const f of footingLinkReturns(ledger.links)) defects.push({ item_id: f.id, code: 'FOOTING_NOT_SHOWN_RETURN', reason: f.line, send_line: f.line });
+  for (const g of standsGroundsReturns(ledger.links)) defects.push({ item_id: g.id, code: 'STANDS_GROUNDS_RETURN', reason: g.line, send_line: g.line });
   if (silenceNotAGroundEnabled()) defects.push(...decisionsGroundedOnSilence(ledger));
   if (circularGroundQuoted()) defects.push(...validateCircularGrounds(ledger.links || [], rounds, checklist, kjvCheckFn));
 
@@ -9925,7 +9928,7 @@ export function applyTempLayerStatementReply(params: {
       params.valOpts,
     );
     const newDefects = trialVal.defects.filter(
-      d => !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
+      d => !isOpenCaseReturnDefect(d) && !baseKeys.has(`${d.item_id.toUpperCase()}|${d.code}`),
     );
     if (newDefects.length === 0) {
       workingLedger = trial;

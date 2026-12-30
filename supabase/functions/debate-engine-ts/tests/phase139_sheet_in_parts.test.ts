@@ -141,7 +141,7 @@ async function withEnv(vars: Record<string, string>, fn: () => Promise<void> | v
   }
 }
 // No model named: every judge gives its sheet in parts.
-const ON = { UNFINISHED_SHEET_NOT_COUNTED_ENABLED: 'true', JUDGE_SHEET_IN_PARTS_ENABLED: 'true', JUDGE_SHEET_IN_PARTS_MODELS: '', JUDGE_GOES_ON_WITH_PARTS_ENABLED: 'false' };
+const ON = { UNFINISHED_SHEET_NOT_COUNTED_ENABLED: 'true', STANDS_GROUNDS_DEFENDER_ENABLED: '', STANDS_GROUNDS_CHALLENGER_ENABLED: '', JUDGE_SHEET_IN_PARTS_ENABLED: 'true', JUDGE_SHEET_IN_PARTS_MODELS: '', JUDGE_GOES_ON_WITH_PARTS_ENABLED: 'false' };
 
 // --- the cut -----------------------------------------------------------------------------------
 

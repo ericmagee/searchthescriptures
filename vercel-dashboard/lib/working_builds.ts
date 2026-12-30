@@ -168,6 +168,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'UNFOOTED_GROUND_DEFENDER_ENABLED',
   // The same for a Challenger link, from its own files.
   'UNFOOTED_GROUND_CHALLENGER_ENABLED',
+  // A Defender link graded STANDS says how it passes each ground of UNFOOTED_L4, and goes back once where a ground is passed over (Wall 21756 C).
+  'STANDS_GROUNDS_DEFENDER_ENABLED',
+  // The same for a Challenger link, in its own words.
+  'STANDS_GROUNDS_CHALLENGER_ENABLED',
 ];
 
 /**
