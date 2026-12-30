@@ -17,7 +17,7 @@ const pages = (): string[] => [
 ];
 const has = (p: string, w: string): number => p.split(w).length - 1;
 const ONLY = ' ONLY when the pressed 1611 KJV witnesses read together actually contradict or exclude the link -- never merely because a verse does not state the link or leaves an inferred act unstated';
-const S1 = (g: string): string => `Grade a link "${g}_LINK_BROKEN" when it cannot agree with the meaning of the [L1]/[L2]/[L3] witnesses the other side exhibited against it, read together and shown with their layers (Commitment 3), and the broken side shows no fit, whether or not it answered them.`;
+const S1 = (g: string): string => `Grade a collision "${g}_LINK_BROKEN" when the link cannot agree with the meaning of the [L1]/[L2]/[L3] witnesses the other side exhibited against it, read together and shown with their layers (Commitment 3), and the broken side shows no fit, whether or not it answered them.`;
 /** Each change of a page with both settings on: [now, before]. */
 const PAIRS: Array<[string, string]> = [
   [`${S1('DEFENDER')} ${S1('CHALLENGER')} ${NEVER_A_GROUND}. Where the link is not so broken, weigh`, `Grade "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN"${ONLY}. Where they do not, weigh`],
@@ -65,7 +65,7 @@ for (const [side, own, other, d, c] of [['DEFENDER', D, 'CHALLENGER', 'true', ''
     for (const i of [0, 1, 2]) {
       for (const w of [own.grade, NEVER_A_GROUND, old]) assert.equal(has(on[i], w), 1, `page ${i}`);
       for (const w of ['they exclude the link', 'no rows exclude the link']) assert.equal(has(on[i], w), has(off[i], w), `page ${i}: ${w}`);
-      assert.ok(!on[i].includes(`Grade a link "${other}_LINK_BROKEN"`));
+      assert.ok(!on[i].includes(`Grade a collision "${other}_LINK_BROKEN"`));
     }
     assert.equal(has(on[2], own.veto), 1);
     assert.equal(has(on[2], `VETO any "${other}_LINK_BROKEN" that relies on mere non-statement rather than proved textual exclusion.`), 1);
