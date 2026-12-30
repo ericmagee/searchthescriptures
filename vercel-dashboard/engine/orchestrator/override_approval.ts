@@ -46,6 +46,7 @@ import type { Asked, OverrideCheckCalls, OverrideQuestion } from '../core/overri
 import { extractAllCanonicalKjvRefs } from '../core/panel_pipeline.ts';
 import { blocksOfLink, underTags } from '../core/side_blocks.ts';
 import { hasFourValidLayers } from '../core/verdict_ledger.ts';
+import { openEntriesBefore } from '../core/withdrawn_step_entry.ts';
 import type { EnteredConcededLinkRef, JudgeConcedeAnswer, OverrideGroundCheckRecord, OverrideLineItem } from '../core/verdict_ledger.ts';
 import type { OverrideCheckParams } from './override_check.ts';
 import { concedeRepairsEnabled, overrideRuleNow, sameGround } from '../core/concede_repairs.ts';
@@ -61,7 +62,9 @@ const APPROVAL_TIME_MS = 330_000;
 export const NO_TIME = 'no time was left in the step';
 const ranOut = (why: string | undefined): boolean => why === NO_TIME || /step_deadline_exceeded/i.test(why || '');
 
-interface EntryOf { ec: EnteredConcededLinkRef; keystone: EnteredLine[]; counted: EnteredLine[]; total: number }
+interface EntryOf { ec: EnteredConcededLinkRef; keystone: EnteredLine[]; taken: EnteredLine[]; counted: EnteredLine[]; total: number }
+/** Every line entered on a link: its concede falls only with all of its own words and all that was taken back. */
+const linesOf = (e: EntryOf): EnteredLine[] => [...e.keystone, ...e.taken, ...e.counted];
 
 /** What is entered on a link: the lines of a keystone's own words, and the lines that make its side's count. */
 export function entryOf(ec: EnteredConcededLinkRef, dash: OverrideCheckParams['dash']): EntryOf {
@@ -101,14 +104,28 @@ export function entryOf(ec: EnteredConcededLinkRef, dash: OverrideCheckParams['d
           };
         })
     : [];
-  return { ec, keystone: [...keystone.values()], counted, total: counted.reduce((n, l) => n + (l.count || 0), 0) };
+  // A step taken back: one line for each withdrawal, with every laying that the two readers quote.
+  const taken = new Map<number, EnteredLine>();
+  for (const s of dash?.steps_taken_back?.[ec.side]?.entered || []) {
+    if (idOf(s.link_id) !== idOf(ec.id) || taken.has(s.num)) continue;
+    const steps = [s.first, s.second].flatMap(r => {
+      const m = /^["'\s]*\[?((?:CR|DR)[1-4])\]?\s*:?\s*([\s\S]*)$/i.exec(r.step);
+      return m ? [{ round: m[1].toUpperCase(), quote: m[2].replace(/^["\u201c]|["\u201d]$/g, '').trim() }] : [{ round: '', quote: r.step }];
+    });
+    taken.set(s.num, {
+      kind: 'WITHDRAWN_STEP', num: s.num, round: s.round, places: [{ round: s.round, quote: s.quote }], facts: [],
+      steps: steps.filter((x, i) => steps.findIndex(y => y.round === x.round && y.quote === x.quote) === i),
+      open_entries: openEntriesBefore(dash?.phase2_ledger, ec.side, s.round).map(e => `[${e.round}] "${e.quote}"`),
+    });
+  }
+  return { ec, keystone: [...keystone.values()], taken: [...taken.values()], counted, total: counted.reduce((n, l) => n + (l.count || 0), 0) };
 }
 
 /** The two places of a line, each with those who may fill it: the second is asked only where the first gives no answer. */
 function approversOf(p: OverrideCheckParams, line: EnteredLine): Array<{ place: string; asked: Asked[] }> {
   const cfg = p.dash?.config;
   const admin: Asked[] =
-    line.kind !== 'COUNT'
+    line.kind !== 'COUNT' && line.kind !== 'WITHDRAWN_STEP'
       ? [terraAs('terra-A')]
       : [
           {
@@ -144,8 +161,8 @@ function falls(ca: JudgeConcedeAnswer, e: EntryOf, answers: JudgeConcedeAnswer[]
     const i = itemOf(x.counts || [], l, all);
     return i?.outcome === 'APPROVED' ? i : undefined;
   };
-  const all = [...e.keystone, ...e.counted];
-  if (all.length === 0 || !e.keystone.every(l => lifted(ca, l, all))) return false;
+  const all = linesOf(e);
+  if (all.length === 0 || ![...e.keystone, ...e.taken].every(l => lifted(ca, l, all))) return false;
   if (e.counted.length === 0) return true;
   if (!e.counted.some(l => lifted(ca, l, all))) return false;
   return e.total - takenOff(e, answers, entries, i => i.outcome === 'APPROVED') <= 2;
@@ -155,7 +172,7 @@ function takenOff(e: EntryOf, answers: JudgeConcedeAnswer[], entries: Map<string
   return e.counted.reduce((sum, l) => {
     const each = answers.map(x => {
       const own = entries.get(idOf(x.id));
-      const i = x.answer === 'OVERRIDE' && own?.ec.side === e.ec.side ? itemOf(x.counts || [], l, [...own.keystone, ...own.counted]) : undefined;
+      const i = x.answer === 'OVERRIDE' && own?.ec.side === e.ec.side ? itemOf(x.counts || [], l, linesOf(own)) : undefined;
       return i && by(i) ? countLifted(i, l) : 0;
     });
     return sum + Math.max(0, ...each);
@@ -167,7 +184,7 @@ export function approvedGroundsIn(answers: JudgeConcedeAnswer[], dash: OverrideC
   const out = new Map<string, ApprovedGround>();
   for (const ec of dash?.phase2_entered_conceded || []) {
     const e = entryOf(ec, dash);
-    const all = [...e.keystone, ...e.counted];
+    const all = linesOf(e);
     for (const line of all) {
       const key = `${idOf(ec.id)}|${line.kind}|${line.num}`;
       for (const ca of answers) {
@@ -185,7 +202,6 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
   const open = (ca: JudgeConcedeAnswer): boolean =>
     ca.answer === 'OVERRIDE' && entries.has(idOf(ca.id)) && (!ca.override_ground_status || (p.waited === true && ca.override_waits?.for === 'CHECK'));
   if (!given.some(open)) return { answers: given, defects: [] };
-  const linesOf = (e: EntryOf): EnteredLine[] => [...e.keystone, ...e.counted];
   // An item approved before the send-back stays approved also where the second answer does not repeat it.
   const answers = given.map(ca => {
     if (!open(ca) || !p.before) return ca;
@@ -210,7 +226,7 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
     });
   });
   // The verses of the item's own layers are laid too, so that the approver has layers to give; without any verse, the first [L1] of that link (Wall 19744 A 1).
-  const versesIn = (t: (typeof todo)[number]): string => [...(t.item.shown || []).map(s => s.row), ...t.blocks, ...(['l1', 'l2', 'l3'] as const).map(k => String(t.item.layers?.[k] || ''))].join('\n');
+  const versesIn = (t: (typeof todo)[number]): string => [...(t.item.shown || []).map(s => s.row), ...t.blocks, ...(t.line.steps || []).map(s => s.quote), ...(['l1', 'l2', 'l3'] as const).map(k => String(t.item.layers?.[k] || ''))].join('\n');
   const firstL1 = (t: (typeof todo)[number]): string => {
     const list = p.cp.canonical_checklist;
     const link = (t.e.ec.side === 'DEFENDER' ? list?.defender_links : list?.challenger_links)?.find(l => idOf(l.id) === idOf(t.ca.id));
@@ -253,7 +269,7 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
     const e = entries.get(idOf(ca.id))!;
     const all = linesOf(e);
     const out = todo.filter(t => t.ca === ca && lacks.has(t.item)).map(t => `${shortLine(t.line)}: ${lacks.get(t.item)!.join(' ')}`);
-    out.push(...e.keystone.filter(l => !itemOf(ca.counts || [], l, all)).map(l => `\`counts\` has no item for ${shortLine(l)}.`));
+    out.push(...[...e.keystone, ...e.taken].filter(l => !itemOf(ca.counts || [], l, all)).map(l => `\`counts\` has no item for ${shortLine(l)}.`));
     if (e.counted.length > 0) {
       const left = e.total - takenOff(e, answers, entries, () => true);
       if (!e.counted.some(l => itemOf(ca.counts || [], l, all))) out.push('`counts` has no item for a line that makes the count.');
@@ -307,7 +323,10 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
       const keystone = keystoneOf(p, side) || head.sideAnswer;
       const numbers = numbersOfCase(t.line, t.item, t.blocks);
       const rows = named.length > 0 || numbers.length > 0 ? await readOverrideRows(named, db, numbers) : { kjv: [], original_words: [], lexicon_words: [] };
-      return lineQuestion({ ...head, acts: approvedActsOf(p.cp), keystone, line: t.line, item: t.item, blocks: t.blocks, answered, before, verses: named }, rows);
+      const list = p.cp.canonical_checklist;
+      const link = (side === 'DEFENDER' ? list?.defender_links : list?.challenger_links)?.find(l => idOf(l.id) === idOf(t.ca.id));
+      const step_blocks = [...new Set((t.line.steps || []).map(s => `[${s.round}] ${extractEnclosingBlock(String(rounds[s.round] || ''), s.quote) || s.quote}`))];
+      return lineQuestion({ ...head, acts: approvedActsOf(p.cp), keystone, line: t.line, item: t.item, blocks: t.blocks, answered, before, verses: named, ...(link ? { link: `${idOf(link.id)}: ${link.claim}` } : {}), step_blocks }, rows);
     };
     const judgeModel = p.model.split('/').pop();
     // One line lifted in two answers with the same item is asked once.
@@ -358,7 +377,7 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
   const enteredBy = (e: EntryOf): string =>
     [
       ...(e.keystone.length > 0 ? [`${modelName(p.dash?.config?.order7Model || '')}, two readings`] : []),
-      ...(e.counted.length > 0 ? [`${modelName(p.dash?.config?.adminModel || '')} and ${modelName(p.dash?.config?.backupModel || '')}`] : []),
+      ...(e.taken.length + e.counted.length > 0 ? [`${modelName(p.dash?.config?.adminModel || '')} and ${modelName(p.dash?.config?.backupModel || '')}`] : []),
     ].join('; ');
   const handled = new Set<string>();
   let out = answers.map((ca): JudgeConcedeAnswer => {

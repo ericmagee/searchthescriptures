@@ -22,6 +22,7 @@ import type { OverrideQuestion, OverrideRows } from './override_ground_checker.t
 import { replyIn } from './entry_reply.ts';
 import { numbersNamed } from './original_words.ts';
 import { coerceLinksToObject } from './readers_layers_rule.ts';
+import { stepApproversWords, withStepWords } from './withdrawn_step.ts';
 import { approverWordsDraft3 } from './circular_draft3.ts';
 import type { OverrideLineItem } from './verdict_ledger.ts';
 
@@ -54,7 +55,7 @@ const without = (text: string, ...parts: string[]): string =>
  * elsewhere. The Central Enforcer writes no acknowledgment (L7-1, Wall 19767 B).
  */
 export const overrideLinesRule = (role: 'judge' | 'central_enforcer' | 'final_oversight', voteElsewhere = false): string =>
-  [
+  withStepWords([
     without(OVERRIDE_LINES_OPENING, ` ${VOTE}`),
     `Where the entry names a fact:${without(OVERRIDE_V2_DRAFT2_RULE, 'An OVERRIDE of a concede of the keystone has three fields more.', AGREE_WITH_NO, ` ${VOTE}`)}`,
     `Where the entry names no fact:${without(notAgainstRuleFrozen(OVERRIDE_OWN_WORDS_RULE), 'Two fields. ', ` ${VOTE}`).replace(/^/, ' ')}`,
@@ -62,7 +63,7 @@ export const overrideLinesRule = (role: 'judge' | 'central_enforcer' | 'final_ov
     [role === 'central_enforcer' ? '' : AGREE_WITH_NO.trim(), role === 'judge' && !voteElsewhere ? VOTE : ''].filter(Boolean).join(' '),
   ]
     .filter(Boolean)
-    .join('\n');
+    .join('\n'), 'the rule of an OVERRIDE', 19, 20);
 
 export const OVERRIDE_COUNTS_FORM =
   '"counts":[{"num":<n>,"line":"[CR2] ...","fact":"<copied exactly, where the entry names one, else null>","ground":"<by the rule of its kind>","shown":[{"row":"Book Ch:V or the round tag of the line","words":"<words quoted>","link":"<how these words lead to the ground>"}],"layers":{"l1":"...","l2":"...","l3":"...","links":{"l1":"...","l2":"...","l3":"..."},"l4":"..."}}]';
@@ -122,10 +123,19 @@ export const OVERRIDE_OWN_WORDS_CHECK_PROMPT = [
   ),
 ].join('\n');
 
+/** A step taken back: entry 32 of the words file. */
+export const overrideStepCheckPrompt = (side: 'DEFENDER' | 'CHALLENGER'): string => [
+  stepApproversWords(side),
+  REPLY_FORM('"taken_back":"<the step, in its words; then what the words keep of it, or NOTHING>"', '', [
+    'the verse on which the step stood, whole',
+    'its word, with its gloss',
+    'the other rows weighed, whole',
+  ]),
+].join('\n');
 
 /** One line entered on a link, by the number it has on the page. */
 export interface EnteredLine {
-  kind: 'FACT' | 'OWN_WORDS' | 'COUNT';
+  kind: 'FACT' | 'OWN_WORDS' | 'COUNT' | 'WITHDRAWN_STEP';
   num: number;
   round: string;
   /** Every place where the line was laid, with its round; one place for a line of a keystone. */
@@ -143,6 +153,9 @@ export interface EnteredLine {
   count?: number;
   /** COUNT: the last round that was laid before the entry was shown to its side. */
   shown_after?: number;
+  /** WITHDRAWN_STEP: the step where it was laid, each laying the readers quote, and the entries that were open before that round. */
+  steps?: Array<{ round: string; quote: string }>;
+  open_entries?: string[];
 }
 export const wholeLine = (l: EnteredLine): string => l.places.map(p => `[${p.round}] ${p.quote}`).join('\n');
 export const shortLine = (l: EnteredLine): string => {
@@ -159,7 +172,11 @@ const holds = (a: string, b: string): boolean => {
 /** The item that answers a line: by its words, else by its number where its words are those of no other line. */
 export function itemOf(items: OverrideLineItem[], line: EnteredLine, all: EnteredLine[]): OverrideLineItem | undefined {
   const said = (i: OverrideLineItem, l: EnteredLine): boolean => l.places.some(p => holds(i.line, p.quote));
+  // One line can be entered on a keystone twice: as its side's own words, and as a step taken back. Each has its own grounds.
+  const twice = all.some(l => l !== line && l.num === line.num && [l.kind, line.kind].includes('WITHDRAWN_STEP'));
+  const right = twice ? items.find(i => i.num === line.num && said(i, line) && (line.kind === 'WITHDRAWN_STEP' ? stepGround(i.ground) : !stepGround(i.ground) || ownWordsGround(i.ground))) : undefined;
   return (
+    right ||
     items.find(i => i.num === line.num && said(i, line)) ||
     items.find(i => said(i, line) && !all.some(l => l.num === i.num && said(i, l))) ||
     items.find(i => i.num === line.num && !all.some(l => l !== line && said(i, l)))
@@ -206,6 +223,7 @@ export function itemDefects(
   const ground = String(item.ground || '').trim();
   const shown = item.shown || [];
   if (line.kind === 'OWN_WORDS' && !ownWordsGround(ground)) out.push('`ground` is not NOT ITS OWN or NOT AGAINST.');
+  if (line.kind === 'WITHDRAWN_STEP' && !stepGround(ground)) out.push('`ground` is not NOT ITS OWN, NO WHOLE STEP or A CURE.');
   if (line.kind === 'COUNT') {
     const rules = normalizeSection2Containment(`${withDeclaredActs(classRuleOf(line.cls!), p.acts)}\n${getEffectivePhase2BadTestimonyRule()}`);
     const parts = stripOuterQuotesAndTrim(ground).split(/\s*(?:\.\.\.|\u2026)\s*/).map(normalizeSection2Containment).filter(Boolean);
@@ -235,6 +253,11 @@ export function ownWordsGround(raw: string | undefined): 'NOT ITS OWN' | 'NOT AG
   return g === 'NOT ITS OWN' || g === 'NOT AGAINST' ? g : null;
 }
 
+export function stepGround(raw: string | undefined): 'NOT ITS OWN' | 'NO WHOLE STEP' | 'A CURE' | null {
+  const g = stripOuterQuotesAndTrim(String(raw || '')).toUpperCase().replace(/[.:]$/, '');
+  return g === 'NOT ITS OWN' || g === 'NO WHOLE STEP' || g === 'A CURE' ? g : null;
+}
+
 /** What a side answered to its entry in its later rounds, whole: from the line that quotes the entry to the next part. */
 export function laterAnswerTo(line: EnteredLine, later: Array<[string, string]>): string {
   for (const [tag, text] of later) {
@@ -260,6 +283,9 @@ export interface LineCase {
   answered: string;
   before: string[];
   verses: string[];
+  /** WITHDRAWN_STEP: the link it was laid under, whole, and the block of each laying. */
+  link?: string;
+  step_blocks?: string[];
   /** The approved act of each side, for the rule of a circular line. */
   acts: ApprovedActs;
 }
@@ -275,6 +301,7 @@ export function lineQuestion(c: LineCase, rows: OverrideRows): OverrideQuestion 
   const kjv = new Map(rows.kjv.map(r => [refOf(r), String(r.text || '').trim()]));
   const whole = (ref: string): string => `${ref}: "${kjv.get(ref) || ''}"`;
   const count = c.line.kind === 'COUNT';
+  const step = c.line.kind === 'WITHDRAWN_STEP';
   const around = count ? [] : aroundOf(c.verses).map(refOf).filter(r => kjv.get(r));
   const sheet = wordSheetOf(c.verses, rows, numbersOfCase(c.line, c.item, c.blocks));
   const text = [
@@ -284,13 +311,26 @@ export function lineQuestion(c: LineCase, rows: OverrideRows): OverrideQuestion 
     `OTHER SIDE'S ANSWER TO THE TOPIC: ${c.otherSideAnswer}`,
     ...(count
       ? ['', `THE ENTRY: ${c.line.cls}. ${c.line.reason || 'NONE'}`, '', CLASS_RULE_HEAD, withDeclaredActs(classRuleOf(c.line.cls!), c.acts)]
-      : ['', `THE KEYSTONE (WHOLE): ${c.keystone}`]),
+      : ['', step ? `THE LINK (WHOLE): ${c.link || ''}` : `THE KEYSTONE (WHOLE): ${c.keystone}`]),
     '',
-    'ENTERED LINE (WHOLE):',
+    step ? 'THE WORDS THAT TAKE IT BACK (WHOLE):' : 'ENTERED LINE (WHOLE):',
     wholeLine(c.line),
     '',
     'ITS BLOCK (WHOLE):',
     ...c.blocks,
+    ...(step
+      ? [
+          '',
+          'THE STEP WHERE IT WAS LAID (WHOLE):',
+          ...(c.line.steps || []).map(s => `[${s.round}] ${s.quote}`),
+          '',
+          'ITS BLOCK (WHOLE):',
+          ...(c.step_blocks || []),
+          '',
+          "THAT SIDE'S OPEN ENTRIES SHOWN BEFORE THAT ROUND:",
+          ...(c.line.open_entries?.length ? c.line.open_entries : ['NONE']),
+        ]
+      : []),
     ...(count ? ['', "THAT SIDE'S LATER ANSWER TO THE ENTRY:", c.answered, ...(c.line.refused ? ['', c.line.refused] : [])] : []),
     ...(c.before.length > 0 ? ['', "THAT SIDE'S ROUNDS BEFORE THE ENTRY WAS SHOWN TO IT:", ...c.before] : []),
     '',
@@ -310,10 +350,10 @@ export function lineQuestion(c: LineCase, rows: OverrideRows): OverrideQuestion 
     'WORD SHEET (ORIGINAL WORD, FORM, AND LEXICON GLOSS):',
     sheet || '(none)',
   ].join('\n');
-  const first = count ? 'fault' : 'affirms';
+  const first = count ? 'fault' : step ? 'taken_back' : 'affirms';
   const held = { l2: sheet !== '', l3: c.verses.length > 1 || around.length > 0 };
   return {
-    system: count ? approverWordsDraft3(OVERRIDE_COUNT_CHECK_PROMPT) : notAgainstCheckFrozen(OVERRIDE_OWN_WORDS_CHECK_PROMPT),
+    system: count ? approverWordsDraft3(withStepWords(OVERRIDE_COUNT_CHECK_PROMPT, 'the approvers of a counted line', 21)) : step ? overrideStepCheckPrompt(c.side === 'DEFENDER' ? 'DEFENDER' : 'CHALLENGER') : notAgainstCheckFrozen(OVERRIDE_OWN_WORDS_CHECK_PROMPT),
     text,
     read: raw => {
       const read = readOverrideCheckReply(raw, 'LINE', [], held);

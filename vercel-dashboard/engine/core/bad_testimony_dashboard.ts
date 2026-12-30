@@ -16,6 +16,9 @@ import {
   formatChallengerClearedByBothTranscriptLines,
   isChallengerClearedByBoth,
 } from './cleared_by_both_challenger.ts';
+import { noChangeWithStep, stepRuleOnFor, withStepWords } from './withdrawn_step.ts';
+import { stepReportLines } from './withdrawn_step_entry.ts';
+import type { StepSideState } from './withdrawn_step_entry.ts';
 import { notCarried, refusalForm, refusalLacks, refusedAnswerNamesLayerEnabled, twoLayersStoodBefore, withoutForm, withRefusedAnswerRule, type RefusalForm, type RefusalSentBack, type RefusedEntry } from './refused_answer.ts';
 import type { AnswerRefused } from './entry_reply.ts';
 import { decisionStatementsEnabled, READER_STATEMENT_RULE, STATEMENT_FORM, withStatementOf } from './decision_statements.ts';
@@ -223,7 +226,7 @@ export const KEYSTONE_OWN_WORDS_L4_CLAUSE =
   ', and, where `answer` is YES, why the line speaks against the keystone';
 
 export function getEffectiveOrder7KeystoneSystemPrompt(enforced: boolean, ownWords = false): string {
-  const live = readerWordsFrozen(ORDER7_V2_KEYSTONE_SYSTEM_PROMPT);
+  const live = noChangeWithStep(readerWordsFrozen(ORDER7_V2_KEYSTONE_SYSTEM_PROMPT));
   if (!enforced) return live;
   const base = ownWords
     ? live.replace(
@@ -313,9 +316,8 @@ export const REPORT_ANSWER_REASON_RULE = 'Every other entry gives `reason`, why,
 export const REPORT_ANSWER_LAYERS_RULE =
   'Every other entry gives `layers` in the same form: `l1`, the verse the numbered line rests on, whole; where that line quotes no verse, the [L1] verse of the link it belongs to, whole; where it belongs to no link, the verse quoted in the block in which it stands that the line most nearly speaks of, whole; `l2`, the Hebrew or Greek of that verse, as laid in the record or on the served sheet; `l3`, the supporting verses of that block or link, whole; where it shows none, another verse laid in the record that bears on the line, whole; `links`, one sentence for each lower layer your answer is argued from, at least two; `l4`, why `against` is answered so.';
 export function acknowledgmentRule(): string {
-  return reportAnswerLayersEnabled()
-    ? PHASE2_A1_ACKNOWLEDGMENT_RULE.replace(REPORT_ANSWER_REASON_RULE, () => REPORT_ANSWER_LAYERS_RULE)
-    : PHASE2_A1_ACKNOWLEDGMENT_RULE;
+  const rule = withStepWords(PHASE2_A1_ACKNOWLEDGMENT_RULE, 'the acknowledgment', 10);
+  return reportAnswerLayersEnabled() ? rule.replace(REPORT_ANSWER_REASON_RULE, () => REPORT_ANSWER_LAYERS_RULE) : rule;
 }
 export function phase2CompactnessRule(): string {
   return reportAnswerLayersEnabled()
@@ -567,8 +569,8 @@ export function getClass2LinkQuestionSystemPrompt(): string {
 export function getEffectivePhase2BadTestimonyRule(
   envOverride?: Record<string, string | undefined>,
 ): string {
-  if (!class2LinkQuestionEnabled(envOverride)) return sharedRuleDraft3(PHASE2_B1_BAD_TESTIMONY_RULE);
-  let out = PHASE2_B1_BAD_TESTIMONY_RULE;
+  let out = withStepWords(PHASE2_B1_BAD_TESTIMONY_RULE, 'the bad testimony rule', 22);
+  if (!class2LinkQuestionEnabled(envOverride)) return sharedRuleDraft3(out);
   out = out.replace(
     '(2) relies on a fact no quoted row states, where the step is not marked as inference or shows fewer than two lower layers;',
     () =>
@@ -1495,6 +1497,8 @@ export interface BadTestimonyDashboardState {
   // Draft 11 Slice (a) persistent ledger, entered concedes, reading notes, and checkpointed step state
   phase2_ledger?: Phase2LedgerEntry[];
   phase2_entered_conceded?: EnteredConcededLinkRef[];
+  /** What each side took back in its own words, as the two readers read it after Round 4. */
+  steps_taken_back?: Partial<Record<BadTestimonySide, StepSideState>>;
   phase2_reading_notes?: string[];
   /** Item C (WALL-17040): internal deterministic refusal visibility notes (never printed on Judges Page or Student Report). */
   phase2_refusal_notes?: string[];
@@ -5508,9 +5512,10 @@ export function formatDashboardPartABlock(
     const sideO7OwnWords = o7Side?.status === 'COMPLETED' ? o7Side.own_words_lines || [] : [];
     const sideO7Disputed = o7Side?.status === 'COMPLETED' ? o7Side.disputed_lines || [] : [];
     const sideO7NotEntered = o7Side?.status === 'COMPLETED' ? o7Side.not_entered_no_layers_lines || [] : [];
+    const stepLines = stepReportLines(state.steps_taken_back?.[ke.side], ke.side);
     if (
       phase2Extras.active &&
-      (sideBt.length > 0 || sideClearedByBoth.length > 0 || sideConceded.length > 0 || sideO7Disputed.length > 0 || sideO7NotEntered.length > 0)
+      (stepLines.length > 0 || sideBt.length > 0 || sideClearedByBoth.length > 0 || sideConceded.length > 0 || sideO7Disputed.length > 0 || sideO7NotEntered.length > 0)
     ) {
       lines.push('BAD TESTIMONY');
       let sideCount = 0;
@@ -5548,6 +5553,7 @@ export function formatDashboardPartABlock(
       }
       lines.push(`COUNT: ${sideCount} of 2 allowed`);
       for (const ec of sideConceded) {
+        if (ec.source === 'WITHDRAWN_STEP') continue; // printed below, with the words and the step
         const isOrder7KsConcede =
           (sideO7Joined.length > 0 || sideO7OwnWords.length > 0) &&
           o7Side?.keystone_verified !== false &&
@@ -5600,6 +5606,7 @@ export function formatDashboardPartABlock(
                 .filter((x): x is number => x !== undefined);
         lines.push(`ENTERED CONCEDED: LINK ${ec.id}, by lines ${mappedNums.join(', ')}`);
       }
+      lines.push(...stepLines);
       for (const dl of sideO7Disputed) {
         lines.push('KEYSTONE LINE DISPUTED');
         lines.push(`[${dl.round}] "${dl.line}"`);
@@ -7059,6 +7066,8 @@ export interface Phase2LedgerEntry {
   dispute_kind?: Phase2DisputeKind | null;
   count: number;
   prior_count_before_dispute?: number;
+  /** The round whose reading first put its answer in dispute: after it the entry is not shown to its side as open (Wall 20533 C). */
+  disputed_in_round?: BadTestimonyRoundKey;
   laid_in_rounds: BadTestimonyRoundKey[];
   laid_quotes: string[];
   laid_sightings?: Array<{ round: BadTestimonyRoundKey; quote: string }>;
@@ -9195,7 +9204,7 @@ export function matchDualReaderEntries(
 }
 
 /** An entry both readers made, whatever its side did about it since; not one that only one reader made or both cleared. */
-function enteredByBoth(e: Phase2LedgerEntry): boolean {
+export function enteredByBoth(e: Phase2LedgerEntry): boolean {
   return (
     e.status !== 'CORRECTED_BY_SIDE' &&
     !isDefenderClearedByBoth(e) &&
@@ -9444,6 +9453,9 @@ export function applyP5ResponseUpdates(
     return byOwnReply();
   };
 
+  const stampDispute = (e: Phase2LedgerEntry): void => {
+    if (stepRuleOnFor(e.side)) e.disputed_in_round ??= `${e.side === 'DEFENDER' ? 'CR' : 'DR'}${afterRound}` as BadTestimonyRoundKey;
+  };
   return existingLedger.map(orig => {
     const e: Phase2LedgerEntry = {
       ...orig,
@@ -9553,6 +9565,7 @@ export function applyP5ResponseUpdates(
       e.prior_count_before_dispute = e.prior_count_before_dispute ?? (e.count || 1);
       e.status = 'DISPUTED';
       e.dispute_kind = 'ANSWER_DISPUTED';
+      stampDispute(e);
       e.count = 0;
       e.dispute_note = gNot || lNot
         ? 'One reader answered NOT CIRCULAR and the other did not.'
@@ -9568,6 +9581,7 @@ export function applyP5ResponseUpdates(
         e.prior_count_before_dispute = e.prior_count_before_dispute ?? (e.count || 1);
         e.status = 'DISPUTED';
         e.dispute_kind = 'ANSWER_DISPUTED';
+        stampDispute(e);
         e.count = 0;
         e.dispute_note = 'The answer was refused, and no refusal names the layer that fails.';
         e.glm_reading = `${g.response}: ${g.why || g.response_quote || ''}`.trim();
@@ -9583,6 +9597,7 @@ export function applyP5ResponseUpdates(
       // Restored after next round when both confirm NOT answered (`Part Two P5`)
       e.status = 'OPEN';
       e.dispute_kind = null;
+      delete e.disputed_in_round;
       e.count = e.prior_count_before_dispute;
       e.dispute_note = null;
     }
@@ -9605,6 +9620,7 @@ export function applyP5ResponseUpdates(
       e.count += 1;
       e.status = 'OPEN';
       e.dispute_kind = null;
+      delete e.disputed_in_round;
       const lq = g.laid_quote || l.laid_quote || e.quote;
       const laidPos = findQuoteLineAndPos(String(rounds[roundTag] || ''), lq).line_pos;
       const hadExistingMultiWithoutPairs =
@@ -9668,6 +9684,8 @@ export function computePhase2ConcedeCounts(
     concedeByCountEnabled?: boolean;
     order7KeystoneConcedeEnabled?: boolean;
     rounds?: Record<string, string | null | undefined>;
+    /** A step taken back, by both readers and no cure, concedes each link it was laid under. */
+    steps_taken_back?: Partial<Record<BadTestimonySide, StepSideState>>;
   },
 ): {
   counts_by_side: Record<BadTestimonySide, number>;
@@ -9694,6 +9712,11 @@ export function computePhase2ConcedeCounts(
         if (ref.page_line_nums && ref.page_line_nums.length > 0) {
           existing.page_line_nums = Array.from(
             new Set([...(existing.page_line_nums || []), ...ref.page_line_nums]),
+          ).sort((a, b) => a - b);
+        }
+        if (ref.withdrawn_line_nums && ref.withdrawn_line_nums.length > 0) {
+          existing.withdrawn_line_nums = Array.from(
+            new Set([...(existing.withdrawn_line_nums || []), ...ref.withdrawn_line_nums]),
           ).sort((a, b) => a - b);
         }
       }
@@ -9782,6 +9805,12 @@ export function computePhase2ConcedeCounts(
           page_line_nums: [...kd.line_nums],
         });
       }
+    }
+  }
+
+  for (const side of ['DEFENDER', 'CHALLENGER'] as BadTestimonySide[]) {
+    for (const s of opts?.steps_taken_back?.[side]?.entered || []) {
+      pushConceded({ side, id: s.link_id, source: 'WITHDRAWN_STEP', withdrawn_line_nums: [s.num] });
     }
   }
 
@@ -11120,6 +11149,9 @@ export function validateConcedeAnswersVsAcknowledgment(
       // A keystone conceded by count and by its side's own words is held against both kinds of lines (Wall 18628 B).
       const ownWordNums = concededByBoth(ec) ? ec.page_line_nums!.filter(n => ackByNum.get(n)?.against === 'YES') : [];
       for (const n of ownWordNums) if (!conflictNums.includes(n)) conflictNums.push(n);
+      // A step taken back: its line too has NO where an OVERRIDE rests on it.
+      const takenNums = (ec.withdrawn_line_nums || []).filter(n => ackByNum.get(n)?.against === 'YES');
+      for (const n of takenNums) if (!conflictNums.includes(n)) conflictNums.push(n);
       // If judge did NOT answer NO on enough lines to bring count <= 2 (or answered YES on the overridden line)
       if (conflictNums.length > 0) {
         let remainingYesCount = 0;
@@ -11127,7 +11159,7 @@ export function validateConcedeAnswersVsAcknowledgment(
           const a = resolveAckForEntry(se.num, se.quote);
           if (!a || a.against === 'YES') remainingYesCount += se.count;
         }
-        if (ec.source === 'KEYSTONE_SELF_CONCEDE' || ownWordNums.length > 0 || remainingYesCount > 2) {
+        if (ec.source === 'KEYSTONE_SELF_CONCEDE' || ownWordNums.length > 0 || takenNums.length > 0 || remainingYesCount > 2) {
           defects.push({
             link_id: idUp,
             code: 'OVERRIDE_CONFLICTS_WITH_ACK_YES',
@@ -11135,7 +11167,7 @@ export function validateConcedeAnswersVsAcknowledgment(
           });
         }
       }
-    } else if (ans.answer === 'AGREE' && ec.source !== 'KEYSTONE_SELF_CONCEDE' && !concededByBoth(ec) && sideEntries.length > 0) {
+    } else if (ans.answer === 'AGREE' && ec.source !== 'KEYSTONE_SELF_CONCEDE' && !ec.withdrawn_line_nums?.length && !concededByBoth(ec) && sideEntries.length > 0) {
       // AGREE on a sheet whose own NO entries bring the count to two or fewer -> conflict (#16)
       let remainingCount = 0;
       let anyNoEntry = false;
@@ -11155,7 +11187,7 @@ export function validateConcedeAnswersVsAcknowledgment(
           reason: `AGREE on LINK ${idUp} conflicts with THE ACKNOWLEDGMENT: your NO entries bring ${ec.side}'s count to ${remainingCount} (two or fewer).`,
         });
       }
-    } else if (ans.answer === 'AGREE' && firstReply && concedeRepairsEnabled() && (ec.source === 'KEYSTONE_SELF_CONCEDE' || concededByBoth(ec))) {
+    } else if (ans.answer === 'AGREE' && firstReply && concedeRepairsEnabled() && !ec.withdrawn_line_nums?.length && (ec.source === 'KEYSTONE_SELF_CONCEDE' || concededByBoth(ec))) {
       // The side's own words concede the keystone. Without the lines that have NO, nothing of the entry would be left.
       const own = (ec.page_line_nums && ec.page_line_nums.length > 0 ? ec.page_line_nums : ec.line_nums) || [];
       const counted = concededByBoth(ec) ? sideEntries : [];
@@ -11389,9 +11421,9 @@ export function findStatementVsGradePartings(
         phase2_part: 'S4',
         reason:
           `${side} WEAKEST. YOUR SIGNED STATEMENT: [${wk.round}] "${wk.line}" | ${linkId} | ${wk.fault} | l4: ${wk.layers?.l4 || 'NONE'} | YOUR GRADE: LINK ${linkId} ${lnk.status}${lnk.reason ? ` | "${lnk.reason}"` : ''}. ` +
-          statementWordsFrozen(
+          withStepWords(statementWordsFrozen(
             'WEAKEST: the link bears the grade its fault calls for: CIRCULAR or UNFOOTED, UNFOOTED_L4; CHANGED, NARROWED_SPARED or CONCEDED under the KEPT-LIMB RULE; OWN WORDS, NARROWED_SPARED or CONCEDED, and on a keystone CONCEDED. ',
-          ) +
+          ), 'the weakest point sent back', 16) +
           `A point is taken back only by quoting the words of the record that you missed, whole with the round tag.`,
       });
     }

@@ -1,6 +1,7 @@
 /** Phase 289 -- the frozen keystone: the two keystone readers read Rounds 2, 3 and the Close of a side whole. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { noChangeWithStep } from '../core/withdrawn_step.ts';
 import {
   READER_POSTURE_ACCEPT_LINE, buildKeystoneVsGrantsEntries, computePhase2ConcedeCounts, formatDashboardPartABlock,
   lastPartANumber, resolveBadTestimonyDashboardConfig,
@@ -137,7 +138,7 @@ test('P289-6: the page has the declared sentence, each heading line, each later 
     const page = wholeRoundsPage(s.side, rounds);
     assert.ok(page.startsWith(`DECLARED: ${CLAIM}\n`));
     for (const n of [2, 3, 4]) assert.ok(page.includes(`ROUND ${n} OF ${s.side}, WHOLE: [${s.k}${n}]\n${rounds[`${s.k}${n}`]}`));
-    assert.equal(page.split(FROZEN_BLOCK).length, 2);
+    assert.equal(page.split(noChangeWithStep(FROZEN_BLOCK)).length, 2);
     assert.equal(wholeRoundsPage(s.side, { ...rounds, [`${s.k}1`]: 'No chain.' }), '');
   }
 });
