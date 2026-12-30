@@ -1,6 +1,6 @@
 {
  "name": "step_under_null_both",
- "about": "Each side has a NULL keystone and takes back, in Round 3, a step laid for another link and for its keystone. The other link is conceded, as for any side; under the NULL keystone nothing is entered.",
+ "about": "Each side has a NULL keystone and takes back a step in Round 3. No side can win, so the readers of withdrawn steps are not asked and nothing is entered (W1, Wall 21475, 2).",
  "engine": "65d05fa20193c09cbdc48c196b0a10af4d69e643",
  "start": {
   "material": "start_2026-12-26_0849.json.gz",
@@ -204,16 +204,11 @@
   "WITHDRAWN_STEP_RULE_ENABLED": "true"
  },
  "expected": {
-  "by": "Worker_E, on the rule of W1, Wall 20799, 5",
-  "rule": "a side with a NULL keystone is asked about the steps it took back under its other links, as any side; a NULL keystone is not evaluated",
+  "by": "W1, Wall 21475, 2",
+  "rule": "with both keystones NULL the step is not run",
   "must": [
    "outcome = UNDERDETERMINED 0-0-3",
-   "judges read = ^ENTERED CONCEDED: LINK D2, by lines 2$",
-   "judges never read = ^ENTERED CONCEDED: LINK D5",
-   "judges read = ^ENTERED CONCEDED: LINK C1, by lines 5$",
-   "judges never read = ^ENTERED CONCEDED: LINK C5",
-   "conceded = C1 D2"
+   "conceded = none"
   ]
- },
- "known_bad": "46891a7aadee46e6a51b795b2d20156d3f091497"
+ }
 }
