@@ -23,6 +23,17 @@ export const faultPlaceNamedEnabled = (): boolean => isOn('JUDGE_SHEET_FAULT_PLA
 const LISTS = ['concede_answers', 'statement_answers', 'violation_answers', 'links', 'answer_checks', 'collisions', 'statement', 'dashboard_acknowledgment'];
 /** The keys of a row under `shown`, the one list of objects that an item holds. */
 const SHOWN = ['row', 'words', 'link'];
+/**
+ * The fields of an item that hold objects of their own, and the keys of each, as the forms of the sheet have them. A form that gains such a
+ * field gains its line here: without it no slip on that sheet is mended (Spark 1.3, 12-30: one `}` too many after `rows_answered`).
+ */
+const INNER: Record<string, readonly string[]> = {
+  weighed: ['side', 'pressed_verse', 'round', 'row', 'words'],
+  rows_answered: ['rows', 'answer'],
+  same_test: ['line', 'weakens', 'why'],
+  miss_ground: ['link_words', 'case', 'press_words', 'answer_words', 'withdrawal', 'not_shown'],
+  shown: [...SHOWN, 'layer', 'part', 'means', 'verse'],
+};
 /** The keystone statement in an item of `links`: the keys of one entry, and those of its footing. */
 const ENTRY = ['line', 'words', 'footing'];
 /** One line that an OVERRIDE lifts, in an item of `concede_answers`. */
@@ -49,7 +60,7 @@ export interface SheetFault {
 }
 
 type Kind = 'ROOT' | 'LIST' | 'ITEM' | 'COUNTS' | 'COUNT' | 'LAYERS' | 'LINKS' | 'ENTRIES' | 'ENTRY' | 'FOOTING' | 'OTHER';
-interface Frame { open: '{' | '['; kind: Kind; wants: 'KEY' | 'COLON' | 'VALUE' | 'NEXT'; key: string; keys: Set<string>; empty: boolean }
+interface Frame { open: '{' | '['; kind: Kind; wants: 'KEY' | 'COLON' | 'VALUE' | 'NEXT'; key: string; keys: Set<string>; empty: boolean; /** The field that holds it. */ field: string }
 
 const STRING = /"(?:[^"\\\u0000-\u001f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"/y;
 const PLAIN = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/y;
@@ -61,7 +72,7 @@ function keyFits(f: Frame, key: string, list: string | null): boolean {
   if (f.kind === 'LINKS' || f.kind === 'FOOTING') return /^l[1-3]$/.test(key);
   if (f.kind === 'ENTRY') return ENTRY.includes(key);
   if (f.kind === 'COUNT') return LINE_ITEM.includes(key);
-  if (f.kind === 'OTHER') return SHOWN.includes(key);
+  if (f.kind === 'OTHER') return (INNER[f.field] || SHOWN).includes(key);
   if (key === 'statement' && f.kind === 'ITEM' && decisionStatementsEnabled()) return WITH_STATEMENT.includes(list || '');
   if (key === 'counts') return list === 'concede_answers';
   if (key === 'keystone_lines') return list === 'links';
@@ -140,7 +151,7 @@ export function firstFault(text: string, ends?: Array<{ end: number; mark: boole
       if (!f && c !== '{') return fault('SYNTAX', i);
       if (kind === 'ITEM') [from, item] = [i, null];
       if (f) f.empty = false;
-      stack.push({ open: c, kind, wants: c === '{' ? 'KEY' : 'VALUE', key: '', keys: new Set(), empty: true });
+      stack.push({ open: c, kind, wants: c === '{' ? 'KEY' : 'VALUE', key: '', keys: new Set(), empty: true, field: f ? (f.open === '{' ? f.key : f.field) : '' });
       i++;
       continue;
     }
@@ -206,7 +217,8 @@ function fewestMarks(text: string, most: number, onward: boolean): Mending[] | n
 /** The sheet with its closing marks set right, or null where no mending, or more than one, reads whole. */
 export function mendClosingMarks(text: string): Mending | null {
   const few = fewestMarks(text, MOST_MARKS, false);
-  const whole = few && few.length === 0 ? fewestMarks(text, MOST_PLACES, true) : few;
+  // Null: the readings ran out on a long sheet. One mark for each place needs far fewer (Spark 1.3 on 12-25, the slip in P5 and in P8).
+  const whole = few && few.length > 0 ? few : fewestMarks(text, MOST_PLACES, true);
   return whole?.length === 1 ? whole[0] : null;
 }
 
