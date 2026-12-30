@@ -5,6 +5,8 @@
  */
 import { CHALLENGER_GIVEN_FACT_WORDS, challengerGivenFactLine, challengerGivenFactOn, challengerNeitherGroundLine } from './given_fact_challenger.ts';
 import { DEFENDER_GIVEN_FACT_WORDS, defenderGivenFactLine, defenderGivenFactOn, defenderNeitherGroundLine } from './given_fact_defender.ts';
+import { CHALLENGER_INFERRED_ACT_VETO, challengerInferredActOn } from './inferred_act_challenger.ts';
+import { DEFENDER_INFERRED_ACT_VETO, defenderInferredActOn } from './inferred_act_defender.ts';
 
 type Side = 'DEFENDER' | 'CHALLENGER';
 export const givenFactOnFor = (side: unknown): boolean => (side === 'DEFENDER' ? defenderGivenFactOn() : side === 'CHALLENGER' && challengerGivenFactOn());
@@ -42,7 +44,11 @@ export function withGivenFactVeto(words: string): string {
   if (seatsOn().length === 0) return words;
   const at = VETO_PLACES.filter(([from]) => words.includes(from));
   if (at.length !== 2) throw new Error('GIVEN_FACT: the page of Final Oversight does not hold its two places on "UNFOOTED_L4"');
-  return at.reduce((text, [from, to]) => put(text, from, to), words);
+  const acts = [
+    ...(defenderGivenFactOn() && defenderInferredActOn() ? [DEFENDER_INFERRED_ACT_VETO] : []),
+    ...(challengerGivenFactOn() && challengerInferredActOn() ? [CHALLENGER_INFERRED_ACT_VETO] : []),
+  ];
+  return [at.reduce((text, [from, to]) => put(text, from, to), words), ...acts].join(' ');
 }
 
 const RECON_AT = '\nCONCEDED, or a change away from it:';

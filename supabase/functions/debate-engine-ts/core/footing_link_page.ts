@@ -2,6 +2,8 @@
 import { CHALLENGER_FOOTING_LINK_WORDS, challengerFootingLinkOn, challengerFootingNotShownLine, challengerFootingsNotShown } from './footing_link_challenger.ts';
 import { DEFENDER_FOOTING_LINK_WORDS, defenderFootingLinkOn, defenderFootingNotShownLine, defenderFootingsNotShown } from './footing_link_defender.ts';
 import { givenFactLines, givenFactReturnLine, neitherGroundReturnLine } from './given_fact.ts';
+import { challengerInferredActReturns } from './inferred_act_challenger.ts';
+import { defenderInferredActReturns } from './inferred_act_defender.ts';
 import type { FootingNotShown } from './footing_shown.ts';
 import type { LedgerLinkEntry, LedgerSide } from './verdict_ledger.ts';
 
@@ -18,7 +20,11 @@ export const footingLinkLines = (indent: string, reader: 'grade' | 'oversight', 
 
 type Links = readonly LedgerLinkEntry[] | null | undefined;
 export const footingsNotShownNow = (links: Links): FootingNotShown[] => seatsOn().flatMap(s => s.notShown(links));
-export const footingLinkReturns = (links: Links): Array<{ id: string; line: string }> => seatsOn().flatMap(s => s.notShown(links).map(f => ({ id: f.id, line: f.given_fact ? givenFactReturnLine(s.side, f.id, f.lacks) : f.neither ? neitherGroundReturnLine(s.side, f.id) : s.line(f) })));
+/** A ground (c) on an inferred act has its own return, which goes alone for that link. */
+export const footingLinkReturns = (links: Links): Array<{ id: string; line: string }> => {
+  const acts = [...defenderInferredActReturns(links), ...challengerInferredActReturns(links)];
+  return [...acts, ...seatsOn().flatMap(s => s.notShown(links).filter(f => !acts.some(a => a.id === f.id)).map(f => ({ id: f.id, line: f.given_fact ? givenFactReturnLine(s.side, f.id, f.lacks) : f.neither ? neitherGroundReturnLine(s.side, f.id) : s.line(f) })))];
+};
 
 export const footingNotShownMark = (id: string, notShown: readonly FootingNotShown[] | undefined): string =>
   notShown?.some(f => f.id === id.trim().toUpperCase()) ? ' [FOOTING FAULT NOT SHOWN: it fails no link]' : '';

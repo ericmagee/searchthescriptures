@@ -160,6 +160,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'GIVEN_FACT_DEFENDER_ENABLED',
   // The same for a Challenger link, in its own words.
   'GIVEN_FACT_CHALLENGER_ENABLED',
+  // A Defender link failed on ground (c) for an inferred act, a begetting or a knowing, goes back once, and Final Oversight vetoes such a grade.
+  'INFERRED_ACT_DEFENDER_ENABLED',
+  // The same for a Challenger link, in its own words.
+  'INFERRED_ACT_CHALLENGER_ENABLED',
 ];
 
 /**
