@@ -10,6 +10,8 @@ import assert from 'node:assert/strict';
 import { checklistWithNullKeystones, extractCanonicalChecklist, parseJudgeLedgerJson, type CanonicalChecklist, type LedgerSide } from '../core/verdict_ledger.ts';
 
 const SIDES = ['DEFENDER', 'CHALLENGER'] as const;
+// A verse outside the list is asked in phase342, with the setting of each seat.
+for (const s of SIDES) process.env[`CHECK_NAMES_ITS_VERSE_${s}_ENABLED`] = 'false';
 const on = <T>(run: () => T, value = 'true'): T => {
   const before = process.env.CHECKS_PER_PRESS_ENABLED;
   process.env.CHECKS_PER_PRESS_ENABLED = value;

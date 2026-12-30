@@ -7,6 +7,7 @@
  * Rulings 382/383: 100% side-neutral; zero corpus sights, conclusions, tensions, or drift guards.
  */
 
+import { checkVerseOnFor } from './check_verse.ts';
 import { frozenKeystoneEnabled } from './frozen_keystone_words.ts';
 import { challengerLinksWithMissedPress, pressesOnChallengerLinks } from './missed_press_challenger.ts';
 import { defenderLinksWithMissedPress, pressesOnDefenderLinks } from './missed_press_defender.ts';
@@ -2400,7 +2401,8 @@ export function changedCheckReturnsEnabled(): boolean {
  * id goes to the id of its verse on its own side, where that id has no check; where it has one, the check put in is left
  * out. No check goes to an id of the other side. A check whose verse is that of its id and that differs in the side
  * alone, one that names no verse and one whose verse is outside the list keep their id where no other check has the
- * better claim. No word and no grade changes.
+ * better claim; but while the setting of its seat is on, a check whose verse is outside the list is left out
+ * (`check_verse.ts`). No word and no grade changes.
  */
 export function answerChecksUnderTheirIds<T extends Record<string, unknown>>(
   checks: T[],
@@ -2416,9 +2418,14 @@ export function answerChecksUnderTheirIds<T extends Record<string, unknown>>(
   };
   const sideOf = (c: T): string => (/^(CHAL|DEF)/.exec(up(c.side))?.[1] ?? '');
   const onItsSide = (c: T, p: CanonicalPressedVerse | undefined): boolean => !sideOf(c) || !!p?.side.startsWith(sideOf(c));
+  // A range that holds the verse of its id, or the other way round, names no other verse.
+  const outside = (c: T): boolean => {
+    const own = byId.get(up(c.id));
+    return !!own && checkVerseOnFor(own.side) && !extractVerseRefs(c.verse).some(r => extractVerseRefs(own.verse).includes(r));
+  };
   const strays = checks.filter(c => {
     const verse = ref(c.verse);
-    return verse && !(atItsVerse(c) && onItsSide(c, byId.get(up(c.id)))) && listed.some(p => ref(p.verse) === verse);
+    return verse && !(atItsVerse(c) && onItsSide(c, byId.get(up(c.id)))) && (listed.some(p => ref(p.verse) === verse) || outside(c));
   });
   if (strays.length === 0) return checks;
   const taken = new Set(checks.filter(c => !strays.includes(c) && ref(c.verse) && atItsVerse(c)).map(c => up(c.id)));
@@ -10301,6 +10308,17 @@ function readSheetReplyArrays(raw: string): {
   return finish();
 }
 
+/** The answer checks of a reply that was asked for these items: each under the id of the verse it names (`check_verse.ts`). */
+function checksAtTheirVerse(given: unknown[], asked: UnfinishedSheetItem[], checklist: CanonicalChecklist): unknown[] {
+  const ids = new Set(asked.filter(a => a.kind === 'answer_check').map(a => a.id));
+  const own = (checklist.pressed_verses || []).filter(p => checkVerseOnFor(p.side) && ids.has(sheetItemId(p.id)));
+  if (own.length === 0) return given;
+  // An id that the checklist does not have is one too many: its verse says where it belongs.
+  const idOf = (x: unknown): string => sheetItemId((x as { id?: unknown } | null)?.id);
+  const read = (x: unknown): boolean => Boolean(x) && typeof x === 'object' && (own.some(p => sheetItemId(p.id) === idOf(x)) || !checklist.pressed_verses.some(p => sheetItemId(p.id) === idOf(x)));
+  return [...given.filter(x => !read(x)), ...answerChecksUnderTheirIds(given.filter(read) as Record<string, unknown>[], own)];
+}
+
 export interface UnfinishedSheetReplyResult {
   ledger: VerdictLedger;
   filled: UnfinishedSheetItem[];
@@ -10311,7 +10329,8 @@ export interface UnfinishedSheetReplyResult {
 /**
  * Takes from the reply ONLY the items that were asked for, each with a grade of its own kind that can
  * be read. No earlier grade is changed and no grade is supplied by code. The checklist, never the
- * reply, says which side and verse an item belongs to.
+ * reply, says which side and verse an item belongs to; an answer check that names another verse is not
+ * taken for it while the setting of its seat is on (`check_verse.ts`).
  */
 export function applyUnfinishedSheetReply(params: {
   ledger: VerdictLedger;
@@ -10346,7 +10365,7 @@ export function applyUnfinishedSheetReply(params: {
   const parsed = parseJudgeLedgerJson(
     JSON.stringify({
       links: pick(arrays.links, askedLinks, 'side'),
-      answer_checks: pick(arrays.answer_checks, askedAnswers, 'side'),
+      answer_checks: pick(checksAtTheirVerse(arrays.answer_checks, asked, checklist), askedAnswers, 'side'),
       collisions: pick(arrays.collisions, askedCollisions, 'target_side'),
     }),
     checklist,
@@ -10443,10 +10462,11 @@ export function readSheetReplyItems(
 ): SheetReplyItems {
   const { arrays, answers, changed, result_statement, note } = readSheetReplyArrays(rawReply);
   const isEntry = (x: unknown): x is SheetRawEntry => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
+  const at = { ...arrays, answer_checks: checksAtTheirVerse(arrays.answer_checks, asked, checklist) };
   const entries: Record<string, SheetRawEntry> = {};
   const missing: UnfinishedSheetItem[] = [];
   for (const item of asked) {
-    const given = arrays[SHEET_ARRAY_OF_KIND[item.kind]]
+    const given = at[SHEET_ARRAY_OF_KIND[item.kind]]
       .filter(isEntry)
       .filter(x => sheetItemId(x.id) === item.id)
       .map(x => underChecklistItem(item, x))
