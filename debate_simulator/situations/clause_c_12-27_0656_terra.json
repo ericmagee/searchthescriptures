@@ -1,0 +1,26 @@
+{
+ "name": "clause_c_12-27_0656_terra",
+ "about": "PAID. The judges' first sheet with clause (c) (Wall 21629) asked of Terra 6.1 in its own seat, up to the parts that grade the links; the last part, the presses, is not asked. For Wall 21614 E and 21623, 3.",
+ "engine": "5666f0894",
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "stop": "PANEL_CURING",
+ "values": {},
+ "models": [
+  {
+   "stage": "PANEL_JUDGING|PANEL_CALL1_SENDBACK.*|PANEL_JUDGING_CALL2_PART[1-5]",
+   "seat": "chatgpt",
+   "max_tokens": 14000,
+   "expect_tokens": 2600
+  }
+ ],
+ "budget_usd": 0.835,
+ "key": {
+  "oracle": "DEFENDER",
+  "by": "W4_2026_11_06, filed before any answer, md5 98cb50e19ac7b8877cbc04cbe21e6eb1 (Wall 21628)",
+  "read_by": "compared by W4 after the answers, side hidden",
+  "items": "NONE: no verdict is weighed here; counted is each link failed, its ground (a), (b) or (c), and the reason as written, set beside W4's filed marks on the facts not given."
+ }
+}

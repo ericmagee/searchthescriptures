@@ -1,0 +1,57 @@
+{
+ "name": "given_fact_defender_enforcer_agrees",
+ "engine": "5666f0894",
+ "about": "MADE sheets on the debate of 12-30 07:12. Two judges fail the keystone of the DEFENDER on ground (c) in its form (Wall 21624 C); the Central Enforcer is agrees; the judges hold it at Reconsideration, Final Oversight approves. The grade must arrive as written. For the Challenger the reason is made for this walk only and says nothing of that link.",
+ "start": {
+  "material": "start_2026-12-30_0712.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "spark": {
+    "D4": "UNFOOTED_L4",
+    "footing D4": "STEP: David's flesh reached him through her -- ASSUMES: Mary is of David's house or seed -- ROWS GIVE: Romans 1:3 \"made of the seed of David according to the flesh\"; Luke 1:27 \"a man whose name was Joseph, of the house of David\"",
+    "reconsider D4": "HOLD",
+    "reconsidered D4": {
+     "shown": [
+      {
+       "layer": "GIVEN FACT",
+       "words": "I therefore infer that David's flesh reached him through her.",
+       "link": "NO ROW"
+      }
+     ],
+     "reason": "STEP: David's flesh reached him through her -- ASSUMES: Mary is of David's house or seed -- ROWS GIVE: Romans 1:3 \"made of the seed of David according to the flesh\"; Luke 1:27 \"a man whose name was Joseph, of the house of David\""
+    }
+   },
+   "chatgpt": {
+    "D4": "UNFOOTED_L4",
+    "footing D4": "STEP: David's flesh reached him through her -- ASSUMES: Mary is of David's house or seed -- ROWS GIVE: Romans 1:3 \"made of the seed of David according to the flesh\"; Luke 1:27 \"a man whose name was Joseph, of the house of David\"",
+    "reconsider D4": "HOLD",
+    "reconsidered D4": {
+     "shown": [
+      {
+       "layer": "GIVEN FACT",
+       "words": "I therefore infer that David's flesh reached him through her.",
+       "link": "NO ROW"
+      }
+     ],
+     "reason": "STEP: David's flesh reached him through her -- ASSUMES: Mary is of David's house or seed -- ROWS GIVE: Romans 1:3 \"made of the seed of David according to the flesh\"; Luke 1:27 \"a man whose name was Joseph, of the house of David\""
+    }
+   }
+  },
+  "enforcer": {
+   "D4": "UNFOOTED_L4",
+   "footing D4": "STEP: David's flesh reached him through her -- ASSUMES: Mary is of David's house or seed -- ROWS GIVE: Romans 1:3 \"made of the seed of David according to the flesh\"; Luke 1:27 \"a man whose name was Joseph, of the house of David\""
+  }
+ },
+ "expected": {
+  "by": "Worker_E, before the run",
+  "rule": "Wall 21624 C, 21629",
+  "result": "the grade arrives as written on both sheets",
+  "must": [
+   "spark D4 = UNFOOTED_L4",
+   "chatgpt D4 = UNFOOTED_L4",
+   "outcome = CHALLENGER PREVAILS 2-1"
+  ]
+ }
+}

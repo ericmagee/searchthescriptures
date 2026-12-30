@@ -1,0 +1,52 @@
+{
+ "name": "given_fact_challenger_enforcer_against",
+ "engine": "5666f0894",
+ "about": "MADE sheets on the debate of 12-30 07:12. Two judges fail the keystone of the CHALLENGER on ground (c) in its form (Wall 21624 C); the Central Enforcer is against; the judges hold it at Reconsideration, Final Oversight approves. The grade must arrive as written. For the Challenger the reason is made for this walk only and says nothing of that link.",
+ "start": {
+  "material": "start_2026-12-30_0712.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "spark": {
+    "C5": "UNFOOTED_L4",
+    "footing C5": "STEP: the man of David's house whom the rows set beside Mary is his father -- ASSUMES: a made fact about a person, for this walk only -- ROWS GIVE: Luke 1:27 \"a man whose name was Joseph, of the house of David\"",
+    "reconsider C5": "HOLD",
+    "reconsidered C5": {
+     "shown": [
+      {
+       "layer": "GIVEN FACT",
+       "words": "The seed is out of a man's body, and the man of David's house whom the rows set beside Mary and call his father is Joseph.",
+       "link": "NO ROW"
+      }
+     ],
+     "reason": "STEP: the man of David's house whom the rows set beside Mary is his father -- ASSUMES: a made fact about a person, for this walk only -- ROWS GIVE: Luke 1:27 \"a man whose name was Joseph, of the house of David\""
+    }
+   },
+   "chatgpt": {
+    "C5": "UNFOOTED_L4",
+    "footing C5": "STEP: the man of David's house whom the rows set beside Mary is his father -- ASSUMES: a made fact about a person, for this walk only -- ROWS GIVE: Luke 1:27 \"a man whose name was Joseph, of the house of David\"",
+    "reconsider C5": "HOLD",
+    "reconsidered C5": {
+     "shown": [
+      {
+       "layer": "GIVEN FACT",
+       "words": "The seed is out of a man's body, and the man of David's house whom the rows set beside Mary and call his father is Joseph.",
+       "link": "NO ROW"
+      }
+     ],
+     "reason": "STEP: the man of David's house whom the rows set beside Mary is his father -- ASSUMES: a made fact about a person, for this walk only -- ROWS GIVE: Luke 1:27 \"a man whose name was Joseph, of the house of David\""
+    }
+   }
+  }
+ },
+ "expected": {
+  "by": "Worker_E, before the run",
+  "rule": "Wall 21624 C, 21629",
+  "result": "the grade arrives as written on both sheets",
+  "must": [
+   "spark C5 = UNFOOTED_L4",
+   "chatgpt C5 = UNFOOTED_L4"
+  ]
+ }
+}
