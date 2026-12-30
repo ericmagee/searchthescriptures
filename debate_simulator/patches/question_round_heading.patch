@@ -1,0 +1,13 @@
+--- a/supabase/functions/debate-engine-ts/core/qr_and_contradiction.ts
++++ b/supabase/functions/debate-engine-ts/core/qr_and_contradiction.ts
+@@ -2432,8 +2432,8 @@
+ 
+ export function qrAppendToJudgeUserText(userText: string, qrBlockText: string): string {
+   if (!qrBlockText) return userText;
+-  const ANCHOR = 'DEBATE TRANSCRIPT\n\n';
+-  if (!userText.includes(ANCHOR)) {
++  // The page of the ledger panel heads the transcript with a colon and one line break.
++  if (!/DEBATE TRANSCRIPT(?:\n\n|:\n)/.test(userText)) {
+     throw new Error('a judge body holds no transcript anchor');
+   }
+   return userText.replace(/\s+$/, '') + '\n\n' + qrBlockText;

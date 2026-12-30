@@ -1,6 +1,6 @@
 {
  "name": "question_round",
- "about": "The judges put one question to each debater before they judge (enable_qr, off in every live debate since 12-20). The questions and the answers are plugged: change them.",
+ "about": "The judges put one question to each debater before they judge (enable_qr, off in every live debate since 12-20). The questions and the answers are plugged: change them. On 4cae46c60 the engine drops them before the judges read; play with --patch question_round_heading to see them on the judges' pages.",
  "engine": "4cae46c60",
  "start": {
   "material": "start_2026-12-27_0656.json.gz",

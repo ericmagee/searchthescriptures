@@ -24,7 +24,9 @@ A simulation is never a debate. Every result says `SIMULATION, NOT A LIVE DEBATE
 
 And around the replies: words changed in a round (`start.edits`), a debate you wrote yourself (`start.made`), any field of the record (`start.state`), any setting on or off (`switches`), any version of the engine (`--engine`), a change of code that no branch holds (`--patch`), words changed on a page before a model reads it (`edits` in a slot of `models`).
 
-`stage` is the name of the call and `seat` the role that answers. You need not guess them: play the situation once, free, and read the file names in `runs/<name>__<commit>/pages/`. In `faults`, `plug` and `models`, `stage` is a regular expression that must fit the WHOLE name: `PANEL_JUDGING_CALL2` does not reach `PANEL_JUDGING_CALL2_PART1`, `PANEL_JUDGING_CALL2.*` reaches both. Spark gets its second call in one piece, Sol and ChatGPT in parts. Without `time` the entry holds for every call of that name; `"time": 1` holds for the first alone, so the engine’s own second try then gets a good reply.
+**When two of these fit the same call**, the first of this order answers: a fault `late` or `refused`, then `models`, `plug`, `recorded`, `values`. So in a stored debate a `plug` takes the place of the stored reply, and `values` fill only a call for which that debate stored none, when `"recorded_else": "made"` is set. To change what a judge said in a stored debate, use `plug`, not `values`.
+
+`stage` is the name of the call and `seat` the role that answers. Leave `seat` out and the entry fits every seat at that stage. You need not guess the names: play the situation once, free, and read the file names in `runs/<name>__<commit>/pages/`. In `faults`, `plug` and `models`, `stage` is a regular expression that must fit the WHOLE name: `PANEL_JUDGING_CALL2` does not reach `PANEL_JUDGING_CALL2_PART1`, `PANEL_JUDGING_CALL2.*` reaches both. Spark gets its second call in one piece, Sol and ChatGPT in parts. Without `time` the entry holds for every call of that name; `"time": 1` holds for the first alone, so the engine’s own second try then gets a good reply.
 
 **Begin with `situations/start_here.json`.** It is the smallest whole situation:
 
@@ -35,7 +37,7 @@ And around the replies: words changed in a round (`start.edits`), a debate you w
             "enforcer": {"links": "STANDS", "answers": "MEETS", "collisions": "UNDERDETERMINED"}}}
 ```
 
-`engine` is any commit of the engine; the live one stands in the newest go-live post on the Wall. `material` is a file of `material/`: `ls material/start_*` lists the thirteen stored debates by date and hour.
+`engine` is any commit of the engine; the live one stands in the newest go-live post on the Wall. Without the Wall, take the commit of a kept situation (`grep -h engine situations/*.json | sort | uniq -c`); `git cat-file -t <commit>` prints `commit` when your copy of git holds it. `material` is a file of `material/`: `ls material/start_*` lists the thirteen stored debates by date and hour.
 
 ### Every part of the live debate, and how to reach it
 
@@ -72,7 +74,7 @@ Start at the step named, or at an earlier one; everything before it is given, ev
 
 **Steps that the live debate passes by today.** Three have a situation:
 
-- `QR_ROUND`, the question of the judges to each debater: `question_round`. It needs `enable_qr`.
+- `QR_ROUND`, the question of the judges to each debater: `question_round`. It needs `enable_qr`. See “The question round” in part 4. **On 4cae46c60 the questions are asked and answered, and the engine then drops them: they do not reach the judges.** The test change `question_round_heading` shows it mended.
 - `FACTUAL_APPEAL`: `factual_appeal`. It needs `enableFactualAppeal`. The step is entered; no error is laid, so no judge is asked.
 - `PANEL_TEMP_LAYER_STATEMENTS`: `layers_left_out`. It needs `JUDGES_LAYERS_RULE_ENABLED` off. With that rule on, as live, `PANEL_LAYERS_SENDBACK` asked first in each play so far.
 
@@ -164,6 +166,8 @@ Plugged data shows what the engine does. It never shows what a model would do: s
 
 ## 1. Quick start
 
+**Every `.mts` command below is started with `node --experimental-strip-types --no-warnings` before it**, as in the first example; the table leaves it out to stay short. Where a command asks for a run, give the name of its folder in `runs/`, `<name>__<commit, 9 letters>`; `compare.mts` takes it with or without `runs/`, `take_reply.py` needs `runs/`.
+
 Node 22 or later, and git. Nothing to install, except for `with_the_save` and `whole_debate`, which play the save: once, in this folder, `npm ci --ignore-scripts`. **Every command in this manual is given from inside the folder `debate_simulator`:** `cd debate_simulator` first. On Windows write `python` where it says `python3`.
 
 ```
@@ -175,6 +179,7 @@ node --experimental-strip-types --no-warnings sim.mts situations/first_panel.jso
 | `sim.mts <situation> [--engine <commit>] [--quiet] [--exact] [--patch <name>] [--switches A=true,B=false]` | plays one situation, free |
 | `sim.mts <situation> --plan` | the same, and prints the price of every call to a real model; sends nothing |
 | `sim.mts <situation> --pay` | sends those calls, after the plan has passed |
+| `python3 -I read_round.py <file in material> [<round> [<words>]]` | prints a round of a stored debate, to copy words for `start.edits` or a quotation; without a round, the list of rounds |
 | `python3 -I take_reply.py <folder in runs> <stage> <seat> <situation> <new file> [--set <field>=<words>]` | copies a reply that the engine accepted into `plug`, with your words in it |
 | `compare.mts <run A> <run B>` | old against new: each decision and each page that differs |
 | `set.mts <old commit> <new commit> [part of a name] [--on NAME=true]` | plays every kept situation on both versions, about four minutes, and prints which are the same and which differ. Run it after each repair. With `--on`, one commit may be set beside itself, the setting off and on. A play under `--switches` or `--on` has its own folder, `<name>__<commit>_sw<mark of the settings>` |
@@ -374,6 +379,27 @@ python3 -I take_reply.py runs/start_here__c1be5ccad WAVE_BJ_OVERSIGHT_FINAL embe
 ```
 
 Then look at `pages/`: a file with `RETRY` or `SENDBACK` in its name right after your call says that the form was refused. To test the refusal itself, plug the wrong form on purpose.
+
+### The question round
+
+Set `start.state.flags.enable_qr` to true; it is a flag of the debate, not one of the `switches`. Begin from `question_round`. The calls are `QR_ASK` (each judge), `QR_ANSWER_D` and `QR_ANSWER_C` (the debaters), `QR_FOLLOW_ASK` (each judge; `{}` asks nothing more).
+
+A judge does not write a question. It names a passage and one of three forms, and the engine writes the question:
+
+| `form` | with it | the question |
+|---|---|---|
+| `MEANING` | `term`: words copied from the quotation | What does “term” in this passage mean? |
+| `FIT` | `verse`: a verse that the quotation names | How does this passage fit that verse? |
+| `AGREE` | `round` and `quote` of the closing round, `earlier_round` and `earlier_quote` | How do these two passages agree? |
+
+```json
+{"stage": "QR_ASK", "reply": {"defender": {"round": "CR3", "quote": "words as they stand in that round", "form": "MEANING", "term": "words from the quote"},
+  "challenger": {"round": "DR3", "quote": "...", "form": "FIT", "verse": "Acts 2:30"}}}
+```
+
+`quote` must stand in the round letter for letter: `python3 -I read_round.py <material> CR3 "some words"`. An answer is plain text. The rules as the judge reads them stand in `pages/001_QR_ASK_spark.txt`, near the end.
+
+**Look whether the questions reached the judges.** The simulator prints `THE QUESTION ROUND DID NOT REACH THE JUDGES` with the reason, and `result.json` holds it under `question_round`. On 4cae46c60 it always prints this: the engine looks for the heading of the transcript in an older form. Play with `--patch question_round_heading` to test your question on the judges' pages.
 
 ### A model in a slot
 
