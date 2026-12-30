@@ -1,0 +1,294 @@
+
+#### 12-24_2220.json conceded: [('C', 'C1', 'COUNT'), ('C', 'C2', 'COUNT'), ('D', 'D5', 'KEYSTONE_SELF_CONCEDE')]
+-- #1 DEFE CR2 ledger_link=None DISPUTED n=0
+   Q: I affirm that Christ is of David's seed according to the flesh. "Loins" reaches descendant
+   H: ### The anointing rows
+   H: ### John 3:6
+   H: ## 3. C2: David's seed and loins
+-- #3 DEFE CR3 ledger_link=D5 WITHDRAWN n=1
+   Q: This is my inference that Mary is of David's line.
+   H: # [CR3] LINK ROUND
+   H: ## LINK 5: SUPPORTED
+   H: ### The line to David
+-- #4 CHAL DR1 ledger_link=C1 OPEN n=2
+   Q: The rows name Joseph and Mary husband and wife, and Scripture's way of conceiving is a hus
+   H: **My answer is yes.** Christ had a biological father, Joseph the husband of Mary. I first tell the account, then define the term, then press the opening's links D1 to D5.
+   H: # Part 1. The account
+   H: ## A. Husband and wife, and the putting away
+-- #5 CHAL DR2 ledger_link=C2 OPEN n=2
+   Q: Joseph knew Mary his wife within the espousal.
+   H: **D1 has changed in more than one Round 1 sentence, and by the narrowing rule this is a rewrite, not a narrowing.**
+   H: # 2. The knowing
+   H: ANSWER: Matthew 1:25 -- C5 --
+-- #6 CHAL DR3 ledger_link=C1 OPEN n=2
+   Q: So the act falls within the espousal.
+   H: 1. D5: [CR1] "No, Christ did not have a biological father, for no man begat him" stands against [CR3] "I agree this is more than a calling. It is sonship to David". The rows that set them apart are 2 Samuel 7:12, Acts 2:30 and Rom
+   H: 2. D1: [CR2] "On either sense, the child is found before it" stands against [CR3] "I keep my Round 1 sentence on Matthew 1:18 and 1 Corinthians 7:5 as written."
+   H: ## LINK 1: SUPPORTED
+-- #7 CHAL DR2 ledger_link=None DISPUTED n=0
+   Q: "Of the Holy Ghost" is the covenant-origin marker, not the begetter.
+   H: **My answer is yes.** Christ had a biological father, Joseph the husband of Mary.
+   H: # 1. Matthew 1:18 and the order of events
+   H: ANSWER: Matthew 1:18 -- C5 --
+-- #8 DEFE CR2 ledger_link=None DISPUTED n=0
+   Q: It fits a husband who had not begotten the child, not one who had.
+   H: **One step narrowed.** In [CR1] I wrote that the continuing verb of Matthew 1:25 carries the not knowing over the conception. I withdraw that as a claim about Matthew 1:25 alone, which follows the taking in Matthew 1:24. D1 still 
+   H: ### 1a. "Before they came together"
+   H: ### 1b. The putting away
+
+#### 12-25_0004.json conceded: [('C', 'CK', 'KEYSTONE_SELF_CONCEDE')]
+-- #1 CHAL DR1 ledger_link=C1 DISPUTED n=0
+   Q: From these rows I infer that David's seed reaches his flesh through Mary.
+   H: ### C4. Joseph acts as a man who had not begotten the child
+   H: ### C5. How Joseph is called father
+   H: ### C6. David's seed according to the flesh
+-- #2 CHAL DR2 ledger_link=C1 DISPUTED n=0
+   Q: From these together I infer that David's seed reaches him through her.
+   H: ### The father's part in the promised sons
+   H: ### "As was supposed"
+   H: ### The charge that I assume Mary's descent
+-- #3 DEFE CR1 ledger_link=D5 NARROWED n=1
+   Q: Read with D1 and D4, it is the father according to the flesh.
+   H: ### An act left untold
+   H: ### Mary's question
+   H: ## D5. THE ROWS NAME JOSEPH THE FATHER, OF THE HOUSE OF DAVID
+-- #4 DEFE CR1 ledger_link=D4 DISPUTED n=0
+   Q: Joseph knew Mary his wife within the espousal, and the child is of his loins.
+   H: ## D4. JOSEPH KNEW MARY HIS WIFE WITHIN THE ESPOUSAL
+   H: ### The seed and the man
+   H: ### The wife and the means
+-- #6 CHAL DR1 ledger_link=C2 CORRECTED_BY_SIDE n=0
+   Q: What was plain before all men was his reckoning among them: born to the wife of a man of D
+   H: ### P4. Against D1, D2 and D6: the seed
+   H: ### Isaiah 7:14
+   H: ## YOUR QUESTION: how is it evident that our Lord sprang out of Juda?
+
+#### 12-25_0233.json conceded: [('D', 'D5', 'KEYSTONE_SELF_CONCEDE')]
+-- #1 DEFE CR2 ledger_link=None DISPUTED n=0
+   Q: With the begetting given as of the Holy Ghost, I infer that David's seed reached him in th
+   H: - **Espoused and virgin.** Luke 1:27 joins them: "a virgin espoused".
+   H: - **Isaiah 8:3.** That row tells of Mahershalalhashbaz. Matthew 1:22 says "all this was done, that it might be fulfilled", speaking of the birth of Jesus.
+   H: ## 5. David's seed (against C2 and C6)
+-- #2 DEFE CR2 ledger_link=None DISPUTED n=0
+   Q: The same reckoning by fathers' houses carries Joseph's house to the child (Numbers 1:18; H
+   H: - **Isaiah 8:3.** That row tells of Mahershalalhashbaz. Matthew 1:22 says "all this was done, that it might be fulfilled", speaking of the birth of Jesus.
+   H: ## 5. David's seed (against C2 and C6)
+   H: ## 6. "Thy father" (against C3)
+-- #4 DEFE CR3 ledger_link=D1 DISPUTED n=0
+   Q: The source named at this begetting therefore stands where a begetter stands.
+   H: - **Luke 2:48** has Mary call Joseph "thy father". That is the household standing this link describes.
+   H: - **Luke 2:4** states David's house of Joseph. That is the house being carried.
+   H: ## LINK 1: SUPPORTED
+-- #5 CHAL DR1 ledger_link=C1 DISPUTED n=0
+   Q: "Of the Holy Ghost" is the covenant-origin marker, not the begetter of flesh.
+   H: ## 1. The account: three events in Matthew
+   H: ## 2. "Before they came together" (against D1)
+   H: ## 3. "Of the Holy Ghost" (against D1)
+-- #6 DEFE CR3 ledger_link=D5 WITHDRAWN n=1
+   Q: So the fleshly line from David runs through her.
+   H: # [CR3] Defender: link round
+   H: ## LINK 5: SUPPORTED
+-- #7 CHAL DR1 ledger_link=C1 DISPUTED n=0
+   Q: Joseph knew Mary his wife within the espousal, and the child is of his loins.
+   H: ## 10. The sign (against D4)
+   H: ## 11. The seed of David and the law of reckoning
+   H: ## 12. Joseph knew Mary his wife
+-- #8 CHAL DR3 ledger_link=C5 NOT_SHOWN n=0
+   Q: I infer that David's seed reached the child through him.
+   H: ## LINK 3: NARROWED TO: "In the rows laid here, where God's part or word is told and the act is untold, the husband in the row or its chain is the man of the conception, and an untold act is not a withheld one."
+   H: ## LINK 4: NARROWED TO: "Christ took flesh and blood likewise and was made like his brethren in all things."
+   H: ## LINK 5: SUPPORTED
+
+#### 12-25_1329.json conceded: []
+-- #2 CHAL DR1 ledger_link=C2 CORRECTED_BY_SIDE n=0
+   Q: With the begetting of the Holy Ghost (C1) and Mary not knowing a man (C3), I infer that hi
+   H: ### C3: The angel states how
+   H: ### C4: Joseph's fatherhood is reckoned
+   H: ### C5: David's seed reaches him through the woman
+-- #3 CHAL DR3 ledger_link=C2 DISPUTED n=0
+   Q: From these rows I infer that Mary is of David's line and that his flesh is David's seed th
+   H: # [DR3] CHALLENGER, LINK ROUND
+   H: ## LINK 1: SUPPORTED
+   H: ## LINK 2: SUPPORTED
+
+#### 12-25_2039.json conceded: [('D', 'D3', 'COUNT'), ('C', 'CK', 'KEYSTONE_SELF_CONCEDE')]
+-- #1 DEFE CR1 ledger_link=D3 OPEN n=3
+   Q: I infer that Joseph knew Mary his wife within the espousal, and the child is of his loins.
+   H: ## THE ACCOUNT (footing of D3)
+   H: **The order of events**
+   H: **The espousal step**
+-- #2 CHAL DR1 ledger_link=C2 DISPUTED n=0
+   Q: With C1 to C3 showing that no man begat him, I infer that David's seed reaches his flesh t
+   H: ### P4. "Of the Holy Ghost" tells that the child is the Anointed, and "therefore" only brings in a name
+   H: ### P5. Joseph is shown as father in the sense the topic asks
+   H: ### P6. David's loins means Joseph's loins
+-- #3 CHAL DR1 ledger_link=None DISPUTED n=0
+   Q: That Mary is of David is my inference, and I mark it as one.
+   H: ### P4. "Of the Holy Ghost" tells that the child is the Anointed, and "therefore" only brings in a name
+   H: ### P5. Joseph is shown as father in the sense the topic asks
+   H: ### P6. David's loins means Joseph's loins
+
+#### 12-26_0849.json conceded: []
+-- #1 CHAL DR1 ledger_link=None WITHDRAWN n=1
+   Q: I infer that his descent from Juda in the flesh is through her.
+   H: **P3. Against D4 and D5: the line to Joseph.**
+   H: **P4. Against D2: seed and loins.**
+   H: ## Your question: how is it evident that our Lord sprang out of Juda?
+-- #2 CHAL DR2 ledger_link=None DISPUTED n=0
+   Q: With her conceiving told as in Luke 1:35, I infer that David's seed reaches him through he
+   H: ## 6. The virgin
+   H: ## 7. Solomon and this child
+   H: ## 8. David's seed through Mary
+-- #3 DEFE CR1 ledger_link=D1 DISPUTED n=0
+   Q: So I infer that Joseph knew Mary his wife within the espousal, before the taking, and that
+   H: ## D1. The account: husband and wife, the finding, the taking, the birth
+   H: **Block 1: the order of events**
+   H: **Block 2: husband and wife**
+
+#### 12-27_0656.json conceded: []
+-- #1 DEFE CR1 ledger_link=D4 DISPUTED n=0
+   Q: Therefore Joseph knew Mary his wife within the espousal, and the child is of his loins.
+   H: ## The account first (D4)
+   H: **Block A: the order Matthew tells**
+   H: **Block B: husband and wife in the espousal**
+-- #2 DEFE CR2 ledger_link=D4 DISPUTED n=0
+   Q: My link tells that the child is his and he knows it: he is "her husband" in this verse, a 
+   H: ## Part 3. Husband, wife and the putting away
+   H: **ANSWER: Matthew 1:19 -- D4 --**
+   H: **ANSWER: Matthew 1:19 -- D4 --**
+-- #3 CHAL DR1 ledger_link=None CORRECTED_BY_SIDE n=0
+   Q: The law itself can count a son in the name of a man who did not beget him.
+   H: ### P7 (against D5): Matthew changes his form at Joseph
+   H: ## David's seed according to the flesh
+   H: ## Your question on Hebrews 7:14
+-- #4 CHAL DR1 ledger_link=None WITHDRAWN n=1
+   Q: So David's seed reaches him through her. This is my inference, and I do not use it to prov
+   H: ### P6 (against D2): the writer says "as was supposed"
+   H: ### P7 (against D5): Matthew changes his form at Joseph
+   H: ## David's seed according to the flesh
+-- #5 DEFE CR1 ledger_link=D3 DISPUTED n=0
+   Q: "Of the Holy Ghost" is therefore the covenant-origin marker, not the begetter.
+   H: 2. John 3:6 uses the same verb, preposition and noun. Isaac is born "after the Spirit", yet Sarah "bare Abraham a son". Birth of the Spirit stands with a father in the flesh.
+   H: 3. Flesh is born of flesh, and his flesh is "of the seed of David".
+   H: 4.
+
+#### 12-28_0818.json conceded: [('C', 'C4', 'KEYSTONE_SELF_CONCEDE')]
+-- #1 CHAL DR1 ledger_link=C4 WITHDRAWN n=1
+   Q: My inference is that David's flesh reaches him through Mary.
+   H: ### C2. The angel answers "How" with God's act, and draws "Son of God" from it
+   H: ### C3. Matthew's line of begetting turns at Joseph
+   H: ### C4. His flesh is truly of David's seed
+-- #2 CHAL DR1 ledger_link=C4 DISPUTED n=0
+   Q: That is how he is reckoned. His flesh is by Mary (C4). Reckoning through a husband and beg
+   H: **PRESSED WITH:** Matthew 1:18; Matthew 1:20; Matthew 1:24; Matthew 1:25; Luke 1:27; Luke 1:34; Luke 1:39
+   H: D4 and D5 reach Joseph's act by taking Genesis 4:1 as the means for this child:
+   H: ## The defender's question: how is it evident that our Lord sprang out of Juda?
+-- #3 CHAL DR2 ledger_link=C4 DISPUTED n=0
+   Q: My inference is that the making of David's seed according to the flesh is in her.
+   H: ## 2. "Before they came together"
+   H: ## 3. "Thy father", and the answer to it
+   H: ## 4. Your question: how does David's seed agree with my keystone?
+-- #4 CHAL DR1 ledger_link=C4 DISPUTED n=0
+   Q: Joseph's house is declared by its fathers, and Mary's child is set in that house: born of 
+   H: **PRESSED WITH:** Matthew 1:18; Matthew 1:20; Matthew 1:24; Matthew 1:25; Luke 1:27; Luke 1:34; Luke 1:39
+   H: D4 and D5 reach Joseph's act by taking Genesis 4:1 as the means for this child:
+   H: ## The defender's question: how is it evident that our Lord sprang out of Juda?
+-- #5 CHAL DR3 ledger_link=C1 DISPUTED n=0
+   Q: The reason that reverses the parting answers the cause of it, so that cause concerned the 
+   H: ## LINK 3: SUPPORTED (the child set in Joseph's house)
+   H: ## LINK 4: SUPPORTED (reckoned through Joseph while his begetting is a supposing)
+   H: ## LINK 5: SUPPORTED (the child's source is what settles Joseph)
+
+#### 12-28_1901.json conceded: [('C', 'C5', 'KEYSTONE_SELF_CONCEDE')]
+-- #1 DEFE CR1 ledger_link=D5 DISPUTED n=0
+   Q: So Joseph knew Mary his wife within the espousal, before the withholding that begins at th
+   H: ## THE ACCOUNT (this carries D5)
+   H: **The order of events**
+   H: **Husband and wife, and the knowing**
+-- #2 CHAL DR1 ledger_link=C4 OPEN n=1
+   Q: With the begetting in her being of the Holy Ghost, David's flesh reaches the child through
+   H: ### On D3: "thy father"
+   H: ### On D2: "like unto his brethren"
+   H: ### On D1 and D6: David's loins
+-- #4 DEFE CR1 ledger_link=D3 OPEN n=1
+   Q: Read with D1, "father" here is near and literal.
+   H: ## D1: WHAT "BIOLOGICAL" MEANS: SEED OUT OF A MAN'S LOINS
+   H: ## D2: HE TOOK FLESH AS HIS BRETHREN DO
+   H: ## D3: THE MAN NAMED AS HIS FATHER IS JOSEPH
+
+#### 12-28_2124.json conceded: []
+-- #1 DEFE CR2 ledger_link=None DISPUTED n=0
+   Q: Descent from David's loins can therefore reach a child through a woman of that seed.
+   H: ### D4: the virgin
+   H: ## III. The challenger's chain
+   H: ### C1: the seed of David
+-- #4 DEFE CR3 ledger_link=D5 NARROWED n=1
+   Q: Her lack of a man is answered by the Holy Ghost. The flesh is David's seed. So David's fle
+   H: **MY KEYSTONE, AS DECLARED:** Christ had no biological father, for no man begat him, the child being conceived in the virgin Mary of the Holy Ghost.
+   H: ## LINK 5 [premise 1]: SUPPORTED
+   H: **That Mary is such a woman** is my inference.
+-- #5 CHAL DR1 ledger_link=C3 OPEN n=2
+   Q: With the order in block A, Joseph knew Mary his wife within the espousal.
+   H: ## I. THE ACCOUNT
+   H: ### A. The finding, the taking, the birth
+   H: ### B. Husband and wife
+-- #7 CHAL DR1 ledger_link=None DISPUTED n=0
+   Q: His flesh therefore came by seed, as theirs came.
+   H: **The word "for".**
+   H: **What the child is.**
+   H: **His flesh came as his brethren's.**
+-- #8 DEFE CR3 ledger_link=D5 CORRECTED_BY_SIDE n=0
+   Q: Christ's flesh is of that seed, received through the generations down to his mother.
+   H: **ANSWER: Numbers 1:2**
+   H: **ANSWER: Numbers 1:18**
+   H: **ANSWER: 2 Samuel 7:12**
+-- #9 CHAL DR1 ledger_link=None DISPUTED n=0
+   Q: Where Scripture tells a conception with God's part and leaves the act untold, the husband 
+   H: **Layer test.**
+   H: **The order, since you rest on Matthew 1:25.**
+   H: **An untold act.**
+
+#### 12-29_1104.json conceded: []
+-- #1 DEFE CR2 ledger_link=None NOT_SHOWN n=0
+   Q: This is my inference: David's seed reaches the child's flesh through Mary.
+   H: **On untold acts:** Genesis 21:2 states the man: Sarah "bare Abraham a son". Matthew 1:20 states the origin: "of the Holy Ghost".
+   H: ## D4: "thy father"
+   H: ## David's seed
+-- #2 CHAL DR1 ledger_link=C3 NARROWED n=2
+   Q: So the withholding Matthew tells runs from the taking to the birth, and the begetting stan
+   H: # [DR1]
+   H: **My answer:** Yes. Christ had a biological father, Joseph, of the house of David. By "biological" I mean seed out of a man's loins.
+   H: ## The account, in order
+-- #7 CHAL DR1 ledger_link=None DISPUTED n=0
+   Q: So his flesh is a man's flesh, of a man's seed.
+   H: ## The account, in order
+   H: ## What "biological" means in the text
+   H: ## He took flesh as his brethren did
+-- #9 DEFE CR1 ledger_link=D4 DISPUTED n=0
+   Q: So Joseph's place as father is real in the household and the reckoning, but it is not a be
+   H: ## D2. The child was in her before she and Joseph came together
+   H: ## D3. The source of the conception is the Holy Ghost
+   H: ## D4. Joseph was reckoned his father but did not beget him
+50
+
+@@ 2026-12-27_0656 DR1 1:18) makes the tribe public without proving who begat. Hebrews 7:14 states the tribe.
+
+## Declared chain
+
+1. **C1:** The mother was a virgin when she conceived and was with child. [L1] Matthew 1:23; [L2] parthenos ("virgin"); [L3] Matthew 1:22, Isaiah 7:14.
+2. **C2:** The begetting was God's act by the Holy Ghost. [L1] Luke 1:35; [L2] dio ("therefore"); [L3] Luke 1:34, Luke 1:37; with Matthew 1:20.
+3. **C3:** Joseph was his father as husband of his mother and by public reckoning. [L1] Luke 3:23; [L2] nomizo ("to suppose"); [L3] Luke 2:48, Luke 2:49.
+4. **C4:** Christ had no biological father among men. He is the Son of God, made of a woman. This rests on C1 and C2, with C3 accounting for the rows that call Joseph his father.
+
+@@ 2026-12-28_0818 DR1 hew 1:25 puts Joseph's naming of the child beside his not knowing her until the birth.
+
+## Declared chain
+
+1. **C1 (keystone):** What was in Mary was begotten of the Holy Ghost, so Christ had no biological father. Footing: Matthew 1:20 [L1]; G1080, G1537, G4151 [L2]; Matthew 1:18 [L3].
+2. **C2:** The answer to Mary's "How" is God's act, and "Son of God" follows from it. Footing: Luke 1:35 [L1]; G1352, G1904 [L2]; Luke 1:27, 1:34, 1:37 [L3].
+3. **C3:** Matthew's line turns from Joseph's being begotten to the birth "of" Mary. Footing: Matthew 1:16 [L1]; G1080 [L2]; Matthew 1:2, 1:25 [L3].
+4. **C4:** His flesh is of David's seed, by my inference through Mary. Footing: Romans 1:3 [L1]; G4690 [L2]; Luke 1:31, 1:32, 1:42, Acts 2:30 [L3].
+
+---
+
+*Note, not laid as evidence:* I ask the system to serve Matthew 1:22, Matthew 1:23, Luke 2:49, Luke 3:23 and Galatians 4:4. They were not on the sheet, so I have rested no step on them.

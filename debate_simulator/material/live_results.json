@@ -242,6 +242,28 @@
      "ONE LINK FAILED"
     ]
    }
+  },
+  "2026-12-29_1731": {
+   "run_token": "ODV1-my9caq44-9bl2132m",
+   "outcome": "CHALLENGER PREVAILS",
+   "split": "3-0",
+   "judges": {
+    "minimax4": [
+     "BROKEN",
+     "COLLAPSED",
+     "UNBROKEN"
+    ],
+    "sol": [
+     "BROKEN",
+     "COLLAPSED",
+     "UNBROKEN"
+    ],
+    "chatgpt": [
+     "BROKEN",
+     "COLLAPSED",
+     "UNBROKEN"
+    ]
+   }
   }
  }
 }
