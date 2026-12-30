@@ -67,7 +67,7 @@ import { missGroundFields, missGroundLines } from '../core/miss_ground_page.ts';
 import { findingRuleLines, withFindingFields, type FindingSides } from '../core/finding_rules.ts';
 import { openWordsLines, openWordsText, withOpenWordsInForm } from '../core/open_words_page.ts';
 import { footingLinkLines } from '../core/footing_link_page.ts';
-import { withGivenFactFault, withGivenFactGround, withGivenFactVeto } from '../core/given_fact.ts';
+import { withGivenFactFault, withGivenFactGround, withGivenFactSameMeasure, withGivenFactSameTest, withGivenFactVeto } from '../core/given_fact.ts';
 import { CHANGED_CHECK_OPENING, changedCheckItem, isChangedCheckReturn } from '../core/changed_checks.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 import {
@@ -2009,7 +2009,7 @@ export function buildPhase2StatementRuleText(): string {
   const afterSecondAnchor = 'For each side, name its strongest point and its weakest point in this debate.';
   const oldLast = 'The statement is not a grade, changes no grade and names no side as holding.';
   return PHASE1_STATEMENT_RULE_S1
-    .replace(afterSecondAnchor, `${afterSecondAnchor} ${withStepWords(withGivenFactFault(faultWordsDraft3(statementWordsWithGround(PHASE2_S1_STATEMENT_ADDITION))), 'the statement', 15)}`)
+    .replace(afterSecondAnchor, `${afterSecondAnchor} ${withStepWords(withGivenFactSameTest(withGivenFactFault(faultWordsDraft3(statementWordsWithGround(PHASE2_S1_STATEMENT_ADDITION)))), 'the statement', 15)}`)
     .replace(oldLast, PHASE2_S2_LAST_SENTENCE_NEW);
 }
 
@@ -2183,7 +2183,7 @@ export function buildPhase2JudgeCall2UserPrompt(
     );
   }
   if (cfg.statementHeldAgainstGradesEnabled) {
-    parts.push('', withStepWords(answersWordsWithGround(statementWordsFrozen(PHASE2_S4_STATEMENT_ANSWERS_RULE)), 'the answer to my own statement', 16));
+    parts.push('', withStepWords(withGivenFactSameMeasure(answersWordsWithGround(statementWordsFrozen(PHASE2_S4_STATEMENT_ANSWERS_RULE))), 'the answer to my own statement', 16));
   }
 
   if (cfg.keystoneBlock) parts.push('', cfg.keystoneBlock);

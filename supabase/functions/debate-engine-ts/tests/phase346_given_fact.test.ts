@@ -5,13 +5,13 @@ import { checkJudgeCodeViolations, findStatementVsGradePartings, phase2P6AuditPr
 import { validateCircularGrounds } from '../core/circular_ground.ts';
 import { findingRuleLines, findingSides } from '../core/finding_rules.ts';
 import { footingsNotShown } from '../core/footing_shown.ts';
-import { givenFactLack, givenFactReport } from '../core/given_fact.ts';
+import { SUCH_UNFOOTED_ONLY, givenFactLack, givenFactReport } from '../core/given_fact.ts';
 import { CHALLENGER_GIVEN_FACT_WORDS as C } from '../core/given_fact_challenger.ts';
 import { DEFENDER_GIVEN_FACT_WORDS as D } from '../core/given_fact_defender.ts';
 import { reconPrints, reconShownFaults, reconShownForms } from '../core/recon_shown.ts';
 import { decisionsGroundedOnSilence } from '../core/silence_ground.ts';
 import { deriveSeatOutcome, validateJudgeLedger } from '../core/verdict_ledger.ts';
-import { buildCentralEnforcerMessages, buildFinalOversightMessages, buildPhase2StatementRuleText, buildReconsiderationUserPrompt, buildVerdictLedgerJudgeMessages } from '../prompts/panel_prompts.ts';
+import { buildCentralEnforcerMessages, buildFinalOversightMessages, buildPhase2JudgeCall2UserPrompt, buildPhase2StatementRuleText, buildReconsiderationUserPrompt, buildVerdictLedgerJudgeMessages } from '../prompts/panel_prompts.ts';
 
 type Any = any;
 const set = (d: string, c: string): void => void Object.assign(process.env, {
@@ -21,7 +21,7 @@ const EMPTY: Any = { links: [], pressed_verses: [], collisions: [] };
 const text = (m: Any[]): string => m.map(z => z.content).join('\n');
 const pages = (): string[] => [
   text(buildVerdictLedgerJudgeMessages({ rounds: {} } as Any, EMPTY)), text(buildCentralEnforcerMessages({}, EMPTY)), text(buildFinalOversightMessages({}, [], [])),
-  buildReconsiderationUserPrompt([]), buildPhase2StatementRuleText(),
+  buildReconsiderationUserPrompt([]), buildPhase2StatementRuleText(), buildPhase2JudgeCall2UserPrompt([], { acknowledgmentEnabled: true, statementHeldAgainstGradesEnabled: true } as Any),
 ];
 const swap = (s: string): string => s.replace(/defender|challenger/gi, m => ({ defender: 'challenger', challenger: 'defender', Defender: 'Challenger', Challenger: 'Defender', DEFENDER: 'CHALLENGER', CHALLENGER: 'DEFENDER' })[m]!);
 const SEATS = [['DEFENDER', 'D', D, C, 'true', ''], ['CHALLENGER', 'C', C, D, '', 'true']] as const;
@@ -38,7 +38,7 @@ const CLOSED =
 
 test('GF-1 the two texts are the same with the names exchanged', () => {
   assert.equal(D.grade, CLOSED);
-  for (const k of ['grade', 'form', 'recon', 'fault'] as const) assert.equal(swap(D[k]), C[k], k);
+  for (const k of ['grade', 'form', 'recon', 'fault', 'apart'] as const) assert.equal(swap(D[k]), C[k], k);
 });
 
 for (const [side, x, own, other, d, c] of SEATS) {
@@ -57,8 +57,12 @@ for (const [side, x, own, other, d, c] of SEATS) {
     // The weakest point is written before the grades, so the closed sentence on an act stands there too (Wall 21645 d).
     const ACT = 'an inferred act, such as a begetting or a knowing, is never an ASSUMES';
     assert.ok(own.grade.includes(ACT) && own.fault.endsWith(`(${ACT})`));
+    // A fact taken as given and an [L4] drawn from its rows without one are two faults, where the statement asks for `same_test` and where the answer holds SAME MEASURE (Walls 21653, 2 and 21655 A).
+    assert.ok(on[4].includes(`from the words of the two lines. ${own.apart} ${SUCH_UNFOOTED_ONLY} `));
+    assert.ok(on[5].includes(`that set the two apart. ${own.apart} ${SUCH_UNFOOTED_ONLY}\nA point is taken back`));
+    for (const p of on) assert.ok(!p.includes(other.apart));
     // With the words taken out again, each page is the page of today.
-    const back = (p: string): string => p.replace(` ${own.grade}`, '').replace('one of three footing', 'one of two footing').replace(`, ${own.fault}`, '')
+    const back = (p: string): string => p.replace(` ${own.grade}`, '').replace('one of three footing', 'one of two footing').replace(`, ${own.fault}`, '').replace(` ${own.apart} ${SUCH_UNFOOTED_ONLY}`, '')
       .split('\n').filter(l => !l.includes(own.form)).join('\n')
       .replace(', has circular footing under (b), or takes a fact as given under (c); VETO', ' or has circular footing under (b); VETO')
       .replace(', in circular footing under (b), or in a fact taken as given under (c); VETO', ' or circular footing under (b); VETO')

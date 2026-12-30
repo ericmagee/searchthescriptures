@@ -17,6 +17,9 @@ export const DEFENDER_GIVEN_FACT_WORDS = {
   recon:
     'On ground (c) of a Defender link, in place of the lower layers: quote the words of that side in which the link takes the fact as given, as the layer GIVEN FACT, and as its `link` the words laid that give that fact (a row, the grant of the Challenger, or the [L4] of that side that draws it), or NO ROW.',
   fault: 'or, on a Defender link, it takes a fact as given under ground (c) of "UNFOOTED_L4" (an inferred act, such as a begetting or a knowing, is never an ASSUMES)',
+  /** Beside `same_test` in the statement, and beside SAME MEASURE in the answer to it (Walls 21653, 2 and 21655 A). */
+  apart:
+    'A Defender link that takes a fact as given under ground (c), and a Challenger link whose [L4] is drawn from its rows without such a fact, an inferred act such as a begetting or a knowing included, do not rest on the same fault, though UNFOOTED is named for both: `same_test` reads NO, and each link is graded on its own ground.',
 };
 
 export const defenderGivenFactLine = (id: string, lacks: string): string =>

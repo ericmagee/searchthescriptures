@@ -59,6 +59,18 @@ export function withGivenFactFault(words: string): string {
   return on.length === 0 ? words : put(words, FAULT, `${FAULT.slice(0, -1)}${on.map(s => `, ${s.words.fault}`).join('')};`);
 }
 
+/** This sentence names no seat: it stands once (Wall 21655 A). */
+export const SUCH_UNFOOTED_ONLY = 'Such an [L4] is named UNFOOTED only where it shows fewer than two lower layers.';
+const SAME_TEST_AT = 'and `why`, from the words of the two lines.';
+const SAME_MEASURE_AT = '`l4` quotes the words of the record that set the two apart.';
+const apart = (words: string, at: string): string => {
+  const on = seatsOn();
+  return on.length === 0 ? words : put(words, at, `${at} ${on.map(s => s.words.apart).join(' ')} ${SUCH_UNFOOTED_ONLY}`);
+};
+/** A fact taken as given and an [L4] drawn from its rows without one are two faults: on the page of the statement, and in the rule on the answer to it. */
+export const withGivenFactSameTest = (words: string): string => apart(words, SAME_TEST_AT);
+export const withGivenFactSameMeasure = (words: string): string => apart(words, SAME_MEASURE_AT);
+
 const AUDIT_NAMED = 'fewer than two lower layers, a changed step,';
 const AUDIT_VOID = '`void_ground`: is its only ground that no quoted row states an inference?';
 /** The reader who judges a judge's words knows the ground, so that a grade on it is no violation (Wall 21625 B 3). */
