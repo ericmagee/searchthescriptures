@@ -130,6 +130,9 @@ export const WORKING_BUILDS: readonly string[] = [
   'CHANGED_CHECK_RETURNS_ENABLED',
   // A judge's own statement takes the grade that the judge gives a link at Reconsideration (Wall 21104, 1).
   'STATEMENT_FOLLOWS_RECON_ENABLED',
+  // A cured Bad Testimony entry still counts as one of the two allowed; the third concedes its link (Walls 20293, 21354, 21361, 21372).
+  'CURED_ENTRY_COUNTS_DEFENDER_ENABLED',
+  'CURED_ENTRY_COUNTS_CHALLENGER_ENABLED',
 ];
 
 /**
