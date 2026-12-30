@@ -150,6 +150,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'RECON_SHOWN_PART_CHALLENGER_ENABLED',
   // A whole step that the Defender takes back in open words concedes each link it was laid under.
   'WITHDRAWN_STEP_DEFENDER_ENABLED',
+  // The same for a whole step that the Challenger takes back.
+  'WITHDRAWN_STEP_CHALLENGER_ENABLED',
 ];
 
 /**

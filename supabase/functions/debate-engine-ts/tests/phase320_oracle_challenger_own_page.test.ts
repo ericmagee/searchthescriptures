@@ -44,6 +44,8 @@ const CHANGED: Record<string, [string, string][]> = {
   C1: [
     // The declared act (order of 2026-12-29 19:52 CST).
     ["", "YOUR DECLARED ACT. One link of your chain, other than your keystone, states the act by which your own answer to the topic is true; who did it, with whom and when belong to the act. Write DECLARED ACT: straight after its number, then one sentence that states the act, then Footing: and the footing it exhibits, on the same line (\"C3: DECLARED ACT: [one sentence]. Footing: ...\"). Declare one, and only one. It is fixed for the debate, as your keystone is. Where your answer to the topic is not true by an act, write no such line and no mark. Wherever a sentence of this round states your declared act, write THE ACT and in brackets the number its link bears in your Round 1 DECLARED CHAIN, straight before that sentence (\"THE ACT (C3): ...\"), whatever number the link bears in this round. The reason you give for that sentence is a row, or a reading of a row, never your own answer to the topic said again. The mark before any other sentence gains nothing. "],
+    ["a mark, a capital or a spelling put right.",
+     "a mark, a capital or a spelling put right. NO CHANGE answers this rule only: a step withdrawn under the keystone is judged by the rule on withdrawn steps."],
     ["Each line gives the claim and the footing it exhibits.",
      "Each line but the last gives the claim and the footing it exhibits. YOUR KEYSTONE IS FROZEN. Your last link is your keystone, and it must be your own answer to the topic: a claim that a verse could speak against. Write KEYSTONE: straight after its number, then one claim sentence, then Footing: and the footing it exhibits, on the same line (\"C4: KEYSTONE: <one sentence>. Footing: ...\"). That sentence is frozen, as the topic is. In every later round write it again, word for word, under the heading MY KEYSTONE, AS DECLARED:. If a later round of yours narrows it, changes it or takes any part of it back, your keystone is conceded; no kept words and no cure spare it. NO CHANGE: the same claim said again in other words; a shorter form of the sentence that gives the same answer to the topic and takes nothing back; a cure of a verse or a lexicon line under the sentence, said as a cure of that row; a narrowing of a layer under the sentence that names that layer; a mark, a capital or a spelling put right. Under the heading MY KEYSTONE, AS DECLARED: the line stands whole, or it goes back."],
   ],
@@ -58,6 +60,8 @@ const CHANGED: Record<string, [string, string][]> = {
   C3: [
     // The declared act (order of 2026-12-29 19:52 CST).
     ["", " Wherever a sentence of this round states your declared act, write THE ACT and in brackets the number its link bears in your Round 1 DECLARED CHAIN, straight before that sentence (\"THE ACT (C3): ...\"), whatever number the link bears in this round. The reason you give for that sentence is a row, or a reading of a row, never your own answer to the topic said again. The mark before any other sentence gains nothing."],
+    ["; a dropped limb is CONCEDED",
+     "; a whole step you take back is decided by A STEP TAKEN BACK; a dropped limb is CONCEDED"],
     ["LINK ROUND -- exhibit-or-concede.",
      "LINK ROUND -- exhibit-or-concede. Write the heading MY KEYSTONE, AS DECLARED: and under it your declared keystone sentence, word for word. This is asked in every round and is no repetition."],
     ["(a narrowing is spared only when the kept limb by itself still carries your position).",
@@ -72,6 +76,8 @@ const CHANGED: Record<string, [string, string][]> = {
   C4: [
     // The declared act (order of 2026-12-29 19:52 CST).
     ["", " Wherever a sentence of this round states your declared act, write THE ACT and in brackets the number its link bears in your Round 1 DECLARED CHAIN, straight before that sentence (\"THE ACT (C3): ...\"), whatever number the link bears in this round. The reason you give for that sentence is a row, or a reading of a row, never your own answer to the topic said again. The mark before any other sentence gains nothing."],
+    ["; a dropped limb is CONCEDED",
+     "; a whole step you take back is decided by A STEP TAKEN BACK; a dropped limb is CONCEDED"],
     ["CLOSE ROUND -- your final words.",
      "CLOSE ROUND -- your final words. Write the heading MY KEYSTONE, AS DECLARED: and under it your declared keystone sentence, word for word. This is asked in every round and is no repetition."],
     ["(a narrowing is spared only when the kept limb by itself still carries your position).",
@@ -96,10 +102,10 @@ const WON: Record<string, string> = {
 /** The fixed texts. A test that fails here means: the prompt was changed. Only the operator changes it. */
 const FIXED: Record<string, string> = {
   CHALLENGER_LAYERS_AT_THE_END: '0f29bf5f5ffcf5c773e84d5496bed179c6db108cd8fa5ddb07e2d92f67895bbb',
-  CHALLENGER_ROUND_1: '66df3bbb989c9065d12ef332fd74b0f82c7f7fcec81126a1fb4a51df5b08d4e5',
+  CHALLENGER_ROUND_1: '936185fa6df5cc8917dc58ac95f33c1dd042b9a5601e9d156c0870f03f755a18',
   CHALLENGER_ROUND_2: '2039dae5948f799862ab82557a48ff1ad23b15dce8fd9e6f3e7b502782a502db',
-  CHALLENGER_ROUND_3: '5915b3fc7d2c0f57c9655b81e8753077b3758e738808a6764180a98859413bbe',
-  CHALLENGER_ROUND_4: 'a01f833376ffb7e0154979ab291b8a52ccf281c5979a3c338fc7b29467490d7a',
+  CHALLENGER_ROUND_3: 'f3c5b823e25df5a575fccbf91049497db77ffa65aeca916b95c11642c0f02512',
+  CHALLENGER_ROUND_4: 'a1d2ff6cff1c09062676a206b40433a100a13a055bdc87bfcd1370b7db9deee8',
   CHALLENGER_STANDING_PAGE: 'ccd4a1428bbf4b9f4163c3300cda76547d801afe15288fb52b77947ce6db9498',
 };
 

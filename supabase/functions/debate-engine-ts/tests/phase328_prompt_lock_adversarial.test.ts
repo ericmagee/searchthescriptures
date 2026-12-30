@@ -590,12 +590,12 @@ test('GATE-G (WALL-21134 #6 g): tools/check_prompt_lock.mjs enforces operator or
 
     const cRow = PROMPT_SUMS.find(r => r.name === 'CHALLENGER_ROUND_3')!;
     const dRow = PROMPT_SUMS.find(r => r.name === 'DEFENDER_ROUND_1')!;
-    const cNeedle = `name: 'CHALLENGER_ROUND_3', sha256: '${cRow.sha256}', order: THE_ACT`;
+    const cNeedle = `name: 'CHALLENGER_ROUND_3', sha256: '${cRow.sha256}', order: STEP_AND_ACT`;
     const dNeedle = `name: 'DEFENDER_ROUND_1', sha256: '${dRow.sha256}', order: STEP_AND_ACT`;
     assert.ok(orig.includes(cNeedle) && orig.includes(dNeedle));
 
     assert.equal(run(orig).status, 0);
-    assert.equal(run(orig.replace(cNeedle, `name: 'CHALLENGER_ROUND_3', sha256: '${'a'.repeat(64)}', order: THE_ACT`)).status, 1);
+    assert.equal(run(orig.replace(cNeedle, `name: 'CHALLENGER_ROUND_3', sha256: '${'a'.repeat(64)}', order: STEP_AND_ACT`)).status, 1);
     assert.equal(run(orig.replace(cNeedle, `name: 'CHALLENGER_ROUND_3', sha256: '${'a'.repeat(64)}', order: 'approved verbally'`)).status, 1);
     assert.equal(run(orig.replace(/^.*DEFENDER_ROUND_1'.*\n/m, '')).status, 1);
 
