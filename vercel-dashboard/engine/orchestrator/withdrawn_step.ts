@@ -1,4 +1,5 @@
 /** After Round 4: the two Dashboard readers, each alone, on every line in which a side takes something back (Wall 20318 E). */
+import { buildKeystoneVsGrantsEntries } from '../core/bad_testimony_dashboard.ts';
 import type { BadTestimonyDashboardConfig, BadTestimonyKeystoneGrantsEntry, Phase2LedgerEntry } from '../core/bad_testimony_dashboard.ts';
 import type { CanonicalChecklist } from '../core/verdict_ledger.ts';
 import { stepRuleOnFor } from '../core/withdrawn_step.ts';
@@ -38,6 +39,8 @@ export async function readStepsTakenBack(p: {
   ];
   const nulls = nullKeystones(p.cp);
   const out: StepsTakenBack = {};
+  // The report shows no line of a side whose keystone is NULL. It is still asked about its other links, as any side (Wall 20799, 5).
+  const whole = p.keystoneGrantsEntries.some(ke => ke.null_line) ? buildKeystoneVsGrantsEntries(p.rounds, p.checklist) : [];
   await Promise.all(
     p.keystoneGrantsEntries.filter(ke => stepRuleOnFor(ke.side)).map(async ke => {
       const page: StepPage = {
@@ -45,7 +48,7 @@ export async function readStepsTakenBack(p: {
         side: ke.side,
         rounds: p.rounds,
         links: (ke.side === 'DEFENDER' ? p.checklist?.defender_links : p.checklist?.challenger_links) || [],
-        lines: stepLinesOf(ke),
+        lines: stepLinesOf((ke.null_line && whole.find(w => w.side === ke.side)) || ke),
         ledger: p.ledger,
       };
       if (page.lines.length === 0 || page.links.length === 0) {
