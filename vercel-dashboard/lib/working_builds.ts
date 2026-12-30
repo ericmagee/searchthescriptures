@@ -242,6 +242,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'CR3_UNLINKED_PRESS_ASK_ONCE_ENABLED',
   // The Round 1 page of the Defender holds the original words of its verses (BUG-TS86-8).
   'ROUND_ONE_WORD_LIST_DEFENDER_ENABLED',
+  // The Round 1 page of the Challenger holds the original words of its verses (BUG-TS86-8).
+  'ROUND_ONE_WORD_LIST_CHALLENGER_ENABLED',
 ];
 
 /**
