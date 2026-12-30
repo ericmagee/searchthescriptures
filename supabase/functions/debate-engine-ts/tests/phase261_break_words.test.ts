@@ -38,6 +38,7 @@ function asLive<T>(on: boolean, fn: () => T, more: Record<string, string> = {}):
     putBuildsToWork(process.env);
     process.env.JUDGES_LAYERS_RULE_ENABLED = 'true';
     process.env[SETTING] = String(on);
+    process.env.CIRCULAR_THREE_CHECKS_ENABLED = process.env.DECLARED_ACT_ENABLED = ''; // draft 3 and the three checks never run together
     Object.assign(process.env, more);
     return fn();
   } finally {

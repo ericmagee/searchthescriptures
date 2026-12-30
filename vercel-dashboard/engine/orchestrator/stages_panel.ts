@@ -1,3 +1,4 @@
+import { approvedActsOf, withDeclaredActs } from '../core/declared_act.ts';
 import { frozenKeystoneEnabled, nullKeystones } from '../core/frozen_keystone.ts';
 import { missedPressFailsChallengerLinkEnabled, pressesOnChallengerLinks } from '../core/missed_press_challenger.ts';
 import { missedPressFailsDefenderLinkEnabled, pressesOnDefenderLinks } from '../core/missed_press_defender.ts';
@@ -2261,7 +2262,7 @@ export async function parseAndValidateWaveBjPass1(
       cp.bad_testimony_dashboard?.phase2_judge_acknowledgments?.[seatCfg.seat] ||
       ledger.dashboard_acknowledgment ||
       [];
-    const concedeVal = validateConcedeAnswersVsAcknowledgment(
+    const concedeVal = concedeAnswersCheck(cp, 
       ledger.concede_answers,
       judgeAck,
       cp.bad_testimony_dashboard?.phase2_entered_conceded || [],
@@ -2468,12 +2469,18 @@ export async function parseAndValidateWaveBjPass1(
   };
 }
 
+/** The check of the answers to a concede; a class rule that it sends back prints the approved acts of this debate. */
+function concedeAnswersCheck(cp: DebateCheckpoint, ...given: Parameters<typeof validateConcedeAnswersVsAcknowledgment>): ReturnType<typeof validateConcedeAnswersVsAcknowledgment> {
+  const chk = validateConcedeAnswersVsAcknowledgment(...given);
+  return { ...chk, defects: chk.defects.map(d => (d.class_rules ? { ...d, class_rules: withDeclaredActs(d.class_rules, approvedActsOf(cp)) } : d)) };
+}
+
 /** The rule that an OVERRIDE of a count copies from, for the judges' second call. */
 function classRulesFor(cp: DebateCheckpoint): { classRules?: string } {
   if (!overrideTwoApproversEnabled()) return {};
   const d = cp.bad_testimony_dashboard;
   const classRules = classRulesOfCounts(d?.phase2_entered_conceded, d?.phase2_ledger);
-  return classRules ? { classRules } : {};
+  return classRules ? { classRules: withDeclaredActs(classRules, approvedActsOf(cp)) } : {};
 }
 /** The keystone statement for the judges' sheet; nothing while its switch is off. */
 function keystoneBlockOf(cp: DebateCheckpoint): { keystoneBlock?: string } {
@@ -2987,7 +2994,7 @@ export async function runWaveBjStep2RetryInFreshStep(
             cp.bad_testimony_dashboard?.phase2_judge_acknowledgments?.[seatCfg.seat] ||
             ledger.dashboard_acknowledgment ||
             [];
-          const concedeVal = validateConcedeAnswersVsAcknowledgment(
+          const concedeVal = concedeAnswersCheck(cp, 
             ledger.concede_answers,
             judgeAck,
             cp.bad_testimony_dashboard?.phase2_entered_conceded || [],
@@ -6024,7 +6031,7 @@ async function runWaveBjCentralEnforcer(
         let ceConcedeMissing: string[] = [];
         let ceSendbackReached = true;
         if (enteredConceded.length > 0) {
-          let ceChk = validateConcedeAnswersVsAcknowledgment(
+          let ceChk = concedeAnswersCheck(cp, 
             centralConcede,
             null,
             enteredConceded,
@@ -6128,7 +6135,7 @@ async function runWaveBjCentralEnforcer(
               }
               centralConcede = overridesUnanswered(centralConcede, ceBack, 'the reply gives no answer for this link')!;
               centralConcede = (await ceOverrides(centralConcede, ceFirst.answers)).answers;
-              ceChk = validateConcedeAnswersVsAcknowledgment(
+              ceChk = concedeAnswersCheck(cp, 
                 centralConcede,
                 null,
                 enteredConceded,
@@ -8464,7 +8471,7 @@ async function runWaveBjOversightPhaseForOutcomes(
             ? validateJudgeAcknowledgment(ovAck, nextDash, undefined, differingAckNums, cp.rounds, 'final_oversight')
             : { valid: true, defects: [] as AcknowledgmentDefect[], missing_nums: [] as number[], same_reason_nums: [] as number[] };
           let ovConcedeChk = needOvConcedeCheck
-            ? validateConcedeAnswersVsAcknowledgment(
+            ? concedeAnswersCheck(cp, 
                 ovConcede,
                 ovAck,
                 ovEnteredConceded,
@@ -8576,7 +8583,7 @@ async function runWaveBjOversightPhaseForOutcomes(
                 ? validateJudgeAcknowledgment(ovAck, nextDash, undefined, differingAckNums, cp.rounds, 'final_oversight')
                 : ovAckChk;
               ovConcedeChk = needOvConcedeCheck
-                ? validateConcedeAnswersVsAcknowledgment(
+                ? concedeAnswersCheck(cp, 
                     ovConcede,
                     ovAck,
                     ovEnteredConceded,
@@ -12897,7 +12904,7 @@ async function auditNextSeat(
         [];
       const concedeVal =
         dashCfg.concedeByCountEnabled && enteredConceded.length > 0
-          ? validateConcedeAnswersVsAcknowledgment(
+          ? concedeAnswersCheck(cp, 
               j.verdict_ledger.concede_answers,
               judgeAck,
               enteredConceded,
@@ -13687,7 +13694,7 @@ async function applyV2ViolationReplyToSeat(
               j.phase2_call1_ack ||
               cand.dashboard_acknowledgment ||
               [];
-            const cv = validateConcedeAnswersVsAcknowledgment(
+            const cv = concedeAnswersCheck(cp, 
               cand.concede_answers,
               judgeAck,
               cp.bad_testimony_dashboard?.phase2_entered_conceded || [],
@@ -20463,7 +20470,7 @@ export async function stageAltCure(
           [];
         const concedeVal =
           altDashCfg.concedeByCountEnabled && enteredConceded.length > 0
-            ? validateConcedeAnswersVsAcknowledgment(
+            ? concedeAnswersCheck(cp, 
                 j.verdict_ledger.concede_answers,
                 judgeAck,
                 enteredConceded,

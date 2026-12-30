@@ -4,6 +4,7 @@
  * words, draft 3); W4 19176 B to E, 19178 A and B.
  */
 import { notAgainstCheckFrozen, notAgainstRuleFrozen } from './frozen_keystone_words.ts';
+import { withDeclaredActs, type ApprovedActs } from './declared_act.ts';
 import { CLASS_RULE_HEAD, classRuleOf, getEffectivePhase2BadTestimonyRule } from './bad_testimony_dashboard.ts';
 import {
   normalizeSection2Containment,
@@ -203,7 +204,7 @@ export function countLifted(item: OverrideLineItem, line: EnteredLine): number {
 export function itemDefects(
   item: OverrideLineItem,
   line: EnteredLine,
-  p: { rounds: Record<string, string | null | undefined>; keystone: string; kjvTextByRef: Record<string, string>; layersOk: boolean; maxL4: number },
+  p: { rounds: Record<string, string | null | undefined>; keystone: string; kjvTextByRef: Record<string, string>; layersOk: boolean; maxL4: number; acts: ApprovedActs },
 ): string[] {
   const form = {
     fact: item.fact,
@@ -224,10 +225,10 @@ export function itemDefects(
   if (line.kind === 'OWN_WORDS' && !ownWordsGround(ground)) out.push('`ground` is not NOT ITS OWN or NOT AGAINST.');
   if (line.kind === 'WITHDRAWN_STEP' && !stepGround(ground)) out.push('`ground` is not NOT ITS OWN, NO WHOLE STEP or A CURE.');
   if (line.kind === 'COUNT') {
-    const rules = normalizeSection2Containment(`${classRuleOf(line.cls!)}\n${getEffectivePhase2BadTestimonyRule()}`);
+    const rules = normalizeSection2Containment(`${withDeclaredActs(classRuleOf(line.cls!), p.acts)}\n${getEffectivePhase2BadTestimonyRule()}`);
     const parts = stripOuterQuotesAndTrim(ground).split(/\s*(?:\.\.\.|\u2026)\s*/).map(normalizeSection2Containment).filter(Boolean);
     if (parts.length === 0 || !parts.every(q => rules.includes(q.replace(/[.;,]$/, '')))) {
-      out.push(`\`ground\` is not copied from the rule of its class. The rule: ${classRuleOf(line.cls!)}`);
+      out.push(`\`ground\` is not copied from the rule of its class. The rule: ${withDeclaredActs(classRuleOf(line.cls!), p.acts)}`);
     }
   }
   if (shown.length === 0) out.push('`shown` has no entry.');
@@ -285,6 +286,8 @@ export interface LineCase {
   /** WITHDRAWN_STEP: the link it was laid under, whole, and the block of each laying. */
   link?: string;
   step_blocks?: string[];
+  /** The approved act of each side, for the rule of a circular line. */
+  acts: ApprovedActs;
 }
 
 /** The word numbers that a CLASS 3 item turns on: its line, its block, its rows and its [L2] (L7-3, Wall 19767 B). */
@@ -307,7 +310,7 @@ export function lineQuestion(c: LineCase, rows: OverrideRows): OverrideQuestion 
     `SIDE'S OWN ANSWER TO THE TOPIC: ${c.sideAnswer}`,
     `OTHER SIDE'S ANSWER TO THE TOPIC: ${c.otherSideAnswer}`,
     ...(count
-      ? ['', `THE ENTRY: ${c.line.cls}. ${c.line.reason || 'NONE'}`, '', CLASS_RULE_HEAD, classRuleOf(c.line.cls!)]
+      ? ['', `THE ENTRY: ${c.line.cls}. ${c.line.reason || 'NONE'}`, '', CLASS_RULE_HEAD, withDeclaredActs(classRuleOf(c.line.cls!), c.acts)]
       : ['', step ? `THE LINK (WHOLE): ${c.link || ''}` : `THE KEYSTONE (WHOLE): ${c.keystone}`]),
     '',
     step ? 'THE WORDS THAT TAKE IT BACK (WHOLE):' : 'ENTERED LINE (WHOLE):',

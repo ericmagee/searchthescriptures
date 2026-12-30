@@ -31,6 +31,9 @@ import {
 } from '../orchestrator/stages_dashboard.ts';
 import type { DebateCheckpoint, OrchestratorTransports } from '../orchestrator/types.ts';
 
+// These cases hold the test of a circular line as it stands without the three checks and the declared act (phase159 and phase335 hold those).
+for (const k of ['CIRCULAR_THREE_CHECKS_ENABLED', 'DECLARED_ACT_ENABLED']) process.env[k] = '';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '../../../..');

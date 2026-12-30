@@ -5,6 +5,7 @@ import test from 'node:test';
 
 import { classRuleOf, classRulesOfCounts, computePhase2ConcedeCounts, validateConcedeAnswersVsAcknowledgment, type BadTestimonyDashboardState, type Phase2LedgerEntry } from '../core/bad_testimony_dashboard.ts';
 import { circularDraft3Enabled } from '../core/circular_draft3.ts';
+import { approvedActsOf, withDeclaredActs } from '../core/declared_act.ts';
 import { APPROVER_STATEMENT_FORM, APPROVER_STATEMENT_RULE, OVERRIDE_COUNTS_FORM, overrideLinesRule } from '../core/override_approval.ts';
 import { overrideRuleNow } from '../core/concede_repairs.ts';
 import { firstFault } from '../core/sheet_mend.ts';
@@ -520,7 +521,7 @@ for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
     const { defects } = validateConcedeAnswersVsAcknowledgment([], [], d.dash.phase2_entered_conceded!, d.dash.phase2_ledger, d.dash);
     assert.ok(formatPhase2ConcedeDefectLine(defects[0]).endsWith(rules));
     const refused = await run(d, [answer(d, [item(d, 1), item(d, 3)])], transports(() => finding('NOT SHOWN')));
-    assert.ok(refused.defects[0].send_line!.includes(`\nTHE CLASS RULE (WHOLE):\n${classRuleOf('CLASS 1')}\nGive your answer again`));
+    assert.ok(refused.defects[0].send_line!.includes(`\nTHE CLASS RULE (WHOLE):\n${withDeclaredActs(classRuleOf('CLASS 1'), approvedActsOf(d.cp))}\nGive your answer again`));
   });
 
   on(`TA-18 ${side}: a place that an item leaves out is named`, async () => {
