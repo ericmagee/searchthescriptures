@@ -415,6 +415,8 @@ function isTruncatedFinishReason(fr: string | null | undefined): boolean {
  * are strictly excluded.
  */
 export const BLANK_TAIL_MIN_CHARS = 1000;
+/** A reader's streamed answer that writes this many blanks in a row is stopped (Wall 21580 B 3). No good stored reply holds 250. */
+export const READER_BLANK_RUN_LIMIT = 4000;
 export const BLANK_TAIL_REPAIR_NOTE = 'closing brace added by code';
 
 const BLANK_TAIL_REPAIR_ELIGIBLE_ROLES: ReadonlySet<BadTestimonyCallRecord['role']> = new Set([
@@ -488,6 +490,8 @@ export interface DashboardModelCallSpec {
   /** Item E (WALL-17092 #3): optional per-invocation attempt cap (default 2) and prior attempt count offset (default 0). */
   maxAttempts?: number;
   attemptOffset?: number;
+  /** The most time the first of two attempts may take, so that a second, fresh one still fits in the step. */
+  firstAttemptMs?: number;
   postureTurns?: { prompt: string; reply: string; accepted: boolean };
   /** Commit 10: step1_idx values whose target entry is CLASS 1 (NO VERSE disallowed in P2/P3). */
   class1Step1Idxs?: Set<number>;
@@ -622,6 +626,7 @@ export async function callDashboardModelWithRetry(
         max_tokens: spec.maxTokens,
         ...(spec.temperature !== null && spec.fam !== 'openai' ? { temperature: spec.temperature } : {}),
         timeout_ms: Math.min(spec.timeoutMs, Math.max(15_000, sbRemainingMs - 5_000)),
+        blank_run_limit: READER_BLANK_RUN_LIMIT,
         stepDeadlineMs: effectiveDeadlineMs - 5_000,
         cache_key: `${cacheStem}:layers_sb:${sbTry}`,
         conv_id: cacheStem,
@@ -676,7 +681,7 @@ export async function callDashboardModelWithRetry(
     const attemptNum = attemptOffset + localAttempt;
     const t0 = Date.now();
     const { timeoutMs: boundedTimeoutMs, remainingMs } = computeBoundedAttemptTimeoutMs(
-      spec.timeoutMs,
+      localAttempt === 1 && maxAttempts > 1 ? Math.min(spec.timeoutMs, spec.firstAttemptMs ?? Infinity) : spec.timeoutMs,
       effectiveDeadlineMs,
       t0,
     );
@@ -740,6 +745,7 @@ export async function callDashboardModelWithRetry(
       max_tokens: spec.maxTokens,
       ...(spec.temperature !== null && spec.fam !== 'openai' ? { temperature: spec.temperature } : {}),
       timeout_ms: boundedTimeoutMs,
+      blank_run_limit: READER_BLANK_RUN_LIMIT,
       // Below 60 s the transport sets no deadline of its own, so the step's deadline goes with every call.
       stepDeadlineMs: effectiveDeadlineMs - 5_000,
       cache_key: `${cacheStem}:${attemptNum}`,
@@ -808,14 +814,16 @@ export async function callDashboardModelWithRetry(
             parsedObj,
           };
         }
-        lastError = `Truncated output (finish_reason=${String(fr)})`;
+        // Stopped in a run of blanks: its whole length is named, and the blanks are not kept.
+        const stoppedAt = res.stopped_in_blanks_at;
+        lastError = `Truncated output (finish_reason=${String(fr)}${stoppedAt !== undefined ? `, stopped in a run of blanks after ${stoppedAt} characters` : ''})`;
         attempts.push({
           attempt_num: attemptNum,
           status: 'FAILED',
           error: lastError,
           http_status: 200,
           finish_reason: fr,
-          raw_text: rawText,
+          raw_text: stoppedAt !== undefined ? rawText.trimEnd() : rawText,
           elapsed_ms: elapsedMs,
           prompt_tokens: promptTok,
           completion_tokens: compTok,

@@ -1014,6 +1014,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
     stepDeadlineMs?: number,
     attemptTimeoutCappedByDeadline = false,
     onUsage?: (seen: Record<string, unknown>) => void,
+    blankRunLimit?: number,
   ): Promise<Record<string, unknown>> {
     const body = res.body;
     if (!body || typeof body.getReader !== 'function') {
@@ -1033,6 +1034,9 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
     let streamError: Record<string, unknown> | null = null;
     let sawDone = false;
     const contentParts: string[] = [];
+    // The blanks at the end of the answer so far, whatever the size of the pieces it comes in.
+    let blankRun = 0;
+    let stoppedInBlanks = false;
 
     let idleTimedOut = false;
     let deadlineTimedOut = false;
@@ -1181,6 +1185,9 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         if (delta) {
           if (typeof delta.content === 'string' && delta.content.length > 0) {
             contentParts.push(delta.content);
+            const words = delta.content.trimEnd().length;
+            blankRun = words > 0 ? delta.content.length - words : blankRun + delta.content.length;
+            if (blankRunLimit !== undefined && blankRun >= blankRunLimit) stoppedInBlanks = true;
           }
           let sawReasoning = false;
           for (const rk of REASONING_DELTA_FIELDS) {
@@ -1206,7 +1213,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
 
     armIdle();
     try {
-      while (!sawDone && !streamError) {
+      while (!sawDone && !streamError && !stoppedInBlanks) {
         if (stepDeadlineMs !== undefined && Number.isFinite(stepDeadlineMs) && nowFn() >= stepDeadlineMs) {
           deadlineTimedOut = true;
           controller.abort();
@@ -1269,12 +1276,12 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
           lineBuf = lines.pop() ?? '';
           for (const ln of lines) {
             processSseLine(ln);
-            if (sawDone || streamError) break;
+            if (sawDone || streamError || stoppedInBlanks) break;
           }
         }
       }
       lineBuf += decoder.decode();
-      if (lineBuf.trim() && !sawDone && !streamError) {
+      if (lineBuf.trim() && !sawDone && !streamError && !stoppedInBlanks) {
         for (const ln of lineBuf.split(/\r?\n/)) {
           processSseLine(ln);
           if (sawDone || streamError) break;
@@ -1282,7 +1289,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
       }
     } finally {
       clearIdle();
-      if (streamError) {
+      if (streamError || stoppedInBlanks) {
         reader.cancel().catch(() => {});
       }
       try {
@@ -1293,6 +1300,13 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
     }
 
     const content = contentParts.join('');
+    if (stoppedInBlanks) {
+      controller.abort();
+      if (!finishReason) finishReason = 'length';
+      console.warn(
+        `[debate-engine-ts] provider_stream_stopped_in_blanks label=${label} content_chars=${content.length} blanks=${blankRun} elapsed_ms=${nowFn() - attemptStart}`,
+      );
+    }
     console.log(
       `[debate-engine-ts] provider_stream_done label=${label} ttft_ms=${ttftMs ?? -1} chunks=${chunkCount} reasoning_chunks=${reasoningChunkCount} content_chars=${content.length} finish=${finishReason ?? 'null'} elapsed_ms=${nowFn() - attemptStart}`,
     );
@@ -1343,6 +1357,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         ttft_ms: ttftMs,
         chunks: chunkCount,
         reasoning_chunks: reasoningChunkCount,
+        ...(stoppedInBlanks ? { stopped_in_blanks_at: content.length } : {}),
       },
     };
   }
@@ -1356,6 +1371,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
     stepDeadlineMs?: number,
     callIdleTimeoutMs?: number,
     onFailedTry?: (t: FailedTry) => void,
+    blankRunLimit?: number,
   ): Promise<Record<string, unknown>> {
     const callStart = nowFn();
     const baseTimeoutMs =
@@ -1517,6 +1533,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
               effectiveStepDeadlineMs,
               attemptTimeoutCappedByDeadline,
               seen => { seenJson = seen; },
+              blankRunLimit,
             )
           : ((await res.json()) as Record<string, unknown>);
         const wrappedErr = extractWrappedProviderError(json);
@@ -1845,8 +1862,20 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         req.stepDeadlineMs,
         req.idle_timeout_ms,
         req.onFailedTry,
+        req.blank_run_limit,
       );
       const parsed = parseLiveProviderResponse(req.fam, req, json);
+      const stoppedAt = (json._stream_meta as { stopped_in_blanks_at?: number } | undefined)?.stopped_in_blanks_at;
+      if (stoppedAt !== undefined) {
+        parsed.stopped_in_blanks_at = stoppedAt;
+        // The provider counts the tokens at the end of an answer. Stopped before it, the charge is not known; it is never 0.
+        if (!json.usage) {
+          parsed.cost_usd = undefined;
+          parsed.call_cost = toFailedCallCostEntry(
+            req.stage, req.seat, req.model, nowFn() - callT0, `stopped in a run of blanks after ${stoppedAt} characters`,
+          );
+        }
+      }
       if (parsed.call_cost) {
         parsed.call_cost.elapsed_ms = Math.max(0, nowFn() - callT0);
         if (parsed.finish_reason) {

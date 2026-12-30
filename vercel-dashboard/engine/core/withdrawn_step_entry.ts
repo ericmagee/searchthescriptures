@@ -11,7 +11,7 @@ import {
   normalizeOverlapText,
   parseOrder7LayersObj,
 } from './bad_testimony_dashboard.ts';
-import type { BadTestimonyRoundKey, BadTestimonySide, Order7FourLayers, Phase2LedgerEntry } from './bad_testimony_dashboard.ts';
+import type { BadTestimonyCallRecord, BadTestimonyRoundKey, BadTestimonySide, Order7FourLayers, Phase2LedgerEntry } from './bad_testimony_dashboard.ts';
 import { STATEMENT_FORM, statementOf } from './decision_statements.ts';
 import { blocksOfSide } from './side_blocks.ts';
 import type { Rounds } from './side_blocks.ts';
@@ -53,6 +53,8 @@ export interface StepSideState {
   not_read: Array<StepLine & { why: string }>;
   /** Lines that take back or narrow a step which both readers find laid under no link (Wall 20583 D 2). */
   no_link?: StepLine[];
+  /** Every call of both readers with its answers, for the review of a debate. It is on no page. */
+  answers?: Array<{ stage: string; record: BadTestimonyCallRecord }>;
 }
 
 const roundNo = (tag: string): number => Number(/[1-4]$/.exec(tag)?.[0] ?? 0);
