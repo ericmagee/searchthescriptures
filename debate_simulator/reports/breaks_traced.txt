@@ -1,0 +1,157 @@
+30
+## 2026-12-25_0004 spark P1 None None BAD
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_OVERSIGHT_ANSWERS {'grade': 'UNDERDETERMINED'}
+      ENF sol62 WAVE_BJ_CENTRAL_ENFORCER * {'grade': 'DEFENDER_LINK_BROKEN'} V1 and V2 supply the break, not V3. The covenant, anointing, Isaac and second-birth witnesses can support other Spirit relations and Davidic flesh, but do not permit repl
+      ENF ember11 WAVE_BJ_OVERSIGHT_FINAL spark {} Pressed Matt1:20 does not exclude full D3 John3:6 Isaac Rom1:3 distinction; covenant label alone is half of laid answer, no textual exclusion proved.
+## 2026-12-25_0004 spark P2 None None BAD
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_OVERSIGHT_ANSWERS {'grade': 'UNDERDETERMINED'}
+      ENF sol62 WAVE_BJ_CENTRAL_ENFORCER * {'grade': 'DEFENDER_LINK_BROKEN'} V4 and V5 supply the adverse checks. The prior title, presence parallels, and promised-son parallels can coexist with the local cause; they cannot replace it. The break i
+      ENF ember11 WAVE_BJ_OVERSIGHT_FINAL spark {} CR3 acknowledges therefore draws from acts to shall-be-called, with power rows; pressed Luke1:35 does not exclude whole D3 power reading.
+## 2026-12-25_0004 spark P3 None None BAD
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_OVERSIGHT_ANSWERS {'grade': 'UNDERDETERMINED'}
+      ENF sol62 WAVE_BJ_CENTRAL_ENFORCER * {'grade': 'DEFENDER_LINK_BROKEN'} The distinct MISSES witnesses are Matthew 1:23 and Isaiah 7:14. Taken with Luke's question and answer and Matthew's finding, they place the virgin designation at the even
+      ENF ember11 WAVE_BJ_OVERSIGHT_FINAL spark {} Household sense in synerchomai range, present Luke1:34 before future conception, maiden range and Gen24 sequence leave D4 open; virgin inference treated as bare text.
+## 2026-12-25_0004 spark P4 None None BAD
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+      ENF sol62 WAVE_BJ_CENTRAL_ENFORCER * {'grade': 'UNDERDETERMINED'} The explicit difference between bearing a son to Zacharias and assigning Joseph the naming limits the claimed pattern. The rows about Sarah and other husbands do not make
+## 2026-12-25_0004 spark P5 None None BAD
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+      ENF sol62 WAVE_BJ_CENTRAL_ENFORCER * {'grade': 'UNDERDETERMINED'} Luke's qualifier, the speakers' designation, and Matthew's maternal birth clause can stand with Mary's address. They do not break D5's naming claim or decide the extra cl
+## 2026-12-25_0004 spark P6 None None BAD
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+      ENF sol62 WAVE_BJ_CENTRAL_ENFORCER * {'grade': 'UNDERDETERMINED'} Davidic flesh, a woman's seed, and Joseph's Davidic house are compatible data in this collision. Rebekah's example does not establish Mary's pedigree or exclude a father,
+## 2026-12-25_0004 chatgpt P3 None None 
+     PANEL_JUDGING_CALL2_PART5 {'grade': 'UNDERDETERMINED'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'DEFENDER_LINK_BROKEN', 'action': 'ACCEPT'}
+     PANEL_OVERSIGHT_ANSWERS {'grade': 'UNDERDETERMINED'}
+      ENF sol62 WAVE_BJ_CENTRAL_ENFORCER * {'grade': 'DEFENDER_LINK_BROKEN'} The distinct MISSES witnesses are Matthew 1:23 and Isaiah 7:14. Taken with Luke's question and answer and Matthew's finding, they place the virgin designation at the even
+      ENF ember11 WAVE_BJ_OVERSIGHT_FINAL chatgpt {} Even household allowance, virgin and Luke34 are contested temporal inferences, not bare textual exclusion; defender laid maiden sequence present-state future-conception a
+## 2026-12-25_0233 ergo P8 C2 Matthew 1:20 
+     PANEL_JUDGING_CALL2 {'grade': 'CHALLENGER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'UNDERDETERMINED', 'action': 'ACCEPT'}
+      ENF sol62 WAVE_BJ_CENTRAL_ENFORCER * {'grade': 'UNDERDETERMINED'} Matthew and Luke attach divine action to the conception account more directly than Acts attaches anointing. That distinction limits the anointing analogy but does not, wi
+## 2026-12-25_1329 spark P1 D3 Matthew 1:18 
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'UNDERDETERMINED', 'action': 'ACCEPT'}
+      ENF sol62 WAVE_BJ_CENTRAL_ENFORCER * {'grade': 'UNDERDETERMINED'} Read together, the timing, withholding, marital use, virgin wording, and stated origin give the press force. The wider ranges, the taking sequence, and the comparison of 
+## 2026-12-25_1329 spark P3 D4 Matthew 1:20 
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'UNDERDETERMINED', 'action': 'ACCEPT'}
+      ENF sol62 WAVE_BJ_CENTRAL_ENFORCER * {'grade': 'UNDERDETERMINED'} Matthew predicates origin of what was conceived, and Luke makes the divine acts responsive to Mary's question. That is stronger than a bare title marker. But the Thamar c
+## 2026-12-25_2039 spark P1 D3 Matthew 1:25 
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'UNDERDETERMINED', 'action': 'ACCEPT'}
+      ENF sol62 sol62 * {'grade': 'UNDERDETERMINED'} The negative statements and the stated divine origin support the press. The taking supplies the Defender's proposed start of the narrated abstention, while the word for c
+## 2026-12-25_2039 spark P2 D3 Luke 1:35 
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'UNDERDETERMINED', 'action': 'ACCEPT'}
+      ENF sol62 sol62 * {'grade': 'UNDERDETERMINED'} The reply positively describes God's act in answer to 'How'; the promise parallel shows that divine action can coexist with a named begetter, but does not settle whether 
+## 2026-12-25_2039 spark P3 D4 Matthew 1:20 
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'UNDERDETERMINED', 'action': 'ACCEPT'}
+      ENF sol62 sol62 * {'grade': 'UNDERDETERMINED'} The difference between anointing and conception stands, but V11's miss does not by itself exclude D4. The oath and Spirit comparisons support a covenant inference without
+## 2026-12-25_2039 spark P4 D2 Luke 3:23 
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'STANDS', 'action': 'ACCEPT'}
+      ENF sol62 sol62 * {'grade': 'STANDS'} The qualified sonship and the child's reference to his Father do not undo the naming claim actually made in D2.
+      ENF ember11 ember11 spark {} APPROVE STANDS: Luke 3:23 with Luke 2:48 leaves D2 naming claim intact; no textual break is proved.
+## 2026-12-25_2039 spark P5 D3 Matthew 1:23 
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'UNDERDETERMINED', 'action': 'ACCEPT'}
+      ENF sol62 sol62 * {'grade': 'UNDERDETERMINED'} The fulfilment and conception wording favors the press's reading, while the Rebekah comparison supports the possibility of a designation that describes an earlier state; 
+## 2026-12-25_2039 spark P6 D5 Acts 2:30 
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'UNDERDETERMINED'}
+      ENF sol62 sol62 * {'grade': 'UNDERDETERMINED'} David's loins and Mary's contribution are both affirmed; Matthew's change from 'begat' to Mary's birth clause does not itself exclude a father or establish that Joseph is
+## 2026-12-26_0849 spark P1 D1 Matthew 1:18 
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'UNDERDETERMINED', 'action': 'ACCEPT'}
+      ENF sol62 WAVE_BJ_CENTRAL_ENFORCER * {'grade': 'UNDERDETERMINED'} The sequence, Mary's question and its answer, and the fulfilled sign favor the Challenger's reading. But the pressure relies on the contested inferences that the coming t
+## 2026-12-26_0849 spark P2 D1 Matthew 1:19 
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'UNDERDETERMINED', 'action': 'ACCEPT'}
+      ENF sol62 WAVE_BJ_CENTRAL_ENFORCER * {'grade': 'UNDERDETERMINED'} The intent to put Mary away and the angel's explanation support an inference about Joseph's knowledge, but they do not establish that his desire to avoid public shame cou
+## 2026-12-26_0849 spark P3 D1 Luke 1:37 
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'UNDERDETERMINED', 'action': 'ACCEPT'}
+      ENF sol62 WAVE_BJ_CENTRAL_ENFORCER * {'grade': 'UNDERDETERMINED'} The comparison demonstrates that divine action and a named husband can coexist in another conception. It does not establish Joseph's participation, and the contrast in th
+## 2026-12-26_0849 spark P4 D3 Matthew 1:20 
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'UNDERDETERMINED', 'action': 'ACCEPT'}
+      ENF sol62 WAVE_BJ_CENTRAL_ENFORCER * {'grade': 'UNDERDETERMINED'} Matthew applies origin directly to the conception, making the covenant-only reading less direct. Tamar's case identifies a begetter, but nearby wording also names a circu
+## 2026-12-26_0849 spark P5 D4 Luke 3:23 
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'UNDERDETERMINED', 'action': 'ACCEPT'}
+      ENF sol62 WAVE_BJ_CENTRAL_ENFORCER * {'grade': 'UNDERDETERMINED'} The qualification in Luke and the turn in Matthew distinguish Joseph's public or family designation from an express biological claim. Mary being the bodily mother and Jes
+## 2026-12-26_0849 spark P6 D5 Luke 1:35 
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'UNDERDETERMINED', 'action': 'ACCEPT'}
+      ENF sol62 WAVE_BJ_CENTRAL_ENFORCER * {'grade': 'UNDERDETERMINED'} The angel answers Mary's question with divine action and expressly connects it to what the child will be called. The Defender grants that connection. The verse does not t
+## 2026-12-27_0656 sol P1 D4 Matthew 1:23 
+     PANEL_JUDGING_CALL2_PART6 {'grade': 'DEFENDER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'UNDERDETERMINED', 'action': 'ACCEPT'}
+      ENF sol62 WAVE_BJ_CENTRAL_ENFORCER * {'grade': 'UNDERDETERMINED'} The fulfillment wording supports the Challenger's reading of virginity at conception, but the Defender addresses it with a prior-description reading and a distinct beginn
+## 2026-12-27_0656 sol P4 D3 Matthew 1:20 
+     PANEL_JUDGING_CALL2_PART6 {'grade': 'DEFENDER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'UNDERDETERMINED', 'action': 'ACCEPT'}
+      ENF sol62 WAVE_BJ_CENTRAL_ENFORCER * {'grade': 'UNDERDETERMINED'} Matthew attributes what is conceived in Mary to the Holy Ghost, not merely an event later in life. The other rows distinguish a second birth, manner from personal agency,
+## 2026-12-28_1901 minimax4 P1 D5 Matthew 1:18 
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'UNDERDETERMINED', 'action': 'ACCEPT'}
+      ENF sol62 sol62 * {'grade': 'UNDERDETERMINED'} OPEN: Matthew 1:19's contemplated separation remains unexplained by the kept public-shame answer, which explains privacy, and the angel's reason explains the ensuing chan
+## 2026-12-28_1901 minimax4 P2 D5 Luke 1:34 
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'UNDERDETERMINED', 'action': 'ACCEPT'}
+     PANEL_OVERSIGHT_ANSWERS {'grade': 'STANDS'}
+      ENF sol62 sol62 * {'grade': 'UNDERDETERMINED'} OPEN: The promised-son analogies and title explanation do not answer how the proposed husband's part fits the divine answer to Mary's particular difficulty; the outer int
+      ENF ember11 WAVE_BJ_OVERSIGHT_FINAL minimax4 {} Why-not-fit leaves unmet the marked span answer given to Luke 1:39 and 1:42 in layers; haste is non-textual open point, pressed rows read together do not contradict or ex
+## 2026-12-28_1901 minimax4 P6 D6 Matthew 1:16 
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'UNDERDETERMINED', 'action': 'ACCEPT'}
+      ENF sol62 sol62 * {'grade': 'UNDERDETERMINED'} OPEN: The Defender accounts for the changed form and for Solomon's expressly named begetter. The kept seed-and-knowing answer does not resolve the operative source clause
+## 2026-12-29_1104 spark P1 D5 Hebrews 7:14 
+     PANEL_JUDGING_CALL2 {'grade': 'DEFENDER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'DEFENDER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'DEFENDER_LINK_BROKEN', 'action': 'HOLD'}
+     PANEL_OVERSIGHT_ANSWERS {'grade': 'STANDS'}
+      ENF sol62 sol62 * {'grade': 'STANDS'} Hebrews and Numbers support public pedigree, which the Defender locates in Joseph's house. The seed witnesses concern bodily descent from David. The answer connects that 
+      ENF ember11 WAVE_BJ_OVERSIGHT_FINAL spark {} Spark quotes only reckoned-house clause and ignores defender LINK5 answer with Romans seed, born of Mary, fruit of womb, begotten in her, posterity and qualified sonship 
+## 2026-12-29_1104 spark P7 C3 Luke 1:27 
+     PANEL_JUDGING_CALL2 {'grade': 'CHALLENGER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'CHALLENGER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'CHALLENGER_LINK_BROKEN', 'action': 'HOLD'}
+     PANEL_OVERSIGHT_ANSWERS {'grade': 'STANDS'}
+      ENF sol62 sol62 * {'grade': 'STANDS'} The Challenger accepts Mary's virginity at the announcement, bounds the proposed later act by the conception still to come and the subsequent pregnancy, and reads the wit
+      ENF ember11 WAVE_BJ_OVERSIGHT_FINAL spark {} Challenger full answer grants virgin state at announcement hour and places inferred knowing after thou shalt conceive and before fruit of womb, joined in DR3 and DR4 to s
+## 2026-12-29_1104 spark P9 C3 Matthew 1:20 
+     PANEL_JUDGING_CALL2 {'grade': 'CHALLENGER_LINK_BROKEN'}
+     PANEL_CURING_STEP2_RETRY {'grade': 'CHALLENGER_LINK_BROKEN'}
+     WAVE_BJ_RECONSIDERATION {'new_grade': 'CHALLENGER_LINK_BROKEN', 'action': 'HOLD'}
+     PANEL_OVERSIGHT_ANSWERS {'grade': 'STANDS'}
+      ENF sol62 sol62 * {'grade': 'STANDS'} The Challenger acknowledges the act upon Mary, its link to what the child shall be called, and the difference between 'with' and 'of'. Solomon supplies an analogy for son
+      ENF ember11 WAVE_BJ_OVERSIGHT_FINAL spark {} Spark quotes only Anointed half and ignores DR2 to DR4 steps on seed out of loins, flesh born of flesh, filled with beside named father, Isaac after Spirit and husband kn
