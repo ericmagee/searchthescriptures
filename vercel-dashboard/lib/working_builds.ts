@@ -124,6 +124,7 @@ export const WORKING_BUILDS: readonly string[] = [
   'FOOTING_LINK_CHALLENGER_ENABLED',
   // An "UNDERDETERMINED" quotes six words of what it leaves open, or its press goes back once (Walls 21321 B, 21326).
   'OPEN_WORDS_DEFENDER_ENABLED',
+  'OPEN_WORDS_CHALLENGER_ENABLED',
   // The Oracle as Challenger reads how one entered line is narrowed without its link (Walls 21106 B, 21121).
   'CURE_LINE_CHALLENGER_ENABLED',
   // A verse pressed on two links has an answer check for each press; a returned check stands under the id of its verse.
