@@ -14,6 +14,7 @@ import {
   WRITER_POSTURE_PROMPT,
 } from '../core/debater_posture.ts';
 import { addedTextsOf } from '../core/debater_added_texts.ts';
+import { displaySeatName } from '../core/model_display_names.ts';
 import {
   buildPostureReturnPrompt,
   checkPostureReply,
@@ -26,7 +27,7 @@ import {
   ENFORCER_POSTURE_PROMPT,
   PANEL_POSTURE_PROMPT,
 } from '../prompts/panel_prompts.ts';
-import { formatUnsupportedSeatReason, toCallCostEntry } from './transports.ts';
+import { formatUnsupportedSeatReason, isHttp402BillingError, toCallCostEntry } from './transports.ts';
 import type {
   CallCostEntry,
   DebateCheckpoint,
@@ -265,7 +266,7 @@ export async function acceptPostureForSeat(
   transports: OrchestratorTransports,
   timeoutMs?: number,
   stepDeadlineMs?: number,
-): Promise<{ exchange: PostureExchange; costs: CallCostEntry[] }> {
+): Promise<{ exchange: PostureExchange; costs: CallCostEntry[]; billingRefused?: boolean }> {
   const costs: CallCostEntry[] = [];
   const temp = postureTemperature(m);
   const maxTok = postureMaxTokens(m);
@@ -364,6 +365,7 @@ export async function acceptPostureForSeat(
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
+    const billingRefused = isHttp402BillingError(err);
     return {
       exchange: {
         seat: m.seat,
@@ -376,6 +378,7 @@ export async function acceptPostureForSeat(
         exchange: [firstUserMsg],
       },
       costs,
+      ...(billingRefused ? { billingRefused: true } : {}),
     };
   }
 }
@@ -393,7 +396,7 @@ export async function acceptEnforcerPostureForSeat(
   transports: OrchestratorTransports,
   timeoutMs?: number,
   stepDeadlineMs?: number,
-): Promise<{ exchange: PostureExchange; costs: CallCostEntry[] }> {
+): Promise<{ exchange: PostureExchange; costs: CallCostEntry[]; billingRefused?: boolean }> {
   const costs: CallCostEntry[] = [];
   const temp = postureTemperature(m);
   const maxTok = Math.min(postureMaxTokens(m), 8192);
@@ -484,6 +487,7 @@ export async function acceptEnforcerPostureForSeat(
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
+    const billingRefused = isHttp402BillingError(err);
     return {
       exchange: {
         seat: m.seat,
@@ -496,6 +500,7 @@ export async function acceptEnforcerPostureForSeat(
         exchange: [firstUserMsg],
       },
       costs,
+      ...(billingRefused ? { billingRefused: true } : {}),
     };
   }
 }
@@ -517,7 +522,7 @@ export async function acceptReaderPostureForSeat(
   transports: OrchestratorTransports,
   stepDeadlineMs?: number,
   warningsOut?: string[],
-): Promise<{ exchange: PostureExchange; costs: CallCostEntry[] }> {
+): Promise<{ exchange: PostureExchange; costs: CallCostEntry[]; billingRefused?: boolean }> {
   const costs: CallCostEntry[] = [];
   const temp =
     fam === 'grok' || fam === 'gemini' || fam === 'zai' || /^(?:x-ai|google)\//i.test(apiModel) ? 0 : undefined;
@@ -607,6 +612,7 @@ export async function acceptReaderPostureForSeat(
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
+    const billingRefused = isHttp402BillingError(err);
     return {
       exchange: {
         seat,
@@ -619,6 +625,7 @@ export async function acceptReaderPostureForSeat(
         exchange: [firstUserMsg],
       },
       costs,
+      ...(billingRefused ? { billingRefused: true } : {}),
     };
   }
 }
@@ -639,7 +646,7 @@ async function acceptRolePostureForSeat(
   transports: OrchestratorTransports,
   timeoutMs?: number,
   stepDeadlineMs?: number,
-): Promise<{ exchange: PostureExchange; costs: CallCostEntry[] }> {
+): Promise<{ exchange: PostureExchange; costs: CallCostEntry[]; billingRefused?: boolean }> {
   const costs: CallCostEntry[] = [];
   const m = spec.modelSeat;
   const temp = postureTemperature(m);
@@ -727,6 +734,7 @@ async function acceptRolePostureForSeat(
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
+    const billingRefused = isHttp402BillingError(err);
     return {
       exchange: {
         seat: spec.seatKey,
@@ -739,6 +747,7 @@ async function acceptRolePostureForSeat(
         exchange: [firstUserMsg],
       },
       costs,
+      ...(billingRefused ? { billingRefused: true } : {}),
     };
   }
 }
@@ -754,7 +763,7 @@ export async function acceptDebaterPostureForSeat(
   transports: OrchestratorTransports,
   timeoutMs = 120_000,
   stepDeadlineMs?: number,
-): Promise<{ exchange: PostureExchange; costs: CallCostEntry[] }> {
+): Promise<{ exchange: PostureExchange; costs: CallCostEntry[]; billingRefused?: boolean }> {
   return acceptRolePostureForSeat(
     cp,
     {
@@ -784,7 +793,7 @@ export async function acceptWriterPostureForSeat(
   transports: OrchestratorTransports,
   timeoutMs = 120_000,
   stepDeadlineMs?: number,
-): Promise<{ exchange: PostureExchange; costs: CallCostEntry[] }> {
+): Promise<{ exchange: PostureExchange; costs: CallCostEntry[]; billingRefused?: boolean }> {
   return acceptRolePostureForSeat(
     cp,
     {
@@ -1020,6 +1029,57 @@ export async function stageAcceptPosture(
       ? acceptWriterPostureForSeat(cp, synthSignSeat!, transports, 120_000)
       : Promise.resolve(null),
   ]);
+
+  const billingRefusals: string[] = [];
+  const formatRefusedSeat = (seat: string, apiModel: string, roleLabel: string): string => {
+    const label = displaySeatName(seat, apiModel) || apiModel || seat;
+    return apiModel && label !== apiModel
+      ? `${label} (${roleLabel}, ${apiModel})`
+      : `${label} (${roleLabel})`;
+  };
+  for (let i = 0; i < results.length; i++) {
+    if (results[i]?.billingRefused) {
+      const m = seatsToAsk[i];
+      billingRefusals.push(formatRefusedSeat(m.seat, m.api_model, 'Panel Judge'));
+    }
+  }
+  for (let i = 0; i < enforcerResults.length; i++) {
+    if (enforcerResults[i]?.billingRefused) {
+      const m = enforcerSeatsToAsk[i];
+      const enfRole =
+        primaryEnfSeat && m.seat === primaryEnfSeat.seat ? 'Primary Enforcer' : 'Backup Enforcer';
+      billingRefusals.push(formatRefusedSeat(m.seat, m.api_model, enfRole));
+    }
+  }
+  if (backupReaderResult?.billingRefused) {
+    billingRefusals.push(
+      formatRefusedSeat('btd_backup', btdCfg.backupModel, 'Backup Dashboard Reader'),
+    );
+  }
+  if (adminReaderResult?.billingRefused) {
+    billingRefusals.push(
+      formatRefusedSeat('btd_admin', btdCfg.adminModel, 'Admin Dashboard Reader'),
+    );
+  }
+  if (defenderPostureResult?.billingRefused && defSignSeat) {
+    billingRefusals.push(formatRefusedSeat(defSignSeat.seat, defSignSeat.api_model, 'Defender'));
+  }
+  if (challengerPostureResult?.billingRefused && chalSignSeat) {
+    billingRefusals.push(
+      formatRefusedSeat(chalSignSeat.seat, chalSignSeat.api_model, 'Challenger'),
+    );
+  }
+  if (writerPostureResult?.billingRefused && synthSignSeat) {
+    billingRefusals.push(
+      formatRefusedSeat(synthSignSeat.seat, synthSignSeat.api_model, 'Synthesis Writer'),
+    );
+  }
+  if (billingRefusals.length > 0) {
+    const stopPoint = cp.flags.regrade ? 'before judging' : 'before Round 1';
+    throw new Error(
+      `ACCEPT_POSTURE stopped ${stopPoint}: billing refused ${billingRefusals.join('; ')} with HTTP 402.`,
+    );
+  }
 
   const accepted: Record<string, boolean> = { ...(cp.posture_accepted || {}) };
   const exchanges: Record<string, PostureExchange> = { ...(cp.posture_exchanges || {}) };

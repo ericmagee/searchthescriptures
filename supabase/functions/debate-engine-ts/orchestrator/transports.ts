@@ -278,12 +278,43 @@ function isRateLimitSignal(
 export class ProviderResponseError extends Error {
   readonly rawJson?: Record<string, unknown>;
   readonly nonRetryable: boolean;
-  constructor(message: string, rawJson?: Record<string, unknown>, nonRetryable = false) {
+  readonly httpStatus?: number;
+  constructor(
+    message: string,
+    rawJson?: Record<string, unknown>,
+    nonRetryable = false,
+    httpStatus?: number,
+  ) {
     super(message);
     this.name = 'ProviderResponseError';
     this.rawJson = rawJson;
     this.nonRetryable = nonRetryable;
+    this.httpStatus = httpStatus;
   }
+}
+
+/**
+ * Returns true ONLY when an error represents an HTTP 402 billing/payment refusal.
+ * Never triggers on timeouts, rate limits (429), auth (401/403), server errors (5xx),
+ * network errors, or incidental substrings such as "402ms".
+ */
+export function isHttp402BillingError(err: unknown): boolean {
+  if (err instanceof ProviderResponseError && err.httpStatus !== undefined) {
+    return err.httpStatus === 402;
+  }
+  if (err && typeof err === 'object' && 'httpStatus' in err) {
+    const statusVal = (err as { httpStatus?: unknown }).httpStatus;
+    if (typeof statusVal === 'number' && Number.isFinite(statusVal)) {
+      return statusVal === 402;
+    }
+  }
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  if (!msg) return false;
+  const leadingProviderHttp = /^Provider\s+\S+\s+HTTP\s+(\d{3})\b/i.exec(msg);
+  if (leadingProviderHttp) {
+    return Number(leadingProviderHttp[1]) === 402;
+  }
+  return /(?:\bHTTP(?:\/(?:1\.\d|2))?\s+402\b|\bstatus(?:\s+code)?[\s:=]+402\b)/i.test(msg);
 }
 
 function resolveOpenRouterConvId(convId?: string | null, cacheKey?: string | null): string {
@@ -393,11 +424,12 @@ function extractWrappedProviderError(json: Record<string, unknown>): {
       : String((eo && (eo.message || eo.description || eo.status)) || JSON.stringify(errObj));
   const message = `${errType}${msgRaw}${providerName}`.slice(0, 300);
   const transient =
-    (typeof code === 'number' && TRANSIENT_HTTP_STATUSES.has(code)) ||
-    /\b(429|500|502|503|504|520|522|524)\b/.test(message) ||
-    /overloaded|rate.?limit|temporarily|timeout|timed out|bad gateway|service unavailable|internal server error|upstream/i.test(
-      message,
-    );
+    code !== 402 &&
+    ((typeof code === 'number' && TRANSIENT_HTTP_STATUSES.has(code)) ||
+      /\b(429|500|502|503|504|520|522|524)\b/.test(message) ||
+      /overloaded|rate.?limit|temporarily|timeout|timed out|bad gateway|service unavailable|internal server error|upstream/i.test(
+        message,
+      ));
   return { raw: errObj, code, message, transient };
 }
 
@@ -1409,6 +1441,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
             `Provider ${label} HTTP ${res.status}${errBody ? `: ${errBody.slice(0, 300)}` : ''}`,
             parsedErrJson,
             !isTransientHttp,
+            res.status,
           );
           if (
             isTransientHttp &&
@@ -1467,10 +1500,17 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
             effectiveMaxTries = Math.max(effectiveMaxTries, rateLimitMaxTries);
           }
           const statusTag = wrappedErr.code != null ? `HTTP ${wrappedErr.code}` : 'provider error';
+          const wrappedHttpStatus =
+            typeof wrappedErr.code === 'number' && wrappedErr.code >= 100 && wrappedErr.code < 600
+              ? wrappedErr.code
+              : typeof wrappedErr.code === 'string' && /^\d{3}$/.test(wrappedErr.code.trim())
+                ? Number(wrappedErr.code.trim())
+                : undefined;
           const err = new ProviderResponseError(
             `Provider ${label} ${statusTag} (wrapped in HTTP ${res.status}): ${wrappedErr.message}`,
             json,
             !wrappedErr.transient,
+            wrappedHttpStatus ?? res.status,
           );
           if (wrappedErr.transient && attempt < effectiveMaxTries && attemptElapsed < noRetryAbortThresholdMs) {
             const rawDelayMs = resolveRetryDelayMs(attempt, rateLimited, retryAfterHeader);
@@ -1511,13 +1551,14 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         const baseErr = err instanceof Error ? err : new Error(String(err));
         const rawErrJson = err instanceof ProviderResponseError ? err.rawJson : undefined;
         const nonRetryable = err instanceof ProviderResponseError ? err.nonRetryable : false;
+        const httpStatus = err instanceof ProviderResponseError ? err.httpStatus : undefined;
         const causeObj = (err as { cause?: { code?: string; message?: string } })?.cause;
         const causeCode = typeof causeObj?.code === 'string' ? causeObj.code : '';
         const causeMsg = typeof causeObj?.message === 'string' ? causeObj.message : '';
         const errDetail = `${baseErr.message}${causeCode ? ` [${causeCode}]` : ''}${causeMsg && !baseErr.message.includes(causeMsg) ? ` (${causeMsg})` : ''}`;
         lastErr =
-          rawErrJson || nonRetryable
-            ? new ProviderResponseError(errDetail, rawErrJson, nonRetryable)
+          rawErrJson || nonRetryable || httpStatus !== undefined
+            ? new ProviderResponseError(errDetail, rawErrJson, nonRetryable, httpStatus)
             : new Error(errDetail);
         const failedTry: FailedTry = { error: errDetail, elapsed_ms: attemptElapsed, json: rawErrJson ?? seenJson };
         onFailedTry?.(failedTry);
@@ -1816,7 +1857,18 @@ function parseLiveProviderResponse(
   const wrappedErr = extractWrappedProviderError(json);
   if (wrappedErr) {
     const statusTag = wrappedErr.code != null ? ` (status ${wrappedErr.code})` : '';
-    throw new Error(`FAIL-CLOSED: provider ${fam}/${req.model} error${statusTag}: ${wrappedErr.message}`);
+    const wrappedHttpStatus =
+      typeof wrappedErr.code === 'number' && wrappedErr.code >= 100 && wrappedErr.code < 600
+        ? wrappedErr.code
+        : typeof wrappedErr.code === 'string' && /^\d{3}$/.test(wrappedErr.code.trim())
+          ? Number(wrappedErr.code.trim())
+          : undefined;
+    throw new ProviderResponseError(
+      `FAIL-CLOSED: provider ${fam}/${req.model} error${statusTag}: ${wrappedErr.message}`,
+      json,
+      !wrappedErr.transient,
+      wrappedHttpStatus,
+    );
   }
   const callCost = extractCallCostEntry(fam, req, json);
 
