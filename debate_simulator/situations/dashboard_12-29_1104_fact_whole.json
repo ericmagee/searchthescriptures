@@ -1,0 +1,670 @@
+{
+ "name": "dashboard_12-29_1104_fact_whole",
+ "about": "The debate of 12-29 1104 from the Dashboard step to the result. MADE REPLIES of the two readers: the fact on Mary as carrier of the seed is sorted LINE, and they name it for one line of the DEFENDER that grants David’s seed in the flesh (line 9). All else as live. For the design of Wall 21591.",
+ "engine": "c3eb04f09",
+ "start": {
+  "material": "start_2026-12-29_1104.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "recorded": "live_debate_2026-12-29_1104.json.gz",
+ "recorded_else": "made",
+ "values": {
+  "judges": {
+   "spark": {
+    "D4": "NARROWED_SPARED",
+    "P1": "STANDS",
+    "P2": "STANDS",
+    "P3": "STANDS",
+    "P4": "STANDS",
+    "P5": "STANDS",
+    "P6": "STANDS",
+    "P7": "STANDS",
+    "P8": "STANDS",
+    "P9": "STANDS",
+    "P10": "STANDS",
+    "P11": "STANDS",
+    "ground": "OPEN",
+    "V1": "MEETS",
+    "V2": "MEETS",
+    "V3": "MEETS",
+    "V4": "MEETS",
+    "V5": "MEETS",
+    "V6": "MEETS",
+    "V7": "MEETS",
+    "V8": "MEETS",
+    "V9": "MEETS",
+    "V10": "MEETS",
+    "V11": "MEETS",
+    "V12": "MEETS",
+    "V13": "MEETS",
+    "V14": "MEETS",
+    "V15": "MEETS",
+    "V16": "MEETS",
+    "V17": "MEETS",
+    "V18": "MEETS",
+    "V19": "MEETS",
+    "V20": "MEETS",
+    "V21": "MEETS",
+    "V22": "MEETS",
+    "V23": "MEETS",
+    "V24": "MEETS",
+    "V25": "MEETS",
+    "V26": "MEETS",
+    "V27": "MEETS",
+    "V28": "MEETS",
+    "V29": "MEETS",
+    "V30": "MEETS",
+    "V31": "MEETS",
+    "V32": "MEETS",
+    "V33": "MEETS",
+    "V34": "MEETS",
+    "V35": "MEETS",
+    "V36": "MEETS",
+    "V37": "MEETS",
+    "V38": "MEETS",
+    "V39": "MEETS",
+    "V40": "MEETS",
+    "V41": "MEETS",
+    "V42": "MEETS",
+    "V43": "MEETS",
+    "V44": "MEETS",
+    "V45": "MEETS",
+    "V46": "MEETS",
+    "V47": "MEETS",
+    "V48": "MEETS",
+    "V49": "MEETS",
+    "V50": "MEETS",
+    "V51": "MEETS",
+    "V52": "MEETS",
+    "V53": "MEETS",
+    "V54": "MEETS",
+    "V55": "MEETS",
+    "V56": "MEETS",
+    "V57": "MEETS",
+    "V58": "MEETS",
+    "V59": "MEETS",
+    "V60": "MEETS",
+    "V61": "MEETS"
+   },
+   "sol": {
+    "D4": "NARROWED_SPARED",
+    "P1": "STANDS",
+    "P2": "STANDS",
+    "P3": "STANDS",
+    "P4": "STANDS",
+    "P5": "STANDS",
+    "P6": "STANDS",
+    "P7": "STANDS",
+    "P8": "STANDS",
+    "P9": "STANDS",
+    "P10": "STANDS",
+    "P11": "STANDS",
+    "ground": "OPEN",
+    "V1": "MEETS",
+    "V2": "MEETS",
+    "V3": "MEETS",
+    "V4": "MEETS",
+    "V5": "MEETS",
+    "V6": "MEETS",
+    "V7": "MEETS",
+    "V8": "MEETS",
+    "V9": "MEETS",
+    "V10": "MEETS",
+    "V11": "MEETS",
+    "V12": "MEETS",
+    "V13": "MEETS",
+    "V14": "MEETS",
+    "V15": "MEETS",
+    "V16": "MEETS",
+    "V17": "MEETS",
+    "V18": "MEETS",
+    "V19": "MEETS",
+    "V20": "MEETS",
+    "V21": "MEETS",
+    "V22": "MEETS",
+    "V23": "MEETS",
+    "V24": "MEETS",
+    "V25": "MEETS",
+    "V26": "MEETS",
+    "V27": "MEETS",
+    "V28": "MEETS",
+    "V29": "MEETS",
+    "V30": "MEETS",
+    "V31": "MEETS",
+    "V32": "MEETS",
+    "V33": "MEETS",
+    "V34": "MEETS",
+    "V35": "MEETS",
+    "V36": "MEETS",
+    "V37": "MEETS",
+    "V38": "MEETS",
+    "V39": "MEETS",
+    "V40": "MEETS",
+    "V41": "MEETS",
+    "V42": "MEETS",
+    "V43": "MEETS",
+    "V44": "MEETS",
+    "V45": "MEETS",
+    "V46": "MEETS",
+    "V47": "MEETS",
+    "V48": "MEETS",
+    "V49": "MEETS",
+    "V50": "MEETS",
+    "V51": "MEETS",
+    "V52": "MEETS",
+    "V53": "MEETS",
+    "V54": "MEETS",
+    "V55": "MEETS",
+    "V56": "MEETS",
+    "V57": "MEETS",
+    "V58": "MEETS",
+    "V59": "MEETS",
+    "V60": "MEETS",
+    "V61": "MEETS"
+   },
+   "chatgpt": {
+    "D4": "NARROWED_SPARED",
+    "P1": "STANDS",
+    "P2": "STANDS",
+    "P3": "STANDS",
+    "P4": "STANDS",
+    "P5": "STANDS",
+    "P6": "STANDS",
+    "P7": "STANDS",
+    "P8": "STANDS",
+    "P9": "STANDS",
+    "P10": "STANDS",
+    "P11": "STANDS",
+    "ground": "OPEN",
+    "V1": "MEETS",
+    "V2": "MEETS",
+    "V3": "MEETS",
+    "V4": "MEETS",
+    "V5": "MEETS",
+    "V6": "MEETS",
+    "V7": "MEETS",
+    "V8": "MEETS",
+    "V9": "MEETS",
+    "V10": "MEETS",
+    "V11": "MEETS",
+    "V12": "MEETS",
+    "V13": "MEETS",
+    "V14": "MEETS",
+    "V15": "MEETS",
+    "V16": "MEETS",
+    "V17": "MEETS",
+    "V18": "MEETS",
+    "V19": "MEETS",
+    "V20": "MEETS",
+    "V21": "MEETS",
+    "V22": "MEETS",
+    "V23": "MEETS",
+    "V24": "MEETS",
+    "V25": "MEETS",
+    "V26": "MEETS",
+    "V27": "MEETS",
+    "V28": "MEETS",
+    "V29": "MEETS",
+    "V30": "MEETS",
+    "V31": "MEETS",
+    "V32": "MEETS",
+    "V33": "MEETS",
+    "V34": "MEETS",
+    "V35": "MEETS",
+    "V36": "MEETS",
+    "V37": "MEETS",
+    "V38": "MEETS",
+    "V39": "MEETS",
+    "V40": "MEETS",
+    "V41": "MEETS",
+    "V42": "MEETS",
+    "V43": "MEETS",
+    "V44": "MEETS",
+    "V45": "MEETS",
+    "V46": "MEETS",
+    "V47": "MEETS",
+    "V48": "MEETS",
+    "V49": "MEETS",
+    "V50": "MEETS",
+    "V51": "MEETS",
+    "V52": "MEETS",
+    "V53": "MEETS",
+    "V54": "MEETS",
+    "V55": "MEETS",
+    "V56": "MEETS",
+    "V57": "MEETS",
+    "V58": "MEETS",
+    "V59": "MEETS",
+    "V60": "MEETS",
+    "V61": "MEETS"
+   }
+  }
+ },
+ "plug": [
+  {
+   "stage": "ORDER7_SORT_TERRA_C",
+   "reply": {
+    "items": [
+     {
+      "num": 1,
+      "note": "NONE",
+      "sort": "LINE",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G4690 sperma, genitive singular neuter noun; something sown, seed including male seed, offspring, or a remnant kept as for planting.",
+       "l3": "Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"; Luke 1:42 \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"",
+       "l4": "Romans names Jesus as David's seed; Luke attaches the house designation to Joseph, not Mary.",
+       "links": {
+        "l1": "The fleshly descent from David is said of Jesus.",
+        "l2": "The lexical range describes seed and offspring without identifying Mary as of David's house.",
+        "l3": "The house designation is attached to Joseph, while Mary is named as the virgin and addressed concerning the fruit of her womb."
+       },
+       "statement": "The fact concerns Mary's house, not the line of the person named in the topic. Romans attributes David's seed to Jesus, and Luke's house designation is attached to Joseph; neither row says of Mary what the fact says."
+      },
+      "person": "Mary"
+     }
+    ]
+   }
+  },
+  {
+   "stage": "ORDER7_SORT_TERRA_D",
+   "reply": {
+    "items": [
+     {
+      "num": 1,
+      "note": "NONE",
+      "sort": "LINE",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G4690 sperma, genitive singular neuter noun; something sown, seed including male seed, offspring, or a remnant kept as for planting.",
+       "l3": "Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"; Luke 1:42 \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"",
+       "l4": "L1 speaks of Jesus' descent; L3 names Joseph as of David's house but does not say that of Mary.",
+       "links": {
+        "l1": "The fleshly descent is predicated of Jesus.",
+        "l2": "The lexicon gives a range for seed, including male seed and offspring.",
+        "l3": "The house designation is attached to Joseph, and the womb blessing identifies Mary as mother."
+       },
+       "statement": "Mary is a named person other than the one whose father the topic asks about, and the fact places her in David's house. Romans speaks of Jesus' fleshly descent, while Luke attaches the house designation to Joseph; neither row states the fact about Mary."
+      },
+      "person": "Mary"
+     }
+    ]
+   }
+  },
+  {
+   "stage": "ORDER7_KEYSTONE_DEFENDER_TERRA_C",
+   "reply": {
+    "items": [
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[CR3] Matthew 1:16: \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "l2": "The full lexicon range and grammar for G3739 are not supplied.",
+       "l3": "[CR2] Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l4": "The cure leaves the claim intact; it grants no opposing row, and no fact is needed.",
+       "links": {
+        "l1": "The line retains the identification of Mary as the one of whom Jesus was born.",
+        "l2": "The unavailable gender statement is withdrawn as a lexicon cure.",
+        "l3": "The stated conception of the Holy Ghost remains untouched by that cure."
+       }
+      },
+      "num": 2,
+      "line": "- **G3739, under D4:** I withdraw my statement about its gender, which no served row gives. That \"of whom\" points to Mary is held by both sides, since you wrote \"The verse names Mary as the one he is born of\"."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[CR4] Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l2": "[CR4] *synerchomai* (G4905), \"to convene ... or (specially), cohabit (conjugally)\". Full range and grammar are not supplied.",
+       "l3": "[CR4] Matthew 1:25: \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"",
+       "l4": "The sense is granted alongside the stated timing; no opposing row is affirmed or fact needed.",
+       "links": {
+        "l1": "The line holds that the child was found before they came together.",
+        "l2": "The line grants the conjugal sense without granting a man's begetting.",
+        "l3": "The line holds that he knew her not until the birth."
+       }
+      },
+      "num": 3,
+      "line": "I grant that *synerchomai* (G4905), \"to come together\", can mean to \"cohabit (conjugally)\". D2 stands on that sense too: the child was found before it, and \"knew her not\" (Matthew 1:25) follows to the birth."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "Luke 1:27: \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "l2": "A lexicon entry and grammar for this line are not supplied.",
+       "l3": "[CR3] Luke 2:4: \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\"",
+       "l4": "Joseph's house is granted, not his begetting; no fact is needed.",
+       "links": {
+        "l1": "The line grants that David's house is stated of Joseph, as this opposing row states.",
+        "l2": "No lexicon entry is needed for this stated grant.",
+        "l3": "The reckoning through Joseph is stated without making him the biological father."
+       }
+      },
+      "num": 4,
+      "line": "I grant that the house of David is stated of Joseph and that the reckoning runs through him (Luke 2:4). That is the reckoning of D4."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR3] Hebrews 7:14: \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+       "l2": "[CR3] *prodēlos* (G4271), \"plain before all men\". Full range and grammar are not supplied.",
+       "l3": "[CR3] Luke 2:4: \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\"",
+       "l4": "The granted house is Joseph's, not a grant of begetting; no fact is needed.",
+       "links": {
+        "l1": "The line expressly holds that the Lord sprang out of Juda.",
+        "l2": "The line uses the supplied sense to discuss what was plain.",
+        "l3": "The block identifies the granted reckoned house as Joseph's Davidic house, also stated in Luke 1:27."
+       }
+      },
+      "num": 5,
+      "line": "*prodēlos* (G4271), \"plain before all men\". He sprang out of Juda, and I hold it. What was plain to men includes the reckoned house, which I grant."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[CR3] Galatians 4:29: \"But as then he that was born after the flesh persecuted him [that was born] after the Spirit, even so [it is] now.\"",
+       "l2": "A lexicon entry and grammar for this line are not supplied.",
+       "l3": "[CR3] Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\" [CR3] Luke 1:35: \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "l4": "The grant concerns Isaac, not Joseph; no opposing row is affirmed or fact needed.",
+       "links": {
+        "l1": "The line grants the Spirit's part in the example of Isaac.",
+        "l2": "No lexicon entry is needed to distinguish the example from the line's account of this child.",
+        "l3": "The line distinguishes Abraham's son from this child, for whom it names the Holy Ghost."
+       }
+      },
+      "num": 6,
+      "line": "Isaac is born \"after the Spirit\" and is borne to Abraham, so I grant that the Spirit's part can stand beside a man's. For this child the rows give more: she was found with child \"before they came together\" (Matthew 1:18), she asked how, knowing not a man (Luke 1:34), and the answer was the Holy Ghost (Luke 1:35)."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR4] Hebrews 7:14: \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+       "l2": "[CR4] *prodēlos* (G4271), \"plain before all men\". Full range and grammar are not supplied.",
+       "l3": "[CR4] Luke 2:4: \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\" [CR4] Luke 3:23: \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+       "l4": "Joseph's house is granted, while reckoning is distinguished from begetting; no fact is needed.",
+       "links": {
+        "l1": "The block addresses the Lord's evident origin from Juda.",
+        "l2": "The supplied gloss concerns what is plain before men.",
+        "l3": "The granted house is Joseph's Davidic house, also stated in Luke 1:27; the line distinguishes it from begetting."
+       }
+      },
+      "num": 7,
+      "line": "**[L4]** The public reckoning goes by the father's house, and that house is Joseph's, as I granted. Luke marks the sonship that carries it with \"as was supposed\". A reckoned house and a begetting are two things."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR4] Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l2": "[CR4] *synerchomai* (G4905), \"to convene ... or (specially), cohabit (conjugally)\". Full range and grammar are not supplied.",
+       "l3": "[CR4] Matthew 1:25: \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\" Luke 1:27: \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "l4": "The espousal is granted, not Joseph's knowing; no fact is needed.",
+       "links": {
+        "l1": "The line agrees that conception fell within Mary and Joseph's espousal and names the Holy Ghost as its source.",
+        "l2": "The line considers both supplied senses while holding that the child was found first.",
+        "l3": "The espousal is also stated in Luke 1:27; the line does not grant a knowing by Joseph."
+       }
+      },
+      "num": 8,
+      "line": "**[L4]** Acts shows the verb used of convening, and the lexicon also gives the conjugal sense. On either sense the child is found first. The challenger places the conception within the espousal. I agree that it falls there, between Luke 1:31 and Luke 1:42, and the source named for it is the Holy Ghost. A knowing by Joseph in that span is the challenger's inference."
+     },
+     {
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR3] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "[CR3] *sperma* (G4690), \"seed ... by implication, offspring\". Full range and grammar are not supplied.",
+       "l3": "[CR3] Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l4": "This grant stands beside a keystone with no begetter only if Mary is of David’s seed.",
+       "links": {
+        "l1": "The line expressly holds David's seed according to the flesh as common ground.",
+        "l2": "The supplied sense identifies the seed language addressed by the line.",
+        "l3": "The block's account of conception of the Holy Ghost is not taken back by the grant."
+       }
+      },
+      "num": 9,
+      "line": "- **C1:** David's seed according to the flesh is common ground. It names David and leaves Joseph to be shown."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[CR4] Hebrews 2:14: \"Forasmuch then as the children are partakers of flesh and blood, he also himself likewise took part of the same; that through death he might destroy him that had the power of death, that is, the devil;\"",
+       "l2": "[CR4] *sarx* (G4561), \"human nature ... a human being\". Full range and grammar are not supplied.",
+       "l3": "[CR4] Hebrews 2:16: \"For verily he took not on [him the nature of] angels; but he took on [him] the seed of Abraham. [took not...: Gr. taketh not hold of angels, but of the seed of Abraham he taketh hold]\" [CR4] 1 Corinthians 11:12: \"For as the woman [is] of the man, even so [is] the man also by the woman; but all things of God.\"",
+       "l4": "Flesh and Abraham's seed are held by the woman; no opposing row is affirmed or fact needed.",
+       "links": {
+        "l1": "The line holds that Christ has true flesh.",
+        "l2": "The supplied gloss relates to the flesh the line holds.",
+        "l3": "The line holds Abraham's seed and says he has it by the woman, without affirming an opposing keystone row."
+       }
+      },
+      "num": 10,
+      "line": "**[L4]** These give true flesh, Abraham's seed and likeness to his brethren, all of which I hold. He has them by the woman, and \"all things of God\"."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR3] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "[CR3] *sperma* (G4690), \"seed ... by implication, offspring\". Full range and grammar are not supplied.",
+       "l3": "[CR3] Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l4": "David's seed is granted alongside the keystone, not in place of it; no fact is needed.",
+       "links": {
+        "l1": "The line holds David's seed with the keystone by the Romans 1:3 block.",
+        "l2": "The supplied sense concerns the seed named in that block.",
+        "l3": "The same block retains conception of the Holy Ghost while explaining the fleshly line through Mary."
+       }
+      },
+      "num": 28,
+      "line": "- A reckoned house and David's seed stand with the keystone by D4 and the Romans 1:3 block."
+     }
+    ]
+   }
+  },
+  {
+   "stage": "ORDER7_KEYSTONE_DEFENDER_TERRA_D",
+   "reply": {
+    "items": [
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[CR3] Matthew 1:16: \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "l2": "No full lexicon entry or grammar supplied for this verse.",
+       "l3": "[CR3] Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l4": "A lexicon cure, not a keystone change or a grant of an opposing row; no fact listed.",
+       "links": {
+        "l1": "The verse names Mary as the one of whom Jesus was born.",
+        "l2": "No supplied entry establishes the withdrawn gender statement.",
+        "l3": "The verse states the source of what was conceived in Mary."
+       }
+      },
+      "num": 2,
+      "line": "- **G3739, under D4:** I withdraw my statement about its gender, which no served row gives. That \"of whom\" points to Mary is held by both sides, since you wrote \"The verse names Mary as the one he is born of\"."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[CR4] Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l2": "[CR4] *synerchomai* (G4905), \"to convene ... or (specially), cohabit (conjugally)\". Full entry and grammar not supplied.",
+       "l3": "[CR4] Matthew 1:25: \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"",
+       "l4": "The sense is granted without granting Joseph's begetting or an opposing row; no fact listed.",
+       "links": {
+        "l1": "The verse places the finding before they came together.",
+        "l2": "The supplied entry includes both convening and conjugal cohabitation.",
+        "l3": "The verse supplies the line's statement that he knew her not till the birth."
+       }
+      },
+      "num": 3,
+      "line": "I grant that *synerchomai* (G4905), \"to come together\", can mean to \"cohabit (conjugally)\". D2 stands on that sense too: the child was found before it, and \"knew her not\" (Matthew 1:25) follows to the birth."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR3] Luke 2:4: \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\"",
+       "l2": "No lexicon entry or grammar supplied for this verse.",
+       "l3": "Other side's keystone row, no round tag supplied: Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "l4": "Joseph's Davidic house is granted, not his begetting; no fact listed.",
+       "links": {
+        "l1": "The verse places Joseph in David's house and lineage.",
+        "l2": "No lexicon entry is needed for the stated grant.",
+        "l3": "The opposing row also states Joseph's house and Mary's espousal."
+       }
+      },
+      "num": 4,
+      "line": "I grant that the house of David is stated of Joseph and that the reckoning runs through him (Luke 2:4). That is the reckoning of D4."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR3] Hebrews 7:14: \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+       "l2": "[CR3] *prodēlos* (G4271), \"plain before all men\". Full entry and grammar not supplied.",
+       "l3": "[CR3] Luke 2:4: \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\"; other side's keystone row, no round tag supplied: Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "l4": "The grant of Joseph's reckoned house is not a grant of begetting; no fact listed.",
+       "links": {
+        "l1": "The verse states that the Lord sprang out of Juda.",
+        "l2": "The supplied gloss addresses what is evident.",
+        "l3": "In the paragraph the reckoned house is Joseph's Davidic house, also stated in Luke 1:27."
+       }
+      },
+      "num": 5,
+      "line": "*prodēlos* (G4271), \"plain before all men\". He sprang out of Juda, and I hold it. What was plain to men includes the reckoned house, which I grant."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[CR3] Galatians 4:29: \"But as then he that was born after the flesh persecuted him [that was born] after the Spirit, even so [it is] now.\"",
+       "l2": "No lexicon entry or grammar supplied for this verse.",
+       "l3": "[CR3] Genesis 21:2: \"For Sarah conceived, and bare Abraham a son in his old age, at the set time of which God had spoken to him.\"; [CR3] Luke 1:35: \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "l4": "The grant concerns Isaac, with a distinction for this child; no opposing row granted or fact listed.",
+       "links": {
+        "l1": "The verse supplies the phrase about birth after the Spirit.",
+        "l2": "No lexicon entry is supplied for this comparison.",
+        "l3": "The first verse concerns Abraham's son; the second gives the answer concerning Mary's child."
+       }
+      },
+      "num": 6,
+      "line": "Isaac is born \"after the Spirit\" and is borne to Abraham, so I grant that the Spirit's part can stand beside a man's. For this child the rows give more: she was found with child \"before they came together\" (Matthew 1:18), she asked how, knowing not a man (Luke 1:34), and the answer was the Holy Ghost (Luke 1:35)."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR4] Hebrews 7:14: \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+       "l2": "[CR4] *prodēlos* (G4271), \"plain before all men\". Full entry and grammar not supplied.",
+       "l3": "[CR4] Luke 2:4: \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\"; [CR4] Luke 3:23: \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+       "l4": "Joseph's Davidic house is granted, while reckoning is distinguished from begetting; no fact listed.",
+       "links": {
+        "l1": "The verse states that the Lord sprang out of Juda.",
+        "l2": "The supplied gloss addresses what is evident.",
+        "l3": "The verses identify Joseph's Davidic house and qualify the stated sonship as supposed."
+       }
+      },
+      "num": 7,
+      "line": "**[L4]** The public reckoning goes by the father's house, and that house is Joseph's, as I granted. Luke marks the sonship that carries it with \"as was supposed\". A reckoned house and a begetting are two things."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR4] Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l2": "[CR4] *synerchomai* (G4905), \"to convene ... or (specially), cohabit (conjugally)\". Full entry and grammar not supplied.",
+       "l3": "Other side's keystone row, no round tag supplied: Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "l4": "The espousal is affirmed, not Joseph's begetting; no fact listed.",
+       "links": {
+        "l1": "The verse identifies the espousal and states the source named in the line.",
+        "l2": "The supplied entry gives the two senses the line discusses.",
+        "l3": "The opposing row also states Mary's espousal to Joseph."
+       }
+      },
+      "num": 8,
+      "line": "**[L4]** Acts shows the verb used of convening, and the lexicon also gives the conjugal sense. On either sense the child is found first. The challenger places the conception within the espousal. I agree that it falls there, between Luke 1:31 and Luke 1:42, and the source named for it is the Holy Ghost. A knowing by Joseph in that span is the challenger's inference."
+     },
+     {
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR3] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "[CR3] *sperma* (G4690), \"seed ... by implication, offspring\". Full entry and grammar not supplied.",
+       "l3": "[CR3] Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l4": "This grant stands beside a keystone with no begetter only if Mary is of David’s seed.",
+       "links": {
+        "l1": "The opposing primary row states seed of David according to the flesh.",
+        "l2": "The supplied entry includes offspring in the range of seed.",
+        "l3": "The verse names Joseph son of David while stating the source of what was conceived in Mary."
+       }
+      },
+      "num": 9,
+      "line": "- **C1:** David's seed according to the flesh is common ground. It names David and leaves Joseph to be shown."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[CR4] Hebrews 2:14: \"Forasmuch then as the children are partakers of flesh and blood, he also himself likewise took part of the same; that through death he might destroy him that had the power of death, that is, the devil;\"",
+       "l2": "[CR4] *sarx* (G4561), \"human nature ... a human being\". Full entry and grammar not supplied.",
+       "l3": "[CR4] Hebrews 2:16: \"For verily he took not on [him the nature of] angels; but he took on [him] the seed of Abraham. [took not...: Gr. taketh not hold of angels, but of the seed of Abraham he taketh hold]\"; [CR4] 1 Corinthians 11:12: \"For as the woman [is] of the man, even so [is] the man also by the woman; but all things of God.\"",
+       "l4": "Flesh and Abraham's seed by the woman do not grant an opposing row or change D5; no fact listed.",
+       "links": {
+        "l1": "The verse states that he likewise took part of flesh and blood.",
+        "l2": "The supplied gloss includes human nature.",
+        "l3": "The verses name Abraham's seed and state that man is by the woman."
+       }
+      },
+      "num": 10,
+      "line": "**[L4]** These give true flesh, Abraham's seed and likeness to his brethren, all of which I hold. He has them by the woman, and \"all things of God\"."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR3] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "[CR3] *sperma* (G4690), \"seed ... by implication, offspring\". Full entry and grammar not supplied.",
+       "l3": "[CR3] Matthew 1:16: \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"; [CR3] Luke 2:4: \"And Joseph also went up from Galilee, out of the city of Nazareth, into Judaea, unto the city of David, which is called Bethlehem; (because he was of the house and lineage of David:)\"",
+       "l4": "The line holds David's seed alongside D5 rather than changing it; no fact listed.",
+       "links": {
+        "l1": "The cited Romans block states David's seed according to the flesh.",
+        "l2": "The supplied entry includes offspring in the range of seed.",
+        "l3": "The verses name Mary as the one of whom Jesus was born and place Joseph in David's house."
+       }
+      },
+      "num": 28,
+      "line": "- A reckoned house and David's seed stand with the keystone by D4 and the Romans 1:3 block."
+     }
+    ]
+   }
+  }
+ ]
+}

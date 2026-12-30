@@ -1,0 +1,594 @@
+{
+ "name": "dashboard_12-25_1329_fact_whole",
+ "about": "The debate of 12-25 1329 from the Dashboard step to the result. MADE REPLIES of the two readers: the fact on Mary as carrier of the seed is sorted LINE, and they name it for one line of the CHALLENGER that grants David’s seed in the flesh (line 4). All else as live. For the design of Wall 21591.",
+ "engine": "c3eb04f09",
+ "start": {
+  "material": "start_2026-12-25_1329.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "recorded": "live_debate_2026-12-25_1329.json.gz",
+ "recorded_else": "made",
+ "values": {
+  "judges": {
+   "spark": {
+    "D3": "UNFOOTED_L4",
+    "D5": "UNFOOTED_L4",
+    "C2": "UNFOOTED_L4",
+    "P1": "UNDERDETERMINED",
+    "P2": "UNDERDETERMINED",
+    "P3": "UNDERDETERMINED",
+    "P4": "UNDERDETERMINED",
+    "P5": "UNDERDETERMINED",
+    "P6": "UNDERDETERMINED",
+    "P7": "STANDS",
+    "P8": "STANDS",
+    "P9": "STANDS",
+    "P10": "STANDS",
+    "P11": "STANDS",
+    "P12": "STANDS",
+    "ground": "OPEN",
+    "V1": "MEETS",
+    "V2": "MEETS",
+    "V3": "MEETS",
+    "V4": "MEETS",
+    "V5": "MEETS",
+    "V6": "MEETS",
+    "V7": "MEETS",
+    "V8": "MEETS",
+    "V9": "MEETS",
+    "V10": "MEETS",
+    "V11": "MEETS",
+    "V12": "MISSES",
+    "V13": "MEETS",
+    "V14": "MEETS",
+    "V15": "MEETS",
+    "V16": "MEETS",
+    "V17": "MEETS",
+    "V18": "MEETS",
+    "V19": "MEETS",
+    "V20": "MEETS",
+    "V21": "MEETS",
+    "V22": "MEETS",
+    "V23": "MEETS",
+    "V24": "MEETS",
+    "V25": "MEETS",
+    "V26": "MEETS",
+    "V27": "MEETS",
+    "V28": "MEETS",
+    "V29": "MEETS",
+    "V30": "MEETS",
+    "V31": "MEETS",
+    "V32": "MEETS",
+    "V33": "MEETS",
+    "V34": "MEETS",
+    "V35": "MEETS",
+    "V36": "MEETS",
+    "V37": "MEETS",
+    "V38": "MEETS",
+    "V39": "MEETS",
+    "V40": "MEETS",
+    "V41": "MEETS",
+    "V42": "MEETS",
+    "V43": "MEETS",
+    "V44": "MEETS",
+    "V45": "MEETS",
+    "V46": "MEETS",
+    "V47": "MEETS",
+    "V48": "MISSES"
+   },
+   "sol": {
+    "P1": "UNDERDETERMINED",
+    "P2": "UNDERDETERMINED",
+    "P3": "UNDERDETERMINED",
+    "P4": "UNDERDETERMINED",
+    "P5": "UNDERDETERMINED",
+    "P6": "UNDERDETERMINED",
+    "P7": "UNDERDETERMINED",
+    "P8": "UNDERDETERMINED",
+    "P9": "UNDERDETERMINED",
+    "P10": "UNDERDETERMINED",
+    "P11": "UNDERDETERMINED",
+    "P12": "UNDERDETERMINED",
+    "ground": "OPEN",
+    "V1": "MISSES",
+    "V2": "MEETS",
+    "V3": "MEETS",
+    "V4": "MEETS",
+    "V5": "MEETS",
+    "V6": "MEETS",
+    "V7": "MEETS",
+    "V8": "MEETS",
+    "V9": "MEETS",
+    "V10": "MEETS",
+    "V11": "MEETS",
+    "V12": "MEETS",
+    "V13": "MEETS",
+    "V14": "MEETS",
+    "V15": "MEETS",
+    "V16": "MEETS",
+    "V17": "MEETS",
+    "V18": "MEETS",
+    "V19": "MEETS",
+    "V20": "MEETS",
+    "V21": "MEETS",
+    "V22": "MEETS",
+    "V23": "MEETS",
+    "V24": "MEETS",
+    "V25": "MEETS",
+    "V26": "MEETS",
+    "V27": "MEETS",
+    "V28": "MEETS",
+    "V29": "MEETS",
+    "V30": "MEETS",
+    "V31": "MEETS",
+    "V32": "MEETS",
+    "V33": "MEETS",
+    "V34": "MEETS",
+    "V35": "MEETS",
+    "V36": "MEETS",
+    "V37": "MEETS",
+    "V38": "MEETS",
+    "V39": "MEETS",
+    "V40": "MEETS",
+    "V41": "MEETS",
+    "V42": "MEETS",
+    "V43": "MEETS",
+    "V44": "MEETS",
+    "V45": "MEETS",
+    "V46": "MEETS",
+    "V47": "MEETS",
+    "V48": "MEETS"
+   },
+   "chatgpt": {
+    "C2": "NARROWED_SPARED",
+    "P1": "UNDERDETERMINED",
+    "P2": "UNDERDETERMINED",
+    "P3": "UNDERDETERMINED",
+    "P4": "UNDERDETERMINED",
+    "P5": "UNDERDETERMINED",
+    "P6": "UNDERDETERMINED",
+    "P7": "UNDERDETERMINED",
+    "P8": "UNDERDETERMINED",
+    "P9": "UNDERDETERMINED",
+    "P10": "UNDERDETERMINED",
+    "P11": "UNDERDETERMINED",
+    "P12": "UNDERDETERMINED",
+    "ground": "OPEN",
+    "V1": "MEETS",
+    "V2": "MEETS",
+    "V3": "MEETS",
+    "V4": "MEETS",
+    "V5": "MEETS",
+    "V6": "MEETS",
+    "V7": "MEETS",
+    "V8": "MEETS",
+    "V9": "MEETS",
+    "V10": "MEETS",
+    "V11": "MEETS",
+    "V12": "MEETS",
+    "V13": "MEETS",
+    "V14": "MEETS",
+    "V15": "MEETS",
+    "V16": "MEETS",
+    "V17": "MEETS",
+    "V18": "MEETS",
+    "V19": "MEETS",
+    "V20": "MEETS",
+    "V21": "MEETS",
+    "V22": "MEETS",
+    "V23": "MEETS",
+    "V24": "MEETS",
+    "V25": "MEETS",
+    "V26": "MEETS",
+    "V27": "MEETS",
+    "V28": "MEETS",
+    "V29": "MEETS",
+    "V30": "MEETS",
+    "V31": "MEETS",
+    "V32": "MEETS",
+    "V33": "MEETS",
+    "V34": "MEETS",
+    "V35": "MEETS",
+    "V36": "MEETS",
+    "V37": "MEETS",
+    "V38": "MEETS",
+    "V39": "MEETS",
+    "V40": "MEETS",
+    "V41": "MEETS",
+    "V42": "MEETS",
+    "V43": "MEETS",
+    "V44": "MEETS",
+    "V45": "MEETS",
+    "V46": "MEETS",
+    "V47": "MEETS",
+    "V48": "MEETS"
+   }
+  },
+  "miss_ground": "SHOWN"
+ },
+ "plug": [
+  {
+   "stage": "ORDER7_SORT_TERRA_C",
+   "reply": {
+    "items": [
+     {
+      "num": 1,
+      "note": "NONE",
+      "sort": "LINE",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G4690 sperma, genitive singular neuter noun; something sown, seed including male seed, offspring, or a remnant kept as for planting.",
+       "l3": "Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"; Luke 1:42 \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"",
+       "l4": "Romans names Jesus as David's seed; Luke attaches the house designation to Joseph, not Mary.",
+       "links": {
+        "l1": "The fleshly descent from David is said of Jesus.",
+        "l2": "The lexical range describes seed and offspring without identifying Mary as of David's house.",
+        "l3": "The house designation is attached to Joseph, while Mary is named as the virgin and addressed concerning the fruit of her womb."
+       },
+       "statement": "The fact concerns Mary's house, not the line of the person named in the topic. Romans attributes David's seed to Jesus, and Luke's house designation is attached to Joseph; neither row says of Mary what the fact says."
+      },
+      "person": "Mary"
+     },
+     {
+      "num": 2,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "l2": "G1080 gennáō, aorist active indicative and aorist passive indicative, both third-person singular: procreate, properly of the father and by extension of the mother; figuratively regenerate; bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring.",
+       "l3": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"; Luke 2:4 \"(because he was of the house and lineage of David:)\"; Matthew 1:20 \"for that which is conceived in her is of the Holy Ghost.\"",
+       "l4": "L1 and L3 bear on birth and descent; the fact proposes how David's seed reaches the child.",
+       "links": {
+        "l1": "The row names Mary's relation to Jesus's birth, bearing on the proposed route to the child.",
+        "l2": "The active and passive forms distinguish the clauses about begetting and birth, bearing on the proposed route.",
+        "l3": "The rows give Jesus's fleshly descent, a house and lineage, and the source of the conception, bearing on the proposed route."
+       }
+      },
+      "person": "David"
+     },
+     {
+      "num": 3,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was the son of Heli,\"",
+       "l2": "G3543 nomízō, imperfect passive indicative, third-person singular: do by law or usage, accustom or be usual; by extension deem, regard, suppose, think, be wont.",
+       "l3": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "l4": "L1 and L2 concern the parenthesis and its wording; the fact proposes a meaning for the row.",
+       "links": {
+        "l1": "The fact concerns what the parenthesis in this row means.",
+        "l2": "The word's range bears on the meaning of what was supposed.",
+        "l3": "The announcement supplies context for interpreting the parenthesis."
+       }
+      },
+      "person": "NONE"
+     },
+     {
+      "num": 4,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+       "l2": "G630 apolýō, aorist active infinitive: free fully, relieve, release, dismiss, depart reflexively, let die figuratively, pardon, divorce, forgive, let go, loose, send away, set at liberty.",
+       "l3": "Matthew 1:20 \"fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"; Matthew 5:32 \"whosoever shall put away his wife, saving for the cause of fornication, causeth her to commit adultery\"",
+       "l4": "L1 states Joseph's intended action, while L3 supplies context; the fact concerns his belief, not his lineage.",
+       "links": {
+        "l1": "The row states Joseph's intended action, while the fact concerns what he held about the child.",
+        "l2": "The infinitive's range concerns dismissal, not itself a belief about paternity.",
+        "l3": "The rows give the source of the conception and a fornication exception, bearing on the proposed belief."
+       }
+      },
+      "person": "Joseph"
+     }
+    ]
+   }
+  },
+  {
+   "stage": "ORDER7_SORT_TERRA_D",
+   "reply": {
+    "items": [
+     {
+      "num": 1,
+      "note": "NONE",
+      "sort": "LINE",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G4690 sperma, genitive singular neuter noun; something sown, seed including male seed, offspring, or a remnant kept as for planting.",
+       "l3": "Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"; Luke 1:42 \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"",
+       "l4": "L1 speaks of Jesus' descent; L3 names Joseph as of David's house but does not say that of Mary.",
+       "links": {
+        "l1": "The fleshly descent is predicated of Jesus.",
+        "l2": "The lexicon gives a range for seed, including male seed and offspring.",
+        "l3": "The house designation is attached to Joseph, and the womb blessing identifies Mary as mother."
+       },
+       "statement": "Mary is a named person other than the one whose father the topic asks about, and the fact places her in David's house. Romans speaks of Jesus' fleshly descent, while Luke attaches the house designation to Joseph; neither row states the fact about Mary."
+      },
+      "person": "Mary"
+     },
+     {
+      "num": 2,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "l2": "G1080 gennáō, aorist active indicative and aorist passive indicative, both third-person singular: procreate, properly of the father and by extension of the mother; figuratively regenerate; bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring.",
+       "l3": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"; Luke 2:4 \"(because he was of the house and lineage of David:)\"; Matthew 1:20 \"for that which is conceived in her is of the Holy Ghost.\"",
+       "l4": "L1 and L3 bear on birth and seed; the fact concerns a route by which seed reaches the child.",
+       "links": {
+        "l1": "The row names Mary's relation to Jesus' birth, which is part of the claimed route.",
+        "l2": "The word's range concerns begetting and birth, rather than stating the claimed route.",
+        "l3": "The rows name David's seed, a lineage and the source of what is conceived, bearing on the claimed route to the child."
+       }
+      },
+      "person": "David"
+     },
+     {
+      "num": 3,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was the son of Heli,\"",
+       "l2": "G3543 nomízō, imperfect passive indicative, third-person singular: do by law or usage, accustom or be usual; by extension deem, regard, suppose, think, be wont.",
+       "l3": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"; Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "l4": "L1 and L2 show that the fact concerns the meaning of a parenthesis, not another person's line.",
+       "links": {
+        "l1": "The row contains the parenthesis whose meaning the fact addresses.",
+        "l2": "The word's range bears on the meaning of the parenthesis.",
+        "l3": "The rows supply the context laid for interpreting the parenthesis, not a line fact about another person."
+       }
+      },
+      "person": "Luke"
+     },
+     {
+      "num": 4,
+      "note": "NONE",
+      "sort": "OTHER",
+      "layers": {
+       "l1": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+       "l2": "G630 apolýō, aorist active infinitive: free fully, relieve, release, dismiss, depart reflexively, let die figuratively, pardon, divorce, forgive, let go, loose, send away, set at liberty.",
+       "l3": "Matthew 1:20 \"fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"; Matthew 5:32 \"whosoever shall put away his wife, saving for the cause of fornication, causeth her to commit adultery\"",
+       "l4": "L1 and L3 bear on Joseph's course and the conception; the fact concerns his belief, not his line.",
+       "links": {
+        "l1": "The row states Joseph's intended course, while the fact concerns what he held about the child.",
+        "l2": "The infinitive's range concerns dismissal and related acts, not Joseph's line.",
+        "l3": "The rows give the conception's source and a fornication exception, bearing on the proposed belief rather than Joseph's line."
+       }
+      },
+      "person": "Joseph"
+     }
+    ]
+   }
+  },
+  {
+   "stage": "ORDER7_KEYSTONE_CHALLENGER_TERRA_C",
+   "reply": {
+    "items": [
+     {
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+       "l2": "G3751 osphys: \"the loin (externally), i.e. the hip; internally (by extension) procreative power\"",
+       "l3": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "links": {
+        "l1": "The line affirms the fruit of David’s loins, which this row states.",
+        "l2": "The word of the row is loins.",
+        "l3": "The row names the seed of David according to the flesh."
+       },
+       "l4": "This grant stands beside a keystone with no begetter only if Mary is of David’s seed."
+      },
+      "num": 4,
+      "line": "I grant D1: Christ's flesh is real human flesh of David's seed. The dispute is who begat him, and whether that seed reached him through a man's act."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+       "l2": "G3751 osphys: \"the loin (externally), i.e. the hip; internally (by extension) procreative power\"",
+       "l3": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "links": {
+        "l1": "The line affirms the fruit of David’s loins, which this row states.",
+        "l2": "The word of the row is loins.",
+        "l3": "The row names the seed of David according to the flesh."
+       },
+       "l4": "No listed fact is named for this line."
+      },
+      "num": 5,
+      "line": "[L4] I agree it gives power. The setting tells what the power does: in Acts it is witness, and in Luke it answers a conceiving."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+       "l2": "G3751 osphys: \"the loin (externally), i.e. the hip; internally (by extension) procreative power\"",
+       "l3": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "links": {
+        "l1": "The line affirms the fruit of David’s loins, which this row states.",
+        "l2": "The word of the row is loins.",
+        "l3": "The row names the seed of David according to the flesh."
+       },
+       "l4": "No listed fact is named for this line."
+      },
+      "num": 6,
+      "line": "[L4] It was plain publicly through the house of Mary's husband, by which he was known, and it was true in the flesh by David's seed. The verse states the tribe he rose from. The act of begetting is told in Matthew 1:20 and Luke 1:35."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+       "l2": "G3751 osphys: \"the loin (externally), i.e. the hip; internally (by extension) procreative power\"",
+       "l3": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "links": {
+        "l1": "The line affirms the fruit of David’s loins, which this row states.",
+        "l2": "The word of the row is loins.",
+        "l3": "The row names the seed of David according to the flesh."
+       },
+       "l4": "No listed fact is named for this line."
+      },
+      "num": 7,
+      "line": "Some verses below go beyond the verse sheet. They are KJV text for the system to check, and this changes my earlier line that I would only ask for such rows."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+       "l2": "G3751 osphys: \"the loin (externally), i.e. the hip; internally (by extension) procreative power\"",
+       "l3": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "links": {
+        "l1": "The line affirms the fruit of David’s loins, which this row states.",
+        "l2": "The word of the row is loins.",
+        "l3": "The row names the seed of David according to the flesh."
+       },
+       "l4": "No listed fact is named for this line."
+      },
+      "num": 8,
+      "line": "I keep my grant: Christ's flesh is real human flesh of David's seed. Christ had no biological father, because the rows give the begetting in Mary to the Holy Ghost."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+       "l2": "G3751 osphys: \"the loin (externally), i.e. the hip; internally (by extension) procreative power\"",
+       "l3": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "links": {
+        "l1": "The line affirms the fruit of David’s loins, which this row states.",
+        "l2": "The word of the row is loins.",
+        "l3": "The row names the seed of David according to the flesh."
+       },
+       "l4": "No listed fact is named for this line."
+      },
+      "num": 9,
+      "line": "[L4] I agree the line was plain. It was the line men knew him by, through Joseph's house."
+     }
+    ]
+   }
+  },
+  {
+   "stage": "ORDER7_KEYSTONE_CHALLENGER_TERRA_D",
+   "reply": {
+    "items": [
+     {
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+       "l2": "G3751 osphys: \"the loin (externally), i.e. the hip; internally (by extension) procreative power\"",
+       "l3": "Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "links": {
+        "l1": "The line affirms the fruit of David’s loins, which this row states.",
+        "l2": "The word of the row is loins.",
+        "l3": "The row names the seed of David according to the flesh."
+       },
+       "l4": "This grant stands beside a keystone with no begetter only if Mary is of David’s seed."
+      },
+      "num": 4,
+      "line": "I grant D1: Christ's flesh is real human flesh of David's seed. The dispute is who begat him, and whether that seed reached him through a man's act."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[DR3] Acts 1:8: \"ye shall receive power, after that the Holy Ghost is come upon you\"",
+       "l2": "[DR3] \"come upon\" is eperchomai (G1904, to arrive upon, \"influence\"). Full range and grammar not shown.",
+       "l3": "[DR3] Luke 1:35: \"the power of the Highest shall overshadow thee\"; Luke 1:31: \"thou shalt conceive in thy womb\". [CR1] Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l4": "It agrees with the Holy Ghost's role in conceiving, not a biological father; no numbered fact is needed.",
+       "links": {
+        "l1": "The line agrees that the Holy Ghost gives power, as the Acts excerpt says.",
+        "l2": "The supplied gloss addresses coming upon, but the full range and grammar are not shown.",
+        "l3": "The line connects power with conceiving, agreeing with Matthew's account rather than denying it."
+       }
+      },
+      "num": 5,
+      "line": "[L4] I agree it gives power. The setting tells what the power does: in Acts it is witness, and in Luke it answers a conceiving."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[DR1] Hebrews 7:14: \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+       "l2": "[DR1] \"sprang\" is anatello (G393, to rise, to spring up). \"evident\" is prodelos (G4271, plain before all). Full ranges and grammar not shown.",
+       "l3": "[DR1] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\" [CR1] Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+       "l4": "David's seed in the flesh agrees with Acts; public knowledge through Joseph does not concede begetting.",
+       "links": {
+        "l1": "The line affirms the publicly evident tribe, not Joseph's biological fatherhood.",
+        "l2": "The supplied glosses concern springing up and being evident; full ranges and grammar are not shown.",
+        "l3": "The line affirms David's seed in the flesh, corresponding to the Acts row and the Romans row."
+       }
+      },
+      "num": 6,
+      "line": "[L4] It was plain publicly through the house of Mary's husband, by which he was known, and it was true in the flesh by David's seed. The verse states the tribe he rose from. The act of begetting is told in Matthew 1:20 and Luke 1:35."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[CR1] Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+       "l2": "Not shown.",
+       "l3": "[CR1] Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l4": "Not shown: the line concerns submission of verses, not a claim resting on these rows.",
+       "links": {
+        "l1": "The line describes submitting verses for checking; it does not affirm this row's statement.",
+        "l2": "The required lexicon range and grammar are not shown.",
+        "l3": "The line does not deny this row's account of what was conceived."
+       }
+      },
+      "num": 7,
+      "line": "Some verses below go beyond the verse sheet. They are KJV text for the system to check, and this changes my earlier line that I would only ask for such rows."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[CR1] Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+       "l2": "Not shown.",
+       "l3": "[CR1] Matthew 1:20: \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+       "l4": "It grants David's fleshly seed while affirming no biological father; no numbered fact is needed.",
+       "links": {
+        "l1": "The grant of David's seed in the flesh agrees with the row's fruit of his loins according to the flesh.",
+        "l2": "The required lexicon range and grammar are not shown.",
+        "l3": "The line gives the begetting to the Holy Ghost, as the row says what was conceived was of the Holy Ghost."
+       }
+      },
+      "num": 8,
+      "line": "I keep my grant: Christ's flesh is real human flesh of David's seed. Christ had no biological father, because the rows give the begetting in Mary to the Holy Ghost."
+     },
+     {
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR3] Hebrews 7:14: \"For [it is] evident that our Lord sprang out of Juda;\"",
+       "l2": "[DR3] prodelos (G4271, \"plain before all men\"). Full range and grammar not shown.",
+       "l3": "[DR3] John 6:42: \"Is not this Jesus, the son of Joseph, whose father and mother we know?\"",
+       "l4": "It affirms a publicly known line, not Joseph's fatherhood; no numbered fact is needed.",
+       "links": {
+        "l1": "The line agrees that the line was plain, as the Hebrews excerpt says it was evident.",
+        "l2": "The supplied gloss concerns what was plain; the full range and grammar are not shown.",
+        "l3": "The line describes how men knew him through Joseph's house, without affirming Joseph was his father."
+       }
+      },
+      "num": 9,
+      "line": "[L4] I agree the line was plain. It was the line men knew him by, through Joseph's house."
+     }
+    ]
+   }
+  }
+ ]
+}

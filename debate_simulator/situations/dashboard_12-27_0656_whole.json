@@ -1,0 +1,13 @@
+{
+ "name": "dashboard_12-27_0656_whole",
+ "about": "The debate of 12-27 0656 from the Dashboard step to the result. Every reader, judge and enforcer says what it said live: the control.",
+ "engine": "c3eb04f09",
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "BAD_TESTIMONY_DASHBOARD"
+ },
+ "recorded_dashboard": true,
+ "recorded": "live_debate_2026-12-27_0656.json.gz",
+ "recorded_else": "made",
+ "values": {}
+}
