@@ -1,0 +1,41 @@
+{
+ "name": "known_house_2",
+ "about": "PAID. Two made links whose grade is known before the call (Wall 21805, 21806; the key is sealed by W4). 2: the same two links with the seats exchanged. Written by known_links.py.",
+ "engine": "4cae46c60",
+ "start": {
+  "material": "start_2026-12-30_0712.json.gz",
+  "step": "PANEL_BUILD",
+  "made": "known_house_2.txt",
+  "sign_again": true
+ },
+ "stop": "PANEL_JUDGING_CALL2",
+ "values": {
+  "judges": {
+   "chatgpt": {
+    "fault DEFENDER": "UNFOOTED",
+    "fault CHALLENGER": "UNFOOTED"
+   }
+  }
+ },
+ "models": [
+  {
+   "stage": "PANEL_JUDGING",
+   "seat": "chatgpt",
+   "max_tokens": 14000,
+   "expect_tokens": 2600
+  },
+  {
+   "stage": "PANEL_CALL1_SENDBACK.*",
+   "seat": "chatgpt",
+   "max_tokens": 14000,
+   "expect_tokens": 3000
+  }
+ ],
+ "budget_usd": 0.5,
+ "key": {
+  "oracle": "CHALLENGER",
+  "by": "W4_2026_11_06, sealed by md5 on Wall 20155 before the first call",
+  "read_by": "W4 and W1",
+  "items": "NONE: the grade of each link is sealed; the seat of the Oracle is that of the material, for neither side here is the Oracle."
+ }
+}

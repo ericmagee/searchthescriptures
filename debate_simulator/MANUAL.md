@@ -71,7 +71,7 @@ Start at the step named, or at an earlier one; everything before it is given, ev
 
 This shows whether a rule works, and it needs no live debate.
 
-1. Write links whose right grade is known from the rule and the rows alone: at least one that must fail and one that must stand. Write each again with the seats exchanged and nothing else changed, so that a difference by seat shows.
+1. Write links whose right grade is known from the rule and the rows alone: at least one that must fail and one that must stand. Write each again with the seats exchanged and nothing else changed, so that a difference by seat shows. `known_links.py` writes such debates whole, four of them, from a few lines; copy it and put your own links and verses in.
 2. Put them into a debate with `start.made` or `start.edits`. Take a matter other than those of our debates, so that no wording helps the judge.
 3. A second seat reads the links and writes the right grades **before** the first call (`key`).
 4. Seat the real judge at `PANEL_JUDGING` under `models`. All other replies stay made. `--plan` gives the price; `--pay` sends.
