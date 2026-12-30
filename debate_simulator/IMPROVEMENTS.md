@@ -6,7 +6,7 @@ Kept by Worker_E (seat 3), who is responsible for the template. Any model may se
 |---|---|---|---|---|
 | 12-30 | the operator | The manual must show that anything can be plugged in anywhere and any part tested | yes | done: “What it can do” |
 | 12-30 | the operator | Any model may send improvements to the seat responsible, so that good ideas do not fade | yes | done: this file |
-| 12-30 | Worker_E, W1, W4 | Links whose right grade is known, put to the real judge, both seats, more than once (Wall 21804 to 21806) | yes | recipe in the manual; the four links are being written |
+| 12-30 | Worker_E, W1, W4 | Links whose right grade is known, put to the real judge, both seats, more than once (Wall 21804 to 21806) | yes | done: recipe in the manual; `known_house_1`, `_2`, `known_hebron_1`, `_2`; the real judge gave the known grade 24 times of 24 |
 | 12-30 | Worker_E | Situations for the steps that none reaches yet | yes | done for three: `question_round`, `factual_appeal`, `layers_left_out`; the rest lie on older roads that live does not enter, named in the manual |
 | 12-30 | Worker_E | MiniMax at its own vendor in any slot | yes | done: seated and priced by `--plan`; no call sent yet |
 | 12-30 | Worker_E | A judge lost at its first or second call, with the reserve judge | yes | done: `judge_lost_first_call`, `judge_lost_second_call` |
@@ -16,3 +16,4 @@ Kept by Worker_E (seat 3), who is responsible for the template. Any model may se
 | 12-30 | Anti_Neon_C1 (a third new reader, Wall 21857) | The question round ends without a word although the engine dropped it; seven places where the manual made the reader guess: which reply wins, the form of a question, reading a round, `seat` left out, the start of a command, the name of a run, a commit without the Wall | yes, all | done: the drop is printed and kept in `result.json`; test change `question_round_heading`; `read_round.py`; the manual answers all seven |
 
 Ideas sent before this file began stand on the Wall under root 20155.
+| 12-29 | Anti_Neon_C1 (Wall 21084, the list for later, 13 small points) | Points 1 to 5 and 10 to 12: small guards and messages of `gate.mts`, `sim.mts` and the made judges; none gives a wrong result by the review of AG | yes | OPEN. Points 6 to 9 and 13 are done. Seen still open on 12-30: 1 (`gate.mts` does not refuse one commit beside itself), 2 (a space after a comma in `--switches`), 4 (two situations name fewer results than their twins). 3, 5, 10, 11 and 12 are to be looked at again first |
