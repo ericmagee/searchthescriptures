@@ -52,6 +52,8 @@ import {
   type CanonicalKjvRefSpan,
   overrideTwoApproversEnabled,
 } from './panel_pipeline.ts';
+import { parseWeighed, ROWS_NOT_WEIGHED_LABEL, weighFirstRowsDefects } from './weigh_first_rows.ts';
+import type { WeighedRow } from './weigh_first_rows.ts';
 import {
   coerceLinksToObject,
   fourLayersRequired,
@@ -292,7 +294,7 @@ export interface CanonicalLink {
 }
 
 export type MeaningRuling = 'AGREES' | 'RULED AGAINST' | 'UNFOOTED';
-export type WeighFirstLackLabel = 'ROWS NOT ANSWERED' | 'RULING AND GRADE DIFFER' | 'NO OTHER LINK NAMED';
+export type WeighFirstLackLabel = 'ROWS NOT ANSWERED' | 'RULING AND GRADE DIFFER' | 'NO OTHER LINK NAMED' | 'ROWS NOT WEIGHED';
 
 export interface LedgerMeaningEntry {
   side: LedgerSide;
@@ -474,6 +476,8 @@ export interface LedgerCollisionEntry {
   pressed_verse?: string;
   quoted_answer?: string;
   why_not_fit?: string;
+  /** The rows of each side at each pressed verse, written before the layers (`weigh_first_rows.ts`). */
+  weighed?: WeighedRow[];
   meanings?: LedgerMeaningEntry[];
   both_agree?: string;
   rows_answered?: LedgerRowAnsweredEntry[];
@@ -993,6 +997,7 @@ export interface LedgerDefect {
     | 'CIRCULAR_GROUND_NOT_QUOTED'
     | 'OVERRIDE_GROUND_NOT_SHOWN'
     | 'OTHER_LINK_NOT_NAMED'
+    | 'ROWS_NOT_WEIGHED'
     | 'UNDECIDED_PRESSES_RETURN'
     | 'OPEN_CASE_RETURN'
     | 'OPEN_WORDS_RETURN'
@@ -2648,6 +2653,7 @@ export function parseJudgeLedgerJson(
       const meanings = parseMeaningsField(it.meanings);
       const bothAgree = typeof it.both_agree === 'string' && it.both_agree.trim() ? it.both_agree.trim() : undefined;
       const rowsAnswered = parseRowsAnsweredField(it.rows_answered);
+      const weighed = parseWeighed(it.weighed);
       return {
         id,
         ...(targetSideRaw ? { target_side: targetSideRaw } : {}),
@@ -2658,6 +2664,7 @@ export function parseJudgeLedgerJson(
         ...(typeof it.pressed_verse === 'string' ? { pressed_verse: it.pressed_verse.trim() } : {}),
         ...(typeof it.quoted_answer === 'string' ? { quoted_answer: it.quoted_answer.trim() } : {}),
         ...(typeof it.why_not_fit === 'string' ? { why_not_fit: it.why_not_fit.trim() } : {}),
+        ...(weighed ? { weighed } : {}),
         ...(meanings ? { meanings } : {}),
         ...(bothAgree ? { both_agree: bothAgree } : {}),
         ...(rowsAnswered ? { rows_answered: rowsAnswered } : {}),
@@ -4741,6 +4748,7 @@ export function isWeighFirstFormDefect(d: { code?: string } | null | undefined):
     c === 'CIRCULAR_GROUND_NOT_QUOTED' ||
     c === 'OVERRIDE_GROUND_NOT_SHOWN' ||
     c === 'OTHER_LINK_NOT_NAMED' ||
+    c === 'ROWS_NOT_WEIGHED' ||
     c === 'SILENCE_IS_THE_ONLY_GROUND'
   );
 }
@@ -5247,6 +5255,7 @@ export function stampUnresolvedWeighFirstLacks(
     if (d.code === 'WEIGH_FIRST_ROWS_NOT_ANSWERED') label = ROWS_NOT_ANSWERED_LABEL;
     else if (d.code === 'WEIGH_FIRST_RULING_GRADE_DIFFER') label = RULING_AND_GRADE_DIFFER_LABEL;
     else if (d.code === 'OTHER_LINK_NOT_NAMED') label = NO_OTHER_LINK_NAMED;
+    else if (d.code === 'ROWS_NOT_WEIGHED') label = ROWS_NOT_WEIGHED_LABEL;
     if (!label) continue;
     let set = lacksById.get(idUp);
     if (!set) {
@@ -5263,6 +5272,7 @@ export function stampUnresolvedWeighFirstLacks(
     if (set.has(ROWS_NOT_ANSWERED_LABEL)) arr.push(ROWS_NOT_ANSWERED_LABEL);
     if (set.has(RULING_AND_GRADE_DIFFER_LABEL)) arr.push(RULING_AND_GRADE_DIFFER_LABEL);
     if (set.has(NO_OTHER_LINK_NAMED)) arr.push(NO_OTHER_LINK_NAMED);
+    if (set.has(ROWS_NOT_WEIGHED_LABEL)) arr.push(ROWS_NOT_WEIGHED_LABEL);
     return arr;
   };
 
@@ -5702,6 +5712,7 @@ export function validateJudgeLedger(
     if (checkWeighFirst) {
       defects.push(...validateWeighFirstCollision(c, rounds, checklist, opts?.kjvTextByRef));
     }
+    defects.push(...weighFirstRowsDefects(c, rounds, checklist, opts?.kjvTextByRef));
     if (c.grade !== 'DEFENDER_LINK_BROKEN' && c.grade !== 'CHALLENGER_LINK_BROKEN') continue;
     const brokenSide: LedgerSide = c.grade === 'DEFENDER_LINK_BROKEN' ? 'DEFENDER' : 'CHALLENGER';
     const brokenLinkId =

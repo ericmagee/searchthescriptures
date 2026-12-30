@@ -152,7 +152,7 @@ test('OWC-10 the form of the first asking shows the field once, in the layers of
       assert.equal(off[i].includes('open_words'), false);
       const at = page.indexOf(FIELD), item = page.slice(page.lastIndexOf('{"id":"P', at));
       assert.match(item, /^\{"id":"P1",[^\n]*?"layers":\{"open_words"/);
-      assert.match(item.split(/\{"id":"|\]/)[1] ?? '', /UNDERDETERMINED/);
+      assert.match(item.split('{"id":"')[1] ?? '', /UNDERDETERMINED/);
     });
   } finally { RULES.forEach((n, i) => (was[i] === undefined ? delete process.env[n] : (process.env[n] = was[i]))); }
 });

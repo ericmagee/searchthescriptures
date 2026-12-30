@@ -1,3 +1,4 @@
+import { correctedItLine, noBesideAgreeLine, ownSheetQuestionsEnabled, ownSheetQuestionsOn } from './own_sheet_questions.ts';
 import { answerRefused, refusedLineOf, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
 import { displaySeatName } from './model_display_names.ts';
 import {
@@ -5557,13 +5558,7 @@ export function formatDashboardPartABlock(
           lines.push(`ENTERED CONCEDED: LINK ${ec.id}, by lines ${joinedNums.join(', ')}`);
           for (const jl of sideO7Joined) {
             lines.push(`[${jl.round}] "${jl.line}"`);
-            const factSentence =
-              jl.facts.length > 1
-                ? `To hold it beside its own keystone, that side takes for granted: ${jl.facts.map(f => `"${f}"`).join(' and ')}. Two checks found no row that side quoted that states either.`
-                : `To hold it beside its own keystone, that side takes for granted: "${jl.facts[0] || jl.terra_c_fact}". Two checks found no row that side quoted that states it.`;
-            lines.push(
-              `This line affirms as that side's own position what ${order7RowLaidWords(jl)}. ${factSentence}`,
-            );
+            lines.push(groundOfJoinedLine(jl));
             lines.push(formatOrder7ReaderLayersLine('First reading', jl.terra_c_layers));
             lines.push(formatOrder7ReaderLayersLine('Second reading', jl.terra_d_layers));
             for (const l1Line of buildOrder7L1WholeVerseLines(jl, kjvMap)) {
@@ -10943,6 +10938,28 @@ export function keystoneOverrideQuotesAnyOfThree(
   return false;
 }
 
+/** The ground that the page prints under a line that concedes a keystone. */
+function groundOfJoinedLine(jl: Order7JoinedLineRecord): string {
+  const factSentence =
+    jl.facts.length > 1
+      ? `To hold it beside its own keystone, that side takes for granted: ${jl.facts.map(f => `"${f}"`).join(' and ')}. Two checks found no row that side quoted that states either.`
+      : `To hold it beside its own keystone, that side takes for granted: "${jl.facts[0] || jl.terra_c_fact}". Two checks found no row that side quoted that states it.`;
+  return `This line affirms as that side's own position what ${order7RowLaidWords(jl)}. ${factSentence}`;
+}
+
+/** The ground of a keystone entry as the page gives it: each entered line, and under a joined line what it affirms and the fact not stated. */
+function groundOfEntry(state: BadTestimonyDashboardState | null | undefined, side: BadTestimonySide, nums: number[]): string {
+  const o7 = state?.order7_keystone?.[side];
+  const said = [
+    ...(o7?.joined_lines || []).map(j => ({ num: j.line_num, text: `[${j.round}] "${j.line}" ${groundOfJoinedLine(j)}` })),
+    ...(o7?.own_words_lines || []).map(w => ({ num: w.line_num, text: `[${w.round}] "${w.line}"` })),
+  ].filter(x => nums.includes(x.num));
+  return said.length > 0 ? said.map(x => x.text).join(' ') : `line${nums.length > 1 ? 's' : ''} ${nums.join(', ')} of the page`;
+}
+
+/** What a judge wrote with its NO in THE ACKNOWLEDGMENT. */
+const noAnswerOf = (a: JudgeAcknowledgmentItem | undefined): string => String(a?.reason || a?.ground || a?.layers?.l4 || 'NO').trim();
+
 /**
  * Draft 11 B3 & Part Three #16: validates `concede_answers` against `entered_conceded_links`
  * and (for judges / Final Oversight ONLY, NEVER the Central Enforcer) compares `AGREE`/`OVERRIDE`
@@ -11141,7 +11158,7 @@ export function validateConcedeAnswersVsAcknowledgment(
       const counted = concededByBoth(ec) ? sideEntries : [];
       const left = counted.reduce((n, se) => n + (resolveAckForEntry(se.num, se.quote)?.against === 'NO' ? 0 : se.count), 0);
       if (own.length > 0 && own.every(n => ackByNum.get(n)?.against === 'NO') && left <= 2) {
-        defects.push({ link_id: idUp, code: 'AGREE_WITH_ACK_NO', reason: `AGREE on LINK ${idUp} beside NO in THE ACKNOWLEDGMENT on line(s) [${own.join(', ')}].`, send_line: agreeWithNoLine(idUp, own) });
+        defects.push({ link_id: idUp, code: 'AGREE_WITH_ACK_NO', reason: `AGREE on LINK ${idUp} beside NO in THE ACKNOWLEDGMENT on line(s) [${own.join(', ')}].`, send_line: ownSheetQuestionsOn(ec.side) ? noBesideAgreeLine(idUp, own.map(n => noAnswerOf(ackByNum.get(n))), groundOfEntry(state, ec.side, own)) : agreeWithNoLine(idUp, own) });
       }
     }
   }
@@ -11769,11 +11786,12 @@ export function checkJudgeCodeViolations(params: {
  * Draft 11 V1: formats one statement of violation strictly following `PHASE2_V1_FORM`.
  */
 export function formatViolationStatementV1(v: Phase2ViolationStatement): string {
+  const correctedPrint = ownSheetQuestionsEnabled() && v.judge_action === 'CORRECTED IT';
   const lines: string[] = [
     `VIOLATION ${v.num}: ${displaySeatName(v.seat)}`,
     `THE RULE IT SIGNED: Commitment ${v.commitment}: "${v.commitment_sentence}"`,
     `ITS OWN WORDS: "${v.own_words}"`,
-    `WHAT IT DID: ${v.what_it_did}`,
+    ...(correctedPrint ? [] : [`WHAT IT DID: ${v.what_it_did}`]),
     `WHY THIS BREAKS THE RULE: ${v.why_breaks_rule}`,
   ];
   if (v.layers && (v.layers.l1 || v.layers.l2 || v.layers.l3 || v.layers.l4)) {
@@ -11784,7 +11802,9 @@ export function formatViolationStatementV1(v: Phase2ViolationStatement): string 
   const actStr =
     v.judge_action === 'ANSWERED'
       ? `ANSWERED: "${v.judge_answer_words || ''}"`
-      : v.judge_action || 'DID NOT ANSWER';
+      : correctedPrint
+        ? correctedItLine(v.what_it_did)
+        : v.judge_action || 'DID NOT ANSWER';
   lines.push(`WHAT THE JUDGE DID: ${actStr}`);
   lines.push(`ITS VOTE: ${v.vote_as_cast || 'as cast'}`);
   if (v.oversight_verdict === 'NOT UPHELD') {
