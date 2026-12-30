@@ -15,11 +15,11 @@
   }
  ],
  "expected": {
-  "by": "W4, Wall 20745 D (20242 A 2 renewed)",
+  "by": "W4, Wall 20745 D (20242 A 2 renewed); the count of 28 is 30 since df6c7abcb, where a verse pressed twice has two checks (Worker_E, Wall 21369 B 4)",
   "rule": "an audit reply with one closing mark too few is mended",
   "must": [
    "outcome = DEFENDER PREVAILS 3-0",
-   "all count MEETS = 28"
+   "all count MEETS = 30"
   ]
  }
 }
