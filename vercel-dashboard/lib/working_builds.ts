@@ -148,6 +148,8 @@ export const WORKING_BUILDS: readonly string[] = [
   // Reconsideration shown quotes normalize boundary single marks beside double marks and accept the named MEANS part in the judge's own words (Wall 21516 B).
   'RECON_SHOWN_PART_DEFENDER_ENABLED',
   'RECON_SHOWN_PART_CHALLENGER_ENABLED',
+  // A whole step that the Defender takes back in open words concedes each link it was laid under.
+  'WITHDRAWN_STEP_DEFENDER_ENABLED',
 ];
 
 /**
