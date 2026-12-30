@@ -23,7 +23,7 @@ const PLAIN_DEFENDER = 'prompts/plain_defender_page.ts';
 const SAME_PROCESS =
   '2026-12-29 13:57 CST: "And I want that for the defense, for the defender and for the challenger, same process"';
 const CURE_LINE =
-  'Put before the operator on 2026-12-29 with its exact words. It goes live only on his yes, which the post of the deploy quotes.';
+  '2026-12-29 15:46 CST: "Yes, add it as written" (card: "Add this one sentence to the Challenger\'s page before you launch?", WALL-21198)';
 
 /** The seat files, whole. */
 export const PROMPT_SUMS: LockedText[] = [
