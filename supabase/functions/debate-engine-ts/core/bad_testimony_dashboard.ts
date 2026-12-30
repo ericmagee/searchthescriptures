@@ -3352,7 +3352,7 @@ export function extractUnnumberedL2Candidates(
         out.push({
           round: rk,
           side,
-          l2_words: t.slice(0, 240),
+          l2_words: t,
           l2_text: t.slice(0, 1500),
           l1_ref: l1Ref,
           block_refs: blockRefs,

@@ -2374,31 +2374,31 @@ export function extractCr3DefenderAuditBlock(cr3Text: string, cr1Text = ''): str
       const rest = hm[2].replace(/\*\*/g, '').trim();
       curItem = null;
       if (/^NARROWED\s+TO\s*:/i.test(rest)) {
-        curItem = { linkLabel: curLinkLabel, linkNum: curLinkNum, kind: 'NARROWED', quotes: [clean.slice(0, 360)] };
+        curItem = { linkLabel: curLinkLabel, linkNum: curLinkNum, kind: 'NARROWED', quotes: [clean] };
         items.push(curItem);
       } else if (/^CONCEDED\b/i.test(rest)) {
-        curItem = { linkLabel: curLinkLabel, linkNum: curLinkNum, kind: 'CONCEDED', quotes: [clean.slice(0, 360)] };
+        curItem = { linkLabel: curLinkLabel, linkNum: curLinkNum, kind: 'CONCEDED', quotes: [clean] };
         items.push(curItem);
       }
       continue;
     }
     if (dropOrGrantRe.test(clean)) {
       if (curItem && curItem.quotes.length < 4) {
-        if (!curItem.quotes.includes(clean.slice(0, 360))) {
-          curItem.quotes.push(clean.slice(0, 360));
+        if (!curItem.quotes.includes(clean)) {
+          curItem.quotes.push(clean);
         }
       } else if (curLinkLabel) {
         const existing = items.find(it => it.linkLabel === curLinkLabel && it.kind === 'GRANT/DROP');
         if (existing) {
-          if (existing.quotes.length < 4 && !existing.quotes.includes(clean.slice(0, 360))) {
-            existing.quotes.push(clean.slice(0, 360));
+          if (existing.quotes.length < 4 && !existing.quotes.includes(clean)) {
+            existing.quotes.push(clean);
           }
         } else {
           items.push({
             linkLabel: curLinkLabel,
             linkNum: curLinkNum,
             kind: 'GRANT/DROP',
-            quotes: [clean.slice(0, 360)],
+            quotes: [clean],
           });
         }
       }
@@ -2409,7 +2409,7 @@ export function extractCr3DefenderAuditBlock(cr3Text: string, cr1Text = ''): str
   const cr3Grants = harvestSideGrants([['CR3', defSection]]);
   const allQuoteBlob = items.map(it => it.quotes.join(' ')).join(' ').toLowerCase();
   for (const g of cr3Grants) {
-    const snippet = g.text.slice(0, 320);
+    const snippet = g.text;
     const key = snippet.slice(0, 48).toLowerCase();
     if (key && !allQuoteBlob.includes(key)) {
       items.push({ linkLabel: 'CR3 PROSE', linkNum: null, kind: 'GRANT/DROP', quotes: [snippet] });
@@ -2421,7 +2421,7 @@ export function extractCr3DefenderAuditBlock(cr3Text: string, cr1Text = ''): str
     'DEFENDER [CR3] NARROWINGS, DROPPED LIMBS & GRANTS (SYSTEM-EXTRACTED FROM [CR3] -- AUDIT EVERY ITEM IN YOUR DEFENDER [CR3] GRANTS, NARROWINGS & DROPPED-LIMB AUDIT SECTION):',
   ];
   for (const it of items) {
-    const dText = it.linkNum !== null && dByNum.has(it.linkNum) ? dByNum.get(it.linkNum)!.slice(0, 260) : '';
+    const dText = it.linkNum !== null && dByNum.has(it.linkNum) ? dByNum.get(it.linkNum)! : '';
     const dPart = dText ? ` | [CR1] D${it.linkNum}: "${dText}"` : '';
     out.push(`- ${it.linkLabel} (${it.kind})${dPart}`);
     for (const q of it.quotes) {
@@ -8046,9 +8046,9 @@ export function harvestCloseEnforcerCandidates(
           kind: 'LINK',
           n,
           earlier_round: `${sp.P}1`,
-          earlier_q: st(earlierLine).slice(0, 220),
+          earlier_q: st(earlierLine),
           closing_round: `${sp.P}4`,
-          closing_q: x.slice(0, 220),
+          closing_q: x,
           by: 'the code (cecWvr)',
         });
       }
@@ -8074,9 +8074,9 @@ export function harvestCloseEnforcerCandidates(
             kind: 'LINK',
             n: String(linksBySide[sp.sd][0] || 1),
             earlier_round: er,
-            earlier_q: st(hitLine).slice(0, 220),
+            earlier_q: st(hitLine),
             closing_round: `${sp.P}4`,
-            closing_q: x.slice(0, 220),
+            closing_q: x,
             by: 'the code (cecQph)',
           });
           break;
@@ -8135,9 +8135,9 @@ export function harvestCloseEnforcerCandidates(
             kind: 'LINK',
             n,
             earlier_round: `${sp.P}3`,
-            earlier_q: earlierLine.slice(0, 220),
+            earlier_q: earlierLine,
             closing_round: `${sp.P}4`,
-            closing_q: x.slice(0, 220),
+            closing_q: x,
             by: 'the code (cecNrh)',
           });
         }
@@ -8386,7 +8386,7 @@ export function harvestCloseEnforcerCandidates(
     if (!found) return null;
     // Wave BJ Hotfix 15 Rev 2 (`WALL-16540 F4`): when the `[L4]` line is the last line of its
     // block, append following sibling list blocks (or, after a colon, the first following block)
-    // up to 260 extra characters, stopping at any opponent block or section boundary.
+    // until 260 extra characters are reached (the block that reaches them stands whole), stopping at any opponent block or section boundary.
     let result = found.text;
     if (found.atLastLine) {
       const extraParts: string[] = [];
@@ -8406,7 +8406,7 @@ export function harvestCloseEnforcerCandidates(
         if (extraLen >= 260) break;
       }
       if (extraParts.length > 0) {
-        result = `${result} ${extraParts.join(' ').slice(0, 260).trim()}`;
+        result = `${result} ${extraParts.join(' ').trim()}`;
       }
     }
     return result;
@@ -8441,16 +8441,14 @@ export function harvestCloseEnforcerCandidates(
       let snippet: string;
       if (attachL4 && fullText.length > 600) {
         // Wave BJ Hotfix 16 Rev 4 (`WALL-16612 F4`): a line stating a narrowing, drop,
-        // withdrawal, concession, or grant (`<= 600` chars) stays whole while `[L4]` takes the remaining room.
+        // withdrawal, concession, or grant (`<= 600` chars) stays whole.
         const statesChange =
           baseText.length <= 600 &&
           (/\bNARROWED\s+TO\b/i.test(baseText) ||
             /\b(?:I|we)\s+(?:drop|withdraw|concede|grant|narrow|retract)\b/i.test(baseText));
-        const l4Part = l4Text!.slice(0, statesChange ? Math.max(0, Math.min(260, 599 - baseText.length)) : 260);
-        const verseBudget = Math.max(240, 600 - l4Part.length - 1);
-        snippet = statesChange
-          ? `${baseText} ${l4Part}`.trim()
-          : `${sliceFromVerseSentence(baseText, verseKey, verseBudget)} ${l4Part}`;
+        // The step stands whole, also where it runs past the 600. The verse keeps the room that it had beside a step of 260.
+        const verseBudget = 600 - Math.min(260, l4Text!.length) - 1;
+        snippet = `${statesChange ? baseText : sliceFromVerseSentence(baseText, verseKey, verseBudget)} ${l4Text}`;
       } else {
         snippet = sliceFromVerseSentence(fullText, verseKey, 600);
       }
@@ -10679,7 +10677,7 @@ export async function stagePrePanelCloseDef(
     cp.mid_debate_grants,
   );
   const defLinksList = parseDeclaredLinks(cp.rounds.CR1 || '', 'D')
-    .map(l => `D${l.n}: ${l.text.slice(0, 120)}`)
+    .map(l => `D${l.n}: ${l.text}`)
     .join('; ');
   const chalLinksList =
     challengerLinksForCloseEnforcer(cp.rounds) ||
@@ -10833,7 +10831,7 @@ export async function stagePrePanelCloseChal(
     typeof rawPartial?.def_links === 'string'
       ? rawPartial.def_links
       : parseDeclaredLinks(cp.rounds.CR1 || '', 'D')
-          .map(l => `D${l.n}: ${l.text.slice(0, 120)}`)
+          .map(l => `D${l.n}: ${l.text}`)
           .join('; ');
   const chalNarrowings =
     typeof rawPartial?.chal_narrowings === 'string'

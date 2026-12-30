@@ -31,7 +31,6 @@ import {
 import { runEs2Adjudicate } from '../handlers/enforcer_resend.ts';
 import {
   ENFORCER_KJV_HYDRATE_TIMEOUT_MS,
-  ENFORCER_WHY_LOG_SLICE,
   PANEL_PRIMARY_CALL_TIMEOUT_MS,
   populateMissingEnforcerKjvMap,
 } from '../orchestrator/stages_panel.ts';
@@ -277,7 +276,6 @@ test('WL-B1e: gate fail cases (verse absent from the record, quote absent, no L2
     assert.equal(r.ok, false);
     assert.equal(r.exempt, false);
   }
-  assert.equal(ENFORCER_WHY_LOG_SLICE, 900, 'E-REREAD reason slice raised 500 -> 900');
 });
 
 test('WL-B1f: pkgES2 adjudication cannot resurrect an E-4L-held E-ANS row', () => {

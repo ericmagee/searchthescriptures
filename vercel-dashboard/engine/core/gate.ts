@@ -1606,7 +1606,7 @@ export function bnsRefuse(to: unknown, bnsFacts: BnsFactSpec[]): string | null {
   if (grade === 'DEFENDER LINK BROKEN') {
     const fc = bnsFacts.find(z => z.side === 'CHALLENGER' && Number(z.n) === cNum && bnsFactHit(s, z));
     if (fc) {
-      return `the change sets D${dNum} vs C${cNum} to DEFENDER LINK BROKEN, but E-ASSUME found the fact challenger premise ${cNum} ASSUMES, "${String(fc.fact).slice(0, 160)}", BOTH NOT STATED: no quoted verse states it (pkgBNS, ASK 374). CHANGE TO the line graded without that fact, or KEEP only if the retained original line does not rest on that fact.`;
+      return `the change sets D${dNum} vs C${cNum} to DEFENDER LINK BROKEN, but E-ASSUME found the fact challenger premise ${cNum} ASSUMES, "${String(fc.fact)}", BOTH NOT STATED: no quoted verse states it (pkgBNS, ASK 374). CHANGE TO the line graded without that fact, or KEEP only if the retained original line does not rest on that fact.`;
     }
     return null;
   }
@@ -1614,7 +1614,7 @@ export function bnsRefuse(to: unknown, bnsFacts: BnsFactSpec[]): string | null {
   if (grade === 'STANDS') {
     const f = bnsFacts.find(z => z.side === 'DEFENDER' && Number(z.link ?? z.n) === dNum && bnsFactHit(s, z));
     if (f) {
-      return `the change sets D${dNum} to STANDS, but E-ASSUME found the fact its premise ${f.n} ASSUMES, "${String(f.fact).slice(0, 160)}", BOTH NOT STATED: no quoted verse states it (pkgBNS, ASK 295). CHANGE TO the line graded without that fact, or KEEP only if the retained original line does not rest on that fact.`;
+      return `the change sets D${dNum} to STANDS, but E-ASSUME found the fact its premise ${f.n} ASSUMES, "${String(f.fact)}", BOTH NOT STATED: no quoted verse states it (pkgBNS, ASK 295). CHANGE TO the line graded without that fact, or KEEP only if the retained original line does not rest on that fact.`;
     }
   }
   return null;
