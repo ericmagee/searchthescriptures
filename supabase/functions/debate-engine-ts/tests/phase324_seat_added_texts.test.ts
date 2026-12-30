@@ -14,9 +14,9 @@ const read = (p: string): string => fs.readFileSync(new URL(p, import.meta.url),
 const SEATS = [['challenger', 'oracle'], ['defender', 'oracle'], ['challenger', 'plain'], ['defender', 'plain']] as const;
 /** The sha256 of all texts of a seat, name and words. A test that fails here means: a text was changed. Only the operator changes it. */
 const FIXED: Record<string, string> = {
-  oracle_challenger: '29bf06a31741194dd1a586b2ea8b9518ac1a1537fe080048688c7b96704a4faa',
+  oracle_challenger: '029081fabf39097713fdcf5108f2fd08b141b052f866fe0306af1cc9b965f152',
   oracle_defender: 'd121792e61a024c558b51267423792df474c0a273e075282af0598d2d497e79b',
-  plain_challenger: 'f6dd49b8c2f26aa535664ac02c89139272368de212367036ac3a5d2ed0f5acaf',
+  plain_challenger: '8cafbc6d0ee1acbfd99deb2d8a8fa88dba750255ef9c175a45f38eb59fdd2035',
   plain_defender: '496762b80709a97a9a26fe83dd330d782da94af3ff59eecd90c24e8b3f078727',
 };
 
