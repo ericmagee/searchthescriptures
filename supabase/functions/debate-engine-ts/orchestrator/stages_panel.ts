@@ -46,7 +46,7 @@ import {
   type LastWordsTable,
 } from '../core/last_words.ts';
 import { NO_GROUND_QUOTED } from '../core/circular_ground.ts';
-import { noSentenceNote, parseReconShown, reconPrints, reconShownFaults } from '../core/recon_shown.ts';
+import { noSentenceNote, parseReconShown, reconPrints, reconShownFaults, type ReconShown } from '../core/recon_shown.ts';
 import { WITHDRAWN_ANSWER_MARKS, withdrawnAnswerItems } from '../core/withdrawn_answer.ts';
 import { formatKeystoneLines, keystoneFaults, keystoneLines, keystoneStatementEnabled } from '../core/keystone_statement.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
@@ -7274,12 +7274,18 @@ export async function runWaveBjReconPhaseForOutcomes(
           }
         }
         const marksBeside = [...marksBesideWithdrawn, ...marksBesideAlarm];
-        const toReturn = [...faults, ...marksBeside, ...notShown(), ...sentenceFaults()];
+        const notShownNow = notShown();
+        const toReturn = [...faults, ...marksBeside, ...notShownNow, ...sentenceFaults()];
         // The grades that the kept statement speaks of; where one of them ends otherwise, the statement is an older one (Wall 19387 D 2).
         const gradesNow = (): string => parsedReplies.map(r => `${r.item_id.trim().toUpperCase()} ${finalGrade(r) ?? r.action}`).sort().join('|');
         let stated = gradesNow();
         if (toReturn.length > 0 && Date.now() < stepDeadlineMs - 15_000) {
-          const returnPrompt = buildVerdictLedgerRetryUserPrompt(toReturn, phase2Notice, { onlyItemsAtFault: true });
+          const returnedShownIds = new Set(notShownNow.map(d => d.item_id.trim().toUpperCase()));
+          const returnedShownPrints = prints.filter(p => returnedShownIds.has(p.item_id.trim().toUpperCase()));
+          const returnPrompt = buildVerdictLedgerRetryUserPrompt(toReturn, phase2Notice, {
+            onlyItemsAtFault: true,
+            ...(returnedShownPrints.length > 0 ? { reconShownPrints: returnedShownPrints } : {}),
+          });
           const returnMsgs = [...(threadsBySeat.get(j.seat) || []), { role: 'user', content: returnPrompt }];
           const returnStage = 'WAVE_BJ_RECONSIDERATION_OWN_SENDBACK';
           const rT0 = Date.now();
@@ -7345,8 +7351,39 @@ export async function runWaveBjReconPhaseForOutcomes(
                   const ends = sent || heldOn ? endOf(toReply({ item_id, action, new_grade: grade })) : grade;
                   const first = before && norm(ends) === norm(endOf(before)) ? before : undefined;
                   const layers = given.layers && typeof given.layers === 'object' && !Array.isArray(given.layers) ? { ...first?.layers, ...given.layers } : first?.layers;
+                  const mergeReconShown = (
+                    prev: ReconShown[] | undefined,
+                    nextRaw: unknown,
+                  ): ReconShown[] | undefined => {
+                    if (!Array.isArray(nextRaw)) return prev;
+                    const nextShown = parseReconShown(nextRaw);
+                    if (nextShown.length === 0) return prev;
+                    if (kind !== 'link' || !prev?.length) return nextShown;
+                    const hasNextLayer = (re: RegExp): boolean => nextShown.some(s => re.test(s.layer || ''));
+                    const hasCircularNext = hasNextLayer(/CIRCULAR/i);
+                    const keepFromPrev = prev.filter(s => {
+                      const tag = s.layer || '';
+                      if (/CIRCULAR/i.test(tag)) return false;
+                      if (/\bL1\b/i.test(tag)) return !hasCircularNext && !hasNextLayer(/\bL1\b/i);
+                      if (/\bL2\b/i.test(tag)) return !hasCircularNext && !hasNextLayer(/\bL2\b/i);
+                      if (/\bL3\b/i.test(tag)) return !hasCircularNext && !hasNextLayer(/\bL3\b/i);
+                      if (/OWN/i.test(tag)) return !hasNextLayer(/OWN/i);
+                      return false;
+                    });
+                    return [...keepFromPrev, ...nextShown];
+                  };
+                  const shown = mergeReconShown(first?.shown, given.shown);
                   if (first) firstLayers.set(idUp, first.layers);
-                  return { ...first, ...given, layers, item_id, new_grade: grade ?? first?.new_grade, action, ...saidNow };
+                  return {
+                    ...first,
+                    ...given,
+                    ...(shown !== undefined ? { shown } : {}),
+                    layers,
+                    item_id,
+                    new_grade: grade ?? first?.new_grade,
+                    action,
+                    ...saidNow,
+                  };
                 }),
             )
               .filter(r => toReturn.some(d => d.item_id.toUpperCase() === r.item_id.toUpperCase()))

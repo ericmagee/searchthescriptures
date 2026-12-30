@@ -1510,6 +1510,8 @@ export function buildVerdictLedgerRetryUserPrompt(
     onlyItemsAtFault?: boolean;
     /** False where the reply does not hold the whole result: a part of a sheet, or a reconsideration. */
     resultStatement?: boolean;
+    /** Reconsideration items returned for missing/faulty `shown` quotes (prints only the failing kinds). */
+    reconShownPrints?: ReconPrint[];
   },
 ): string {
   // Rev 2 Item 4: when Phase II is active, strip all engine bracket tags (`[CONCEDE_ANSWER:...]`,
@@ -1530,6 +1532,7 @@ export function buildVerdictLedgerRetryUserPrompt(
   const n5 = opts?.n5Active !== undefined ? opts.n5Active : phase2Notice;
   const resultForm = resultStatementTail(opts?.resultStatement !== false);
   const asksChecks = !opts?.onlyItemsAtFault || defects.some(d => /^V\d+$/i.test(d.item_id.trim()) || d.code === 'OPEN_CASE_RETURN');
+  const reconShown = opts?.reconShownPrints && opts.reconShownPrints.length > 0 ? opts.reconShownPrints : null;
   const lines = [
     ...(phase2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(n5), ''] : []),
     JUDGE_ENFORCER_OPERATOR_MANTRA,
@@ -1541,9 +1544,10 @@ export function buildVerdictLedgerRetryUserPrompt(
     '',
     `${
       opts?.onlyItemsAtFault
-        ? `Fix ONLY the mechanical/citation/schema defect(s) listed above. Return one strict JSON object that holds only these items, each in the form required before, with its \`layers\`${statementToo(asksChecks)}: \`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]${resultForm}}\`. Where the list has no item of a kind, that array is empty. Your other grades stay as given. Do not repeat them or change them.`
+        ? `Fix ONLY the mechanical/citation/schema defect(s) listed above. Return one strict JSON object that holds only these items, each in the form required before, with its ${reconShown ? '`shown`, its ' : ''}\`layers\`${statementToo(asksChecks)}: \`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]${resultForm}}\`. Where the list has no item of a kind, that array is empty. Your other grades stay as given. Do not repeat them or change them.`
         : `Fix ONLY the mechanical/citation/schema defect(s) listed above and re-emit the complete strict JSON object (\`{${schemaPrefix}"links":[...],"answer_checks":[...],"collisions":[...]${resultForm}}\`) and nothing else.`
     } Every \`*_LINK_BROKEN\` MUST carry exact KJV \`pressed_verse\`, verbatim \`quoted_answer\` inside that side's laid answer block at that verse, \`why_not_fit\`${meetsRowsOfABreak()} and \`layers\` (\`l1\`..\`l4\`${decisionStatementsEnabled() ? ' and `links`' : ''} with >=2 lower layers).${judgesWeighFirstOverrideEnabled() ? ' Every collision MUST carry `meanings` (and `both_agree` when both are AGREES), matching its grade, and `rows_answered` covering every printed row for any RULED AGAINST or UNFOOTED side with `words` quoted from a printed row; every `MISSES` MUST carry `rows_answered` covering every printed row of that side (and `missed_half` from the pressed verse on a half-answer MISSES).' : ''} Never grade \`UNANSWERED\` when an answer block exists at that verse.`,
+    ...(reconShown ? [reconShownForms(reconShown)] : []),
     ...(asksChecks ? checkConditionLines(CHECK_FIELD_ORDER) : []),
     ...(resultForm ? [RESULT_STATEMENT_RULE] : []),
   ];
