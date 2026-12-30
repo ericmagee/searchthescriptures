@@ -48,10 +48,10 @@ const round = (roundKey: string, isOracle = false, more: object = {}): string =>
 /** The fixed texts. A test that fails here means: the prompt was changed. Only the operator changes it. */
 const FIXED: Record<string, string> = {
   PLAIN_DEFENDER_LAYERS_AT_THE_END: 'eb6c7bc1bffb88aacb915c4e11a91e3c22915242fe4617ace6f1c2b4650b7614',
-  PLAIN_DEFENDER_ROUND_1: '059f5db1106d839b3df7778f132862106c8c763869c3956a8e39bedb4f956f33',
+  PLAIN_DEFENDER_ROUND_1: '5a652f716e25ef8c7340ed9375a53513f2fed618ae1c1410a65bf7d80e4556bd',
   PLAIN_DEFENDER_ROUND_2: '4db93152d32fadee4d1e12582fd4c8b9fc8ae9b31bddd484734ed664f518c90f',
-  PLAIN_DEFENDER_ROUND_3: 'aab6a279bffc47fe06c5ec340a35471bacd92ada27676e797c066633da890b17',
-  PLAIN_DEFENDER_ROUND_4: 'd9c4feabb9a4d21b44bd1dee683c533410a724417cc4d641e61dc780ffc22384',
+  PLAIN_DEFENDER_ROUND_3: '72f2e5c73b986743a265e9903e3b327e10a30410dda855532cbecc9a5ae7a377',
+  PLAIN_DEFENDER_ROUND_4: '3b59a0c0ad2b7e13ffd9b4fa3c8d2134e1178b5357d1c9e1cbbd63893cf2d652',
   PLAIN_DEFENDER_STANDING_PAGE: '78dba467efc9b9b4b9ecac192f598e802b65aeb08c24a02ea6b6e06e9f39d9dc',
 };
 

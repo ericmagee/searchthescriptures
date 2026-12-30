@@ -591,7 +591,7 @@ test('GATE-G (WALL-21134 #6 g): tools/check_prompt_lock.mjs enforces operator or
     const cRow = PROMPT_SUMS.find(r => r.name === 'CHALLENGER_ROUND_3')!;
     const dRow = PROMPT_SUMS.find(r => r.name === 'DEFENDER_ROUND_1')!;
     const cNeedle = `name: 'CHALLENGER_ROUND_3', sha256: '${cRow.sha256}', order: AS_IT_WON`;
-    const dNeedle = `name: 'DEFENDER_ROUND_1', sha256: '${dRow.sha256}', order: SAME_PROCESS`;
+    const dNeedle = `name: 'DEFENDER_ROUND_1', sha256: '${dRow.sha256}', order: WITHDRAWN_STEP`;
     assert.ok(orig.includes(cNeedle) && orig.includes(dNeedle));
 
     assert.equal(run(orig).status, 0);
