@@ -70,7 +70,19 @@ Start at the step named, or at an earlier one; everything before it is given, ev
 
 **How this table was proved (30 December, on the live version c1be5ccad):** the situations were played and the steps and calls read from their results. A whole debate was then planned with a real model at every slot (`"models": [{"stage": ".*"}]`, `--plan`): all 77 calls were taken and priced, and nothing was sent.
 
-**Steps of the engine that no kept situation reaches yet:** `PANEL_STATEMENT_RETRY`, `PANEL_DASHBOARD_SIGNOFF_RETRY`, `PANEL_TEMP_LAYER_STATEMENTS`, `ALT_FUM` and the enforcers' steps after an alternate judge (`ALT_ENFORCE` to `ALT_LATE_GATE`), `REREAD_AND_GATE`, `LATE_GATE`, `FACTUAL_APPEAL` (behind a setting), `EARLY_ALTERNATE`, `QR_ROUND`. These are situations nobody has written, not things that cannot be done. Find in `stages_panel.ts` what sends the engine there, bring that about with `values`, `faults`, `start.state` or `start.step`, and plug the reply that the simulator names. Then send the situation to Worker_E.
+**Steps that the live debate passes by today.** Three have a situation:
+
+- `QR_ROUND`, the question of the judges to each debater: `question_round`. It needs `enable_qr`.
+- `FACTUAL_APPEAL`: `factual_appeal`. It needs `enableFactualAppeal`. The step is entered; no error is laid, so no judge is asked.
+- `PANEL_TEMP_LAYER_STATEMENTS`: `layers_left_out`. It needs `JUDGES_LAYERS_RULE_ENABLED` off. With that rule on, as live, `PANEL_LAYERS_SENDBACK` asked first in each play so far.
+
+The rest have none yet:
+
+- `PANEL_STATEMENT_RETRY` and `PANEL_DASHBOARD_SIGNOFF_RETRY` belong to the older form in which a judge gives one sheet in one call. With `BAD_TESTIMONY_VIOLATIONS_ENABLED` or `BAD_TESTIMONY_STATEMENT_HELD_ENABLED` on, as live, the engine goes to `PANEL_P6_AUDIT` instead. The made replies do not know the one-sheet form, so plug a whole sheet for each judge.
+- `REREAD_AND_GATE`, `LATE_GATE`, `ALT_FUM` and `ALT_ENFORCE` to `ALT_LATE_GATE` belong to the older panel, by the reading of the code. The stored debates since 12-20 hold no call of that panel's gate.
+- `EARLY_ALTERNATE` needs the flag `early_alternate`, and by the reading of the code it too lies on the road of the older panel.
+
+To test one of these, bring it about with `values`, `faults`, `start.state` or `start.step`, plug the reply that the simulator names, and send the situation to Worker_E.
 
 ### Recipe: make a live situation again
 
@@ -494,7 +506,7 @@ New starting material: read two pieces of the stored record by hand, `record` an
 None of these is a limit of the template. Each can be plugged in or written; it has not been done yet. Ideas and their state: `IMPROVEMENTS.md`.
 
 - [ ] A keystone conceded by the plain words of a **Defender** (no fact named). No stored debate holds one, so write it by hand (`start.made` or `start.edits`). The Challenger's is played.
-- [ ] The steps listed under “What it can do” that no kept situation reaches.
+- [ ] The steps of the older panel and of the older one-sheet form, listed under “What it can do”. The live debate does not enter them, so they wait until somebody needs one.
 - [ ] Four settings of the live deployment have no go-live on record (`not_known` in `material/live_settings.json`). Play both ways with `--switches` if your question touches them. They change none of the 45 pages of 12-26.
 - [ ] The pages of the Dashboard readers, of the grants, assumption, forfeit and closing checks and of the summary writer are built by the engine's own code, and every one can be plugged. No live debate stored these pages, so they have not been set letter for letter beside a live one.
 

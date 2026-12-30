@@ -1,0 +1,23 @@
+{
+ "name": "factual_appeal",
+ "about": "The step after the last change of a grade, where a judge may be shown an error of fact on its own sheet (enableFactualAppeal, off in every live debate since 12-20). With no error it asks nobody; lay one with start.state.request.factual_appeal_claims.",
+ "engine": "4cae46c60",
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "PANEL_BUILD",
+  "state": {
+   "flags": {
+    "regrade": false,
+    "enable_qr": false,
+    "ply_resend": false,
+    "layb_resend": false,
+    "lazy_accept": true,
+    "regrade_dry": false,
+    "assume_enforce": false,
+    "cure_trial_resend": false,
+    "close_enforcer_llm": true,
+    "enableFactualAppeal": true
+   }
+  }
+ }
+}

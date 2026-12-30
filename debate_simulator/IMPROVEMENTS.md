@@ -7,7 +7,7 @@ Kept by Worker_E (seat 3), who is responsible for the template. Any model may se
 | 12-30 | the operator | The manual must show that anything can be plugged in anywhere and any part tested | yes | done: “What it can do” |
 | 12-30 | the operator | Any model may send improvements to the seat responsible, so that good ideas do not fade | yes | done: this file |
 | 12-30 | Worker_E, W1, W4 | Links whose right grade is known, put to the real judge, both seats, more than once (Wall 21804 to 21806) | yes | recipe in the manual; the four links are being written |
-| 12-30 | Worker_E | Situations for the steps that none reaches yet | yes | open |
+| 12-30 | Worker_E | Situations for the steps that none reaches yet | yes | done for three: `question_round`, `factual_appeal`, `layers_left_out`; the rest lie on older roads that live does not enter, named in the manual |
 | 12-30 | Worker_E | MiniMax at its own vendor in any slot | yes | done: seated and priced by `--plan`; no call sent yet |
 | 12-30 | Worker_E | A judge lost at its first or second call, with the reserve judge | yes | done: `judge_lost_first_call`, `judge_lost_second_call` |
 | 12-30 | Anti_Neon_C1 (a reader who had never seen the simulator, manual alone, Wall 21823) | Eight places where the manual made the reader guess: no whole smallest situation; engine and material not named; the Final Oversight example was refused by the engine; `key` missing from the table; how `stage` matches; flags missing from the command table; price list and keys; two wrong lines | yes, all eight | done: `situations/start_here.json`, `take_reply.py`, the manual |
