@@ -69,6 +69,7 @@ import { missGroundFields, missGroundLines } from '../core/miss_ground_page.ts';
 import { findingRuleLines, withFindingFields, type FindingSides } from '../core/finding_rules.ts';
 import { openWordsLines, openWordsText, withOpenWordsInForm } from '../core/open_words_page.ts';
 import { footingLinkLines } from '../core/footing_link_page.ts';
+import { withPressReason } from '../core/press_reason.ts';
 import { withGivenFactFault, withGivenFactGround, withGivenFactSameMeasure, withGivenFactSameTest, withGivenFactVeto } from '../core/given_fact.ts';
 import { CHANGED_CHECK_OPENING, changedCheckItem, isChangedCheckReturn } from '../core/changed_checks.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
@@ -1390,13 +1391,13 @@ export function buildWaveBjLedgerRules1To4Lines(opts: {
     ? `   - ${getEffectiveJudgesLayersRule240(conseqOn)}`
     : '   - COMPACTNESS RULE: For non-adverse items (`STANDS`, `MEETS`, `UNDERDETERMINED`), OMIT `layers`, `pressed_verse`, `quoted_answer`, and `why_not_fit` (emit only ID/link/verse/status or grade). Emit full four-layer fields ONLY on adverse grades (`CONCEDED`, `UNFOOTED_L4`, `MISSES`, `DEFENDER_LINK_BROKEN`, `CHALLENGER_LINK_BROKEN`).';
 
-  const compactnessAndReasonLine = otherLinkWords(
+  const compactnessAndReasonLine = withPressReason(otherLinkWords(
     compactnessOrLayersHead +
     compactnessSuffix +
     withStepWords(reasonWordsFrozen(' REASON RULE: every `UNDERDETERMINED` collision, and every link and collision on a keystone link, MUST carry `reason`. On these items `reason` field length MAX is 160 char. On any link whose own side heads it "NARROWED TO" (whatever grade you give it), and on every "NARROWED_SPARED" entry, `reason` MUST quote each changed or dropped Round 1 position sentence whole beside its later form (or marked dropped), plus the kept words if you grade it "NARROWED_SPARED". On a keystone graded "CONCEDED" under the KEYSTONE CONCEDE RULE the two quotes are given whole.'), 'the judges, REASON RULE', 8) +
     positionsReasonSuffix +
     ' The rest of `reason` after those quotes: field length MAX is 160 char. On a collision, `reason` names the pressed verse and the answering verse by book, chapter and verse.',
-  );
+  ));
 
   const brokenBarLine =
     '   - 4-PART BROKEN BAR & STRICT [L1] RULE: Every "DEFENDER_LINK_BROKEN" or "CHALLENGER_LINK_BROKEN" entry MUST include all four parts: (a) `pressed_verse` with Book Ch:V and exact KJV words, (b) `quoted_answer` verbatim substring copied from that side\'s laid answer block at that pressed verse (never a conclusion-only paraphrase; may be empty ONLY when no answer block exists at that verse), (c) `why_not_fit` explaining why the quoted answer fails to fit the pressed verse, and (d) `layers`' + (judgesLayersOn && conseqOn ? ', with `links`' : '') + ' (`l1`..`l4` with at least two lower layers `[L1]-[L3]` plus `[L4]`). STRICT LAYER 1 RULE: `layers.l1` MUST quote the collision\'s own `pressed_verse` (put all supporting verses in `layers.l3`).' +

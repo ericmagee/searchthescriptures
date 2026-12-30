@@ -172,6 +172,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'STANDS_GROUNDS_DEFENDER_ENABLED',
   // The same for a Challenger link, in its own words.
   'STANDS_GROUNDS_CHALLENGER_ENABLED',
+  // A press on a Defender link graded STANDS carries its reason: the meaning of the pressed verse and the words of the link that agree (Wall 21702).
+  'PRESS_REASON_DEFENDER_ENABLED',
+  // The same for a Challenger link, in its own words.
+  'PRESS_REASON_CHALLENGER_ENABLED',
 ];
 
 /**
