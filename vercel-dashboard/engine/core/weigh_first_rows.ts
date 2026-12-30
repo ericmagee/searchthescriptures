@@ -4,6 +4,7 @@
  * is lacking goes back once; after that it is recorded, and the grade stands as given. Code changes no grade.
  * Each seat has its own words and its own switch, in its own file; with no seat on, every page stays byte for byte.
  */
+import { CHALLENGER_WEIGH_FIRST, challengerWeighFirstOn } from './weigh_first_challenger.ts';
 import { DEFENDER_WEIGH_FIRST, defenderWeighFirstOn } from './weigh_first_defender.ts';
 import { collisionSideForCheck } from './undecided_presses.ts';
 import { extractAllCanonicalKjvRefs, extractLaidRowsAtVerse } from './panel_pipeline.ts';
@@ -24,6 +25,7 @@ export function weighFirstSwitchOn(name: string, env?: Env): boolean {
 }
 const seatsOn = (): Array<{ side: LedgerSide; words: string }> => [
   ...(defenderWeighFirstOn() ? [{ side: 'DEFENDER' as LedgerSide, words: DEFENDER_WEIGH_FIRST }] : []),
+  ...(challengerWeighFirstOn() ? [{ side: 'CHALLENGER' as LedgerSide, words: CHALLENGER_WEIGH_FIRST }] : []),
 ];
 export const weighFirstRowsEnabled = (): boolean => seatsOn().length > 0;
 export const weighFirstLines = (indent: string): string[] => seatsOn().map(s => `${indent}${s.words}`);

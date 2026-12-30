@@ -7,7 +7,7 @@ import { RESULT_STATEMENT_AGAIN, decisionStatementsEnabled } from './decision_st
 
 type Env = Record<string, string | undefined>;
 
-export const OWN_SHEET_SWITCH = { DEFENDER: 'OWN_SHEET_QUESTIONS_DEFENDER_ENABLED', CHALLENGER: '' } as const;
+export const OWN_SHEET_SWITCH = { DEFENDER: 'OWN_SHEET_QUESTIONS_DEFENDER_ENABLED', CHALLENGER: 'OWN_SHEET_QUESTIONS_CHALLENGER_ENABLED' } as const;
 type Seat = keyof typeof OWN_SHEET_SWITCH;
 /** Whether the judges are asked about their own sheet on a link of this seat. */
 export function ownSheetQuestionsOn(seat: Seat | null | undefined, env?: Env): boolean {
