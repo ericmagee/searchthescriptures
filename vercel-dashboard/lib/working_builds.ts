@@ -136,6 +136,8 @@ export const WORKING_BUILDS: readonly string[] = [
   // A judge weighs the rows of the newest answers of a verse before its grade; a wanting sheet is asked about itself once.
   'WEIGH_FIRST_ROWS_DEFENDER_ENABLED',
   'OWN_SHEET_QUESTIONS_DEFENDER_ENABLED',
+  'WEIGH_FIRST_ROWS_CHALLENGER_ENABLED',
+  'OWN_SHEET_QUESTIONS_CHALLENGER_ENABLED',
 ];
 
 /**
