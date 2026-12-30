@@ -17,6 +17,9 @@ import { stageSingleRound } from '../orchestrator/stages_rounds.ts';
 
 const WORDS = 'To narrow an entered line, write THE ENTERED LINE, NARROWED TO: and then the line as it now stands. The heading C3: NARROWED TO: or LINK 3: NARROWED TO: narrows the whole of that link.';
 const NEXT = ' A line laid again with none of these counts one more.';
+const END = 'it concedes no link and is not counted under the narrowing rule.';
+/** The head with the cure line also keeps the whole link apart (WALL-21438). */
+const withLine = (t: string): string => t.replace(NEXT, () => ` ${WORDS}${NEXT}`).replace(END, () => `${END} A narrowing of the whole link is still counted under the narrowing rule.`);
 const NAME = 'CURE_LINE_CHALLENGER_ENABLED';
 const ENGINE = fileURLToPath(new URL('..', import.meta.url));
 type Seat = 'C' | 'D';
@@ -59,7 +62,7 @@ async function sent(round: string, oracle: Seat, value: 'true' | 'false'): Promi
 
 test('P330-1 the new head is the old one with the two sentences before the sentence on a line laid again', () => {
   assert.equal(ADDED_TEXTS.OPEN_ENTRIES.split(NEXT).length, 2);
-  assert.equal(OPEN_ENTRIES_WITH_CURE_LINE, ADDED_TEXTS.OPEN_ENTRIES.replace(NEXT, () => ` ${WORDS}${NEXT}`));
+  assert.equal(OPEN_ENTRIES_WITH_CURE_LINE, withLine(ADDED_TEXTS.OPEN_ENTRIES));
 });
 
 test('P330-2 Rounds 3 and 4 of the Oracle as Challenger hold the words, and nothing else of its messages moves', async () => {
@@ -67,7 +70,7 @@ test('P330-2 Rounds 3 and 4 of the Oracle as Challenger hold the words, and noth
     const [off, on] = [await sent(round, 'C', 'false'), await sent(round, 'C', 'true')];
     assert.ok(off.at(-1).content.includes(ADDED_TEXTS.OPEN_ENTRIES), 'the entry is on the page');
     assert.deepEqual(on.slice(0, -1), off.slice(0, -1));
-    assert.equal(on.at(-1).content, off.at(-1).content.replace(NEXT, () => ` ${WORDS}${NEXT}`));
+    assert.equal(on.at(-1).content, withLine(off.at(-1).content));
   }
 });
 
