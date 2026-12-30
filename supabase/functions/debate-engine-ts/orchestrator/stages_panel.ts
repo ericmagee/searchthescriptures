@@ -1,3 +1,4 @@
+import { pressReasonLeft } from '../core/press_reason.ts';
 import { approvedActsOf, withDeclaredActs } from '../core/declared_act.ts';
 import { frozenKeystoneEnabled, nullKeystones } from '../core/frozen_keystone.ts';
 import { missedPressFailsChallengerLinkEnabled, pressesOnChallengerLinks } from '../core/missed_press_challenger.ts';
@@ -3134,7 +3135,7 @@ export async function runWaveBjStep2RetryInFreshStep(
             rule: 'STEP2-VALIDATE',
             item: weighFirstDefects.map(d => `${d.item_id}:${d.code}`).join(',').slice(0, 200),
             cure_status: 'RECORD-ONLY',
-            cure_reason: `After 1 send-back, grade stands as cast with Weigh First form lack(s) on: ${weighFirstDefects.map(d => `${d.item_id}(${d.code})`).join(', ')}`,
+            cure_reason: `After 1 send-back, grade stands as cast with Weigh First form lack(s) on: ${weighFirstDefects.map(d => `${d.item_id}(${d.code})`).join(', ')}${pressReasonLeft(defects)}`,
             ...cutEnforcerLogPrompt(retryPrompt),
             ...wholeLogReply(retryRaw),
             at: nowIso,
@@ -3149,7 +3150,7 @@ export async function runWaveBjStep2RetryInFreshStep(
             rule: 'STEP2-VALIDATE',
             item: undecidedReturnDefects.map(d => `${d.item_id}:${d.code}`).join(',').slice(0, 200),
             cure_status: 'RECORD-ONLY',
-            cure_reason: `After 1 undecided-presses return, grade stands as cast on: ${undecidedReturnDefects.map(d => d.item_id).join(', ')}`,
+            cure_reason: `After 1 undecided-presses return, grade stands as cast on: ${undecidedReturnDefects.map(d => d.item_id).join(', ')}${pressReasonLeft(defects)}`,
             ...cutEnforcerLogPrompt(retryPrompt),
             ...wholeLogReply(retryRaw),
             at: nowIso,
@@ -3341,7 +3342,7 @@ export async function runWaveBjStep2RetryInFreshStep(
           rule: 'STEP2-VALIDATE',
           item: (j.step2_pending_defects || []).map(d => `${d.item_id}:${d.code}`).join(',').slice(0, 200),
           cure_status: 'RECORD-ONLY',
-          cure_reason: `After 1 undecided-presses return (reply unavailable/unparseable), grade stands as cast on: ${(j.step2_pending_defects || []).map(d => d.item_id).join(', ')}`,
+          cure_reason: `After 1 undecided-presses return (reply unavailable/unparseable), grade stands as cast on: ${(j.step2_pending_defects || []).map(d => d.item_id).join(', ')}${pressReasonLeft(j.step2_pending_defects)}`,
           ...cutEnforcerLogPrompt(retryPrompt),
           ...wholeLogReply(retryRaw || j.raw_text),
           at: nowIso,
@@ -3386,7 +3387,7 @@ export async function runWaveBjStep2RetryInFreshStep(
           rule: 'STEP2-VALIDATE',
           item: priorWeighFirstDefects.map(d => `${d.item_id}:${d.code}`).join(',').slice(0, 200),
           cure_status: 'RECORD-ONLY',
-          cure_reason: `After 1 send-back (retry unavailable/unparseable), grade stands as cast with Weigh First form lack(s) on: ${priorWeighFirstDefects.map(d => `${d.item_id}(${d.code})`).join(', ')}`,
+          cure_reason: `After 1 send-back (retry unavailable/unparseable), grade stands as cast with Weigh First form lack(s) on: ${priorWeighFirstDefects.map(d => `${d.item_id}(${d.code})`).join(', ')}${pressReasonLeft(j.step2_pending_defects)}`,
           ...cutEnforcerLogPrompt(retryPrompt),
           ...wholeLogReply(retryRaw || j.raw_text),
           at: nowIso,
