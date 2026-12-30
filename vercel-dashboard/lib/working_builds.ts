@@ -142,6 +142,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'CHECK_NAMES_ITS_VERSE_DEFENDER_ENABLED',
   // An answer check that names another verse than its id is not taken for it, on the answers of the Challenger (BUG-TS87-4).
   'CHECK_NAMES_ITS_VERSE_CHALLENGER_ENABLED',
+  // Reconsideration shown quotes normalize boundary single marks beside double marks and accept the named MEANS part in the judge's own words (Wall 21516 B).
+  'RECON_SHOWN_PART_DEFENDER_ENABLED',
 ];
 
 /**
