@@ -241,11 +241,11 @@ test('PL-9 a sum is renewed only with the words of the operator for it', () => {
       fs.writeFileSync(sums, now);
       return spawnSync(process.execPath, [path.join(dir, 'tools/check_prompt_lock.mjs'), '--base', 'HEAD'], { cwd: dir }).status;
     };
-    const row = `name: 'CHALLENGER_ROUND_1', sha256: '${PROMPT_SUMS.find(s => s.name === 'CHALLENGER_ROUND_1')!.sha256}', order: WITHDRAWN_STEP`;
+    const row = `name: 'CHALLENGER_ROUND_1', sha256: '${PROMPT_SUMS.find(s => s.name === 'CHALLENGER_ROUND_1')!.sha256}', order: STEP_AND_ACT`;
     const other = `name: 'CHALLENGER_ROUND_1', sha256: '${'0'.repeat(64)}', order: `;
     assert.ok(text.includes(row));
     assert.equal(check(text), 0);
-    assert.equal(check(text.replace(row, `${other}WITHDRAWN_STEP`)), 1);
+    assert.equal(check(text.replace(row, `${other}STEP_AND_ACT`)), 1);
     assert.equal(check(text.replace(row, `${other}'the team agreed'`)), 1);
     assert.equal(check(text.replace(row, `${other}'2027-01-02 10:00 CST: "Change Round 1 of the challenger."'`)), 0);
     assert.equal(check(text.replace(/^.*CHALLENGER_ROUND_1'.*\n/m, '')), 1);

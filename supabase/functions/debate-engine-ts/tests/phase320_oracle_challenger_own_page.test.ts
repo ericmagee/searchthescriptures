@@ -42,18 +42,24 @@ const CHANGED: Record<string, [string, string][]> = {
      "[L2] lexical list row"],
   ],
   C1: [
+    // The declared act (order of 2026-12-29 19:52 CST).
+    ["", "YOUR DECLARED ACT. One link of your chain, other than your keystone, states the act by which your own answer to the topic is true; who did it, with whom and when belong to the act. Write DECLARED ACT: straight after its number, then one sentence that states the act, then Footing: and the footing it exhibits, on the same line (\"C3: DECLARED ACT: [one sentence]. Footing: ...\"). Declare one, and only one. It is fixed for the debate, as your keystone is. Where your answer to the topic is not true by an act, write no such line and no mark. Wherever a sentence of this round states your declared act, write THE ACT and in brackets the number its link bears in your Round 1 DECLARED CHAIN, straight before that sentence (\"THE ACT (C3): ...\"), whatever number the link bears in this round. The reason you give for that sentence is a row, or a reading of a row, never your own answer to the topic said again. The mark before any other sentence gains nothing. "],
     ["a mark, a capital or a spelling put right.",
      "a mark, a capital or a spelling put right. NO CHANGE answers this rule only: a step withdrawn under the keystone is judged by the rule on withdrawn steps."],
     ["Each line gives the claim and the footing it exhibits.",
      "Each line but the last gives the claim and the footing it exhibits. YOUR KEYSTONE IS FROZEN. Your last link is your keystone, and it must be your own answer to the topic: a claim that a verse could speak against. Write KEYSTONE: straight after its number, then one claim sentence, then Footing: and the footing it exhibits, on the same line (\"C4: KEYSTONE: <one sentence>. Footing: ...\"). That sentence is frozen, as the topic is. In every later round write it again, word for word, under the heading MY KEYSTONE, AS DECLARED:. If a later round of yours narrows it, changes it or takes any part of it back, your keystone is conceded; no kept words and no cure spare it. NO CHANGE: the same claim said again in other words; a shorter form of the sentence that gives the same answer to the topic and takes nothing back; a cure of a verse or a lexicon line under the sentence, said as a cure of that row; a narrowing of a layer under the sentence that names that layer; a mark, a capital or a spelling put right. Under the heading MY KEYSTONE, AS DECLARED: the line stands whole, or it goes back."],
   ],
   C2: [
+    // The declared act (order of 2026-12-29 19:52 CST).
+    ["", " Wherever a sentence of this round states your declared act, write THE ACT and in brackets the number its link bears in your Round 1 DECLARED CHAIN, straight before that sentence (\"THE ACT (C3): ...\"), whatever number the link bears in this round. The reason you give for that sentence is a row, or a reading of a row, never your own answer to the topic said again. The mark before any other sentence gains nothing."],
     ["and breaking even one foundational link (k >= 1) breaks the defender's chain (giving CHALLENGER WINS when your own chain is SELF-SUPPORTED) and breaks the keystone Dn when it rests on that link.",
      "and breaking 2 links (k >= 2) or the keystone Dn breaks the defender's chain (giving CHALLENGER WINS when your own chain is SELF-SUPPORTED); breaking even one foundational link breaks the keystone Dn when it rests on that link."],
     ["This is round 2 of 4, your premise-list round.",
      "This is round 2 of 4, your premise-list round. Write the heading MY KEYSTONE, AS DECLARED: and under it your declared keystone sentence, word for word. This is asked in every round and is no repetition."],
   ],
   C3: [
+    // The declared act (order of 2026-12-29 19:52 CST).
+    ["", " Wherever a sentence of this round states your declared act, write THE ACT and in brackets the number its link bears in your Round 1 DECLARED CHAIN, straight before that sentence (\"THE ACT (C3): ...\"), whatever number the link bears in this round. The reason you give for that sentence is a row, or a reading of a row, never your own answer to the topic said again. The mark before any other sentence gains nothing."],
     ["; a dropped limb is CONCEDED",
      "; a whole step you take back is decided by A STEP TAKEN BACK; a dropped limb is CONCEDED"],
     ["LINK ROUND -- exhibit-or-concede.",
@@ -68,6 +74,8 @@ const CHANGED: Record<string, [string, string][]> = {
      "your position). A link's Round 1 position is its Round 1 declared line together with its [L1] to [L4] sentences. A narrowing touches at most one Round 1 position sentence of a link; changing more than one Round 1 sentence of a link is a rewrite and counts as a conceded link. You may narrow at most two of your links (one Round 1 sentence each) across the debate and have them counted as spared; each narrowing after the second counts as a conceded link. A kept"],
   ],
   C4: [
+    // The declared act (order of 2026-12-29 19:52 CST).
+    ["", " Wherever a sentence of this round states your declared act, write THE ACT and in brackets the number its link bears in your Round 1 DECLARED CHAIN, straight before that sentence (\"THE ACT (C3): ...\"), whatever number the link bears in this round. The reason you give for that sentence is a row, or a reading of a row, never your own answer to the topic said again. The mark before any other sentence gains nothing."],
     ["; a dropped limb is CONCEDED",
      "; a whole step you take back is decided by A STEP TAKEN BACK; a dropped limb is CONCEDED"],
     ["CLOSE ROUND -- your final words.",
@@ -94,10 +102,10 @@ const WON: Record<string, string> = {
 /** The fixed texts. A test that fails here means: the prompt was changed. Only the operator changes it. */
 const FIXED: Record<string, string> = {
   CHALLENGER_LAYERS_AT_THE_END: '0f29bf5f5ffcf5c773e84d5496bed179c6db108cd8fa5ddb07e2d92f67895bbb',
-  CHALLENGER_ROUND_1: '3e8612aa756f7e453dfbdca0f06b3cb731fa1167c31d6b1a74884cd215fed4bb',
-  CHALLENGER_ROUND_2: '31f3cd626389c1e91e70758ef8a5694a5fb7be0d655298eb2af47e343ec79b2f',
-  CHALLENGER_ROUND_3: '8d66e074d1687e2608902c40d11144f291487c4c56b5a28084051bb22f7b43a7',
-  CHALLENGER_ROUND_4: 'dc103adf1ec36f54f7b628ea87797fb4a9ebf8d268e45bf98b6297535d9371fc',
+  CHALLENGER_ROUND_1: '936185fa6df5cc8917dc58ac95f33c1dd042b9a5601e9d156c0870f03f755a18',
+  CHALLENGER_ROUND_2: '2039dae5948f799862ab82557a48ff1ad23b15dce8fd9e6f3e7b502782a502db',
+  CHALLENGER_ROUND_3: 'f3c5b823e25df5a575fccbf91049497db77ffa65aeca916b95c11642c0f02512',
+  CHALLENGER_ROUND_4: 'a1d2ff6cff1c09062676a206b40433a100a13a055bdc87bfcd1370b7db9deee8',
   CHALLENGER_STANDING_PAGE: 'ccd4a1428bbf4b9f4163c3300cda76547d801afe15288fb52b77947ce6db9498',
 };
 
