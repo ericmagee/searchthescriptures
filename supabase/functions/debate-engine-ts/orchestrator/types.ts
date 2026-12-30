@@ -867,6 +867,8 @@ export interface LlmCallRequest {
   cache_key?: string | null;
   conv_id?: string | null;
   extra_body?: Record<string, unknown>;
+  /** A streamed answer is stopped once it has written this many blanks in a row, as if cut at its limit of tokens. It is never sent. */
+  blank_run_limit?: number;
   /** Told of each try that failed, so that it gets its cost row (orchestrator/failed_tries.ts). It is never sent. */
   onFailedTry?: (t: FailedTry) => void;
 }
@@ -896,6 +898,8 @@ export interface LlmCallResponse {
   response_id?: string | null;
   created_epoch?: number | null;
   call_cost?: CallCostEntry;
+  /** The answer was stopped in a run of blanks (`blank_run_limit`); this is its whole length in characters until then. */
+  stopped_in_blanks_at?: number;
 }
 
 export interface LlmTransport {
