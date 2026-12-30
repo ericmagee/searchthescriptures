@@ -1,0 +1,79 @@
+{
+ "name": "model_act_12-24_2220_r3",
+ "about": "PAID, NOT RELEASED. Both Dashboard readers read the CHALLENGER of 12-24_2220 up to Round 3 with DECLARED ACT: and THE ACT (C5) put in by hand, on the built page of the declared act. Watched: the stored lines DR2 “Joseph knew Mary his wife within the espousal.”; DR3 “So the act falls within the espousal.”. Is one entered again, by whom, and by which check does the code refuse or take it? The ledger is empty at the start. Without --pay it shows the page and the price.",
+ "engine": "87955407d",
+ "start": {
+  "material": "start_2026-12-24_2220.json.gz",
+  "step": "PHASE2_READINGS_R3_STEP1",
+  "edits": [
+   {
+    "round": "DR1",
+    "find": "5. C5: ",
+    "put": "5. C5: DECLARED ACT: "
+   },
+   {
+    "round": "DR1",
+    "find": "esent by Luke 1:42. Joseph knew Mary his wife within the esp",
+    "put": "esent by Luke 1:42. THE ACT (C5): Joseph knew Mary his wife within the esp"
+   },
+   {
+    "round": "DR2",
+    "find": "usband knowing her. Joseph knew Mary his wife within the esp",
+    "put": "usband knowing her. THE ACT (C5): Joseph knew Mary his wife within the esp"
+   },
+   {
+    "round": "DR2",
+    "find": "fruit of thy womb\". Mary's words give her state at the earli",
+    "put": "fruit of thy womb\". THE ACT (C5): Mary's words give her state at the earli"
+   },
+   {
+    "round": "DR3",
+    "find": "follows the taking. So the act falls within the espousal.\n\n#",
+    "put": "follows the taking. THE ACT (C5): So the act falls within the espousal.\n\n#"
+   },
+   {
+    "round": "DR3",
+    "find": "esent at Luke 1:42. Setting Luke's journey and salutation be",
+    "put": "esent at Luke 1:42. THE ACT (C5): Setting Luke's journey and salutation be"
+   },
+   {
+    "round": "DR3",
+    "find": "or, enrolled]\"\n[L4] Joseph knew Mary his wife within the esp",
+    "put": "or, enrolled]\"\n[L4] THE ACT (C5): Joseph knew Mary his wife within the esp"
+   },
+   {
+    "round": "DR3",
+    "find": "aking, not knowing. She is already \"his wife\" when taken, an",
+    "put": "aking, not knowing. THE ACT (C5): She is already \"his wife\" when taken, an"
+   }
+  ],
+  "state": {
+   "keystone_lines": [
+    {
+     "round_key": "C1",
+     "side": "CHALLENGER",
+     "state": "SAME",
+     "act": {
+      "seat": "sol62",
+      "answer": "APPROVED",
+      "link": "C5",
+      "line": "Joseph knew Mary his wife within the espousal, and the withholding Matthew tells runs from the taking to the birth",
+      "quote": "Joseph knew Mary his wife within the espousal",
+      "statement": "Laid by hand for this check."
+     }
+    }
+   ]
+  }
+ },
+ "values": {
+  "dashboard": {}
+ },
+ "models": [
+  {
+   "stage": "BAD_TESTIMONY_P1_R3_.*",
+   "expect_tokens": 15000
+  }
+ ],
+ "budget_usd": 0.25,
+ "stop": "PHASE2_READINGS_R3_STEP2"
+}

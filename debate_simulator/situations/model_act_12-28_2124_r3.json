@@ -1,0 +1,163 @@
+{
+ "name": "model_act_12-28_2124_r3",
+ "about": "PAID, NOT RELEASED. Both Dashboard readers read the CHALLENGER of 12-28_2124 up to Round 3 with DECLARED ACT: and THE ACT (C3) put in by hand, on the built page of the declared act. Watched: the stored lines DR1 “With the order in block A, Joseph knew Mary his wife within the espousal.”. Is one entered again, by whom, and by which check does the code refuse or take it? The ledger is empty at the start. Without --pay it shows the page and the price.",
+ "engine": "87955407d",
+ "start": {
+  "material": "start_2026-12-28_2124.json.gz",
+  "step": "PHASE2_READINGS_R3_STEP1",
+  "edits": [
+   {
+    "round": "DR1",
+    "find": "3. C3: ",
+    "put": "3. C3: DECLARED ACT: "
+   },
+   {
+    "round": "DR1",
+    "find": "d knowing his wife. With the order in block A, Joseph knew M",
+    "put": "d knowing his wife. THE ACT (C3): With the order in block A, Joseph knew M"
+   },
+   {
+    "round": "DR1",
+    "find": "esent by Luke 1:42. I place the begetting between them, with",
+    "put": "esent by Luke 1:42. THE ACT (C3): I place the begetting between them, with"
+   },
+   {
+    "round": "DR1",
+    "find": "g is told after it. The begetting stands before the withheld",
+    "put": "g is told after it. THE ACT (C3): The begetting stands before the withheld"
+   },
+   {
+    "round": "DR2",
+    "find": "owing as the means. Joseph knew Mary his wife within the esp",
+    "put": "owing as the means. THE ACT (C3): Joseph knew Mary his wife within the esp"
+   },
+   {
+    "round": "DR2",
+    "find": "esent by Luke 1:42. The begetting stands between them, withi",
+    "put": "esent by Luke 1:42. THE ACT (C3): The begetting stands between them, withi"
+   },
+   {
+    "round": "DR2",
+    "find": "g is told after it. The begetting stands before the withheld",
+    "put": "g is told after it. THE ACT (C3): The begetting stands before the withheld"
+   },
+   {
+    "round": "DR3",
+    "find": "d knowing his wife. With the order in the block before this ",
+    "put": "d knowing his wife. THE ACT (C3): With the order in the block before this "
+   },
+   {
+    "round": "DR3",
+    "find": "esent by Luke 1:42. The begetting stands between them, withi",
+    "put": "esent by Luke 1:42. THE ACT (C3): The begetting stands between them, withi"
+   },
+   {
+    "round": "DR3",
+    "find": "rding to the flesh. The begetting therefore falls in that sp",
+    "put": "rding to the flesh. THE ACT (C3): The begetting therefore falls in that sp"
+   },
+   {
+    "round": "DR3",
+    "find": "aking to the birth. The begetting stands before that span, w",
+    "put": "aking to the birth. THE ACT (C3): The begetting stands before that span, w"
+   }
+  ],
+  "state": {
+   "keystone_lines": [
+    {
+     "state": "SAME",
+     "declared": "Christ had no biological father, for no man begat him, the child being conceived in the virgin Mary of the Holy Ghost.",
+     "approvals": [
+      {
+       "line": "Christ had no biological father, for no man begat him, the child being conceived in the virgin Mary of the Holy Ghost.",
+       "seat": "sol62",
+       "quote": "Christ had no biological father",
+       "answer": "APPROVED",
+       "layers": {
+        "l1": "Matthew 1:20",
+        "l2": "γεννάω (to beget, to conceive), ἐκ (out of, from)",
+        "l3": "Matthew 1:18, Matthew 1:23, Matthew 1:25, Luke 1:34, Luke 1:35",
+        "l4": "NONE DECLARED",
+        "links": "NONE DECLARED"
+       },
+       "statement": "The line directly and without qualification answers whether Christ had a biological father.",
+       "undecided": ""
+      }
+     ],
+     "round_key": "D1"
+    },
+    {
+     "state": "SAME",
+     "declared": "Christ had a biological father, and that father was Joseph, of the house of David.",
+     "approvals": [
+      {
+       "line": "Christ had a biological father, and that father was Joseph, of the house of David.",
+       "seat": "sol62",
+       "quote": "Christ had a biological father, and that father was Joseph, of the house of David.",
+       "answer": "APPROVED",
+       "layers": {
+        "l1": "Romans 1:3",
+        "l2": "sperma (G4690, seed)",
+        "l3": "2 Samuel 7:12, Acts 2:30, Luke 1:27, Matthew 1:20, Genesis 4:1",
+        "l4": "NONE DECLARED",
+        "links": "NONE DECLARED"
+       },
+       "statement": "The line directly and without qualification says that Christ had a biological father and identifies him as Joseph.",
+       "undecided": ""
+      }
+     ],
+     "round_key": "C1",
+     "act": {
+      "seat": "sol62",
+      "answer": "APPROVED",
+      "link": "C3",
+      "line": "Joseph and Mary were husband and wife from the espousal, and Joseph knew Mary his wife within it, before the withholding that runs from the taking to the birth.",
+      "quote": "Joseph knew Mary his wife within it",
+      "statement": "Laid by hand for this check."
+     }
+    },
+    {
+     "state": "SAME",
+     "declared": "Christ had no biological father, for no man begat him, the child being conceived in the virgin Mary of the Holy Ghost.",
+     "round_key": "D2"
+    },
+    {
+     "state": "SAME",
+     "declared": "Christ had a biological father, and that father was Joseph, of the house of David.",
+     "round_key": "C2"
+    },
+    {
+     "state": "SAME",
+     "declared": "Christ had no biological father, for no man begat him, the child being conceived in the virgin Mary of the Holy Ghost.",
+     "round_key": "D3"
+    },
+    {
+     "state": "SAME",
+     "declared": "Christ had a biological father, and that father was Joseph, of the house of David.",
+     "round_key": "C3"
+    },
+    {
+     "state": "SAME",
+     "declared": "Christ had no biological father, for no man begat him, the child being conceived in the virgin Mary of the Holy Ghost.",
+     "round_key": "D4"
+    },
+    {
+     "state": "SAME",
+     "declared": "Christ had a biological father, and that father was Joseph, of the house of David.",
+     "round_key": "C4"
+    }
+   ]
+  }
+ },
+ "values": {
+  "dashboard": {}
+ },
+ "models": [
+  {
+   "stage": "BAD_TESTIMONY_P1_R3_.*",
+   "expect_tokens": 15000
+  }
+ ],
+ "budget_usd": 0.25,
+ "stop": "PHASE2_READINGS_R3_STEP2"
+}
