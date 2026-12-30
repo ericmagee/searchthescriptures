@@ -337,6 +337,10 @@ test('UP-3 (WALL-20041 B3 & WALL-20021 B): refuses to run when paired with WEIGH
   for (const k of WORKING_BUILDS) workingOn[k] = 'true';
   withEnv(workingOn, () => {
     assert.equal(undecidedPressesFinalEnabled(), true);
+    assert.ok(getEffectiveWaveBjL4FootingRule());
+  });
+  // The words on a broken link change this text at four places (tests/phase347 holds them); without them it stands as written.
+  withEnv({ ...workingOn, BROKEN_LINK_WORDS_DEFENDER_ENABLED: '', BROKEN_LINK_WORDS_CHALLENGER_ENABLED: '' }, () => {
     // The words on a missed press stand inside this text at two places (core/missed_press_page.ts): its three parts stand whole.
     const parts = TEXT_4_NEW.split(/(?<=misses the press, and no rows exclude the link\.|lay that ground whole, with the link from each lower layer\.)/);
     assert.equal(parts.length, 3);

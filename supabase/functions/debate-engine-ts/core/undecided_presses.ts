@@ -9,6 +9,7 @@
 import { meetsBesideOpenLine, openGroundIsOnTheAnswer, ownSheetQuestionsOn } from './own_sheet_questions.ts';
 import { POSTURE_PART2 as INTAKE_POSTURE_PART2, POSTURE_PROMPT as INTAKE_POSTURE_PROMPT } from '../prompts/intake_prompts.ts';
 import { undecidedPressesFinalEnabled } from './undecided_switch.ts';
+import { withBrokenLinkAgreement } from './broken_link.ts';
 import { breakRowsOn, givenGroundKept, MISS_GROUND_FORM, missGroundOf, type MissGround } from './miss_ground_field.ts';
 import { missGroundReturns, missOffItsLink } from './miss_ground_returns.ts';
 import {
@@ -191,7 +192,7 @@ export function applyUndecidedToPanelPostureText(text: string, label: string): s
   out = swapExact(out, TEXT_2_OLD, TEXT_2_NEW, `${label}:Text2`);
   out = swapExact(out, TEXT_3_PANEL_OLD, TEXT_3_PANEL_NEW, `${label}:Text3`);
   out = swapExact(out, TEXT_5A_PANEL_OLD, TEXT_5A_PANEL_NEW, `${label}:Text5a`);
-  return missedPressAgreement(out, label);
+  return withBrokenLinkAgreement(missedPressAgreement(out, label));
 }
 
 export function applyUndecidedToIntakePostureText(text: string, label: string): string {
@@ -199,7 +200,7 @@ export function applyUndecidedToIntakePostureText(text: string, label: string): 
   let out = swapExact(text, TEXT_1_OLD, TEXT_1_NEW, `${label}:Text1`);
   out = swapExact(out, TEXT_2_OLD, TEXT_2_NEW, `${label}:Text2`);
   out = swapExact(out, TEXT_5A_INTAKE_OLD, TEXT_5A_INTAKE_NEW, `${label}:Text5a-intake`);
-  return missedPressAgreement(out, label);
+  return withBrokenLinkAgreement(missedPressAgreement(out, label));
 }
 
 export function getEffectiveIntakePosturePart2(): string {
