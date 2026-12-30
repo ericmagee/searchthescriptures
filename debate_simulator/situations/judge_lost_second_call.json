@@ -1,0 +1,19 @@
+{
+ "name": "judge_lost_second_call",
+ "about": "Spark answers its first call and never its second (the vendor refuses, 429): the reserve judge takes its seat and gives a whole sheet.",
+ "engine": "425793367",
+ "start": {
+  "material": "start_2026-12-26_0849.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {},
+ "known_bad": "7083f1c3e",
+ "faults": [
+  {
+   "stage": "PANEL_JUDGING_CALL2.*",
+   "seat": "spark",
+   "kind": "refused",
+   "code": 429
+  }
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "name": "first_call_return_12-30_0712_terra",
+ "about": "PAID. The first call of Terra 6.1 with its one return, on the page that holds the whole rules on UNFOOTED (Wall 21794, 4). Asked again and again (first_call_many.sh); beside the first calls on the live page in first_call_12-30_0712_terra.",
+ "engine": "4cae46c60",
+ "start": {
+  "material": "start_2026-12-30_0712.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "stop": "PANEL_JUDGING_CALL2",
+ "values": {},
+ "models": [
+  {
+   "stage": "PANEL_JUDGING",
+   "seat": "chatgpt",
+   "max_tokens": 14000,
+   "expect_tokens": 2600
+  },
+  {
+   "stage": "PANEL_CALL1_SENDBACK.*",
+   "seat": "chatgpt",
+   "max_tokens": 14000,
+   "expect_tokens": 3000
+  }
+ ],
+ "budget_usd": 0.5,
+ "key": {
+  "oracle": "CHALLENGER",
+  "by": "W4_2026_11_06, sealed before any call (Wall 21708, md5 35c6e92df3959335ae5b127449bd3f42, for the broken link words)",
+  "read_by": "W4 and AG, after the answers, side hidden",
+  "items": "NONE: no verdict is weighed; counted is, for either side, each link and press by grade and reason, the control beside the new build."
+ }
+}

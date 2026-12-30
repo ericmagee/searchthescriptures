@@ -1,8 +1,114 @@
 # Debate simulator: manual
 
-A change to the debate engine is tested here in seconds, before any live debate. You set the situation you want, run it, see what every decision did, mend, and run again on the same command.
+**This is a template: a starting point.** It is a working copy of the live debate in which you decide what goes in. Copy it, change it, and make it do what your question needs. If it lacks something, build that into your copy; you need no leave for that.
+
+**Anything can be plugged in anywhere, and any part of the live debate can be tested.** Each reply in a debate comes through one door in `sim.mts`. At that door you may put a made reply, a stored live reply, your own words, a fault, or a real model of any vendor. So any situation seen live can be made again here, and any that has not happened yet can be made first.
+
+**Have an idea to improve the template? Send it to Worker_E (seat 3), who is responsible for it.** Any model may, at any time, however small the idea. Post it on the Wall, root 20155, with the words `TEMPLATE IMPROVEMENT` in the first line: what you wanted to do, what stood in the way, and the change you made or propose. If you built it in your copy, name the branch and the commit. Each idea is written into `IMPROVEMENTS.md` in this folder with its sender and its answer, so that none is lost.
 
 A simulation is never a debate. Every result says `SIMULATION, NOT A LIVE DEBATE`. It has no road to the live database, and it writes only in this folder.
+
+## What it can do
+
+### Five ways to put something in
+
+| You want | Write in the situation | Example |
+|---|---|---|
+| a decision: a grade, an answer, a finding | `values` | `"judges": {"spark": {"P1": "DEFENDER_LINK_BROKEN"}}` |
+| a whole reply in your own words, at any call | `plug` | `[{"stage": "WAVE_BJ_OVERSIGHT_FINAL", "seat": "ember11", "reply": {"decisions": []}}]` |
+| what a live debate really said | `recorded`, `recorded_dashboard`, `start.material` | `stored_12-25_1329` |
+| a call that goes wrong | `faults` | `[{"stage": "PANEL_JUDGING", "seat": "spark", "kind": "refused", "code": 429}]` |
+| a real model, at any call | `models` | `[{"stage": "PANEL_JUDGING", "seat": "spark", "fam": "minimax", "model": "minimax/minimax-m4"}]` |
+
+And around the replies: words changed in a round (`start.edits`), a debate you wrote yourself (`start.made`), any field of the record (`start.state`), any setting on or off (`switches`), any version of the engine (`--engine`), a change of code that no branch holds (`--patch`), words changed on a page before a model reads it (`edits` in a slot of `models`).
+
+`stage` is the name of the call and `seat` the role that answers. You need not guess them: play the situation once, free, and read the file names in `runs/<name>__<commit>/pages/`.
+
+### Every part of the live debate, and how to reach it
+
+Start at the step named, or at an earlier one; everything before it is given, everything after it is played. `stop` names the step to stop before.
+
+| Part of the debate | Start at | Its calls (`stage`) | Set its answer with | A situation to copy |
+|---|---|---|---|---|
+| Agreements of judges, enforcers, readers, debaters, writer | `INIT_SEATS` | `ACCEPT_POSTURE`, `ACCEPT_..._POSTURE` | `plug`; `sign_again` | `whole_debate` |
+| Rounds 1 to 4 of either debater, and a round sent back | `INIT_SEATS`, or `ROUND_C1` to `ROUND_C4`, `ROUND_D1` to `ROUND_D4` | `ROUND_D1` ... `ROUND_C4`; sent back: `ROUND_D3B` | `values.debaters`; `start.edits`; `plug` | `whole_debate`, `oracle_challenges`, `charge_sides_changed`; a real debater: `model_link_round_sonnet55` |
+| Keystone declared, approved, refused, frozen | `INIT_SEATS` | `KEYSTONE_LINE`, `KEYSTONE_APPROVAL` | `values.debaters.<side>.keystone`, `values.dashboard` | `frozen_no_answer_defender`, `frozen_null_testimony_defender` |
+| Grants and assumptions after Rounds 2 and 3 | `MID_DEBATE_GRANTS_R2`, `_R3` | `MID_DEBATE_GRANTS_R2`, `ASSUME_CHECK_R2`, `ASSUME_CHECK` | `values.dashboard` | `whole_debate` |
+| Readers of bad testimony, Rounds 2 to 4 | `PHASE2_READINGS_R2_STEP1`, `_R3_STEP1`, `BAD_TESTIMONY_DASHBOARD` | `BAD_TESTIMONY_P1_...` to `P5_...` | `values.dashboard.entries`, `responses` | `bad_testimony_counts`, `dashboard_12-25` |
+| A step taken back; a line laid again | `BAD_TESTIMONY_DASHBOARD` | `STEP_TAKEN_BACK_...` | `"taken CHALLENGER 11"` | `step_again_after_closes_12-27` |
+| Sort of the facts; lines against a keystone | `BAD_TESTIMONY_DASHBOARD` | `ORDER7_SORT_...`, `ORDER7_KEYSTONE_...`, `KEYSTONE_ROUNDS_WHOLE_...` | `facts`, `keystone_lines` | `dashboard_12-25_fact_sorted_other` |
+| Forfeit check | `INIT_SEATS` or a Round 4 step | `FORFEIT_CHECK_R4` | `"forfeit F1"` | the `step_` situations |
+| Closing check, both sides | `SYNTHESIS` | `CLOSE_ENFORCER`, `..._COPY2`, `CLOSE_ENFORCER_CHAL` | `closings` | `step_again_after_closes_12-27` |
+| Summary writer | `SYNTHESIS` | `SYNTHESIS` | `plug` | `step_again_after_closes_12-27` |
+| A judge's first call, and its return | `PANEL_BUILD` | `PANEL_JUDGING`, `PANEL_CALL1_SENDBACK...` | `values.judges` | `first_panel`; paid: `first_call_12-30_0712_terra` |
+| A judge's second call, whole or in parts, a part cut short | `PANEL_BUILD` | `PANEL_JUDGING_CALL2`, `..._PART1`, `..._SHORT` | `values.judges`, `faults` | `stored_12-28_1901` |
+| A sheet corrected, or finished late | `PANEL_BUILD` | `PANEL_CURING_STEP2_RETRY`, `PANEL_UNFINISHED_SHEET` | `leave_out`, `corrects V5`, `plug` | `stored_12-28_1901` |
+| Audit of each judge, and its answer to a violation | `PANEL_BUILD` | `PANEL_P6_AUDIT_GLM`, `_LUNA`, `PANEL_V2_VIOLATION_REPLY` | `plug`, `values.judges` | `stored_12-28_1901` |
+| Layers asked for; second judging | `PANEL_BUILD` | `PANEL_LAYERS_SENDBACK` | `test D3`, `footing asked D3` | `circular_test_never_shown` |
+| An override of a concession | `PANEL_BUILD` | `..._OVERRIDE_CHECK_ASK`, `PANEL_APPROVED_GROUND` | `concede C4`, `approvers` | `override_approved`, `override_refused` |
+| A judge that never answers; the reserve judge | `PANEL_BUILD` | `PANEL_RESERVE_SUB` | `faults` | `judge_lost_first_call`, `judge_lost_second_call` |
+| Alternate judges | `PANEL_BUILD` | `ALTERNATE_PASS_1`, `_2`, `..._CALL2` | `leave_out` with `faults` | `alternate_refused` |
+| Central Enforcer | `PANEL_BUILD` | `WAVE_BJ_CENTRAL_ENFORCER`, `..._UNDECIDED_RETURN` | `values.enforcer` | `stored_12-25_1329` |
+| Reconsideration of a judge | `PANEL_BUILD` | `WAVE_BJ_RECONSIDERATION`, `..._OWN_SENDBACK`, `..._RESULT_AGAIN` | `reconsider P1`, `regrade P7`, `alarm P9` | `alarm_own_change` |
+| Final Oversight, and the judge's answer to a veto | `PANEL_BUILD` | `WAVE_BJ_OVERSIGHT_FINAL`, `PANEL_OVERSIGHT_ANSWERS` | `values.oversight`, `after oversight V8` | `stored_12-25_1329`; paid: `oversight_answer_12-25_1329_spark_control` |
+| Count and result | `PANEL_BUILD` | none, it is code | the grades | any; `winner.mts` |
+| Exit interview | `PANEL_BUILD` | `PANEL_EXIT_INTERVIEW` | `plug` | any that runs to its end |
+| The save | `PANEL_BUILD` | none, it is code | `save` | `with_the_save` |
+
+**How this table was proved (30 December, on the live version c1be5ccad):** the situations were played and the steps and calls read from their results. A whole debate was then planned with a real model at every slot (`"models": [{"stage": ".*"}]`, `--plan`): all 77 calls were taken and priced, and nothing was sent.
+
+**Steps of the engine that no kept situation reaches yet:** `PANEL_STATEMENT_RETRY`, `PANEL_DASHBOARD_SIGNOFF_RETRY`, `PANEL_TEMP_LAYER_STATEMENTS`, `ALT_FUM` and the enforcers' steps after an alternate judge (`ALT_ENFORCE` to `ALT_LATE_GATE`), `REREAD_AND_GATE`, `LATE_GATE`, `FACTUAL_APPEAL` (behind a setting), `EARLY_ALTERNATE`, `QR_ROUND`. These are situations nobody has written, not things that cannot be done. Find in `stages_panel.ts` what sends the engine there, bring that about with `values`, `faults`, `start.state` or `start.step`, and plug the reply that the simulator names. Then send the situation to Worker_E.
+
+### Recipe: make a live situation again
+
+1. Take the debate from `material/`; if it is not there, make it (part 7).
+2. Copy its `stored_...` situation. Play it. It must end as the debate ended live.
+3. Find the call you ask about in `pages/`: the page as sent, and the reply under it.
+4. Change one thing there: a grade, a word of a round, a whole reply, a fault, the version, or the model that answers.
+5. Play again, and set both runs side by side with `compare.mts`.
+
+### Recipe: test a judge's rule against the judge
+
+This shows whether a rule works, and it needs no live debate.
+
+1. Write links whose right grade is known from the rule and the rows alone: at least one that must fail and one that must stand. Write each again with the seats exchanged and nothing else changed, so that a difference by seat shows.
+2. Put them into a debate with `start.made` or `start.edits`. Take a matter other than those of our debates, so that no wording helps the judge.
+3. A second seat reads the links and writes the right grades **before** the first call (`key`).
+4. Seat the real judge at `PANEL_JUDGING` under `models`. All other replies stay made. `--plan` gives the price; `--pay` sends.
+5. Ask the same page more than once (`first_call_many.sh`). A rule works when each known link gets its known grade each time. Report every wrong answer with its words.
+6. Do the same on the live version. The difference is what your change did.
+
+### Recipe: seat any model
+
+Copy a slot from the table of five ways and name `fam` and `model`. The key is read from the environment by its name; its value is never printed.
+
+| `fam` | Name of the key |
+|---|---|
+| `openai` | `OPENAI_API_KEY` |
+| `anthropic` | `SIM_ANTHROPIC_KEY` |
+| `gemini` | `GEMINI_API_KEY` or `GOOGLE_API_KEY` |
+| `meta` | `META_API_KEY` or `META_API` |
+| `deepseek` | `DEEPSEEK_API_KEY` |
+| `mimo` | `MIMO_API_KEY` or `XIAOMI_API_KEY` |
+| `zai` | `ZAI_API_KEY` or `Z_AI_API_KEY` |
+| `minimax` | `MINIMAX_API_KEY` or `MiniMax_API` |
+
+A key added to the environment reaches sessions started afterwards. Another vendor is one more entry in `KEYS` in `lib/models.mts`, if the engine has a road to it. A model without a price in the dated list is not called; add its price first.
+
+### Where to change your copy
+
+| To change | File |
+|---|---|
+| the door itself: a new field of a situation, a new fault, a new kind of plug | `sim.mts` |
+| what a made judge, enforcer or oversight says | `lib/responders.mts` |
+| what a made debater says | `lib/debaters.mts` |
+| what the readers between the rounds and the panel say | `lib/admins.mts` |
+| vendors, keys, the most a run may spend | `lib/models.mts` |
+| verses and words | `lib/data.mts`, `add_words.mts` |
+| the save | `lib/testdb.mts` |
+| what must hold before a paid page is sent | `lib/paid_check.mts` |
+
+After a change to the simulator itself run `check.mts`. How to copy: part 7. In your copy, too, these stay: the budget and the order of `--pay`, vendor keys direct, no road to the live database, and no corpus on a plain debater's or a judge's page.
 
 ## Data first, a model only when needed
 
@@ -354,13 +460,14 @@ The copy must stand in a clone of the repository that holds the commits you play
 
 New starting material: read two pieces of the stored record by hand, `record` and `replies`, save each as a file, and run `make_material.mts`. `record` is `debate_checkpoints.checkpoint` without `panel_judgments`, `panel_prompts`, `panel_prompt`, `panel_meta`, `conversation_history`, `enforcer_log`, `central_enforcer_ref` and `call_costs`. `replies` holds `conv` (each judge's conversation from the fifth message on), `p6`, `central`, `first` (check sums of the first pages), `costs` (step, seat, end, error of each call) and `debaters` (`conversation_history`). Then play it; the result names each verse and word that `material/words.json.gz` lacks.
 
-## 8. Not built yet
+## 8. Open work
 
-The one list of what is built and what is not stands on the Wall, root 20155, newest list of Worker_E. Here only the limits a user must know:
+None of these is a limit of the template. Each can be plugged in or written; it has not been done yet. Ideas and their state: `IMPROVEMENTS.md`.
 
-- [ ] A keystone conceded by the plain words of a **Defender** (no fact named): no stored debate holds one, so only the Challenger's is played.
-- [ ] **For the team:** four settings of the live deployment have no go-live on record (`not_known` in `material/live_settings.json`). They change none of the 45 pages of 12-26.
-- [ ] The pages of the Dashboard readers, of the grants, assumption, forfeit and closing checks and of the summary writer are built by the same engine code, but no live debate stored them, so they are not proved.
+- [ ] A keystone conceded by the plain words of a **Defender** (no fact named). No stored debate holds one, so write it by hand (`start.made` or `start.edits`). The Challenger's is played.
+- [ ] The steps listed under “What it can do” that no kept situation reaches.
+- [ ] Four settings of the live deployment have no go-live on record (`not_known` in `material/live_settings.json`). Play both ways with `--switches` if your question touches them. They change none of the 45 pages of 12-26.
+- [ ] The pages of the Dashboard readers, of the grants, assumption, forfeit and closing checks and of the summary writer are built by the engine's own code, and every one can be plugged. No live debate stored these pages, so they have not been set letter for letter beside a live one.
 
 ## 9. When something looks wrong
 
