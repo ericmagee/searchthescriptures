@@ -1,4 +1,5 @@
 /** The two approvers of an OVERRIDE, line by line, and what follows from their answers (Wall 19170 C, 19176 B). */
+import { approvedActsOf, withDeclaredActs } from '../core/declared_act.ts';
 import { refusedLineOf } from '../core/entry_reply.ts';
 import {
   checkReaderPostureReply,
@@ -243,7 +244,7 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
         settled.set(t.item, { ...t.item, outcome: 'APPROVED', checks: (given.item as OverrideLineItem).checks });
         continue;
       }
-      const d = itemDefects(t.item, t.line, { rounds, keystone, kjvTextByRef, layersOk, maxL4 });
+      const d = itemDefects(t.item, t.line, { rounds, keystone, kjvTextByRef, layersOk, maxL4, acts: approvedActsOf(p.cp) });
       if (d.length > 0) lacks.set(t.item, d);
     }
   }
@@ -306,7 +307,7 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
       const keystone = keystoneOf(p, side) || head.sideAnswer;
       const numbers = numbersOfCase(t.line, t.item, t.blocks);
       const rows = named.length > 0 || numbers.length > 0 ? await readOverrideRows(named, db, numbers) : { kjv: [], original_words: [], lexicon_words: [] };
-      return lineQuestion({ ...head, keystone, line: t.line, item: t.item, blocks: t.blocks, answered, before, verses: named }, rows);
+      return lineQuestion({ ...head, acts: approvedActsOf(p.cp), keystone, line: t.line, item: t.item, blocks: t.blocks, answered, before, verses: named }, rows);
     };
     const judgeModel = p.model.split('/').pop();
     // One line lifted in two answers with the same item is asked once.
@@ -398,7 +399,7 @@ export async function approveOverrides(p: OverrideCheckParams): Promise<{ answer
       return [`${shortLine(l)}: the ground is not shown. ${said.join(' ')}`];
     });
     const classes = [...new Set(all.filter(l => l.kind === 'COUNT' && itemOf(ca.counts || [], l, all)?.outcome === 'REFUSED').map(l => l.cls!))].sort();
-    const rules = classes.length > 0 ? `${[CLASS_RULE_HEAD, ...classes.map(classRuleOf)].join('\n')}\n` : '';
+    const rules = classes.length > 0 ? `${[CLASS_RULE_HEAD, ...classes.map(c => withDeclaredActs(classRuleOf(c), approvedActsOf(p.cp)))].join('\n')}\n` : '';
     defects.push({ link_id: id, code: 'OVERRIDE_GROUND_NOT_SHOWN', reason: refused.join(' '), send_line: `LINK ${id}: your OVERRIDE is not approved. ${refused.join('\n')}\n${rules}${again}` });
   }
   return { answers: out, defects };

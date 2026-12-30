@@ -27,7 +27,7 @@ import {
 import { applyReadersLayersRule, listDecisionsWithoutLayers, mergeLayersSendBackReply } from '../core/readers_layers_rule.ts';
 
 // The three checks and draft 3 of the rule never run together.
-const BASE = { CIRCULAR_RULE_DRAFT3_ENABLED: undefined, CIRCULAR_STEP_DRAFT5_ENABLED: 'true', CLASS2_LINK_QUESTION_ENABLED: 'true', FOUR_LAYERS_REQUIRED_ENABLED: undefined };
+const BASE = { DECLARED_ACT_ENABLED: undefined, CIRCULAR_RULE_DRAFT3_ENABLED: undefined, CIRCULAR_STEP_DRAFT5_ENABLED: 'true', CLASS2_LINK_QUESTION_ENABLED: 'true', FOUR_LAYERS_REQUIRED_ENABLED: undefined };
 const ON = { ...BASE, CIRCULAR_THREE_CHECKS_ENABLED: 'true', ONE_STEP_COUNTS_ONCE_ENABLED: 'true' };
 const OFF = { ...BASE, CIRCULAR_THREE_CHECKS_ENABLED: undefined, ONE_STEP_COUNTS_ONCE_ENABLED: undefined };
 
@@ -94,7 +94,9 @@ test('TC-1: the agreed words stand once in each request, and nothing changes whi
   assert.equal(count(on.responseP5Prompt, NOT_CIRCULAR_RESPONSE), 1);
   assert.equal(count(on.responseP5Prompt, LAID_AGAIN_ADD), 1);
   const rule = CIRCULAR_STEP_D5_CLASS1_RULE.split('\nA CLASS 1 entry gives');
-  for (const part of rule) assert.ok(String(on.responseP5Prompt).includes(part), 'the whole rule for a circular line stands in the question after the entry');
+  assert.ok(String(on.responseP5Prompt).includes(rule[0]), 'the rule for a circular line stands in the question after the entry');
+  // Its last paragraph orders a field that the reader of an answer does not have (Wall 19729, L6-9 c).
+  assert.equal(String(on.responseP5Prompt).includes(rule[1]), false);
   assert.equal(under({ ...ON, CIRCULAR_STEP_DRAFT5_ENABLED: undefined }, promptsNow).step1SystemPrompt.includes('THREE CHECKS'), false);
 });
 

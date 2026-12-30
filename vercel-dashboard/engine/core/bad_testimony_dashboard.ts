@@ -1,3 +1,4 @@
+import { markedSentenceOf, withoutActMark, type ApprovedActs } from './declared_act.ts';
 import { answerRefused, refusedLineOf, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
 import { displaySeatName } from './model_display_names.ts';
 import { notCarried, refusalForm, refusalLacks, refusedAnswerNamesLayerEnabled, twoLayersStoodBefore, withoutForm, withRefusedAnswerRule, type RefusalForm, type RefusalSentBack, type RefusedEntry } from './refused_answer.ts';
@@ -1897,7 +1898,7 @@ export function resolveBadTestimonyPrompts(
         backupAuditSystemPrompt: readerPromptWithChecks(linkQuestionPrompts.backupAuditSystemPrompt, 'P2'),
         adminSendBackSystemPrompt: readerPromptWithChecks(linkQuestionPrompts.adminSendBackSystemPrompt, 'P3'),
         responseP5Prompt: withLinkField(
-          responsePromptWithChecks(String(linkQuestionPrompts.responseP5Prompt || ''), circularClass1Rule()),
+          responsePromptWithChecks(String(linkQuestionPrompts.responseP5Prompt || ''), circularAnswerRule()),
           '"why":"<one sentence from the words of the round>"',
         ),
       }
@@ -4499,6 +4500,8 @@ export function validateCardsDeterministic(
   sheetMap?: Map<string, string> | null,
   validateOpts?: {
     enforceClass1DisputedGround?: boolean;
+    /** The approved act of each side (core/declared_act.ts). */
+    declaredActs?: ApprovedActs;
     addedSheetMap?: Map<string, string> | null;
   },
 ): BadTestimonyValidationResult {
@@ -4694,7 +4697,7 @@ export function validateCardsDeterministic(
         return;
       }
       if (circularChecksEnabled()) {
-        const refused = whyChecksRefuse(e.circular_checks, effectiveQuote, [blk, ...namedLinkBlocks], l => hasValidDecisionLayers(l, false));
+        const refused = whyChecksRefuse(e.circular_checks, effectiveQuote, [blk, ...namedLinkBlocks], l => hasValidDecisionLayers(l, false), markedSentenceOf(effectiveQuote, targetRound, validateOpts.declaredActs?.[side as BadTestimonySide], rk === ownKeys[0]));
         if (refused) {
           reject(refused, layerAudit);
           return;
@@ -7659,7 +7662,7 @@ export function extractNamedLinkIdsFromBlock(
   chalDeclaredInDr1 = false,
   chalPremMap?: ReadonlyMap<number, string> | null,
 ): string[] {
-  const lines = String(blockText || '').split(/\r?\n/);
+  const lines = withoutActMark(String(blockText || '')).split(/\r?\n/);
   if (lines.length === 0) return [];
   const firstLine = isClaimHeader(lines[0])
     ? lines[0].replace(

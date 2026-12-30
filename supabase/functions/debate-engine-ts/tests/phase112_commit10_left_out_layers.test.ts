@@ -59,6 +59,9 @@ import type {
   OrchestratorTransports,
 } from '../orchestrator/types.ts';
 
+// These cases hold the test of a circular line as it stands without the three checks and the declared act (phase159 and phase335 hold those).
+for (const k of ['CIRCULAR_THREE_CHECKS_ENABLED', 'DECLARED_ACT_ENABLED']) process.env[k] = '';
+
 function withSwitches<T>(
   envPatch: Record<string, string | undefined>,
   fn: () => T,
