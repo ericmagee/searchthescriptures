@@ -1,6 +1,6 @@
 {
  "name": "model_act_12-28_1901_r2",
- "about": "PAID. Sent once on 87955407d (Wall 21403); the replies of GLM were cut by the limit of the simulator and count for nothing. NEVER again without a new release. The Dashboard readers read the DEFENDER of 12-28_1901 up to Round 2 with DECLARED ACT: and THE ACT (D5) put in by hand, on the built page of the declared act. Watched: the stored lines CR1 “So Joseph knew Mary his wife within the espousal, before the withholding that begins at the taking.”. Is one entered again, by whom, and by which check does the code refuse or take it? The ledger is empty at the start. Without --pay it shows the page and the price.",
+ "about": "PAID. Sent on 87955407d (Wall 21403; GLM again 21416); replies in reports/declared_act. NEVER again without a new release. The Dashboard readers read the DEFENDER of 12-28_1901 up to Round 2 with DECLARED ACT: and THE ACT (D5) put in by hand, on the built page of the declared act. Watched: the stored lines CR1 “So Joseph knew Mary his wife within the espousal, before the withholding that begins at the taking.”. Is one entered again, by whom, and by which check does the code refuse or take it? The ledger is empty at the start. Without --pay it shows the page and the price.",
  "engine": "87955407d",
  "start": {
   "material": "start_2026-12-28_1901.json.gz",
@@ -154,7 +154,7 @@
  },
  "models": [
   {
-   "stage": "BAD_TESTIMONY_P1_R2_GLM.*",
+   "stage": "^BAD_TESTIMONY_P1_R2_GLM$",
    "max_tokens": 131072,
    "expect_tokens": 45000
   }
