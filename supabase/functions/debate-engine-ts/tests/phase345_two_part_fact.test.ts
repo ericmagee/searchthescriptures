@@ -12,7 +12,7 @@ import {
   resolveBadTestimonyDashboardConfig,
   type BadTestimonySide,
 } from '../core/bad_testimony_dashboard.ts';
-import { QUOTED_ROWS_LABEL, refsQuotedBy, refsQuotedInRounds, rowsForFact, samePerson, splitRefusal, STATED_FIRST_PART, TWO_PART_FACT_RULE, TWO_PART_FACT_SWITCH } from '../core/two_part_fact.ts';
+import { QUOTED_ROWS_LABEL, refsQuotedBy, refsQuotedInRounds, rowsForFact, samePerson, splitRefusal, STATED_FIRST_PART, STATED_LINE_UPON_LINE, TWO_PART_FACT_RULE, TWO_PART_FACT_SWITCH } from '../core/two_part_fact.ts';
 import { runOrder7PostureAndSort } from '../orchestrator/stages_dashboard.ts';
 import type { DebateCheckpoint, LlmCallRequest, OrchestratorTransports } from '../orchestrator/types.ts';
 
@@ -45,6 +45,8 @@ test('TP-1: with both settings off the page is as before; with one on it holds t
         const p = getEffectiveOrder7SortSystemPrompt(enforced);
         assert.equal(p.split(TWO_PART_FACT_RULE).length, 2);
         assert.equal(p.split(STATED_FIRST_PART).length, 2);
+        assert.ok(p.includes(`and ${STATED_LINE_UPON_LINE} ${STATED_FIRST_PART}`));
+        assert.ok(!p.includes('a row laid under it says'));
         assert.ok(!p.includes('whoever it passes through'));
         assert.ok(p.includes('is OTHER where no person, named or told by a relation, carries it.'));
         assert.ok(p.includes('"person":"<the named person, or NONE>","split":"YES|NO",'));
@@ -117,6 +119,27 @@ test('TP-3: the person of a split is one who carries: possessives count, and the
   assert.ok(samePerson({ person: "Jesus' mother Mary" }, { person: 'Mary' }));
   assert.ok(!samePerson({ person: 'Mary' }, { person: 'Joseph' }));
   assert.ok(!samePerson({ person: 'NONE' }, { person: 'NONE' }));
+});
+
+test('TP-8: a descent over several verses is laid whole where that side quoted it, by the verse before and after, never by a name', () => {
+  const row = (ref: string, text: string) => ({ ref, text });
+  const m2 = row('Matthew 1:2', 'Abraham begat Isaac; and Isaac begat Jacob; and Jacob begat Judas and his brethren;');
+  const m12 = row('Matthew 1:12', 'And after they were brought to Babylon, Jechonias begat Salathiel; and Salathiel begat Zorobabel;');
+  const m13 = row('Matthew 1:13', 'And Zorobabel begat Abiud; and Abiud begat Eliakim; and Eliakim begat Azor;');
+  const m14 = row('Matthew 1:14', 'And Azor begat Sadoc; and Sadoc begat Achim; and Achim begat Eliud;');
+  const m15 = row('Matthew 1:15', 'And Eliud begat Eleazar; and Eleazar begat Matthan; and Matthan begat Jacob;');
+  const m16 = row('Matthew 1:16', KJV['Matthew 1:16']);
+  const m18 = row('Matthew 1:18', KJV['Matthew 1:18']);
+  const l24 = row('Luke 3:24', 'Which was [the son] of Matthat, which was [the son] of Levi, which was [the son] of Melchi, which was [the son] of Janna, which was [the son] of Joseph,');
+  const l23 = row('Luke 3:23', 'And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,');
+  const l25 = row('Luke 3:25', 'Which was [the son] of Mattathias, which was [the son] of Amos,');
+  const fact = 'Joseph is of the line of Jechonias';
+  const refs = (rows: Array<{ ref: string; text: string }>) => rowsForFact(TOPIC, fact, rows).map(r => r.ref);
+  assert.deepEqual(refs([m2, m12, m16]), ['Matthew 1:16']);
+  assert.deepEqual(refs([m12, m13, m14, m15, m16, m18]), ['Matthew 1:16', 'Matthew 1:18', 'Matthew 1:15', 'Matthew 1:14', 'Matthew 1:13', 'Matthew 1:12']);
+  assert.deepEqual(refs([m2, m12, m13, m14, m15, m16]).includes('Matthew 1:2'), false);
+  assert.deepEqual(refs([l23, l25]), ['Luke 3:23']);
+  assert.deepEqual(refs([l23, l24, l25]), ['Luke 3:23', 'Luke 3:24', 'Luke 3:25']);
 });
 
 type Item = { sort: string; person: string; split?: string };

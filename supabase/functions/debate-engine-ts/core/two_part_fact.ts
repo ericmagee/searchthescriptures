@@ -15,11 +15,12 @@ export const TWO_PART_FACT_SWITCH: Record<BadTestimonySide, string> = {
 export const twoPartFactOnFor = (side: BadTestimonySide, env: EnvMap = envNow()): boolean => isOn(env[TWO_PART_FACT_SWITCH[side]]);
 export const twoPartFactEnabled = (env: EnvMap = envNow()): boolean => twoPartFactOnFor('DEFENDER', env) || twoPartFactOnFor('CHALLENGER', env);
 
-/** W1's words, version 2 (Wall 21598 B, with A 1, A 3 and A 4 of 21594). */
+/** W1's words, version 2 (Wall 21598 B, with A 1, A 3 and A 4 of 21594), and STATED by one row or several (Wall 21604 B), and the fact on no one person (Wall 21606 A). */
 export const STATED_FIRST_PART = 'For a fact of two parts, below, only its first part is asked.';
 export const TWO_PART_FACT_RULE =
-  "A FACT OF TWO PARTS: a fact that a person carries seed, flesh, a house or a line, or that it passes through that person or reaches that person. The person may be named, or told by a relation, such as a mother or a husband, where the rows laid name who that is. The first part is that this person is of that house, tribe or line, or of its seed. The second part is how it reaches the one the topic asks about. Sort the fact by its first part alone, `LINE` or `STATED`, give the person's name in `person`, and write `split` YES. The one the topic asks about, the one the house or line is named after, and one it is said to pass beside are never that person.";
+  "A FACT OF TWO PARTS: a fact that a person carries seed, flesh, a house or a line, or that it passes through that person or reaches that person. The person may be named, or told by a relation, such as a mother or a husband, where the rows laid name who that is. The first part is that this person is of that house, tribe or line, or of its seed. The second part is how it reaches the one the topic asks about. Sort the fact by its first part alone, `LINE` or `STATED`, give the person's name in `person`, and write `split` YES. The one the topic asks about, the one the house or line is named after, and one it is said to pass beside are never that person. A fact on a man, a woman or a people in general tells no one person, and is `OTHER`.";
 const STATED_END = 'a row laid under it says of that same person what the fact says.';
+export const STATED_LINE_UPON_LINE = 'the rows laid under it, one row or several joined line upon line, say of that same person what the fact says.';
 const OTHER_OLD = 'the one the topic asks about is OTHER, whoever it passes through.';
 const OTHER_NEW = 'the one the topic asks about is OTHER where no person, named or told by a relation, carries it.';
 const PERSON_FIELD = '"person":"<the named person, or NONE>",';
@@ -30,7 +31,7 @@ export function withTwoPartFact(prompt: string): string {
     if (prompt.split(part).length !== 2) throw new Error(`TWO_PART_FACT: the sort page does not hold once: ${part}`);
   }
   return prompt
-    .replace(STATED_END, () => `${STATED_END} ${STATED_FIRST_PART}\n${TWO_PART_FACT_RULE}`)
+    .replace(STATED_END, () => `${STATED_LINE_UPON_LINE} ${STATED_FIRST_PART}\n${TWO_PART_FACT_RULE}`)
     .replace(OTHER_OLD, () => OTHER_NEW)
     .replace(PERSON_FIELD, () => `${PERSON_FIELD}"split":"YES|NO",`);
 }
@@ -131,7 +132,26 @@ export function rowsForFact(topic: string, fact: string, rows: QuotedRow[]): Quo
   const near = all.filter(n => rows.some(r => holds(r, n) && subject.some(x => holds(r, x))));
   const told = near.length ? near : all;
   const names = [...new Set([...persons, ...told])];
-  return rows.filter(r => names.some(n => holds(r, n)));
+  return withDescent(rows.filter(r => names.some(n => holds(r, n))), rows);
+}
+
+const DESCENT = /\bbegat\b|\bthe son\]? of\b/i;
+/** A descent told over several verses (Wall 21605, 4): from a row laid, the verse just before and just after it, while that side quoted it and it states a descent. Nothing is joined by a name. */
+function withDescent(laid: QuotedRow[], rows: QuotedRow[]): QuotedRow[] {
+  const at = new Map(rows.map(r => [r.ref, r]));
+  const out = [...laid];
+  for (const start of laid.filter(r => DESCENT.test(r.text))) {
+    const m = /^(.+ \d+:)(\d+)$/.exec(start.ref);
+    if (!m) continue;
+    for (const step of [-1, 1]) {
+      for (let v = Number(m[2]) + step; ; v += step) {
+        const next = at.get(`${m[1]}${v}`);
+        if (!next || !DESCENT.test(next.text)) break;
+        if (!out.includes(next)) out.push(next);
+      }
+    }
+  }
+  return out;
 }
 
 /** The form that was put to the readers in the test of the words (Wall 21602, 21603). */
