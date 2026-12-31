@@ -1,12 +1,39 @@
 {
- "name": "grant_footing_12-27_0656_chatgpt_free",
- "about": "FREE WALK for the rule on a grant without footing (Wall 22012): the stored replies of the debate of 2026-12-27_0656, laid word for word. It shows which returns the sheet of chatgpt gets. No model is asked.",
- "engine": "cf7d7d543",
- "start": {
-  "material": "start_2026-12-27_0656.json.gz",
-  "step": "PANEL_BUILD"
- },
- "stop": "ENFORCERS",
- "recorded": "live_debate_2026-12-27_0656.json.gz",
- "recorded_else": "made"
+  "name": "grant_footing_12-27_0656_chatgpt_free",
+  "about": "FREE WALK for the rule on a grant without footing (Wall 22012): the stored replies of the debate of 2026-12-27_0656, laid word for word. It shows which returns the sheet of chatgpt gets. No model is asked. Today one line is sent back at the first call (PANEL_CALL1_SENDBACK_V2), which live did not do: `plug` answers it with the stored layers of this judge and changes no statement.",
+  "engine": "cf7d7d543",
+  "start": {
+    "material": "start_2026-12-27_0656.json.gz",
+    "step": "PANEL_BUILD"
+  },
+  "stop": "ENFORCERS",
+  "recorded": "live_debate_2026-12-27_0656.json.gz",
+  "recorded_else": "made",
+  "plug": [
+    {
+      "stage": "PANEL_CALL1_SENDBACK_V2",
+      "seat": "chatgpt",
+      "reply": {
+        "violation_answers": [
+          {
+            "num": 1,
+            "answer": "ANSWERED",
+            "words": "The claims about Joseph's knowledge and the public's reading lack two shown lower-layer links to those particular mental states; the cited actions and analogy do not supply them.",
+            "layers": {
+              "l1": "Matthew 1:19: \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+              "l2": "paradeigmatizo (G3856), aorist active infinitive: to show alongside the public, expose to infamy; make a public example, put to an open shame.",
+              "l3": "Matthew 1:24: \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"; Genesis 4:1: \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]\"",
+              "links": {
+                "l1": "The verse states Joseph's intended action and unwillingness to expose Mary.",
+                "l3": "The supporting verses state Joseph's later taking and an instance of a husband knowing his wife."
+              },
+              "l4": "The claims about Joseph's knowledge and the public's reading lack two shown lower-layer links to those particular mental states; the cited actions and analogy do not supply them."
+            }
+          }
+        ],
+        "dashboard_acknowledgment": [],
+        "statement": []
+      }
+    }
+  ]
 }

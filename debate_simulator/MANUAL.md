@@ -143,6 +143,8 @@ After a change to the simulator itself run `check.mts`. How to copy: part 7. In 
 
 **The words of a stored debate also take the variation out.** In a live debate the debaters and the judges write something else each time, so when a result changes you cannot tell whether your change did it or the new words did. Play the same stored words on the old version and on the new one: what then differs comes from your change. Where one real judge is plugged in, all else stays fixed and only that judge can vary, so ask it on both versions with the same input, and take one answer as one answer, not as proof.
 
+**A stored sheet on a newer engine: look for made words before you trust it.** A newer engine may cut the sheet in other parts or send back a line that live did not, and with `"recorded_else": "made"` a made reply then takes the place of the judge's own words. After the first free play read the names in `pages/`: a `_SHORT` or a send-back that the stored debate does not have is the sign. Lay the judge's own stored items there with `plug`, as `situations/grant_footing_12-28_1901_chatgpt_free.json` does.
+
 Take the first step that answers your question:
 
 1. **A stored debate.** Use the words the debaters, judges and enforcers really wrote: `recorded`, or `start.material` with the step you need.
