@@ -1,7 +1,7 @@
 {
  "name": "keystone_press_12-30_0712_chatgpt_paid",
- "about": "PAID, NOT SENT YET: waits for W4 PASS and AG PASS on the build (Wall 21936 B). Case 4 of Wall 21930 A. The stored sheet of the debate of 12-30_0712 is laid again word for word on Repair A; Terra 6.1 is asked only the return that the code sends on the sheet of chatgpt. Every other reply is the stored one. No result is named for a side.",
- "engine": "5f2ab3c3b",
+ "about": "PAID, NOT SENT YET: waits for W4 PASS and AG PASS on the build and for both sealed answers (Wall 21949 B). Case 4 of Wall 21930 A. The stored sheet of the debate of 12-30_0712 is laid again word for word on Repair A; Terra 6.1 is asked only the return that the code sends on the sheet of chatgpt. Every other reply is the stored one. No result is named for a side.",
+ "engine": "d6a67fdb9",
  "start": {
   "material": "start_2026-12-30_0712.json.gz",
   "step": "PANEL_BUILD"

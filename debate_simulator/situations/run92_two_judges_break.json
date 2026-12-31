@@ -1,0 +1,30 @@
+{
+ "name": "run92_two_judges_break",
+ "about": "Run 92 with MADE grades: Sol 6.1 and Terra 6.1 break D4 at P6 but leave out `rows_answered`, also on the return. The break stays on the sheet and fails nothing: the Defender still wins 3 to 0.",
+ "engine": "d6a67fdb9",
+ "start": {
+  "material": "start_2026-12-30_2015.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "sol": {
+    "P6": "DEFENDER_LINK_BROKEN"
+   },
+   "chatgpt": {
+    "P6": "DEFENDER_LINK_BROKEN"
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS",
+   "P6": "DEFENDER_LINK_BROKEN"
+  }
+ }
+}

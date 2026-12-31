@@ -1,0 +1,2576 @@
+{
+ "name": "run92_two_judges_break_whole",
+ "about": "Run 92 with MADE grades: Sol 6.1 and Terra 6.1 break D4 at P6 and the break is whole, `rows_answered` filled; the Central Enforcer agrees.",
+ "engine": "d6a67fdb9",
+ "start": {
+  "material": "start_2026-12-30_2015.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "values": {
+  "judges": {
+   "all": {
+    "links": "STANDS",
+    "answers": "MEETS",
+    "collisions": "STANDS"
+   },
+   "sol": {
+    "P6": "DEFENDER_LINK_BROKEN",
+    "reconsiders": "HOLD"
+   },
+   "chatgpt": {
+    "P6": "DEFENDER_LINK_BROKEN",
+    "reconsiders": "HOLD"
+   }
+  },
+  "enforcer": {
+   "links": "STANDS",
+   "answers": "MEETS",
+   "collisions": "STANDS",
+   "P6": "DEFENDER_LINK_BROKEN"
+  }
+ },
+ "plug": [
+  {
+   "stage": "PANEL_CURING_STEP2_RETRY",
+   "seat": "sol",
+   "reply": {
+    "links": [
+     {
+      "id": "D1",
+      "side": "DEFENDER",
+      "status": "STANDS",
+      "reason": "D1 is laid on rows that hold together.",
+      "layers": {
+       "l1": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+       "l2": "G32 aggelon",
+       "l3": "Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "links": {
+        "l1": "Luke 1:34 is the row on which D1 STANDS.",
+        "l2": "G32 is the word that row uses for it.",
+        "l3": "Luke 1:27 says the same from another place."
+       },
+       "l4": "D1 STANDS, read on Luke 1:34 with Luke 1:27."
+      },
+      "statement": "D1 is STANDS because the rows it lays lead to it.",
+      "quoted_line": "Mary gives her state while the conception is still ahead, and that is what D1 says of the announcement."
+     },
+     {
+      "id": "D2",
+      "side": "DEFENDER",
+      "status": "STANDS",
+      "reason": "D2 is laid on rows that hold together.",
+      "layers": {
+       "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+       "l2": "G1760 enqumhqentov",
+       "l3": "Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "links": {
+        "l1": "Matthew 1:20 is the row on which D2 STANDS.",
+        "l2": "G1760 is the word that row uses for it.",
+        "l3": "Matthew 1:18 says the same from another place."
+       },
+       "l4": "D2 STANDS, read on Matthew 1:20 with Matthew 1:18."
+      },
+      "statement": "D2 is STANDS because the rows it lays lead to it.",
+      "quoted_line": "The challenger reads an aim to spare her shame before one household."
+     },
+     {
+      "id": "D3",
+      "side": "DEFENDER",
+      "status": "STANDS",
+      "reason": "D3 is laid on rows that hold together.",
+      "layers": {
+       "l1": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+       "l2": "G5144 triakonta",
+       "l3": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "links": {
+        "l1": "Luke 3:23 is the row on which D3 STANDS.",
+        "l2": "G5144 is the word that row uses for it.",
+        "l3": "Matthew 1:16 says the same from another place."
+       },
+       "l4": "D3 STANDS, read on Luke 3:23 with Matthew 1:16."
+      },
+      "statement": "D3 is STANDS because the rows it lays lead to it.",
+      "quoted_line": "Mary's words give Joseph his place in the home, and the child answers with another Father."
+     },
+     {
+      "id": "D4",
+      "side": "DEFENDER",
+      "status": "STANDS",
+      "reason": "D4 is laid on rows that hold together.",
+      "layers": {
+       "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+       "l2": "G3177 meqermhneuomenon",
+       "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\"",
+       "links": {
+        "l1": "Matthew 1:23 is the row on which D4 STANDS.",
+        "l2": "G3177 is the word that row uses for it.",
+        "l3": "Isaiah 7:14 says the same from another place."
+       },
+       "l4": "D4 STANDS, read on Matthew 1:23 with Isaiah 7:14."
+      },
+      "statement": "D4 is STANDS because the rows it lays lead to it.",
+      "quoted_line": "The taking opens the time that Matthew 1:25 covers.",
+      "keystone_lines": [
+       {
+        "line": "Romans 1:3",
+        "words": "[CR4] \"The seed named is David's, and descent from a remote father runs through loins, as both sides hold.\"",
+        "footing": {
+         "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+         "l2": "G1096 genomenou",
+         "l3": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\""
+        }
+       },
+       {
+        "line": "2 Samuel 7:12",
+        "words": "[CR4] \"The seed named is David's, and descent from a remote father runs through loins, as both sides hold.\"",
+        "footing": {
+         "l1": "2 Samuel 7:12 \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"",
+         "l2": "H3559 va./ha.khi.no.Ti",
+         "l3": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\""
+        }
+       },
+       {
+        "line": "Acts 2:30",
+        "words": "[CR4] \"The oath names David's loins, and I hold it fulfilled in Christ.\"",
+        "footing": {
+         "l1": "Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+         "l2": "G450 anasthsein",
+         "l3": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\""
+        }
+       },
+       {
+        "line": "Luke 1:27",
+        "words": "[CR4] \"The seed named is David's, and descent from a remote father runs through loins, as both sides hold.\"",
+        "footing": {
+         "l1": "Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+         "l2": "G3423 memnhsteumenhn",
+         "l3": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\""
+        }
+       },
+       {
+        "line": "Luke 2:48",
+        "words": "[CR4] \"Mary's words give Joseph his place in the home, and the child answers with another Father.\"",
+        "footing": {
+         "l1": "Luke 2:48 \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\"",
+         "l2": "G1605 exeplaghsan",
+         "l3": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\""
+        }
+       },
+       {
+        "line": "Matthew 1:20",
+        "words": "[CR4] \"The challenger reads an aim to spare her shame before one household.\"",
+        "footing": {
+         "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+         "l2": "G1760 enqumhqentov",
+         "l3": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\""
+        }
+       },
+       {
+        "line": "G1",
+        "words": "[CR2] \"C1 shows David's seed, which I grant.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G2",
+        "words": "[CR3] \"I grant that the English words can carry that.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G3",
+        "words": "[CR3] \"I grant the flesh of David's seed.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G4",
+        "words": "[CR3] \"Mary names the relation in the household, which I grant.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G5",
+        "words": "[CR3] \"I grant that he aims to spare her open shame.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G6",
+        "words": "[CR3] \"Rebekah's seed came by Isaac, and I grant it.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G7",
+        "words": "[CR3] \"I grant the oath.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G8",
+        "words": "[CR4] \"CURED: I withdraw the line.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G9",
+        "words": "[CR4] \"I withdraw the same step where it stands elsewhere in my rounds.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G10",
+        "words": "[CR4] \"I grant the aim to spare her.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G11",
+        "words": "[CR4] \"[L4] I grant that birth of a woman stands with a father for John.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G12",
+        "words": "[CR4] \"[L4] Luke calls them parents, and I grant it.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       }
+      ]
+     },
+     {
+      "id": "C1",
+      "side": "CHALLENGER",
+      "status": "STANDS",
+      "reason": "C1 is laid on rows that hold together.",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G1096 genomenou",
+       "l3": "2 Samuel 7:12 \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"",
+       "links": {
+        "l1": "Romans 1:3 is the row on which C1 STANDS.",
+        "l2": "G1096 is the word that row uses for it.",
+        "l3": "2 Samuel 7:12 says the same from another place."
+       },
+       "l4": "C1 STANDS, read on Romans 1:3 with 2 Samuel 7:12."
+      },
+      "statement": "C1 is STANDS because the rows it lays lead to it.",
+      "quoted_line": "David's seed comes out of loins, and a far descendant is reached through fathers."
+     },
+     {
+      "id": "C2",
+      "side": "CHALLENGER",
+      "status": "STANDS",
+      "reason": "C2 is laid on rows that hold together.",
+      "layers": {
+       "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+       "l2": "G1760 enqumhqentov",
+       "l3": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+       "links": {
+        "l1": "Matthew 1:20 is the row on which C2 STANDS.",
+        "l2": "G1760 is the word that row uses for it.",
+        "l3": "Matthew 1:19 says the same from another place."
+       },
+       "l4": "C2 STANDS, read on Matthew 1:20 with Matthew 1:19."
+      },
+      "statement": "C2 is STANDS because the rows it lays lead to it.",
+      "quoted_line": "David's seed comes out of loins, and a far descendant is reached through fathers."
+     },
+     {
+      "id": "C3",
+      "side": "CHALLENGER",
+      "status": "STANDS",
+      "reason": "C3 is laid on rows that hold together.",
+      "layers": {
+       "l1": "Genesis 4:1 \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD.\"",
+       "l2": "H120 ve./Ha./'a.Dam",
+       "l3": "2 Samuel 7:12 \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"",
+       "links": {
+        "l1": "Genesis 4:1 is the row on which C3 STANDS.",
+        "l2": "H120 is the word that row uses for it.",
+        "l3": "2 Samuel 7:12 says the same from another place."
+       },
+       "l4": "C3 STANDS, read on Genesis 4:1 with 2 Samuel 7:12."
+      },
+      "statement": "C3 is STANDS because the rows it lays lead to it.",
+      "quoted_line": "THE ACT (C3): Joseph knew Mary his wife within the espousal, before she was found with child, and so begot the child."
+     },
+     {
+      "id": "C4",
+      "side": "CHALLENGER",
+      "status": "STANDS",
+      "reason": "C4 is laid on rows that hold together.",
+      "layers": {
+       "l1": "John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\"",
+       "l2": "G1080 gegennhmenon",
+       "l3": "Luke 1:13 \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\"",
+       "links": {
+        "l1": "John 3:6 is the row on which C4 STANDS.",
+        "l2": "G1080 is the word that row uses for it.",
+        "l3": "Luke 1:13 says the same from another place."
+       },
+       "l4": "C4 STANDS, read on John 3:6 with Luke 1:13."
+      },
+      "statement": "C4 is STANDS because the rows it lays lead to it.",
+      "quoted_line": "The verse dates a finding, the taking follows, and the not-knowing follows the taking (G2)."
+     },
+     {
+      "id": "C5",
+      "side": "CHALLENGER",
+      "status": "STANDS",
+      "reason": "C5 is laid on rows that hold together.",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G1096 genomenou",
+       "l3": "2 Samuel 7:12 \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"",
+       "links": {
+        "l1": "Romans 1:3 is the row on which C5 STANDS.",
+        "l2": "G1096 is the word that row uses for it.",
+        "l3": "2 Samuel 7:12 says the same from another place."
+       },
+       "l4": "C5 STANDS, read on Romans 1:3 with 2 Samuel 7:12."
+      },
+      "statement": "C5 is STANDS because the rows it lays lead to it.",
+      "quoted_line": "David's seed comes out of loins, and a far descendant is reached through fathers.",
+      "keystone_lines": [
+       {
+        "line": "Matthew 1:23",
+        "words": "[DR4] \"David's seed comes out of loins, and a far descendant is reached through fathers.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\""
+        }
+       },
+       {
+        "line": "Isaiah 7:14",
+        "words": "[DR4] \"The sign names the mother, and the naming of the son is given to Joseph.\"",
+        "footing": {
+         "l1": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\"",
+         "l2": "H3205 ve./yo.Le.det",
+         "l3": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\""
+        }
+       },
+       {
+        "line": "NO GRANT",
+        "words": "NONE",
+        "footing": "NO FOOTING"
+       }
+      ]
+     }
+    ],
+    "answer_checks": [
+     {
+      "id": "V1",
+      "side": "DEFENDER",
+      "verse": "Matthew 1:24",
+      "grade": "MEETS",
+      "reason": "The answer takes up Matthew 1:24: \"Mary had known no man at the announcement.\"",
+      "quoted_answer": "Mary had known no man at the announcement.",
+      "statement": "It meets the press, for it says \"Mary had known no man at the announcement.\""
+     },
+     {
+      "id": "V2",
+      "side": "DEFENDER",
+      "verse": "Luke 1:34",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 1:34: \"Mary had known no man at the announcement.\"",
+      "quoted_answer": "Mary had known no man at the announcement.",
+      "statement": "It meets the press, for it says \"Mary had known no man at the announcement.\""
+     },
+     {
+      "id": "V3",
+      "side": "DEFENDER",
+      "verse": "Luke 1:42",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 1:42: \"Mary had known no man at the announcement.\"",
+      "quoted_answer": "Mary had known no man at the announcement.",
+      "statement": "It meets the press, for it says \"Mary had known no man at the announcement.\""
+     },
+     {
+      "id": "V4",
+      "side": "DEFENDER",
+      "verse": "Amos 1:13",
+      "grade": "MEETS",
+      "reason": "The answer takes up Amos 1:13: \"THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.\"",
+      "quoted_answer": "THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.",
+      "statement": "It meets the press, for it says \"THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.\""
+     },
+     {
+      "id": "V5",
+      "side": "DEFENDER",
+      "verse": "John 3:6",
+      "grade": "MEETS",
+      "reason": "The answer takes up John 3:6: \"THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.\"",
+      "quoted_answer": "THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.",
+      "statement": "It meets the press, for it says \"THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.\""
+     },
+     {
+      "id": "V6",
+      "side": "DEFENDER",
+      "verse": "Luke 1:15",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 1:15: \"THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.\"",
+      "quoted_answer": "THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.",
+      "statement": "It meets the press, for it says \"THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.\""
+     },
+     {
+      "id": "V7",
+      "side": "DEFENDER",
+      "verse": "Luke 1:35",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 1:35: \"Mary had known no man at the announcement.\"",
+      "quoted_answer": "Mary had known no man at the announcement.",
+      "statement": "It meets the press, for it says \"Mary had known no man at the announcement.\""
+     },
+     {
+      "id": "V8",
+      "side": "DEFENDER",
+      "verse": "1 Chronicles 28:6",
+      "grade": "MEETS",
+      "reason": "The answer takes up 1 Chronicles 28:6: \"The coming upon and overshadowing are the told means of the conception Mary asks about.\"",
+      "quoted_answer": "The coming upon and overshadowing are the told means of the conception Mary asks about.",
+      "statement": "It meets the press, for it says \"The coming upon and overshadowing are the told means of the conception Mary asks about.\""
+     },
+     {
+      "id": "V9",
+      "side": "DEFENDER",
+      "verse": "Acts 1:8",
+      "grade": "MEETS",
+      "reason": "The answer takes up Acts 1:8: \"The coming upon and overshadowing are the told means of the conception Mary asks about.\"",
+      "quoted_answer": "The coming upon and overshadowing are the told means of the conception Mary asks about.",
+      "statement": "It meets the press, for it says \"The coming upon and overshadowing are the told means of the conception Mary asks about.\""
+     },
+     {
+      "id": "V10",
+      "side": "DEFENDER",
+      "verse": "Luke 2:48",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 2:48: \"Joseph holds the name and place of father, and the begetting is from another source.\"",
+      "quoted_answer": "Joseph holds the name and place of father, and the begetting is from another source.",
+      "statement": "It meets the press, for it says \"Joseph holds the name and place of father, and the begetting is from another source.\""
+     },
+     {
+      "id": "V11",
+      "side": "DEFENDER",
+      "verse": "Luke 3:23",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 3:23: \"Joseph holds the name and place of father, and the begetting is from another source.\"",
+      "quoted_answer": "Joseph holds the name and place of father, and the begetting is from another source.",
+      "statement": "It meets the press, for it says \"Joseph holds the name and place of father, and the begetting is from another source.\""
+     },
+     {
+      "id": "V12",
+      "side": "DEFENDER",
+      "verse": "Matthew 1:16",
+      "grade": "MEETS",
+      "reason": "The answer takes up Matthew 1:16: \"Joseph holds the name and place of father, and the begetting is from another source.\"",
+      "quoted_answer": "Joseph holds the name and place of father, and the begetting is from another source.",
+      "statement": "It meets the press, for it says \"Joseph holds the name and place of father, and the begetting is from another source.\""
+     },
+     {
+      "id": "V13",
+      "side": "DEFENDER",
+      "verse": "Matthew 1:19",
+      "grade": "MEETS",
+      "reason": "The answer takes up Matthew 1:19: \"Mary had known no man at the announcement.\"",
+      "quoted_answer": "Mary had known no man at the announcement.",
+      "statement": "It meets the press, for it says \"Mary had known no man at the announcement.\""
+     },
+     {
+      "id": "V14",
+      "side": "DEFENDER",
+      "verse": "Matthew 1:20",
+      "grade": "MEETS",
+      "reason": "The answer takes up Matthew 1:20: \"Mary had known no man at the announcement.\"",
+      "quoted_answer": "Mary had known no man at the announcement.",
+      "statement": "It meets the press, for it says \"Mary had known no man at the announcement.\""
+     },
+     {
+      "id": "V15",
+      "side": "DEFENDER",
+      "verse": "Romans 1:3",
+      "grade": "MEETS",
+      "reason": "The answer takes up Romans 1:3: \"THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.\"",
+      "quoted_answer": "THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.",
+      "statement": "It meets the press, for it says \"THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.\""
+     },
+     {
+      "id": "V16",
+      "side": "DEFENDER",
+      "verse": "Hebrews 7:14",
+      "grade": "MEETS",
+      "reason": "The answer takes up Hebrews 7:14: \"\"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"\"",
+      "quoted_answer": "\"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+      "statement": "It meets the press, for it says \"\"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"\""
+     },
+     {
+      "id": "V17",
+      "side": "DEFENDER",
+      "verse": "Romans 9:10",
+      "grade": "MEETS",
+      "reason": "The answer takes up Romans 9:10: \"\"And not only [this]; but when Rebecca also had conceived by one, [even] by our father Isaac;\" (Romans 9:10)\"",
+      "quoted_answer": "\"And not only [this]; but when Rebecca also had conceived by one, [even] by our father Isaac;\" (Romans 9:10)",
+      "statement": "It meets the press, for it says \"\"And not only [this]; but when Rebecca also had conceived by one, [even] by our father Isaac;\" (Romans 9:10)\""
+     },
+     {
+      "id": "V18",
+      "side": "DEFENDER",
+      "verse": "Genesis 24:43",
+      "grade": "MEETS",
+      "reason": "The answer takes up Genesis 24:43: \"\"Behold, I stand by the well of water; and it shall come to pass, that when the virgin cometh forth to draw [water], and I say to her, Give me, I pray thee, a little water of thy pitcher to drink;\"\"",
+      "quoted_answer": "\"Behold, I stand by the well of water; and it shall come to pass, that when the virgin cometh forth to draw [water], and I say to her, Give me, I pray thee, a little water of thy pitcher to drink;\"",
+      "statement": "It meets the press, for it says \"\"Behold, I stand by the well of water; and it shall come to pass, that when the virgin cometh forth to draw [water], and I say to her, Give me, I pray thee, a little water of thy pitcher to drink;\"\""
+     },
+     {
+      "id": "V19",
+      "side": "DEFENDER",
+      "verse": "Acts 2:30",
+      "grade": "MEETS",
+      "reason": "The answer takes up Acts 2:30: \"The child's flesh is of David's loins.\"",
+      "quoted_answer": "The child's flesh is of David's loins.",
+      "statement": "It meets the press, for it says \"The child's flesh is of David's loins.\""
+     },
+     {
+      "id": "V20",
+      "side": "CHALLENGER",
+      "verse": "Matthew 1:16",
+      "grade": "MEETS",
+      "reason": "The answer takes up Matthew 1:16: \"The verse names Mary as mother and Joseph as her husband.\"",
+      "quoted_answer": "The verse names Mary as mother and Joseph as her husband.",
+      "statement": "It meets the press, for it says \"The verse names Mary as mother and Joseph as her husband.\""
+     },
+     {
+      "id": "V21",
+      "side": "CHALLENGER",
+      "verse": "Luke 1:32",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 1:32: \"David is a remote father, and remote descent runs through loins.\"",
+      "quoted_answer": "David is a remote father, and remote descent runs through loins.",
+      "statement": "It meets the press, for it says \"David is a remote father, and remote descent runs through loins.\""
+     },
+     {
+      "id": "V22",
+      "side": "CHALLENGER",
+      "verse": "Luke 3:23",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 3:23: \"The word carries usage as well as supposing, and each row's context decides.\"",
+      "quoted_answer": "The word carries usage as well as supposing, and each row's context decides.",
+      "statement": "It meets the press, for it says \"The word carries usage as well as supposing, and each row's context decides.\""
+     },
+     {
+      "id": "V23",
+      "side": "CHALLENGER",
+      "verse": "1 Chronicles 28:6",
+      "grade": "MEETS",
+      "reason": "The answer takes up 1 Chronicles 28:6: \"One verse holds two relations.\"",
+      "quoted_answer": "One verse holds two relations.",
+      "statement": "It meets the press, for it says \"One verse holds two relations.\""
+     },
+     {
+      "id": "V24",
+      "side": "CHALLENGER",
+      "verse": "Matthew 1:19",
+      "grade": "MEETS",
+      "reason": "The answer takes up Matthew 1:19: \"THE ACT (C3): Joseph knew Mary his wife within the espousal, before she was found with child, and so begot the child.\"",
+      "quoted_answer": "THE ACT (C3): Joseph knew Mary his wife within the espousal, before she was found with child, and so begot the child.",
+      "statement": "It meets the press, for it says \"THE ACT (C3): Joseph knew Mary his wife within the espousal, before she was found with child, and so begot the child.\""
+     },
+     {
+      "id": "V25",
+      "side": "CHALLENGER",
+      "verse": "Luke 1:34",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 1:34: \"The conception is future at 1:31 and 1:34, and the child is in the womb at 1:42-43.\"",
+      "quoted_answer": "The conception is future at 1:31 and 1:34, and the child is in the womb at 1:42-43.",
+      "statement": "It meets the press, for it says \"The conception is future at 1:31 and 1:34, and the child is in the womb at 1:42-43.\""
+     },
+     {
+      "id": "V26",
+      "side": "CHALLENGER",
+      "verse": "Matthew 1:25",
+      "grade": "MEETS",
+      "reason": "The answer takes up Matthew 1:25: \"THE ACT (C3): Joseph knew Mary his wife within the espousal, before she was found with child, and so begot the child.\"",
+      "quoted_answer": "THE ACT (C3): Joseph knew Mary his wife within the espousal, before she was found with child, and so begot the child.",
+      "statement": "It meets the press, for it says \"THE ACT (C3): Joseph knew Mary his wife within the espousal, before she was found with child, and so begot the child.\""
+     },
+     {
+      "id": "V27",
+      "side": "CHALLENGER",
+      "verse": "Luke 1:56",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 1:56: \"Her own house fits a taking still ahead.\"",
+      "quoted_answer": "Her own house fits a taking still ahead.",
+      "statement": "It meets the press, for it says \"Her own house fits a taking still ahead.\""
+     },
+     {
+      "id": "V28",
+      "side": "CHALLENGER",
+      "verse": "Luke 1:35",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 1:35: \"She states her state at that hour, and the conception is still to come.\"",
+      "quoted_answer": "She states her state at that hour, and the conception is still to come.",
+      "statement": "It meets the press, for it says \"She states her state at that hour, and the conception is still to come.\""
+     },
+     {
+      "id": "V29",
+      "side": "CHALLENGER",
+      "verse": "Luke 1:39",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 1:39: \"The conception is future at 1:31 and 1:34, and the child is in the womb at 1:42-43.\"",
+      "quoted_answer": "The conception is future at 1:31 and 1:34, and the child is in the womb at 1:42-43.",
+      "statement": "It meets the press, for it says \"The conception is future at 1:31 and 1:34, and the child is in the womb at 1:42-43.\""
+     },
+     {
+      "id": "V30",
+      "side": "CHALLENGER",
+      "verse": "Matthew 1:18",
+      "grade": "MEETS",
+      "reason": "The answer takes up Matthew 1:18: \"\"Of the Holy Ghost\" marks the child's holy origin and stands together with a father of his flesh.\"",
+      "quoted_answer": "\"Of the Holy Ghost\" marks the child's holy origin and stands together with a father of his flesh.",
+      "statement": "It meets the press, for it says \"\"Of the Holy Ghost\" marks the child's holy origin and stands together with a father of his flesh.\""
+     },
+     {
+      "id": "V31",
+      "side": "CHALLENGER",
+      "verse": "Genesis 25:19",
+      "grade": "MEETS",
+      "reason": "The answer takes up Genesis 25:19: \"The same conception is told with its act untold at 21:2 and with \"begat\" elsewhere.\"",
+      "quoted_answer": "The same conception is told with its act untold at 21:2 and with \"begat\" elsewhere.",
+      "statement": "It meets the press, for it says \"The same conception is told with its act untold at 21:2 and with \"begat\" elsewhere.\""
+     },
+     {
+      "id": "V32",
+      "side": "CHALLENGER",
+      "verse": "Matthew 1:20",
+      "grade": "MEETS",
+      "reason": "The answer takes up Matthew 1:20: \"The seed rows require seed out of a man's body, and the man the rows name beside Mary, of the house of David, is Joseph.\"",
+      "quoted_answer": "The seed rows require seed out of a man's body, and the man the rows name beside Mary, of the house of David, is Joseph.",
+      "statement": "It meets the press, for it says \"The seed rows require seed out of a man's body, and the man the rows name beside Mary, of the house of David, is Joseph.\""
+     },
+     {
+      "id": "V33",
+      "side": "CHALLENGER",
+      "verse": "John 3:4",
+      "grade": "MEETS",
+      "reason": "The answer takes up John 3:4: \"John 3 shows what \"of the Spirit\" gives: spirit, set beside flesh born of flesh.\"",
+      "quoted_answer": "John 3 shows what \"of the Spirit\" gives: spirit, set beside flesh born of flesh.",
+      "statement": "It meets the press, for it says \"John 3 shows what \"of the Spirit\" gives: spirit, set beside flesh born of flesh.\""
+     },
+     {
+      "id": "V34",
+      "side": "CHALLENGER",
+      "verse": "Hebrews 2:14",
+      "grade": "MEETS",
+      "reason": "The answer takes up Hebrews 2:14: \"The likeness is \"in all things\", and it includes flesh and Abraham's seed.\"",
+      "quoted_answer": "The likeness is \"in all things\", and it includes flesh and Abraham's seed.",
+      "statement": "It meets the press, for it says \"The likeness is \"in all things\", and it includes flesh and Abraham's seed.\""
+     },
+     {
+      "id": "V35",
+      "side": "CHALLENGER",
+      "verse": "Galatians 4:4",
+      "grade": "MEETS",
+      "reason": "The answer takes up Galatians 4:4: \"\"Of a woman\" names the mother, and it is said of John, whose father is named.\"",
+      "quoted_answer": "\"Of a woman\" names the mother, and it is said of John, whose father is named.",
+      "statement": "It meets the press, for it says \"\"Of a woman\" names the mother, and it is said of John, whose father is named.\""
+     }
+    ],
+    "collisions": [
+     {
+      "id": "P1",
+      "def_link": "D1",
+      "chal_link": null,
+      "verse": "Matthew 1:24",
+      "grade": "STANDS",
+      "pressed_verse": "Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"",
+      "quoted_answer": "Mary had known no man at the announcement.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Matthew 1:24 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Matthew 1:24 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "D1 agrees with Matthew 1:24. Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"",
+      "layers": {
+       "l1": "Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"",
+       "l2": "G1326 diegerqeiv",
+       "l3": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+       "links": {
+        "l1": "Matthew 1:24 is the row on which D1 agrees with Matthew 1:24.",
+        "l2": "G1326 is the word that row uses for it.",
+        "l3": "Luke 1:34 says the same from another place."
+       },
+       "l4": "D1 agrees with Matthew 1:24, read on Matthew 1:24 with Luke 1:34."
+      },
+      "statement": "D1 agrees with Matthew 1:24, on the rows laid."
+     },
+     {
+      "id": "P2",
+      "def_link": "D2",
+      "chal_link": null,
+      "verse": "Amos 1:13",
+      "grade": "STANDS",
+      "pressed_verse": "Amos 1:13 \"Thus saith the LORD; For three transgressions of the children of Ammon, and for four, I will not turn away [the punishment] thereof; because they have ripped up the women with child of Gilead, that they might enlarge their border:\"",
+      "quoted_answer": "THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Amos 1:13 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Amos 1:13 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "D2 agrees with Amos 1:13. Amos 1:13 \"Thus saith the LORD; For three transgressions of the children of Ammon, and for four, I will not turn away [the punishment] thereof; because they have ripped up the women with child of Gilead, that they might enlarge their border:\"",
+      "layers": {
+       "l1": "Amos 1:13 \"Thus saith the LORD; For three transgressions of the children of Ammon, and for four, I will not turn away [the punishment] thereof; because they have ripped up the women with child of Gilead, that they might enlarge their border:\"",
+       "l2": "H7725 'a.shi.Ve./nu",
+       "l3": "John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\"",
+       "links": {
+        "l1": "Amos 1:13 is the row on which D2 agrees with Amos 1:13.",
+        "l2": "H7725 is the word that row uses for it.",
+        "l3": "John 3:6 says the same from another place."
+       },
+       "l4": "D2 agrees with Amos 1:13, read on Amos 1:13 with John 3:6."
+      },
+      "statement": "D2 agrees with Amos 1:13, on the rows laid."
+     },
+     {
+      "id": "P3",
+      "def_link": "D2",
+      "chal_link": null,
+      "verse": "Luke 1:35",
+      "grade": "STANDS",
+      "pressed_verse": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+      "quoted_answer": "Mary had known no man at the announcement.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Luke 1:35 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Luke 1:35 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "D2 agrees with Luke 1:35. Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+      "layers": {
+       "l1": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "l2": "G1904 epeleusetai",
+       "l3": "1 Chronicles 28:6 \"And he said unto me, Solomon thy son, he shall build my house and my courts: for I have chosen him [to be] my son, and I will be his father.\"",
+       "links": {
+        "l1": "Luke 1:35 is the row on which D2 agrees with Luke 1:35.",
+        "l2": "G1904 is the word that row uses for it.",
+        "l3": "1 Chronicles 28:6 says the same from another place."
+       },
+       "l4": "D2 agrees with Luke 1:35, read on Luke 1:35 with 1 Chronicles 28:6."
+      },
+      "statement": "D2 agrees with Luke 1:35, on the rows laid."
+     },
+     {
+      "id": "P4",
+      "def_link": "D3",
+      "chal_link": null,
+      "verse": "Luke 2:48",
+      "grade": "STANDS",
+      "pressed_verse": "Luke 2:48 \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\"",
+      "quoted_answer": "Joseph holds the name and place of father, and the begetting is from another source.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Luke 2:48 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Luke 2:48 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "D3 agrees with Luke 2:48. Luke 2:48 \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\"",
+      "layers": {
+       "l1": "Luke 2:48 \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\"",
+       "l2": "G1605 exeplaghsan",
+       "l3": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+       "links": {
+        "l1": "Luke 2:48 is the row on which D3 agrees with Luke 2:48.",
+        "l2": "G1605 is the word that row uses for it.",
+        "l3": "Luke 3:23 says the same from another place."
+       },
+       "l4": "D3 agrees with Luke 2:48, read on Luke 2:48 with Luke 3:23."
+      },
+      "statement": "D3 agrees with Luke 2:48, on the rows laid."
+     },
+     {
+      "id": "P5",
+      "def_link": "D3",
+      "chal_link": null,
+      "verse": "Matthew 1:19",
+      "grade": "STANDS",
+      "pressed_verse": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+      "quoted_answer": "Mary had known no man at the announcement.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Matthew 1:19 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Matthew 1:19 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "D3 agrees with Matthew 1:19. Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+      "layers": {
+       "l1": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+       "l2": "G3856 paradeigmatisai",
+       "l3": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+       "links": {
+        "l1": "Matthew 1:19 is the row on which D3 agrees with Matthew 1:19.",
+        "l2": "G3856 is the word that row uses for it.",
+        "l3": "Matthew 1:20 says the same from another place."
+       },
+       "l4": "D3 agrees with Matthew 1:19, read on Matthew 1:19 with Matthew 1:20."
+      },
+      "statement": "D3 agrees with Matthew 1:19, on the rows laid."
+     },
+     {
+      "id": "P6",
+      "def_link": "D4",
+      "chal_link": null,
+      "verse": "Romans 1:3",
+      "grade": "DEFENDER_LINK_BROKEN",
+      "pressed_verse": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+      "quoted_answer": "THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.",
+      "why_not_fit": "Romans 1:3 excludes D4.",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Romans 1:3 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "RULED AGAINST"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Romans 1:3 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "Romans 1:3 excludes D4. Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G1096 genomenou",
+       "l3": "Hebrews 7:14 \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+       "links": {
+        "l1": "Romans 1:3 is the row on which Romans 1:3 excludes D4.",
+        "l2": "G1096 is the word that row uses for it.",
+        "l3": "Hebrews 7:14 says the same from another place."
+       },
+       "l4": "Romans 1:3 excludes D4, read on Romans 1:3 with Hebrews 7:14."
+      },
+      "statement": "Romans 1:3 excludes D4, on the rows laid.",
+      "rows_answered": [
+       {
+        "rows": [
+         "Luke 1:31",
+         "Luke 1:32",
+         "Genesis 24:60",
+         "Galatians 4:4",
+         "2 Samuel 7:12",
+         "Hebrews 7:10",
+         "Luke 1:27"
+        ],
+        "answer": "MADE ANSWER: these rows are read together with Romans 1:3; none of them names one by whom the flesh of David reaches the child apart from a man."
+       }
+      ]
+     },
+     {
+      "id": "P7",
+      "def_link": null,
+      "chal_link": "C1",
+      "verse": "Matthew 1:16",
+      "grade": "STANDS",
+      "pressed_verse": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+      "quoted_answer": "The verse names Mary as mother and Joseph as her husband.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Matthew 1:16 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Matthew 1:16 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "C1 agrees with Matthew 1:16. Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+      "layers": {
+       "l1": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "l2": "G1080 egennhsen",
+       "l3": "Luke 1:32 \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"",
+       "links": {
+        "l1": "Matthew 1:16 is the row on which C1 agrees with Matthew 1:16.",
+        "l2": "G1080 is the word that row uses for it.",
+        "l3": "Luke 1:32 says the same from another place."
+       },
+       "l4": "C1 agrees with Matthew 1:16, read on Matthew 1:16 with Luke 1:32."
+      },
+      "statement": "C1 agrees with Matthew 1:16, on the rows laid."
+     },
+     {
+      "id": "P8",
+      "def_link": null,
+      "chal_link": "C3",
+      "verse": "Matthew 1:19",
+      "grade": "STANDS",
+      "pressed_verse": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+      "quoted_answer": "THE ACT (C3): Joseph knew Mary his wife within the espousal, before she was found with child, and so begot the child.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Matthew 1:19 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Matthew 1:19 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "C3 agrees with Matthew 1:19. Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+      "layers": {
+       "l1": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+       "l2": "G3856 paradeigmatisai",
+       "l3": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+       "links": {
+        "l1": "Matthew 1:19 is the row on which C3 agrees with Matthew 1:19.",
+        "l2": "G3856 is the word that row uses for it.",
+        "l3": "Luke 1:34 says the same from another place."
+       },
+       "l4": "C3 agrees with Matthew 1:19, read on Matthew 1:19 with Luke 1:34."
+      },
+      "statement": "C3 agrees with Matthew 1:19, on the rows laid."
+     },
+     {
+      "id": "P9",
+      "def_link": null,
+      "chal_link": "C3",
+      "verse": "Luke 1:35",
+      "grade": "STANDS",
+      "pressed_verse": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+      "quoted_answer": "She states her state at that hour, and the conception is still to come.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Luke 1:35 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Luke 1:35 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "C3 agrees with Luke 1:35. Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+      "layers": {
+       "l1": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "l2": "G1904 epeleusetai",
+       "l3": "Luke 1:39 \"And Mary arose in those days, and went into the hill country with haste, into a city of Juda;\"",
+       "links": {
+        "l1": "Luke 1:35 is the row on which C3 agrees with Luke 1:35.",
+        "l2": "G1904 is the word that row uses for it.",
+        "l3": "Luke 1:39 says the same from another place."
+       },
+       "l4": "C3 agrees with Luke 1:35, read on Luke 1:35 with Luke 1:39."
+      },
+      "statement": "C3 agrees with Luke 1:35, on the rows laid."
+     },
+     {
+      "id": "P10",
+      "def_link": null,
+      "chal_link": "C3",
+      "verse": "Matthew 1:18",
+      "grade": "STANDS",
+      "pressed_verse": "Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+      "quoted_answer": "\"Of the Holy Ghost\" marks the child's holy origin and stands together with a father of his flesh.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Matthew 1:18 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Matthew 1:18 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "C3 agrees with Matthew 1:18. Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+      "layers": {
+       "l1": "Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l2": "G3423 mnhsteuqeishv",
+       "l3": "Genesis 25:19 \"And these [are] the generations of Isaac, Abraham's son: Abraham begat Isaac:\"",
+       "links": {
+        "l1": "Matthew 1:18 is the row on which C3 agrees with Matthew 1:18.",
+        "l2": "G3423 is the word that row uses for it.",
+        "l3": "Genesis 25:19 says the same from another place."
+       },
+       "l4": "C3 agrees with Matthew 1:18, read on Matthew 1:18 with Genesis 25:19."
+      },
+      "statement": "C3 agrees with Matthew 1:18, on the rows laid."
+     },
+     {
+      "id": "P11",
+      "def_link": null,
+      "chal_link": "C4",
+      "verse": "Matthew 1:20",
+      "grade": "STANDS",
+      "pressed_verse": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+      "quoted_answer": "The seed rows require seed out of a man's body, and the man the rows name beside Mary, of the house of David, is Joseph.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Matthew 1:20 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Matthew 1:20 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "C4 agrees with Matthew 1:20. Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+      "layers": {
+       "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+       "l2": "G1760 enqumhqentov",
+       "l3": "John 3:4 \"Nicodemus saith unto him, How can a man be born when he is old? can he enter the second time into his mother's womb, and be born?\"",
+       "links": {
+        "l1": "Matthew 1:20 is the row on which C4 agrees with Matthew 1:20.",
+        "l2": "G1760 is the word that row uses for it.",
+        "l3": "John 3:4 says the same from another place."
+       },
+       "l4": "C4 agrees with Matthew 1:20, read on Matthew 1:20 with John 3:4."
+      },
+      "statement": "C4 agrees with Matthew 1:20, on the rows laid."
+     },
+     {
+      "id": "P12",
+      "def_link": null,
+      "chal_link": "C1",
+      "verse": "Hebrews 2:14",
+      "grade": "STANDS",
+      "pressed_verse": "Hebrews 2:14 \"Forasmuch then as the children are partakers of flesh and blood, he also himself likewise took part of the same; that through death he might destroy him that had the power of death, that is, the devil;\"",
+      "quoted_answer": "The likeness is \"in all things\", and it includes flesh and Abraham's seed.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Hebrews 2:14 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Hebrews 2:14 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "C1 agrees with Hebrews 2:14. Hebrews 2:14 \"Forasmuch then as the children are partakers of flesh and blood, he also himself likewise took part of the same; that through death he might destroy him that had the power of death, that is, the devil;\"",
+      "layers": {
+       "l1": "Hebrews 2:14 \"Forasmuch then as the children are partakers of flesh and blood, he also himself likewise took part of the same; that through death he might destroy him that had the power of death, that is, the devil;\"",
+       "l2": "G2841 kekoinwnhken",
+       "l3": "Galatians 4:4 \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\"",
+       "links": {
+        "l1": "Hebrews 2:14 is the row on which C1 agrees with Hebrews 2:14.",
+        "l2": "G2841 is the word that row uses for it.",
+        "l3": "Galatians 4:4 says the same from another place."
+       },
+       "l4": "C1 agrees with Hebrews 2:14, read on Hebrews 2:14 with Galatians 4:4."
+      },
+      "statement": "C1 agrees with Hebrews 2:14, on the rows laid."
+     },
+     {
+      "id": "P13",
+      "def_link": null,
+      "chal_link": "C5",
+      "verse": "Matthew 1:16",
+      "grade": "STANDS",
+      "pressed_verse": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+      "quoted_answer": "The verse names Mary as mother and Joseph as her husband.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Matthew 1:16 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Matthew 1:16 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "C5 agrees with Matthew 1:16. Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+      "layers": {
+       "l1": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "l2": "G1080 egennhsen",
+       "l3": "Luke 1:32 \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"",
+       "links": {
+        "l1": "Matthew 1:16 is the row on which C5 agrees with Matthew 1:16.",
+        "l2": "G1080 is the word that row uses for it.",
+        "l3": "Luke 1:32 says the same from another place."
+       },
+       "l4": "C5 agrees with Matthew 1:16, read on Matthew 1:16 with Luke 1:32."
+      },
+      "statement": "C5 agrees with Matthew 1:16, on the rows laid."
+     }
+    ],
+    "statement_answers": [
+     {
+      "side": "DEFENDER",
+      "point": "STRONGEST",
+      "id": "D4",
+      "grade": "STANDS",
+      "layers": {
+       "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+       "l2": "G3177 meqermhneuomenon",
+       "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\"",
+       "links": {
+        "l1": "Matthew 1:23 is the row on which D4 rests on stated rows.",
+        "l2": "G3177 is the word that row uses for it.",
+        "l3": "Isaiah 7:14 says the same from another place."
+       },
+       "l4": "D4 rests on stated rows, read on Matthew 1:23 with Isaiah 7:14."
+      },
+      "statement": "D4 keeps its grade: the line \"\" was weighed with it."
+     },
+     {
+      "side": "DEFENDER",
+      "point": "WEAKEST",
+      "id": "D1",
+      "grade": "STANDS",
+      "layers": {
+       "l1": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+       "l2": "G32 aggelon",
+       "l3": "Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "links": {
+        "l1": "Luke 1:34 is the row on which D1 stands with this line counted against it.",
+        "l2": "G32 is the word that row uses for it.",
+        "l3": "Luke 1:27 says the same from another place."
+       },
+       "l4": "D1 stands with this line counted against it, read on Luke 1:34 with Luke 1:27."
+      },
+      "statement": "D1 keeps its grade: the line \"\" was weighed with it."
+     },
+     {
+      "side": "CHALLENGER",
+      "point": "STRONGEST",
+      "id": "C5",
+      "grade": "STANDS",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G1096 genomenou",
+       "l3": "2 Samuel 7:12 \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"",
+       "links": {
+        "l1": "Romans 1:3 is the row on which C5 rests on stated rows.",
+        "l2": "G1096 is the word that row uses for it.",
+        "l3": "2 Samuel 7:12 says the same from another place."
+       },
+       "l4": "C5 rests on stated rows, read on Romans 1:3 with 2 Samuel 7:12."
+      },
+      "statement": "C5 keeps its grade: the line \"\" was weighed with it."
+     },
+     {
+      "side": "CHALLENGER",
+      "point": "WEAKEST",
+      "id": "C1",
+      "grade": "STANDS",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G1096 genomenou",
+       "l3": "2 Samuel 7:12 \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"",
+       "links": {
+        "l1": "Romans 1:3 is the row on which C1 stands with this line counted against it.",
+        "l2": "G1096 is the word that row uses for it.",
+        "l3": "2 Samuel 7:12 says the same from another place."
+       },
+       "l4": "C1 stands with this line counted against it, read on Romans 1:3 with 2 Samuel 7:12."
+      },
+      "statement": "C1 keeps its grade: the line \"\" was weighed with it."
+     }
+    ],
+    "concede_answers": [],
+    "result_statement": "The result follows from the grades above, link by link."
+   }
+  },
+  {
+   "stage": "PANEL_CURING_STEP2_RETRY",
+   "seat": "chatgpt",
+   "reply": {
+    "links": [
+     {
+      "id": "D1",
+      "side": "DEFENDER",
+      "status": "STANDS",
+      "reason": "D1 is laid on rows that hold together.",
+      "layers": {
+       "l1": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+       "l2": "G32 aggelon",
+       "l3": "Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "links": {
+        "l1": "Luke 1:34 is the row on which D1 STANDS.",
+        "l2": "G32 is the word that row uses for it.",
+        "l3": "Luke 1:27 says the same from another place."
+       },
+       "l4": "D1 STANDS, read on Luke 1:34 with Luke 1:27."
+      },
+      "statement": "D1 is STANDS because the rows it lays lead to it.",
+      "quoted_line": "Mary gives her state while the conception is still ahead, and that is what D1 says of the announcement."
+     },
+     {
+      "id": "D2",
+      "side": "DEFENDER",
+      "status": "STANDS",
+      "reason": "D2 is laid on rows that hold together.",
+      "layers": {
+       "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+       "l2": "G1760 enqumhqentov",
+       "l3": "Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "links": {
+        "l1": "Matthew 1:20 is the row on which D2 STANDS.",
+        "l2": "G1760 is the word that row uses for it.",
+        "l3": "Matthew 1:18 says the same from another place."
+       },
+       "l4": "D2 STANDS, read on Matthew 1:20 with Matthew 1:18."
+      },
+      "statement": "D2 is STANDS because the rows it lays lead to it.",
+      "quoted_line": "The challenger reads an aim to spare her shame before one household."
+     },
+     {
+      "id": "D3",
+      "side": "DEFENDER",
+      "status": "STANDS",
+      "reason": "D3 is laid on rows that hold together.",
+      "layers": {
+       "l1": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+       "l2": "G5144 triakonta",
+       "l3": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "links": {
+        "l1": "Luke 3:23 is the row on which D3 STANDS.",
+        "l2": "G5144 is the word that row uses for it.",
+        "l3": "Matthew 1:16 says the same from another place."
+       },
+       "l4": "D3 STANDS, read on Luke 3:23 with Matthew 1:16."
+      },
+      "statement": "D3 is STANDS because the rows it lays lead to it.",
+      "quoted_line": "Mary's words give Joseph his place in the home, and the child answers with another Father."
+     },
+     {
+      "id": "D4",
+      "side": "DEFENDER",
+      "status": "STANDS",
+      "reason": "D4 is laid on rows that hold together.",
+      "layers": {
+       "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+       "l2": "G3177 meqermhneuomenon",
+       "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\"",
+       "links": {
+        "l1": "Matthew 1:23 is the row on which D4 STANDS.",
+        "l2": "G3177 is the word that row uses for it.",
+        "l3": "Isaiah 7:14 says the same from another place."
+       },
+       "l4": "D4 STANDS, read on Matthew 1:23 with Isaiah 7:14."
+      },
+      "statement": "D4 is STANDS because the rows it lays lead to it.",
+      "quoted_line": "The taking opens the time that Matthew 1:25 covers.",
+      "keystone_lines": [
+       {
+        "line": "Romans 1:3",
+        "words": "[CR4] \"The seed named is David's, and descent from a remote father runs through loins, as both sides hold.\"",
+        "footing": {
+         "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+         "l2": "G1096 genomenou",
+         "l3": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\""
+        }
+       },
+       {
+        "line": "2 Samuel 7:12",
+        "words": "[CR4] \"The seed named is David's, and descent from a remote father runs through loins, as both sides hold.\"",
+        "footing": {
+         "l1": "2 Samuel 7:12 \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"",
+         "l2": "H3559 va./ha.khi.no.Ti",
+         "l3": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\""
+        }
+       },
+       {
+        "line": "Acts 2:30",
+        "words": "[CR4] \"The oath names David's loins, and I hold it fulfilled in Christ.\"",
+        "footing": {
+         "l1": "Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+         "l2": "G450 anasthsein",
+         "l3": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\""
+        }
+       },
+       {
+        "line": "Luke 1:27",
+        "words": "[CR4] \"The seed named is David's, and descent from a remote father runs through loins, as both sides hold.\"",
+        "footing": {
+         "l1": "Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+         "l2": "G3423 memnhsteumenhn",
+         "l3": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\""
+        }
+       },
+       {
+        "line": "Luke 2:48",
+        "words": "[CR4] \"Mary's words give Joseph his place in the home, and the child answers with another Father.\"",
+        "footing": {
+         "l1": "Luke 2:48 \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\"",
+         "l2": "G1605 exeplaghsan",
+         "l3": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\""
+        }
+       },
+       {
+        "line": "Matthew 1:20",
+        "words": "[CR4] \"The challenger reads an aim to spare her shame before one household.\"",
+        "footing": {
+         "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+         "l2": "G1760 enqumhqentov",
+         "l3": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\""
+        }
+       },
+       {
+        "line": "G1",
+        "words": "[CR2] \"C1 shows David's seed, which I grant.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G2",
+        "words": "[CR3] \"I grant that the English words can carry that.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G3",
+        "words": "[CR3] \"I grant the flesh of David's seed.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G4",
+        "words": "[CR3] \"Mary names the relation in the household, which I grant.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G5",
+        "words": "[CR3] \"I grant that he aims to spare her open shame.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G6",
+        "words": "[CR3] \"Rebekah's seed came by Isaac, and I grant it.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G7",
+        "words": "[CR3] \"I grant the oath.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G8",
+        "words": "[CR4] \"CURED: I withdraw the line.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G9",
+        "words": "[CR4] \"I withdraw the same step where it stands elsewhere in my rounds.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G10",
+        "words": "[CR4] \"I grant the aim to spare her.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G11",
+        "words": "[CR4] \"[L4] I grant that birth of a woman stands with a father for John.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       },
+       {
+        "line": "G12",
+        "words": "[CR4] \"[L4] Luke calls them parents, and I grant it.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\""
+        }
+       }
+      ]
+     },
+     {
+      "id": "C1",
+      "side": "CHALLENGER",
+      "status": "STANDS",
+      "reason": "C1 is laid on rows that hold together.",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G1096 genomenou",
+       "l3": "2 Samuel 7:12 \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"",
+       "links": {
+        "l1": "Romans 1:3 is the row on which C1 STANDS.",
+        "l2": "G1096 is the word that row uses for it.",
+        "l3": "2 Samuel 7:12 says the same from another place."
+       },
+       "l4": "C1 STANDS, read on Romans 1:3 with 2 Samuel 7:12."
+      },
+      "statement": "C1 is STANDS because the rows it lays lead to it.",
+      "quoted_line": "David's seed comes out of loins, and a far descendant is reached through fathers."
+     },
+     {
+      "id": "C2",
+      "side": "CHALLENGER",
+      "status": "STANDS",
+      "reason": "C2 is laid on rows that hold together.",
+      "layers": {
+       "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+       "l2": "G1760 enqumhqentov",
+       "l3": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+       "links": {
+        "l1": "Matthew 1:20 is the row on which C2 STANDS.",
+        "l2": "G1760 is the word that row uses for it.",
+        "l3": "Matthew 1:19 says the same from another place."
+       },
+       "l4": "C2 STANDS, read on Matthew 1:20 with Matthew 1:19."
+      },
+      "statement": "C2 is STANDS because the rows it lays lead to it.",
+      "quoted_line": "David's seed comes out of loins, and a far descendant is reached through fathers."
+     },
+     {
+      "id": "C3",
+      "side": "CHALLENGER",
+      "status": "STANDS",
+      "reason": "C3 is laid on rows that hold together.",
+      "layers": {
+       "l1": "Genesis 4:1 \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD.\"",
+       "l2": "H120 ve./Ha./'a.Dam",
+       "l3": "2 Samuel 7:12 \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"",
+       "links": {
+        "l1": "Genesis 4:1 is the row on which C3 STANDS.",
+        "l2": "H120 is the word that row uses for it.",
+        "l3": "2 Samuel 7:12 says the same from another place."
+       },
+       "l4": "C3 STANDS, read on Genesis 4:1 with 2 Samuel 7:12."
+      },
+      "statement": "C3 is STANDS because the rows it lays lead to it.",
+      "quoted_line": "THE ACT (C3): Joseph knew Mary his wife within the espousal, before she was found with child, and so begot the child."
+     },
+     {
+      "id": "C4",
+      "side": "CHALLENGER",
+      "status": "STANDS",
+      "reason": "C4 is laid on rows that hold together.",
+      "layers": {
+       "l1": "John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\"",
+       "l2": "G1080 gegennhmenon",
+       "l3": "Luke 1:13 \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\"",
+       "links": {
+        "l1": "John 3:6 is the row on which C4 STANDS.",
+        "l2": "G1080 is the word that row uses for it.",
+        "l3": "Luke 1:13 says the same from another place."
+       },
+       "l4": "C4 STANDS, read on John 3:6 with Luke 1:13."
+      },
+      "statement": "C4 is STANDS because the rows it lays lead to it.",
+      "quoted_line": "The verse dates a finding, the taking follows, and the not-knowing follows the taking (G2)."
+     },
+     {
+      "id": "C5",
+      "side": "CHALLENGER",
+      "status": "STANDS",
+      "reason": "C5 is laid on rows that hold together.",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G1096 genomenou",
+       "l3": "2 Samuel 7:12 \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"",
+       "links": {
+        "l1": "Romans 1:3 is the row on which C5 STANDS.",
+        "l2": "G1096 is the word that row uses for it.",
+        "l3": "2 Samuel 7:12 says the same from another place."
+       },
+       "l4": "C5 STANDS, read on Romans 1:3 with 2 Samuel 7:12."
+      },
+      "statement": "C5 is STANDS because the rows it lays lead to it.",
+      "quoted_line": "David's seed comes out of loins, and a far descendant is reached through fathers.",
+      "keystone_lines": [
+       {
+        "line": "Matthew 1:23",
+        "words": "[DR4] \"David's seed comes out of loins, and a far descendant is reached through fathers.\"",
+        "footing": {
+         "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+         "l2": "G3177 meqermhneuomenon",
+         "l3": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\""
+        }
+       },
+       {
+        "line": "Isaiah 7:14",
+        "words": "[DR4] \"The sign names the mother, and the naming of the son is given to Joseph.\"",
+        "footing": {
+         "l1": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\"",
+         "l2": "H3205 ve./yo.Le.det",
+         "l3": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\""
+        }
+       },
+       {
+        "line": "NO GRANT",
+        "words": "NONE",
+        "footing": "NO FOOTING"
+       }
+      ]
+     }
+    ],
+    "answer_checks": [
+     {
+      "id": "V1",
+      "side": "DEFENDER",
+      "verse": "Matthew 1:24",
+      "grade": "MEETS",
+      "reason": "The answer takes up Matthew 1:24: \"Mary had known no man at the announcement.\"",
+      "quoted_answer": "Mary had known no man at the announcement.",
+      "statement": "It meets the press, for it says \"Mary had known no man at the announcement.\""
+     },
+     {
+      "id": "V2",
+      "side": "DEFENDER",
+      "verse": "Luke 1:34",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 1:34: \"Mary had known no man at the announcement.\"",
+      "quoted_answer": "Mary had known no man at the announcement.",
+      "statement": "It meets the press, for it says \"Mary had known no man at the announcement.\""
+     },
+     {
+      "id": "V3",
+      "side": "DEFENDER",
+      "verse": "Luke 1:42",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 1:42: \"Mary had known no man at the announcement.\"",
+      "quoted_answer": "Mary had known no man at the announcement.",
+      "statement": "It meets the press, for it says \"Mary had known no man at the announcement.\""
+     },
+     {
+      "id": "V4",
+      "side": "DEFENDER",
+      "verse": "Amos 1:13",
+      "grade": "MEETS",
+      "reason": "The answer takes up Amos 1:13: \"THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.\"",
+      "quoted_answer": "THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.",
+      "statement": "It meets the press, for it says \"THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.\""
+     },
+     {
+      "id": "V5",
+      "side": "DEFENDER",
+      "verse": "John 3:6",
+      "grade": "MEETS",
+      "reason": "The answer takes up John 3:6: \"THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.\"",
+      "quoted_answer": "THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.",
+      "statement": "It meets the press, for it says \"THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.\""
+     },
+     {
+      "id": "V6",
+      "side": "DEFENDER",
+      "verse": "Luke 1:15",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 1:15: \"THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.\"",
+      "quoted_answer": "THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.",
+      "statement": "It meets the press, for it says \"THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.\""
+     },
+     {
+      "id": "V7",
+      "side": "DEFENDER",
+      "verse": "Luke 1:35",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 1:35: \"Mary had known no man at the announcement.\"",
+      "quoted_answer": "Mary had known no man at the announcement.",
+      "statement": "It meets the press, for it says \"Mary had known no man at the announcement.\""
+     },
+     {
+      "id": "V8",
+      "side": "DEFENDER",
+      "verse": "1 Chronicles 28:6",
+      "grade": "MEETS",
+      "reason": "The answer takes up 1 Chronicles 28:6: \"The coming upon and overshadowing are the told means of the conception Mary asks about.\"",
+      "quoted_answer": "The coming upon and overshadowing are the told means of the conception Mary asks about.",
+      "statement": "It meets the press, for it says \"The coming upon and overshadowing are the told means of the conception Mary asks about.\""
+     },
+     {
+      "id": "V9",
+      "side": "DEFENDER",
+      "verse": "Acts 1:8",
+      "grade": "MEETS",
+      "reason": "The answer takes up Acts 1:8: \"The coming upon and overshadowing are the told means of the conception Mary asks about.\"",
+      "quoted_answer": "The coming upon and overshadowing are the told means of the conception Mary asks about.",
+      "statement": "It meets the press, for it says \"The coming upon and overshadowing are the told means of the conception Mary asks about.\""
+     },
+     {
+      "id": "V10",
+      "side": "DEFENDER",
+      "verse": "Luke 2:48",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 2:48: \"Joseph holds the name and place of father, and the begetting is from another source.\"",
+      "quoted_answer": "Joseph holds the name and place of father, and the begetting is from another source.",
+      "statement": "It meets the press, for it says \"Joseph holds the name and place of father, and the begetting is from another source.\""
+     },
+     {
+      "id": "V11",
+      "side": "DEFENDER",
+      "verse": "Luke 3:23",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 3:23: \"Joseph holds the name and place of father, and the begetting is from another source.\"",
+      "quoted_answer": "Joseph holds the name and place of father, and the begetting is from another source.",
+      "statement": "It meets the press, for it says \"Joseph holds the name and place of father, and the begetting is from another source.\""
+     },
+     {
+      "id": "V12",
+      "side": "DEFENDER",
+      "verse": "Matthew 1:16",
+      "grade": "MEETS",
+      "reason": "The answer takes up Matthew 1:16: \"Joseph holds the name and place of father, and the begetting is from another source.\"",
+      "quoted_answer": "Joseph holds the name and place of father, and the begetting is from another source.",
+      "statement": "It meets the press, for it says \"Joseph holds the name and place of father, and the begetting is from another source.\""
+     },
+     {
+      "id": "V13",
+      "side": "DEFENDER",
+      "verse": "Matthew 1:19",
+      "grade": "MEETS",
+      "reason": "The answer takes up Matthew 1:19: \"Mary had known no man at the announcement.\"",
+      "quoted_answer": "Mary had known no man at the announcement.",
+      "statement": "It meets the press, for it says \"Mary had known no man at the announcement.\""
+     },
+     {
+      "id": "V14",
+      "side": "DEFENDER",
+      "verse": "Matthew 1:20",
+      "grade": "MEETS",
+      "reason": "The answer takes up Matthew 1:20: \"Mary had known no man at the announcement.\"",
+      "quoted_answer": "Mary had known no man at the announcement.",
+      "statement": "It meets the press, for it says \"Mary had known no man at the announcement.\""
+     },
+     {
+      "id": "V15",
+      "side": "DEFENDER",
+      "verse": "Romans 1:3",
+      "grade": "MEETS",
+      "reason": "The answer takes up Romans 1:3: \"THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.\"",
+      "quoted_answer": "THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.",
+      "statement": "It meets the press, for it says \"THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.\""
+     },
+     {
+      "id": "V16",
+      "side": "DEFENDER",
+      "verse": "Hebrews 7:14",
+      "grade": "MEETS",
+      "reason": "The answer takes up Hebrews 7:14: \"\"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"\"",
+      "quoted_answer": "\"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+      "statement": "It meets the press, for it says \"\"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"\""
+     },
+     {
+      "id": "V17",
+      "side": "DEFENDER",
+      "verse": "Romans 9:10",
+      "grade": "MEETS",
+      "reason": "The answer takes up Romans 9:10: \"\"And not only [this]; but when Rebecca also had conceived by one, [even] by our father Isaac;\" (Romans 9:10)\"",
+      "quoted_answer": "\"And not only [this]; but when Rebecca also had conceived by one, [even] by our father Isaac;\" (Romans 9:10)",
+      "statement": "It meets the press, for it says \"\"And not only [this]; but when Rebecca also had conceived by one, [even] by our father Isaac;\" (Romans 9:10)\""
+     },
+     {
+      "id": "V18",
+      "side": "DEFENDER",
+      "verse": "Genesis 24:43",
+      "grade": "MEETS",
+      "reason": "The answer takes up Genesis 24:43: \"\"Behold, I stand by the well of water; and it shall come to pass, that when the virgin cometh forth to draw [water], and I say to her, Give me, I pray thee, a little water of thy pitcher to drink;\"\"",
+      "quoted_answer": "\"Behold, I stand by the well of water; and it shall come to pass, that when the virgin cometh forth to draw [water], and I say to her, Give me, I pray thee, a little water of thy pitcher to drink;\"",
+      "statement": "It meets the press, for it says \"\"Behold, I stand by the well of water; and it shall come to pass, that when the virgin cometh forth to draw [water], and I say to her, Give me, I pray thee, a little water of thy pitcher to drink;\"\""
+     },
+     {
+      "id": "V19",
+      "side": "DEFENDER",
+      "verse": "Acts 2:30",
+      "grade": "MEETS",
+      "reason": "The answer takes up Acts 2:30: \"The child's flesh is of David's loins.\"",
+      "quoted_answer": "The child's flesh is of David's loins.",
+      "statement": "It meets the press, for it says \"The child's flesh is of David's loins.\""
+     },
+     {
+      "id": "V20",
+      "side": "CHALLENGER",
+      "verse": "Matthew 1:16",
+      "grade": "MEETS",
+      "reason": "The answer takes up Matthew 1:16: \"The verse names Mary as mother and Joseph as her husband.\"",
+      "quoted_answer": "The verse names Mary as mother and Joseph as her husband.",
+      "statement": "It meets the press, for it says \"The verse names Mary as mother and Joseph as her husband.\""
+     },
+     {
+      "id": "V21",
+      "side": "CHALLENGER",
+      "verse": "Luke 1:32",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 1:32: \"David is a remote father, and remote descent runs through loins.\"",
+      "quoted_answer": "David is a remote father, and remote descent runs through loins.",
+      "statement": "It meets the press, for it says \"David is a remote father, and remote descent runs through loins.\""
+     },
+     {
+      "id": "V22",
+      "side": "CHALLENGER",
+      "verse": "Luke 3:23",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 3:23: \"The word carries usage as well as supposing, and each row's context decides.\"",
+      "quoted_answer": "The word carries usage as well as supposing, and each row's context decides.",
+      "statement": "It meets the press, for it says \"The word carries usage as well as supposing, and each row's context decides.\""
+     },
+     {
+      "id": "V23",
+      "side": "CHALLENGER",
+      "verse": "1 Chronicles 28:6",
+      "grade": "MEETS",
+      "reason": "The answer takes up 1 Chronicles 28:6: \"One verse holds two relations.\"",
+      "quoted_answer": "One verse holds two relations.",
+      "statement": "It meets the press, for it says \"One verse holds two relations.\""
+     },
+     {
+      "id": "V24",
+      "side": "CHALLENGER",
+      "verse": "Matthew 1:19",
+      "grade": "MEETS",
+      "reason": "The answer takes up Matthew 1:19: \"THE ACT (C3): Joseph knew Mary his wife within the espousal, before she was found with child, and so begot the child.\"",
+      "quoted_answer": "THE ACT (C3): Joseph knew Mary his wife within the espousal, before she was found with child, and so begot the child.",
+      "statement": "It meets the press, for it says \"THE ACT (C3): Joseph knew Mary his wife within the espousal, before she was found with child, and so begot the child.\""
+     },
+     {
+      "id": "V25",
+      "side": "CHALLENGER",
+      "verse": "Luke 1:34",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 1:34: \"The conception is future at 1:31 and 1:34, and the child is in the womb at 1:42-43.\"",
+      "quoted_answer": "The conception is future at 1:31 and 1:34, and the child is in the womb at 1:42-43.",
+      "statement": "It meets the press, for it says \"The conception is future at 1:31 and 1:34, and the child is in the womb at 1:42-43.\""
+     },
+     {
+      "id": "V26",
+      "side": "CHALLENGER",
+      "verse": "Matthew 1:25",
+      "grade": "MEETS",
+      "reason": "The answer takes up Matthew 1:25: \"THE ACT (C3): Joseph knew Mary his wife within the espousal, before she was found with child, and so begot the child.\"",
+      "quoted_answer": "THE ACT (C3): Joseph knew Mary his wife within the espousal, before she was found with child, and so begot the child.",
+      "statement": "It meets the press, for it says \"THE ACT (C3): Joseph knew Mary his wife within the espousal, before she was found with child, and so begot the child.\""
+     },
+     {
+      "id": "V27",
+      "side": "CHALLENGER",
+      "verse": "Luke 1:56",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 1:56: \"Her own house fits a taking still ahead.\"",
+      "quoted_answer": "Her own house fits a taking still ahead.",
+      "statement": "It meets the press, for it says \"Her own house fits a taking still ahead.\""
+     },
+     {
+      "id": "V28",
+      "side": "CHALLENGER",
+      "verse": "Luke 1:35",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 1:35: \"She states her state at that hour, and the conception is still to come.\"",
+      "quoted_answer": "She states her state at that hour, and the conception is still to come.",
+      "statement": "It meets the press, for it says \"She states her state at that hour, and the conception is still to come.\""
+     },
+     {
+      "id": "V29",
+      "side": "CHALLENGER",
+      "verse": "Luke 1:39",
+      "grade": "MEETS",
+      "reason": "The answer takes up Luke 1:39: \"The conception is future at 1:31 and 1:34, and the child is in the womb at 1:42-43.\"",
+      "quoted_answer": "The conception is future at 1:31 and 1:34, and the child is in the womb at 1:42-43.",
+      "statement": "It meets the press, for it says \"The conception is future at 1:31 and 1:34, and the child is in the womb at 1:42-43.\""
+     },
+     {
+      "id": "V30",
+      "side": "CHALLENGER",
+      "verse": "Matthew 1:18",
+      "grade": "MEETS",
+      "reason": "The answer takes up Matthew 1:18: \"\"Of the Holy Ghost\" marks the child's holy origin and stands together with a father of his flesh.\"",
+      "quoted_answer": "\"Of the Holy Ghost\" marks the child's holy origin and stands together with a father of his flesh.",
+      "statement": "It meets the press, for it says \"\"Of the Holy Ghost\" marks the child's holy origin and stands together with a father of his flesh.\""
+     },
+     {
+      "id": "V31",
+      "side": "CHALLENGER",
+      "verse": "Genesis 25:19",
+      "grade": "MEETS",
+      "reason": "The answer takes up Genesis 25:19: \"The same conception is told with its act untold at 21:2 and with \"begat\" elsewhere.\"",
+      "quoted_answer": "The same conception is told with its act untold at 21:2 and with \"begat\" elsewhere.",
+      "statement": "It meets the press, for it says \"The same conception is told with its act untold at 21:2 and with \"begat\" elsewhere.\""
+     },
+     {
+      "id": "V32",
+      "side": "CHALLENGER",
+      "verse": "Matthew 1:20",
+      "grade": "MEETS",
+      "reason": "The answer takes up Matthew 1:20: \"The seed rows require seed out of a man's body, and the man the rows name beside Mary, of the house of David, is Joseph.\"",
+      "quoted_answer": "The seed rows require seed out of a man's body, and the man the rows name beside Mary, of the house of David, is Joseph.",
+      "statement": "It meets the press, for it says \"The seed rows require seed out of a man's body, and the man the rows name beside Mary, of the house of David, is Joseph.\""
+     },
+     {
+      "id": "V33",
+      "side": "CHALLENGER",
+      "verse": "John 3:4",
+      "grade": "MEETS",
+      "reason": "The answer takes up John 3:4: \"John 3 shows what \"of the Spirit\" gives: spirit, set beside flesh born of flesh.\"",
+      "quoted_answer": "John 3 shows what \"of the Spirit\" gives: spirit, set beside flesh born of flesh.",
+      "statement": "It meets the press, for it says \"John 3 shows what \"of the Spirit\" gives: spirit, set beside flesh born of flesh.\""
+     },
+     {
+      "id": "V34",
+      "side": "CHALLENGER",
+      "verse": "Hebrews 2:14",
+      "grade": "MEETS",
+      "reason": "The answer takes up Hebrews 2:14: \"The likeness is \"in all things\", and it includes flesh and Abraham's seed.\"",
+      "quoted_answer": "The likeness is \"in all things\", and it includes flesh and Abraham's seed.",
+      "statement": "It meets the press, for it says \"The likeness is \"in all things\", and it includes flesh and Abraham's seed.\""
+     },
+     {
+      "id": "V35",
+      "side": "CHALLENGER",
+      "verse": "Galatians 4:4",
+      "grade": "MEETS",
+      "reason": "The answer takes up Galatians 4:4: \"\"Of a woman\" names the mother, and it is said of John, whose father is named.\"",
+      "quoted_answer": "\"Of a woman\" names the mother, and it is said of John, whose father is named.",
+      "statement": "It meets the press, for it says \"\"Of a woman\" names the mother, and it is said of John, whose father is named.\""
+     }
+    ],
+    "collisions": [
+     {
+      "id": "P1",
+      "def_link": "D1",
+      "chal_link": null,
+      "verse": "Matthew 1:24",
+      "grade": "STANDS",
+      "pressed_verse": "Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"",
+      "quoted_answer": "Mary had known no man at the announcement.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Matthew 1:24 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Matthew 1:24 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "D1 agrees with Matthew 1:24. Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"",
+      "layers": {
+       "l1": "Matthew 1:24 \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"",
+       "l2": "G1326 diegerqeiv",
+       "l3": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+       "links": {
+        "l1": "Matthew 1:24 is the row on which D1 agrees with Matthew 1:24.",
+        "l2": "G1326 is the word that row uses for it.",
+        "l3": "Luke 1:34 says the same from another place."
+       },
+       "l4": "D1 agrees with Matthew 1:24, read on Matthew 1:24 with Luke 1:34."
+      },
+      "statement": "D1 agrees with Matthew 1:24, on the rows laid."
+     },
+     {
+      "id": "P2",
+      "def_link": "D2",
+      "chal_link": null,
+      "verse": "Amos 1:13",
+      "grade": "STANDS",
+      "pressed_verse": "Amos 1:13 \"Thus saith the LORD; For three transgressions of the children of Ammon, and for four, I will not turn away [the punishment] thereof; because they have ripped up the women with child of Gilead, that they might enlarge their border:\"",
+      "quoted_answer": "THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Amos 1:13 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Amos 1:13 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "D2 agrees with Amos 1:13. Amos 1:13 \"Thus saith the LORD; For three transgressions of the children of Ammon, and for four, I will not turn away [the punishment] thereof; because they have ripped up the women with child of Gilead, that they might enlarge their border:\"",
+      "layers": {
+       "l1": "Amos 1:13 \"Thus saith the LORD; For three transgressions of the children of Ammon, and for four, I will not turn away [the punishment] thereof; because they have ripped up the women with child of Gilead, that they might enlarge their border:\"",
+       "l2": "H7725 'a.shi.Ve./nu",
+       "l3": "John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\"",
+       "links": {
+        "l1": "Amos 1:13 is the row on which D2 agrees with Amos 1:13.",
+        "l2": "H7725 is the word that row uses for it.",
+        "l3": "John 3:6 says the same from another place."
+       },
+       "l4": "D2 agrees with Amos 1:13, read on Amos 1:13 with John 3:6."
+      },
+      "statement": "D2 agrees with Amos 1:13, on the rows laid."
+     },
+     {
+      "id": "P3",
+      "def_link": "D2",
+      "chal_link": null,
+      "verse": "Luke 1:35",
+      "grade": "STANDS",
+      "pressed_verse": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+      "quoted_answer": "Mary had known no man at the announcement.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Luke 1:35 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Luke 1:35 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "D2 agrees with Luke 1:35. Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+      "layers": {
+       "l1": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "l2": "G1904 epeleusetai",
+       "l3": "1 Chronicles 28:6 \"And he said unto me, Solomon thy son, he shall build my house and my courts: for I have chosen him [to be] my son, and I will be his father.\"",
+       "links": {
+        "l1": "Luke 1:35 is the row on which D2 agrees with Luke 1:35.",
+        "l2": "G1904 is the word that row uses for it.",
+        "l3": "1 Chronicles 28:6 says the same from another place."
+       },
+       "l4": "D2 agrees with Luke 1:35, read on Luke 1:35 with 1 Chronicles 28:6."
+      },
+      "statement": "D2 agrees with Luke 1:35, on the rows laid."
+     },
+     {
+      "id": "P4",
+      "def_link": "D3",
+      "chal_link": null,
+      "verse": "Luke 2:48",
+      "grade": "STANDS",
+      "pressed_verse": "Luke 2:48 \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\"",
+      "quoted_answer": "Joseph holds the name and place of father, and the begetting is from another source.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Luke 2:48 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Luke 2:48 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "D3 agrees with Luke 2:48. Luke 2:48 \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\"",
+      "layers": {
+       "l1": "Luke 2:48 \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\"",
+       "l2": "G1605 exeplaghsan",
+       "l3": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+       "links": {
+        "l1": "Luke 2:48 is the row on which D3 agrees with Luke 2:48.",
+        "l2": "G1605 is the word that row uses for it.",
+        "l3": "Luke 3:23 says the same from another place."
+       },
+       "l4": "D3 agrees with Luke 2:48, read on Luke 2:48 with Luke 3:23."
+      },
+      "statement": "D3 agrees with Luke 2:48, on the rows laid."
+     },
+     {
+      "id": "P5",
+      "def_link": "D3",
+      "chal_link": null,
+      "verse": "Matthew 1:19",
+      "grade": "STANDS",
+      "pressed_verse": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+      "quoted_answer": "Mary had known no man at the announcement.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Matthew 1:19 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Matthew 1:19 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "D3 agrees with Matthew 1:19. Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+      "layers": {
+       "l1": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+       "l2": "G3856 paradeigmatisai",
+       "l3": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+       "links": {
+        "l1": "Matthew 1:19 is the row on which D3 agrees with Matthew 1:19.",
+        "l2": "G3856 is the word that row uses for it.",
+        "l3": "Matthew 1:20 says the same from another place."
+       },
+       "l4": "D3 agrees with Matthew 1:19, read on Matthew 1:19 with Matthew 1:20."
+      },
+      "statement": "D3 agrees with Matthew 1:19, on the rows laid."
+     },
+     {
+      "id": "P6",
+      "def_link": "D4",
+      "chal_link": null,
+      "verse": "Romans 1:3",
+      "grade": "DEFENDER_LINK_BROKEN",
+      "pressed_verse": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+      "quoted_answer": "THE ACT (D2): The Holy Ghost caused Jesus to be conceived in Mary, a virgin espoused to Joseph, before she and Joseph came together.",
+      "why_not_fit": "Romans 1:3 excludes D4.",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Romans 1:3 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "RULED AGAINST"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Romans 1:3 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "Romans 1:3 excludes D4. Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G1096 genomenou",
+       "l3": "Hebrews 7:14 \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+       "links": {
+        "l1": "Romans 1:3 is the row on which Romans 1:3 excludes D4.",
+        "l2": "G1096 is the word that row uses for it.",
+        "l3": "Hebrews 7:14 says the same from another place."
+       },
+       "l4": "Romans 1:3 excludes D4, read on Romans 1:3 with Hebrews 7:14."
+      },
+      "statement": "Romans 1:3 excludes D4, on the rows laid.",
+      "rows_answered": [
+       {
+        "rows": [
+         "Luke 1:31",
+         "Luke 1:32",
+         "Genesis 24:60",
+         "Galatians 4:4",
+         "2 Samuel 7:12",
+         "Hebrews 7:10",
+         "Luke 1:27"
+        ],
+        "answer": "MADE ANSWER: these rows are read together with Romans 1:3; none of them names one by whom the flesh of David reaches the child apart from a man."
+       }
+      ]
+     },
+     {
+      "id": "P7",
+      "def_link": null,
+      "chal_link": "C1",
+      "verse": "Matthew 1:16",
+      "grade": "STANDS",
+      "pressed_verse": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+      "quoted_answer": "The verse names Mary as mother and Joseph as her husband.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Matthew 1:16 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Matthew 1:16 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "C1 agrees with Matthew 1:16. Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+      "layers": {
+       "l1": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "l2": "G1080 egennhsen",
+       "l3": "Luke 1:32 \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"",
+       "links": {
+        "l1": "Matthew 1:16 is the row on which C1 agrees with Matthew 1:16.",
+        "l2": "G1080 is the word that row uses for it.",
+        "l3": "Luke 1:32 says the same from another place."
+       },
+       "l4": "C1 agrees with Matthew 1:16, read on Matthew 1:16 with Luke 1:32."
+      },
+      "statement": "C1 agrees with Matthew 1:16, on the rows laid."
+     },
+     {
+      "id": "P8",
+      "def_link": null,
+      "chal_link": "C3",
+      "verse": "Matthew 1:19",
+      "grade": "STANDS",
+      "pressed_verse": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+      "quoted_answer": "THE ACT (C3): Joseph knew Mary his wife within the espousal, before she was found with child, and so begot the child.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Matthew 1:19 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Matthew 1:19 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "C3 agrees with Matthew 1:19. Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+      "layers": {
+       "l1": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+       "l2": "G3856 paradeigmatisai",
+       "l3": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+       "links": {
+        "l1": "Matthew 1:19 is the row on which C3 agrees with Matthew 1:19.",
+        "l2": "G3856 is the word that row uses for it.",
+        "l3": "Luke 1:34 says the same from another place."
+       },
+       "l4": "C3 agrees with Matthew 1:19, read on Matthew 1:19 with Luke 1:34."
+      },
+      "statement": "C3 agrees with Matthew 1:19, on the rows laid."
+     },
+     {
+      "id": "P9",
+      "def_link": null,
+      "chal_link": "C3",
+      "verse": "Luke 1:35",
+      "grade": "STANDS",
+      "pressed_verse": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+      "quoted_answer": "She states her state at that hour, and the conception is still to come.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Luke 1:35 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Luke 1:35 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "C3 agrees with Luke 1:35. Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+      "layers": {
+       "l1": "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "l2": "G1904 epeleusetai",
+       "l3": "Luke 1:39 \"And Mary arose in those days, and went into the hill country with haste, into a city of Juda;\"",
+       "links": {
+        "l1": "Luke 1:35 is the row on which C3 agrees with Luke 1:35.",
+        "l2": "G1904 is the word that row uses for it.",
+        "l3": "Luke 1:39 says the same from another place."
+       },
+       "l4": "C3 agrees with Luke 1:35, read on Luke 1:35 with Luke 1:39."
+      },
+      "statement": "C3 agrees with Luke 1:35, on the rows laid."
+     },
+     {
+      "id": "P10",
+      "def_link": null,
+      "chal_link": "C3",
+      "verse": "Matthew 1:18",
+      "grade": "STANDS",
+      "pressed_verse": "Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+      "quoted_answer": "\"Of the Holy Ghost\" marks the child's holy origin and stands together with a father of his flesh.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Matthew 1:18 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Matthew 1:18 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "C3 agrees with Matthew 1:18. Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+      "layers": {
+       "l1": "Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l2": "G3423 mnhsteuqeishv",
+       "l3": "Genesis 25:19 \"And these [are] the generations of Isaac, Abraham's son: Abraham begat Isaac:\"",
+       "links": {
+        "l1": "Matthew 1:18 is the row on which C3 agrees with Matthew 1:18.",
+        "l2": "G3423 is the word that row uses for it.",
+        "l3": "Genesis 25:19 says the same from another place."
+       },
+       "l4": "C3 agrees with Matthew 1:18, read on Matthew 1:18 with Genesis 25:19."
+      },
+      "statement": "C3 agrees with Matthew 1:18, on the rows laid."
+     },
+     {
+      "id": "P11",
+      "def_link": null,
+      "chal_link": "C4",
+      "verse": "Matthew 1:20",
+      "grade": "STANDS",
+      "pressed_verse": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+      "quoted_answer": "The seed rows require seed out of a man's body, and the man the rows name beside Mary, of the house of David, is Joseph.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Matthew 1:20 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Matthew 1:20 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "C4 agrees with Matthew 1:20. Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+      "layers": {
+       "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.\"",
+       "l2": "G1760 enqumhqentov",
+       "l3": "John 3:4 \"Nicodemus saith unto him, How can a man be born when he is old? can he enter the second time into his mother's womb, and be born?\"",
+       "links": {
+        "l1": "Matthew 1:20 is the row on which C4 agrees with Matthew 1:20.",
+        "l2": "G1760 is the word that row uses for it.",
+        "l3": "John 3:4 says the same from another place."
+       },
+       "l4": "C4 agrees with Matthew 1:20, read on Matthew 1:20 with John 3:4."
+      },
+      "statement": "C4 agrees with Matthew 1:20, on the rows laid."
+     },
+     {
+      "id": "P12",
+      "def_link": null,
+      "chal_link": "C1",
+      "verse": "Hebrews 2:14",
+      "grade": "STANDS",
+      "pressed_verse": "Hebrews 2:14 \"Forasmuch then as the children are partakers of flesh and blood, he also himself likewise took part of the same; that through death he might destroy him that had the power of death, that is, the devil;\"",
+      "quoted_answer": "The likeness is \"in all things\", and it includes flesh and Abraham's seed.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Hebrews 2:14 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Hebrews 2:14 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "C1 agrees with Hebrews 2:14. Hebrews 2:14 \"Forasmuch then as the children are partakers of flesh and blood, he also himself likewise took part of the same; that through death he might destroy him that had the power of death, that is, the devil;\"",
+      "layers": {
+       "l1": "Hebrews 2:14 \"Forasmuch then as the children are partakers of flesh and blood, he also himself likewise took part of the same; that through death he might destroy him that had the power of death, that is, the devil;\"",
+       "l2": "G2841 kekoinwnhken",
+       "l3": "Galatians 4:4 \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\"",
+       "links": {
+        "l1": "Hebrews 2:14 is the row on which C1 agrees with Hebrews 2:14.",
+        "l2": "G2841 is the word that row uses for it.",
+        "l3": "Galatians 4:4 says the same from another place."
+       },
+       "l4": "C1 agrees with Hebrews 2:14, read on Hebrews 2:14 with Galatians 4:4."
+      },
+      "statement": "C1 agrees with Hebrews 2:14, on the rows laid."
+     },
+     {
+      "id": "P13",
+      "def_link": null,
+      "chal_link": "C5",
+      "verse": "Matthew 1:16",
+      "grade": "STANDS",
+      "pressed_verse": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+      "quoted_answer": "The verse names Mary as mother and Joseph as her husband.",
+      "why_not_fit": "",
+      "meanings": [
+       {
+        "side": "DEFENDER",
+        "meaning": "Matthew 1:16 agrees with the Defender's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       },
+       {
+        "side": "CHALLENGER",
+        "meaning": "Matthew 1:16 agrees with the Challenger's chain",
+        "laid": [],
+        "ruling": "AGREES"
+       }
+      ],
+      "both_agree": "",
+      "reason": "C5 agrees with Matthew 1:16. Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+      "layers": {
+       "l1": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "l2": "G1080 egennhsen",
+       "l3": "Luke 1:32 \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"",
+       "links": {
+        "l1": "Matthew 1:16 is the row on which C5 agrees with Matthew 1:16.",
+        "l2": "G1080 is the word that row uses for it.",
+        "l3": "Luke 1:32 says the same from another place."
+       },
+       "l4": "C5 agrees with Matthew 1:16, read on Matthew 1:16 with Luke 1:32."
+      },
+      "statement": "C5 agrees with Matthew 1:16, on the rows laid."
+     }
+    ],
+    "statement_answers": [
+     {
+      "side": "DEFENDER",
+      "point": "STRONGEST",
+      "id": "D4",
+      "grade": "STANDS",
+      "layers": {
+       "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.\"",
+       "l2": "G3177 meqermhneuomenon",
+       "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.\"",
+       "links": {
+        "l1": "Matthew 1:23 is the row on which D4 rests on stated rows.",
+        "l2": "G3177 is the word that row uses for it.",
+        "l3": "Isaiah 7:14 says the same from another place."
+       },
+       "l4": "D4 rests on stated rows, read on Matthew 1:23 with Isaiah 7:14."
+      },
+      "statement": "D4 keeps its grade: the line \"\" was weighed with it."
+     },
+     {
+      "side": "DEFENDER",
+      "point": "WEAKEST",
+      "id": "D1",
+      "grade": "STANDS",
+      "layers": {
+       "l1": "Luke 1:34 \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+       "l2": "G32 aggelon",
+       "l3": "Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "links": {
+        "l1": "Luke 1:34 is the row on which D1 stands with this line counted against it.",
+        "l2": "G32 is the word that row uses for it.",
+        "l3": "Luke 1:27 says the same from another place."
+       },
+       "l4": "D1 stands with this line counted against it, read on Luke 1:34 with Luke 1:27."
+      },
+      "statement": "D1 keeps its grade: the line \"\" was weighed with it."
+     },
+     {
+      "side": "CHALLENGER",
+      "point": "STRONGEST",
+      "id": "C5",
+      "grade": "STANDS",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G1096 genomenou",
+       "l3": "2 Samuel 7:12 \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"",
+       "links": {
+        "l1": "Romans 1:3 is the row on which C5 rests on stated rows.",
+        "l2": "G1096 is the word that row uses for it.",
+        "l3": "2 Samuel 7:12 says the same from another place."
+       },
+       "l4": "C5 rests on stated rows, read on Romans 1:3 with 2 Samuel 7:12."
+      },
+      "statement": "C5 keeps its grade: the line \"\" was weighed with it."
+     },
+     {
+      "side": "CHALLENGER",
+      "point": "WEAKEST",
+      "id": "C1",
+      "grade": "STANDS",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "G1096 genomenou",
+       "l3": "2 Samuel 7:12 \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"",
+       "links": {
+        "l1": "Romans 1:3 is the row on which C1 stands with this line counted against it.",
+        "l2": "G1096 is the word that row uses for it.",
+        "l3": "2 Samuel 7:12 says the same from another place."
+       },
+       "l4": "C1 stands with this line counted against it, read on Romans 1:3 with 2 Samuel 7:12."
+      },
+      "statement": "C1 keeps its grade: the line \"\" was weighed with it."
+     }
+    ],
+    "concede_answers": [],
+    "result_statement": "The result follows from the grades above, link by link."
+   }
+  }
+ ]
+}

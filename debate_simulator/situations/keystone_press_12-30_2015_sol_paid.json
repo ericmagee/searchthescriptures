@@ -1,7 +1,7 @@
 {
  "name": "keystone_press_12-30_2015_sol_paid",
- "about": "PAID, NOT SENT YET: waits for W4 PASS and AG PASS on the build (Wall 21936 B). Case 6 of Wall 21930 A. The stored sheet of the debate of 12-30_2015 is laid again word for word on Repair A; Terra 6.1 is asked only the return that the code sends on the sheet of sol. Every other reply is the stored one. Sol 6.1 wrote this sheet; Terra 6.1 answers for that seat. No result is named for a side.",
- "engine": "5f2ab3c3b",
+ "about": "NOT ORDERED, do not send: Wall 21949 B took the four sheets that Terra 6.1 wrote itself. Case 6 of Wall 21930 A. The stored sheet of the debate of 12-30_2015 is laid again word for word on Repair A; Terra 6.1 is asked only the return that the code sends on the sheet of sol. Every other reply is the stored one. Sol 6.1 wrote this sheet; Terra 6.1 answers for that seat. No result is named for a side.",
+ "engine": "d6a67fdb9",
  "start": {
   "material": "start_2026-12-30_2015.json.gz",
   "step": "PANEL_BUILD"
