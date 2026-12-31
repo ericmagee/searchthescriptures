@@ -71,11 +71,11 @@ function makeMockTransports(replyJson: string): OrchestratorTransports {
   } as unknown as OrchestratorTransports;
 }
 
-test('CC-1: All 7 validateVerdictLedger sites in stages_panel.ts unconditionally pass requireAllChecklistItems: true (0 tied to violationStatementsEnabled)', () => {
+test('CC-1: All 8 validateVerdictLedger sites in stages_panel.ts unconditionally pass requireAllChecklistItems: true (0 tied to violationStatementsEnabled)', () => {
   const src = fs.readFileSync(path.join(ENGINE_ROOT, 'orchestrator', 'stages_panel.ts'), 'utf8');
   const trueHits = src.match(/requireAllChecklistItems:\s*true/g) || [];
   const tiedHits = src.match(/requireAllChecklistItems:\s*dashCfg\.violationStatementsEnabled/g) || [];
-  assert.equal(trueHits.length, 7, `Expected 7 unconditional requireAllChecklistItems: true sites, got ${trueHits.length}`);
+  assert.equal(trueHits.length, 8, `Expected 8 unconditional requireAllChecklistItems: true sites, got ${trueHits.length}`);
   assert.equal(tiedHits.length, 0, 'Zero sites may tie requireAllChecklistItems to dashCfg.violationStatementsEnabled');
 });
 

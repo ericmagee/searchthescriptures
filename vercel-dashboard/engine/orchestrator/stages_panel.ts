@@ -191,6 +191,7 @@ import {
   undecidedPressesFinalEnabled,
   undecidedFindingLines,
 } from '../core/undecided_presses.ts';
+import { lacksNotNamedBefore } from '../core/miss_ground_returns.ts';
 import { isChangedCheckReturn, pressesOfChangedChecks } from '../core/changed_checks.ts';
 import {
   applyAuxiliaryNarrowingCap,
@@ -2807,6 +2808,89 @@ function withRemovedReplies(cp: DebateCheckpoint, stage: string, removed: Array<
  * Wave BJ Hotfix 1 (`v0.73.1`): executes 1 bounded Step-2 retry in its OWN fresh `720s` step
  * for any seat with `step2_pending_defects`, preserving `step2_retry_raw_text`, `call_costs`, and `enforcer_log`.
  */
+/**
+ * A "MISSES" of the last reply whose ground lacks something never named to its judge is asked for once, in one call for all such checks, with
+ * the live line of its own seat (Wall 22048 C). Only those checks are read. A reply that is lost, cut off or not readable, or that brings
+ * another fault with it, leaves the sheet as it was; what is still lacking stands as cast and fails no link.
+ */
+async function askForNewLack(p: {
+  cp: DebateCheckpoint;
+  seatCfg: ModelSeatConfig;
+  j: JudgeSeatOutcome;
+  ledger: VerdictLedger;
+  defects: LedgerDefect[];
+  again: LedgerDefect[];
+  thread: Array<{ role: string; content: string }>;
+  stage: string;
+  stepDeadlineMs: number;
+  transports: OrchestratorTransports;
+  checklist: CanonicalChecklist;
+  phase2Active: boolean;
+  n5Active: boolean;
+  unfinishedSheetOn: boolean;
+}): Promise<{ ledger: VerdictLedger; defects: LedgerDefect[]; thread: Array<{ role: string; content: string }>; costs: CallCostEntry[]; logs: EnforcerLogEntry[] }> {
+  const { cp, seatCfg, j, stage } = p;
+  const ids = new Set(p.again.map(d => d.item_id.trim().toUpperCase()));
+  const isAsked = (id: string): boolean => ids.has(id.trim().toUpperCase());
+  const prompt = buildVerdictLedgerRetryUserPrompt(p.again, p.phase2Active, { n5Active: p.n5Active, onlyItemsAtFault: true, resultStatement: false });
+  const messages = [...p.thread, { role: 'user', content: prompt }];
+  const costs: CallCostEntry[] = [];
+  const t0 = Date.now();
+  let { ledger, defects } = p;
+  let raw = '';
+  let why = '';
+  try {
+    const convKey = `${cp.run_token}:${j.second_judging_used ? 'judge2' : 'judge'}:${seatCfg.seat}`;
+    const res = await p.transports.llm.call({
+      stage, seat: seatCfg.seat, fam: seatCfg.fam, model: seatCfg.api_model, max_tokens: seatMaxTokens(seatCfg), timeout_ms: PANEL_CALL_TIMEOUT_MS,
+      stepDeadlineMs: p.stepDeadlineMs, cache_key: convKey, conv_id: convKey, messages,
+    });
+    costs.push(toCallCostEntry(stage, seatCfg.seat, seatCfg.api_model, res));
+    raw = res.text;
+    const checks = extractDashboardJsonObject(raw)?.answer_checks;
+    if (isTruncatedFinishReason(res.finish_reason ?? null)) why = 'the reply was cut off';
+    else if (!Array.isArray(checks)) why = 'the reply could not be read';
+    else {
+      const read = parseJudgeLedgerJson(JSON.stringify({ links: [], answer_checks: checks, collisions: [] }), p.checklist, { noDefaultGradeOnInvalid: true });
+      let given: VerdictLedger = { links: [], collisions: [], answer_checks: (read?.answer_checks || []).filter(a => isAsked(a.id)) };
+      if (p.unfinishedSheetOn) given = dropConflictingDuplicateGrades(given);
+      const joined = mergeLedgerPreservingEarlierValidGrades(ledger, given)!;
+      const hydrated = await hydrateWaveBjKjvMap(cp, [joined], p.transports);
+      const val = validateJudgeLedger(joined, cp.rounds, buildWaveBjKjvCheckFn(cp, hydrated), p.checklist, { checkStandsKjv: p.phase2Active, requireAllChecklistItems: true, kjvTextByRef: hydrated.kjvMap });
+      const known = new Set(defects.map(d => `${d.item_id}|${d.code}`));
+      const brought = val.defects.filter(d => !isUndecidedPressesReturnDefect(d) && !known.has(`${d.item_id}|${d.code}`));
+      if (given.answer_checks.length === 0) why = 'the reply gives none of these answer checks';
+      else if (given.answer_checks.every(x => x.grade === 'UNREADABLE')) why = 'the reply gives no grade that can be read';
+      else if (brought.length > 0) why = `the reply brings another fault: ${brought.map(d => `${d.item_id}[${d.code}]`).join(', ')}`;
+      else {
+        ledger = joined;
+        defects = [...val.defects, ...defects.filter(d => d.phase2_part)];
+      }
+    }
+  } catch (err) {
+    why = `no reply: ${err instanceof Error ? err.message : String(err)}`;
+    costs.push(toFailedCallCostEntry(stage, seatCfg.seat, seatCfg.api_model, Date.now() - t0, why));
+  }
+  const named = p.again.map(d => d.item_id).join(', ');
+  const left = defects.filter(d => d.code === 'MISS_GROUND_RETURN' && isAsked(d.item_id)).map(d => d.item_id);
+  const grades = ledger.answer_checks.filter(a => isAsked(a.id)).map(a => `${a.id} ${a.grade}`).join(', ');
+  const log: EnforcerLogEntry = {
+    run_token: cp.run_token,
+    seat: seatCfg.seat,
+    seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+    judge_model: seatCfg.api_model,
+    kind: 'enforcer_check',
+    rule: 'STEP2-VALIDATE',
+    item: p.again.map(d => `${d.item_id}:${d.code}`).join(',').slice(0, 200),
+    cure_status: why || left.length > 0 ? 'RECORD-ONLY' : 'PASS',
+    cure_reason: `A lack that first appeared in the reply was asked for once on: ${named}. ${why ? `The sheet stands as before: ${why}` : `Now ${grades}${left.length > 0 ? `; the ground is still not shown on: ${left.join(', ')}` : ''}`}`,
+    ...cutEnforcerLogPrompt(prompt),
+    ...wholeLogReply(raw),
+    at: new Date().toISOString(),
+  };
+  return { ledger, defects, thread: raw ? [...messages, { role: 'assistant', content: raw }] : p.thread, costs, logs: [log] };
+}
+
 export async function runWaveBjStep2RetryInFreshStep(
   cp: DebateCheckpoint,
   outcomes: JudgeSeatOutcome[],
@@ -3097,7 +3181,7 @@ export async function runWaveBjStep2RetryInFreshStep(
         });
       }
 
-      const finalThread = retryRaw ? [...retryMsgs, { role: 'assistant', content: retryRaw }] : retryMsgs;
+      let finalThread = retryRaw ? [...retryMsgs, { role: 'assistant', content: retryRaw }] : retryMsgs;
       const preservePhase2OutcomeFields = (built: JudgeSeatOutcome): JudgeSeatOutcome => {
         const preservedAck =
           j.phase2_call1_ack ??
@@ -3135,6 +3219,15 @@ export async function runWaveBjStep2RetryInFreshStep(
         defects.some(d => !isWeighFirstFormDefect(d) && spoils(d))
       ) {
         ledger = null;
+      }
+      const again = ledger && defects.filter(d => d.code === 'MISS_GROUND_RETURN' && lacksNotNamedBefore({ id: d.item_id, lacks: d.lacks }, finalThread.filter(m => m.role === 'user').map(m => m.content)));
+      if (ledger && again && again.length > 0 && Date.now() < stepDeadlineMs - 15_000) {
+        const asked = await askForNewLack({ cp, seatCfg: seatCfg as ModelSeatConfig, j, ledger, defects, again, thread: finalThread, stage: `${stageLabel}_STEP2_NEW_LACK`, stepDeadlineMs, transports, checklist, phase2Active, n5Active, unfinishedSheetOn });
+        ledger = asked.ledger;
+        defects = asked.defects;
+        finalThread = asked.thread;
+        costs.push(...asked.costs);
+        logs.push(...asked.logs);
       }
       if (besideKeystoneStatement.length < j.step2_pending_defects.length) {
         logs.push(...keystoneStatementLogs(cp, ledger || j.verdict_ledger || null, seatCfg, j.role, nowIso));
