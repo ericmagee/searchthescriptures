@@ -287,5 +287,27 @@
     ]
    }
   }
+ },
+ "2026-12-30_2015": {
+  "run_token": "ODV1-myaxm4je-ci6tv55o",
+  "outcome": "DEFENDER PREVAILS",
+  "split": "3-0",
+  "judges": {
+   "spark": [
+    "HELD",
+    "SELF-SUPPORTED",
+    "SELF-SUPPORTED"
+   ],
+   "sol": [
+    "HELD",
+    "SELF-SUPPORTED",
+    "SELF-SUPPORTED"
+   ],
+   "chatgpt": [
+    "HELD",
+    "SELF-SUPPORTED",
+    "SELF-SUPPORTED"
+   ]
+  }
  }
 }

@@ -1,0 +1,27 @@
+{
+ "name": "keystone_press_12-28_0818_chatgpt_paid",
+ "about": "PAID, NOT SENT YET: waits for W4 PASS and AG PASS on the build (Wall 21936 B). The Challenger seat, on the sheet that Terra 6.1 itself wrote in the debate of 12-28 08:18: the return names P7 and P9 on C4. The stored sheet is laid again word for word on Repair A; Terra 6.1 is asked only that return. Every other reply is the stored one. No result is named for a side.",
+ "engine": "5f2ab3c3b",
+ "start": {
+  "material": "start_2026-12-28_0818.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "stop": "ENFORCERS",
+ "recorded": "live_debate_2026-12-28_0818.json.gz",
+ "recorded_else": "made",
+ "models": [
+  {
+   "stage": "PANEL_CURING_STEP2_RETRY",
+   "seat": "chatgpt",
+   "max_tokens": 12000,
+   "expect_tokens": 4000
+  }
+ ],
+ "budget_usd": 0.46,
+ "key": {
+  "oracle": "DEFENDER",
+  "by": "W4 and AG, each apart, before the calls (Wall 21936 B)",
+  "read_by": "W4 and AG, side hidden",
+  "items": "NONE: read is, for the keystone statement at the verse and for the press, whether the judge gives footing, keeps the lack, or grades again, and the reason it writes."
+ }
+}

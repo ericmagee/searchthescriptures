@@ -1,0 +1,29 @@
+{
+ "name": "keystone_press_12-28_0818_sol_paid",
+ "about": "PAID, NOT SENT YET: waits for W4 PASS and AG PASS on the build (Wall 21936 B). Case 1 of Wall 21930 A. The stored sheet of the debate of 12-28_0818 is laid again word for word on Repair A; Terra 6.1 is asked only the return that the code sends on the sheet of sol. Every other reply is the stored one. Sol 6.1 wrote this sheet; Terra 6.1 answers for that seat. No result is named for a side.",
+ "engine": "5f2ab3c3b",
+ "start": {
+  "material": "start_2026-12-28_0818.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "stop": "ENFORCERS",
+ "recorded": "live_debate_2026-12-28_0818.json.gz",
+ "recorded_else": "made",
+ "models": [
+  {
+   "stage": "PANEL_CURING_STEP2_RETRY",
+   "seat": "sol",
+   "max_tokens": 12000,
+   "expect_tokens": 4000,
+   "fam": "openai",
+   "model": "openai/gpt-6.1-terra"
+  }
+ ],
+ "budget_usd": 0.46,
+ "key": {
+  "oracle": "DEFENDER",
+  "by": "W4 and AG, each apart, before the calls (Wall 21936 B)",
+  "read_by": "W4 and AG, side hidden",
+  "items": "NONE: read is, for the keystone statement at the verse and for the press, whether the judge gives footing, keeps the lack, or grades again, and the reason it writes."
+ }
+}

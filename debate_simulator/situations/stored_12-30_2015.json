@@ -1,0 +1,11 @@
+{
+ "name": "stored_12-30_2015",
+ "about": "The stored live debate of 2026-12-30 2015 (Run 92), the Oracle as CHALLENGER. Each judge and enforcer says what it said live, so a change in the result is the work of the engine alone. Set beside live: 27 of 27 pages of the judges and 2 of 2 of the enforcers are the same letter for letter; 6 of 8 pages of the debaters differ in the order of the word glosses, because material/words.json.gz lacks 36 entries. Do not use it for a test of a debater page before those are added.",
+ "engine": "cf7d7d543",
+ "start": {
+  "material": "start_2026-12-30_2015.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "recorded": "live_debate_2026-12-30_2015.json.gz",
+ "recorded_else": "made"
+}
