@@ -444,6 +444,6 @@ test('FN-6: dash_odv1_debates_result_word.sql matches live MD5, uses judgment_re
 
   const patchJs = fs.readFileSync(path.join(REPO_ROOT, 'vercel-dashboard', 'public', 'patch.js'), 'utf8');
   const indexHtml = fs.readFileSync(path.join(REPO_ROOT, 'vercel-dashboard', 'public', 'index.html'), 'utf8');
-  assert.ok(patchJs.includes('/odv1.js?v=20261229a'));
-  assert.ok(indexHtml.includes('/patch.js?v=20261229a'));
+  assert.ok(patchJs.includes('/odv1.js?v=20261231a'));
+  assert.ok(indexHtml.includes('/patch.js?v=20261231a'));
 });
