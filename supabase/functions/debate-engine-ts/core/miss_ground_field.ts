@@ -23,6 +23,34 @@ export const CHALLENGER_MISS_GROUND_SWITCH = 'MISS_GROUND_CHALLENGER_ENABLED';
 export const DEFENDER_BREAK_SHOWN_SWITCH = 'BREAK_BY_MEANING_DEFENDER_ENABLED';
 export const CHALLENGER_BREAK_SHOWN_SWITCH = 'BREAK_BY_MEANING_CHALLENGER_ENABLED';
 
+export const DEFENDER_OUTER_SINGLE_QUOTE_SWITCH = 'OUTER_SINGLE_QUOTE_STRIP_DEFENDER_ENABLED';
+export const CHALLENGER_OUTER_SINGLE_QUOTE_SWITCH = 'OUTER_SINGLE_QUOTE_STRIP_CHALLENGER_ENABLED';
+
+/** Whether leading and trailing single-quote marks are stripped from each word for that seat (Wall 22257, 2). */
+export const outerSingleQuoteStripOn = (side: 'DEFENDER' | 'CHALLENGER' | undefined, env?: EnvMap): boolean =>
+  side === 'DEFENDER'
+    ? missGroundSwitchOn(DEFENDER_OUTER_SINGLE_QUOTE_SWITCH, env)
+    : side === 'CHALLENGER'
+      ? missGroundSwitchOn(CHALLENGER_OUTER_SINGLE_QUOTE_SWITCH, env)
+      : false;
+
+/**
+ * Words of a text for quote matching (`core/stands_shown.ts`, `core/miss_ground.ts`). When the seat's setting is on,
+ * single-quote marks come off the start and end of each word on both compared texts, never inside a word ("David's" stays).
+ */
+export function plainWords(s: unknown, side?: 'DEFENDER' | 'CHALLENGER'): string[] {
+  const words = String(s ?? '')
+    .replace(/[*_`[\]]+/g, '')
+    .replace(/[\u2018\u2019]/g, "'")
+    .toLowerCase()
+    .replace(/[^a-z0-9']+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter(Boolean);
+  if (!outerSingleQuoteStripOn(side)) return words;
+  return words.map(w => w.replace(/^'+|'+$/g, '')).filter(Boolean);
+}
+
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
 /** The verses named in `rows_answered` with an answer beside them. */

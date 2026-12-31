@@ -41,22 +41,22 @@ export function defenderMissGroundLacks(ground: MissGround | undefined, press: P
   const own = wholeSide(rounds, 'DEFENDER');
   // Words of another link, or of an answer, are not the words of this link.
   const link = linkOfItsSide(rounds, 'DEFENDER', press.link);
-  if (!wordsStandIn(ground.link_words, link.text || own)) {
+  if (!wordsStandIn(ground.link_words, link.text || own, 'DEFENDER')) {
     lacks.push(`the words given as \`link_words\` ("${ground.link_words || ''}") do not stand ${link.claim ? `in ${press.link}, which reads: "${link.claim}"` : 'in the rounds of the Defender'}`);
   }
   const answerStands = answerWordsStand(ground.answer_words, own, rounds, 'DEFENDER');
   if (ground.case === 'NOT TAKEN UP') {
     const words = ground.press_words || '';
-    if (!wordsStandIn(words, press.means)) {
+    if (!wordsStandIn(words, press.means, 'DEFENDER')) {
       lacks.push(`the words given as \`press_words\` ("${words}") do not stand where the press says what the verse means`);
     } else {
       const held = sentencesThatHold(words, rounds, 'DEFENDER', press.link_verses?.length ? press.link_verses : [press.verse]);
       // Only the sentence itself, quoted, shows that the judge has read it: words from another place do not stand for it.
-      if (held.length > 0 && !held.some(h => wordsStandIn(ground.answer_words, h.line))) lacks.push(`these words stand in the Defender's answer in ROUND ${held[0].round}: "${held[0].sentence}". Where that sentence only repeats them, quote it in \`answer_words\``);
+      if (held.length > 0 && !held.some(h => wordsStandIn(ground.answer_words, h.line, 'DEFENDER'))) lacks.push(`these words stand in the Defender's answer in ROUND ${held[0].round}: "${held[0].sentence}". Where that sentence only repeats them, quote it in \`answer_words\``);
     }
   } else {
     if (!answerStands) lacks.push('the words given as `answer_words` do not stand in the rounds of the Defender');
-    if (ground.case === 'WITHDRAWN' && !wordsStandIn(ground.withdrawal, own)) lacks.push('the words given as `withdrawal` do not stand in the rounds of the Defender');
+    if (ground.case === 'WITHDRAWN' && !wordsStandIn(ground.withdrawal, own, 'DEFENDER')) lacks.push('the words given as `withdrawal` do not stand in the rounds of the Defender');
     if (ground.case === 'NOT FOOTED' && !ground.not_shown) lacks.push('`not_shown` names no layer and no link that is not shown');
   }
   const rows = rowsNotNamed(ground.rows, rounds, 'DEFENDER', press.verse);
