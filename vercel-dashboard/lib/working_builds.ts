@@ -188,6 +188,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'SAME_MEASURE_NEEDS_FAULT_DEFENDER_ENABLED',
   // The same for a failed Challenger link, from its own file.
   'SAME_MEASURE_NEEDS_FAULT_CHALLENGER_ENABLED',
+  // A Defender keystone whose statement reads NO FOOTING or NONE at a verse goes back once with the press on it there graded STANDS (Wall 21924).
+  'KEYSTONE_PRESS_DEFENDER_ENABLED',
+  // The same for the Challenger keystone, in its own words.
+  'KEYSTONE_PRESS_CHALLENGER_ENABLED',
 ];
 
 /**

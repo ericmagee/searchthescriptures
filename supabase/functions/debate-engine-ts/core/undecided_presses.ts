@@ -542,9 +542,9 @@ export function findUndecidedPressesJudgeDefects(
 export function isUndecidedPressesReturnDefect(d: LedgerDefect): boolean {
   return d.code === 'UNDECIDED_PRESSES_RETURN' || d.code === 'BREAK_NOT_SHOWN_RETURN' || d.code === 'FOOTING_NOT_SHOWN_RETURN' || isOpenCaseReturnDefect(d);
 }
-/** A break not shown is asked for once too, but a later change that itself brings such a break in is refused, so it is not named here. The return on the case of an open press, or on the words it leaves open (core/open_words_page.ts), or on the ground of a "MISSES" (core/missed_press_page.ts, core/miss_ground_returns.ts), or on the grounds a link that "STANDS" passes (core/stands_grounds.ts). */
+/** A break not shown is asked for once too, but a later change that itself brings such a break in is refused, so it is not named here. The return on the case of an open press, or on the words it leaves open (core/open_words_page.ts), or on the ground of a "MISSES" (core/missed_press_page.ts, core/miss_ground_returns.ts), or on the grounds a link that "STANDS" passes (core/stands_grounds.ts), or on a keystone statement without footing beside a press that "STANDS" (core/keystone_press.ts). */
 export function isOpenCaseReturnDefect(d: LedgerDefect): boolean {
-  return d.code === 'OPEN_CASE_RETURN' || d.code === 'OPEN_WORDS_RETURN' || d.code === 'MISS_GROUND_RETURN' || d.code === 'STANDS_GROUNDS_RETURN' || d.code === 'STANDS_REASON_RETURN';
+  return d.code === 'OPEN_CASE_RETURN' || d.code === 'OPEN_WORDS_RETURN' || d.code === 'MISS_GROUND_RETURN' || d.code === 'STANDS_GROUNDS_RETURN' || d.code === 'STANDS_REASON_RETURN' || d.code === 'KEYSTONE_PRESS_RETURN';
 }
 
 /**
