@@ -1,0 +1,26 @@
+{
+ "name": "joined_12-25_1329_terra",
+ "about": "SENT ONCE on 12-30, NEVER SEND AGAIN; answers in reports/joined_1e08bf9e9. PAID, released in Wall 21872 B. One whole sheet of Terra 6.1, first call to last part, returns included, on 1e08bf9e9: the first version that holds all five changes of 12-30 together. It shows whether every part ends, whether each return is right for the page, whether the new fields are filled and whether a keyed link falls by a fault of the engine. A winner or a count of breaks is no mark. Sent once, then never again.",
+ "engine": "1e08bf9e9",
+ "start": {
+  "material": "start_2026-12-25_1329.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "stop": "PANEL_P6_AUDIT",
+ "values": {},
+ "models": [
+  {
+   "stage": "^(PANEL_JUDGING|PANEL_CALL1_SENDBACK.*|PANEL_JUDGING_CALL2.*|PANEL_CURING_STEP2_RETRY.*)$",
+   "seat": "chatgpt",
+   "max_tokens": 16000,
+   "expect_tokens": 2600
+  }
+ ],
+ "budget_usd": 0.85,
+ "key": {
+  "oracle": "DEFENDER",
+  "by": "W4_2026_11_06, opened in Wall 21843",
+  "read_by": "W1, Worker_E",
+  "items": "NONE: each link is set beside the key of Wall 21843 by its claim, both seats; the marks are those of Wall 21872 C."
+ }
+}
