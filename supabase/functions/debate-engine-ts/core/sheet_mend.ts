@@ -3,7 +3,8 @@
  * its seat because one `}` too many stood after its first concede answer, in the first reply and again in the second.
  *
  * Code takes out or adds closing marks only, `}` and `]`, never inside a quote, and only near the fault. The mended sheet
- * is used only if one content alone comes out, every key stands where the form has it, and every checklist item is graded.
+ * is used only if one content alone comes out, every key stands where the form has it, and every checklist item is graded
+ * (in the reply to a return: every item that was asked for).
  * In every other case the judge is asked, and the send-back names the place.
  *
  * A stray word (Wall 20816 C, 20838 2): on 12-28 one word stood between two marks of a sheet, outside every quote, and
@@ -13,7 +14,7 @@
 import { anyGrantFootingOn } from './grant_footing.ts';
 import { decisionStatementsEnabled } from './decision_statements.ts';
 import { findUngradedChecklistItems, parseJudgeLedgerJson } from './verdict_ledger.ts';
-import type { CanonicalChecklist, ParseJudgeLedgerOptions, VerdictLedger } from './verdict_ledger.ts';
+import type { CanonicalChecklist, LedgerDefect, ParseJudgeLedgerOptions, VerdictLedger } from './verdict_ledger.ts';
 
 type Env = Record<string, string | undefined>;
 const isOn = (name: string): boolean =>
@@ -21,6 +22,8 @@ const isOn = (name: string): boolean =>
 export const sheetMendEnabled = (): boolean => isOn('JUDGE_SHEET_CLOSING_MARKS_MENDED_ENABLED');
 /** The first sheet of a judge that can be read is asked for what it lacks, once, also where the first return went to a sheet that could not be read. */
 export const firstReadableSheetReturnEnabled = (): boolean => isOn('FIRST_READABLE_SHEET_RETURN_ENABLED');
+/** A mended reply to a return is measured by the items that the return asked for (Wall 22226 C, 22227, 1). */
+export const returnMendedByItemsAskedEnabled = (): boolean => isOn('RETURN_MENDED_BY_ITEMS_ASKED_ENABLED');
 export const faultPlaceNamedEnabled = (): boolean => isOn('JUDGE_SHEET_FAULT_PLACE_NAMED_ENABLED');
 
 const LISTS = ['concede_answers', 'statement_answers', 'violation_answers', 'links', 'answer_checks', 'collisions', 'statement', 'dashboard_acknowledgment'];
@@ -272,12 +275,40 @@ function sheetBody(raw: string): string | null {
   return a < 0 || b <= a ? null : s.slice(a, b + 1);
 }
 
-/** The whole sheet of a reply: as given, or mended (then `text` is the mended sheet), or null. */
+const up = (v: unknown): string => String(v ?? '').trim().toUpperCase();
+
+/** Whether a mended reply answers every item that its return asked for. An item of a kind not known here counts as not answered. */
+function answersAllAsked(text: string, checklist: CanonicalChecklist, asked: readonly LedgerDefect[]): boolean {
+  const obj = JSON.parse(text) as Record<string, unknown>;
+  const list = (name: string): Array<Record<string, unknown>> => (Array.isArray(obj[name]) ? obj[name] as Array<Record<string, unknown>> : []);
+  const read = parseJudgeLedgerJson(JSON.stringify({ links: list('links'), answer_checks: list('answer_checks'), collisions: list('collisions') }), checklist, { noDefaultGradeOnInvalid: true });
+  if (!read || asked.length === 0) return false;
+  const open = new Set(findUngradedChecklistItems(read, checklist).map(i => i.id));
+  const known = new Set(findUngradedChecklistItems(null, checklist).map(i => i.id));
+  const graded = (id: string): boolean => known.has(up(id)) && !open.has(up(id));
+  const ofStatement = (id: string): boolean => list('statement_answers').some(a => up(a.id) === id || `${up(a.side)}_${up(a.point)}` === id);
+  return asked.every(d => {
+    const id = up(d.item_id);
+    if (d.phase2_part === 'B3' || d.reason.startsWith('[CONCEDE_ANSWER:')) return list('concede_answers').some(a => up(a.id) === id && /^(?:AGREE|OVERRIDE)$/.test(up(a.answer)));
+    // A grade that parts from the judge's own statement is set right at either of the two.
+    if (d.phase2_part === 'S4' || d.reason.startsWith('[STATEMENT_ANSWER:')) return id.split('_VS_').some(x => graded(x) || ofStatement(x));
+    if (graded(id)) return true;
+    // An entry of the keystone statement can come back alone, or, for a grant without footing, the press that it leads to.
+    if (d.phase2_part !== 'KEYSTONE_STATEMENT' && d.code !== 'GRANT_FOOTING_RETURN') return false;
+    return list('links').some(l => up(l.id) === id && Array.isArray(l.keystone_lines) && l.keystone_lines.length > 0) || (d.code === 'GRANT_FOOTING_RETURN' && (d.also_ids || []).some(graded));
+  });
+}
+
+/**
+ * The whole sheet of a reply: as given, or mended (then `text` is the mended sheet), or null. `asked`: what a return asked for; a mended reply
+ * that answers all of it is taken though it leaves other items out, and then `askedOnly` says that nothing else in it counts.
+ */
 export function readWholeSheet(
   raw: string,
   checklist: CanonicalChecklist | null | undefined,
   opts?: ParseJudgeLedgerOptions,
-): { ledger: VerdictLedger | null; text: string; marks: MarkMended[] } {
+  asked?: readonly LedgerDefect[],
+): { ledger: VerdictLedger | null; text: string; marks: MarkMended[]; askedOnly?: true } {
   const ledger = parseJudgeLedgerJson(raw, checklist, opts);
   const asGiven = { ledger, text: raw, marks: [] };
   if (ledger || !checklist || !sheetMendEnabled()) return asGiven;
@@ -285,8 +316,9 @@ export function readWholeSheet(
   const mended = body && mendSheet(body);
   if (!mended) return asGiven;
   const read = parseJudgeLedgerJson(mended.text, checklist, opts);
-  if (!read || findUngradedChecklistItems(read, checklist).length > 0) return asGiven;
-  return { ledger: read, text: mended.text, marks: mended.marks };
+  if (read && findUngradedChecklistItems(read, checklist).length === 0) return { ledger: read, text: mended.text, marks: mended.marks };
+  if (!asked || !returnMendedByItemsAskedEnabled() || !answersAllAsked(mended.text, checklist, asked)) return asGiven;
+  return { ledger: read, text: mended.text, marks: mended.marks, askedOnly: true };
 }
 
 const isMark = (m: MarkMended): boolean => /^[}\]]$/.test(m.mark);

@@ -2954,6 +2954,7 @@ async function askForNewLack(p: {
   let { ledger, defects } = p;
   let raw = '';
   let why = '';
+  let mendLog: EnforcerLogEntry | null = null;
   try {
     const convKey = `${cp.run_token}:${j.second_judging_used ? 'judge2' : 'judge'}:${seatCfg.seat}`;
     const res = await p.transports.llm.call({
@@ -2962,8 +2963,15 @@ async function askForNewLack(p: {
     });
     costs.push(toCallCostEntry(stage, seatCfg.seat, seatCfg.api_model, res));
     raw = res.text;
-    const checks = extractDashboardJsonObject(raw)?.answer_checks;
-    if (isTruncatedFinishReason(res.finish_reason ?? null)) why = 'the reply was cut off';
+    const cut = isTruncatedFinishReason(res.finish_reason ?? null);
+    let checks = extractDashboardJsonObject(raw)?.answer_checks;
+    const mend = cut || Array.isArray(checks) ? null : readWholeSheet(raw, p.checklist, { noDefaultGradeOnInvalid: true }, p.again);
+    if (mend?.askedOnly) {
+      mendLog = mendedLog(cp, seatCfg, j.role, mend.marks, raw, new Date().toISOString());
+      raw = mend.text;
+      checks = extractDashboardJsonObject(raw)?.answer_checks;
+    }
+    if (cut) why = 'the reply was cut off';
     else if (!Array.isArray(checks)) why = 'the reply could not be read';
     else {
       const read = parseJudgeLedgerJson(JSON.stringify({ links: [], answer_checks: checks, collisions: [] }), p.checklist, { noDefaultGradeOnInvalid: true });
@@ -3003,7 +3011,7 @@ async function askForNewLack(p: {
     ...wholeLogReply(raw),
     at: new Date().toISOString(),
   };
-  return { ledger, defects, thread: raw ? [...messages, { role: 'assistant', content: raw }] : p.thread, costs, logs: [log] };
+  return { ledger, defects, thread: raw ? [...messages, { role: 'assistant', content: raw }] : p.thread, costs, logs: mendLog ? [mendLog, log] : [log] };
 }
 
 /** Only a sheet that could not be read, or was cut off, stands behind this return: the judge has no ledger yet. */
@@ -3127,7 +3135,7 @@ export async function runWaveBjStep2RetryInFreshStep(
         const mend = readWholeSheet(retryRaw, checklist, {
           noDefaultGradeOnInvalid: dashCfg.violationStatementsEnabled || unfinishedSheetOn,
           earlierLinks: j.verdict_ledger?.links,
-        });
+        }, j.verdict_ledger ? j.step2_pending_defects : undefined);
         let parsedRetry = mend.ledger;
         if (mend.marks.length > 0) {
           retryRaw = mend.text;
@@ -3174,7 +3182,7 @@ export async function runWaveBjStep2RetryInFreshStep(
               };
             }
           }
-          if (parsedRetry && (j.sheet_given_in_parts || onlyUndecidedReturn)) {
+          if (parsedRetry && (j.sheet_given_in_parts || onlyUndecidedReturn || mend.askedOnly)) {
             // Only the items at fault were asked for: an item that no fault names keeps its grade.
             const named = new Set(
               j.step2_pending_defects!
@@ -3191,7 +3199,7 @@ export async function runWaveBjStep2RetryInFreshStep(
               answer_checks: parsedRetry.answer_checks.filter(isNamed),
               collisions: parsedRetry.collisions.filter(isNamed),
             };
-            if (onlyWhatWasAsked) {
+            if (onlyWhatWasAsked || mend.askedOnly) {
               const asked = j.step2_pending_defects!;
               const concedes = parsedRetry.concede_answers?.filter(a => asked.some(d => isB3Defect(d) && d.item_id.trim().toUpperCase() === a.id.trim().toUpperCase()));
               // The answer to a judge's own statement repeats the grade of its link, so it goes with a link that was asked for.
