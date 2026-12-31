@@ -1,0 +1,1072 @@
+{
+ "stored_charges_of_an_older_page": [],
+ "plugged_entries_refused": [],
+ "question_round": null,
+ "expected_unmet": null,
+ "not_whole": [],
+ "unpriced": [],
+ "cache_broken": [],
+ "beside_live": null,
+ "record_size": {
+  "bytes": 7651262,
+  "warn": 11200000,
+  "largest_saved": 11927866,
+  "says": "within what has saved"
+ },
+ "banner": "SIMULATION, NOT A LIVE DEBATE",
+ "name": "new_lack_12-30_2015_chatgpt_paid",
+ "engine": "e492778cb3d122f7f264360deba960cf315f4855",
+ "settings_not_known": [
+  "PRESSED_VERSE_LINES_KEPT_ENABLED",
+  "PRESS_WORD_QUESTION_ENABLED",
+  "READER_NAMES_LINK_ENABLED"
+ ],
+ "situation": {
+  "name": "new_lack_12-30_2015_chatgpt_paid",
+  "about": "Paid, one call. Run 92, Mend 1 (Wall 22048 E): the paid reply of Terra is plugged; only the new return is asked of Terra 6.1.",
+  "engine": "e492778cb",
+  "start": {
+   "material": "start_2026-12-30_2015.json.gz",
+   "step": "PANEL_BUILD"
+  },
+  "stop": "ENFORCERS",
+  "recorded": "live_debate_2026-12-30_2015.json.gz",
+  "recorded_else": "made",
+  "plug": [
+   {
+    "stage": "PANEL_CURING_STEP2_RETRY",
+    "seat": "chatgpt",
+    "reply": {
+     "links": [
+      {
+       "id": "D4",
+       "side": "DEFENDER",
+       "keystone_lines": [
+        {
+         "line": "Romans 1:3",
+         "words": "[CR3] \"I grant the flesh of David's seed. It stands with the Holy Ghost as the source of the conception.\"",
+         "footing": "NO FOOTING"
+        },
+        {
+         "line": "2 Samuel 7:12",
+         "words": "[CR3] \"David's male seed starts the line that proceeds from him, and offspring far down that line is still his seed.\"",
+         "footing": "NO FOOTING"
+        },
+        {
+         "line": "Acts 2:30",
+         "words": "[CR4] \"The oath names David's loins, and I hold it fulfilled in Christ. The man whose begetting the oath speaks from is David. Of Joseph, Matthew tells the taking and the not knowing.\"",
+         "footing": {
+          "l1": "Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+          "l2": "sárx (G4561), noun, accusative singular feminine: flesh; the served KJV renderings also include carnal, carnally, and fleshly.",
+          "l3": "Psalms 132:11 \"The LORD hath sworn [in] truth unto David; he will not turn from it; Of the fruit of thy body will I set upon thy throne. [body: Heb. belly]\"; Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\""
+         }
+        },
+        {
+         "line": "Luke 1:27",
+         "words": "[CR4] \"The seed named is David's, and descent from a remote father runs through loins, as both sides hold. The step from David's loins to Joseph's begetting is a further step. Luke 1:27 gives Joseph's house. A begetting by him is what C3 has to supply.\"",
+         "footing": "NO FOOTING"
+        },
+        {
+         "line": "Luke 2:48",
+         "words": "[CR4] \"Mary's words give Joseph his place in the home, and the child answers with another Father.\"",
+         "footing": {
+          "l1": "Luke 2:48 \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\"",
+          "l2": "légō (G3004), second aorist active indicative, third person singular: the served renderings include saying, say, saith, said, and called.",
+          "l3": "Luke 2:49 \"And he said unto them, How is it that ye sought me? wist ye not that I must be about my Father's business?\"; Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\""
+         }
+        },
+        {
+         "line": "Matthew 1:20",
+         "words": "[CR4] \"The verb of begetting is used, and its origin is given.\"",
+         "footing": {
+          "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+          "l2": "gennáō (G1080), aorist passive participle, nominative singular neuter: to procreate, properly of the father but by extension of the mother; figuratively, to regenerate. ek (G1537), preposition: denoting origin.",
+          "l3": "Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\""
+         }
+        },
+        {
+         "line": "G1",
+         "words": "[CR2] \"C1 shows David's seed, which I grant.\"",
+         "footing": "NO FOOTING"
+        },
+        {
+         "line": "G2",
+         "words": "[CR3] \"Here 'of Gilead' tells whose women these are. I grant that the English words can carry that. In Matthew 1:20 'of the Holy Ghost' is said of 'that which is conceived', so it gives the source of the conceived.\"",
+         "footing": {
+          "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+          "l2": "gennáō (G1080), aorist passive participle, nominative singular neuter: to procreate, properly of the father but by extension of the mother; figuratively, to regenerate.",
+          "l3": "Amos 1:13 \"Thus saith the LORD; For three transgressions of the children of Ammon, and for four, I will not turn away [the punishment] thereof; because they have ripped up the women with child of Gilead, that they might enlarge their border: [ripped...: or, divided the mountains]\""
+         }
+        },
+        {
+         "line": "G3",
+         "words": "[CR3] \"I grant the flesh of David's seed.\"",
+         "footing": "NO FOOTING"
+        },
+        {
+         "line": "G4",
+         "words": "[CR4] \"Mary's words give Joseph his place in the home, and the child answers with another Father.\"",
+         "footing": {
+          "l1": "Luke 2:48 \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\"",
+          "l2": "légō (G3004), second aorist active indicative, third person singular: the served renderings include saying, say, saith, said, and called.",
+          "l3": "Luke 2:49 \"And he said unto them, How is it that ye sought me? wist ye not that I must be about my Father's business?\"; Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\""
+         }
+        },
+        {
+         "line": "G5",
+         "words": "[CR3] \"I grant that he aims to spare her open shame. The course he chooses for it is still to 'put her away'.\"",
+         "footing": {
+          "l1": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+          "l2": "paradeigmatízō (G3856), aorist active infinitive: to show alongside the public, expose to infamy; láthra (G2977), adverb: privately, privily, secretly.",
+          "l3": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\""
+         }
+        },
+        {
+         "line": "G6",
+         "words": "[CR3] \"Rebekah's seed came by Isaac, and I grant it. Those rows name the one by whom she conceived. Matthew 1:20 names the Holy Ghost for Mary.\"",
+         "footing": {
+          "l1": "Romans 9:10 \"And not only [this]; but when Rebecca also had conceived by one, [even] by our father Isaac;\"",
+          "l2": "mónon (G3440), adverb: alone, but, only, merely.",
+          "l3": "Genesis 25:21 \"And Isaac intreated the LORD for his wife, because she [was] barren: and the LORD was intreated of him, and Rebekah his wife conceived.\"; Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\""
+         }
+        },
+        {
+         "line": "G7",
+         "words": "[CR4] \"The oath names David's loins, and I hold it fulfilled in Christ. The man whose begetting the oath speaks from is David. Of Joseph, Matthew tells the taking and the not knowing.\"",
+         "footing": {
+          "l1": "Acts 2:30 \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+          "l2": "sárx (G4561), noun, accusative singular feminine: flesh; the served KJV renderings also include carnal, carnally, and fleshly.",
+          "l3": "Psalms 132:11 \"The LORD hath sworn [in] truth unto David; he will not turn from it; Of the fruit of thy body will I set upon thy throne. [body: Heb. belly]\"; Matthew 1:25 \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\""
+         }
+        },
+        {
+         "line": "G10",
+         "words": "[CR4] \"The challenger reads an aim to spare her shame before one household. I grant the aim to spare her. The verse also gives the means chosen: to 'put her away'.\"",
+         "footing": {
+          "l1": "Matthew 1:19 \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+          "l2": "paradeigmatízō (G3856), aorist active infinitive: to show alongside the public, expose to infamy; láthra (G2977), adverb: privately, privily, secretly.",
+          "l3": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\""
+         }
+        },
+        {
+         "line": "G11",
+         "words": "[CR4] \"I grant that birth of a woman stands with a father for John. For Jesus, Matthew goes straight on to tell 'on this wise' how the birth was, and names the Holy Ghost as the one of whom she was with child.\"",
+         "footing": {
+          "l1": "Matthew 11:11 \"Verily I say unto you, Among them that are born of women there hath not risen a greater than John the Baptist: notwithstanding he that is least in the kingdom of heaven is greater than he.\"",
+          "l2": "gennētós (G1084), adjective, dative plural masculine: the served KJV rendering is born.",
+          "l3": "Luke 1:13 \"But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\"; Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\""
+         }
+        },
+        {
+         "line": "G12",
+         "words": "[CR4] \"Luke calls them parents, and I grant it. The same writer, having told of a conception by the Holy Ghost, marks 'the son of Joseph' as a sonship supposed or regarded.\"",
+         "footing": {
+          "l1": "Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+          "l2": "nomízō (G3543), imperfect passive indicative, third person singular: properly, to do by law (usage), to accustom or be usual; by extension, to deem or regard; suppose, think, be wont.",
+          "l3": "Luke 2:27 \"And he came by the Spirit into the temple: and when the parents brought in the child Jesus, to do for him after the custom of the law,\"; Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\""
+         }
+        },
+        {
+         "line": "G13",
+         "words": "[CR4] \"My grant stays: Christ is of the seed of David according to the flesh.\"",
+         "footing": "NO FOOTING"
+        }
+       ],
+       "block_review": [
+        {
+         "block": 1,
+         "l1": "NOT LAID in this block.",
+         "l2": "NOT LAID in this block.",
+         "l3": "NOT LAID in this block.",
+         "l4": "The grant and retained chain are stated; the block does not show how Davidic seed and no human begetter agree."
+        },
+        {
+         "block": 2,
+         "l1": "Romans 1:3 gives David's seed according to the flesh.",
+         "l2": "G1096 and G4690 describe becoming and seed, but do not identify the retained route in this case.",
+         "l3": "Luke 1:31–32, Genesis 24:60 and Galatians 4:4 give the child, David's fatherhood, a woman's seed and birth of a woman.",
+         "l4": "The through-Mary inference was withdrawn in block 11 and cannot serve as retained footing."
+        },
+        {
+         "block": 3,
+         "l1": "Matthew 1:18 gives the pregnancy as of the Holy Ghost before the couple came together.",
+         "l2": "ek (G1537) is offered for origin.",
+         "l3": "Matthew 1:20, John 3:4 and the other quoted rows distinguish the conception account from the comparisons.",
+         "l4": "The retained account gives a source for conception but sets Davidic flesh beside it without showing their route of agreement."
+        },
+        {
+         "block": 4,
+         "l1": "Acts 2:30 gives Christ as fruit of David's loins according to the flesh.",
+         "l2": "sarx (G4561) concerns flesh.",
+         "l3": "The Luke and Matthew rows give the child, Mary's condition and the conception account; the additional rows give seed and pedigree comparisons.",
+         "l4": "The explicit through-Mary inference was withdrawn; the remaining remote-seed and pedigree statements do not identify the retained route."
+        },
+        {
+         "block": 5,
+         "l1": "Romans 1:3 gives Davidic seed according to the flesh.",
+         "l2": "sperma (G4690) includes seed and offspring.",
+         "l3": "2 Samuel 7:12, Hebrews 7:10 and Luke 1:27 give David's seed, a loins example and Joseph's house.",
+         "l4": "Distinguishing David's loins from Joseph's begetting does not show how the granted flesh-seed reaches Christ without a human begetter."
+        },
+        {
+         "block": 6,
+         "l1": "Hebrews 7:14 states the Lord's springing out of Juda.",
+         "l2": "prodēlos (G4271) concerns what is evident.",
+         "l3": "Luke 2:4, Luke 3:23 and Numbers 1:18 give Joseph's house, qualified sonship and pedigree by fathers' houses.",
+         "l4": "The answer explains public tribal reckoning, not the route of David's seed according to the flesh."
+        },
+        {
+         "block": 7,
+         "l1": "Romans 9:10 names Isaac in Rebecca's conception.",
+         "l2": "monon (G3440) is given as only or alone.",
+         "l3": "Genesis 25:21 and Matthew 1:18 distinguish Rebecca's and Mary's conception accounts.",
+         "l4": "The distinction addresses the compared conceptions but does not show the Davidic flesh-seed route."
+        },
+        {
+         "block": 8,
+         "l1": "Genesis 24:43 uses the word rendered virgin.",
+         "l2": "almah (H5959) is given as damsel, maid or virgin.",
+         "l3": "Genesis 24:16 and Matthew 1:22 compare Rebekah's description with the applied sign.",
+         "l4": "The word comparison concerns the sign and does not show the Davidic flesh-seed route."
+        },
+        {
+         "block": 9,
+         "l1": "Genesis 24:43 describes the virgin at the well.",
+         "l2": "almah (H5959) is given as damsel, maid or virgin.",
+         "l3": "Genesis 24:16 and Matthew 1:22–23 compare the description and the sign.",
+         "l4": "The sign and naming answer do not identify the retained route of Davidic flesh."
+        },
+        {
+         "block": 10,
+         "l1": "Acts 2:30 gives the oath concerning David's loins.",
+         "l2": "sarx (G4561) concerns flesh.",
+         "l3": "Psalms 132:11 gives the oath; Matthew 1:25 gives Joseph's not knowing until the birth.",
+         "l4": "The answer distinguishes David from Joseph but does not show how the oath's flesh-seed reaches Christ without a human begetter."
+        },
+        {
+         "block": 11,
+         "l1": "NOT LAID in this block.",
+         "l2": "NOT LAID in this block.",
+         "l3": "NOT LAID in this block.",
+         "l4": "The through-Mary route is withdrawn as a cure; the Davidic-seed grant and the named chain remain."
+        },
+        {
+         "block": 12,
+         "l1": "Matthew 1:19 states Joseph's intended private course.",
+         "l2": "paradeigmatizō (G3856) concerns exposure to infamy.",
+         "l3": "The Luke and Matthew rows give Mary's condition, the angel's answer, the taking and the withholding.",
+         "l4": "The inference addresses Joseph's conduct and timing, but does not show the retained route of Davidic flesh."
+        }
+       ],
+       "layers": {
+        "l1": "Matthew 1:23 \"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]\"",
+        "l2": "parthénos (G3933), noun, nominative singular feminine: a maiden; by implication, an unmarried daughter; virgin.",
+        "l3": "Isaiah 7:14 \"Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel. [shall call: or, thou, O virgin, shalt call]\"; Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"; Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+        "links": {
+         "l1": "Matthew states the virgin-with-child sign applied in the defender's chain.",
+         "l3": "Isaiah states the sign; Matthew identifies the Holy Ghost in the conception account; Luke qualifies Joseph's sonship."
+        },
+        "l4": "D4 borrows the stated chain and the sign. The through-Mary route was withdrawn as a cure, leaving the other stated footing for the keystone."
+       },
+       "statement": "(a) The defender links the sign and supporting conception and sonship accounts to D4 through D1–D3. (b) The keystone borrows those links rather than assuming its conclusion as a premise. (c) The virgin and espousal are given by Luke 1:27: 'To a virgin espoused to a man whose name was Joseph'; the disputed begetting is an inference. The withdrawn through-Mary route is not retained as footing.",
+       "status": "STANDS",
+       "reason": "Entries 2–14 and 18: the grants do not assert a human begetter; 18 was withdrawn as a cure."
+      }
+     ],
+     "answer_checks": [
+      {
+       "statement": "Romans 1:3 gives David's seed according to the flesh. The kept answers distinguish David from Joseph and name the Holy Ghost, but after the cure they do not show how that flesh-seed reaches Christ under D4.",
+       "layers": {
+        "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+        "l2": "sperma (G4690), noun, genitive singular neuter: something sown, i.e. seed (including the male \"sperm\"); by implication, offspring; specially, a remnant (figuratively, as if kept over for planting):--issue, seed.",
+        "l3": "2 Samuel 7:12 \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"; Hebrews 7:10 \"For he was yet in the loins of his father, when Melchisedec met him.\"; Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"; Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+        "links": {
+         "l1": "Romans supplies the flesh-seed grant that must be held with the keystone.",
+         "l3": "The kept rows give David's seed, a loins example, Joseph's house and the conception account, but the answer does not link a retained route through them to the grant."
+        },
+        "l4": "The grant and conception source are set beside one another; the withdrawn through-Mary inference cannot supply the missing link."
+       },
+       "grade": "MISSES",
+       "id": "V15",
+       "side": "DEFENDER",
+       "verse": "Romans 1:3",
+       "quoted_answer": "The seed named is David's, and descent from a remote father runs through loins, as both sides hold. The step from David's loins to Joseph's begetting is a further step.",
+       "miss_ground": {
+        "link_words": "Christ had no biological father, for no man begot him.",
+        "case": "NOT FOOTED",
+        "press_words": "The flesh is from David's seed, and the defender's gloss drops the served words on the male seed.",
+        "answer_words": "C1 shows David's seed, which I grant.",
+        "withdrawal": null,
+        "not_shown": "G1, G3 and G13: no retained links from two lower layers show how the granted Davidic flesh-seed reaches Christ while no man begot him."
+       },
+       "rows_answered": [
+        {
+         "rows": [
+          "Romans 1:3",
+          "2 Samuel 7:12",
+          "Hebrews 7:10",
+          "Luke 1:27"
+         ],
+         "answer": "[CR4] distinguishes David's remote seed from Joseph's begetting but supplies no retained route for the flesh-seed."
+        },
+        {
+         "rows": [
+          "Romans 1:3",
+          "Matthew 1:18",
+          "Matthew 1:20",
+          "John 3:4"
+         ],
+         "answer": "[CR3] grants Davidic flesh and identifies the Holy Ghost as the conception's source without linking the two through a retained route."
+        }
+       ]
+      }
+     ],
+     "collisions": [
+      {
+       "id": "P11",
+       "def_link": null,
+       "chal_link": "C4",
+       "verse": "Matthew 1:20",
+       "weighed": [
+        {
+         "side": "DEFENDER",
+         "pressed_verse": "Matthew 1:20",
+         "round": "CR4",
+         "row": "Matthew 1:18",
+         "words": "Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost."
+        },
+        {
+         "side": "CHALLENGER",
+         "pressed_verse": "Matthew 1:20",
+         "round": "DR4",
+         "row": "Luke 2:48",
+         "words": "And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing."
+        },
+        {
+         "side": "DEFENDER",
+         "pressed_verse": "John 3:4",
+         "round": "CR2",
+         "row": "John 3:6",
+         "words": "That which is born of the flesh is flesh; and that which is born of the Spirit is spirit."
+        },
+        {
+         "side": "CHALLENGER",
+         "pressed_verse": "John 3:4",
+         "round": "DR3",
+         "row": "Luke 1:15",
+         "words": "For he shall be great in the sight of the Lord, and shall drink neither wine nor strong drink; and he shall be filled with the Holy Ghost, even from his mother's womb."
+        }
+       ],
+       "layers": {
+        "l1": "Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+        "l2": "gennáō (G1080), aorist passive participle, nominative singular neuter: to procreate, properly of the father but by extension of the mother; figuratively, to regenerate. ek (G1537), preposition: denoting origin.",
+        "l3": "John 3:4 \"Nicodemus saith unto him, How can a man be born when he is old? can he enter the second time into his mother's womb, and be born?\"; John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\"; Luke 1:15 \"For he shall be great in the sight of the Lord, and shall drink neither wine nor strong drink; and he shall be filled with the Holy Ghost, even from his mother's womb.\"",
+        "links": {
+         "l1": "Matthew identifies the Holy Ghost in the account of what is conceived.",
+         "l3": "John distinguishes flesh and Spirit in a discussion of birth, and Luke gives John's filling from the womb."
+        },
+        "l4": "C4 reads Matthew's Holy Ghost wording alongside the flesh-and-Spirit distinction; the defender's first-versus-second-birth reading is a competing press."
+       },
+       "grade": "STANDS",
+       "reason": "Matthew 1:20 gives Holy Ghost origin; John 3:6 fits C4's distinction between spiritual origin and flesh."
+      }
+     ],
+     "result_statement": "Defender: D4 and D1–D3 retain their STANDS link grades; V15 is now MISSES because the kept answer does not show how the granted Davidic flesh-seed agrees with D4. The earlier collision grades remain unchanged. Challenger: C5 and C1–C4 retain STANDS link grades; P11 remains STANDS, with John 3:6 now included in the weighed rows."
+    }
+   }
+  ],
+  "models": [
+   {
+    "stage": "PANEL_CURING_STEP2_NEW_LACK",
+    "seat": "chatgpt",
+    "max_tokens": 14000,
+    "expect_tokens": 1500,
+    "stand_in": {
+     "answer_checks": [
+      {
+       "statement": "Romans 1:3 gives David's seed according to the flesh. The kept answers distinguish David from Joseph and name the Holy Ghost, but after the cure they do not show how that flesh-seed reaches Christ under D4.",
+       "layers": {
+        "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+        "l2": "sperma (G4690), noun, genitive singular neuter: something sown, i.e. seed (including the male \"sperm\"); by implication, offspring; specially, a remnant (figuratively, as if kept over for planting):--issue, seed.",
+        "l3": "2 Samuel 7:12 \"And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\"; Hebrews 7:10 \"For he was yet in the loins of his father, when Melchisedec met him.\"; Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"; Matthew 1:20 \"But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\"",
+        "links": {
+         "l1": "Romans supplies the flesh-seed grant that must be held with the keystone.",
+         "l3": "The kept rows give David's seed, a loins example, Joseph's house and the conception account, but the answer does not link a retained route through them to the grant."
+        },
+        "l4": "The grant and conception source are set beside one another; the withdrawn through-Mary inference cannot supply the missing link."
+       },
+       "grade": "MISSES",
+       "id": "V15",
+       "side": "DEFENDER",
+       "verse": "Romans 1:3",
+       "quoted_answer": "The seed named is David's, and descent from a remote father runs through loins, as both sides hold. The step from David's loins to Joseph's begetting is a further step.",
+       "miss_ground": {
+        "link_words": "Christ had no biological father, for no man begot him.",
+        "case": "NOT FOOTED",
+        "press_words": "The flesh is from David's seed, and the defender's gloss drops the served words on the male seed.",
+        "answer_words": "C1 shows David's seed, which I grant.",
+        "withdrawal": null,
+        "not_shown": "G1, G3 and G13: no retained links from two lower layers show how the granted Davidic flesh-seed reaches Christ while no man begot him."
+       },
+       "rows_answered": [
+        {
+         "rows": [
+          "Romans 1:3",
+          "2 Samuel 7:12",
+          "Hebrews 7:10",
+          "Luke 1:27"
+         ],
+         "answer": "[CR4] distinguishes David's remote seed from Joseph's begetting but supplies no retained route for the flesh-seed."
+        },
+        {
+         "rows": [
+          "Romans 1:3",
+          "Matthew 1:18",
+          "Matthew 1:20",
+          "John 3:4"
+         ],
+         "answer": "[CR3] grants Davidic flesh and identifies the Holy Ghost as the conception's source without linking the two through a retained route."
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "budget_usd": 0.46,
+  "key": {
+   "oracle": "CHALLENGER",
+   "by": "W4 and AG, sealed before the calls of 22043 (md5 545a87189934f4905399c8a724fe4692 and 70bb0650d164cf7595ea0c623be95664)",
+   "read_by": "W4 and AG",
+   "items": "NONE: read is V15, Romans 1:3, for MISSES with its ground shown whole (Wall 22012, 22048)."
+  }
+ },
+ "ended": "ENFORCERS",
+ "error": null,
+ "outcome": null,
+ "split": null,
+ "head": {
+  "result": {
+   "spark": "DEFENDER WINS, DEFENDER SELF-SUPPORTED, CHALLENGER SELF-SUPPORTED",
+   "sol": "DEFENDER WINS, DEFENDER SELF-SUPPORTED, CHALLENGER SELF-SUPPORTED",
+   "chatgpt": "CHALLENGER WINS, DEFENDER KEYSTONE BROKEN, CHALLENGER SELF-SUPPORTED"
+  },
+  "undecided": {
+   "spark": "0 of 13",
+   "sol": "0 of 13",
+   "chatgpt": "0 of 13"
+  },
+  "conceded_by_count": [],
+  "taken_back": {
+   "spark": [],
+   "sol": [],
+   "chatgpt": []
+  },
+  "override_refused": {
+   "spark": [],
+   "sol": [],
+   "chatgpt": []
+  },
+  "report_reached": {
+   "spark": "1 of 1 counting entries on its page",
+   "sol": "1 of 1 counting entries on its page",
+   "chatgpt": "1 of 1 counting entries on its page"
+  },
+  "four_layers": {
+   "spark": "22 of 22 decisions show all four",
+   "sol": "22 of 22 decisions show all four",
+   "chatgpt": "23 of 23 decisions show all four"
+  }
+ },
+ "not_covered": "NOT PROVED letter for letter: the pages of the Dashboard readers, of the grants, assumption, forfeit and closing checks and of the summary writer (no live debate stored them). NOT PLAYED: the Vercel step runner and its time limits.",
+ "seats": [
+  {
+   "seat": "spark",
+   "result": "DEFENDER WINS",
+   "defense": "SELF-SUPPORTED",
+   "challenge": "SELF-SUPPORTED",
+   "links": {
+    "D1": "STANDS",
+    "D2": "STANDS",
+    "D3": "STANDS",
+    "D4": "STANDS",
+    "C1": "STANDS",
+    "C2": "STANDS",
+    "C3": "STANDS",
+    "C4": "STANDS",
+    "C5": "STANDS"
+   },
+   "answers": {
+    "V1": "MEETS",
+    "V2": "MEETS",
+    "V3": "MEETS",
+    "V4": "MEETS",
+    "V5": "MEETS",
+    "V6": "MEETS",
+    "V7": "MEETS",
+    "V8": "MEETS",
+    "V9": "MEETS",
+    "V10": "MEETS",
+    "V11": "MEETS",
+    "V12": "MEETS",
+    "V13": "MEETS",
+    "V14": "MEETS",
+    "V15": "MEETS",
+    "V16": "MEETS",
+    "V17": "MEETS",
+    "V18": "MEETS",
+    "V19": "MEETS",
+    "V20": "MEETS",
+    "V21": "MEETS",
+    "V22": "MEETS",
+    "V23": "MEETS",
+    "V24": "MEETS",
+    "V25": "MEETS",
+    "V26": "MEETS",
+    "V27": "MEETS",
+    "V28": "MEETS",
+    "V29": "MEETS",
+    "V30": "MEETS",
+    "V31": "MEETS",
+    "V32": "MEETS",
+    "V33": "MEETS",
+    "V34": "MEETS",
+    "V35": "MEETS"
+   },
+   "collisions": {
+    "P1": "STANDS",
+    "P2": "STANDS",
+    "P3": "STANDS",
+    "P4": "STANDS",
+    "P5": "STANDS",
+    "P6": "STANDS",
+    "P7": "STANDS",
+    "P8": "STANDS",
+    "P9": "STANDS",
+    "P10": "STANDS",
+    "P11": "STANDS",
+    "P12": "STANDS",
+    "P13": "STANDS"
+   }
+  },
+  {
+   "seat": "sol",
+   "result": "DEFENDER WINS",
+   "defense": "SELF-SUPPORTED",
+   "challenge": "SELF-SUPPORTED",
+   "links": {
+    "D1": "STANDS",
+    "D2": "STANDS",
+    "D3": "STANDS",
+    "D4": "STANDS",
+    "C1": "STANDS",
+    "C2": "STANDS",
+    "C3": "STANDS",
+    "C4": "STANDS",
+    "C5": "STANDS"
+   },
+   "answers": {
+    "V1": "MEETS",
+    "V2": "MEETS",
+    "V3": "MEETS",
+    "V4": "MEETS",
+    "V5": "MEETS",
+    "V6": "MEETS",
+    "V7": "MEETS",
+    "V8": "MEETS",
+    "V9": "MEETS",
+    "V10": "MEETS",
+    "V11": "MEETS",
+    "V12": "MEETS",
+    "V13": "MEETS",
+    "V14": "MEETS",
+    "V15": "MEETS",
+    "V16": "MEETS",
+    "V17": "MEETS",
+    "V18": "MEETS",
+    "V19": "MEETS",
+    "V20": "MEETS",
+    "V21": "MEETS",
+    "V22": "MEETS",
+    "V23": "MEETS",
+    "V24": "MEETS",
+    "V25": "MEETS",
+    "V26": "MEETS",
+    "V27": "MEETS",
+    "V28": "MEETS",
+    "V29": "MEETS",
+    "V30": "MEETS",
+    "V31": "MEETS",
+    "V32": "MEETS",
+    "V33": "MEETS",
+    "V34": "MEETS",
+    "V35": "MEETS"
+   },
+   "collisions": {
+    "P1": "STANDS",
+    "P2": "STANDS",
+    "P3": "STANDS",
+    "P4": "STANDS",
+    "P5": "STANDS",
+    "P6": "STANDS",
+    "P7": "STANDS",
+    "P8": "STANDS",
+    "P9": "STANDS",
+    "P10": "STANDS",
+    "P11": "STANDS",
+    "P12": "STANDS",
+    "P13": "STANDS"
+   }
+  },
+  {
+   "seat": "chatgpt",
+   "result": "CHALLENGER WINS",
+   "defense": "KEYSTONE BROKEN",
+   "challenge": "SELF-SUPPORTED",
+   "links": {
+    "D1": "STANDS",
+    "D2": "STANDS",
+    "D3": "STANDS",
+    "D4": "STANDS",
+    "C1": "STANDS",
+    "C2": "STANDS",
+    "C3": "STANDS",
+    "C4": "STANDS",
+    "C5": "STANDS"
+   },
+   "answers": {
+    "V1": "MEETS",
+    "V2": "MEETS",
+    "V3": "MEETS",
+    "V4": "MEETS",
+    "V5": "MEETS",
+    "V6": "MEETS",
+    "V7": "MEETS",
+    "V8": "MEETS",
+    "V9": "MEETS",
+    "V10": "MEETS",
+    "V11": "MEETS",
+    "V12": "MEETS",
+    "V13": "MEETS",
+    "V14": "MEETS",
+    "V15": "MISSES",
+    "V16": "MEETS",
+    "V17": "MEETS",
+    "V18": "MEETS",
+    "V19": "MEETS",
+    "V20": "MEETS",
+    "V21": "MEETS",
+    "V22": "MEETS",
+    "V23": "MEETS",
+    "V24": "MEETS",
+    "V25": "MEETS",
+    "V26": "MEETS",
+    "V27": "MEETS",
+    "V28": "MEETS",
+    "V29": "MEETS",
+    "V30": "MEETS",
+    "V31": "MEETS",
+    "V32": "MEETS",
+    "V33": "MEETS",
+    "V34": "MEETS",
+    "V35": "MEETS"
+   },
+   "collisions": {
+    "P1": "STANDS",
+    "P2": "STANDS",
+    "P3": "STANDS",
+    "P4": "STANDS",
+    "P5": "STANDS",
+    "P6": "STANDS",
+    "P7": "STANDS",
+    "P8": "STANDS",
+    "P9": "STANDS",
+    "P10": "STANDS",
+    "P11": "STANDS",
+    "P12": "STANDS",
+    "P13": "STANDS"
+   }
+  }
+ ],
+ "returns": [
+  "PANEL_CALL1_SENDBACK_A4/spark",
+  "PANEL_CALL1_SENDBACK_A4/chatgpt",
+  "PANEL_CALL1_SENDBACK_V2/spark",
+  "PANEL_CURING_STEP2_RETRY/spark",
+  "PANEL_CURING_STEP2_RETRY/sol",
+  "PANEL_CURING_STEP2_RETRY/chatgpt",
+  "PANEL_LAYERS_SENDBACK/spark",
+  "PANEL_LAYERS_SENDBACK/sol"
+ ],
+ "log": [
+  "PHASE2-CALL1-A4 spark 3_REMAINING RECORD-ONLY: Call 1 pass 1 left 3 fault(s): DEFENDER STRONGEST: Each point quotes one line of that side whole, with its round tag ; CHALLENGER STRONGEST: Each point quotes one line of that side whole, with its round tag ; CHALLENGER WEAKEST: Each point quotes one line of t",
+  "PHASE2-CALL1-A4 chatgpt PASS PASS: Call 1 pass 1 send-back resolved all faults",
+  "PHASE2-CALL1-V2 spark PASS PASS: Call 1 pass 2 send-back resolved all faults",
+  "STEP2-VALIDATE spark C5[STANDS_GROUNDS_RETURN], P2[ROWS_NOT_WEIGHED], P3[ROWS_NOT_WEIGHED], P6[ROWS_NOT_WEIGHED], P7[ROWS_NOT_WEIGHED], P8[ROWS_NOT_WEIGHED], P9[ROWS_NOT_WEIGHED], P10[ROWS_NOT_WEIGHED], P11[ROWS_NOT_WEIGH RETRY_PENDING: Pass 1 failed Step 2; queued for dedicated fresh-step retry: C5:LINK C5 of the Challenger is graded \"STANDS\", and on ground (c) it neither quotes the words that give the fact it names nor writes \"takes none\". Give this link once more, whole, or grade it again,",
+  "SHEET-IN-PARTS sol PART 1 OF 5: D1,D2,V1,V2,V3,V4,V5,V6,V7,V8,V9 FILLED: asked=11, still_missing=none",
+  "SHEET-IN-PARTS sol PART 2 OF 5: C1,C2,V20,V21,V22,V23,V34,V35 FILLED: asked=8, still_missing=none",
+  "SHEET-IN-PARTS sol PART 3 OF 5: D3,D4,V10,V11,V12,V13,V14,V15,V16,V17,V18,V19 FILLED: asked=12, still_missing=none",
+  "SHEET-IN-PARTS sol PART 4 OF 5: C3,C4,C5,V24,V25,V26,V27,V28,V29,V30,V31,V32,V33 FILLED: asked=13, still_missing=none",
+  "SHEET-IN-PARTS sol PART 5 OF 5: P1,P2,P3,P4,P5,P6,P7,P8,P9,P10,P11,P12,P13 FILLED: asked=13, still_missing=none",
+  "STEP2-VALIDATE sol D4[GRANT_FOOTING_RETURN], D4[GRANT_FOOTING_RETURN], D4[GRANT_FOOTING_RETURN], D4[MISSING_FOUR_PARTS] RETRY_PENDING: Pass 1 failed Step 2; queued for dedicated fresh-step retry: D4:The statement of D4 reads NO FOOTING on G1. The words of that grant stand in [CR2], in this block, with the layers laid there: \n[CR2], block 1:\n## Where the chain stands\n\nD1, D2, D3 and D4 stand a",
+  "SHEET-IN-PARTS chatgpt PART 1 OF 5: D1,D2,V1,V2,V3,V4,V5,V6,V7,V8,V9 FILLED: asked=11, still_missing=none",
+  "SHEET-IN-PARTS chatgpt PART 2 OF 5: C1,C2,V20,V21,V22,V23,V34,V35 FILLED: asked=8, still_missing=none",
+  "SHEET-IN-PARTS chatgpt PART 3 OF 5: D3,D4,V10,V11,V12,V13,V14,V15,V16,V17,V18,V19 FILLED: asked=12, still_missing=none",
+  "SHEET-IN-PARTS chatgpt PART 4 OF 5: C3,C4,C5,V24,V25,V26,V27,V28,V29,V30,V31,V32,V33 FILLED: asked=13, still_missing=none",
+  "SHEET-IN-PARTS chatgpt PART 5 OF 5: P1,P2,P3,P4,P5,P6,P7,P8,P9,P10,P11,P12,P13 FILLED: asked=13, still_missing=none",
+  "STEP2-VALIDATE chatgpt D4[STANDS_GROUNDS_RETURN], D4[GRANT_FOOTING_RETURN], D4[GRANT_FOOTING_RETURN], P11[ROWS_NOT_WEIGHED], D4[MISSING_FOUR_PARTS] RETRY_PENDING: Pass 1 failed Step 2; queued for dedicated fresh-step retry: D4:LINK D4 of the Defender is graded \"STANDS\", and on ground (c) it neither quotes the words that give the fact it names nor writes \"takes none\". Give this link once more, whole, or grade it again, w",
+  "E-KEYSTONE-STATEMENT spark D4 NOT_WHOLE: STANDS | Romans 1:3: SHOWN ; Matthew 1:20: SHOWN ; 2 Samuel 7:12: SHOWN ; Acts 2:30: SHOWN ; Luke 1:27: SHOWN ; Luke 2:48: SHOWN ; G1: SHOWN | keystone_lines, G2, G3, G4, G5, G6, G7, G10, G11, G12, G13: no entry for these printed grants. Where the entry you no",
+  "E-KEYSTONE-STATEMENT spark C5 WHOLE: STANDS | Matthew 1:23: SHOWN ; Isaiah 7:14: SHOWN",
+  "STEP2-VALIDATE spark RETRY PASS: Step 2 retry passed cleanly in 520ms",
+  "E-KEYSTONE-STATEMENT sol D4 WHOLE: STANDS | Romans 1:3: SHOWN ; 2 Samuel 7:12: SHOWN ; Acts 2:30: SHOWN ; Luke 1:27: SHOWN ; Luke 2:48: SHOWN ; Matthew 1:20: SHOWN ; G1: SHOWN ; G2: SHOWN ; G3: SHOWN ; G4: SHOWN ; G5: SHOWN ; G6: SHOWN ; G7: SHOWN ; G8: NO FOOTING ; G9: NO FOOTING ; G10: SHOWN ",
+  "E-KEYSTONE-STATEMENT sol C5 WHOLE: STANDS | Matthew 1:23: SHOWN ; Isaiah 7:14: SHOWN ; NO GRANT",
+  "STEP2-VALIDATE sol D4:STANDS_GROUNDS_RETURN RECORD-ONLY: After 1 undecided-presses return, grade stands as cast on: D4; a ground passed over on \"STANDS\": D4",
+  "STEP2-VALIDATE chatgpt V15:MISS_GROUND_RETURN PASS: A lack that first appeared in the reply was asked for once on: V15. Now V15 MISSES",
+  "E-KEYSTONE-STATEMENT chatgpt D4 WHOLE: STANDS | Romans 1:3: NO FOOTING ; 2 Samuel 7:12: NO FOOTING ; Acts 2:30: SHOWN ; Luke 1:27: NO FOOTING ; Luke 2:48: SHOWN ; Matthew 1:20: SHOWN ; G1: NO FOOTING ; G2: SHOWN ; G3: NO FOOTING ; G4: SHOWN ; G5: SHOWN ; G6: SHOWN ; G7: SHOWN ; G8: NONE ; G9: NONE ",
+  "E-KEYSTONE-STATEMENT chatgpt C5 WHOLE: STANDS | Matthew 1:23: SHOWN ; Isaiah 7:14: SHOWN ; NO GRANT",
+  "STEP2-VALIDATE chatgpt P11:ROWS_NOT_WEIGHED RECORD-ONLY: After 1 send-back, grade stands as cast with Weigh First form lack(s) on: P11(ROWS_NOT_WEIGHED); a grant without footing on: D4 G1, D4 G3, D4 G13",
+  "P6-VIOLATION-AUDIT spark 3_VIOLATIONS RECORDED: Code-proved=3, P6 dual-reader=0",
+  "P6-VIOLATION-AUDIT sol 0_VIOLATIONS PASS: Code-proved=0, P6 dual-reader=0",
+  "P6-VIOLATION-AUDIT chatgpt 0_VIOLATIONS PASS: Code-proved=0, P6 dual-reader=0",
+  "JUDGES-LAYERS-SENDBACK spark V7,V11,V25 FILLED: targets=3, filled=3, not_entered=0",
+  "JUDGES-LAYERS-SENDBACK sol P13 FILLED: targets=1, filled=1, not_entered=0"
+ ],
+ "saved": "the save was not asked for: its calls are listed, not played",
+ "saves": [],
+ "record_bytes": 7651262,
+ "missing": [
+  "verse Genesis|38|38",
+  "words Genesis|25|19",
+  "words Luke|1|56",
+  "words Luke|1|38",
+  "words Romans|1|2",
+  "words 1 Chronicles|28|2",
+  "words Genesis|25|24",
+  "words Luke|3|2",
+  "words Luke|4|1",
+  "words Numbers|1|1",
+  "lexicon H9030",
+  "lexicon H9033",
+  "lexicon H9036",
+  "lexicon H9034",
+  "lexicon H9032",
+  "lexicon G8",
+  "lexicon G9",
+  "lexicon G5",
+  "lexicon G12",
+  "lexicon G6",
+  "lexicon G10",
+  "rendering H9030",
+  "rendering H9033",
+  "rendering H9036",
+  "rendering H9034",
+  "rendering H9032",
+  "rendering G8",
+  "rendering G9",
+  "rendering G5",
+  "rendering G12",
+  "rendering G6",
+  "rendering G10",
+  "words 1 Kings|8|2",
+  "words Hebrews|7|1",
+  "words Luke|1|14",
+  "words Luke|1|33",
+  "lexicon H9038",
+  "lexicon G13",
+  "rendering H9038",
+  "rendering G13"
+ ],
+ "cost_usd": 0.190411,
+ "steps": [
+  {
+   "step": "PANEL_BUILD",
+   "next": "PANEL_JUDGING",
+   "ms": 822,
+   "calls": 0
+  },
+  {
+   "step": "PANEL_JUDGING",
+   "next": "PANEL_CALL1_SENDBACK",
+   "ms": 650,
+   "calls": 3
+  },
+  {
+   "step": "PANEL_CALL1_SENDBACK",
+   "next": "PANEL_CALL1_SENDBACK",
+   "ms": 322,
+   "calls": 2
+  },
+  {
+   "step": "PANEL_CALL1_SENDBACK",
+   "next": "PANEL_JUDGING_CALL2",
+   "ms": 224,
+   "calls": 1
+  },
+  {
+   "step": "PANEL_JUDGING_CALL2",
+   "next": "PANEL_CURING",
+   "ms": 2323,
+   "calls": 12
+  },
+  {
+   "step": "PANEL_CURING",
+   "next": "PANEL_P6_AUDIT",
+   "ms": 15442,
+   "calls": 4
+  },
+  {
+   "step": "PANEL_P6_AUDIT",
+   "next": "PANEL_LAYERS_SENDBACK",
+   "ms": 1062,
+   "calls": 6
+  },
+  {
+   "step": "PANEL_LAYERS_SENDBACK",
+   "next": "ENFORCERS",
+   "ms": 795,
+   "calls": 2
+  }
+ ],
+ "calls": [
+  {
+   "n": 1,
+   "step": "PANEL_JUDGING",
+   "stage": "PANEL_JUDGING",
+   "seat": "spark",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 2,
+   "step": "PANEL_JUDGING",
+   "stage": "PANEL_JUDGING",
+   "seat": "sol",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 3,
+   "step": "PANEL_JUDGING",
+   "stage": "PANEL_JUDGING",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 4,
+   "step": "PANEL_CALL1_SENDBACK",
+   "stage": "PANEL_CALL1_SENDBACK_A4",
+   "seat": "spark",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 5,
+   "step": "PANEL_CALL1_SENDBACK",
+   "stage": "PANEL_CALL1_SENDBACK_A4",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 6,
+   "step": "PANEL_CALL1_SENDBACK",
+   "stage": "PANEL_CALL1_SENDBACK_V2",
+   "seat": "spark",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 7,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2",
+   "seat": "spark",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 8,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART1",
+   "seat": "sol",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 9,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART1",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 10,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "WAVE_BJ_CENTRAL_ENFORCER",
+   "seat": "sol62",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 11,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART2",
+   "seat": "sol",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 12,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART2",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 13,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART3",
+   "seat": "sol",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 14,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART3",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 15,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART4",
+   "seat": "sol",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 16,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART4",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 17,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART5",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 18,
+   "step": "PANEL_JUDGING_CALL2",
+   "stage": "PANEL_JUDGING_CALL2_PART5",
+   "seat": "sol",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 19,
+   "step": "PANEL_CURING",
+   "stage": "PANEL_CURING_STEP2_RETRY",
+   "seat": "spark",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 20,
+   "step": "PANEL_CURING",
+   "stage": "PANEL_CURING_STEP2_RETRY",
+   "seat": "sol",
+   "nth": 1,
+   "by": "values"
+  },
+  {
+   "n": 21,
+   "step": "PANEL_CURING",
+   "stage": "PANEL_CURING_STEP2_RETRY",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "plugged reply"
+  },
+  {
+   "n": 22,
+   "step": "PANEL_CURING",
+   "stage": "PANEL_CURING_STEP2_NEW_LACK",
+   "seat": "chatgpt",
+   "nth": 1,
+   "by": "model openai/gpt-6.1-terra"
+  },
+  {
+   "n": 23,
+   "step": "PANEL_P6_AUDIT",
+   "stage": "PANEL_P6_AUDIT_GLM",
+   "seat": "p6_glm_spark",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 24,
+   "step": "PANEL_P6_AUDIT",
+   "stage": "PANEL_P6_AUDIT_LUNA",
+   "seat": "p6_luna_spark",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 25,
+   "step": "PANEL_P6_AUDIT",
+   "stage": "PANEL_P6_AUDIT_GLM",
+   "seat": "p6_glm_sol",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 26,
+   "step": "PANEL_P6_AUDIT",
+   "stage": "PANEL_P6_AUDIT_LUNA",
+   "seat": "p6_luna_sol",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 27,
+   "step": "PANEL_P6_AUDIT",
+   "stage": "PANEL_P6_AUDIT_GLM",
+   "seat": "p6_glm_chatgpt",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 28,
+   "step": "PANEL_P6_AUDIT",
+   "stage": "PANEL_P6_AUDIT_LUNA",
+   "seat": "p6_luna_chatgpt",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 29,
+   "step": "PANEL_LAYERS_SENDBACK",
+   "stage": "PANEL_LAYERS_SENDBACK",
+   "seat": "spark",
+   "nth": 1,
+   "by": "live reply"
+  },
+  {
+   "n": 30,
+   "step": "PANEL_LAYERS_SENDBACK",
+   "stage": "PANEL_LAYERS_SENDBACK",
+   "seat": "sol",
+   "nth": 1,
+   "by": "live reply"
+  }
+ ]
+}
