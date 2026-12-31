@@ -225,6 +225,22 @@ test('GF-8 a grant that was left out is asked for with the check on its point, a
   }
 });
 
+test('GF-10 a left-out grant beside a fault of form at another item: the entry and its miss are taken, and the keystone fails', async () => {
+  for (const side of SIDES) for (const parts of [false, true]) {
+    only(side);
+    process.env.CIRCULAR_GROUND_QUOTED_ENABLED = 'true';
+    const first = sheet(both(side, [OFF_POINT, e('G4')]));
+    const sound = first.links.find((l: Any) => l.side === side && l.id !== KEY[side]);
+    const faulty = { ...first, links: first.links.map((l: Any) => (l === sound ? { ...l, status: 'UNFOOTED_L4', reason: 'The step is circular.' } : l)) };
+    const r = await judge(faulty, { links: [sound, linkBack(side, NOF('G1'))], answer_checks: [MISS(side)], collisions: [] }, parts);
+    process.env.CIRCULAR_GROUND_QUOTED_ENABLED = '';
+    assert.ok(r.sent[0].includes('says that a step is circular') && r.sent[0].includes('no entry for this printed grant.'));
+    const entry = r.outcome.verdict_ledger.links.find((l: Any) => l.id === KEY[side]).keystone_lines.find((x: Any) => x.line === 'G1');
+    assert.deepEqual([r.outcome.removed, gradeOf(r.outcome, sound.id), gradeOf(r.outcome, CHECK[side]), entry?.footing], [false, 'STANDS', 'MISSES', null]);
+    assert.equal(r.outcome.derived_outcome[side === 'DEFENDER' ? 'def_breakdown' : 'chal_breakdown'].total, 1, 'the miss fails its keystone');
+  }
+});
+
 test('GF-9 the return is an ask and no fault: no vote is lost by it, and its form holds the answer checks', () => {
   const d: Any = { item_id: 'D2', code: 'GRANT_FOOTING_RETURN', reason: 'The statement of D2 reads NONE on G1. x', send_line: 'x', also_ids: ['V1'] };
   assert.ok(isOpenCaseReturnDefect(d) && isUndecidedPressesReturnDefect(d));

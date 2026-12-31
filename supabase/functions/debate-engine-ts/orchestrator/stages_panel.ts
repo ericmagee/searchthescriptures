@@ -3132,7 +3132,7 @@ export async function runWaveBjStep2RetryInFreshStep(
         !onlyKeystoneStatement &&
         besideKeystoneStatement.length < j.step2_pending_defects.length &&
         besideKeystoneStatement.every(isWeighFirstFormDefect) &&
-        defects.some(d => !isWeighFirstFormDefect(d))
+        defects.some(d => !isWeighFirstFormDefect(d) && spoils(d))
       ) {
         ledger = null;
       }
