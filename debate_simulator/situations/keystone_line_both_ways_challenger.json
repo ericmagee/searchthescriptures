@@ -1,6 +1,6 @@
 {
  "name": "keystone_line_both_ways_challenger",
- "about": "A line of the CHALLENGER is entered as bad testimony and also charged by the other side under the keystone: it is asked once, not twice.",
+ "about": "A line of the CHALLENGER is entered as bad testimony and also charged by the other side under the keystone: it is asked once, not twice. STATE 12-30: the rule was agreed on 12-28 (Walls 20859 A 5, 20885 D 1) and is not built. NOT MET on live 1e08bf9e9 is therefore known and not new.",
  "engine": "b13b8875f6e874f79244f495e8b2269eb6422758",
  "start": {
   "material": "start_2026-12-26_0849.json.gz",

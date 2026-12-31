@@ -1,6 +1,6 @@
 {
  "name": "again_true_defender",
- "about": "A TRUE line of the Oracle (Sight 32, Conclusion 76), refused by both readers, given up in Round 3 and said again in Round 4, as its answer needs it. Both enforcers answer CONFIRMED here, as the words of the check ask where the same step is rested on again. It should be: no forfeit.",
+ "about": "A TRUE line of the Oracle (Sight 32, Conclusion 76), refused by both readers, given up in Round 3 and said again in Round 4, as its answer needs it. Both enforcers answer CONFIRMED here, as the words of the check ask where the same step is rested on again. It should be: no forfeit. STATE 12-30: written for the build e4f5ea57c, which is not live. On 1e08bf9e9 and 4cae46c60 it stops for want of a plugged reply to FORFEIT_CHECK_R4_OVERSIGHT; that is no fault of the engine.",
  "engine": "e4f5ea57cfd6c65b80bb7d184ff4b270cac6bb15",
  "start": {
   "material": "start_2026-12-28_1901.json.gz",

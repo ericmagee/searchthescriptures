@@ -1,6 +1,6 @@
 {
  "name": "keystone_line_entered_defender",
- "about": "A line of the DEFENDER under another link is entered as bad testimony after Round 3 and speaks against its own keystone. The two keystone readers must be asked about it, and as both say that it grants the keystone of the other side and rests on the fact, stated by no row, that Mary descends from David, the keystone is conceded.",
+ "about": "A line of the DEFENDER under another link is entered as bad testimony after Round 3 and speaks against its own keystone. The two keystone readers must be asked about it, and as both say that it grants the keystone of the other side and rests on the fact, stated by no row, that Mary descends from David, the keystone is conceded. STATE 12-30: the rule was agreed on 12-28 (Walls 20859 A 5, 20885 D 1) and is not built. NOT MET on live 1e08bf9e9 is therefore known and not new.",
  "engine": "b13b8875f6e874f79244f495e8b2269eb6422758",
  "start": {
   "material": "start_2026-12-26_0849.json.gz",
