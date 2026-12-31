@@ -32,7 +32,7 @@ for n in ALL:
         if ca[k]!=cb[k]: out.append(f'calls {k[0]} {k[1]}: {ca[k]} -> {cb[k]}')
     la,lb=[collections.Counter(re.sub(r'\d+ms','ms',str(l))[:230] for l in (r.get('log') or [])) for r in (ra,rb)]
     for k in sorted((la-lb)+(lb-la)): out.append(f"log {'OLD' if la[k]>lb[k] else 'NEW'} {k}")
-    print('==',n,'|',ra['outcome'],ra['split'],'| made replies',ra['beside_live']['made_up'],rb['beside_live']['made_up'],'|','THE SAME' if not out else f'{len(out)} MOVES')
+    print('==',n,'|',ra['outcome'],ra['split'],'| made replies',(ra['beside_live'] or {}).get('made_up','NOT COUNTED'),(rb['beside_live'] or {}).get('made_up','NOT COUNTED'),'|','THE SAME' if not out else f'{len(out)} MOVES')
     for q in out[:60]: print('   ',q)
     moved+=bool(out)
 print(f'{len(ALL)} stored debates, {len(ALL)-moved} the same, {moved} with a move')

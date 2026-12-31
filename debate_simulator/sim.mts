@@ -125,6 +125,7 @@ let halted: string | null = null; const play = async (req: any) => {
   let live = recorded && !plugged ? takeLive(req) : undefined; if (live === undefined && !plugged && boardReplies[req.stage]) { live = boardReplies[req.stage]; delete boardReplies[req.stage]; }
   if (live !== undefined) { row.by = 'live reply'; reply = live; }
   else if (recorded && !plugged && S.recorded_else !== 'made') { save('(none)'); throw Object.assign(new Error(`SIMULATOR: the live debate stored no further reply for ${id}.`), { simStop: true }); }
+  else if (planning && slot?.stand_in !== undefined) { row.by = 'stand-in of the plan'; reply = typeof slot.stand_in === 'string' ? slot.stand_in : JSON.stringify(slot.stand_in); }
   else if (plugged) { row.by = 'plugged reply'; reply = typeof plugged.reply === 'string' ? plugged.reply : JSON.stringify(plugged.reply); }
   else { let r: any; try { r = responders.respond(cp, req); } catch (e: any) { throw e.simStop ? e : Object.assign(new Error(`SIMULATOR: the made reply to ${id} failed: ${e.message}`), { simStop: true }); } // an error of the simulator itself is never handed on as a lost call
     if (r === null) { save('(none)'); throw Object.assign(new Error(`SIMULATOR: no value for ${id}. Plug one in under "plug".`), { simStop: true }); } reply = typeof r === 'string' ? r : JSON.stringify(r); }
