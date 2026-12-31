@@ -1,5 +1,5 @@
 import { approvedActsOf, withDeclaredActsIn } from '../core/declared_act.ts';
-import { refsQuotedBy, refsQuotedInRounds, standsIn, versesWithoutMarks, takeSplits, twoPartFactOnFor, type QuotedRows } from '../core/two_part_fact.ts';
+import { QUOTED_ROWS_UNAVAILABLE_WHY, refsQuotedBy, refsQuotedInRounds, standsIn, versesWithoutMarks, takeSplits, twoPartFactOnFor, type QuotedRows } from '../core/two_part_fact.ts';
 import {
   WHOLE_ROUNDS_SYSTEM,
   changesToSendBack,
@@ -135,6 +135,7 @@ import {
   type Order7KeystoneSideState,
   type Order7ReadBeside,
   type Order7PostureSignState,
+  type Order7SortItem,
   type Order7SortState,
   type Phase2KeystoneConcedeDecision,
   type Phase2LayerConsequenceRecord,
@@ -4155,20 +4156,47 @@ export async function stagePhase2ReadingsStep2(
   let order7Overrides: Partial<BadTestimonyDashboardState> = {};
   if (hasP4Work && cfg.order7KeystoneConcedeEnabled) {
     const held = prevDash.order7_beside;
+    const heldNeedsQuotedCheck = Boolean(
+      held &&
+        cappedCp.grounding_full &&
+        (held.order7Sort.quoted_rows_missing_sides?.some(s => twoPartFactOnFor(s)) ||
+          held.order7Sort.facts.some(
+            f =>
+              twoPartFactOnFor(f.side) &&
+              (f.terra_c?.split_refused?.why === QUOTED_ROWS_UNAVAILABLE_WHY ||
+                f.terra_d?.split_refused?.why === QUOTED_ROWS_UNAVAILABLE_WHY),
+          )),
+    );
     const [o7, stepsTakenBack] = await Promise.all([
-      held ?? runOrder7AfterRound4({
-        cp: cappedCp,
-        transports,
-        cfg,
-        prevDash,
-        keystoneGrantsEntries,
-        rounds: cappedRounds,
-        addedCosts,
-        warnings,
-        readingNotes,
-        entryReadingRun: true,
-        stepDeadlineMs,
-      }),
+      held
+        ? heldNeedsQuotedCheck
+          ? recheckHeldOrder7WithGrounding(held, {
+              cp: cappedCp,
+              transports,
+              cfg,
+              prevDash,
+              keystoneGrantsEntries,
+              rounds: cappedRounds,
+              addedCosts,
+              warnings,
+              readingNotes,
+              entryReadingRun: true,
+              stepDeadlineMs,
+            })
+          : held
+        : runOrder7AfterRound4({
+            cp: cappedCp,
+            transports,
+            cfg,
+            prevDash,
+            keystoneGrantsEntries,
+            rounds: cappedRounds,
+            addedCosts,
+            warnings,
+            readingNotes,
+            entryReadingRun: true,
+            stepDeadlineMs,
+          }),
       withdrawnStepEnabled()
         ? readStepsTakenBack({
             cp: cappedCp,
@@ -4184,7 +4212,7 @@ export async function stagePhase2ReadingsStep2(
           })
         : undefined,
     ]);
-    if (held) {
+    if (held && !heldNeedsQuotedCheck) {
       warnings.push(...held.warnings.filter(w => !warnings.includes(w)));
       const entered = entriesOfRound4Entered(readingNotes);
       for (const n of held.notes.map(n => (entered ? n + ENTRIES_WERE_ENTERED : n))) if (!readingNotes.includes(n)) readingNotes.push(n);
@@ -4584,6 +4612,13 @@ export async function runOrder7PostureAndSort(params: {
       : [];
 
   const quoted = await quotedRowsForSort(cp, transports, [...new Set(rawFacts.map(f => f.side))], warnings);
+  const missingQuotedSides = (['DEFENDER', 'CHALLENGER'] as const).filter(s => quoted[s] === null);
+  const tagMissingQuoted = (sort: Order7SortState): Order7SortState => {
+    if (missingQuotedSides.length > 0) return { ...sort, quoted_rows_missing_sides: missingQuotedSides };
+    if (!sort.quoted_rows_missing_sides) return sort;
+    const { quoted_rows_missing_sides: _drop, ...rest } = sort;
+    return rest;
+  };
   const { userPrompt, factsHash, orderedFacts } = buildUserPromptOrder7Sort(topic, rawFacts, quoted);
   if (orderedFacts.length === 0) {
     return {
@@ -4623,10 +4658,61 @@ export async function runOrder7PostureAndSort(params: {
           return cOk && dOk;
         })))
   ) {
-    return {
-      order7Posture: prevDash.order7_posture ?? null,
-      order7Sort: prevDash.order7_sort,
-    };
+    const prevSort = prevDash.order7_sort;
+    const hasRefusedSplitNowReady = prevSort.facts.some(
+      f =>
+        Array.isArray(quoted[f.side]) &&
+        (f.terra_c?.split_refused?.why === QUOTED_ROWS_UNAVAILABLE_WHY ||
+          f.terra_d?.split_refused?.why === QUOTED_ROWS_UNAVAILABLE_WHY),
+    );
+    if (!hasRefusedSplitNowReady) {
+      return {
+        order7Posture: prevDash.order7_posture ?? null,
+        order7Sort: tagMissingQuoted(prevSort),
+      };
+    }
+    // The page held every row already (factsHash unchanged); re-rule stored reader answers in code where layers hold.
+    const restoreItems = (key: 'terra_c' | 'terra_d'): Order7SortItem[] =>
+      prevSort.facts
+        .map(f => {
+          const it = f[key];
+          if (!it) return null;
+          if (Array.isArray(quoted[f.side]) && it.split_refused?.why === QUOTED_ROWS_UNAVAILABLE_WHY) {
+            const { split_refused: _drop, ...rest } = it;
+            return { ...rest, sort: it.split_refused.sort };
+          }
+          return it;
+        })
+        .filter((x): x is Order7SortItem => x !== null);
+    const reRuleWarnings: string[] = [];
+    const reC = takeSplits(topic, restoreItems('terra_c'), orderedFacts, quoted, 'terra-C', reRuleWarnings);
+    const reD = takeSplits(topic, restoreItems('terra_d'), orderedFacts, quoted, 'terra-D', reRuleWarnings);
+    const factByNum = new Map(orderedFacts.map(f => [f.num, f]));
+    const needsLayerSendBack = (items: Order7SortItem[]): boolean =>
+      enforceOrder7Layers &&
+      items.some(it => {
+        const f = factByNum.get(it.num);
+        const hasRowLaid = Boolean(String(f?.rows_laid || '').trim());
+        return it.sort === 'LINE' && classifyOrder7SortItemLayers(it, hasRowLaid) === 'NOT_ENTERED_NO_LAYERS';
+      });
+    if (!needsLayerSendBack(reC) && !needsLayerSendBack(reD)) {
+      warnings.push(...reRuleWarnings);
+      const reSort = evaluateOrder7SortAgreement({
+        topic,
+        factsHash,
+        orderedFacts,
+        terraCStatus: 'OK',
+        terraDStatus: 'OK',
+        terraCItems: reC,
+        terraDItems: reD,
+        enforceLayers: enforceOrder7Layers,
+        warningsOut: warnings,
+      });
+      return {
+        order7Posture: prevDash.order7_posture ?? null,
+        order7Sort: tagMissingQuoted(reSort),
+      };
+    }
   }
 
   const order7Posture = await ensureOrder7PostureSigned({
@@ -4801,7 +4887,7 @@ export async function runOrder7PostureAndSort(params: {
         agreed_line_facts_by_side: { DEFENDER: [], CHALLENGER: [] },
         held_sendback_error: true,
       };
-      return { order7Posture, order7Sort: heldSort };
+      return { order7Posture, order7Sort: tagMissingQuoted(heldSort) };
     }
     terraCItems = cSb.items;
     terraDItems = dSb.items;
@@ -4823,7 +4909,7 @@ export async function runOrder7PostureAndSort(params: {
       `Order 7 dual SORT incomplete (terra-C=${cRes.record.attempt_status}: ${cRes.record.error || 'ok'}; terra-D=${dRes.record.attempt_status}: ${dRes.record.error || 'ok'}).`,
     );
   }
-  return { order7Posture, order7Sort };
+  return { order7Posture, order7Sort: tagMissingQuoted(order7Sort) };
 }
 
 /** The layers of a send-back reply; one that gives only the statement leaves the layers given before as they are. */
@@ -4939,12 +5025,15 @@ interface Order7AfterRound4Params {
   readingNotes: string[];
   entryReadingRun: boolean;
   stepDeadlineMs?: number;
+  onlySides?: ReadonlySet<BadTestimonySide>;
+  precomputedSort?: { order7Posture: Order7PostureSignState | null; order7Sort: Order7SortState };
 }
 interface Order7AfterRound4 {
   order7Posture: Order7PostureSignState | null;
   order7Sort: Order7SortState;
   order7Keystone: Partial<Record<BadTestimonySide, Order7KeystoneSideState>>;
   keystoneDecisions: Phase2KeystoneConcedeDecision[];
+  wholeRounds?: Partial<Record<BadTestimonySide, WholeRoundsJoin>>;
 }
 
 /** One side's later rounds, whole, to the two keystone readers (core/keystone_rounds_whole.ts). Null: not complete. */
@@ -5021,6 +5110,7 @@ export async function runOrder7AfterRound4(all: Order7AfterRound4Params): Promis
     Promise.all(pages.map(({ ke, page }) => readLaterRoundsWhole(params, ke, page, order7Posture, stepDeadlineMs))),
   ]);
   let last = lastPartANumber(all.keystoneGrantsEntries);
+  const wholeRounds: Partial<Record<BadTestimonySide, WholeRoundsJoin>> = {};
   for (const [i, { ke }] of pages.entries()) {
     const join = joins[i];
     if (!join) {
@@ -5043,7 +5133,121 @@ export async function runOrder7AfterRound4(all: Order7AfterRound4Params): Promis
         warnings,
       );
     }
+    wholeRounds[ke.side] = join;
     withWholeRounds(out, ke, join);
+  }
+  if (Object.keys(wholeRounds).length > 0) out.wholeRounds = wholeRounds;
+  return out;
+}
+
+/**
+ * Re-rules a held Order 7 reading at STEP2 when it was made before the check of the quotations (`cp.grounding_full`)
+ * and that check is present now (Mend G, Wall 21936 C). Re-asks the sort readers once if laying quoted rows changes
+ * their page, or re-rules refused splits in code if the page is unchanged; re-runs KEYSTONE only for sides whose
+ * agreed LINE facts changed (or where the held sort was incomplete), keeping unchanged sides and whole-rounds joins.
+ */
+async function recheckHeldOrder7WithGrounding(
+  held: Order7ReadBeside,
+  params: Order7AfterRound4Params,
+): Promise<Order7AfterRound4> {
+  const recheckWarnings: string[] = [];
+  const { order7Posture, order7Sort } = await runOrder7PostureAndSort({
+    cp: params.cp,
+    transports: params.transports,
+    cfg: params.cfg,
+    prevDash: {
+      ...(params.prevDash || {}),
+      order7_posture: held.order7Posture,
+      order7_sort: held.order7Sort,
+    } as BadTestimonyDashboardState,
+    addedCosts: params.addedCosts,
+    warnings: recheckWarnings,
+    stepDeadlineMs: params.stepDeadlineMs,
+  });
+
+  const activeEntries = keystonesToRead(params.keystoneGrantsEntries);
+  const entered = params.entryReadingRun && entriesOfRound4Entered(params.readingNotes);
+  const addNote = (n: string): void => {
+    if (!params.readingNotes.includes(n)) params.readingNotes.push(n);
+  };
+  const sameFacts = (a: string[] = [], b: string[] = []): boolean =>
+    a.length === b.length && a.every((x, i) => x === b[i]);
+  const changedSides =
+    order7Sort.status === 'INCOMPLETE'
+      ? new Set(activeEntries.map(ke => ke.side))
+      : new Set(
+          activeEntries
+            .filter(
+              ke =>
+                held.order7Sort.status !== 'COMPLETED' ||
+                !sameFacts(held.order7Sort.agreed_line_facts_by_side[ke.side], order7Sort.agreed_line_facts_by_side[ke.side]),
+            )
+            .map(ke => ke.side),
+        );
+
+  const stillMissing = new Set(order7Sort.quoted_rows_missing_sides || []);
+  const keptHeldWarnings = held.warnings.filter(w => {
+    const sortMatch = /^Order 7 SORT \((DEFENDER|CHALLENGER)[,)]/.exec(w);
+    if (sortMatch) {
+      const side = sortMatch[1] as BadTestimonySide;
+      if (!stillMissing.has(side) && w.includes(QUOTED_ROWS_UNAVAILABLE_WHY)) return false;
+      return true;
+    }
+    const ksMatch = /^(?:HELD:\s*)?Order 7 KEYSTONE \((DEFENDER|CHALLENGER)\)/.exec(w);
+    if (ksMatch && changedSides.has(ksMatch[1] as BadTestimonySide)) return false;
+    return true;
+  });
+  for (const w of [...keptHeldWarnings, ...recheckWarnings]) {
+    if (!params.warnings.includes(w)) params.warnings.push(w);
+  }
+
+  if (order7Sort.status === 'INCOMPLETE') {
+    for (const n of held.notes) {
+      if (n.startsWith('KEYSTONE CHECK OF THE ROUNDS WHOLE')) addNote(n);
+    }
+    const out: Order7AfterRound4 = { order7Posture, order7Sort, order7Keystone: {}, keystoneDecisions: [] };
+    for (const ke of activeEntries) {
+      addNote(`KEYSTONE CHECK AFTER ROUND 4 (${ke.side}): NOT COMPLETE. Nothing is conceded from it.${entered ? ENTRIES_WERE_ENTERED : ''}`);
+      if (held.wholeRounds?.[ke.side]) withWholeRounds(out, ke, held.wholeRounds[ke.side]!);
+    }
+    return out;
+  }
+
+  if (changedSides.size === 0) {
+    for (const n of held.notes.map(n => (entered ? n + ENTRIES_WERE_ENTERED : n))) addNote(n);
+    return {
+      order7Posture,
+      order7Sort,
+      order7Keystone: held.order7Keystone,
+      keystoneDecisions: held.keystoneDecisions,
+    };
+  }
+
+  for (const n of held.notes) {
+    const m = /^KEYSTONE CHECK AFTER ROUND 4 \((DEFENDER|CHALLENGER)\):/.exec(n);
+    if (m && changedSides.has(m[1] as BadTestimonySide)) continue;
+    addNote(m && entered ? n + ENTRIES_WERE_ENTERED : n);
+  }
+
+  const fresh = await readOrder7LinesAfterRound4({
+    ...params,
+    keystoneGrantsEntries: activeEntries,
+    onlySides: changedSides,
+    precomputedSort: { order7Posture, order7Sort },
+  });
+
+  const out: Order7AfterRound4 = {
+    order7Posture: fresh.order7Posture,
+    order7Sort,
+    order7Keystone: { ...held.order7Keystone },
+    keystoneDecisions: held.keystoneDecisions.filter(d => !changedSides.has(d.side)),
+  };
+  for (const ke of activeEntries) {
+    if (!changedSides.has(ke.side)) continue;
+    if (fresh.order7Keystone[ke.side]) out.order7Keystone[ke.side] = fresh.order7Keystone[ke.side];
+    else delete out.order7Keystone[ke.side];
+    out.keystoneDecisions.push(...fresh.keystoneDecisions.filter(d => d.side === ke.side));
+    if (held.wholeRounds?.[ke.side]) withWholeRounds(out, ke, held.wholeRounds[ke.side]!);
   }
   return out;
 }
@@ -5103,22 +5307,28 @@ async function readOrder7LinesAfterRound4(params: Order7AfterRound4Params): Prom
     if (!readingNotes.includes(note)) readingNotes.push(note);
   };
 
-  const { order7Posture: initialPosture, order7Sort } = await runOrder7PostureAndSort({
-    cp,
-    transports,
-    cfg,
-    prevDash,
-    addedCosts,
-    warnings,
-    stepDeadlineMs: effectiveDeadlineMs,
-  });
+  const { order7Posture: initialPosture, order7Sort } =
+    params.precomputedSort ??
+    (await runOrder7PostureAndSort({
+      cp,
+      transports,
+      cfg,
+      prevDash,
+      addedCosts,
+      warnings,
+      stepDeadlineMs: effectiveDeadlineMs,
+    }));
 
   const order7Keystone: Partial<Record<BadTestimonySide, Order7KeystoneSideState>> = {};
   const keystoneDecisions: Phase2KeystoneConcedeDecision[] = [];
 
+  const targetEntries = params.onlySides
+    ? keystoneGrantsEntries.filter(ke => params.onlySides!.has(ke.side))
+    : keystoneGrantsEntries;
+
   if (order7Sort.status === 'INCOMPLETE') {
     // WALL-17299 #2(b) + WALL-17354 F7: Lost reading on SORT enters nothing and prints live M1 keystone-not-complete notice per side.
-    for (const ke of keystoneGrantsEntries) pushKeystoneNotComplete(ke.side);
+    for (const ke of targetEntries) pushKeystoneNotComplete(ke.side);
     return { order7Posture: initialPosture, order7Sort, order7Keystone, keystoneDecisions };
   }
 
@@ -5128,7 +5338,7 @@ async function readOrder7LinesAfterRound4(params: Order7AfterRound4Params): Prom
     cfg.order7KeystoneConcedeEnabled &&
     cfg.order7LayersEnforcementEnabled === true &&
     keystoneOwnWordsConcedeEnabled();
-  const sidesToAsk = keystoneGrantsEntries.filter(
+  const sidesToAsk = targetEntries.filter(
     ke => askOwnWords || (order7Sort.agreed_line_facts_by_side[ke.side] || []).length > 0,
   );
   if (sidesToAsk.length > 0 && !(order7Posture?.terra_c_accepted && order7Posture?.terra_d_accepted)) {
@@ -5146,7 +5356,7 @@ async function readOrder7LinesAfterRound4(params: Order7AfterRound4Params): Prom
   }
 
   await Promise.all(
-    keystoneGrantsEntries.map(withLinesAskedOffPage).map(async ke => {
+    targetEntries.map(withLinesAskedOffPage).map(async ke => {
       const sideLineFacts = order7Sort.agreed_line_facts_by_side[ke.side] || [];
       if (sideLineFacts.length === 0 && !askOwnWords) {
         // WALL-17293 4(d): side with 0 dual-agreed LINE facts is NEVER asked KEYSTONE (Oracle guard).

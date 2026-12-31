@@ -190,11 +190,14 @@ export const personOf = (item: Pick<Order7SortItem, 'person'> | null | undefined
 export const samePerson = (a: Pick<Order7SortItem, 'person'>, b: Pick<Order7SortItem, 'person'>): boolean =>
   personOf(a) !== '' && personOf(a).toLowerCase() === personOf(b).toLowerCase();
 
+/** Refusal reason when the check of the quotations (or King James text) was not available to lay quoted rows. */
+export const QUOTED_ROWS_UNAVAILABLE_WHY = 'the rows that side quoted could not be laid';
+
 /** Why a split is not taken, or null where it is. */
 export function splitRefusal(topic: string, fact: { side: BadTestimonySide; fact: string }, person: string, quoted: QuotedRows): string | null {
   if (!twoPartFactOnFor(fact.side)) return 'the setting of this side is off';
   const rows = quoted[fact.side];
-  if (!rows) return 'the rows that side quoted could not be laid';
+  if (!rows) return QUOTED_ROWS_UNAVAILABLE_WHY;
   if (!person) return 'no person is named';
   if (topicPersons(topic).some(n => n.toLowerCase() === person.toLowerCase())) return `${person} is the one the topic asks about`;
   const named = namesIn(fact.fact);
