@@ -226,11 +226,11 @@
   {
    "stage": "^PANEL_CURING_FIRST_READABLE_STEP2_RETRY$",
    "seat": "spark",
-   "max_tokens": 32000,
+   "max_tokens": 31000,
    "expect_tokens": 14000
   }
  ],
- "budget_usd": 1.0,
+ "budget_usd": 0.46,
  "key": {
   "oracle": "CHALLENGER",
   "by": "NOBODY YET",
