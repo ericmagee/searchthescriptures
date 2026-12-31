@@ -3,18 +3,19 @@
  * has its own words and its own setting. What names no seat changes only where both are on. With both off every page is as before. No code sets a grade.
  */
 import { missGroundReadFor } from './miss_ground_field.ts';
+import type { CanonicalChecklist } from './verdict_ledger.ts';
 import {
-  CHALLENGER_STANDS_SHOWN_LINES, CHALLENGER_STANDS_SHOWN_OVERSIGHT, CHALLENGER_STANDS_SHOWN_WORDS, CHALLENGER_STANDS_WITHOUT_WORDS, challengerStandsShownSet,
+  CHALLENGER_STANDS_SHOWN_LINES, CHALLENGER_STANDS_SHOWN_OVERSIGHT, CHALLENGER_STANDS_SHOWN_WORDS, CHALLENGER_STANDS_WITHOUT_WORDS, challengerStandsCheckToo, challengerStandsShownSet,
 } from './stands_shown_challenger.ts';
 import {
-  DEFENDER_STANDS_SHOWN_LINES, DEFENDER_STANDS_SHOWN_OVERSIGHT, DEFENDER_STANDS_SHOWN_WORDS, DEFENDER_STANDS_WITHOUT_WORDS, defenderStandsShownSet,
+  DEFENDER_STANDS_SHOWN_LINES, DEFENDER_STANDS_SHOWN_OVERSIGHT, DEFENDER_STANDS_SHOWN_WORDS, DEFENDER_STANDS_WITHOUT_WORDS, defenderStandsCheckToo, defenderStandsShownSet,
 } from './stands_shown_defender.ts';
 
 type Side = 'DEFENDER' | 'CHALLENGER';
 type Rounds = Record<string, string | null | undefined>;
 const OF = {
-  DEFENDER: { words: DEFENDER_STANDS_SHOWN_WORDS, oversight: DEFENDER_STANDS_SHOWN_OVERSIGHT, lines: DEFENDER_STANDS_SHOWN_LINES, noWords: DEFENDER_STANDS_WITHOUT_WORDS, set: defenderStandsShownSet, round: 'CR' },
-  CHALLENGER: { words: CHALLENGER_STANDS_SHOWN_WORDS, oversight: CHALLENGER_STANDS_SHOWN_OVERSIGHT, lines: CHALLENGER_STANDS_SHOWN_LINES, noWords: CHALLENGER_STANDS_WITHOUT_WORDS, set: challengerStandsShownSet, round: 'DR' },
+  DEFENDER: { words: DEFENDER_STANDS_SHOWN_WORDS, oversight: DEFENDER_STANDS_SHOWN_OVERSIGHT, lines: DEFENDER_STANDS_SHOWN_LINES, noWords: DEFENDER_STANDS_WITHOUT_WORDS, checkToo: defenderStandsCheckToo, set: defenderStandsShownSet, round: 'CR' },
+  CHALLENGER: { words: CHALLENGER_STANDS_SHOWN_WORDS, oversight: CHALLENGER_STANDS_SHOWN_OVERSIGHT, lines: CHALLENGER_STANDS_SHOWN_LINES, noWords: CHALLENGER_STANDS_WITHOUT_WORDS, checkToo: challengerStandsCheckToo, set: challengerStandsShownSet, round: 'DR' },
 } as const;
 
 /** The words lead to the ground of a "MISSES", so they stand only where that ground is on the page. */
@@ -78,3 +79,25 @@ export const standsWithoutWords = (reason: unknown, rounds: Rounds | undefined, 
   (side === 'DEFENDER' || side === 'CHALLENGER') && standsShownOn(side) && rounds && [1, 2, 3, 4].some(n => rounds[`${OF[side].round}${n}`]) && !holdsWordsOfSide(reason, rounds, side) ? OF[side].noWords : '';
 /** Whether a return asked for those words, and not for a reason that was missing. */
 export const isWithoutWords = (line: unknown): boolean => Object.values(OF).some(s => String(line ?? '').includes(s.noWords));
+
+const up = (s: unknown): string => String(s ?? '').trim().toUpperCase();
+/** The answer checks of one press: that side, that link, a verse of the press. Nothing while the seat is off. */
+export function checksOfPress(checklist: Pick<CanonicalChecklist, 'collisions' | 'pressed_verses'> | null | undefined, id: unknown, side: Side | null, sameVerse: (a: string, b: string) => boolean): string[] {
+  const c = checklist?.collisions?.find(x => up(x.id) === up(id));
+  if (!c || !side || !standsShownOn(side)) return [];
+  const link = up(side === 'DEFENDER' ? c.def_link : c.chal_link);
+  return (checklist?.pressed_verses || [])
+    .filter(v => v.side === side && up(v.target_link) === link && [c.verse, ...(c.verses || [])].some(w => sameVerse(w, v.verse)))
+    .map(v => up(v.id));
+}
+const NO_GRADE_WANTED = 'This return asks for no particular grade.';
+/** The return line of a "STANDS" names the checks that a changed press rests on, so that a reply on them is taken. */
+export const withCheckToo = (side: Side, line: string, ids: readonly string[] | undefined): string =>
+  standsShownOn(side) && ids && ids.length > 0
+    ? put(line, NO_GRADE_WANTED, `${OF[side].checkToo(ids)} ${NO_GRADE_WANTED}`)
+    : line;
+/** The order that the other grades stay, in a return for the items at fault alone: it leaves open the checks that such a line names. */
+export const otherGradesStay = (defects: ReadonlyArray<{ code: string; also_ids?: string[] }>): string =>
+  defects.some(d => d.code === 'STANDS_REASON_RETURN' && (d.also_ids || []).length > 0)
+    ? 'Your other grades stay as given, except any answer check named above.'
+    : 'Your other grades stay as given.';

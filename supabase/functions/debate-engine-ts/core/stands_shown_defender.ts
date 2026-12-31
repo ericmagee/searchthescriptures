@@ -32,3 +32,7 @@ export const DEFENDER_STANDS_SHOWN_LINES = {
 
 /** What the reason of a "STANDS" lacks, in the one return on it (Commitment 13 asks for the six words). */
 export const DEFENDER_STANDS_WITHOUT_WORDS = '`reason` holds no 6 words in a row that stand in the rounds of the Defender';
+
+/** In the return on a "STANDS": the check that a changed press rests on may come with it (Walls 22121, 22122). `ids`: the answer checks of that press. */
+export const defenderStandsCheckToo = (ids: readonly string[]): string =>
+  `Where you now find that the step is not shown, give the answer check at ${ids.length > 1 ? 'each such verse' : 'that verse'} again with it (${ids.join(', ')}), whole.`;

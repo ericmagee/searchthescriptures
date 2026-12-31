@@ -6,7 +6,7 @@
 import { CHALLENGER_PRESS_REASON_WORDS, challengerPressReasonLine, challengerPressReasonOn } from './press_reason_challenger.ts';
 import { DEFENDER_PRESS_REASON_WORDS, defenderPressReasonLine, defenderPressReasonOn } from './press_reason_defender.ts';
 import { statementText } from './decision_statements.ts';
-import { isWithoutWords, standsWithoutWords, withStandsShownLines } from './stands_shown.ts';
+import { isWithoutWords, standsWithoutWords, withCheckToo, withStandsShownLines } from './stands_shown.ts';
 
 const seatsOn = () => [
   ...(defenderPressReasonOn() ? [{ side: 'DEFENDER' as const, words: DEFENDER_PRESS_REASON_WORDS, line: defenderPressReasonLine }] : []),
@@ -27,8 +27,8 @@ export function withPressReason(page: string): string {
   return after(after(page, RULE_AT, on.map(s => `, ${s.words.rule}`).join('')), SAYS_AT, on.map(s => ` ${withStandsShownLines(s.side, 'reason', s.words.says)}`).join(''));
 }
 
-type Press = { id?: unknown; grade?: unknown; reason?: unknown; side?: unknown };
-export const pressReasonReturns = (presses: readonly Press[], rounds?: Record<string, string | null | undefined>): Array<{ id: string; line: string }> => {
+type Press = { id?: unknown; grade?: unknown; reason?: unknown; side?: unknown; checks?: string[] };
+export const pressReasonReturns = (presses: readonly Press[], rounds?: Record<string, string | null | undefined>): Array<{ id: string; line: string; also?: string[] }> => {
   const on = seatsOn();
   return presses.flatMap(p => {
     const seat = on.find(s => s.side === p.side);
@@ -36,7 +36,7 @@ export const pressReasonReturns = (presses: readonly Press[], rounds?: Record<st
     const lacks = !String(p.reason ?? '').trim() ? '`reason` is empty' : !statementText(p.reason) ? '`reason` holds one word' : standsWithoutWords(p.reason, rounds, seat.side);
     if (!lacks) return [];
     const id = String(p.id ?? '').trim().toUpperCase();
-    return id ? [{ id, line: withStandsShownLines(seat.side, 'reason', seat.line(id, lacks)) }] : [];
+    return id ? [{ id, line: withCheckToo(seat.side, withStandsShownLines(seat.side, 'reason', seat.line(id, lacks)), p.checks), also: p.checks }] : [];
   });
 };
 
