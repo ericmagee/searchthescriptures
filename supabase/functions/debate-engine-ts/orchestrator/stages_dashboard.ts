@@ -132,6 +132,7 @@ import {
   type BadTestimonyValidationResult,
   type Class2LinkQuestionDecision,
   type DashboardLexiconSheetResult,
+  type Order7FactSortRecord,
   type Order7KeystoneSideState,
   type Order7ReadBeside,
   type Order7PostureSignState,
@@ -5170,22 +5171,66 @@ async function recheckHeldOrder7WithGrounding(
   const addNote = (n: string): void => {
     if (!params.readingNotes.includes(n)) params.readingNotes.push(n);
   };
+
+  if (order7Sort.status === 'INCOMPLETE' && held.order7Sort.status === 'COMPLETED') {
+    for (const w of [
+      ...held.warnings,
+      'Order 7 SORT: second reading with the rows quoted was not complete; the held reading stands without weighing the rows quoted.',
+    ]) {
+      if (!params.warnings.includes(w)) params.warnings.push(w);
+    }
+    for (const n of held.notes.map(n => (entered ? n + ENTRIES_WERE_ENTERED : n))) addNote(n);
+    return {
+      order7Posture: held.order7Posture,
+      order7Sort: held.order7Sort,
+      order7Keystone: held.order7Keystone,
+      keystoneDecisions: held.keystoneDecisions,
+    };
+  }
+
+  const heldDirectLineByKey = new Map<string, Order7FactSortRecord>();
+  if (held.order7Sort.status === 'COMPLETED') {
+    for (const hf of held.order7Sort.facts) {
+      if (hf.agreed_line && !hf.terra_c?.split_refused && !hf.terra_d?.split_refused) {
+        heldDirectLineByKey.set(`${hf.side}\0${hf.fact}`, hf);
+      }
+    }
+  }
+  const restoredFactNums = new Set<string>();
+  const mergedSort: Order7SortState =
+    order7Sort.status === 'COMPLETED' && heldDirectLineByKey.size > 0
+      ? (() => {
+          const facts = order7Sort.facts.map(f => {
+            const hf = heldDirectLineByKey.get(`${f.side}\0${f.fact}`);
+            if (!hf) return f;
+            restoredFactNums.add(`${f.side}\0${f.num}`);
+            return { ...f, terra_c: hf.terra_c, terra_d: hf.terra_d, agreed_line: true };
+          });
+          const agreed_line_facts_by_side: Record<BadTestimonySide, string[]> = { DEFENDER: [], CHALLENGER: [] };
+          for (const f of facts) {
+            if (f.agreed_line) agreed_line_facts_by_side[f.side].push(f.fact);
+          }
+          return { ...order7Sort, facts, agreed_line_facts_by_side };
+        })()
+      : order7Sort;
+  const sidesWithHeldDirectLine = new Set([...heldDirectLineByKey.values()].map(hf => hf.side));
+
   const sameFacts = (a: string[] = [], b: string[] = []): boolean =>
     a.length === b.length && a.every((x, i) => x === b[i]);
   const changedSides =
-    order7Sort.status === 'INCOMPLETE'
+    mergedSort.status === 'INCOMPLETE'
       ? new Set(activeEntries.map(ke => ke.side))
       : new Set(
           activeEntries
             .filter(
               ke =>
                 held.order7Sort.status !== 'COMPLETED' ||
-                !sameFacts(held.order7Sort.agreed_line_facts_by_side[ke.side], order7Sort.agreed_line_facts_by_side[ke.side]),
+                !sameFacts(held.order7Sort.agreed_line_facts_by_side[ke.side], mergedSort.agreed_line_facts_by_side[ke.side]),
             )
             .map(ke => ke.side),
         );
 
-  const stillMissing = new Set(order7Sort.quoted_rows_missing_sides || []);
+  const stillMissing = new Set(mergedSort.quoted_rows_missing_sides || []);
   const keptHeldWarnings = held.warnings.filter(w => {
     const sortMatch = /^Order 7 SORT \((DEFENDER|CHALLENGER)[,)]/.exec(w);
     if (sortMatch) {
@@ -5197,15 +5242,19 @@ async function recheckHeldOrder7WithGrounding(
     if (ksMatch && changedSides.has(ksMatch[1] as BadTestimonySide)) return false;
     return true;
   });
-  for (const w of [...keptHeldWarnings, ...recheckWarnings]) {
+  const keptRecheckWarnings = recheckWarnings.filter(w => {
+    const factMatch = /^Order 7 SORT \((DEFENDER|CHALLENGER), fact (\d+),/.exec(w);
+    return !factMatch || !restoredFactNums.has(`${factMatch[1]}\0${factMatch[2]}`);
+  });
+  for (const w of [...keptHeldWarnings, ...keptRecheckWarnings]) {
     if (!params.warnings.includes(w)) params.warnings.push(w);
   }
 
-  if (order7Sort.status === 'INCOMPLETE') {
+  if (mergedSort.status === 'INCOMPLETE') {
     for (const n of held.notes) {
       if (n.startsWith('KEYSTONE CHECK OF THE ROUNDS WHOLE')) addNote(n);
     }
-    const out: Order7AfterRound4 = { order7Posture, order7Sort, order7Keystone: {}, keystoneDecisions: [] };
+    const out: Order7AfterRound4 = { order7Posture, order7Sort: mergedSort, order7Keystone: {}, keystoneDecisions: [] };
     for (const ke of activeEntries) {
       addNote(`KEYSTONE CHECK AFTER ROUND 4 (${ke.side}): NOT COMPLETE. Nothing is conceded from it.${entered ? ENTRIES_WERE_ENTERED : ''}`);
       if (held.wholeRounds?.[ke.side]) withWholeRounds(out, ke, held.wholeRounds[ke.side]!);
@@ -5217,7 +5266,7 @@ async function recheckHeldOrder7WithGrounding(
     for (const n of held.notes.map(n => (entered ? n + ENTRIES_WERE_ENTERED : n))) addNote(n);
     return {
       order7Posture,
-      order7Sort,
+      order7Sort: mergedSort,
       order7Keystone: held.order7Keystone,
       keystoneDecisions: held.keystoneDecisions,
     };
@@ -5233,20 +5282,58 @@ async function recheckHeldOrder7WithGrounding(
     ...params,
     keystoneGrantsEntries: activeEntries,
     onlySides: changedSides,
-    precomputedSort: { order7Posture, order7Sort },
+    precomputedSort: { order7Posture, order7Sort: mergedSort },
   });
 
   const out: Order7AfterRound4 = {
     order7Posture: fresh.order7Posture,
-    order7Sort,
+    order7Sort: mergedSort,
     order7Keystone: { ...held.order7Keystone },
     keystoneDecisions: held.keystoneDecisions.filter(d => !changedSides.has(d.side)),
   };
   for (const ke of activeEntries) {
     if (!changedSides.has(ke.side)) continue;
-    if (fresh.order7Keystone[ke.side]) out.order7Keystone[ke.side] = fresh.order7Keystone[ke.side];
-    else delete out.order7Keystone[ke.side];
-    out.keystoneDecisions.push(...fresh.keystoneDecisions.filter(d => d.side === ke.side));
+    const heldKs = held.order7Keystone[ke.side];
+    const freshKs = fresh.order7Keystone[ke.side];
+    const heldSideDecisions = held.keystoneDecisions.filter(d => d.side === ke.side);
+    const freshSideDecisions = fresh.keystoneDecisions.filter(d => d.side === ke.side);
+    if (sidesWithHeldDirectLine.has(ke.side) && heldKs?.status === 'COMPLETED' && freshKs?.status !== 'COMPLETED') {
+      out.order7Keystone[ke.side] = heldKs;
+      out.keystoneDecisions.push(...heldSideDecisions);
+      const notCompletePrefix = `KEYSTONE CHECK AFTER ROUND 4 (${ke.side}): NOT COMPLETE.`;
+      for (let i = params.readingNotes.length - 1; i >= 0; i--) {
+        if (params.readingNotes[i].startsWith(notCompletePrefix)) params.readingNotes.splice(i, 1);
+      }
+      for (const n of held.notes) {
+        if (n.startsWith(`KEYSTONE CHECK AFTER ROUND 4 (${ke.side}):`)) addNote(entered ? n + ENTRIES_WERE_ENTERED : n);
+      }
+      continue;
+    }
+    if (freshKs) {
+      if (sidesWithHeldDirectLine.has(ke.side) && heldKs?.status === 'COMPLETED') {
+        const freshNums = new Set(freshKs.joined_lines.map(l => l.line_num));
+        const keptHeldJoined = heldKs.joined_lines.filter(l => !freshNums.has(l.line_num));
+        out.order7Keystone[ke.side] =
+          keptHeldJoined.length > 0
+            ? { ...freshKs, joined_lines: [...freshKs.joined_lines, ...keptHeldJoined].sort((a, b) => a.line_num - b.line_num) }
+            : freshKs;
+      } else {
+        out.order7Keystone[ke.side] = freshKs;
+      }
+    } else {
+      delete out.order7Keystone[ke.side];
+    }
+    if (sidesWithHeldDirectLine.has(ke.side) && heldSideDecisions.length > 0) {
+      const mergedSideDecisions = freshSideDecisions.map(d => ({ ...d, line_nums: [...d.line_nums] }));
+      for (const hd of heldSideDecisions) {
+        const hit = mergedSideDecisions.find(d => d.keystone_id === hd.keystone_id);
+        if (hit) hit.line_nums = [...new Set([...hit.line_nums, ...hd.line_nums])].sort((a, b) => a - b);
+        else mergedSideDecisions.push({ ...hd, line_nums: [...hd.line_nums] });
+      }
+      out.keystoneDecisions.push(...mergedSideDecisions);
+    } else {
+      out.keystoneDecisions.push(...freshSideDecisions);
+    }
     if (held.wholeRounds?.[ke.side]) withWholeRounds(out, ke, held.wholeRounds[ke.side]!);
   }
   return out;

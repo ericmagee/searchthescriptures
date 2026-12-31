@@ -207,6 +207,8 @@ async function runStep1ThenStep2(opts: {
   keystoneJoinSide?: BadTestimonySide | null;
   wholeRoundsSide?: BadTestimonySide | null;
   roundsOverride?: Record<string, string>;
+  sortFailAtStep2?: boolean;
+  keystoneFailAtStep2?: boolean;
   extraCp?: Record<string, unknown>;
 }) {
   const activeRounds = opts.roundsOverride ?? ROUNDS;
@@ -223,6 +225,9 @@ async function runStep1ThenStep2(opts: {
         if (req.stage.startsWith('ACCEPT_')) {
           text = READER_POSTURE_ACCEPT_LINE;
         } else if (req.stage.startsWith('ORDER7_SORT_')) {
+          if (opts.sortFailAtStep2 && curStep === 'STEP2') {
+            throw new Error('simulated second-ask transport loss');
+          }
           const items = opts.sortReply(req).map(it => ({
             ...it,
             layers: VALID_LAYERS,
@@ -231,6 +236,9 @@ async function runStep1ThenStep2(opts: {
           }));
           text = JSON.stringify({ items });
         } else if (req.stage.startsWith('ORDER7_KEYSTONE_')) {
+          if (opts.keystoneFailAtStep2 && curStep === 'STEP2') {
+            throw new Error('simulated second keystone transport loss');
+          }
           const side: BadTestimonySide = req.stage.includes('DEFENDER') ? 'DEFENDER' : 'CHALLENGER';
           const hasNumberedFact = page.includes('NUMBERED FACTS OF THIS SIDE:\nFACT 1. "');
           const ke = buildKeystoneVsGrantsEntries(activeRounds, activeChecklist).find(e => e.side === side)!;
@@ -681,5 +689,137 @@ test('MG-5: all callers verified (direct R3->R4 cache, KEYSTONE_FROZEN wholeRoun
         [{ id: 'D4', side: 'DEFENDER' }],
       );
       assert.ok(handoffCalls.filter(s => s === 'ORDER7_SORT_TERRA_C').length === 2);
+    },
+  ));
+
+const DIRECT_LINE_FACT = "that Mary is of David's seed";
+
+test('MG-6 (WALL-22014 C 1 / A 3, Defender & Challenger): direct LINE agreed in held reading stays LINE and keeps keystone concede when STEP2 re-ask returns OTHER', () =>
+  withEnv(
+    {
+      TWO_PART_FACT_DEFENDER_ENABLED: 'true',
+      TWO_PART_FACT_CHALLENGER_ENABLED: 'true',
+      KEYSTONE_BESIDE_READINGS_ENABLED: 'true',
+    },
+    async () => {
+      for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
+        const res = await runStep1ThenStep2({
+          bothNotStated: [{ side, fact: DIRECT_LINE_FACT, reason: 'Mary is not stated to be of David.' }],
+          groundingAtStep2: makeGrounding(side, ['Romans 1:3', 'Matthew 1:16', 'Luke 1:27']),
+          sortReply: req => {
+            const page = req.messages.map(m => m.content).join('\n');
+            const isStep2 = page.includes('ROWS THAT SIDE QUOTED');
+            return [{ num: 1, sort: isStep2 ? 'OTHER' : 'LINE', person: 'Mary' }];
+          },
+          keystoneJoinSide: side,
+        });
+
+        assert.equal(res.cp.stage_cursor, 'PANEL_BUILD', `${side}: completes STEP2`);
+        assert.equal(res.calls.filter(c => c.step === 'STEP2' && c.stage.startsWith('ORDER7_SORT_')).length, 2, `${side}: STEP2 re-asked sort readers`);
+        assert.equal(res.calls.filter(c => c.step === 'STEP2' && c.stage.startsWith('ORDER7_KEYSTONE_')).length, 0, `${side}: held keystone decisions reused with 0 extra KEYSTONE calls`);
+        assert.deepEqual(res.dash.order7_sort?.agreed_line_facts_by_side[side], [DIRECT_LINE_FACT], `${side}: held direct LINE kept over STEP2 OTHER`);
+        assert.equal(res.dash.order7_sort?.facts[0]?.agreed_line, true);
+        assert.equal(res.dash.order7_sort?.facts[0]?.terra_c?.sort, 'LINE');
+        assert.equal(res.dash.order7_sort?.facts[0]?.terra_d?.sort, 'LINE');
+        const expectedId = side === 'DEFENDER' ? 'D4' : 'C5';
+        assert.deepEqual(
+          (res.dash.phase2_entered_conceded || []).map(e => ({ id: e.id, side: e.side })),
+          [{ id: expectedId, side }],
+          `${side}: held keystone concede kept`,
+        );
+        const scored = scoreWithEnteredConcede(res.dash.phase2_entered_conceded);
+        assert.equal(scored.panel_verdict, side === 'DEFENDER' ? 'BROKEN' : 'HELD', `${side}: winner unchanged`);
+        assert.equal(scored.panel_split, '3-0');
+      }
+    },
+  ));
+
+test('MG-7 (WALL-22014 C 2 / A 3, Defender & Challenger): when STEP2 re-ask is lost (INCOMPLETE), held reading and keystone concede stay whole with one warning', () =>
+  withEnv(
+    {
+      TWO_PART_FACT_DEFENDER_ENABLED: 'true',
+      TWO_PART_FACT_CHALLENGER_ENABLED: 'true',
+      KEYSTONE_BESIDE_READINGS_ENABLED: 'true',
+    },
+    async () => {
+      for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
+        const res = await runStep1ThenStep2({
+          bothNotStated: [{ side, fact: DIRECT_LINE_FACT, reason: 'Mary is not stated to be of David.' }],
+          groundingAtStep2: makeGrounding(side, ['Romans 1:3', 'Matthew 1:16', 'Luke 1:27']),
+          sortReply: () => [{ num: 1, sort: 'LINE', person: 'Mary' }],
+          sortFailAtStep2: true,
+          keystoneJoinSide: side,
+        });
+
+        assert.equal(res.cp.stage_cursor, 'PANEL_BUILD', `${side}: completes STEP2`);
+        assert.equal(res.dash.order7_sort?.status, 'COMPLETED', `${side}: held COMPLETED sort preserved`);
+        assert.deepEqual(res.dash.order7_sort?.agreed_line_facts_by_side[side], [DIRECT_LINE_FACT], `${side}: held LINE preserved`);
+        const expectedId = side === 'DEFENDER' ? 'D4' : 'C5';
+        assert.deepEqual(
+          (res.dash.phase2_entered_conceded || []).map(e => ({ id: e.id, side: e.side })),
+          [{ id: expectedId, side }],
+          `${side}: held keystone concede kept whole`,
+        );
+        const lostWarns = (res.dash.warnings || []).filter(w =>
+          w.includes('second reading with the rows quoted was not complete; the held reading stands without weighing the rows quoted'),
+        );
+        assert.equal(lostWarns.length, 1, `${side}: exactly one warning that rows quoted were not weighed`);
+        assert.equal(
+          (res.dash.phase2_reading_notes || []).some(n => n.includes('NOT COMPLETE')),
+          false,
+          `${side}: no spurious NOT COMPLETE note replacing held reading`,
+        );
+        const scored = scoreWithEnteredConcede(res.dash.phase2_entered_conceded);
+        assert.equal(scored.panel_verdict, side === 'DEFENDER' ? 'BROKEN' : 'HELD', `${side}: winner unchanged`);
+        assert.equal(scored.panel_split, '3-0');
+      }
+    },
+  ));
+
+test('MG-8 (WALL-22014 C 1, Defender & Challenger): mixed direct LINE + split fact preserves direct LINE even if STEP2 returns OTHER and keeps held concede if second KEYSTONE fails', () =>
+  withEnv(
+    {
+      TWO_PART_FACT_DEFENDER_ENABLED: 'true',
+      TWO_PART_FACT_CHALLENGER_ENABLED: 'true',
+      KEYSTONE_BESIDE_READINGS_ENABLED: 'true',
+    },
+    async () => {
+      for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
+        const res = await runStep1ThenStep2({
+          bothNotStated: [
+            { side, fact: DIRECT_LINE_FACT, reason: 'Mary is not stated to be of David.' },
+            { side, fact: SPLIT_FACT, reason: SPLIT_REASON },
+          ],
+          groundingAtStep2: makeGrounding(side, ['Romans 1:3', 'Matthew 1:16', 'Luke 1:27']),
+          sortReply: req => {
+            const page = req.messages.map(m => m.content).join('\n');
+            const isStep2 = page.includes('ROWS THAT SIDE QUOTED');
+            return [
+              { num: 1, sort: isStep2 ? 'OTHER' : 'LINE', person: 'Mary' },
+              { num: 2, sort: 'LINE', person: 'Mary', split: 'YES' },
+            ];
+          },
+          keystoneJoinSide: side,
+          keystoneFailAtStep2: true,
+        });
+
+        assert.equal(res.cp.stage_cursor, 'PANEL_BUILD', `${side}: completes STEP2`);
+        assert.deepEqual(
+          res.dash.order7_sort?.agreed_line_facts_by_side[side],
+          [DIRECT_LINE_FACT, SPLIT_FACT],
+          `${side}: direct LINE preserved alongside newly grounded split LINE`,
+        );
+        const expectedId = side === 'DEFENDER' ? 'D4' : 'C5';
+        assert.deepEqual(
+          (res.dash.phase2_entered_conceded || []).map(e => ({ id: e.id, side: e.side })),
+          [{ id: expectedId, side }],
+          `${side}: held keystone concede preserved when second KEYSTONE call fails`,
+        );
+        assert.equal(
+          (res.dash.phase2_reading_notes || []).some(n => n.includes('NOT COMPLETE')),
+          false,
+          `${side}: held reading note restored without NOT COMPLETE`,
+        );
+      }
     },
   ));
