@@ -1,0 +1,27 @@
+{
+  "name": "grant_footing_12-30_0712_chatgpt_paid",
+  "about": "Terra 6.1 is asked once about a grant that its own keystone statement leaves without footing, on f51b633c5 (Wall 22012, 22022, 22028). To be sent once, after W4 PASS and AG PASS, never again.",
+  "engine": "f51b633c5",
+  "start": {
+    "material": "start_2026-12-30_0712.json.gz",
+    "step": "PANEL_BUILD"
+  },
+  "stop": "ENFORCERS",
+  "recorded": "live_debate_2026-12-30_0712.json.gz",
+  "recorded_else": "made",
+  "models": [
+    {
+      "stage": "PANEL_CURING_STEP2_RETRY",
+      "seat": "chatgpt",
+      "max_tokens": 18000,
+      "expect_tokens": 6500
+    }
+  ],
+  "budget_usd": 0.41,
+  "key": {
+    "oracle": "CHALLENGER",
+    "by": "W4 and AG, each apart, sealed before the calls (md5 545a87189934f4905399c8a724fe4692 and 70bb0650d164cf7595ea0c623be95664)",
+    "read_by": "W4 and AG",
+    "items": "NONE: read is, for D4 at G2, G3, G7, the new entry of the keystone statement and the answer check on its point, with the ground shown. A grant whose showing does not stand in the rounds ends as MISSES; one whose showing stands does not (Wall 22012)."
+  }
+}

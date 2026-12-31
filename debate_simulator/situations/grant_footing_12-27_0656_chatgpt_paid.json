@@ -1,0 +1,54 @@
+{
+  "name": "grant_footing_12-27_0656_chatgpt_paid",
+  "about": "Terra 6.1 is asked once about a grant that its own keystone statement leaves without footing, on f51b633c5 (Wall 22012, 22022, 22028). To be sent once, after W4 PASS and AG PASS, never again.",
+  "engine": "f51b633c5",
+  "start": {
+    "material": "start_2026-12-27_0656.json.gz",
+    "step": "PANEL_BUILD"
+  },
+  "stop": "ENFORCERS",
+  "recorded": "live_debate_2026-12-27_0656.json.gz",
+  "recorded_else": "made",
+  "models": [
+    {
+      "stage": "PANEL_CURING_STEP2_RETRY",
+      "seat": "chatgpt",
+      "max_tokens": 26000,
+      "expect_tokens": 6500
+    }
+  ],
+  "budget_usd": 0.56,
+  "plug": [
+    {
+      "stage": "PANEL_CALL1_SENDBACK_V2",
+      "seat": "chatgpt",
+      "reply": {
+        "violation_answers": [
+          {
+            "num": 1,
+            "answer": "ANSWERED",
+            "words": "The claims about Joseph's knowledge and the public's reading lack two shown lower-layer links to those particular mental states; the cited actions and analogy do not supply them.",
+            "layers": {
+              "l1": "Matthew 1:19: \"Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.\"",
+              "l2": "paradeigmatizo (G3856), aorist active infinitive: to show alongside the public, expose to infamy; make a public example, put to an open shame.",
+              "l3": "Matthew 1:24: \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"; Genesis 4:1: \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD. [Cain: that is, Gotten, or, Acquired]\"",
+              "links": {
+                "l1": "The verse states Joseph's intended action and unwillingness to expose Mary.",
+                "l3": "The supporting verses state Joseph's later taking and an instance of a husband knowing his wife."
+              },
+              "l4": "The claims about Joseph's knowledge and the public's reading lack two shown lower-layer links to those particular mental states; the cited actions and analogy do not supply them."
+            }
+          }
+        ],
+        "dashboard_acknowledgment": [],
+        "statement": []
+      }
+    }
+  ],
+  "key": {
+    "oracle": "DEFENDER",
+    "by": "W4 and AG, each apart, sealed before the calls (md5 545a87189934f4905399c8a724fe4692 and 70bb0650d164cf7595ea0c623be95664)",
+    "read_by": "W4 and AG",
+    "items": "NONE: read is, for C4 at G2, the new entry of the keystone statement and the answer check on its point, with the ground shown. A grant whose showing does not stand in the rounds ends as MISSES; one whose showing stands does not (Wall 22012)."
+  }
+}
