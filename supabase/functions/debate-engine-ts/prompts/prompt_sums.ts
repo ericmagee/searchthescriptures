@@ -33,8 +33,9 @@ const THE_ACT =
 /** A text that bears both builds. */
 const STEP_AND_ACT = `${WITHDRAWN_STEP}; ${THE_ACT}`;
 
-/** The note on a Close without an X line (words: WALL-21932 B, 21946). HE HAS NOT YET READ THESE WORDS: his yes, with its date and time, takes the place of this line before the text goes live. */
-const CLOSE_NOTE = 'WAITS FOR THE OPERATOR (WALL-21936 D)';
+/** The note on a Close without an X line (words: WALL-21932 B, 21946, 22082 C). The operator read the exact words before his yes. */
+const CLOSE_NOTE =
+  '2026-12-31 09:03 CST: "Yes, as written" (card: "Send the Oracle\'s closing back once when it skips the contradictions?", WALL-22111)';
 /** The seat files, whole. */
 export const PROMPT_SUMS: LockedText[] = [
   { file: CHALLENGER, name: 'CHALLENGER_STANDING_PAGE', sha256: 'ccd4a1428bbf4b9f4163c3300cda76547d801afe15288fb52b77947ce6db9498', order: TWO_BROKEN_LINKS },
