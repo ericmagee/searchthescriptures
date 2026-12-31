@@ -50,6 +50,10 @@ test('KP-2 nothing goes back for words with footing, a grant line, another verse
   set('true', 'true');
   assert.deepEqual(back(sheet([entry('Romans 1:3', '[CR3] "it is his seed"', FOOT)], BOTH)), []);
   assert.deepEqual(back(sheet([entry('G3', '[CR3] "it is his seed"', null), entry('NO GRANT', 'NONE', null)], BOTH)), []);
+  for (const line of ['G3 (Romans 1:3)', '[G3] at Romans 1:3', 'NO GRANT at Romans 1:3', 'Grant G3, Romans 1:3']) {
+    assert.deepEqual(back(sheet([entry(line, '[CR3] "it is his seed"', null)], BOTH)), [], `a grant line that names a verse: ${line}`);
+    assert.equal(back(sheet([...NF, entry(line, 'NONE', null)], BOTH))[0].send_line, WORDS('Defender', 'D4', 'P1', 'at Romans 1:3 the keystone statement reads NO FOOTING'), 'nor does it write over the entry of the verse');
+  }
   assert.deepEqual(back(sheet([entry('Romans 1:4', '[CR3] "it is his seed"', null)], BOTH)), []);
   assert.deepEqual(back(sheet(NF, [col('P1', 'D1', null, 'Romans 1:3'), col('P2', null, 'C1', 'Romans 1:3')])), []);
   for (const grade of ['UNDERDETERMINED', 'DEFENDER_LINK_BROKEN', 'CHALLENGER_LINK_BROKEN']) assert.deepEqual(back(sheet(NF, [col('P1', 'D4', null, 'Romans 1:3', grade)])), [], grade);

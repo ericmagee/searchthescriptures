@@ -16,6 +16,8 @@ const seatsOn = () => [
 export interface KeystonePress { id: string; side: string | null; link: string; verses: readonly string[]; grade: string }
 
 const up = (v: unknown): string => String(v ?? '').trim().toUpperCase();
+/** The entry of a grant: its line begins with the G number of the grant, or reads NO GRANT. A verse that such a line names is not the verse of the entry. */
+const GRANT_LINE = /^[^a-z0-9]*(?:G\s?\d+|(?:NO\s+)?GRANT)\b/i;
 const versesOf = (s: string): string[] => extractAllCanonicalKjvRefs(s).map(r => `${r.book} ${r.chapter}:${r.verse}`);
 
 export function keystonePressReturns(links: readonly LedgerLinkEntry[] | null | undefined, presses: readonly KeystonePress[]): Array<{ id: string; line: string }> {
@@ -23,6 +25,7 @@ export function keystonePressReturns(links: readonly LedgerLinkEntry[] | null | 
     (links || []).filter(l => l?.side === seat.side && l.keystone_lines?.length).flatMap(l => {
       const lacks = new Map<string, 'NO FOOTING' | 'NONE'>();
       for (const e of l.keystone_lines || []) {
+        if (GRANT_LINE.test(e.line)) continue;
         const none = /^["'\s]*NONE\b/i.test(e.words);
         if (none || !e.footing) for (const v of versesOf(e.line)) lacks.set(v, none ? 'NONE' : 'NO FOOTING');
       }
