@@ -19,6 +19,8 @@ type Env = Record<string, string | undefined>;
 const isOn = (name: string): boolean =>
   /^(?:1|true|yes|on)$/i.test(String(((globalThis as { process?: { env?: Env } }).process?.env || {})[name] ?? '').trim());
 export const sheetMendEnabled = (): boolean => isOn('JUDGE_SHEET_CLOSING_MARKS_MENDED_ENABLED');
+/** The first sheet of a judge that can be read is asked for what it lacks, once, also where the first return went to a sheet that could not be read. */
+export const firstReadableSheetReturnEnabled = (): boolean => isOn('FIRST_READABLE_SHEET_RETURN_ENABLED');
 export const faultPlaceNamedEnabled = (): boolean => isOn('JUDGE_SHEET_FAULT_PLACE_NAMED_ENABLED');
 
 const LISTS = ['concede_answers', 'statement_answers', 'violation_answers', 'links', 'answer_checks', 'collisions', 'statement', 'dashboard_acknowledgment'];

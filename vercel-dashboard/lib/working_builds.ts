@@ -204,6 +204,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'CIRCULAR_LIST_MARKERS_DEFENDER_ENABLED',
   // The same for circular reason_quoted and changed_because lines on the Challenger (BUG-TS91-5).
   'CIRCULAR_LIST_MARKERS_CHALLENGER_ENABLED',
+  // A judge whose first sheet could not be read gets, on the first one that can, the one return of every other judge (Wall 22195, 1 a).
+  'FIRST_READABLE_SHEET_RETURN_ENABLED',
 ];
 
 /**

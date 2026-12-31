@@ -62,7 +62,7 @@ const sheet = (side: Side): Any => {
     answer_checks: [met(side, 1), met(side, 2)], collisions: [press(side, 1, 'STANDS', BARE), press(side, 2, 'STANDS', SAID(side))],
   };
 };
-async function judge(side: Side, backs: Any[], parts = false): Promise<{ sent: string[]; outcome: Any }> {
+async function judge(side: Side, backs: Any[], parts = false, first = JSON.stringify(sheet(side))): Promise<{ sent: string[]; outcome: Any }> {
   const sent: string[] = [];
   const cfg = { seat: 'sol', fam: 'openai', api_model: 'judge-model' };
   const cp: Any = {
@@ -74,7 +74,7 @@ async function judge(side: Side, backs: Any[], parts = false): Promise<{ sent: s
     db: { rpc: async () => null, select: async () => [] },
     llm: { call: async (x: Any) => { sent.push(x.messages.at(-1).content); return { text: JSON.stringify(backs[sent.length - 1] ?? {}), usage: {}, elapsed_ms: 1, finish_reason: 'stop' }; } },
   };
-  const p1: Any = await parseAndValidateWaveBjPass1(cp, cfg as Any, 'panel', JSON.stringify(sheet(side)), [{ role: 'user', content: 'x' }], transports, 'PANEL_JUDGING', 'stop');
+  const p1: Any = await parseAndValidateWaveBjPass1(cp, cfg as Any, 'panel', first, [{ role: 'user', content: 'x' }], transports, 'PANEL_JUDGING', 'stop');
   if (!p1.outcome.step2_pending_defects?.length) return { sent, outcome: p1.outcome };
   const r = await runWaveBjStep2RetryInFreshStep(cp, [{ ...p1.outcome, ...(parts ? { sheet_given_in_parts: true } : {}) }], transports, 'PANEL_JUDGING');
   return { sent, outcome: r.updatedOutcomes[0] };
@@ -138,4 +138,14 @@ test('SC-5 a press of several verses names each check of its own link, and no ot
     only(other(side));
     assert.deepEqual(checksOfPress(cl, 'P1', side, sameVerse), []);
   }
+});
+
+test('SC-6 behind a first sheet that nobody could read, the check that only the text of the return names is taken all the same (Wall 22200, 1 b)', async () => {
+  process.env.FIRST_READABLE_SHEET_RETURN_ENABLED = 'true';
+  for (const side of SIDES) {
+    only(side);
+    const more = { ...missed(side), id: 'V2', miss_ground: { ...missed(side).miss_ground, link_words: 'He is of the seed' } };
+    assert.deepEqual(end(await judge(side, [sheet(side), back([open(side)], [missed(side), more])], false, '{"links": ['), side), [2, false, 'UNDERDETERMINED', 'MISSES', 'MEETS', 1, 0]);
+  }
+  process.env.FIRST_READABLE_SHEET_RETURN_ENABLED = '';
 });

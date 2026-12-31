@@ -27,7 +27,7 @@ import { answerCheckConditionEnabled, checkConditionLines, checkStatementIs, nee
 import { answerBesideAnotherGrade, answerBesideGradeLine, approvedKey, concedeRepairsEnabled, linkIdOf } from '../core/concede_repairs.ts';
 import { reasonIsCircular } from '../core/break_words.ts';
 import { decisionStatementsEnabled, layersOfReply, namesBothSides, RESULT_STATEMENT_FORM, resultStatementOf, statementOf, statementText, withStatementOf } from '../core/decision_statements.ts';
-import { mendedLine, readWholeSheet, unreadableSheetReason } from '../core/sheet_mend.ts';
+import { firstReadableSheetReturnEnabled, mendedLine, readWholeSheet, unreadableSheetReason } from '../core/sheet_mend.ts';
 import {
   applyReadersLayersRule,
   blankLayersLine,
@@ -3006,12 +3006,18 @@ async function askForNewLack(p: {
   return { ledger, defects, thread: raw ? [...messages, { role: 'assistant', content: raw }] : p.thread, costs, logs: [log] };
 }
 
+/** Only a sheet that could not be read, or was cut off, stands behind this return: the judge has no ledger yet. */
+const noSheetWasRead = (j: JudgeSeatOutcome): boolean =>
+  !j.verdict_ledger && Boolean(j.step2_pending_defects?.length) && j.step2_pending_defects!.every(d => d.item_id === 'LEDGER');
+
 export async function runWaveBjStep2RetryInFreshStep(
   cp: DebateCheckpoint,
   outcomes: JudgeSeatOutcome[],
   transports: OrchestratorTransports,
   stageLabel: string,
   sharedStepDeadlineMs?: number,
+  /** The return on a first readable sheet: whatever kind the faults are, nothing that was not asked for is taken (Wall 22200, 1 a). */
+  onlyWhatWasAsked = false,
 ): Promise<{
   updatedOutcomes: JudgeSeatOutcome[];
   costs: CallCostEntry[];
@@ -3083,6 +3089,7 @@ export async function runWaveBjStep2RetryInFreshStep(
       let ledger: VerdictLedger | null = null;
       let defects: LedgerDefect[] = [];
       let engineFaults: string[] = [];
+      let firstReadable: JudgeSeatOutcome | null = null;
 
       try {
         const step2ConvKey = `${cp.run_token}:${j.second_judging_used ? 'judge2' : 'judge'}:${seatCfg.seat}`;
@@ -3101,7 +3108,16 @@ export async function runWaveBjStep2RetryInFreshStep(
         costs.push(toCallCostEntry(`${stageLabel}_STEP2_RETRY`, seatCfg.seat, seatCfg.api_model, retryRes));
         retryRaw = retryRes.text;
         retryFinishReason = retryRes.finish_reason ?? null;
-        if (isTruncatedFinishReason(retryFinishReason)) {
+        if (firstReadableSheetReturnEnabled() && noSheetWasRead(j) && !isTruncatedFinishReason(retryFinishReason)) {
+          const read = await parseAndValidateWaveBjPass1(cp, seatCfg as ModelSeatConfig, j.role, retryRaw, retryMsgs, transports, `${stageLabel}_FIRST_READABLE`, retryFinishReason, costs, stepDeadlineMs);
+          if (read.mode === 'wave_bj' && read.ok && read.outcome.verdict_ledger) {
+            firstReadable = { ...j, ...read.outcome, sheet_given_in_parts: true };
+            logs.push(...read.logs);
+          }
+        }
+        if (firstReadable) {
+          defects = firstReadable.step2_pending_defects || [];
+        } else if (isTruncatedFinishReason(retryFinishReason)) {
           const frNorm = String(retryFinishReason || '').trim();
           retryTruncatedReason = `Truncated judge reply on Step 2 retry (finish_reason=${frNorm})`;
           ledger = null;
@@ -3175,6 +3191,13 @@ export async function runWaveBjStep2RetryInFreshStep(
               answer_checks: parsedRetry.answer_checks.filter(isNamed),
               collisions: parsedRetry.collisions.filter(isNamed),
             };
+            if (onlyWhatWasAsked) {
+              const asked = j.step2_pending_defects!;
+              const concedes = parsedRetry.concede_answers?.filter(a => asked.some(d => isB3Defect(d) && d.item_id.trim().toUpperCase() === a.id.trim().toUpperCase()));
+              // The answer to a judge's own statement repeats the grade of its link, so it goes with a link that was asked for.
+              const answers = parsedRetry.statement_answers?.filter(a => isNamed({ id: a.id || '' }) || asked.some(d => isS4Defect(d) && d.item_id === `${a.side}_${a.point}`));
+              parsedRetry = { ...parsedRetry, concede_answers: concedes?.length ? concedes : undefined, statement_answers: answers?.length ? answers : undefined };
+            }
           }
           if (parsedRetry) {
             if (unfinishedSheetOn) parsedRetry = dropConflictingDuplicateGrades(parsedRetry);
@@ -3322,6 +3345,19 @@ export async function runWaveBjStep2RetryInFreshStep(
         }
         return out;
       };
+      if (firstReadable) {
+        // The return went to a sheet that nobody could read. This is the first sheet of this judge, so it is read as every other first sheet is,
+        // and what it lacks is asked for once, for the items at fault alone (Wall 22195, 1 a). The second pass holds a ledger and asks no third time.
+        logSlotProgress(stageLabel, seatCfg.seat, 'step2_retry', Date.now() - rT0, defects.length === 0, `first_readable_lacks=${defects.length}`);
+        if (defects.length === 0) {
+          return preservePhase2OutcomeFields({ ...firstReadable, sheet_given_in_parts: j.sheet_given_in_parts, step2_retry_raw_text: retryRaw });
+        }
+        const once = await runWaveBjStep2RetryInFreshStep(cp, [firstReadable], transports, `${stageLabel}_FIRST_READABLE`, stepDeadlineMs, true);
+        costs.push(...once.costs);
+        logs.push(...once.logs);
+        disqualifiedSlots.push(...once.disqualifiedSlots.map(d => ({ ...d, slot_idx: idx })));
+        return once.updatedOutcomes[0];
+      }
       // The keystone statement is asked for once more and never takes a vote: a return that spoils the sheet is not taken.
       // What a grant without footing or the ground of a "MISSES" still lacks spoils no sheet: that grade stands as cast.
       const spoils = (d: LedgerDefect): boolean => !(grantFootingAsked && (d.code === 'GRANT_FOOTING_RETURN' || d.code === 'MISS_GROUND_RETURN'));
