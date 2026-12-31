@@ -483,7 +483,7 @@ export interface JudgeSeatOutcome {
   not_counted_missing_layers_line?: string | null;
   /** The judge's statement of its result, given with a reconsideration reply; taken where a grade changed. */
   recon_result_statement?: string;
-  /** A grade of that reply was in the end not entered, so the statement speaks of another grade. */
+  /** A grade of that reply was in the end not entered, so the statement speaks of another grade; or Final Oversight brought a later statement. */
   recon_result_statement_older?: boolean;
   /** The approved grounds that this judge was shown, each once: link, kind and line. */
   approved_grounds_shown?: string[];

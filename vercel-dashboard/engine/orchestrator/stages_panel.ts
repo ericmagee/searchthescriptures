@@ -143,6 +143,7 @@ import {
   type FactualAppealClaim,
   type JudgeFactualAppealResult,
 } from '../core/factual_appeal.ts';
+import { olderMarkAfter } from '../core/failed_link_shown.ts';
 import type { BnsFactSpec, GateItemSpec } from '../core/gate.ts';
 import {
   buildGrantsLists,
@@ -9657,6 +9658,7 @@ export async function stagePanelOversightAnswers(
         challenger_conceded_links: derived.challenger_conceded_links,
         engine_result_word: derived.result_word,
         verdict_ledger: applied.ledger,
+        ...olderMarkAfter(j.recon_result_statement, resultGiven, applied.ledger.result_statement),
         derived_outcome: derived,
         conversation_messages: threadAfter,
         phase2_violations: finalViols,

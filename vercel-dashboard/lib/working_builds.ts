@@ -220,6 +220,12 @@ export const WORKING_BUILDS: readonly string[] = [
   'ROUND3_SORT_ROWS_DEFENDER_ENABLED',
   // The same for the verses that the Challenger quoted.
   'ROUND3_SORT_ROWS_CHALLENGER_ENABLED',
+  // The printed sheet says beside a failed Defender link, and before the judge's sentence on its result, why the link failed where its own grade stands (BUG-TS93-6, Wall 22238).
+  'FAILED_LINK_SHOWN_DEFENDER_ENABLED',
+  // The same for a Challenger link.
+  'FAILED_LINK_SHOWN_CHALLENGER_ENABLED',
+  // The stored sentence of Reconsideration is marked older once Final Oversight has brought a later one (Wall 22199 F 3).
+  'OLDER_RESULT_STATEMENT_MARKED_ENABLED',
 ];
 
 /**

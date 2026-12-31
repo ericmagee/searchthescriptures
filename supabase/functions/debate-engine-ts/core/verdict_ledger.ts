@@ -10,6 +10,7 @@
 import { checkVerseOnFor } from './check_verse.ts';
 import { frozenKeystoneEnabled } from './frozen_keystone_words.ts';
 import { challengerLinksWithMissedPress, pressesOnChallengerLinks } from './missed_press_challenger.ts';
+import { type FailedBy, failedByOf, failedLinkMarks, failedLinkShownOn, resultByTheCountLine } from './failed_link_shown.ts';
 import { defenderLinksWithMissedPress, pressesOnDefenderLinks } from './missed_press_defender.ts';
 import { defenderMissesWithoutGround } from './miss_ground_defender.ts';
 import { breakRowsOn, missGroundReadFor, missGroundText, groundKept, withBreakRows, withMissGround, type GroundNotShown } from './miss_ground_field.ts';
@@ -929,6 +930,8 @@ export interface SideStandingLinkSummary {
   failed_links: string[];
   /** The links that failed by a missed press alone, with the missed verses. */
   not_answered_links?: Array<{ id: string; verses: string[] }>;
+  /** Each failed link with every ground beside its own grade, for the printed sheet. */
+  failed_by?: FailedBy[];
   narrowed_links?: string[];
   open_links: string[];
   not_pressed_links: string[];
@@ -6167,11 +6170,16 @@ export function deriveSeatOutcome(
   ];
   const brokenDef = new Set<string>();
   const brokenChal = new Set<string>();
+  const brokenAt = new Map<string, string[]>();
   for (const c of ledger.collisions || []) {
     if (c.not_entered_no_layers || breaksWithoutShowing.some(b => b.id === c.id)) continue;
     for (const [rules, broken] of [[DEFENDER_COUNT_RULES, brokenDef], [CHALLENGER_COUNT_RULES, brokenChal]] as const) {
       const link = c.grade === rules.brokenGrade ? rules.linkOf(c) : null;
-      if (link) broken.add(link.trim().toUpperCase());
+      if (link) {
+        const id = link.trim().toUpperCase();
+        broken.add(id);
+        brokenAt.set(id, [...(brokenAt.get(id) || []), c.id]);
+      }
     }
   }
 
@@ -6211,6 +6219,7 @@ export function deriveSeatOutcome(
     failedLinks: string[];
     narrowedLinks: string[];
     notAnswered: Map<string, string[]>;
+    failedBy: FailedBy[];
   } => {
     const side = rules.side;
     const sideLinks = (ledger.links || []).filter(l => l.side === side);
@@ -6320,6 +6329,7 @@ export function deriveSeatOutcome(
       failedLinks,
       narrowedLinks,
       notAnswered,
+      failedBy: failedLinkShownOn(side) ? failedByOf(failedLinks, brokenAt, enteredConcededSet, missed) : [],
     };
   };
 
@@ -6410,6 +6420,7 @@ export function deriveSeatOutcome(
     sideKeystoneId: string,
     sideKeystoneFailed: boolean,
     notAnswered: Map<string, string[]>,
+    failedBy: FailedBy[],
   ): SideStandingLinkSummary => {
     const side = rules.side;
     const pressedSet = new Set<string>();
@@ -6503,6 +6514,7 @@ export function deriveSeatOutcome(
     return {
       failed_links: failedLinks,
       ...(notAnswered.size > 0 ? { not_answered_links: [...notAnswered].map(([id, verses]) => ({ id, verses })) } : {}),
+      ...(failedBy.length > 0 ? { failed_by: failedBy } : {}),
       ...(narrowedLinks.length > 0 ? { narrowed_links: narrowedLinks } : {}),
       open_links: openLinks,
       not_pressed_links: notPressedLinks,
@@ -6529,6 +6541,7 @@ export function deriveSeatOutcome(
     keystoneId,
     defKeystoneBroken,
     defCalc.notAnswered,
+    defCalc.failedBy,
   );
   const chal_links_summary = buildLinkSummary(
     CHALLENGER_COUNT_RULES,
@@ -6540,6 +6553,7 @@ export function deriveSeatOutcome(
     chalKeystoneId,
     chalKeystoneBroken,
     chalCalc.notAnswered,
+    chalCalc.failedBy,
   );
 
   // `WALL-19991 A` & `WALL-19988 C`: compute chain failure and sheet result FIRST with ZERO change
@@ -6949,6 +6963,7 @@ export function renderLedgerMarkdown(
       )
       .join('');
 
+  const failedBy = { DEFENDER: derived.def_links_summary?.failed_by, CHALLENGER: derived.chal_links_summary?.failed_by };
   const linkLines = (ledger.links || []).map(l => {
     const ks = l.is_keystone ? ' (KEYSTONE)' : '';
     const ne = l.not_entered_no_layers ? ` [${l.not_entered_reason || 'NOT ENTERED: NO LAYERS'}]` : '';
@@ -6957,7 +6972,7 @@ export function renderLedgerMarkdown(
       l.status !== 'CONCEDED' && derived.entered_concedes_standing?.includes(l.id.trim().toUpperCase())
         ? ' [ENTERED CONCEDED: IT COUNTS AS CONCEDED]'
         : '';
-    return `- ${l.side} ${l.id}${ks}: ${l.status}${ne}${footingNotShownMark(l.id, derived.footings_not_shown)}${counts}${l.ground_check ? ` -- ${l.ground_check}` : ''}${tail ? ` -- ${tail}` : ''}${fmtPartChange('link', l.id)}`;
+    return `- ${l.side} ${l.id}${ks}: ${l.status}${ne}${footingNotShownMark(l.id, derived.footings_not_shown)}${counts}${failedLinkMarks(failedBy[l.side], l.id)}${l.ground_check ? ` -- ${l.ground_check}` : ''}${tail ? ` -- ${tail}` : ''}${fmtPartChange('link', l.id)}`;
   });
 
   const fmtRowsAnswered = (entries?: LedgerRowAnsweredEntry[]): string => {
@@ -7209,7 +7224,7 @@ export function renderLedgerMarkdown(
     ...(colLines.length ? colLines : ['- none']),
     ...concedeAnsLines,
     ...statementAnswerLines,
-    ...resultStatementLines(ledger),
+    ...resultStatementLines(ledger, resultByTheCountLine(ledger.links, failedBy)),
     ...layersSendBackLines,
     ...tempLayerStmtLines,
     ...phase2OversightAnsLines,
@@ -7256,11 +7271,12 @@ export function repliedGradesEntered(before: VerdictLedger, after: VerdictLedger
 }
 
 /** The result in the judge's own words, or that it was not given. The labels are the code's. */
-export function resultStatementLines(ledger: VerdictLedger): string[] {
+export function resultStatementLines(ledger: VerdictLedger, byTheCount: string | null = null): string[] {
   if (ledger.result_statement) {
     return [
       '',
       ledger.result_statement_older ? "THE JUDGE'S STATEMENT OF THE RESULT (given before a grade was changed, and not given again)" : "THE JUDGE'S STATEMENT OF THE RESULT",
+      ...(byTheCount ? [byTheCount] : []),
       ledger.result_statement,
     ];
   }
