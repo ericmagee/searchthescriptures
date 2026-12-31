@@ -196,6 +196,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'STANDS_SHOWN_DEFENDER_ENABLED',
   // The same for a Challenger link, in its own words.
   'STANDS_SHOWN_CHALLENGER_ENABLED',
+  // A returned Close of either Challenger replaces the first only where it keeps its length, grants section, C blocks and X lines (Wall 21939 (b)).
+  'CLOSE_RETURN_GUARD_CHALLENGER_ENABLED',
 ];
 
 /**

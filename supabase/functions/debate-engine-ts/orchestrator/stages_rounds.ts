@@ -91,6 +91,7 @@ import {
   type L2TagAuditItem,
 } from '../core/round_audit.ts';
 import { namesTheOracle, numbersOfMarkedReplies, withoutMarkLines } from '../core/marked_replies.ts';
+import { closeReturnGuardOn, lostInReturnedClose } from '../core/close_return_guard.ts';
 import { addedTextsOf, cureLineChallengerEnabled, ownText, roundTextsOf, setIn, standingPageWithRules } from '../core/debater_added_texts.ts';
 import { runAssumeCheckBuild } from '../handlers/assume_check_build.ts';
 import {
@@ -3459,6 +3460,17 @@ export function guardRetryRoundReplacement(
           retry_links: retryLinks,
         };
       }
+    }
+  } else if (roundKey === 'C4' && closeReturnGuardOn()) {
+    const lost = lostInReturnedClose(first, retry);
+    if (lost) {
+      return {
+        text: first,
+        preserved: true,
+        reason: `ROUND_C4B lost part of the Closing Statement (${lost}); preserving first draft`,
+        first_links: firstLinks,
+        retry_links: retryLinks,
+      };
     }
   }
 
