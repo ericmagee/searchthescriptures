@@ -26,7 +26,9 @@ const STEP_BUDGET_MS = 700_000;
 const READING: StageId = 'BAD_TESTIMONY_DASHBOARD';
 /** The reading of the steps taken back has a step of its own: behind the reading of Round 4 it ran out of time (Wall 21580). */
 const beginsAStep = (cp: DebateCheckpoint): boolean =>
-  cp.stage_cursor === 'BAD_TESTIMONY_DASHBOARD_STEP2' && withdrawnStepEnabled() && cp.bad_testimony_dashboard?.phase2_pending_step?.after_round === 4;
+  cp.stage_cursor === 'BAD_TESTIMONY_DASHBOARD_STEP2' &&
+  (withdrawnStepEnabled() || Boolean(cp.bad_testimony_dashboard?.order7_beside?.order7Sort.quoted_rows_missing_sides?.length)) &&
+  cp.bad_testimony_dashboard?.phase2_pending_step?.after_round === 4;
 
 /**
  * Only with the assumption check of Round 3 kept, and on no regrade: else the reading waits for that check, as before.

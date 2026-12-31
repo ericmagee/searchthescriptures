@@ -2,6 +2,7 @@ import { correctedItLine, noBesideAgreeLine, ownSheetQuestionsEnabled, ownSheetQ
 import { givenFactApart, withGivenFactAudit } from './given_fact.ts';
 import { sameTestBinds } from './same_measure.ts';
 import { layQuotedRows, samePerson, twoPartFactEnabled, twoPartFactOnFor, withTwoPartFact, type QuotedRows } from './two_part_fact.ts';
+import type { WholeRoundsJoin } from './keystone_rounds_whole.ts';
 import { markedSentenceOf, withoutActMark, type ApprovedActs } from './declared_act.ts';
 import { answerRefused, refusedLineOf, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
 import { displaySeatName } from './model_display_names.ts';
@@ -1259,6 +1260,8 @@ export interface Order7SortState {
   agreed_line_facts_by_side: Record<BadTestimonySide, string[]>;
   held_sendback_error?: boolean;
   layers_enforced?: boolean;
+  /** Sides whose quoted rows could not be laid when this sort ran (no check of the quotations yet, or lookup failed). */
+  quoted_rows_missing_sides?: BadTestimonySide[];
 }
 
 export interface Order7KeystoneItem {
@@ -1573,6 +1576,8 @@ export interface Order7ReadBeside {
   warnings: string[];
   /** The notes of a side whose reading is not complete, before the words on the entries of the round. */
   notes: string[];
+  /** Whole-rounds keystone joins already computed beside Step 1, preserved if STEP2 re-reads line facts alone. */
+  wholeRounds?: Partial<Record<BadTestimonySide, WholeRoundsJoin>>;
 }
 
 export const PENDING_APPROVAL_BAD_TESTIMONY_PROMPTS: Readonly<BadTestimonyDashboardPrompts> = {
