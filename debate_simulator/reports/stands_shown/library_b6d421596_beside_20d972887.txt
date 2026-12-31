@@ -1,0 +1,348 @@
+DIFFERS  after_the_rounds: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  again_false_challenger: outcome the same, null ; the head is the same; 7 pages; ENDED STOPPED BY THE SIMULATOR and STOPPED BY THE SIMULATOR
+DIFFERS  again_false_defender: outcome the same, null ; the head is the same; 7 pages; ENDED STOPPED BY THE SIMULATOR and STOPPED BY THE SIMULATOR
+DIFFERS  again_true_challenger: outcome the same, null ; the head is the same; 7 pages; ENDED STOPPED BY THE SIMULATOR and STOPPED BY THE SIMULATOR
+DIFFERS  again_true_defender: outcome the same, null ; the head is the same; 7 pages; ENDED STOPPED BY THE SIMULATOR and STOPPED BY THE SIMULATOR
+DIFFERS  alarm_own_change: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  all_undecided_12-27: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 39 pages
+DIFFERS  alternate_refused: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 33 pages
+DIFFERS  bad_testimony_counts: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  break_agreed_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  break_agreed_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 30 pages
+DIFFERS  break_given_up_unopened_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  break_given_up_unopened_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  break_meets_row_left_out_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  break_meets_row_left_out_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 30 pages
+DIFFERS  break_meets_shown_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  break_meets_shown_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 30 pages
+DIFFERS  break_returned_12-25: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  break_returned_12-26: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  break_returned_12-27: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  break_returned_12-28: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  break_returned_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  break_rows_given_alarm_held_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  break_rows_given_alarm_held_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  break_rows_given_alarm_held_other_grade_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  break_rows_given_alarm_held_other_grade_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  break_rows_given_corrected_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  break_rows_given_corrected_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  break_rows_given_corrected_other_grade_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  break_rows_given_corrected_other_grade_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  break_rows_given_held_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  break_rows_given_held_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  break_rows_given_held_other_grade_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  break_rows_given_held_other_grade_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  break_rows_given_overseen_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  break_rows_given_overseen_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  break_rows_given_overseen_other_grade_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  break_rows_given_overseen_other_grade_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  break_rows_given_whole_sheet_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  break_rows_given_whole_sheet_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  break_rows_kept_accepted_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  break_rows_kept_accepted_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  break_rows_kept_final_oversight_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  break_rows_kept_final_oversight_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  break_rows_kept_parts_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  break_rows_kept_parts_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  break_rows_kept_reconsideration_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 25 pages
+DIFFERS  break_rows_kept_reconsideration_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 25 pages
+DIFFERS  break_rows_kept_returned_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  break_rows_kept_returned_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  break_rows_kept_violation_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 30 pages
+DIFFERS  break_rows_kept_violation_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 30 pages
+DIFFERS  challenger_link_broken: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+SAME     charge_oracle_round3
+SAME     charge_plain_round2
+DIFFERS  charge_sides_changed: outcome the same, null ; the head is the same; 3 pages; ENDED SYNTHESIS and SYNTHESIS
+DIFFERS  circular_test_asked: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 37 pages
+DIFFERS  circular_test_never_shown: outcome the same, null ; the head is the same; 27 pages; ENDED PANEL_LAYERS_SECOND_JUDGING and PANEL_LAYERS_SECOND_JUDGING
+DIFFERS  cleared_and_other_class_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  cleared_and_other_class_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  cleared_by_both_12-28_1901: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 58 pages
+DIFFERS  cleared_by_both_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  cleared_by_both_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  cleared_by_one_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  cleared_by_one_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  cleared_other_class_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  cleared_other_class_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  cleared_then_other_class_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  cleared_then_other_class_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  cleared_twice_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  cleared_twice_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  cleared_two_lines_free_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  cleared_two_lines_free_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  cleared_two_lines_held_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  cleared_two_lines_held_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  cleared_without_layers_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  cleared_without_layers_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  collapse_12-25: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 43 pages
+DIFFERS  cure_heads_line_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 35 pages
+DIFFERS  cure_heads_link_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 35 pages
+DIFFERS  d4_both_hold: outcome the same, CHALLENGER PREVAILS 2-1; the head is the same; 39 pages
+DIFFERS  d4_both_hold_d4_alone: outcome the same, CHALLENGER PREVAILS 2-1; the head is the same; 39 pages
+DIFFERS  d4_spark_holds: outcome the same, DEFENDER PREVAILS 2-1; the head is the same; 40 pages
+DIFFERS  d4_terra_holds: outcome the same, DEFENDER PREVAILS 2-1; the head is the same; 40 pages
+SAME     dashboard_12-25
+DIFFERS  dashboard_12-25_1329_fact_whole: outcome the same, DEFENDER PREVAILS 2-1; the head is the same; 63 pages
+DIFFERS  dashboard_12-25_1329_terra_sort_whole: outcome the same, DEFENDER PREVAILS 2-1; the head is the same; 63 pages
+DIFFERS  dashboard_12-25_1329_whole: outcome the same, DEFENDER PREVAILS 2-1; the head is the same; 62 pages
+SAME     dashboard_12-25_fact_sorted_other
+SAME     dashboard_12-27
+DIFFERS  dashboard_12-27_0656_fact_whole: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 42 pages
+DIFFERS  dashboard_12-27_0656_terra_sort_whole: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 42 pages
+DIFFERS  dashboard_12-27_0656_whole: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 39 pages
+DIFFERS  dashboard_12-28_0818_fact_whole: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 40 pages
+DIFFERS  dashboard_12-28_0818_terra_sort_whole: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 40 pages
+DIFFERS  dashboard_12-28_0818_whole: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 40 pages
+DIFFERS  dashboard_12-29_1104_fact_whole: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 40 pages
+DIFFERS  dashboard_12-29_1104_terra_sort_whole: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 40 pages
+DIFFERS  dashboard_12-29_1104_whole: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 41 pages
+SAME     dashboard_12-30
+SAME     dashboard_12-30_fact_as_12-29
+SAME     dashboard_12-30_fact_one_line
+SAME     dashboard_12-30_fact_sort_alone
+DIFFERS  dashboard_12-30_fact_whole: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 41 pages
+DIFFERS  dashboard_12-30_terra_sort_whole: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 41 pages
+DIFFERS  dashboard_12-30_whole: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 41 pages
+DIFFERS  defender_loses: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  escaped_quote: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  factual_appeal: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  fault_inner_round_tag: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  first_panel: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  fit_12-26_0849_turned_free: outcome the same, null ; the head is the same; 28 pages; ENDED ENFORCERS and ENFORCERS
+DIFFERS  fit_12-29_1104_turned_free: outcome the same, null ; the head is the same; 38 pages; ENDED ENFORCERS and ENFORCERS
+DIFFERS  fit_12-30_0712_turned_free: outcome the same, null ; the head is the same; 38 pages; ENDED ENFORCERS and ENFORCERS
+DIFFERS  fit_12-30_2015_turned_free: outcome the same, null ; the head is the same; 34 pages; ENDED ENFORCERS and ENFORCERS
+DIFFERS  footing_circular_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  footing_circular_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  footing_given_when_asked_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  footing_given_when_asked_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  footing_graded_again_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  footing_graded_again_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  footing_keystone_shown_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  footing_keystone_shown_defender: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 34 pages
+DIFFERS  footing_keystone_two_named_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  footing_keystone_two_named_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  footing_old_words_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  footing_old_words_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  footing_shown_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  footing_shown_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  footing_two_named_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  footing_two_named_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  frozen_changed_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  frozen_changed_defender: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 35 pages
+DIFFERS  frozen_kept: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  frozen_mistype_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  frozen_mistype_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  frozen_no_answer_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  frozen_no_answer_defender: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 33 pages
+DIFFERS  frozen_none_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  frozen_none_defender: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 33 pages
+DIFFERS  frozen_null_both: outcome the same, UNDERDETERMINED 0-0-3; the head is the same; 24 pages
+DIFFERS  frozen_null_charge_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  frozen_null_charge_defender: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 33 pages
+DIFFERS  frozen_null_defender_not_pressed: outcome the same, UNDERDETERMINED 0-0-3; the head is the same; 27 pages
+DIFFERS  frozen_null_sort_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  frozen_null_sort_defender: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 33 pages
+DIFFERS  frozen_null_testimony_both: outcome the same, UNDERDETERMINED 0-0-3; the head is the same; 25 pages
+DIFFERS  frozen_null_testimony_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  frozen_null_testimony_defender: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 33 pages
+DIFFERS  given_fact_challenger_enforcer_against: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 36 pages
+DIFFERS  given_fact_challenger_enforcer_agrees: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 36 pages
+DIFFERS  given_fact_defender_enforcer_against: outcome the same, CHALLENGER PREVAILS 2-1; the head is the same; 32 pages
+DIFFERS  given_fact_defender_enforcer_agrees: outcome the same, CHALLENGER PREVAILS 2-1; the head is the same; 32 pages
+DIFFERS  grant_footing_12-27_0656_chatgpt_free: outcome the same, null ; the head is the same; 29 pages; ENDED ENFORCERS and ENFORCERS
+DIFFERS  grant_footing_12-28_1901_chatgpt_free: outcome the same, null ; the head is the same; 39 pages; ENDED ENFORCERS and ENFORCERS
+DIFFERS  grant_footing_12-30_0712_chatgpt_free: outcome the same, null ; the head is the same; 30 pages; ENDED ENFORCERS and ENFORCERS
+DIFFERS  grant_footing_12-30_2015_chatgpt_free: outcome the same, null ; result, undecided; 23 pages; ENDED ENFORCERS and ENFORCERS
+DIFFERS  grant_footing_12-30_2015_reply_asis_free: outcome the same, null ; result, undecided; 16 pages; ENDED STOPPED BY THE SIMULATOR and STOPPED BY THE SIMULATOR
+DIFFERS  grant_footing_12-30_2015_reply_named_free: outcome the same, null ; result, undecided; 23 pages; ENDED ENFORCERS and ENFORCERS
+DIFFERS  grant_oracle_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 37 pages
+DIFFERS  grant_oracle_challenger_said_yes: outcome the same, null ; the head is the same; 2 pages
+DIFFERS  grant_oracle_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  grant_oracle_defender_said_yes: outcome the same, null ; the head is the same; 2 pages
+DIFFERS  grant_plain_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  grant_plain_challenger_said_yes: outcome the same, null ; the head is the same; 2 pages
+DIFFERS  grant_plain_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 40 pages
+DIFFERS  grant_plain_defender_said_yes: outcome the same, null ; the head is the same; 2 pages
+DIFFERS  ground_given_alarm_held_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 30 pages
+DIFFERS  ground_given_alarm_held_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 30 pages
+DIFFERS  ground_given_alarm_held_other_grade_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 30 pages
+DIFFERS  ground_given_alarm_held_other_grade_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 30 pages
+DIFFERS  ground_given_central_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  ground_given_central_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  ground_given_central_other_grade_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  ground_given_central_other_grade_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  ground_given_corrected_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  ground_given_corrected_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  ground_given_corrected_other_grade_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  ground_given_corrected_other_grade_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  ground_given_held_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  ground_given_held_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  ground_given_held_other_grade_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  ground_given_held_other_grade_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  ground_given_overseen_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  ground_given_overseen_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  ground_given_overseen_other_grade_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  ground_given_overseen_other_grade_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  ground_given_rows_alone_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  ground_given_rows_alone_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  ground_given_whole_sheet_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  ground_given_whole_sheet_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  ground_kept_accepted_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  ground_kept_accepted_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  ground_kept_circular_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  ground_kept_circular_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  ground_kept_final_oversight_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  ground_kept_final_oversight_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  ground_kept_first_sheet_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 30 pages
+DIFFERS  ground_kept_first_sheet_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 30 pages
+DIFFERS  ground_kept_last_control_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 30 pages
+DIFFERS  ground_kept_parts_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 30 pages
+DIFFERS  ground_kept_parts_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 30 pages
+DIFFERS  ground_kept_reconsideration_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 25 pages
+DIFFERS  ground_kept_reconsideration_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  ground_kept_returned_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  ground_kept_returned_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  ground_kept_violation_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  ground_kept_violation_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  ground_kept_violation_rows_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  ground_kept_violation_rows_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  judge_lost: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  judge_lost_first_call: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  judge_lost_second_call: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  kept_false_verse_charge_round_quote: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 30 pages
+DIFFERS  kept_oversight_extra_bracket: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  kept_oversight_veto_undecided: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  kept_recon_partial_return: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 33 pages
+DIFFERS  kept_recon_undecided_no_open: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  keystone_line_both_ways_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  keystone_line_both_ways_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  keystone_line_charged_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  keystone_line_charged_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  keystone_line_elsewhere_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  keystone_line_elsewhere_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  keystone_line_entered_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  keystone_line_entered_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  keystone_line_on_page_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  keystone_line_on_page_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  keystone_line_one_reader_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  keystone_line_one_reader_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  keystone_line_restates_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  keystone_line_restates_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  keystone_lines_fact_lifted_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 37 pages
+DIFFERS  keystone_lines_fact_lifted_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 45 pages
+DIFFERS  keystone_lines_fact_one_left_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 37 pages
+DIFFERS  keystone_lines_fact_refused_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 37 pages
+DIFFERS  keystone_lines_fact_refused_defender: outcome the same, UNDERDETERMINED 0-0-3; the head is the same; 39 pages
+DIFFERS  keystone_lines_fact_wrong_ground_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 37 pages
+DIFFERS  keystone_lines_fact_wrong_ground_defender: outcome the same, UNDERDETERMINED 0-0-3; the head is the same; 39 pages
+DIFFERS  keystone_lines_own_lifted_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  keystone_lines_own_refused_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  keystone_own_words_defender: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 35 pages
+DIFFERS  keystone_own_words_one_reader_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  keystone_press_12-28_0818_sol_free: outcome the same, null ; the head is the same; 33 pages; ENDED ENFORCERS and ENFORCERS
+DIFFERS  keystone_press_12-29_1104_whole_free: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 41 pages
+DIFFERS  keystone_press_12-29_1731_chatgpt_free: outcome the same, null ; the head is the same; 34 pages; ENDED ENFORCERS and ENFORCERS
+DIFFERS  keystone_press_12-30_0712_chatgpt_free: outcome the same, null ; the head is the same; 30 pages; ENDED ENFORCERS and ENFORCERS
+DIFFERS  keystone_press_12-30_2015_chatgpt_free: outcome the same, null ; result, undecided; 23 pages; ENDED ENFORCERS and ENFORCERS
+DIFFERS  keystone_press_12-30_2015_sol_free: outcome the same, null ; result, undecided; 23 pages; ENDED ENFORCERS and ENFORCERS
+DIFFERS  late_and_cut: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  layers_left_out: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  link2_narrowed_c5_named: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  made_saul: outcome the same, null ; the head is the same; 15 pages; ENDED PANEL_CURING and PANEL_CURING
+DIFFERS  miss_bare_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  miss_bare_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  miss_broken_too_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  miss_broken_too_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  miss_conceded_too_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  miss_conceded_too_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  miss_eighth_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  miss_eighth_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  miss_keystone_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  miss_keystone_defender: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 34 pages
+DIFFERS  miss_narrowed_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  miss_narrowed_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  miss_ninth_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  miss_ninth_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  miss_null_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  miss_null_defender: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  miss_null_other_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  miss_null_other_defender: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  miss_one_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  miss_one_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  miss_one_judge_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 33 pages
+DIFFERS  miss_one_judge_defender: outcome the same, DEFENDER PREVAILS 2-1; the head is the same; 35 pages
+DIFFERS  miss_silent_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  miss_silent_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  miss_taken_back_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  miss_taken_back_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  miss_two_links_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  miss_two_links_defender: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 34 pages
+DIFFERS  miss_two_verses_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  miss_two_verses_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  new_lack_12-30_2015_cut_off_free: outcome the same, null ; result, undecided; 24 pages; ENDED ENFORCERS and ENFORCERS
+DIFFERS  new_lack_12-30_2015_meets_free: outcome the same, null ; result, undecided; 24 pages; ENDED ENFORCERS and ENFORCERS
+DIFFERS  new_lack_12-30_2015_named_free: outcome the same, null ; result, undecided; 24 pages; ENDED ENFORCERS and ENFORCERS
+DIFFERS  new_lack_12-30_2015_still_out_free: outcome the same, null ; result, undecided; 24 pages; ENDED ENFORCERS and ENFORCERS
+DIFFERS  one_judge_against: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  open_press_one_judge_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 33 pages
+DIFFERS  open_press_one_judge_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 33 pages
+DIFFERS  oracle_challenges: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 38 pages
+DIFFERS  oracle_challenges_frozen: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 38 pages
+DIFFERS  override_approved: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 33 pages
+DIFFERS  override_refused: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  p6_bracket_short: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  p6_bracket_wrong: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  p6_cut: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 26 pages
+DIFFERS  p6_live_form: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 39 pages
+DIFFERS  p6_live_open_quote: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 39 pages
+DIFFERS  p6_live_two_short: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 39 pages
+DIFFERS  p6_two_violations_dropped: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 39 pages
+DIFFERS  question_round: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  returns_c_12-25_1329_free: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 29 pages
+DIFFERS  returns_c_12-30_0712_free: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 35 pages
+DIFFERS  run92_one_judge_breaks_whole: outcome the same, DEFENDER PREVAILS 2-1; the head is the same; 32 pages
+DIFFERS  run92_two_judges_break: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 33 pages
+DIFFERS  run92_two_judges_break_whole: outcome the same, CHALLENGER PREVAILS 2-1; the head is the same; 27 pages
+DIFFERS  run92_two_judges_break_whole_enforcer_against: outcome the same, CHALLENGER PREVAILS 2-1; the head is the same; 29 pages
+DIFFERS  same_test_fault_says_yes_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  same_test_no_fault_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  same_test_no_fault_defender: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  split_fact_check_there: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 41 pages
+DIFFERS  split_fact_from_last_close: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 41 pages
+DIFFERS  start_here: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+DIFFERS  step_again_after_closes_12-27: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  step_again_readers_12-27: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  step_again_readers_part_12-27: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  step_beside_null_challenger: outcome the same, UNDERDETERMINED 0-0-3; the head is the same; 27 pages
+DIFFERS  step_beside_null_defender: outcome the same, UNDERDETERMINED 0-0-3; the head is the same; 27 pages
+SAME     step_cured_12-27
+DIFFERS  step_cured_keystone_12-28: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+SAME     step_laying_lines_12-27
+SAME     step_no_cure_12-27
+DIFFERS  step_no_cure_verdict_12-27: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 28 pages
+DIFFERS  step_override_approved_12-27: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 37 pages
+DIFFERS  step_override_refused_12-27: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 37 pages
+DIFFERS  step_reader_lost_12-27: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 31 pages
+SAME     step_readers_part_12-27
+DIFFERS  step_under_null_both: outcome the same, UNDERDETERMINED 0-0-3; the head is the same; 32 pages
+DIFFERS  step_under_null_challenger: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+DIFFERS  step_under_null_defender: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 33 pages
+DIFFERS  stored_12-24_2220: outcome the same, UNDERDETERMINED 0-0-3; the head is the same; 73 pages
+DIFFERS  stored_12-25_0004: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 60 pages
+DIFFERS  stored_12-25_0233: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 50 pages
+DIFFERS  stored_12-25_1329: outcome the same, DEFENDER PREVAILS 2-1; the head is the same; 61 pages
+DIFFERS  stored_12-26_0849: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 48 pages
+DIFFERS  stored_12-28: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 40 pages
+DIFFERS  stored_12-28_1901: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 58 pages
+DIFFERS  stored_12-28_2124: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 51 pages
+DIFFERS  stored_12-29_1104: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 41 pages
+DIFFERS  stored_12-29_1731: outcome the same, CHALLENGER PREVAILS 3-0; the head is the same; 42 pages
+DIFFERS  stored_12-30_0712: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 41 pages
+DIFFERS  stored_12-30_2015: outcome the same, DEFENDER PREVAILS 3-0; result, undecided; 30 pages
+DIFFERS  whole_debate: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 32 pages
+DIFFERS  with_the_save: outcome the same, DEFENDER PREVAILS 3-0; the head is the same; 27 pages
+
+b6d421596 and 20d972887: 13 the same, 332 differ: after_the_rounds, again_false_challenger, again_false_defender, again_true_challenger, again_true_defender, alarm_own_change, all_undecided_12-27, alternate_refused, bad_testimony_counts, break_agreed_challenger, break_agreed_defender, break_given_up_unopened_challenger, break_given_up_unopened_defender, break_meets_row_left_out_challenger, break_meets_row_left_out_defender, break_meets_shown_challenger, break_meets_shown_defender, break_returned_12-25, break_returned_12-26, break_returned_12-27, break_returned_12-28, break_returned_challenger, break_rows_given_alarm_held_challenger, break_rows_given_alarm_held_defender, break_rows_given_alarm_held_other_grade_challenger, break_rows_given_alarm_held_other_grade_defender, break_rows_given_corrected_challenger, break_rows_given_corrected_defender, break_rows_given_corrected_other_grade_challenger, break_rows_given_corrected_other_grade_defender, break_rows_given_held_challenger, break_rows_given_held_defender, break_rows_given_held_other_grade_challenger, break_rows_given_held_other_grade_defender, break_rows_given_overseen_challenger, break_rows_given_overseen_defender, break_rows_given_overseen_other_grade_challenger, break_rows_given_overseen_other_grade_defender, break_rows_given_whole_sheet_challenger, break_rows_given_whole_sheet_defender, break_rows_kept_accepted_challenger, break_rows_kept_accepted_defender, break_rows_kept_final_oversight_challenger, break_rows_kept_final_oversight_defender, break_rows_kept_parts_challenger, break_rows_kept_parts_defender, break_rows_kept_reconsideration_challenger, break_rows_kept_reconsideration_defender, break_rows_kept_returned_challenger, break_rows_kept_returned_defender, break_rows_kept_violation_challenger, break_rows_kept_violation_defender, challenger_link_broken, charge_sides_changed, circular_test_asked, circular_test_never_shown, cleared_and_other_class_challenger, cleared_and_other_class_defender, cleared_by_both_12-28_1901, cleared_by_both_challenger, cleared_by_both_defender, cleared_by_one_challenger, cleared_by_one_defender, cleared_other_class_challenger, cleared_other_class_defender, cleared_then_other_class_challenger, cleared_then_other_class_defender, cleared_twice_challenger, cleared_twice_defender, cleared_two_lines_free_challenger, cleared_two_lines_free_defender, cleared_two_lines_held_challenger, cleared_two_lines_held_defender, cleared_without_layers_challenger, cleared_without_layers_defender, collapse_12-25, cure_heads_line_challenger, cure_heads_link_challenger, d4_both_hold, d4_both_hold_d4_alone, d4_spark_holds, d4_terra_holds, dashboard_12-25_1329_fact_whole, dashboard_12-25_1329_terra_sort_whole, dashboard_12-25_1329_whole, dashboard_12-27_0656_fact_whole, dashboard_12-27_0656_terra_sort_whole, dashboard_12-27_0656_whole, dashboard_12-28_0818_fact_whole, dashboard_12-28_0818_terra_sort_whole, dashboard_12-28_0818_whole, dashboard_12-29_1104_fact_whole, dashboard_12-29_1104_terra_sort_whole, dashboard_12-29_1104_whole, dashboard_12-30_fact_whole, dashboard_12-30_terra_sort_whole, dashboard_12-30_whole, defender_loses, escaped_quote, factual_appeal, fault_inner_round_tag, first_panel, fit_12-26_0849_turned_free, fit_12-29_1104_turned_free, fit_12-30_0712_turned_free, fit_12-30_2015_turned_free, footing_circular_challenger, footing_circular_defender, footing_given_when_asked_challenger, footing_given_when_asked_defender, footing_graded_again_challenger, footing_graded_again_defender, footing_keystone_shown_challenger, footing_keystone_shown_defender, footing_keystone_two_named_challenger, footing_keystone_two_named_defender, footing_old_words_challenger, footing_old_words_defender, footing_shown_challenger, footing_shown_defender, footing_two_named_challenger, footing_two_named_defender, frozen_changed_challenger, frozen_changed_defender, frozen_kept, frozen_mistype_challenger, frozen_mistype_defender, frozen_no_answer_challenger, frozen_no_answer_defender, frozen_none_challenger, frozen_none_defender, frozen_null_both, frozen_null_charge_challenger, frozen_null_charge_defender, frozen_null_defender_not_pressed, frozen_null_sort_challenger, frozen_null_sort_defender, frozen_null_testimony_both, frozen_null_testimony_challenger, frozen_null_testimony_defender, given_fact_challenger_enforcer_against, given_fact_challenger_enforcer_agrees, given_fact_defender_enforcer_against, given_fact_defender_enforcer_agrees, grant_footing_12-27_0656_chatgpt_free, grant_footing_12-28_1901_chatgpt_free, grant_footing_12-30_0712_chatgpt_free, grant_footing_12-30_2015_chatgpt_free, grant_footing_12-30_2015_reply_asis_free, grant_footing_12-30_2015_reply_named_free, grant_oracle_challenger, grant_oracle_challenger_said_yes, grant_oracle_defender, grant_oracle_defender_said_yes, grant_plain_challenger, grant_plain_challenger_said_yes, grant_plain_defender, grant_plain_defender_said_yes, ground_given_alarm_held_challenger, ground_given_alarm_held_defender, ground_given_alarm_held_other_grade_challenger, ground_given_alarm_held_other_grade_defender, ground_given_central_challenger, ground_given_central_defender, ground_given_central_other_grade_challenger, ground_given_central_other_grade_defender, ground_given_corrected_challenger, ground_given_corrected_defender, ground_given_corrected_other_grade_challenger, ground_given_corrected_other_grade_defender, ground_given_held_challenger, ground_given_held_defender, ground_given_held_other_grade_challenger, ground_given_held_other_grade_defender, ground_given_overseen_challenger, ground_given_overseen_defender, ground_given_overseen_other_grade_challenger, ground_given_overseen_other_grade_defender, ground_given_rows_alone_challenger, ground_given_rows_alone_defender, ground_given_whole_sheet_challenger, ground_given_whole_sheet_defender, ground_kept_accepted_challenger, ground_kept_accepted_defender, ground_kept_circular_challenger, ground_kept_circular_defender, ground_kept_final_oversight_challenger, ground_kept_final_oversight_defender, ground_kept_first_sheet_challenger, ground_kept_first_sheet_defender, ground_kept_last_control_challenger, ground_kept_parts_challenger, ground_kept_parts_defender, ground_kept_reconsideration_challenger, ground_kept_reconsideration_defender, ground_kept_returned_challenger, ground_kept_returned_defender, ground_kept_violation_challenger, ground_kept_violation_defender, ground_kept_violation_rows_challenger, ground_kept_violation_rows_defender, judge_lost, judge_lost_first_call, judge_lost_second_call, kept_false_verse_charge_round_quote, kept_oversight_extra_bracket, kept_oversight_veto_undecided, kept_recon_partial_return, kept_recon_undecided_no_open, keystone_line_both_ways_challenger, keystone_line_both_ways_defender, keystone_line_charged_challenger, keystone_line_charged_defender, keystone_line_elsewhere_challenger, keystone_line_elsewhere_defender, keystone_line_entered_challenger, keystone_line_entered_defender, keystone_line_on_page_challenger, keystone_line_on_page_defender, keystone_line_one_reader_challenger, keystone_line_one_reader_defender, keystone_line_restates_challenger, keystone_line_restates_defender, keystone_lines_fact_lifted_challenger, keystone_lines_fact_lifted_defender, keystone_lines_fact_one_left_challenger, keystone_lines_fact_refused_challenger, keystone_lines_fact_refused_defender, keystone_lines_fact_wrong_ground_challenger, keystone_lines_fact_wrong_ground_defender, keystone_lines_own_lifted_challenger, keystone_lines_own_refused_challenger, keystone_own_words_defender, keystone_own_words_one_reader_defender, keystone_press_12-28_0818_sol_free, keystone_press_12-29_1104_whole_free, keystone_press_12-29_1731_chatgpt_free, keystone_press_12-30_0712_chatgpt_free, keystone_press_12-30_2015_chatgpt_free, keystone_press_12-30_2015_sol_free, late_and_cut, layers_left_out, link2_narrowed_c5_named, made_saul, miss_bare_challenger, miss_bare_defender, miss_broken_too_challenger, miss_broken_too_defender, miss_conceded_too_challenger, miss_conceded_too_defender, miss_eighth_challenger, miss_eighth_defender, miss_keystone_challenger, miss_keystone_defender, miss_narrowed_challenger, miss_narrowed_defender, miss_ninth_challenger, miss_ninth_defender, miss_null_challenger, miss_null_defender, miss_null_other_challenger, miss_null_other_defender, miss_one_challenger, miss_one_defender, miss_one_judge_challenger, miss_one_judge_defender, miss_silent_challenger, miss_silent_defender, miss_taken_back_challenger, miss_taken_back_defender, miss_two_links_challenger, miss_two_links_defender, miss_two_verses_challenger, miss_two_verses_defender, new_lack_12-30_2015_cut_off_free, new_lack_12-30_2015_meets_free, new_lack_12-30_2015_named_free, new_lack_12-30_2015_still_out_free, one_judge_against, open_press_one_judge_challenger, open_press_one_judge_defender, oracle_challenges, oracle_challenges_frozen, override_approved, override_refused, p6_bracket_short, p6_bracket_wrong, p6_cut, p6_live_form, p6_live_open_quote, p6_live_two_short, p6_two_violations_dropped, question_round, returns_c_12-25_1329_free, returns_c_12-30_0712_free, run92_one_judge_breaks_whole, run92_two_judges_break, run92_two_judges_break_whole, run92_two_judges_break_whole_enforcer_against, same_test_fault_says_yes_challenger, same_test_no_fault_challenger, same_test_no_fault_defender, split_fact_check_there, split_fact_from_last_close, start_here, step_again_after_closes_12-27, step_again_readers_12-27, step_again_readers_part_12-27, step_beside_null_challenger, step_beside_null_defender, step_cured_keystone_12-28, step_no_cure_verdict_12-27, step_override_approved_12-27, step_override_refused_12-27, step_reader_lost_12-27, step_under_null_both, step_under_null_challenger, step_under_null_defender, stored_12-24_2220, stored_12-25_0004, stored_12-25_0233, stored_12-25_1329, stored_12-26_0849, stored_12-28, stored_12-28_1901, stored_12-28_2124, stored_12-29_1104, stored_12-29_1731, stored_12-30_0712, stored_12-30_2015, whole_debate, with_the_save
+exit 0
