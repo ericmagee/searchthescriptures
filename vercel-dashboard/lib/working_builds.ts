@@ -192,6 +192,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'KEYSTONE_PRESS_DEFENDER_ENABLED',
   // The same for the Challenger keystone, in its own words.
   'KEYSTONE_PRESS_CHALLENGER_ENABLED',
+  // The same question where a judge comes to that STANDS only at the reconsideration or in its answers to Final Oversight (Wall 21949 A).
+  'KEYSTONE_PRESS_LATE_DEFENDER_ENABLED',
+  // The same for the Challenger keystone.
+  'KEYSTONE_PRESS_LATE_CHALLENGER_ENABLED',
 ];
 
 /**

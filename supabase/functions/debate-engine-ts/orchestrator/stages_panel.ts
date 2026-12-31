@@ -1,6 +1,7 @@
 import { standsGroundsLeft } from '../core/stands_grounds.ts';
 import { pressReasonLeft } from '../core/press_reason.ts';
 import { keystonePressLeft } from '../core/keystone_press.ts';
+import { lateKeystonePressDefects, waitsForLateKeystonePress } from '../core/keystone_press_late.ts';
 import { approvedActsOf, withDeclaredActs } from '../core/declared_act.ts';
 import { frozenKeystoneEnabled, nullKeystones } from '../core/frozen_keystone.ts';
 import { missedPressFailsChallengerLinkEnabled, pressesOnChallengerLinks } from '../core/missed_press_challenger.ts';
@@ -333,6 +334,7 @@ import {
   stripLeadingPsalmTitle,
   stripStatementOptionalVerseBrackets,
   TEMP_LAYER_STATEMENT_L4_MAX_CHARS,
+  pressesByLink,
   validateJudgeLedger,
   validateJudgeStatement,
   type CanonicalChecklist,
@@ -8973,7 +8975,7 @@ async function runWaveBjReconsiderationAndOversight(
       ov.pendingOversightFindingsBySeat && Object.keys(ov.pendingOversightFindingsBySeat).length > 0,
     );
     const mergedOvWarnings1 = [...(cpAfterRecon.warnings || []), ...(ov.anchorWarnings || [])];
-    return {
+    return withLateKeystonePress({
       ...cpAfterRecon,
       ...(ov.badTestimonyDashboard !== (cpAfterRecon.bad_testimony_dashboard ?? null)
         ? { bad_testimony_dashboard: ov.badTestimonyDashboard }
@@ -9000,7 +9002,7 @@ async function runWaveBjReconsiderationAndOversight(
         : removedCount > 0
           ? 'ALTERNATE_PASS_1'
           : postAlternatesNextStage(cp),
-    };
+    });
   }
 
   const ov = await runWaveBjOversightPhaseForOutcomes(
@@ -9016,7 +9018,7 @@ async function runWaveBjReconsiderationAndOversight(
     ov.pendingOversightFindingsBySeat && Object.keys(ov.pendingOversightFindingsBySeat).length > 0,
   );
   const mergedOvWarnings2 = [...(cp.warnings || []), ...(ov.anchorWarnings || [])];
-  return {
+  return withLateKeystonePress({
     ...cp,
     ...(ov.badTestimonyDashboard !== (cp.bad_testimony_dashboard ?? null)
       ? { bad_testimony_dashboard: ov.badTestimonyDashboard }
@@ -9038,6 +9040,77 @@ async function runWaveBjReconsiderationAndOversight(
       : removedCount > 0
         ? 'ALTERNATE_PASS_1'
         : postAlternatesNextStage(cp),
+  });
+}
+
+/**
+ * The last question to a judge, on its finished sheet (Wall 21949 A, `core/keystone_press_late.ts`): where a press on a keystone without footing
+ * came to "STANDS" after the second call, the stage of the answers runs once more for it. Otherwise the checkpoint is returned as it is.
+ */
+function withLateKeystonePress(cp: DebateCheckpoint): DebateCheckpoint {
+  if (cp.stage_cursor === 'PANEL_OVERSIGHT_ANSWERS') return cp;
+  const panel_judgments = cp.panel_judgments.map(j => {
+    if (j.removed || !j.verdict_ledger || j.step2_pending_defects?.length) return j;
+    const due = lateKeystonePressDefects(j.seat, j.verdict_ledger.links, pressesByLink(j.verdict_ledger, cp.canonical_checklist), cp.enforcer_log);
+    return due.length > 0 ? { ...j, step2_pending_defects: due } : j;
+  });
+  return panel_judgments.some(waitsForLateKeystonePress) ? { ...cp, panel_judgments, stage_cursor: 'PANEL_OVERSIGHT_ANSWERS' } : cp;
+}
+
+/** Asks it with the page and the reading of the second call. The reply changes the sheet alone; where none can be read, the sheet stands. */
+async function stageLateKeystonePress(cp: DebateCheckpoint, transports: OrchestratorTransports): Promise<DebateCheckpoint> {
+  const waiting = cp.panel_judgments.filter(waitsForLateKeystonePress);
+  const asked = await runWaveBjStep2RetryInFreshStep(cp, waiting, transports, 'PANEL_OVERSIGHT_ANSWERS');
+  const logs: EnforcerLogEntry[] = [];
+  const panel_judgments = cp.panel_judgments.map(j => {
+    const i = waiting.indexOf(j);
+    if (i < 0) return j;
+    const after = asked.updatedOutcomes[i];
+    const ledger = !after.removed && after.verdict_ledger ? after.verdict_ledger : j.verdict_ledger!;
+    const gradeIn = (l: VerdictLedger, id: string): string => l.collisions.find(c => c.id.trim().toUpperCase() === id)?.grade ?? '';
+    logs.push({
+      run_token: cp.run_token,
+      seat: j.seat,
+      seat_role: j.role === 'panel' || j.role === 'reserve' ? 'panel' : 'alternate',
+      judge_model: j.api_model,
+      kind: 'sendback',
+      rule: 'KEYSTONE-PRESS-LATE',
+      item: j.step2_pending_defects!.map(d => d.item_id).join(','),
+      cure_status: after.removed || !after.step2_retry_raw_text ? 'NO_REPLY' : 'REPLIED',
+      cure_reason: j.step2_pending_defects!.map(d => `${d.item_id}: ${gradeIn(j.verdict_ledger!, d.item_id)} -> ${gradeIn(ledger, d.item_id)}`).join('; '),
+      at: new Date().toISOString(),
+    });
+    const derived = deriveSeatOutcome(ledger, buildWaveBjDeriveSeatOptions(cp, ledger));
+    return {
+      ...j,
+      step2_pending_defects: null,
+      raw_text: renderSeatLedgerWithPhase2Extras(
+        cp,
+        j.seat,
+        ledger,
+        derived,
+        cp.bad_testimony_dashboard?.phase2_judge_records?.[j.seat] ?? j.phase2_judge_record ?? undefined,
+        cp.bad_testimony_dashboard?.phase2_oversight_answers?.[j.seat],
+        j.phase2_call1_sendback_pass,
+      ),
+      verdict_tag: derived.verdict_tag,
+      framework_verdict: derived.verdict_tag,
+      defense_standing: derived.defense_standing,
+      challenge_standing: derived.challenge_standing,
+      conceded_links: derived.conceded_links,
+      challenger_conceded_links: derived.challenger_conceded_links,
+      engine_result_word: derived.result_word,
+      verdict_ledger: ledger,
+      derived_outcome: derived,
+      conversation_messages: after.conversation_messages ?? j.conversation_messages,
+    };
+  });
+  return {
+    ...cp,
+    panel_judgments,
+    call_costs: [...cp.call_costs, ...asked.costs],
+    enforcer_log: [...cp.enforcer_log, ...asked.logs, ...logs],
+    stage_cursor: countRemovedSeatsNeedingAlternate(panel_judgments) > 0 ? 'ALTERNATE_PASS_1' : postAlternatesNextStage(cp),
   };
 }
 
@@ -9053,6 +9126,7 @@ export async function stagePanelOversightAnswers(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
+  if (cp.panel_judgments.some(waitsForLateKeystonePress)) return stageLateKeystonePress(cp, transports);
   const dashCfg = resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard);
   const pendingMap = cp.bad_testimony_dashboard?.phase2_oversight_pending_findings || {};
   const removedCountBase = countRemovedSeatsNeedingAlternate(cp.panel_judgments);
@@ -9389,14 +9463,14 @@ export async function stagePanelOversightAnswers(
       }
     : null;
   const removedCount = countRemovedSeatsNeedingAlternate(updatedOutcomes);
-  return {
+  return withLateKeystonePress({
     ...cp,
     ...(updatedDashboard ? { bad_testimony_dashboard: updatedDashboard } : {}),
     panel_judgments: updatedOutcomes,
     call_costs: [...cp.call_costs, ...addedCosts],
     enforcer_log: [...cp.enforcer_log, ...addedLogs],
     stage_cursor: Object.keys(returnsMap).length > 0 ? 'PANEL_OVERSIGHT_ANSWERS' : removedCount > 0 ? 'ALTERNATE_PASS_1' : postAlternatesNextStage(cp),
-  };
+  });
 }
 
 const STEP_DEADLINE_EXCEEDED_RE = /step_deadline_exceeded/i;

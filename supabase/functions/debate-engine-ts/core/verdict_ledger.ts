@@ -14,7 +14,7 @@ import { defenderLinksWithMissedPress, pressesOnDefenderLinks } from './missed_p
 import { defenderMissesWithoutGround } from './miss_ground_defender.ts';
 import { breakRowsOn, missGroundReadFor, missGroundText, groundKept, withBreakRows, withMissGround, type GroundNotShown } from './miss_ground_field.ts';
 import { pressReasonReturns } from './press_reason.ts';
-import { keystonePressReturns } from './keystone_press.ts';
+import { keystonePressReturns, type KeystonePress } from './keystone_press.ts';
 import { footingLinkReturns, footingNotShownCounts, footingNotShownMark, footingsNotShownNow } from './footing_link_page.ts';
 import type { FootingNotShown } from './footing_shown.ts';
 import { isOpenGrade, isUnfinishedGrade, type SeatCountRules } from './count_rules.ts';
@@ -5534,6 +5534,16 @@ export function mergeLedgerPreservingEarlierValidGrades(
   return withResultStatementAfter(prior, merged, incoming.result_statement);
 }
 
+/** Each press with the link of the side it is laid on, and with every verse of it. */
+export function pressesByLink(ledger: Pick<VerdictLedger, 'collisions'>, checklist: CanonicalChecklist | null | undefined): KeystonePress[] {
+  return (ledger.collisions || []).map(c => {
+    const side = collisionSideForCheck(c, checklist);
+    const cl = checklist?.collisions?.find(x => x.id.trim().toUpperCase() === c.id.trim().toUpperCase());
+    const link = side === 'DEFENDER' ? c.def_link || cl?.def_link : side === 'CHALLENGER' ? c.chal_link || cl?.chal_link : null;
+    return { id: c.id, side, link: String(link || ''), verses: collisionVersesForCheck(c, checklist), grade: c.grade };
+  });
+}
+
 export function validateJudgeLedger(
   ledger: VerdictLedger,
   rounds: Record<string, string | null | undefined>,
@@ -5679,13 +5689,7 @@ export function validateJudgeLedger(
   for (const p of pressReasonReturns((ledger.collisions || []).map(c => ({ id: c.id, grade: c.grade, reason: c.reason, side: collisionSideForCheck(c, checklist) })))) defects.push({ item_id: p.id, code: 'STANDS_REASON_RETURN', reason: p.line, send_line: p.line });
   for (const f of footingLinkReturns(ledger.links)) defects.push({ item_id: f.id, code: 'FOOTING_NOT_SHOWN_RETURN', reason: f.line, send_line: f.line });
   for (const g of standsGroundsReturns(ledger.links)) defects.push({ item_id: g.id, code: 'STANDS_GROUNDS_RETURN', reason: g.line, send_line: g.line });
-  const onKeystone = (ledger.collisions || []).map(c => {
-    const side = collisionSideForCheck(c, checklist);
-    const cl = checklist?.collisions?.find(x => x.id.trim().toUpperCase() === c.id.trim().toUpperCase());
-    const link = side === 'DEFENDER' ? c.def_link || cl?.def_link : side === 'CHALLENGER' ? c.chal_link || cl?.chal_link : null;
-    return { id: c.id, side, link: String(link || ''), verses: collisionVersesForCheck(c, checklist), grade: c.grade };
-  });
-  for (const k of keystonePressReturns(ledger.links, onKeystone)) defects.push({ item_id: k.id, code: 'KEYSTONE_PRESS_RETURN', reason: k.line, send_line: k.line });
+  for (const k of keystonePressReturns(ledger.links, pressesByLink(ledger, checklist))) defects.push({ item_id: k.id, code: 'KEYSTONE_PRESS_RETURN', reason: k.line, send_line: k.line });
   if (silenceNotAGroundEnabled()) defects.push(...decisionsGroundedOnSilence(ledger));
   if (circularGroundQuoted()) defects.push(...validateCircularGrounds(ledger.links || [], rounds, checklist, kjvCheckFn));
 
