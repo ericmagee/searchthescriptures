@@ -1,6 +1,6 @@
 {
  "name": "footing_entry_c4_12-29_1104_sol_free",
- "about": "The keystone part of the first sheet with the words of Wall 22222 C where the judge fills in the footing of a grant. Sol 6.1 on C4 of the Oracle as Challenger, 12-29 11:04, G1: a footing held to be right (Wall 22222 B). Does it stay?",
+ "about": "The keystone part of the first sheet with the words of Wall 22222 C with the clause of 22226 B 1 where the judge fills in the footing of a grant. Sol 6.1 on C4 of the Oracle as Challenger, 12-29 11:04, G1: a footing held to be right (Wall 22222 B). Does it stay?",
  "engine": "dc0c80bc5",
  "start": {
   "material": "start_2026-12-29_1104.json.gz",
@@ -240,6 +240,6 @@
   }
  },
  "recorded_else": "made",
- "patch": "footing_entry_22222",
+ "patch": "footing_entry_22226",
  "stop": "PANEL_CURING"
 }

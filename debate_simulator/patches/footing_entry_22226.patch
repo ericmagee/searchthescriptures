@@ -1,0 +1,22 @@
+--- a/supabase/functions/debate-engine-ts/core/grant_footing_defender.ts
++++ b/supabase/functions/debate-engine-ts/core/grant_footing_defender.ts
+@@ -14,7 +14,7 @@
+ 
+ /** In the keystone statement, under the grants of the Defender. */
+ export const DEFENDER_GRANT_ENTRY_WORDS =
+-  'Each printed grant has its own entry, by its G number. For a grant that is not on the point of the debate, `words` reads NOT ON THE POINT, and `footing` gives the four layers of that decision: `l1`, the exact KJV words of the verse that the grant speaks of; `l2`, what those words mean; `l3`, the verses read with it; `l4`, why the grant does not bear on the point of the debate. A layer that the round does not lay reads NOT LAID.';
++  'Each printed grant has its own entry, by its G number. For a grant that is not on the point of the debate, `words` reads NOT ON THE POINT, and `footing` gives the four layers of that decision: `l1`, the exact KJV words of the verse that the grant speaks of; `l2`, what those words mean; `l3`, the verses read with it; `l4`, why the grant does not bear on the point of the debate. A layer that the round does not lay reads NOT LAID. The layers that count are rows the Defender laid and kept, read together, that bear on that very step. Rows that show only that such a thing can be, where no kept row names in this case that by which the grant and the keystone meet, do not bear on it: where no kept rows bear on that very step, `footing` reads NO FOOTING. Rows from other passages ([L3]) count when read together with kept rows of this case. No one verse is asked to state the step, and an inferred act stands where its lower layers are shown.';
+ 
+ /** The one return on a grant that reads NO FOOTING or NONE. */
+ export const defenderGrantFootingLine = (g: GrantAsked): string =>
+--- a/supabase/functions/debate-engine-ts/core/grant_footing_challenger.ts
++++ b/supabase/functions/debate-engine-ts/core/grant_footing_challenger.ts
+@@ -14,7 +14,7 @@
+ 
+ /** In the keystone statement, under the grants of the Challenger. */
+ export const CHALLENGER_GRANT_ENTRY_WORDS =
+-  'Each printed grant has its own entry, by its G number. For a grant that is not on the point of the debate, `words` reads NOT ON THE POINT, and `footing` gives the four layers of that decision: `l1`, the exact KJV words of the verse that the grant speaks of; `l2`, what those words mean; `l3`, the verses read with it; `l4`, why the grant does not bear on the point of the debate. A layer that the round does not lay reads NOT LAID.';
++  'Each printed grant has its own entry, by its G number. For a grant that is not on the point of the debate, `words` reads NOT ON THE POINT, and `footing` gives the four layers of that decision: `l1`, the exact KJV words of the verse that the grant speaks of; `l2`, what those words mean; `l3`, the verses read with it; `l4`, why the grant does not bear on the point of the debate. A layer that the round does not lay reads NOT LAID. The layers that count are rows the Challenger laid and kept, read together, that bear on that very step. Rows that show only that such a thing can be, where no kept row names in this case that by which the grant and the keystone meet, do not bear on it: where no kept rows bear on that very step, `footing` reads NO FOOTING. Rows from other passages ([L3]) count when read together with kept rows of this case. No one verse is asked to state the step, and an inferred act stands where its lower layers are shown.';
+ 
+ /** The one return on a grant that reads NO FOOTING or NONE. */
+ export const challengerGrantFootingLine = (g: GrantAsked): string =>
