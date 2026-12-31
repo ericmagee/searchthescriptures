@@ -11,6 +11,8 @@ const stored = rec.bad_testimony_dashboard.phase2_readings_by_round.R3.p1_admin_
 const G = "I grant that he is of David's seed in the flesh.", M = 'Scripture speaks of seed in connection with a woman ("her seed"; Sara "to conceive seed"), and of this Son as "made of a woman".', L = "With Matthew 1:18 giving the origin of the pregnancy, I infer that David's seed reached the child through his mother's flesh.";
 const list = (mark: (n: number) => string) => (t: string) => { let n = 0; for (const s of [G, M, L]) { const at = `- ${s}`; if (t.split(at).length !== 2) throw new Error(`does not stand once: ${at.slice(0, 40)}`); t = t.replace(at, () => mark(++n) + s); } return t; };
 const same = (t: string) => t;
+// From BUG-TS93-2 on (Wall 22214) whole sentences of one block are taken in any order, and with one left out between; before it they are refused.
+const ORDER = Array.isArray(e.on) && e.on.some((x: string) => x.startsWith('CIRCULAR_REASON_SENTENCES_')) ? 'TAKEN' : 'CLASS1_REASON_NOT_FOUND';
 // name, the reason the reader gives, the marks of the list in the round, what must come: TAKEN, or the refusal
 const cases: [string, string, (t: string) => string, string][] = [
   ['FAULT three points of a list, as stored', `[CR2] ${G} ${M} ${L}`, same, 'TAKEN'],
@@ -23,8 +25,8 @@ const cases: [string, string, (t: string) => string, string][] = [
   ['NEAR the line alone', `[CR2] ${L}`, same, 'CLASS1_REASON_IS_THE_LINE'],
   ['NEAR the line alone, with its mark', `[CR2] - ${L}`, same, 'CLASS1_REASON_IS_THE_LINE'],
   ['NEAR a word changed', `[CR2] ${G.replace('grant', 'deny')} ${M} ${L}`, same, 'CLASS1_REASON_NOT_FOUND'],
-  ['NEAR the points in another order', `[CR2] ${M} ${G} ${L}`, same, 'CLASS1_REASON_NOT_FOUND'],
-  ['NEAR the middle point left out, unmarked', `[CR2] ${G} ${L}`, same, 'CLASS1_REASON_NOT_FOUND'],
+  ['NEAR the points in another order', `[CR2] ${M} ${G} ${L}`, same, ORDER],
+  ['NEAR the middle point left out, unmarked', `[CR2] ${G} ${L}`, same, ORDER],
   ['NEAR a sentence of the reader set before it', `[CR2] The answer is already settled here. ${L}`, same, 'CLASS1_REASON_NOT_FOUND'],
 ];
 const swap = (s: string) => s.replace(/\b([CD])R([1-4])\b/g, (_, a, n) => `${a === 'C' ? 'D' : 'C'}R${n}`).replace(/\b([CD])([1-9])\b/g, (_, a, n) => `${a === 'C' ? 'D' : 'C'}${n}`);

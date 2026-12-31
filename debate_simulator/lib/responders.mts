@@ -258,7 +258,7 @@ export function makeResponders(engine: any, data: any, values: any) {
     if (/^PANEL_JUDGING$|^PANEL_CALL1_SENDBACK|^PANEL_V2_VIOLATION_REPLY|^PANEL_LAYERS_SECOND_CALL1/.test(st)) return call1(cp, seat, req);
     if (/_OVERRIDE_CHECK/.test(st)) return approver(seat, req);
     if (/^RESERVE_JUDGING|^ALTERNATE_PASS_/.test(st) && !/CALL2|STEP2/.test(st) && lastAsk(req).includes('\nTHE POSITIONS. Every line') && !/"links":\[\{/.test(lastAsk(req))) return call1(cp, seat, req);
-    if (/^PANEL_JUDGING_CALL2|^PANEL_LAYERS_SECOND_(?:CALL2|JUDGING|PARSE_RETRY|STEP2_RETRY)|^PANEL_UNFINISHED_SHEET|^PANEL_CURING_STEP2_RETRY|^RESERVE_JUDGING|^ALTERNATE_PASS_/.test(st)) {
+    if (/^PANEL_JUDGING_CALL2|^PANEL_LAYERS_SECOND_(?:CALL2|JUDGING|PARSE_RETRY|STEP2_RETRY)|^PANEL_UNFINISHED_SHEET|^PANEL_CURING_(?:FIRST_READABLE_)?STEP2_RETRY|^RESERVE_JUDGING|^ALTERNATE_PASS_/.test(st)) {
       const parts = part ? engine.parts.planSheetParts(cp.canonical_checklist, false) : null; const p = part ? parts[+part[1] - 1] : null;
       const full = sheet(cp, seat, p ? new Set(p.items.map((i: any) => i.id)) : null, !p || +part![1] === parts.length, textOf(req)); const out = values.judges?.[seat]?.leave_out ?? values.judges?.all?.leave_out;
       if (out && /^(PANEL|RESERVE)_JUDGING/.test(st)) for (const k of ['links', 'answer_checks', 'collisions']) if ((full as any)[k]) (full as any)[k] = (full as any)[k].filter((x: any) => !out.includes(x.id)); // `leave_out`: items the judge forgets on its sheet; it gives them when it is asked again
