@@ -13,6 +13,14 @@ export const TWO_PART_FACT_SWITCH: Record<BadTestimonySide, string> = {
   CHALLENGER: 'TWO_PART_FACT_CHALLENGER_ENABLED',
 };
 export const twoPartFactOnFor = (side: BadTestimonySide, env: EnvMap = envNow()): boolean => isOn(env[TWO_PART_FACT_SWITCH[side]]);
+
+/** The sort after Round 3 stands before the check of the quotations. With this on, it lays the verses that this side quoted in its rounds, whole from the King James text (BUG-TS93-3). */
+export const ROUND3_SORT_ROWS_SWITCH: Record<BadTestimonySide, string> = {
+  DEFENDER: 'ROUND3_SORT_ROWS_DEFENDER_ENABLED',
+  CHALLENGER: 'ROUND3_SORT_ROWS_CHALLENGER_ENABLED',
+};
+export const round3SortRowsOnFor = (side: BadTestimonySide, env: EnvMap = envNow()): boolean => isOn(env[ROUND3_SORT_ROWS_SWITCH[side]]);
+
 export const twoPartFactEnabled = (env: EnvMap = envNow()): boolean => twoPartFactOnFor('DEFENDER', env) || twoPartFactOnFor('CHALLENGER', env);
 
 /** W1's words, version 2 (Wall 21598 B, with A 1, A 3 and A 4 of 21594), and STATED by one row or several (Wall 21604 B), and the fact on no one person (Wall 21606 A). */

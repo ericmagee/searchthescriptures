@@ -1,5 +1,5 @@
 import { approvedActsOf, withDeclaredActsIn } from '../core/declared_act.ts';
-import { QUOTED_ROWS_UNAVAILABLE_WHY, refsQuotedBy, refsQuotedInRounds, standsIn, versesWithoutMarks, takeSplits, twoPartFactOnFor, type QuotedRows } from '../core/two_part_fact.ts';
+import { QUOTED_ROWS_UNAVAILABLE_WHY, refsQuotedBy, refsQuotedInRounds, round3SortRowsOnFor, standsIn, versesWithoutMarks, takeSplits, twoPartFactOnFor, type QuotedRows } from '../core/two_part_fact.ts';
 import {
   WHOLE_ROUNDS_SYSTEM,
   changesToSendBack,
@@ -3512,6 +3512,7 @@ export async function stagePhase2ReadingsStep2(
         addedCosts,
         warnings,
         stepDeadlineMs,
+        beforeQuotationCheck: true,
       });
       r3Order7Overrides = {
         order7_posture: o7SortRes.order7Posture,
@@ -4552,6 +4553,7 @@ async function quotedRowsForSort(
   transports: OrchestratorTransports,
   sides: BadTestimonySide[],
   warnings: string[],
+  beforeQuotationCheck = false,
 ): Promise<QuotedRows> {
   const out: QuotedRows = {};
   await Promise.all(
@@ -4564,7 +4566,8 @@ async function quotedRowsForSort(
       marked.forEach(r => seen.add(r.key));
       const bare = versesWithoutMarks(rounds, side).flatMap(b => extractOrder7KeystoneRefs(b.ref).filter(r => !seen.has(r.key)).map(r => ({ ...r, words: b.words })));
       const refs = [...checked, ...marked, ...bare.filter((r, i) => bare.findIndex(x => x.key === r.key) === i)];
-      const read = !cp.grounding_full || !transports.db?.readVersesByRefs
+      const fromRoundsAlone = beforeQuotationCheck && round3SortRowsOnFor(side);
+      const read = (!cp.grounding_full && !fromRoundsAlone) || !transports.db?.readVersesByRefs
         ? { ok: false as const, error: 'no check of the quotations, or no King James text' }
         : refs.length === 0
           ? { ok: true as const, rows: [] }
@@ -4592,6 +4595,8 @@ export async function runOrder7PostureAndSort(params: {
   addedCosts: CallCostEntry[];
   warnings: string[];
   stepDeadlineMs?: number;
+  /** The sort after Round 3: the check of the quotations comes later in the debate. */
+  beforeQuotationCheck?: boolean;
 }): Promise<{ order7Posture: Order7PostureSignState | null; order7Sort: Order7SortState }> {
   const { cp, transports, cfg, prevDash, addedCosts, warnings } = params;
   const effectiveDeadlineMs = params.stepDeadlineMs ?? Date.now() + PHASE2_STEP_BUDGET_MS;
@@ -4612,7 +4617,7 @@ export async function runOrder7PostureAndSort(params: {
           .filter((x): x is { side: BadTestimonySide; fact: string; reason: string | null } => x !== null)
       : [];
 
-  const quoted = await quotedRowsForSort(cp, transports, [...new Set(rawFacts.map(f => f.side))], warnings);
+  const quoted = await quotedRowsForSort(cp, transports, [...new Set(rawFacts.map(f => f.side))], warnings, params.beforeQuotationCheck);
   const missingQuotedSides = (['DEFENDER', 'CHALLENGER'] as const).filter(s => quoted[s] === null);
   const tagMissingQuoted = (sort: Order7SortState): Order7SortState => {
     if (missingQuotedSides.length > 0) return { ...sort, quoted_rows_missing_sides: missingQuotedSides };

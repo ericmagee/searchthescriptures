@@ -214,6 +214,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'STANDS_VETO_WITH_CHECK_DEFENDER_ENABLED',
   // The same for a press on a Challenger link.
   'STANDS_VETO_WITH_CHECK_CHALLENGER_ENABLED',
+  // The sort after Round 3 lays the verses that the Defender quoted in its rounds; the check of the quotations comes after it (BUG-TS93-3, Wall 22220, 6).
+  'ROUND3_SORT_ROWS_DEFENDER_ENABLED',
+  // The same for the verses that the Challenger quoted.
+  'ROUND3_SORT_ROWS_CHALLENGER_ENABLED',
 ];
 
 /**
