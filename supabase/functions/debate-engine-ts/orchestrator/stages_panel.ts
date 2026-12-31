@@ -2995,6 +2995,7 @@ export async function runWaveBjStep2RetryInFreshStep(
         const retryAsGiven = retryRaw;
         const mend = readWholeSheet(retryRaw, checklist, {
           noDefaultGradeOnInvalid: dashCfg.violationStatementsEnabled || unfinishedSheetOn,
+          earlierLinks: j.verdict_ledger?.links,
         });
         let parsedRetry = mend.ledger;
         if (mend.marks.length > 0) {
@@ -3028,7 +3029,7 @@ export async function runWaveBjStep2RetryInFreshStep(
                       collisions: Array.isArray(partialObj.collisions) ? partialObj.collisions : [],
                     }),
                     checklist,
-                    { noDefaultGradeOnInvalid: dashCfg.violationStatementsEnabled || unfinishedSheetOn },
+                    { noDefaultGradeOnInvalid: dashCfg.violationStatementsEnabled || unfinishedSheetOn, earlierLinks: j.verdict_ledger.links },
                   )
                 : null;
               parsedRetry = {

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { keystoneLines } from '../core/keystone_statement.ts';
 import { lacksNotNamedBefore } from '../core/miss_ground_returns.ts';
-import { extractCanonicalChecklist } from '../core/verdict_ledger.ts';
+import { extractCanonicalChecklist, parseJudgeLedgerJson } from '../core/verdict_ledger.ts';
 import { parseAndValidateWaveBjPass1, runWaveBjStep2RetryInFreshStep } from '../orchestrator/stages_panel.ts';
 
 type Any = any;
@@ -205,4 +205,53 @@ test('NL-9 what counts as named before: the kind of the lack, and each verse by 
   assert.equal(is('V1', rows('Luke 1:3')), false);
   assert.equal(is('V2', rows('Luke 1:3')), true);
   assert.equal(is('V15'), false);
+});
+
+/** A return that gives only `keystone_lines` for a link (Wall 22048 D). */
+const linesOnly = (side: Side, g: Any): Any => ({ id: KEY[side], side, keystone_lines: [g] });
+const linkOf = (o: Any, side: Side): Any => o.verdict_ledger.links.find((l: Any) => l.id === KEY[side]);
+
+test('KL-1 a link given with its `keystone_lines` alone keeps its earlier status and layers, its lines are read, and it is no fault', async () => {
+  for (const { side, parts } of kinds) for (const status of [undefined, null, '']) for (const whole of [true, false]) {
+    only(side);
+    const link = { ...linesOnly(side, e('G1')), ...(status === undefined ? {} : { status }) };
+    const r = await judge(first(side), [whole ? { links: [link], answer_checks: [], collisions: [] } : { links: [link] }], parts);
+    const l = linkOf(r.outcome, side);
+    assert.deepEqual([r.sent.length, r.outcome.removed, l.status, !!l.layers?.l4, !!l.keystone_lines.find((x: Any) => x.line === 'G1').footing, l.keystone_lines.length], [1, false, 'STANDS', true, true, given(side, ALL()).length]);
+    assert.ok(!JSON.stringify(r.logs.slice(-1)).includes('INVALID_ENUM'));
+    assert.equal(fails(r.outcome, side), 0);
+  }
+});
+
+test('KL-2 a link that was not graded STANDS keeps that status too', async () => {
+  for (const { side, parts } of kinds) {
+    only(side);
+    const f = first(side);
+    const unfooted = { ...f, links: f.links.map((l: Any) => (l.id === KEY[side] ? { ...l, status: 'UNFOOTED_L4', reason: 'Only one lower layer is shown.' } : l)) };
+    const r = await judge(unfooted, [{ links: [linesOnly(side, e('G1'))], answer_checks: [], collisions: [] }], parts);
+    assert.deepEqual([r.outcome.removed, linkOf(r.outcome, side).status], [false, 'UNFOOTED_L4']);
+  }
+});
+
+test('KL-3 beside a miss in the same reply the lines and the miss are both taken, and the keystone fails', async () => {
+  for (const { side, parts } of kinds) {
+    only(side);
+    const r = await judge(first(side), [{ links: [linesOnly(side, NOF('G1'))], answer_checks: [MISS(side)], collisions: [] }], parts);
+    assert.deepEqual([r.outcome.removed, linkOf(r.outcome, side).status, gradeOf(r.outcome, CHECK[side]), fails(r.outcome, side), fails(r.outcome, other(side))], [false, 'STANDS', 'MISSES', 1, 0]);
+  }
+});
+
+test('KL-4 what is a fault stays one: a status that is no grade, no lines and no status, and a first sheet without a status', () => {
+  const read = (link: Any, earlier?: Any): Any => parseJudgeLedgerJson(JSON.stringify({ links: [link], answer_checks: [], collisions: [] }), checklist, { noDefaultGradeOnInvalid: true, ...(earlier ? { earlierLinks: [earlier] } : {}) })!;
+  for (const side of SIDES) {
+    only(side);
+    const was = { id: KEY[side], side, status: 'STANDS' };
+    const faultsOf = (l: Any): number => (l.parse_defects || []).length;
+    assert.equal(faultsOf(read(linesOnly(side, e('G1')), was)), 0);
+    assert.equal(faultsOf(read(linesOnly(side, e('G1')))), 1, 'no earlier sheet');
+    assert.equal(faultsOf(read(linesOnly(side, e('G1')), { ...was, status: 'UNREADABLE' })), 1, 'no earlier status');
+    assert.equal(faultsOf(read({ ...linesOnly(side, e('G1')), status: 'WEAK' }, was)), 1);
+    assert.equal(faultsOf(read({ id: KEY[side], side }, was)), 1);
+    assert.equal(faultsOf(read({ ...linesOnly(side, e('G1')), keystone_lines: [] }, was)), 1);
+  }
 });

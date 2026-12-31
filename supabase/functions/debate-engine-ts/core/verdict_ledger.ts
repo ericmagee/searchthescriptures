@@ -2403,6 +2403,11 @@ export interface ParseJudgeLedgerOptions {
    * STANDS, MEETS, or UNDERDETERMINED; it is stored as 'UNREADABLE' (carrying no vote on that item).
    */
   noDefaultGradeOnInvalid?: boolean;
+  /**
+   * The links as they stand before a return. A link of the reply that gives its `keystone_lines` and no `status` keeps the status it has
+   * there: it is read as an entry that names no grade, which is no fault, and the caller joins it to the earlier sheet (Wall 22048 D).
+   */
+  earlierLinks?: readonly LedgerLinkEntry[];
 }
 
 /** Each press of a verse on a link has an answer check of its own, and a returned check stands under the id of its verse. */
@@ -2626,10 +2631,13 @@ export function parseJudgeLedgerJson(
             : it.is_keystone === true
           : id === 'CK' || (chalKeystoneIds.size > 0 ? chalKeystoneIds.has(id) : it.is_keystone === true);
       const sameAsFields = parseSameAsFields(it);
+      const linesAlone =
+        isKs && keystoneStatementEnabled() && Array.isArray(it.keystone_lines) && it.keystone_lines.length > 0 && String(it.status ?? '').trim() === '' && gradeTwice(it).length === 0 &&
+        (opts?.earlierLinks || []).some(l => l.id.trim().toUpperCase() === id && l.status !== 'UNREADABLE');
       return {
         id,
         side,
-        status: normStatus(it.status, id, gradeTwice(it)),
+        status: linesAlone ? 'UNREADABLE' : normStatus(it.status, id, gradeTwice(it)),
         ...(isKs ? { is_keystone: true } : {}),
         ...(isKs && keystoneStatementEnabled() && Array.isArray(it.keystone_lines)
           ? { keystone_lines: parseKeystoneEntries(it.keystone_lines) }
