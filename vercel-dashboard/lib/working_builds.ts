@@ -188,6 +188,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'SAME_MEASURE_NEEDS_FAULT_DEFENDER_ENABLED',
   // The same for a failed Challenger link, from its own file.
   'SAME_MEASURE_NEEDS_FAULT_CHALLENGER_ENABLED',
+  // A grant of the Defender on the point of a press on its keystone, for which it shows no footing of how the two agree, is a miss there (Wall 22012).
+  'GRANT_FOOTING_DEFENDER_ENABLED',
+  // The same for a grant of the Challenger, in its own words.
+  'GRANT_FOOTING_CHALLENGER_ENABLED',
 ];
 
 /**

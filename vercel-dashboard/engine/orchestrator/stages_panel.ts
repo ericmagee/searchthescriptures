@@ -1,3 +1,5 @@
+import { grantFootingOn, notOnThePoint } from '../core/grant_footing.ts';
+import { grantFootingLeft, pressesOnKeystone } from '../core/grant_footing_returns.ts';
 import { standsGroundsLeft } from '../core/stands_grounds.ts';
 import { pressReasonLeft } from '../core/press_reason.ts';
 import { approvedActsOf, withDeclaredActs } from '../core/declared_act.ts';
@@ -2496,7 +2498,14 @@ function rowsLaidOf(cp: DebateCheckpoint): { rowsLaid?: string } {
 function keystoneStatementDefects(cp: DebateCheckpoint, ledger: VerdictLedger | null): LedgerDefect[] {
   if (!keystoneStatementEnabled() || !ledger) return [];
   const lines = keystoneLines(cp.rounds, cp.canonical_checklist || extractCanonicalChecklist(cp.rounds));
+  const checklist = cp.canonical_checklist || extractCanonicalChecklist(cp.rounds);
+  // The return for a grant that was left out asks for the answer check on its point too.
+  const also = (f: { id: string; reason: string }): { also_ids?: string[] } => {
+    const k = lines.find(l => l.id === f.id);
+    return k && grantFootingOn(k.side) && /^no entry for th/.test(f.reason) && !/this verse/.test(f.reason) ? { also_ids: pressesOnKeystone(checklist, k.side, k.id).map(p => p.id) } : {};
+  };
   return keystoneFaults(ledger.links, lines, cp.rounds).map(f => ({
+    ...also(f),
     item_id: f.id,
     code: 'MISSING_FOUR_PARTS' as const,
     phase2_part: 'KEYSTONE_STATEMENT' as const,
@@ -2517,7 +2526,7 @@ function keystoneStatementLogs(
   return ledger.links.filter(l => l.is_keystone).map(l => {
     const open = faults.filter(f => f.item_id === l.id).map(f => f.reason);
     const said = (l.keystone_lines || []).map(e => {
-      const word = /^NO GRANT\b/i.test(e.line) || /^["'\s]*NONE\b/i.test(e.words) ? 'NONE' : e.footing ? 'SHOWN' : 'NO FOOTING';
+      const word = grantFootingOn(l.side) && notOnThePoint(e.words) ? 'NOT ON THE POINT' : /^NO GRANT\b/i.test(e.line) || /^["'\s]*NONE\b/i.test(e.words) ? 'NONE' : e.footing ? 'SHOWN' : 'NO FOOTING';
       return /^NO GRANT\b/i.test(e.line) ? 'NO GRANT' : `${e.line}: ${word}`;
     });
     return {
@@ -2846,6 +2855,7 @@ export async function runWaveBjStep2RetryInFreshStep(
         j.step2_pending_defects.every(d => isB3Defect(d) || isS4Defect(d));
       const besideKeystoneStatement = j.step2_pending_defects.filter(d => d.phase2_part !== 'KEYSTONE_STATEMENT');
       const onlyKeystoneStatement = besideKeystoneStatement.length === 0;
+      const grantFootingAsked = j.step2_pending_defects.some(d => (d.also_ids || []).length > 0);
       // A return on a press alone asks for that press alone.
       const besideUndecidedReturn = j.step2_pending_defects.filter(d => !isUndecidedPressesReturnDefect(d) && !isRowsNotWeighedDefect(d));
       const onlyUndecidedReturn = besideUndecidedReturn.length === 0;
@@ -2952,7 +2962,11 @@ export async function runWaveBjStep2RetryInFreshStep(
             // Only the items at fault were asked for: an item that no fault names keeps its grade.
             const named = new Set(
               j.step2_pending_defects!
-                .flatMap(d => `${d.item_id} ${d.reason} ${d.send_line || ''}`.toUpperCase().match(/\b(?:[DC](?:\d+|K)|[VP]\d+)\b/g) || []),
+                .flatMap(d => [
+                  ...(d.also_ids || []).map(id => id.toUpperCase()),
+                  // The blocks printed in the return on a grant name links and presses that it does not ask for.
+                  ...((d.code === 'GRANT_FOOTING_RETURN' ? d.item_id : `${d.item_id} ${d.reason} ${d.send_line || ''}`).toUpperCase().match(/\b(?:[DC](?:\d+|K)|[VP]\d+)\b/g) || []),
+                ]),
             );
             const isNamed = (x: { id: string }) => named.has(x.id.trim().toUpperCase());
             parsedRetry = {
@@ -3109,10 +3123,13 @@ export async function runWaveBjStep2RetryInFreshStep(
         return out;
       };
       // The keystone statement is asked for once more and never takes a vote: a return that spoils the sheet is not taken.
-      if (onlyKeystoneStatement && j.verdict_ledger && (!ledger || defects.length > 0)) {
+      // What a grant without footing or the ground of a "MISSES" still lacks spoils no sheet: that grade stands as cast.
+      const spoils = (d: LedgerDefect): boolean => !(grantFootingAsked && (d.code === 'GRANT_FOOTING_RETURN' || d.code === 'MISS_GROUND_RETURN'));
+      if (onlyKeystoneStatement && j.verdict_ledger && (!ledger || defects.some(spoils))) {
         ledger = j.verdict_ledger;
         defects = [];
       } else if (
+        !onlyKeystoneStatement &&
         besideKeystoneStatement.length < j.step2_pending_defects.length &&
         besideKeystoneStatement.every(isWeighFirstFormDefect) &&
         defects.some(d => !isWeighFirstFormDefect(d))
@@ -3137,7 +3154,7 @@ export async function runWaveBjStep2RetryInFreshStep(
             rule: 'STEP2-VALIDATE',
             item: weighFirstDefects.map(d => `${d.item_id}:${d.code}`).join(',').slice(0, 200),
             cure_status: 'RECORD-ONLY',
-            cure_reason: `After 1 send-back, grade stands as cast with Weigh First form lack(s) on: ${weighFirstDefects.map(d => `${d.item_id}(${d.code})`).join(', ')}${standsGroundsLeft(defects)}${pressReasonLeft(defects)}`,
+            cure_reason: `After 1 send-back, grade stands as cast with Weigh First form lack(s) on: ${weighFirstDefects.map(d => `${d.item_id}(${d.code})`).join(', ')}${standsGroundsLeft(defects)}${grantFootingLeft(defects)}${pressReasonLeft(defects)}`,
             ...cutEnforcerLogPrompt(retryPrompt),
             ...wholeLogReply(retryRaw),
             at: nowIso,
@@ -3152,7 +3169,7 @@ export async function runWaveBjStep2RetryInFreshStep(
             rule: 'STEP2-VALIDATE',
             item: undecidedReturnDefects.map(d => `${d.item_id}:${d.code}`).join(',').slice(0, 200),
             cure_status: 'RECORD-ONLY',
-            cure_reason: `After 1 undecided-presses return, grade stands as cast on: ${undecidedReturnDefects.map(d => d.item_id).join(', ')}${standsGroundsLeft(defects)}${pressReasonLeft(defects)}`,
+            cure_reason: `After 1 undecided-presses return, grade stands as cast on: ${undecidedReturnDefects.map(d => d.item_id).join(', ')}${standsGroundsLeft(defects)}${grantFootingLeft(defects)}${pressReasonLeft(defects)}`,
             ...cutEnforcerLogPrompt(retryPrompt),
             ...wholeLogReply(retryRaw),
             at: nowIso,
@@ -3344,7 +3361,7 @@ export async function runWaveBjStep2RetryInFreshStep(
           rule: 'STEP2-VALIDATE',
           item: (j.step2_pending_defects || []).map(d => `${d.item_id}:${d.code}`).join(',').slice(0, 200),
           cure_status: 'RECORD-ONLY',
-          cure_reason: `After 1 undecided-presses return (reply unavailable/unparseable), grade stands as cast on: ${(j.step2_pending_defects || []).map(d => d.item_id).join(', ')}${standsGroundsLeft(j.step2_pending_defects)}${pressReasonLeft(j.step2_pending_defects)}`,
+          cure_reason: `After 1 undecided-presses return (reply unavailable/unparseable), grade stands as cast on: ${(j.step2_pending_defects || []).map(d => d.item_id).join(', ')}${standsGroundsLeft(j.step2_pending_defects)}${grantFootingLeft(j.step2_pending_defects)}${pressReasonLeft(j.step2_pending_defects)}`,
           ...cutEnforcerLogPrompt(retryPrompt),
           ...wholeLogReply(retryRaw || j.raw_text),
           at: nowIso,
@@ -3389,7 +3406,7 @@ export async function runWaveBjStep2RetryInFreshStep(
           rule: 'STEP2-VALIDATE',
           item: priorWeighFirstDefects.map(d => `${d.item_id}:${d.code}`).join(',').slice(0, 200),
           cure_status: 'RECORD-ONLY',
-          cure_reason: `After 1 send-back (retry unavailable/unparseable), grade stands as cast with Weigh First form lack(s) on: ${priorWeighFirstDefects.map(d => `${d.item_id}(${d.code})`).join(', ')}${standsGroundsLeft(j.step2_pending_defects)}${pressReasonLeft(j.step2_pending_defects)}`,
+          cure_reason: `After 1 send-back (retry unavailable/unparseable), grade stands as cast with Weigh First form lack(s) on: ${priorWeighFirstDefects.map(d => `${d.item_id}(${d.code})`).join(', ')}${standsGroundsLeft(j.step2_pending_defects)}${grantFootingLeft(j.step2_pending_defects)}${pressReasonLeft(j.step2_pending_defects)}`,
           ...cutEnforcerLogPrompt(retryPrompt),
           ...wholeLogReply(retryRaw || j.raw_text),
           at: nowIso,

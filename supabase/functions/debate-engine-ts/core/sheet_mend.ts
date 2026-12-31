@@ -10,6 +10,7 @@
  * the seat was lost. Where the closing marks alone do not mend the sheet, code takes such a word out and reads again.
  * The record keeps the word and its place.
  */
+import { anyGrantFootingOn } from './grant_footing.ts';
 import { decisionStatementsEnabled } from './decision_statements.ts';
 import { findUngradedChecklistItems, parseJudgeLedgerJson } from './verdict_ledger.ts';
 import type { CanonicalChecklist, ParseJudgeLedgerOptions, VerdictLedger } from './verdict_ledger.ts';
@@ -69,6 +70,7 @@ function keyFits(f: Frame, key: string, list: string | null): boolean {
   if (f.keys.has(key)) return false;
   if (f.kind === 'ROOT') return LISTS.includes(key) || (key === 'result_statement' && decisionStatementsEnabled());
   if (f.kind === 'LAYERS') return LAYER.test(key) || key === 'links';
+  if (f.kind === 'FOOTING' && anyGrantFootingOn()) return LAYER.test(key);
   if (f.kind === 'LINKS' || f.kind === 'FOOTING') return /^l[1-3]$/.test(key);
   if (f.kind === 'ENTRY') return ENTRY.includes(key);
   if (f.kind === 'COUNT') return LINE_ITEM.includes(key);

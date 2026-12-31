@@ -544,7 +544,7 @@ export function isUndecidedPressesReturnDefect(d: LedgerDefect): boolean {
 }
 /** A break not shown is asked for once too, but a later change that itself brings such a break in is refused, so it is not named here. The return on the case of an open press, or on the words it leaves open (core/open_words_page.ts), or on the ground of a "MISSES" (core/missed_press_page.ts, core/miss_ground_returns.ts), or on the grounds a link that "STANDS" passes (core/stands_grounds.ts). */
 export function isOpenCaseReturnDefect(d: LedgerDefect): boolean {
-  return d.code === 'OPEN_CASE_RETURN' || d.code === 'OPEN_WORDS_RETURN' || d.code === 'MISS_GROUND_RETURN' || d.code === 'STANDS_GROUNDS_RETURN' || d.code === 'STANDS_REASON_RETURN';
+  return d.code === 'OPEN_CASE_RETURN' || d.code === 'OPEN_WORDS_RETURN' || d.code === 'MISS_GROUND_RETURN' || d.code === 'STANDS_GROUNDS_RETURN' || d.code === 'STANDS_REASON_RETURN' || d.code === 'GRANT_FOOTING_RETURN';
 }
 
 /**

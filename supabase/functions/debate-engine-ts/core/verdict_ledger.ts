@@ -31,6 +31,8 @@ import type { MissGround } from './miss_ground_field.ts';
 import { stepRuleOnFor } from './withdrawn_step.ts';
 import type { ReconShown } from './recon_shown.ts';
 import { reasonIsCircular, struckAsCircular } from './break_words.ts';
+import { grantFootingOn } from './grant_footing.ts';
+import { grantFootingReturns, joinKeystoneEntries } from './grant_footing_returns.ts';
 import { keystoneStatementEnabled, parseKeystoneEntries, type KeystoneEntry } from './keystone_statement.ts';
 import { breakRuleSignedWordsEnabled, NO_OTHER_LINK_NAMED, openCollisionsWithoutOtherLink } from './break_rule.ts';
 import { collisionSideForCheck, findUndecidedPressesJudgeDefects, isOpenCaseReturnDefect, isUndecidedPressesReturnDefect, undecidedPressesFinalEnabled } from './undecided_presses.ts';
@@ -1017,6 +1019,7 @@ export interface LedgerDefect {
     | 'FOOTING_NOT_SHOWN_RETURN'
     | 'STANDS_GROUNDS_RETURN'
     | 'STANDS_REASON_RETURN'
+    | 'GRANT_FOOTING_RETURN'
     | 'SILENCE_IS_THE_ONLY_GROUND'
     | 'INTERNAL_CONTRADICTION'
     | 'NARROWED_BROKEN_CONTRADICTION'
@@ -1027,6 +1030,8 @@ export interface LedgerDefect {
   reason: string;
   /** Internal routing tag for Phase II A4 send-backs (never printed to judges). */
   phase2_part?: 'A1' | 'S1' | 'S4' | 'B3' | 'KEYSTONE_STATEMENT';
+  /** The answer checks that the return asks for without naming one: a reply on them is taken. */
+  also_ids?: string[];
   /** Draft 11 A4: the line the send-back prints for a B3 defect, in B3's own words. */
   send_line?: string;
 }
@@ -5465,6 +5470,11 @@ export function mergeLedgerPreservingEarlierValidGrades(
     x => String(x.id || '').trim().toUpperCase(),
     x => x.status === 'UNREADABLE',
   ).map(l => {
+    if (grantFootingOn(l.side)) {
+      const of = (from: VerdictLedger): KeystoneEntry[] => before(from.links, l)?.keystone_lines || [];
+      const joined = joinKeystoneEntries(of(prior), of(incoming));
+      return joined.length > 0 ? { ...l, keystone_lines: joined } : l;
+    }
     // The keystone statement is kept when only the grade comes back, and the grade when only the statement does.
     const lines = [...(incoming.links || []), ...(prior.links || [])].find(x => x.id === l.id && x.keystone_lines?.length)?.keystone_lines;
     return lines && l.keystone_lines !== lines ? { ...l, keystone_lines: lines } : l;
@@ -5677,6 +5687,7 @@ export function validateJudgeLedger(
   for (const p of pressReasonReturns((ledger.collisions || []).map(c => ({ id: c.id, grade: c.grade, reason: c.reason, side: collisionSideForCheck(c, checklist) })))) defects.push({ item_id: p.id, code: 'STANDS_REASON_RETURN', reason: p.line, send_line: p.line });
   for (const f of footingLinkReturns(ledger.links)) defects.push({ item_id: f.id, code: 'FOOTING_NOT_SHOWN_RETURN', reason: f.line, send_line: f.line });
   for (const g of standsGroundsReturns(ledger.links)) defects.push({ item_id: g.id, code: 'STANDS_GROUNDS_RETURN', reason: g.line, send_line: g.line });
+  for (const g of grantFootingReturns(ledger.links, checklist, rounds)) defects.push({ item_id: g.id, code: 'GRANT_FOOTING_RETURN', reason: g.line, send_line: g.line, also_ids: g.also });
   if (silenceNotAGroundEnabled()) defects.push(...decisionsGroundedOnSilence(ledger));
   if (circularGroundQuoted()) defects.push(...validateCircularGrounds(ledger.links || [], rounds, checklist, kjvCheckFn));
 

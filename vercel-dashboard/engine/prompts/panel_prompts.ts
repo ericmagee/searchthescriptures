@@ -1549,7 +1549,7 @@ export function buildVerdictLedgerRetryUserPrompt(
     (opts?.includeStatementAnswers ? '"statement_answers":[...],' : '');
   const n5 = opts?.n5Active !== undefined ? opts.n5Active : phase2Notice;
   const resultForm = resultStatementTail(opts?.resultStatement !== false);
-  const asksChecks = !opts?.onlyItemsAtFault || defects.some(d => /^V\d+$/i.test(d.item_id.trim()) || d.code === 'OPEN_CASE_RETURN' || isOwnSheetQuestion(d.send_line));
+  const asksChecks = !opts?.onlyItemsAtFault || defects.some(d => /^V\d+$/i.test(d.item_id.trim()) || d.code === 'OPEN_CASE_RETURN' || (d.also_ids || []).length > 0 || isOwnSheetQuestion(d.send_line));
   const reconShown = opts?.reconShownPrints && opts.reconShownPrints.length > 0 ? opts.reconShownPrints : null;
   const lines = [
     ...(phase2Notice ? [JUDGES_NOTICE, '', buildJudgesInspectionBlock(n5), ''] : []),

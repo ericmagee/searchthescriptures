@@ -5,6 +5,7 @@
  * The Challenger has its own check in its own file: nothing here is read for a Challenger link.
  */
 import { missedPressFailsDefenderLinkEnabled, pressOfDefenderCheck } from './missed_press_defender.ts';
+import { answerWordsStand } from './grant_footing.ts';
 import { linkOfItsSide, rowsNotNamed, sentencesThatHold, wholeSide, wordsStandIn } from './miss_ground.ts';
 import { DEFENDER_MISS_GROUND_SWITCH, missGroundSwitchOn, pressNotOnLink, type GroundNotShown, type MissGround } from './miss_ground_field.ts';
 import { undecidedPressesFinalEnabled } from './undecided_switch.ts';
@@ -43,7 +44,7 @@ export function defenderMissGroundLacks(ground: MissGround | undefined, press: P
   if (!wordsStandIn(ground.link_words, link.text || own)) {
     lacks.push(`the words given as \`link_words\` ("${ground.link_words || ''}") do not stand ${link.claim ? `in ${press.link}, which reads: "${link.claim}"` : 'in the rounds of the Defender'}`);
   }
-  const answerStands = wordsStandIn(ground.answer_words, own);
+  const answerStands = answerWordsStand(ground.answer_words, own, rounds, 'DEFENDER');
   if (ground.case === 'NOT TAKEN UP') {
     const words = ground.press_words || '';
     if (!wordsStandIn(words, press.means)) {

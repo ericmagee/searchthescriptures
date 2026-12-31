@@ -5,6 +5,7 @@
  */
 import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
 import { buildGrantsLists } from './panel_artifacts.ts';
+import { grantFootingOn, grantFootingWords, grantOfLine, grantsWithoutTakenBack, notOnThePoint, anyGrantFootingOn } from './grant_footing.ts';
 import type { CanonicalChecklist, LedgerSide } from './verdict_ledger.ts';
 
 type Rounds = Record<string, string | null | undefined>;
@@ -32,7 +33,7 @@ export interface KeystoneEntry {
   line: string;
   words: string;
   /** The lower layers laid for the words, or null where the judge writes NO FOOTING. */
-  footing: { l1: string; l2: string; l3: string } | null;
+  footing: { l1: string; l2: string; l3: string; /** Why a grant is not on the point of the debate; only where the words of that seat ask for it. */ l4?: string } | null;
 }
 
 const versesOf = (s: string): string[] => extractAllCanonicalKjvRefs(s).map(r => `${r.book} ${r.chapter}:${r.verse}`);
@@ -61,7 +62,9 @@ export function keystoneLines(rounds: Rounds, checklist: CanonicalChecklist | nu
       side,
       claim: k.claim,
       verses: footing(side === 'DEFENDER' ? 'CHALLENGER' : 'DEFENDER'),
-      grants: (side === 'DEFENDER' ? g.defenderGrants : g.challengerGrants).map(x => ({ id: x.id, round: x.round, sentence: x.sentence })),
+      grants: (all => (grantFootingOn(side) ? grantsWithoutTakenBack(all, rounds, side) : all))(
+        (side === 'DEFENDER' ? g.defenderGrants : g.challengerGrants).map(x => ({ id: x.id, round: x.round, sentence: x.sentence })),
+      ),
     }];
   });
 }
@@ -69,6 +72,8 @@ export function keystoneLines(rounds: Rounds, checklist: CanonicalChecklist | nu
 /** The list stands in the keystone's own entry, before its layers and its grade. */
 const KEYSTONE_FORM =
   '{"id":"...","keystone_lines":[{"line":"Book Ch:V|G1|NO GRANT","words":"[ROUND] \\"...\\"|NONE","footing":{"l1":"...","l2":"...","l3":"..."}|"NO FOOTING"}],"layers":{...},"status":"...","reason":"..."}';
+/** The same form where a grant can be off the point of the debate. */
+const FORM_WITH_POINT = KEYSTONE_FORM.replace('|NONE"', '|NONE|NOT ON THE POINT"').replace('"l3":"..."}', '"l3":"...","l4":"<only where words reads NOT ON THE POINT>"}');
 
 export function formatKeystoneLines(lines: KeystoneLines[]): string {
   return [
@@ -79,9 +84,13 @@ export function formatKeystoneLines(lines: KeystoneLines[]): string {
         `VERSES ON WHICH THE OTHER SIDE FOOTED ITS OWN KEYSTONE: ${k.verses.join('; ') || '(none found)'}`,
         'GRANTS OF THIS SIDE:',
         ...(k.grants.length > 0 ? k.grants.map(x => `${x.id} [${x.round}]: "${x.sentence}"`) : ['(none)']),
+        ...(k.grants.length > 0 && grantFootingOn(k.side) ? [grantFootingWords(k.side).entry] : []),
       ].join('\n'),
     ),
-    `In \`links\`, for ${lines.map(k => k.id).join(' and ')}: ${KEYSTONE_FORM}`,
+    ...[true, false].flatMap(point => {
+      const its = lines.filter(k => (k.grants.length > 0 && grantFootingOn(k.side)) === point);
+      return its.length > 0 ? [`In \`links\`, for ${its.map(k => k.id).join(' and ')}: ${point ? FORM_WITH_POINT : KEYSTONE_FORM}`] : [];
+    }),
   ].join('\n\n');
 }
 
@@ -90,7 +99,7 @@ export function parseKeystoneEntries(raw: unknown): KeystoneEntry[] {
   return raw.filter(x => x && typeof x === 'object').map(x => {
     const f = x.footing && typeof x.footing === 'object' && !Array.isArray(x.footing) ? x.footing : null;
     const t = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
-    return { line: t(x.line), words: t(x.words), footing: f ? { l1: t(f.l1), l2: t(f.l2), l3: t(f.l3) } : null };
+    return { line: t(x.line), words: t(x.words), footing: f ? { l1: t(f.l1), l2: t(f.l2), l3: t(f.l3), ...(t(f.l4) && anyGrantFootingOn() ? { l4: t(f.l4) } : {}) } : null };
   });
 }
 
@@ -124,10 +133,19 @@ export function keystoneFaults(
     const fault = (line: string, reason: string): void => void faults.push({ id: k.id, line, reason });
     if (own.length === 0) { fault('ALL', 'no list is given'); continue; }
     for (const v of k.verses) if (!own.some(e => versesOf(e.line).includes(v))) fault(v, 'no entry for this verse');
-    if (k.grants.length > 0 && !own.some(e => /^NO GRANT\b/i.test(e.line) || k.grants.some(g => new RegExp(`\\b${g.id}\\b`, 'i').test(e.line)))) {
+    const each = grantFootingOn(k.side);
+    if (each) {
+      const left = k.grants.filter(g => !own.some(e => grantOfLine(e.line) === g.id)).map(g => g.id);
+      if (left.length > 0) fault(left.join(', '), `no entry for ${left.length > 1 ? 'these printed grants' : 'this printed grant'}. ${grantFootingWords(k.side).leftOut}`);
+    } else if (k.grants.length > 0 && !own.some(e => /^NO GRANT\b/i.test(e.line) || k.grants.some(g => new RegExp(`\\b${g.id}\\b`, 'i').test(e.line)))) {
       fault('GRANTS', 'no entry for a grant, and NO GRANT is not written');
     }
     for (const e of own) {
+      if (each && notOnThePoint(e.words)) {
+        const f = e.footing;
+        if (!f || !f.l1 || !f.l2 || !f.l3 || blank(f.l4 || '')) fault(e.line, 'NOT ON THE POINT is written without the four layers of that decision in `footing`');
+        continue;
+      }
       if (/^NO GRANT\b/i.test(e.line) || /^["'\s]*NONE\b/i.test(e.words)) continue;
       const quotes = [...e.words.matchAll(/["\u201C]([^"\u201C\u201D]+)["\u201D]/g)].map(m => m[1]);
       const given = (quotes.length > 0 ? quotes : [e.words.replace(/\[[CD]R[1-4]\]/gi, ' ')]).flatMap(q => q.split(/\[?\.\.\.\]?|\u2026/)).map(plain).filter(Boolean);

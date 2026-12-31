@@ -2,6 +2,7 @@
 import { CHALLENGER_MISS_GROUND_WORDS, challengerMissGroundOn } from './miss_ground_challenger.ts';
 import { DEFENDER_MISS_GROUND_WORDS, defenderMissGroundOn } from './miss_ground_defender.ts';
 import { MISS_GROUND_FORM, type GroundNotShown } from './miss_ground_field.ts';
+import { withGrantFooting } from './grant_footing.ts';
 import type { LedgerSide } from './verdict_ledger.ts';
 
 const FORM_LINE = `Every "MISSES" on such a link holds also: \`${MISS_GROUND_FORM}\`.`;
@@ -9,7 +10,7 @@ const FORM_LINE = `Every "MISSES" on such a link holds also: \`${MISS_GROUND_FOR
 /** The lines to add under the rule on answer checks; the form is for the pages that grade, not for Final Oversight. `sides`: the seats a page speaks of, where it does not speak of both. */
 export function missGroundLines(indent: string, withForm: boolean, sides?: readonly LedgerSide[]): string[] {
   const on = (side: LedgerSide): boolean => !sides || sides.includes(side);
-  const words = [...(defenderMissGroundOn() && on('DEFENDER') ? [DEFENDER_MISS_GROUND_WORDS] : []), ...(challengerMissGroundOn() && on('CHALLENGER') ? [CHALLENGER_MISS_GROUND_WORDS] : [])];
+  const words = [...(defenderMissGroundOn() && on('DEFENDER') ? [withGrantFooting(DEFENDER_MISS_GROUND_WORDS, 'DEFENDER')] : []), ...(challengerMissGroundOn() && on('CHALLENGER') ? [withGrantFooting(CHALLENGER_MISS_GROUND_WORDS, 'CHALLENGER')] : [])];
   return words.length === 0 ? [] : [...words, ...(withForm ? [FORM_LINE] : [])].map(w => `${indent}${w}`);
 }
 
