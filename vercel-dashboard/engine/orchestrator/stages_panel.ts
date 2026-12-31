@@ -191,7 +191,7 @@ import {
   undecidedPressesFinalEnabled,
   undecidedFindingLines,
 } from '../core/undecided_presses.ts';
-import { lacksNotNamedBefore } from '../core/miss_ground_returns.ts';
+import { enforcerMissIsShown, lacksNotNamedBefore } from '../core/miss_ground_returns.ts';
 import { isChangedCheckReturn, pressesOfChangedChecks } from '../core/changed_checks.ts';
 import {
   applyAuxiliaryNarrowingCap,
@@ -335,6 +335,7 @@ import {
   stripLeadingPsalmTitle,
   stripStatementOptionalVerseBrackets,
   TEMP_LAYER_STATEMENT_L4_MAX_CHARS,
+  sameVerse,
   validateJudgeLedger,
   validateJudgeStatement,
   type CanonicalChecklist,
@@ -6878,6 +6879,7 @@ const refKey = (v: unknown): string => String(v || '').trim().toLowerCase().repl
  *  - STANDS to UNDERDETERMINED, where the misses that the Enforcer found on the answers to that press are all kept back
  *    above: the judge would get the grade without its ground;
  *  - any grade of a press on a link whose concede stands: it cannot change the count.
+ * A MISSES by ground (c) whose ground is shown is sent although no judge gave it, and so is the UNDERDETERMINED that rests on it (Wall 22101).
  * A break that the Enforcer calls UNDERDETERMINED on such a kept back ground is still returned, without the ground: its
  * reason, its [L4] and the links to that [L4] are not printed (Wall 20820 C 2, 20829 D 1).
  */
@@ -6920,13 +6922,14 @@ export function filterWaveBjReconDiffs(
   );
 
   const checklist = cp?.canonical_checklist;
+  const shownMisses = new Set((ref.items || []).filter(i => i.kind === 'answer_check' && enforcerMissIsShown(i, checklist, cp?.rounds, sameVerse)).map(i => i.id.trim().toUpperCase()));
   const enforcerMisses = (ref.items || []).flatMap(i => {
     const grade = String(i.grade || '').trim().toUpperCase();
     if (i.kind !== 'answer_check' || (grade !== 'MISSES' && grade !== 'UNANSWERED')) return [];
     const id = i.id.trim().toUpperCase();
     const v = (checklist?.pressed_verses || []).find(x => String(x.id || '').trim().toUpperCase() === id);
     if (!v) return [];
-    return [{ side: v.side, verse: refKey(v.verse), keptBack: grade === 'MISSES' && (blindAdverseAnswerCountById.get(id) || 0) === 0 }];
+    return [{ side: v.side, verse: refKey(v.verse), keptBack: grade === 'MISSES' && (blindAdverseAnswerCountById.get(id) || 0) === 0 && !shownMisses.has(id) }];
   });
   /** The misses that an undecided grade of the Enforcer rests on at this press are all kept back. */
   const groundKeptBack = (d: ReturnType<typeof diffLedgerAgainstReference>[number], ledger: VerdictLedger): boolean => {
@@ -6985,7 +6988,7 @@ export function filterWaveBjReconDiffs(
         const eg = String(d.enforcer_grade || '').trim().toUpperCase();
         if (eg === 'MISSES') {
           const ak = d.item_id.trim().toUpperCase();
-          if ((blindAdverseAnswerCountById.get(ak) || 0) === 0) {
+          if ((blindAdverseAnswerCountById.get(ak) || 0) === 0 && !shownMisses.has(ak)) {
             const bk = `${ak}|${eg}`;
             if (!blockedSeen.has(bk)) {
               blockedSeen.add(bk);

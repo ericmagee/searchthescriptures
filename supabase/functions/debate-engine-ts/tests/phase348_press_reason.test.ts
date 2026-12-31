@@ -5,6 +5,8 @@ import { pressReasonLeft } from '../core/press_reason.ts';
 import { isUndecidedPressesReturnDefect } from '../core/undecided_presses.ts';
 import { pressStandsAsCast, validateJudgeLedger } from '../core/verdict_ledger.ts';
 import { buildVerdictLedgerJudgeMessages, buildVerdictLedgerRetryUserPrompt } from '../prompts/panel_prompts.ts';
+// The words on where a pressed link STANDS replace lines that this file holds; phase363 holds them, and here they are off.
+Object.assign(process.env, { STANDS_SHOWN_DEFENDER_ENABLED: '', STANDS_SHOWN_CHALLENGER_ENABLED: '' });
 
 type Any = any;
 const set = (d: string, c: string): void => void Object.assign(process.env, { PRESS_REASON_DEFENDER_ENABLED: d, PRESS_REASON_CHALLENGER_ENABLED: c });

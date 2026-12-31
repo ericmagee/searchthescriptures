@@ -5694,7 +5694,7 @@ export function validateJudgeLedger(
     defects.push({ item_id: r.id, code: 'MISS_GROUND_RETURN', reason: r.line, send_line: r.line, lacks: r.lacks });
   }
   for (const b of breakShownReturns(ledger, rounds, noGroundIds, [...pressesOnDefenderLinks(checklist), ...pressesOnChallengerLinks(checklist)])) defects.push({ item_id: b.id, code: 'BREAK_NOT_SHOWN_RETURN', reason: b.line, send_line: b.line });
-  for (const p of pressReasonReturns((ledger.collisions || []).map(c => ({ id: c.id, grade: c.grade, reason: c.reason, side: collisionSideForCheck(c, checklist) })))) defects.push({ item_id: p.id, code: 'STANDS_REASON_RETURN', reason: p.line, send_line: p.line });
+  for (const p of pressReasonReturns((ledger.collisions || []).map(c => ({ id: c.id, grade: c.grade, reason: c.reason, side: collisionSideForCheck(c, checklist) })), rounds)) defects.push({ item_id: p.id, code: 'STANDS_REASON_RETURN', reason: p.line, send_line: p.line });
   for (const f of footingLinkReturns(ledger.links)) defects.push({ item_id: f.id, code: 'FOOTING_NOT_SHOWN_RETURN', reason: f.line, send_line: f.line });
   for (const g of standsGroundsReturns(ledger.links)) defects.push({ item_id: g.id, code: 'STANDS_GROUNDS_RETURN', reason: g.line, send_line: g.line });
   for (const g of grantFootingReturns(ledger.links, checklist, rounds)) defects.push({ item_id: g.id, code: 'GRANT_FOOTING_RETURN', reason: g.line, send_line: g.line, also_ids: g.also });

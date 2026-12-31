@@ -12,6 +12,8 @@ import { isOpenCaseReturnDefect, isUndecidedPressesReturnDefect } from '../core/
 import { extractCanonicalChecklist, mergeLedgerPreservingEarlierValidGrades } from '../core/verdict_ledger.ts';
 import { buildVerdictLedgerRetryUserPrompt } from '../prompts/panel_prompts.ts';
 import { parseAndValidateWaveBjPass1, runWaveBjStep2RetryInFreshStep } from '../orchestrator/stages_panel.ts';
+// The words on where a pressed link STANDS replace lines that this file holds; phase363 holds them, and here they are off.
+Object.assign(process.env, { STANDS_SHOWN_DEFENDER_ENABLED: '', STANDS_SHOWN_CHALLENGER_ENABLED: '' });
 
 type Any = any;
 const SIDES = ['DEFENDER', 'CHALLENGER'] as const;

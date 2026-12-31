@@ -192,6 +192,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'GRANT_FOOTING_DEFENDER_ENABLED',
   // The same for a grant of the Challenger, in its own words.
   'GRANT_FOOTING_CHALLENGER_ENABLED',
+  // A pressed Defender link STANDS only where the Defender showed how the step pressed agrees with the verse (Walls 22101, 22102).
+  'STANDS_SHOWN_DEFENDER_ENABLED',
+  // The same for a Challenger link, in its own words.
+  'STANDS_SHOWN_CHALLENGER_ENABLED',
 ];
 
 /**

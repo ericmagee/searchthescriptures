@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TEXT_2_NEW, TEXT_4_NEW } from '../core/undecided_presses.ts';
 import { getEffectiveWaveBjL4FootingRule, getPhase2CommitmentsText, getPhase2EnforcerJagrText } from '../prompts/panel_prompts.ts';
+// The words on where a pressed link STANDS replace lines that this file holds; phase363 holds them, and here they are off.
+Object.assign(process.env, { STANDS_SHOWN_DEFENDER_ENABLED: '', STANDS_SHOWN_CHALLENGER_ENABLED: '' });
 
 const METHOD = 'The method is precept upon precept, line upon line (Isaiah 28:10): ';
 const ORDER = (t: string, words: string[]) => words.map(w => t.indexOf(w));

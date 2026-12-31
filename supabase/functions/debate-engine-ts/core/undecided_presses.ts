@@ -25,6 +25,7 @@ import { openWordsField, openWordsReturns } from './open_words_page.ts';
 import { caseOfGround } from './open_words.ts';
 import { challengerMissedPressWordsOn } from './missed_press_words_challenger.ts';
 import { defenderMissedPressWordsOn } from './missed_press_words_defender.ts';
+import { standsShownAgreement, standsShownFooting } from './stands_shown.ts';
 import { withStepWords } from './withdrawn_step.ts';
 import { hasValidDecisionLayers, layersNotGiven } from './readers_layers_rule.ts';
 import type {
@@ -192,7 +193,7 @@ export function applyUndecidedToPanelPostureText(text: string, label: string): s
   out = swapExact(out, TEXT_2_OLD, TEXT_2_NEW, `${label}:Text2`);
   out = swapExact(out, TEXT_3_PANEL_OLD, TEXT_3_PANEL_NEW, `${label}:Text3`);
   out = swapExact(out, TEXT_5A_PANEL_OLD, TEXT_5A_PANEL_NEW, `${label}:Text5a`);
-  return withBrokenLinkAgreement(missedPressAgreement(out, label));
+  return standsShownAgreement(withBrokenLinkAgreement(missedPressAgreement(out, label)));
 }
 
 export function applyUndecidedToIntakePostureText(text: string, label: string): string {
@@ -200,7 +201,7 @@ export function applyUndecidedToIntakePostureText(text: string, label: string): 
   let out = swapExact(text, TEXT_1_OLD, TEXT_1_NEW, `${label}:Text1`);
   out = swapExact(out, TEXT_2_OLD, TEXT_2_NEW, `${label}:Text2`);
   out = swapExact(out, TEXT_5A_INTAKE_OLD, TEXT_5A_INTAKE_NEW, `${label}:Text5a-intake`);
-  return withBrokenLinkAgreement(missedPressAgreement(out, label));
+  return standsShownAgreement(withBrokenLinkAgreement(missedPressAgreement(out, label)));
 }
 
 export function getEffectiveIntakePosturePart2(): string {
@@ -226,7 +227,7 @@ export function applyUndecidedToReconShownWords(text: string): string {
 
 export function applyUndecidedToFootingRule(text: string): string {
   if (!undecidedPressesFinalEnabled()) return text;
-  return missedPressFooting(swapExact(text, TEXT_4_OLD, TEXT_4_NEW, 'WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE:Text4'));
+  return standsShownFooting(missedPressFooting(swapExact(text, TEXT_4_OLD, TEXT_4_NEW, 'WAVE_BJ_L4_FOOTING_AND_EXCLUSION_RULE:Text4')));
 }
 
 export function applyUndecidedToJudgeEnforcerRules(text: string): string {

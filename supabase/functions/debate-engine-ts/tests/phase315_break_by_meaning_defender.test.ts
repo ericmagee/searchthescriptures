@@ -14,6 +14,8 @@ import { runWaveBjReconPhaseForOutcomes, stagePanelV2ViolationReply } from '../o
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import { mergeCentralEnforcerUndecidedReturn } from '../core/undecided_presses.ts';
 import { startSheetParts, takeSheetPartReply } from '../core/sheet_parts.ts';
+// The words on where a pressed link STANDS replace lines that this file holds; phase363 holds them, and here they are off.
+Object.assign(process.env, { STANDS_SHOWN_DEFENDER_ENABLED: '', STANDS_SHOWN_CHALLENGER_ENABLED: '' });
 
 type Any = any;
 const ON = { BROKEN_LINK_WORDS_DEFENDER_ENABLED: '', BROKEN_LINK_WORDS_CHALLENGER_ENABLED: '', FOOTING_LINK_DEFENDER_ENABLED: '', BREAK_BY_MEANING_DEFENDER_ENABLED: 'true', BREAK_BY_MEANING_CHALLENGER_ENABLED: '', UNDECIDED_PRESSES_FINAL_ENABLED: 'true', DECISION_STATEMENTS_ENABLED: 'true' };

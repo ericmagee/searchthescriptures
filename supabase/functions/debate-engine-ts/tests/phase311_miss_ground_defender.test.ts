@@ -21,6 +21,8 @@ import { runWaveBjReconPhaseForOutcomes, stageEnforcers, stagePanelV2ViolationRe
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
 import { applyJudgeLayersSendBackReply, applyJudgeOversightAnswers, applyReconsiderationAndOversight, applyTempLayerStatementReply, extractWholeLedgerReconFallback, mergeLedgerPreservingEarlierValidGrades, oversightAnswersOfReturn, parseJudgeOversightAnswersJson } from '../core/verdict_ledger.ts';
 import { buildPhase2OversightFindingPrompt, buildReconsiderationUserPrompt } from '../prompts/panel_prompts.ts';
+// The words on where a pressed link STANDS replace lines that this file holds; phase363 holds them, and here they are off.
+Object.assign(process.env, { STANDS_SHOWN_DEFENDER_ENABLED: '', STANDS_SHOWN_CHALLENGER_ENABLED: '' });
 type Any = any;
 const ON = { OPEN_WORDS_DEFENDER_ENABLED: '', OPEN_WORDS_CHALLENGER_ENABLED: '', MISS_GROUND_DEFENDER_ENABLED: 'true', MISS_GROUND_CHALLENGER_ENABLED: '',  MISSED_PRESS_FAILS_DEFENDER_LINK_ENABLED: 'true', UNDECIDED_PRESSES_FINAL_ENABLED: 'true', DECISION_STATEMENTS_ENABLED: 'true' };
 function withEnv<T>(env: Record<string, string>, f: () => T): T {

@@ -1,15 +1,16 @@
 /**
  * Where the reason of a press graded "STANDS" is asked for (Walls 21686 B, 21698 B, 21702): the REASON RULE of the judges, and one return for a
- * reason that is empty or one word. Each seat has its own words and its own setting; with both off the page is as before. After the one
+ * reason that is empty or one word, or that holds no words of the side whose link it is (`stands_shown.ts`, Wall 22097 D 1). Each seat has its own words and its own setting; with both off the page is as before. After the one
  * return the grade stands as cast. Nothing here changes a grade.
  */
 import { CHALLENGER_PRESS_REASON_WORDS, challengerPressReasonLine, challengerPressReasonOn } from './press_reason_challenger.ts';
 import { DEFENDER_PRESS_REASON_WORDS, defenderPressReasonLine, defenderPressReasonOn } from './press_reason_defender.ts';
 import { statementText } from './decision_statements.ts';
+import { isWithoutWords, standsWithoutWords, withStandsShownLines } from './stands_shown.ts';
 
 const seatsOn = () => [
-  ...(defenderPressReasonOn() ? [{ side: 'DEFENDER', words: DEFENDER_PRESS_REASON_WORDS, line: defenderPressReasonLine }] : []),
-  ...(challengerPressReasonOn() ? [{ side: 'CHALLENGER', words: CHALLENGER_PRESS_REASON_WORDS, line: challengerPressReasonLine }] : []),
+  ...(defenderPressReasonOn() ? [{ side: 'DEFENDER' as const, words: DEFENDER_PRESS_REASON_WORDS, line: defenderPressReasonLine }] : []),
+  ...(challengerPressReasonOn() ? [{ side: 'CHALLENGER' as const, words: CHALLENGER_PRESS_REASON_WORDS, line: challengerPressReasonLine }] : []),
 ];
 
 /** One place of a page grows; a page that does not hold it once is an error, never a page with half a rule. */
@@ -23,22 +24,28 @@ const SAYS_AT = 'On a collision, `reason` names the pressed verse and the answer
 export function withPressReason(page: string): string {
   const on = seatsOn();
   if (on.length === 0) return page;
-  return after(after(page, RULE_AT, on.map(s => `, ${s.words.rule}`).join('')), SAYS_AT, on.map(s => ` ${s.words.says}`).join(''));
+  return after(after(page, RULE_AT, on.map(s => `, ${s.words.rule}`).join('')), SAYS_AT, on.map(s => ` ${withStandsShownLines(s.side, 'reason', s.words.says)}`).join(''));
 }
 
 type Press = { id?: unknown; grade?: unknown; reason?: unknown; side?: unknown };
-export const pressReasonReturns = (presses: readonly Press[]): Array<{ id: string; line: string }> => {
+export const pressReasonReturns = (presses: readonly Press[], rounds?: Record<string, string | null | undefined>): Array<{ id: string; line: string }> => {
   const on = seatsOn();
   return presses.flatMap(p => {
     const seat = on.find(s => s.side === p.side);
-    if (!seat || String(p.grade ?? '').trim().toUpperCase() !== 'STANDS' || statementText(p.reason)) return [];
+    if (!seat || String(p.grade ?? '').trim().toUpperCase() !== 'STANDS') return [];
+    const lacks = !String(p.reason ?? '').trim() ? '`reason` is empty' : !statementText(p.reason) ? '`reason` holds one word' : standsWithoutWords(p.reason, rounds, seat.side);
+    if (!lacks) return [];
     const id = String(p.id ?? '').trim().toUpperCase();
-    return id ? [{ id, line: seat.line(id, String(p.reason ?? '').trim() ? '`reason` holds one word' : '`reason` is empty') }] : [];
+    return id ? [{ id, line: withStandsShownLines(seat.side, 'reason', seat.line(id, lacks)) }] : [];
   });
 };
 
-/** For the log after the one return: the presses that "STANDS" and still give no reason. Empty where there is none. */
-export const pressReasonLeft = (defects: ReadonlyArray<{ item_id: string; code: string }> | null | undefined): string => {
-  const ids = (defects || []).filter(d => d.code === 'STANDS_REASON_RETURN').map(d => d.item_id);
-  return ids.length > 0 ? `; no reason given for "STANDS" on: ${ids.join(', ')}` : '';
+/** For the log after the one return: the presses that "STANDS" and still lack what was asked. Empty where there is none. */
+export const pressReasonLeft = (defects: ReadonlyArray<{ item_id: string; code: string; reason?: string }> | null | undefined): string => {
+  const left = (defects || []).filter(d => d.code === 'STANDS_REASON_RETURN');
+  const on = (says: string, noWords: boolean): string => {
+    const ids = left.filter(d => isWithoutWords(d.reason) === noWords).map(d => d.item_id);
+    return ids.length > 0 ? `; ${says} for "STANDS" on: ${ids.join(', ')}` : '';
+  };
+  return on('no reason given', false) + on('no words of the side given', true);
 };

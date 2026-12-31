@@ -4,6 +4,7 @@ import { challengerMissesWithoutGround, challengerMissGroundLine, challengerMiss
 import { pressesOnChallengerLinks } from './missed_press_challenger.ts';
 import { pressesOnDefenderLinks } from './missed_press_defender.ts';
 import { pressNotOnLink, type MissGround } from './miss_ground_field.ts';
+import { standsShownOn } from './stands_shown.ts';
 import type { CanonicalChecklist, LedgerAnswerCheck, LedgerSide } from './verdict_ledger.ts';
 
 type Rounds = Record<string, string | null | undefined>;
@@ -44,4 +45,22 @@ export function missGroundReturns(
     ? challengerMissesWithoutGround(checks, pressesOnChallengerLinks(checklist), rounds, sameVerse).filter(g => !g.not_on_link).map(g => ({ id: g.id, verse: g.verse, line: challengerMissGroundLine(g.id, g.verse, g.lacks), lacks: g.lacks }))
     : [];
   return [...defender, ...challenger];
+}
+
+/**
+ * A "MISSES" of the Central Enforcer by ground (c) that no judge gave is put before each judge once, where its ground is shown and `not_shown` names
+ * what the side did not show (Walls 22097 D 2, 22101). The grade stays the judge's own. A seat whose words are off sends none.
+ */
+export function enforcerMissIsShown(
+  item: { id: string; grade: string; layers?: { miss_ground?: MissGround } | null },
+  checklist: Pick<CanonicalChecklist, 'pressed_verses'> | null | undefined,
+  rounds: Rounds | null | undefined,
+  sameVerse: (a: string, b: string) => boolean,
+): boolean {
+  const ground = item.layers?.miss_ground;
+  if (!rounds || item.grade.trim().toUpperCase() !== 'MISSES' || ground?.case !== 'NOT FOOTED' || !ground.not_shown || pressNotOnLink(ground)) return false;
+  const press = [...pressesOnDefenderLinks(checklist), ...pressesOnChallengerLinks(checklist)].find(p => p.id === item.id.trim().toUpperCase());
+  if (!press || !standsShownOn(press.side)) return false;
+  const check = { id: press.id, side: press.side, verse: press.verse, grade: 'MISSES', layers: { miss_ground: ground } } as unknown as LedgerAnswerCheck;
+  return missGroundReturns([check], checklist, rounds, sameVerse).length === 0;
 }
