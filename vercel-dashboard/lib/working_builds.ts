@@ -226,6 +226,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'FAILED_LINK_SHOWN_CHALLENGER_ENABLED',
   // The stored sentence of Reconsideration is marked older once Final Oversight has brought a later one (Wall 22199 F 3).
   'OLDER_RESULT_STATEMENT_MARKED_ENABLED',
+  // Leading and trailing single-quote marks are stripped from each word on both compared texts when matching Defender quotes in stands_shown and miss_ground (Wall 22257, 2).
+  'OUTER_SINGLE_QUOTE_STRIP_DEFENDER_ENABLED',
+  // The same for Challenger quotes in stands_shown and miss_ground.
+  'OUTER_SINGLE_QUOTE_STRIP_CHALLENGER_ENABLED',
 ];
 
 /**

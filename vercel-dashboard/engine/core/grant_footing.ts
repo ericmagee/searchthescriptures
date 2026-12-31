@@ -88,12 +88,12 @@ export function grantsWithoutTakenBack(all: readonly SideGrant[], rounds: Rounds
 
 /** Whether `answer_words` quote words of that side: a G number or a round before the quote is no part of it, and a grant stands as it is printed too. */
 export function answerWordsStand(words: unknown, own: string, rounds: Rounds, side: LedgerSide): boolean {
-  if (wordsStandIn(words, own)) return true;
+  if (wordsStandIn(words, own, side)) return true;
   if (!grantFootingOn(side)) return false;
   const bare = String(words ?? '').replace(/^(?:[\s(["'\u201C]*(?:G\d+|[CD]R[1-4])\b[\s\]):,;.\-\u2013\u2014]*)+/i, '');
-  if (wordsStandIn(bare, own)) return true;
+  if (wordsStandIn(bare, own, side)) return true;
   const g = buildGrantsLists(rounds);
-  return (side === 'DEFENDER' ? g.defenderGrants : g.challengerGrants).some(x => wordsStandIn(bare, x.sentence));
+  return (side === 'DEFENDER' ? g.defenderGrants : g.challengerGrants).some(x => wordsStandIn(bare, x.sentence, side));
 }
 
 export const notOnThePoint = (words: string): boolean => /^["'\s]*NOT\s+ON\s+THE\s+POINT\b/i.test(words);

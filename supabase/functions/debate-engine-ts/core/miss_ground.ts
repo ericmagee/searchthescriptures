@@ -6,22 +6,17 @@ import { extractAllCanonicalKjvRefs, extractLaidRowsAtVerse } from './panel_pipe
 import { declaredKeystone } from './frozen_keystone.ts';
 import { parseDeclaredChainSection, type LedgerSide } from './verdict_ledger.ts';
 
-export type { MissGround } from './miss_ground_field.ts';
+import { plainWords, type MissGround } from './miss_ground_field.ts';
+export type { MissGround };
 type Rounds = Record<string, string | null | undefined>;
 
-const plain = (s: unknown): string =>
-  String(s ?? '')
-    .replace(/[*_`[\]]+/g, '')
-    .replace(/[\u2018\u2019]/g, "'")
-    .toLowerCase()
-    .replace(/[^a-z0-9']+/g, ' ')
-    .trim();
+const plain = (s: unknown, side?: LedgerSide): string => plainWords(s, side).join(' ');
 
 /** Whether quoted words stand in a text; a quote cut by "..." is looked up piece by piece, in its order. One word alone is no quote and no piece. */
-export function wordsStandIn(words: unknown, text: unknown): boolean {
-  const pieces = String(words ?? '').split(/\.\s?\.\s?\.|\u2026/).map(plain).filter(Boolean);
+export function wordsStandIn(words: unknown, text: unknown, side?: LedgerSide): boolean {
+  const pieces = String(words ?? '').split(/\.\s?\.\s?\.|\u2026/).map(p => plain(p, side)).filter(Boolean);
   if (pieces.length === 0 || pieces.some(p => !p.includes(' '))) return false;
-  const t = ` ${plain(text)} `;
+  const t = ` ${plain(text, side)} `;
   let from = 0;
   return pieces.every(p => {
     const at = t.indexOf(` ${p} `, from);
@@ -73,8 +68,8 @@ export function sentencesThatHold(words: string, rounds: Rounds, side: LedgerSid
       else if ((!inBlock || byRow) && round > 2 && L1_LINE.test(line)) byRow = inBlock = named(line);
       // An item of a list that names the verse at its own [L1] answers it on that line alone.
       const item = !inBlock && round > 2 && /\[L1\]/i.test(line) && named(line.split(/\[L[2-4]\]/i)[0]);
-      if (!(inBlock || item) || /^[\s#*_\-\u2022>`]*MEANS\b/i.test(line) || !wordsStandIn(words, line)) continue;
-      const sentence = line.split(/(?<=[.!?]["\u201D)]?)\s+/).find(s => wordsStandIn(words, s)) || line;
+      if (!(inBlock || item) || /^[\s#*_\-\u2022>`]*MEANS\b/i.test(line) || !wordsStandIn(words, line, side)) continue;
+      const sentence = line.split(/(?<=[.!?]["\u201D)]?)\s+/).find(s => wordsStandIn(words, s, side)) || line;
       out.push({ round, sentence: sentence.trim(), line });
     }
   }

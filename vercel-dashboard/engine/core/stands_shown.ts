@@ -2,7 +2,7 @@
  * Where the words on a pressed link that STANDS are printed, and which reason of a "STANDS" is asked for once (Walls 22097, 22101, 22102). Each seat
  * has its own words and its own setting. What names no seat changes only where both are on. With both off every page is as before. No code sets a grade.
  */
-import { missGroundReadFor } from './miss_ground_field.ts';
+import { missGroundReadFor, plainWords } from './miss_ground_field.ts';
 import type { CanonicalChecklist } from './verdict_ledger.ts';
 import {
   CHALLENGER_STANDS_SHOWN_LINES, CHALLENGER_STANDS_SHOWN_OVERSIGHT, CHALLENGER_STANDS_SHOWN_WORDS, CHALLENGER_STANDS_WITHOUT_WORDS, challengerStandsCheckToo, challengerStandsShownSet,
@@ -66,12 +66,10 @@ const FOOTING: ReadonlyArray<readonly [string, string]> = [
 export const standsShownAgreement = (text: string): string => (bothOn() ? putAll(text, AGREEMENT) : text);
 export const standsShownFooting = (text: string): string => (bothOn() ? putAll(text, FOOTING) : text);
 
-const plain = (s: unknown): string[] =>
-  String(s ?? '').replace(/[*_`[\]]+/g, '').replace(/[\u2018\u2019]/g, "'").toLowerCase().replace(/[^a-z0-9']+/g, ' ').trim().split(' ').filter(Boolean);
 /** Whether six words in a row of `reason` stand in a round of the side that holds the link. */
 export function holdsWordsOfSide(reason: unknown, rounds: Rounds, side: Side): boolean {
-  const said = plain(reason);
-  const own = [1, 2, 3, 4].map(n => ` ${plain(rounds[`${OF[side].round}${n}`]).join(' ')} `);
+  const said = plainWords(reason, side);
+  const own = [1, 2, 3, 4].map(n => ` ${plainWords(rounds[`${OF[side].round}${n}`], side).join(' ')} `);
   return said.some((_, i) => i + 6 <= said.length && own.some(r => r.includes(` ${said.slice(i, i + 6).join(' ')} `)));
 }
 /** What the reason of a "STANDS" lacks, or nothing. Without the rounds nothing is asked. */
