@@ -39,7 +39,7 @@
    "expect_tokens": 2500
   }
  ],
- "budget_usd": 1.5,
+ "budget_usd": 0.75,
  "key": {
   "oracle": "DEFENDER",
   "by": "Worker_E, sent off the Wall before any call",
