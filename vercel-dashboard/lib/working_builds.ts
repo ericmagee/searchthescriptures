@@ -192,6 +192,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'GRANT_FOOTING_DEFENDER_ENABLED',
   // The same for a grant of the Challenger, in its own words.
   'GRANT_FOOTING_CHALLENGER_ENABLED',
+  // A returned Close of either Challenger replaces the first only where it keeps its length, grants section, C blocks and X lines (Wall 21939 (b)).
+  'CLOSE_RETURN_GUARD_CHALLENGER_ENABLED',
 ];
 
 /**
