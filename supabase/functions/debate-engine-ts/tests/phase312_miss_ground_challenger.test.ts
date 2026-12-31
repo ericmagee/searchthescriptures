@@ -165,7 +165,9 @@ test('MGC-21 the words stand on each page that grades, once, and speak of no Def
   const text = (m: Any[]): string => m.map(x => x.content).join('\n');
   const pages = (): string[] => [text(buildVerdictLedgerJudgeMessages({ rounds: {} } as Any, EMPTY)), text(buildCentralEnforcerMessages({}, EMPTY)), text(buildFinalOversightMessages({}, [], []))];
   const times = (t: string, x: string): number => t.split(x).length - 1;
-  const off = withEnv({ ...ON, MISS_GROUND_CHALLENGER_ENABLED: '' }, pages), on = withEnv(ON, pages);
+  // The paragraph on a grant stands inside these words when it is on: phase359.
+  const WORDS_ALONE = { ...ON, GRANT_FOOTING_DEFENDER_ENABLED: '', GRANT_FOOTING_CHALLENGER_ENABLED: '' };
+  const off = withEnv({ ...WORDS_ALONE, MISS_GROUND_CHALLENGER_ENABLED: '' }, pages), on = withEnv(WORDS_ALONE, pages);
   on.forEach((p, i) => {
     assert.equal(times(p, CHALLENGER_MISS_GROUND_WORDS), 1);
     assert.equal(times(p, 'holds also: `"miss_ground"'), i === 2 ? 0 : 1);

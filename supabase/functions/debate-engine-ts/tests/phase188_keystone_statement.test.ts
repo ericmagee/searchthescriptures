@@ -8,7 +8,7 @@ import { parseAndValidateWaveBjPass1, runWaveBjStep2RetryInFreshStep } from '../
 
 const NAME = 'KEYSTONE_STATEMENT_ENABLED';
 // The sheets of this file are whole but for the list: what a link that STANDS says of the grounds is asked in phase352.
-Object.assign(process.env, { STANDS_GROUNDS_DEFENDER_ENABLED: '', STANDS_GROUNDS_CHALLENGER_ENABLED: '' });
+Object.assign(process.env, { STANDS_GROUNDS_DEFENDER_ENABLED: '', STANDS_GROUNDS_CHALLENGER_ENABLED: '', GRANT_FOOTING_DEFENDER_ENABLED: '', GRANT_FOOTING_CHALLENGER_ENABLED: '' });
 async function on<T>(f: () => T | Promise<T>, value = 'true'): Promise<T> {
   const was = process.env[NAME];
   process.env[NAME] = value;

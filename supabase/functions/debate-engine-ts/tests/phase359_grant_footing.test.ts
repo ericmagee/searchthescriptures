@@ -126,6 +126,11 @@ test('GF-4 one return for each grant that reads NO FOOTING or NONE, with its blo
     assert.ok(back.every(b => b.line.endsWith('This return asks for no particular grade.')));
     assert.deepEqual(asked(side, [NOF('G1')], { ...checklist, pressed_verses: [] }), []);
     assert.deepEqual(asked(side, [e('G1'), OFF_POINT, NOF('G3'), e('NO GRANT', 'NONE')]), [], 'shown, off the point, taken back');
+    // A block is printed whole, as its side wrote it: the words of the other side that it quotes stay in it. A checklist with no links asks nothing.
+    const quoted = `MEANS [${side === 'DEFENDER' ? 'DR' : 'CR'}2] P1: "The seed is told of the father."`;
+    const whole = grantFootingReturns([{ id: KEY[side], keystone_lines: parseKeystoneEntries(given(side, [NOF('G1')])) }], checklist, { ...rounds, [`${r}3`]: rounds[`${r}3`].replace('\n', () => `\n${quoted}\n`) });
+    assert.equal(count(whole[0].line, quoted), 1);
+    assert.deepEqual(asked(side, [NOF('G1')], { links: [] }), []);
     only(other(side));
     assert.deepEqual(asked(side, [NOF('G1')]), []);
   }

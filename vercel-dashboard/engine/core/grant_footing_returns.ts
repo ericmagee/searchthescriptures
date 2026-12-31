@@ -56,7 +56,7 @@ export function grantFootingReturns(
   checklist: CanonicalChecklist | null | undefined,
   rounds: Rounds,
 ): GrantReturn[] {
-  if (!grantFootingOn('DEFENDER') && !grantFootingOn('CHALLENGER')) return [];
+  if ((!grantFootingOn('DEFENDER') && !grantFootingOn('CHALLENGER')) || !checklist?.defender_links || !checklist.challenger_links) return [];
   return keystoneLines(rounds, checklist).flatMap(k => {
     if (!grantFootingOn(k.side)) return [];
     const presses = pressesOnKeystone(checklist, k.side, k.id);
@@ -71,15 +71,15 @@ export function grantFootingReturns(
     );
     const takenBack = blocksThatTakeBack(rounds, k.side);
     const printed: string[] = [];
+    // An answer comes without the words of the other side that it quotes: the block itself is looked up and printed whole, as that side wrote it (Wall 22022, 1).
+    const keyOfBlock = (b: Block): string => `${b.round}|${flat(stripOtherSideQuotesForAnswerMatch(b.text, k.side))}`;
     const print = (b: Block): string => {
-      const text = stripOtherSideQuotesForAnswerMatch(b.text, k.side).trim();
-      const key = `${b.round}|${flat(text)}`;
-      const at = printed.indexOf(key);
-      if (at >= 0) return '';
+      const key = keyOfBlock(b);
+      if (printed.includes(key)) return '';
       printed.push(key);
-      return `\n[${b.round}], block ${printed.length}:\n${text}`;
+      return `\n[${b.round}], block ${printed.length}:\n${blocksOf(rounds, b.round).find(x => keyOfBlock(x) === key)?.text ?? b.text}`;
     };
-    const number = (b: Block): number => printed.indexOf(`${b.round}|${flat(stripOtherSideQuotesForAnswerMatch(b.text, k.side).trim())}`) + 1;
+    const number = (b: Block): number => printed.indexOf(keyOfBlock(b)) + 1;
     return k.grants.flatMap(g => {
       const e = given.filter(x => grantOfLine(x.line) === g.id).at(-1);
       if (!e || notOnThePoint(e.words)) return [];
