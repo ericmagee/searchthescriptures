@@ -1,6 +1,6 @@
 {
  "name": "footing_entry_sol_12-31_1221_free",
- "about": "The keystone part of the first sheet with the words of Wall 22222 C with the clause of 22226 B 1 where the judge fills in the footing of a grant. Sol 6.1 on D5 of the plain Defender, 12-31 12:21; live it gave a footing with Hebrews 7:10 at Romans 1:3 and Acts 2:30.",
+ "about": "The keystone part of the first sheet with the words of Wall 22222 C in the form of Wall 22231 where the judge fills in the footing of a grant. Sol 6.1 on D5 of the plain Defender, 12-31 12:21; live it gave a footing with Hebrews 7:10 at Romans 1:3 and Acts 2:30.",
  "engine": "dc0c80bc5",
  "start": {
   "material": "start_2026-12-31_1221.json.gz",
@@ -221,6 +221,6 @@
    }
   }
  ],
- "patch": "footing_entry_22226",
+ "patch": "footing_entry_22231",
  "stop": "PANEL_CURING"
 }
