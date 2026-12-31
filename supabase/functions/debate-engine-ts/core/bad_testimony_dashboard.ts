@@ -4731,7 +4731,7 @@ export function validateCardsDeterministic(
         return;
       }
       if (circularChecksEnabled()) {
-        const refused = whyChecksRefuse(e.circular_checks, effectiveQuote, [blk, ...namedLinkBlocks], l => hasValidDecisionLayers(l, false), markedSentenceOf(effectiveQuote, targetRound, validateOpts.declaredActs?.[side as BadTestimonySide], rk === ownKeys[0]));
+        const refused = whyChecksRefuse(e.circular_checks, effectiveQuote, [blk, ...namedLinkBlocks], l => hasValidDecisionLayers(l, false), markedSentenceOf(effectiveQuote, targetRound, validateOpts.declaredActs?.[side as BadTestimonySide], rk === ownKeys[0]), side as BadTestimonySide);
         if (refused) {
           reject(refused, layerAudit);
           return;
@@ -4974,7 +4974,7 @@ export function refuseUnfoundedAccepts(
     const side = String(d.accepted_entry?.side || '').toUpperCase().trim() as BadTestimonySide;
     if (d.action !== 'ACCEPT' || !SIDE_ROUNDS[side]) return d;
     if (!(ownLinkSteps || []).some(s => s.side === side)) return d;
-    if (changedBecauseStands(d.changed_because, SIDE_ROUNDS[side].map(rk => String(rounds[rk] || '')))) return d;
+    if (changedBecauseStands(d.changed_because, SIDE_ROUNDS[side].map(rk => String(rounds[rk] || '')), side as BadTestimonySide)) return d;
     return { ...d, action: 'REJECT', accepted_entry: null, refused_by_code: 'CHANGED_BECAUSE_MISSING' };
   });
 }

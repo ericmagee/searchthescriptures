@@ -192,6 +192,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'GRANT_FOOTING_DEFENDER_ENABLED',
   // The same for a grant of the Challenger, in its own words.
   'GRANT_FOOTING_CHALLENGER_ENABLED',
+  // Strip line-leading list markers when matching circular reason_quoted and changed_because lines on the Defender (BUG-TS91-5).
+  'CIRCULAR_LIST_MARKERS_DEFENDER_ENABLED',
+  // The same for circular reason_quoted and changed_because lines on the Challenger (BUG-TS91-5).
+  'CIRCULAR_LIST_MARKERS_CHALLENGER_ENABLED',
 ];
 
 /**

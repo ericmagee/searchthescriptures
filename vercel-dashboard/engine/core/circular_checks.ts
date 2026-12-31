@@ -13,6 +13,14 @@ const on = (name: string, env?: Record<string, string | undefined>): boolean => 
 };
 export const circularChecksEnabled = (env?: Record<string, string | undefined>): boolean => on('CIRCULAR_THREE_CHECKS_ENABLED', env);
 export const oneStepCountsOnceEnabled = (env?: Record<string, string | undefined>): boolean => on('ONE_STEP_COUNTS_ONCE_ENABLED', env);
+export const DEFENDER_CIRCULAR_LIST_MARKERS_SWITCH = 'CIRCULAR_LIST_MARKERS_DEFENDER_ENABLED';
+export const CHALLENGER_CIRCULAR_LIST_MARKERS_SWITCH = 'CIRCULAR_LIST_MARKERS_CHALLENGER_ENABLED';
+export type CircularSide = 'DEFENDER' | 'CHALLENGER';
+export function circularListMarkersOnFor(side: CircularSide | null | undefined, env?: Record<string, string | undefined>): boolean {
+  if (side === 'DEFENDER') return on(DEFENDER_CIRCULAR_LIST_MARKERS_SWITCH, env);
+  if (side === 'CHALLENGER') return on(CHALLENGER_CIRCULAR_LIST_MARKERS_SWITCH, env);
+  return false;
+}
 
 /** C 1, first and second question, and the send-back: stands before "A CLASS 1 entry gives". */
 export const THREE_CHECKS_RULE =
@@ -184,14 +192,31 @@ export function checkAt(obj: Record<string, unknown>, place: string): Record<str
   return own;
 }
 
-const plain = (s: string): string =>
-  String(s || '').toLowerCase().replace(/["'\u2018\u2019\u201C\u201D`*_~()[\]{}.,;:!?]/g, ' ').replace(/\s+/g, ' ').trim();
-const untagged = (s: string): string => plain(String(s || '').replace(/\[?\b(?:CR|DR)[1-4]\b\]?\s*:?/g, ' '));
+/**
+ * Strips line-leading list markers (hyphen, en/em dash, bullet dot, asterisk, numbered items)
+ * without touching dashes or numbers inside prose, verse refs (1:20), or book names (1 Samuel).
+ */
+const LINE_LIST_MARK_RE = /^[ \t]*(?:\*{0,2}(?:[-\u2013\u2014\u2022*]|\(\d{1,3}\)|\d{1,3}[.)])\*{0,2})[ \t]+/gm;
+const stripListMarks = (s: string): string => String(s || '').replace(LINE_LIST_MARK_RE, '');
+const sideFromLeadingTag = (s: string): CircularSide | null => {
+  const m = /^\s*\[?\b(CR|DR)[1-4]\b\]?/i.exec(String(s || ''));
+  if (!m) return null;
+  return m[1].toUpperCase() === 'CR' ? 'DEFENDER' : 'CHALLENGER';
+};
+
+const plain = (s: string, stripLists = false): string =>
+  (stripLists ? stripListMarks(s) : String(s || ''))
+    .toLowerCase()
+    .replace(/["'\u2018\u2019\u201C\u201D`*_~()[\]{}.,;:!?]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+const untagged = (s: string, stripLists = false): string =>
+  plain(String(s || '').replace(/\[?\b(?:CR|DR)[1-4]\b\]?\s*:?/g, ' '), stripLists);
 
 const wordsIn = (s: string): number => s.split(/\s+/).filter(Boolean).length;
 /** What the blocks lay as rows: the text under [L1] to [L3], and each quotation. */
-const rowsIn = (blocks: string[]): string[] =>
-  blocks.flatMap(b => [...underTags(b).filter(x => x.tag !== 'L4').map(x => x.content), ...quotationsOf(b)]).map(plain).filter(Boolean);
+const rowsIn = (blocks: string[], stripLists = false): string[] =>
+  blocks.flatMap(b => [...underTags(b).filter(x => x.tag !== 'L4').map(x => x.content), ...quotationsOf(b)]).map(x => plain(x, stripLists)).filter(Boolean);
 
 /**
  * Null where the three checks carry the entry, else why the entry is refused. `where` holds the block of the charged
@@ -200,9 +225,17 @@ const rowsIn = (blocks: string[]): string[] =>
  * and only where the reader says, with words of that sentence, that it states the same act. Any other step that a reader
  * calls ACT is a further fact.
  */
-export function whyChecksRefuse(raw: unknown, quote: string, where: string[], layersAreValid: (layers: unknown) => boolean, marked: MarkedSentence | null = null): string | null {
+export function whyChecksRefuse(
+  raw: unknown,
+  quote: string,
+  where: string[],
+  layersAreValid: (layers: unknown) => boolean,
+  marked: MarkedSentence | null = null,
+  side?: CircularSide,
+): string | null {
   const c = parseCircularChecks(raw);
   if (!c) return 'CLASS1_CHECK_MISSING';
+  const strip = circularListMarkersOnFor(side ?? sideFromLeadingTag(c.reason_quoted.words));
   if (declaredActEnabled()) {
     let same = false;
     // Words that stand in the round without the mark too: the reader says NO MARK where the charge is on those.
@@ -211,8 +244,8 @@ export function whyChecksRefuse(raw: unknown, quote: string, where: string[], la
       if (said?.answer !== 'YES' && said?.answer !== 'NO') return 'CLASS1_SAME_ACT_MISSING';
       if (!layersAreValid(said.layers)) return 'CLASS1_CHECK_WITHOUT_LAYERS';
       same = said.answer === 'YES';
-      const words = untagged(said.words);
-      if (same && (!words || !` ${plain(marked.sentence)} `.includes(` ${words} `))) return 'CLASS1_SAME_ACT_WORDS_NOT_IN_THE_SENTENCE';
+      const words = untagged(said.words, strip);
+      if (same && (!words || !` ${plain(marked.sentence, strip)} `.includes(` ${words} `))) return 'CLASS1_SAME_ACT_WORDS_NOT_IN_THE_SENTENCE';
     }
     if (same) c.kind_of_step.kind = 'ACT';
     else if (c.kind_of_step.kind === 'ACT') Object.assign(c.kind_of_step, { kind: 'FURTHER FACT', answer: 'YES' });
@@ -223,24 +256,36 @@ export function whyChecksRefuse(raw: unknown, quote: string, where: string[], la
   }
   if (!['ANSWER', 'ACT', 'FURTHER FACT'].includes(c.kind_of_step.kind)) return 'CLASS1_CHECK_MISSING';
   if (CHECK_KEYS.some(k => !layersAreValid(c[k].layers))) return 'CLASS1_CHECK_WITHOUT_LAYERS';
-  const reason = untagged(withoutActLabels(c.reason_quoted.words));
-  if (!reason || !where.some(w => plain(withoutActLabels(w)).includes(reason))) return 'CLASS1_REASON_NOT_FOUND';
-  const line = plain(withoutActLabels(quote));
+  const reason = untagged(withoutActLabels(c.reason_quoted.words), strip);
+  const rawReason = strip ? untagged(withoutActLabels(c.reason_quoted.words), false) : reason;
+  if (
+    !reason ||
+    !where.some(
+      w =>
+        plain(withoutActLabels(w), strip).includes(reason) ||
+        (strip && Boolean(rawReason) && plain(withoutActLabels(w), false).includes(rawReason)),
+    )
+  ) {
+    return 'CLASS1_REASON_NOT_FOUND';
+  }
+  const line = plain(withoutActLabels(quote), strip);
   // The charged line with a word or two beside it is still that line (Wall 21266 B, pin 2 b).
   if (reason === line || (declaredActEnabled() && wordsIn(` ${reason} `.replace(` ${line} `, ' ')) < 3)) return 'CLASS1_REASON_IS_THE_LINE';
   if (c.kind_of_step.kind !== 'FURTHER FACT') {
-    const words = untagged(c.kind_of_step.answer_words || '');
+    const words = untagged(c.kind_of_step.answer_words || '', strip);
     if (!words || !` ${reason} `.includes(` ${words} `)) return 'CLASS1_ANSWER_WORDS_NOT_IN_REASON';
     // That side's yes or no is a sentence of its own, never a word of a row or what stands under [L1] to [L3] (pin 2 c).
-    if (declaredActEnabled() && (wordsIn(words) < 3 || rowsIn(where).some(r => ` ${r} `.includes(` ${words} `)))) return 'CLASS1_ANSWER_WORDS_ARE_NO_ANSWER';
+    if (declaredActEnabled() && (wordsIn(words) < 3 || rowsIn(where, strip).some(r => ` ${r} `.includes(` ${words} `)))) return 'CLASS1_ANSWER_WORDS_ARE_NO_ANSWER';
   }
   return null;
 }
 
 /** C 2 in code: the words now read otherwise stand in a round of the side charged. Asked where the reader had read that side's links. */
-export function changedBecauseStands(words: unknown, sideRounds: string[]): boolean {
-  const w = untagged(text(words));
-  return w.length >= 12 && sideRounds.some(r => plain(r).includes(w));
+export function changedBecauseStands(words: unknown, sideRounds: string[], side?: CircularSide): boolean {
+  const strip = circularListMarkersOnFor(side ?? sideFromLeadingTag(text(words)));
+  const w = untagged(text(words), strip);
+  const rawW = strip ? untagged(text(words), false) : w;
+  return w.length >= 12 && sideRounds.some(r => plain(r, strip).includes(w) || (strip && rawW.length >= 12 && plain(r, false).includes(rawW)));
 }
 
 export function checkNamed(raw: unknown): string | null {
