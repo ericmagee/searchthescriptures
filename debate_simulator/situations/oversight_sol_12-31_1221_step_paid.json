@@ -1,6 +1,6 @@
 {
  "name": "oversight_sol_12-31_1221_step_paid",
- "about": "PAID, NOT RELEASED. The return of Final Oversight to Sol 6.1 in the debate of 12-31 12:21 (V1, V2, V3, V7) with the draft of Wall 22203, 3 laid on it: the judge writes the step pressed before the grade. All other replies are the live ones. The live answer of Sol to the same return without the draft stands in stored_12-31_1221.",
+ "about": "PAID. The return of Final Oversight to Sol 6.1 in the debate of 12-31 12:21 with the text of Wall 22209, 1 laid on it. V1, V2, V3 and V7 are the live vetoes. V29 and V35 are MADE vetoes: Final Oversight had not vetoed them; reason and layers are the words of the Central Enforcer, which had graded them MISSES. All other replies are the live ones. The live answer of Sol without the text stands in stored_12-31_1221.",
  "engine": "20d972887",
  "start": {
   "material": "start_2026-12-31_1221.json.gz",
@@ -219,23 +219,914 @@
      }
     ]
    }
+  },
+  {
+   "stage": "WAVE_BJ_OVERSIGHT_FINAL",
+   "seat": "ember11",
+   "reply": {
+    "dashboard_acknowledgment": [
+     {
+      "num": 4,
+      "against": "NO",
+      "layers": {
+       "l1": "Matthew 1:25 And knew her not till she had brought forth her firstborn son: and he called his name JESUS.",
+       "l2": "G1097 ginosko to know; verb imperfect active indicative third person singular",
+       "l3": "Matthew 1:18 Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.; Luke 1:34 Then said Mary unto the angel, How shall this be, seeing I know not a man?; Matthew 1:23 Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.",
+       "links": {
+        "l1": "The line narrows only the temporal work assigned to Matthew 1:25.",
+        "l2": "Knowing in Matthew 1:25 is the later-span withholding the line retains.",
+        "l3": "The earlier time is expressly retained on Matthew 1:18, Luke 1:34 and Matthew 1:23, and D2 is said to stand on those."
+       },
+       "l4": "NO: one limb narrowed, D2 claim retained."
+      }
+     },
+     {
+      "num": 13,
+      "line": "[CR4] [L4] The fruit is now in her womb. Luke 1:35 told beforehand how it would come, and Matthew 1:20 tells afterwards of whom it is. The days between are covered by those two statements about the conceiving itself.",
+      "ground": "X1 LINK 5 EARLIER [CR3] withdraw If Joseph had begotten the child, the matter troubling him would be the timing of his own child. The angel reason speaks to whose begetting it is. CLOSING [CR4] Matthew 1:20 tells afterwards of whom it is. The withdrawn step read the angel words as telling whose begetting it is; the closing reads the same verse as telling of whom it is.",
+      "against": "NO",
+      "layers": {
+       "l1": "Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]",
+       "l2": "G1080 gennao to procreate properly of the father by extension of the mother; G1537 ek denoting origin",
+       "l3": "Luke 1:35 And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.; Matthew 1:19 Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.",
+       "links": {
+        "l1": "Matthew 1:20 states the source attached to what is conceived, which supports D5 rather than conceding a begetter.",
+        "l2": "Ek denotes origin of the conceived thing, not the withdrawn counterfactual about Joseph trouble.",
+        "l3": "Luke 1:35 gives the beforehand power answer and Matthew 1:19 gives sparing shame, distinguishing source from Joseph trouble."
+       },
+       "l4": "NO: source stated, Joseph trouble not restored."
+      }
+     },
+     {
+      "num": 21,
+      "against": "NO",
+      "layers": {
+       "l1": "Matthew 1:23 Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.",
+       "l2": "G3933 parthenos maiden by implication unmarried daughter virgin",
+       "l3": "Luke 1:34 Then said Mary unto the angel, How shall this be, seeing I know not a man?; Luke 1:35 And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.; Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+       "links": {
+        "l1": "Matthew 1:23 is expressly read as carrying virgin into the with-child time.",
+        "l2": "Parthenos names the woman described at both promise and pregnancy.",
+        "l3": "Luke 1:34 states her hour, Luke 1:35 answers how, and Matthew 1:20 states source afterwards; CR4 joins them for the days between."
+       },
+       "l4": "NO: continuity inferred from Matt1:23 and Luke1:34-35."
+      }
+     },
+     {
+      "num": 22,
+      "against": "NO",
+      "layers": {
+       "l1": "Matthew 1:16 And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.",
+       "l2": "G1080 gennao to procreate properly of the father by extension of the mother",
+       "l3": "Matthew 1:23 Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.; Matthew 1:24 Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:; Luke 3:23 And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,",
+       "links": {
+        "l1": "Matthew 1:16 turns from Jacob begat Joseph to Joseph husband of Mary and birth of her.",
+        "l2": "The beget word is used for Jacob to Joseph, while birth is of Mary in the same verse.",
+        "l3": "Virgin with child, taking as wife, and supposed sonship are joined in CR4 to distinguish household father from begetter."
+       },
+       "l4": "NO: father-apart inference from Matt1:16 and Luke3:23."
+      }
+     }
+    ],
+    "concede_answers": [],
+    "violation_reviews": [
+     {
+      "seat": "spark",
+      "num": 4,
+      "layers": {
+       "l1": "Luke 1:35 And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.",
+       "l2": "G1904 eperchomai to supervene arrive come in upon; G1982 episkiazo to cast a shade upon invest with preternatural influence",
+       "l3": "Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]",
+       "links": {
+        "l1": "Luke 1:35 gives power and coming upon as the angel answer.",
+        "l2": "The verb ranges are power and presence words, not in the quoted judge words a decisive exclusion of a man.",
+        "l3": "Matthew 1:20 gives origin of the conceived, but the judge words quoted do not identify which word excludes begetting."
+       },
+       "l4": "UPHELD: exclusion asserted without decisive words."
+      },
+      "verdict": "UPHELD",
+      "reason": "Spark own words say power answer plus stated origin excludes begetting, while the quoted layers identify no decisive verse word, lexicon line or cross-reference that decides that contested exclusion; the judge answer CORRECTED IT confirms the charge as cast."
+     }
+    ],
+    "decisions": [
+     {
+      "seat": "spark",
+      "item_id": "D2",
+      "layers": {
+       "l1": "Matthew 1:18 Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.",
+       "l2": "G4250 prin prior sooner before; G4905 synerchomai to convene associate or specially cohabit conjugally",
+       "l3": "Luke 1:34 Then said Mary unto the angel, How shall this be, seeing I know not a man?; Matthew 1:23 Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.; Matthew 1:25 And knew her not till she had brought forth her firstborn son: and he called his name JESUS.",
+       "links": {
+        "l1": "Matthew 1:18 places the child before the coming together and as of the Holy Ghost.",
+        "l2": "Prin and synerchomai mark the earlier time and conjugal sense the Defender argues.",
+        "l3": "Luke 1:34, Matthew 1:23 and narrowed Matthew 1:25 are joined in CR2 and CR3 for the earlier span."
+       },
+       "l4": "Unfooted fails; two-plus layers shown for D2."
+      },
+      "verdict": "VETO",
+      "reason": "Continuity is treated as an assumed fact and absence of a stating row, but D2 non-begetting is an inference from Matthew 1:18 with Luke 1:34 and Matthew 1:23 expressly linked in CR2 section 1 and CR3; at least two layers are shown, an inferred act is never ASSUMES, and disputed meaning belongs at collision."
+     },
+     {
+      "seat": "spark",
+      "item_id": "D5",
+      "layers": {
+       "l1": "Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]",
+       "l2": "G1080 gennao to procreate properly of the father by extension of the mother; G1537 ek denoting origin",
+       "l3": "Luke 1:34 Then said Mary unto the angel, How shall this be, seeing I know not a man?; Luke 1:35 And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.; Matthew 1:23 Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.",
+       "links": {
+        "l1": "Matthew 1:20 attaches Holy Ghost origin to what is conceived.",
+        "l2": "Gennao and ek keep procreation and origin in the stated footing.",
+        "l3": "Know-not-a-man, power answer and virgin with child are the retained conception rows."
+       },
+       "l4": "No own words concede D5; claim kept whole."
+      },
+      "verdict": "APPROVE",
+      "reason": "Grants of bond, fruit and shame, the two cures and the D2 narrowing do not narrow, change or take back the declared D5 sentence, and CR4 repeats no man begat him."
+     },
+     {
+      "seat": "spark",
+      "item_id": "C3",
+      "layers": {
+       "l1": "Luke 2:5 To be taxed with Mary his espoused wife, being great with child. [taxed: or, enrolled]",
+       "l2": "G3423 mnesteuo betroth espouse",
+       "l3": "Acts 2:30 Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;; Matthew 1:19 Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily.; Genesis 4:1 And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD.",
+       "links": {
+        "l1": "Luke 2:5 gives espoused wife great with child, the bond and result in this case.",
+        "l2": "Mnesteuo marks espousal, one lower layer named by the link.",
+        "l3": "DR1 and DR3 L4 expressly join loins seed, Joseph her husband, and wife conceives by knowing to the C3 inference."
+       },
+       "l4": "Two-plus layers linked; knowing inferred."
+      },
+      "verdict": "VETO",
+      "reason": "Spark says only L3 shown and the pattern does not state this act, which is the retired stating-verse test; DR3 LINK 2 links Acts loins, husband and wife before taking, Genesis pattern and withholding after taking, so at least two layers with links are shown and dispute is for collision."
+     },
+     {
+      "seat": "spark",
+      "item_id": "C6",
+      "layers": {
+       "l1": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+       "l2": "G4690 sperma something sown seed including male sperm offspring",
+       "l3": "Acts 2:30 Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;; Luke 1:27 To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.; Luke 2:48 And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.",
+       "links": {
+        "l1": "Romans 1:3 states Christ made of David seed according to flesh.",
+        "l2": "Sperma range includes sown male seed and offspring as argued.",
+        "l3": "Loins, Joseph house and father designation are expressly joined in DR3 and DR4 to identify Joseph."
+       },
+       "l4": "C6 kept; Joseph begetting is inferred."
+      },
+      "verdict": "APPROVE",
+      "reason": "No Challenger words speak against or narrow C6; DR4 repeats the declared claim and joins seed, loins, house and father name to the inferred begetting, which is an inferred act not an assumed ancestry fact."
+     },
+     {
+      "seat": "spark",
+      "item_id": "V1",
+      "layers": {
+       "l1": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+       "l2": "G4690 sperma something sown seed including male sperm offspring",
+       "l3": "2 Samuel 7:12 And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.; Acts 2:30 Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;; Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.; John 3:6 That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.",
+       "links": {
+        "l1": "Romans press is fleshly David seed for Christ.",
+        "l2": "Sperma includes sown offspring, the press point.",
+        "l3": "Seed after David, forefather loins and source distinction are set beside conception origin, with no carrier named after the cure."
+       },
+       "l4": "G2 fit unshown; beside is not footing."
+      },
+      "verdict": "APPROVE",
+      "reason": "Including omitted Acts, 1 Kings and John answers, the full Defender block affirms forefather descent and distinguishes source but, after G3 withdrew the through-Mary route, no kept row names in this case the carrier by which G2 flesh descent meets D5; ground c is named and right."
+     },
+     {
+      "seat": "spark",
+      "item_id": "V29",
+      "layers": {
+       "l1": "Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]",
+       "l2": "G1080 gennao to procreate properly of the father by extension of the mother; G1537 ek denoting origin",
+       "l3": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;; Romans 1:4 And declared [to be] the Son of God with power, according to the spirit of holiness, by the resurrection from the dead:",
+       "links": {
+        "l1": "Matthew 1:20 attaches origin to the conceived in the speech addressing Joseph.",
+        "l2": "Ek marks origin and gennao range is expressly invoked by the Challenger.",
+        "l3": "DR3 joins Romans flesh by David seed beside spirit predication in the stand-together sentence Spark truncates."
+       },
+       "l4": "Full answer takes up origin; ground a fails."
+      },
+      "verdict": "VETO",
+      "reason": "Spark grades NOT TAKEN UP from only the first DR3 sentence, ignoring the laid sentence that Holy Ghost as origin and Joseph seed as flesh stand together with Romans 1:3-4; that takes up the press, so half-answer misreading makes this MISSES ungrounded."
+     },
+     {
+      "seat": "spark",
+      "item_id": "V32",
+      "layers": {
+       "l1": "Matthew 1:18 Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.",
+       "l2": "G4905 synerchomai to convene associate or specially cohabit conjugally; G1537 ek denoting origin",
+       "l3": "Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.; Luke 1:31 And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.; Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+       "links": {
+        "l1": "Matthew 1:18 places child during espousal before together as of Holy Ghost.",
+        "l2": "Union and origin words are the press points.",
+        "l3": "DR3 P4 joins covenant-origin marker, Luke 1:31 future conceive, seed footing and withholding after taking to timing and source."
+       },
+       "l4": "Full answer takes up origin and timing."
+      },
+      "verdict": "VETO",
+      "reason": "Spark quotes only the withholding timing sentence and ignores DR3 covenant-origin marker, Christ naming, begetting before the finding and its footing rows; the press is taken up, so NOT TAKEN UP is a half-answer misread."
+     },
+     {
+      "seat": "spark",
+      "item_id": "V2",
+      "layers": {
+       "l1": "Acts 2:30 Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;",
+       "l2": "G3751 osphys loin hip internally by extension procreative power",
+       "l3": "Hebrews 7:10 For he was yet in the loins of his father, when Melchisedec met him.; Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.; Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+       "links": {
+        "l1": "Acts press is fruit of David loins according to flesh.",
+        "l2": "Osphys procreative power is the pressed sense.",
+        "l3": "Hebrews generational loins and Matthew origin distinguish forefather from immediate, but name no carrier after cure."
+       },
+       "l4": "G2 route fit unshown after cure."
+      },
+      "verdict": "APPROVE",
+      "reason": "The full CR4 forefather answer addresses whose loins, not the G2 fit step; Hebrews shows remote inclusion generally and Matthew states conception source, set beside descent without a case carrier, so NOT FOOTED is grounded."
+     },
+     {
+      "seat": "spark",
+      "item_id": "V3",
+      "layers": {
+       "l1": "2 Samuel 7:12 And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.",
+       "l2": "H3318 yatsa to go out bring out; H4578 meeh bowels",
+       "l3": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;; 1 Kings 8:19 Nevertheless thou shalt not build the house; but thy son that shall come forth out of thy loins, he shall build the house unto my name.; Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+       "links": {
+        "l1": "Samuel press is seed proceeding from David bowels after him.",
+        "l2": "Yatsa marks coming out from the forefather body.",
+        "l3": "Romans applies seed to Christ and Kings repeats loins, while Matthew gives conception source; no route row remains."
+       },
+       "l4": "Descent affirmed; D5 fit unshown."
+      },
+      "verdict": "APPROVE",
+      "reason": "Identifying David as forefather answers whose bowels, not how affirmed flesh descent fits no-man-begat after the through-Mary step was withdrawn; Spark names that step and the missing link, so ground c stands."
+     },
+     {
+      "seat": "spark",
+      "item_id": "V7",
+      "layers": {
+       "l1": "Hebrews 7:14 For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.",
+       "l2": "G4271 prodelos plain before all men evident manifest",
+       "l3": "Luke 1:27 To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.; Luke 3:23 And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,; Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+       "links": {
+        "l1": "Hebrews press is evident springing from Juda on a known line.",
+        "l2": "Prodelos marks public plainness, the recognition step.",
+        "l3": "Joseph house and supposed sonship explain reckoning, not actual descent fit with D5."
+       },
+       "l4": "Reckoning shown; actual descent fit unshown."
+      },
+      "verdict": "APPROVE",
+      "reason": "Spark rightly names the pressed step as actual tribal descent; house and reckoning rows bear on public recognition, another step, and beside a Holy Ghost child does not show how actual Judaic descent fits D5."
+     },
+     {
+      "seat": "spark",
+      "item_id": "V35",
+      "layers": {
+       "l1": "Luke 1:35 And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.",
+       "l2": "G1904 eperchomai come upon; G1982 episkiazo cast shade invest with preternatural influence",
+       "l3": "Luke 1:34 Then said Mary unto the angel, How shall this be, seeing I know not a man?; Hebrews 11:11 Through faith also Sara herself received strength to conceive seed, and was delivered of a child when she was past age, because she judged him faithful who had promised.; Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+       "links": {
+        "l1": "Luke 1:35 is the answer to Mary how question.",
+        "l2": "Power and overshadow verbs are the meaning in dispute.",
+        "l3": "DR3 joins Mary question, Sarah strength beside Abraham and Matthew origin result to its both-stand answer."
+       },
+       "l4": "Power answer linked to press; meets shown."
+      },
+      "verdict": "VETO",
+      "reason": "The Challenger expressly connects the power-and-presence answer to the how question and Hebrews 11:11 strength to conceive seed beside Abraham; at least two layers bear on the power-words step, and disputed exclusivity is collision material, not absence of footing."
+     },
+     {
+      "seat": "spark",
+      "item_id": "V36",
+      "layers": {
+       "l1": "John 3:6 That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.",
+       "l2": "G1080 gennao to procreate; G1537 ek of from origin",
+       "l3": "John 3:5 Jesus answered, Verily, verily, I say unto thee, Except a man be born of water and [of] the Spirit, he cannot enter into the kingdom of God.; Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;; Matthew 1:18 Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.",
+       "links": {
+        "l1": "John 3:6 distinguishes births by source.",
+        "l2": "Ek marks source in both clauses.",
+        "l3": "DR3 joins John 3:5 spirit birth of an already flesh-born man with Romans seed flesh to apply the distinction."
+       },
+       "l4": "Two-birth application shown with links."
+      },
+      "verdict": "VETO",
+      "reason": "Full DR3 P9 takes up the verse with two-birth source distinction, John 3:5 application and Romans flesh seed; Spark truncation to the last clause ignores that shown application, whose adequacy is disputed at collision."
+     },
+     {
+      "seat": "spark",
+      "item_id": "V40",
+      "layers": {
+       "l1": "Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]",
+       "l2": "G1080 gennao to procreate properly of the father by extension of the mother; G1537 ek of from origin",
+       "l3": "Luke 1:31 And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.; Luke 1:15 For he shall be great in the sight of the Lord, and shall drink neither wine nor strong drink; and he shall be filled with the Holy Ghost, even from his mother's womb.; Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+       "links": {
+        "l1": "Matthew 1:20 says of Holy Ghost of what is conceived in her.",
+        "l2": "Gennao range and ek origin are expressly accepted and argued.",
+        "l3": "DR3 joins womb conception, John filled from womb beside named father, and seed flesh rows to the answer."
+       },
+       "l4": "Conceived attachment accepted; link shown."
+      },
+      "verdict": "VETO",
+      "reason": "Challenger says yes, said of what is conceived, invokes properly-of-father range, seed rows and womb-beside-named-father pattern; those are at least two linked layers on the gennao step, so NOT FOOTED demanding a stating fit row is wrong."
+     },
+     {
+      "seat": "spark",
+      "item_id": "P1",
+      "layers": {
+       "l1": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+       "l2": "G4690 sperma something sown seed including male sperm offspring",
+       "l3": "Acts 2:30 Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;; 2 Samuel 7:12 And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.; Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+       "links": {
+        "l1": "Romans press is David seed according to flesh.",
+        "l2": "Sperma range includes sown seed as pressed.",
+        "l3": "Acts and Samuel give forefather descent while Matthew gives conception source; no row proves immediate Joseph begetting break."
+       },
+       "l4": "OPEN (b): fit unmet, no break shown."
+      },
+      "verdict": "APPROVE",
+      "reason": "OPEN: (b) the Defender answer checks at Romans, Acts and Samuel leave G2 flesh-descent fit unmet after cure, failing D5 once, while the pressed forefather rows do not by themselves break the link; UNDERDETERMINED is the correct collision ground."
+     },
+     {
+      "seat": "spark",
+      "item_id": "P7",
+      "layers": {
+       "l1": "Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]",
+       "l2": "G1080 gennao to procreate properly of the father by extension of the mother; G1537 ek denoting origin",
+       "l3": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;; Romans 1:4 And declared [to be] the Son of God with power, according to the spirit of holiness, by the resurrection from the dead:; Luke 1:27 To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.",
+       "links": {
+        "l1": "Matthew 1:20 origin is attached to conceived in speech to Joseph.",
+        "l2": "Gennao and ek are taken up in DR3 P1 and P7.",
+        "l3": "Romans flesh and spirit predication for Christ is the laid stand-together answer Spark omits."
+       },
+       "l4": "Compatibility shown; no b gap remains."
+      },
+      "verdict": "VETO",
+      "reason": "Spark (b) rests on truncated V29 and house rows only, ignoring the Romans stand-together answer that takes up the source press; with that MEETS answer no part is left unmet and no row breaks C3, so UNDERDETERMINED is ungrounded."
+     },
+     {
+      "seat": "spark",
+      "item_id": "P8",
+      "layers": {
+       "l1": "Matthew 1:18 Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.",
+       "l2": "G4905 synerchomai to convene associate or specially cohabit conjugally; G1537 ek denoting origin",
+       "l3": "Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.; Luke 1:31 And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.; Acts 11:12 And the Spirit bade me go with them, nothing doubting. Moreover these six brethren accompanied me, and we entered into the man's house:",
+       "links": {
+        "l1": "Matthew 1:18 dates finding before together and names origin.",
+        "l2": "Synerchomai range and ek are expressly argued for household timing and origin.",
+        "l3": "DR3 joins future conceive, covenant marker, taking order and Acts form to answer timing and source."
+       },
+       "l4": "Origin and timing answers shown."
+      },
+      "verdict": "VETO",
+      "reason": "Spark (b) depends on timing-only truncation of DR3 P4; the full answer takes up covenant origin, timing before taking and seed footing, leaving no unmet part and showing no textual break of C3."
+     },
+     {
+      "seat": "spark",
+      "item_id": "P9",
+      "layers": {
+       "l1": "Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]",
+       "l2": "G1080 gennao to procreate properly of the father by extension of the mother; G1537 ek denoting origin",
+       "l3": "Luke 1:35 And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.; John 3:6 That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.; Hebrews 11:11 Through faith also Sara herself received strength to conceive seed, and was delivered of a child when she was past age, because she judged him faithful who had promised.",
+       "links": {
+        "l1": "Matthew 1:20 is the pressed source verse for C5.",
+        "l2": "Gennao and ek ranges are taken up in DR3 P7.",
+        "l3": "Luke power answer, John two births and Sarah strength are the laid V35 V36 V40 answers to this press."
+       },
+       "l4": "V35-V40 answers shown; no b gap."
+      },
+      "verdict": "VETO",
+      "reason": "Spark (b) assumes the incorrect Challenger MISSES; DR3 power, two-birth and gennao answers expressly take up Luke 1:35, John 3:6 and Matthew 1:20 steps, and no pressed row breaks C5, so STANDS not UNDERDETERMINED."
+     },
+     {
+      "seat": "sol",
+      "item_id": "D2",
+      "layers": {
+       "l1": "Matthew 1:18 Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.",
+       "l2": "G4250 prin prior sooner before; G4905 synerchomai to convene depart in company associate or specially cohabit conjugally",
+       "l3": "Matthew 1:25 And knew her not till she had brought forth her firstborn son: and he called his name JESUS.; Luke 1:34 Then said Mary unto the angel, How shall this be, seeing I know not a man?; Matthew 1:23 Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.; Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+       "links": {
+        "l1": "Matthew 1:18 is retained for child before together of Holy Ghost.",
+        "l2": "Prin and synerchomai range is retained with conjugal sense argued.",
+        "l3": "Matthew 1:25 is narrowed to taking-birth while Luke 1:34, Matthew 1:23 and Matthew 1:20 carry earlier time in CR3."
+       },
+       "l4": "One assignment narrowed; D2 claim kept."
+      },
+      "verdict": "APPROVE",
+      "reason": "Only the joint coverage sentence is touched: CR2 openly narrows Matthew 1:25 to taking to birth and expressly keeps D2 on Matthew 1:18 and Luke 1:34, with CR3 kept words Matthew 1:23 and Matthew 1:20; one step narrowed and kept limb carries the claim, so NARROWED_SPARED not CONCEDED."
+     },
+     {
+      "seat": "sol",
+      "item_id": "D5",
+      "layers": {
+       "l1": "Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]",
+       "l2": "G1080 gennao to procreate properly of the father by extension of the mother; G1537 ek denoting origin",
+       "l3": "Luke 1:34 Then said Mary unto the angel, How shall this be, seeing I know not a man?; Luke 1:35 And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.; Matthew 1:25 And knew her not till she had brought forth her firstborn son: and he called his name JESUS.",
+       "links": {
+        "l1": "Matthew 1:20 source of conceived is the keystone footing.",
+        "l2": "Gennao and ek are the laid lexicon layers.",
+        "l3": "Question, answer and later withholding are retained conception rows; grants and cures do not replace the sentence."
+       },
+       "l4": "No words against D5; sentence kept whole."
+      },
+      "verdict": "APPROVE",
+      "reason": "Acknowledgment lines are NO on grants, cures and D2 narrowing; no Defender words narrow or take back the declared D5 sentence, and CR4 repeats Christ had no biological father because no man begat him."
+     },
+     {
+      "seat": "sol",
+      "item_id": "C6",
+      "layers": {
+       "l1": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+       "l2": "G4690 sperma something sown seed including male sperm offspring figurative remnant senses in record",
+       "l3": "Acts 2:30 Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;; Luke 1:27 To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.; Luke 2:48 And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.",
+       "links": {
+        "l1": "Romans 1:3 is the declared fleshly descent premise.",
+        "l2": "Sperma full range is preserved and contextual argument is supplied.",
+        "l3": "Loins promise, Joseph house and father designation are expressly joined to Joseph identification in DR3 and DR4."
+       },
+       "l4": "C6 kept whole; begetting inferred."
+      },
+      "verdict": "APPROVE",
+      "reason": "DR4 repeats the declared C6 sentence unchanged; no Challenger grant, narrowing or withdrawal speaks against it, and Joseph begetting is presented as inference from seed, house and father rows, not an assumed fact."
+     },
+     {
+      "seat": "sol",
+      "item_id": "V1",
+      "layers": {
+       "l1": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+       "l2": "G4690 sperma something sown seed including male sperm offspring",
+       "l3": "2 Samuel 7:12 And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.; Acts 2:30 Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;; Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.; John 3:6 That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.",
+       "links": {
+        "l1": "Romans press is David seed according to flesh.",
+        "l2": "Sperma includes sown male seed, the pressed point.",
+        "l3": "Forefather seed and loins plus source distinction set descent beside Holy Ghost conception without a carrier after G3 cure."
+       },
+       "l4": "G2 grant fit unshown after cure."
+      },
+      "verdict": "VETO",
+      "reason": "Sol treats affirmed descent plus forefather distinction as fit, but under the grant rule setting G2 beside conception source shows nothing; after through-Mary withdrawal no kept row names in this case how flesh descent meets D5, so MEETS is barred and MISSES c is correct."
+     },
+     {
+      "seat": "sol",
+      "item_id": "V2",
+      "layers": {
+       "l1": "Acts 2:30 Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;",
+       "l2": "G3751 osphys loin hip internally procreative power",
+       "l3": "Hebrews 7:10 For he was yet in the loins of his father, when Melchisedec met him.; Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.; Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+       "links": {
+        "l1": "Acts press is fruit of David loins according to flesh.",
+        "l2": "Osphys denotes procreative power in the press.",
+        "l3": "Hebrews remote loins and Matthew origin distinguish persons but do not name the descent carrier in this case."
+       },
+       "l4": "G2 route fit unshown after cure."
+      },
+      "verdict": "VETO",
+      "reason": "CR4 forefather and Hebrews comparison answer whose loins are named, a different step from how G2 affirmed fruit fits D5 after cure; juxtaposition is not footing for the grant, so MEETS violates the grant-without-footing rule."
+     },
+     {
+      "seat": "sol",
+      "item_id": "V3",
+      "layers": {
+       "l1": "2 Samuel 7:12 And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.",
+       "l2": "H3318 yatsa to go out bring out; H4578 meeh bowels",
+       "l3": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;; 1 Kings 8:19 Nevertheless thou shalt not build the house; but thy son that shall come forth out of thy loins, he shall build the house unto my name.; Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+       "links": {
+        "l1": "Samuel press is seed out of David bowels.",
+        "l2": "Yatsa and bowels mark bodily proceeding from David.",
+        "l3": "Romans and Kings repeat forefather descent; Matthew origin is beside it with no carrier row after withdrawal."
+       },
+       "l4": "D5 descent fit unshown after cure."
+      },
+      "verdict": "VETO",
+      "reason": "Saying the man is David and keystone concerns who begat Mary child distinguishes questions but does not show G2 descent fit; no kept case row names the meeting carrier, so this MEETS is ungrounded."
+     },
+     {
+      "seat": "sol",
+      "item_id": "V7",
+      "layers": {
+       "l1": "Hebrews 7:14 For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.",
+       "l2": "G4271 prodelos plain before all men evident manifest beforehand",
+       "l3": "Luke 1:27 To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.; Luke 3:23 And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,; Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+       "links": {
+        "l1": "Hebrews press is evident springing from Juda.",
+        "l2": "Prodelos is public plainness.",
+        "l3": "House and supposed sonship show reckoning step; affirming tribe beside Holy Ghost child does not show actual descent fit step."
+       },
+       "l4": "Actual descent fit unshown; reckoning only."
+      },
+      "verdict": "VETO",
+      "reason": "Sol MEETS rests on reckoned sonship and public evidence, rows for another step; the pressed step is actual Judaic descent fitting D5, for which no kept case carrier is shown, so MISSES c is grounded."
+     },
+     {
+      "seat": "sol",
+      "item_id": "V29",
+      "verdict": "VETO",
+      "reason": "The answer accounts for Joseph's address and for divine sonship alongside Davidic descent, but leaves unmet the press on the origin of what was conceived in Mary.",
+      "layers": {
+       "l1": "Matthew 1:20: But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+       "l2": "G1080 gennáō, aorist passive participle, nominative singular neuter: to procreate, properly of the father, by extension of the mother, figuratively to regenerate; G1537 ek, preposition denoting origin: from, out of.",
+       "l3": "Matthew 1:18: Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.; Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;; Luke 1:32: He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:; 2 Samuel 7:14: I will be his father, and he shall be my son. If he commit iniquity, I will chasten him with the rod of men, and with the stripes of the children of men:",
+       "l4": "The answer shows divine sonship alongside Davidic descent, not how Joseph's alleged act fits the stated conception source.",
+       "links": {
+        "l1": "The speech addresses Joseph as David's son but attaches the stated origin to what is conceived in Mary.",
+        "l2": "The range of gennáō allows paternal and maternal uses, while ek marks origin without itself supplying the proposed distinction between two sources.",
+        "l3": "The descent and royal-sonship rows explain how Davidic descent and divine sonship can coexist, but the answer does not show how that distinction applies to the origin given for this pregnancy."
+       }
+      }
+     },
+     {
+      "seat": "sol",
+      "item_id": "V32",
+      "verdict": "APPROVE",
+      "reason": "[DR3] answers Of the Holy Ghost is the covenant-origin marker and places the begetting before the finding within espousal after shalt conceive and before fruit of thy womb, connecting source and timing rows to the press."
+     },
+     {
+      "seat": "sol",
+      "item_id": "V35",
+      "verdict": "VETO",
+      "reason": "The reply explains the verbs and title, but Sarah's example does not show how the answer to Mary's own question operates with the proposed begetter.",
+      "layers": {
+       "l1": "Luke 1:35: And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.",
+       "l2": "G1982 episkiázō, future active indicative, third singular: cast shade, envelop in brilliance, invest with preternatural influence; G1352 dió, conjunction: therefore, wherefore.",
+       "l3": "Luke 1:34: Then said Mary unto the angel, How shall this be, seeing I know not a man?; Hebrews 11:11: Through faith also Sara herself received strength to conceive seed, and was delivered of a child when she was past age, because she judged him faithful who had promised.; Matthew 1:20: But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+       "links": {
+        "l1": "The power and presence wording occurs in an answer, not merely in a description of a title.",
+        "l3": "Mary's question and Matthew's reported source concern her conception, while Sarah's row provides a different case of receiving strength."
+       },
+       "l4": "The comparison does not show the claimed fit within the answer to Mary's question."
+      }
+     },
+     {
+      "seat": "sol",
+      "item_id": "V36",
+      "verdict": "APPROVE",
+      "reason": "[DR3] answers this verse tells two births by two sources and keeps flesh with flesh, connecting John 3:5 spirit birth of an already flesh-born man with Romans 1:3 to the pressed source distinction."
+     },
+     {
+      "seat": "sol",
+      "item_id": "V40",
+      "verdict": "APPROVE",
+      "reason": "[DR3] answers yes, it is said of what is conceived in her, and joins the properly-of-father gennao range with seed rows and named-father womb analogy to the pressed conception wording."
+     },
+     {
+      "seat": "sol",
+      "item_id": "P1",
+      "layers": {
+       "l1": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+       "l2": "G4690 sperma something sown seed including male sperm offspring",
+       "l3": "Acts 2:30 Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;; Hebrews 7:10 For he was yet in the loins of his father, when Melchisedec met him.; Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+       "links": {
+        "l1": "Romans and Acts press fleshly descent on D5.",
+        "l2": "Sperma and osphys ranges are the pressed seed and loins senses.",
+        "l3": "Forefather and reckoning rows do not show G2 fit; Matthew origin is juxtaposed after the cure."
+       },
+       "l4": "MISSES applies; open b, not stands."
+      },
+      "verdict": "VETO",
+      "reason": "With V1 V2 V3 correctly MISSES under the G2 grant rule, D5 fails once by Commitment 5 and no pressed row breaks it; the collision is OPEN (b) UNDERDETERMINED, not STANDS on juxtaposed forefather answers."
+     },
+     {
+      "seat": "sol",
+      "item_id": "P7",
+      "layers": {
+       "l1": "Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]",
+       "l2": "G1080 gennao to procreate properly of the father by extension of the mother; G1537 ek denoting origin",
+       "l3": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;; Romans 1:4 And declared [to be] the Son of God with power, according to the spirit of holiness, by the resurrection from the dead:; Luke 1:27 To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.",
+       "links": {
+        "l1": "Matthew 1:20 is pressed against C3 act.",
+        "l2": "Gennao and ek are taken up by Challenger verb argument.",
+        "l3": "DR3 Romans flesh-spirit answer, house and father rows show C3 compatibility step with at least two layers."
+       },
+       "l4": "Compatibility shown; no break shown."
+      },
+      "verdict": "APPROVE",
+      "reason": "The laid DR3 answer shows agreement with Matthew 1:20 origin speech through Romans flesh-spirit distinction and Joseph naming; pressed origin wording read with that answer does not break C3, so STANDS is grounded."
+     },
+     {
+      "seat": "sol",
+      "item_id": "P8",
+      "layers": {
+       "l1": "Matthew 1:18 Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.",
+       "l2": "G4905 synerchomai to convene associate or specially cohabit conjugally; G1537 ek denoting origin",
+       "l3": "Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.; John 3:6 That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.; Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+       "links": {
+        "l1": "Matthew 1:18 press is timing and Holy Ghost origin during espousal.",
+        "l2": "Synerchomai range and ek origin are expressly argued.",
+        "l3": "DR3 covenant marker, John source distinction, Romans flesh and taking order show origin and timing agreement steps."
+       },
+       "l4": "Origin timing shown; no break shown."
+      },
+      "verdict": "APPROVE",
+      "reason": "DR3 answers both the source wording and household timing with linked rows; the Defender conjugal reading is disputed but no pressed row read together breaks C3, so STANDS holds."
+     },
+     {
+      "seat": "sol",
+      "item_id": "P9",
+      "layers": {
+       "l1": "Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]",
+       "l2": "G1080 gennao to procreate properly of the father by extension of the mother; G1537 ek denoting origin",
+       "l3": "Luke 1:35 And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.; John 3:6 That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.; Hebrews 11:11 Through faith also Sara herself received strength to conceive seed, and was delivered of a child when she was past age, because she judged him faithful who had promised.",
+       "links": {
+        "l1": "Matthew 1:20 presses C5 source step.",
+        "l2": "Gennao and ek ranges are taken up in DR3 P7.",
+        "l3": "Luke power answer, John distinction and Sarah strength are laid and linked in V35 V36 V40 answers."
+       },
+       "l4": "Source answers shown; no break shown."
+      },
+      "verdict": "APPROVE",
+      "reason": "V35 V36 and V40 answers show C5 agreement with power, two-birth and gennao presses through linked case and comparison rows; no pressed row breaks the link, so STANDS is grounded."
+     },
+     {
+      "seat": "chatgpt",
+      "item_id": "D2",
+      "layers": {
+       "l1": "Matthew 1:18 Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.",
+       "l2": "G4905 synerchomai to convene depart in company associate or specially cohabit conjugally",
+       "l3": "Matthew 1:25 And knew her not till she had brought forth her firstborn son: and he called his name JESUS.; Luke 1:34 Then said Mary unto the angel, How shall this be, seeing I know not a man?; Matthew 1:23 Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.",
+       "links": {
+        "l1": "Matthew 1:18 retains finding before together as of Holy Ghost.",
+        "l2": "Synerchomai full range includes conjugal sense argued and household sense disputed.",
+        "l3": "Matthew 1:25 retained for taking-birth; Luke 1:34 and Matthew 1:23 laid for earlier time."
+       },
+       "l4": "One limb narrowed; earlier inference kept."
+      },
+      "verdict": "APPROVE",
+      "reason": "CR1 together-cover sentence is the only touched step; CR2 narrows Matthew 1:25 assignment while keeping D2 claim on Matthew 1:18 and Luke 1:34, so one sentence narrowed with kept limb carrying it, not a rewrite or concede."
+     },
+     {
+      "seat": "chatgpt",
+      "item_id": "D5",
+      "layers": {
+       "l1": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+       "l2": "G4690 sperma something sown seed including male sperm offspring remnant",
+       "l3": "Acts 2:30 Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;; Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+       "links": {
+        "l1": "Romans is the G2 descent verse in the block review.",
+        "l2": "Sperma range is kept whole in the layers.",
+        "l3": "Acts loins and Matthew origin are the two sides the fit dispute concerns."
+       },
+       "l4": "No sentence change; fit dispute separate."
+      },
+      "verdict": "APPROVE",
+      "reason": "G2 is a grant and G3 a cure, neither narrows changes or takes back the declared D5 sentence; CR4 repeats it whole, so keystone STANDS even though V1-V3 fit checks fail separately."
+     },
+     {
+      "seat": "chatgpt",
+      "item_id": "C6",
+      "layers": {
+       "l1": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+       "l2": "G4690 sperma something sown seed including male sperm offspring remnant",
+       "l3": "Acts 2:30 Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;; Luke 1:27 To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.; Luke 2:48 And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.",
+       "links": {
+        "l1": "Romans states David seed according to flesh.",
+        "l2": "Sperma range includes male seed and offspring.",
+        "l3": "Loins, Joseph house and father name are expressly joined to route inference in DR3 and DR4."
+       },
+       "l4": "C6 repeated; route expressly inferred."
+      },
+      "verdict": "APPROVE",
+      "reason": "Entries repeat the declared claim without narrowing it; Challenger expressly infers Joseph route from seed, loins, house and father rows, and no own words speak against C6."
+     },
+     {
+      "seat": "chatgpt",
+      "item_id": "V1",
+      "layers": {
+       "l1": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+       "l2": "G4690 sperma something sown seed including male sperm offspring",
+       "l3": "2 Samuel 7:12 And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.; John 3:6 That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.; Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.; Acts 2:30 Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;",
+       "links": {
+        "l1": "Romans press is David seed according to flesh.",
+        "l2": "Sperma sown-seed sense is pressed.",
+        "l3": "Samuel seed, John source distinction, Matthew origin and Acts loins are all considered; none names carrier after cure."
+       },
+       "l4": "G2 fit after cure not shown."
+      },
+      "verdict": "APPROVE",
+      "reason": "Chatgpt quotes the G2 grant itself and lists Acts, 1 Kings and John rows; those rows only affirm forefather descent and distinguish sources beside conception, with no case carrier after through-Mary cure, meeting ground c in full."
+     },
+     {
+      "seat": "chatgpt",
+      "item_id": "V2",
+      "layers": {
+       "l1": "Acts 2:30 Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;",
+       "l2": "G3751 osphys loin hip internally procreative power",
+       "l3": "Hebrews 7:10 For he was yet in the loins of his father, when Melchisedec met him.; Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.; 2 Samuel 7:12 And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.",
+       "links": {
+        "l1": "Acts press is fruit of David loins according to flesh.",
+        "l2": "Osphys procreative power is the pressed sense.",
+        "l3": "Hebrews remote loins, Matthew origin and Samuel seed are considered; no kept row names route in this case."
+       },
+       "l4": "G2 fit after cure not shown."
+      },
+      "verdict": "APPROVE",
+      "reason": "Full forefather answer is quoted and still leaves G2 fit unshown; identifying David, not Joseph route, addresses whose loins while the grant-keystone meeting step remains without case layers."
+     },
+     {
+      "seat": "chatgpt",
+      "item_id": "V3",
+      "layers": {
+       "l1": "2 Samuel 7:12 And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.",
+       "l2": "H3318 yatsa to go out bring out; H4578 meeh bowels",
+       "l3": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;; 1 Kings 8:19 Nevertheless thou shalt not build the house; but thy son that shall come forth out of thy loins, he shall build the house unto my name.; Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+       "links": {
+        "l1": "Samuel press is seed from David bowels.",
+        "l2": "Yatsa marks proceeding out of forefather.",
+        "l3": "Romans and Kings repeat descent; Matthew origin beside it names no carrier after withdrawal."
+       },
+       "l4": "G2 fit after cure not shown."
+      },
+      "verdict": "APPROVE",
+      "reason": "Chatgpt considers Romans and Kings loins comparisons and still rightly names the missing G2 fit; David-as-forefather distinction is not a case carrier, so NOT FOOTED stands."
+     },
+     {
+      "seat": "chatgpt",
+      "item_id": "V7",
+      "layers": {
+       "l1": "Hebrews 7:14 For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.",
+       "l2": "G4271 prodelos plain before all men evident manifest beforehand",
+       "l3": "Luke 1:27 To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.; Luke 3:23 And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,; Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+       "links": {
+        "l1": "Hebrews press is evident springing from Juda.",
+        "l2": "Prodelos marks public evidence.",
+        "l3": "Extensive house, reckoning and conception rows explain recognition; none shows actual descent fit step."
+       },
+       "l4": "Actual descent fit unshown; reckoning only."
+      },
+      "verdict": "APPROVE",
+      "reason": "Chatgpt lists house, pedigree, reckoning and conception rows and rightly says they explain recognition through Joseph but do not show how actual Judaic springing fits D5; that named missing step grounds MISSES c."
+     },
+     {
+      "seat": "chatgpt",
+      "item_id": "V29",
+      "layers": {
+       "l1": "Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]",
+       "l2": "G1080 gennao to procreate properly of the father by extension of the mother; G1537 ek denoting origin from out of",
+       "l3": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;; Romans 1:4 And declared [to be] the Son of God with power, according to the spirit of holiness, by the resurrection from the dead:; Luke 1:32 He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:",
+       "links": {
+        "l1": "Matthew 1:20 attaches origin to conceived in Joseph speech.",
+        "l2": "Gennao range and ek origin are expressly taken up.",
+        "l3": "DR3 joins Romans flesh-spirit predication for Christ to stand-together answer; that is a shown link, disputed in adequacy."
+       },
+       "l4": "Stand-together link shown; meets."
+      },
+      "verdict": "VETO",
+      "reason": "Chatgpt quotes the full stand-together answer yet grades NOT FOOTED for lack of a stating fit row; DR3 links Matthew origin with Romans 1:3-4 Christ predication, at least two layers bear on compatibility, so disputed adequacy cannot be absence under ground c."
+     },
+     {
+      "seat": "chatgpt",
+      "item_id": "V32",
+      "layers": {
+       "l1": "Matthew 1:18 Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.",
+       "l2": "G4905 synerchomai convene associate specially cohabit conjugally; G1537 ek denoting origin",
+       "l3": "Matthew 1:24 Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:; Matthew 1:25 And knew her not till she had brought forth her firstborn son: and he called his name JESUS.; Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;; Luke 1:31 And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.",
+       "links": {
+        "l1": "Matthew 1:18 source and finding timing are pressed.",
+        "l2": "Union range and ek origin are argued in DR2 and DR3.",
+        "l3": "Taking order, Romans seed and future conceive are joined in DR3 P4 covenant-origin and before-finding answer."
+       },
+       "l4": "Origin timing link shown; meets."
+      },
+      "verdict": "VETO",
+      "reason": "Full DR3 P4 expressly connects covenant-origin marker, timing after shalt conceive and before fruit in womb, and seed footing; Chatgpt treats those stated links as absent because it rejects their adequacy, which is collision dispute not NOT FOOTED."
+     },
+     {
+      "seat": "chatgpt",
+      "item_id": "V35",
+      "layers": {
+       "l1": "Luke 1:35 And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.",
+       "l2": "G1982 episkiazo cast shade envelop invest with preternatural influence; G1904 eperchomai come upon",
+       "l3": "Luke 1:34 Then said Mary unto the angel, How shall this be, seeing I know not a man?; Hebrews 11:11 Through faith also Sara herself received strength to conceive seed, and was delivered of a child when she was past age, because she judged him faithful who had promised.; Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+       "links": {
+        "l1": "Luke 1:35 answers Mary how question in this case.",
+        "l2": "Power verbs range is the pressed meaning.",
+        "l3": "DR3 joins question hour, Sarah strength beside Abraham and Matthew origin to both-stand inference."
+       },
+       "l4": "Power link shown; meets."
+      },
+      "verdict": "VETO",
+      "reason": "DR3 expressly connects Luke 1:35 answer occasion with Hebrews 11:11 comparison; comparison rows read with case rows bear on power-words step, so Chatgpt demand for a case stating begetting row misapplies ground c."
+     },
+     {
+      "seat": "chatgpt",
+      "item_id": "V36",
+      "layers": {
+       "l1": "John 3:6 That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.",
+       "l2": "G1080 gennao to procreate properly of father by extension of mother figuratively regenerate",
+       "l3": "John 3:5 Jesus answered, Verily, verily, I say unto thee, Except a man be born of water and [of] the Spirit, he cannot enter into the kingdom of God.; Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;; Matthew 1:18 Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.",
+       "links": {
+        "l1": "John 3:6 distinguishes source of births.",
+        "l2": "Gennao and source wording are taken up.",
+        "l3": "DR3 joins John 3:5 two-birth application with Romans flesh seed for Christ to pressed distinction."
+       },
+       "l4": "Two-birth link shown; meets."
+      },
+      "verdict": "VETO",
+      "reason": "Full DR3 P9 does not merely quote Christ flesh is David seed; it states two births by sources, John 3:5 application and Romans link, at least two layers on the step, disputed transfer belongs at collision."
+     },
+     {
+      "seat": "chatgpt",
+      "item_id": "V40",
+      "layers": {
+       "l1": "Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]",
+       "l2": "G1080 gennao to procreate properly of the father by extension of mother; G1537 ek of from origin",
+       "l3": "Luke 1:31 And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.; Luke 1:15 For he shall be great in the sight of the Lord, and shall drink neither wine nor strong drink; and he shall be filled with the Holy Ghost, even from his mother's womb.; Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+       "links": {
+        "l1": "Matthew 1:20 attachment to conceived is accepted in DR3.",
+        "l2": "Gennao properly-of-father range is expressly invoked.",
+        "l3": "Womb promise, John filled from womb beside named father and Romans seed are joined to answer."
+       },
+       "l4": "Attachment link shown; meets."
+      },
+      "verdict": "VETO",
+      "reason": "Chatgpt acknowledges DR3 accepts attachment and invokes range and seed rows, then demands a stating second-source fit; the stated links are at least two layers on the gennao step, so adequacy dispute is not NOT FOOTED absence."
+     },
+     {
+      "seat": "chatgpt",
+      "item_id": "P1",
+      "layers": {
+       "l1": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+       "l2": "G4690 sperma something sown seed including male sperm offspring",
+       "l3": "Acts 2:30 Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;; 2 Samuel 7:12 And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.",
+       "links": {
+        "l1": "Romans press is David seed according to flesh.",
+        "l2": "Sperma range is the pressed seed sense.",
+        "l3": "Acts and Samuel forefather descent rows do not state immediate begetter break; fit remains unmet after cure."
+       },
+       "l4": "OPEN (b): fit unmet, no break shown."
+      },
+      "verdict": "APPROVE",
+      "reason": "OPEN: (b) Romans and Acts checks leave G2 fit unmet, so D5 fails once without a textual break by the forefather seed rows; UNDERDETERMINED is correct."
+     },
+     {
+      "seat": "chatgpt",
+      "item_id": "P7",
+      "layers": {
+       "l1": "Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]",
+       "l2": "G1080 gennao to procreate properly of the father by extension of the mother",
+       "l3": "Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;; Romans 1:4 And declared [to be] the Son of God with power, according to the spirit of holiness, by the resurrection from the dead:; Luke 1:27 To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.",
+       "links": {
+        "l1": "Matthew 1:20 press is origin in speech to Joseph.",
+        "l2": "Gennao argument is laid in DR3 P7.",
+        "l3": "Romans stand-together answer is in DR3 P1 but Chatgpt collision layers use only house and reckoning rows."
+       },
+       "l4": "Romans answer omitted; no b gap."
+      },
+      "verdict": "VETO",
+      "reason": "Chatgpt (b) depends on incorrect V29 MISSES and considers only house and reckoning, ignoring laid Romans stand-together answer; with MEETS and no break, C3 STANDS not UNDERDETERMINED."
+     },
+     {
+      "seat": "chatgpt",
+      "item_id": "P8",
+      "layers": {
+       "l1": "Matthew 1:18 Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.",
+       "l2": "G4905 synerchomai convene associate specially cohabit conjugally",
+       "l3": "Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.; Romans 1:3 Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;; Luke 1:31 And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.",
+       "links": {
+        "l1": "Matthew 1:18 press is origin during espousal before together.",
+        "l2": "Synerchomai household argument is laid in DR3 LINK 4.",
+        "l3": "DR3 P4 joins covenant origin, future conceive, seed flesh and taking order; Chatgpt collision omits that full answer."
+       },
+       "l4": "Full origin answer shown; no b gap."
+      },
+      "verdict": "VETO",
+      "reason": "Based on incorrect V32 MISSES and timing pattern only, Chatgpt leaves the covenant-origin and seed answers unmet in its collision reasoning; full block takes up press and shows no break, so STANDS."
+     },
+     {
+      "seat": "chatgpt",
+      "item_id": "P9",
+      "layers": {
+       "l1": "Matthew 1:20 But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]",
+       "l2": "G1080 gennao to procreate properly of the father by extension of the mother",
+       "l3": "Luke 1:35 And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.; John 3:6 That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.; Luke 1:34 Then said Mary unto the angel, How shall this be, seeing I know not a man?",
+       "links": {
+        "l1": "Matthew 1:20 presses C5 conception source.",
+        "l2": "Gennao range answer is in DR3 P7.",
+        "l3": "Luke power, John distinction and Mary question are the V35 V36 answers Chatgpt collision treats as unmet."
+       },
+       "l4": "Shown answers; no b gap remains."
+      },
+      "verdict": "VETO",
+      "reason": "Chatgpt (b) rests on V35 V36 V40 MISSES that are incorrect; DR3 linked power, two-birth and gennao answers take up the presses and no row breaks C5, so UNDERDETERMINED is ungrounded."
+     }
+    ]
+   }
   }
  ],
- "patch": "oversight_step_draft_22203",
+ "patch": "oversight_step_22209",
  "stop": "SCORE_PANEL",
  "models": [
   {
    "stage": "^PANEL_OVERSIGHT_ANSWERS$",
    "seat": "sol",
    "max_tokens": 16000,
-   "expect_tokens": 5000
+   "expect_tokens": 6000
   }
  ],
- "budget_usd": 1.0,
+ "budget_usd": 1.2,
  "key": {
   "oracle": "CHALLENGER",
-  "by": "W4 and AG, Walls 22197 and 22199",
+  "by": "W4 and AG, sealed before the call (Walls 22209 and 22211)",
   "read_by": "W1",
-  "items": "NONE: V1, V2 and V3 are MISSES by both; V7 is open between them."
+  "items": "NONE: the expected grades are sealed."
  }
 }
