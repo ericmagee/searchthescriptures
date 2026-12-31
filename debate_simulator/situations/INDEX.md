@@ -320,6 +320,10 @@ Made by `make_index.py` from the `about` line of each file. A paid one calls a m
 | `live_replies` | free | The second proof: the debate of 12-26 08:49 from the first judge page to the verdict, each judge and enforcer giving the reply it gave live. Every page the engine then builds must be the page it built live. Run by check.mts. |
 | `live_replies_12-27` | free | The same proof on the debate of 12-27 06:56, engine a66f18d1f. Run by check.mts. |
 | `made_saul` | free | Free. A short debate written by hand (Wall 20329): did Saul die by his own hand? Four links on each side, six presses. It holds the four made cases for the words on a break and on a circular strike. All judges are made. |
+| `mended_return_spark_cut` | free | The mend for returns (Wall 22235): the real reply of Spark 1.3 to the full return, cut off after seven tenths: MADE UP. All else as live. |
+| `mended_return_spark_p11_out` | free | The mend for returns (Wall 22235): the real reply of Spark 1.3 to the full return, with the asked press P11 taken out. All else as live. |
+| `mended_return_spark_p11_twice` | free | The mend for returns (Wall 22235): the real reply of Spark 1.3 to the full return, with P11 in it twice, with two grades: MADE UP. All else as live. |
+| `mended_return_spark_whole` | free | The mend for returns (Wall 22235): the real reply of Spark 1.3 to the full return, as Spark gave it, two wrong closing marks in it. All else as live. |
 | `miss_bare_challenger` | free | A press on a link of the CHALLENGER is laid without its layers, and the answer misses it. A press without its proof is no witness: it costs nothing. |
 | `miss_bare_defender` | free | A press on a link of the DEFENDER is laid without its layers, and the answer misses it. A press without its proof is no witness: it costs nothing. |
 | `miss_broken_too_challenger` | free | The press missed on a link of the CHALLENGER also breaks that link at its collision. One link has failed, once. |
