@@ -1,0 +1,33 @@
+{
+ "name": "fit_12-29_1104_asis_chatgpt_paid",
+ "about": "PAID, NOT SENT. Test set for the rule on a STANDS that the side itself must show (Wall 22090 point 5, 22097 B2): the debate of 12-29 11:04; one break of Spark on D5 (P1) was lifted at the last step; the seats as in the debate. The right grades stand with W4 and AG, off the Wall. One judge, Terra 6.1, writes its whole first sheet; no reply of another judge is asked.",
+ "engine": "b6d421596",
+ "start": {
+  "material": "start_2026-12-29_1104.json.gz",
+  "step": "PANEL_BUILD",
+  "sign_again": true
+ },
+ "stop": "PANEL_CURING",
+ "values": {},
+ "models": [
+  {
+   "stage": "PANEL_JUDGING",
+   "seat": "chatgpt",
+   "max_tokens": 14000,
+   "expect_tokens": 4000
+  },
+  {
+   "stage": "PANEL_JUDGING_CALL2.*",
+   "seat": "chatgpt",
+   "max_tokens": 14000,
+   "expect_tokens": 2500
+  }
+ ],
+ "budget_usd": 1.5,
+ "key": {
+  "oracle": "CHALLENGER",
+  "by": "Worker_E, sent off the Wall before any call",
+  "read_by": "W4 and AG",
+  "items": "NONE: read is, for each pressed link, whether it stands or fails and on whose words; the right grades stand with W4 and AG."
+ }
+}

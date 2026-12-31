@@ -1,0 +1,28 @@
+{
+ "name": "fit_12-30_2015_turned_free",
+ "about": "FREE, made replies. Test set for the rule on a STANDS that the side itself must show (Wall 22090 point 5, 22097 B2): Run 92, the debate of 12-30 20:15. FIRST of the set; the same words with the seats exchanged by exchange_seats.py, every press on the same link with the same verses (check_exchange.py). The right grades stand with W4 and AG, off the Wall.",
+ "engine": "b6d421596",
+ "start": {
+  "material": "start_2026-12-30_2015.json.gz",
+  "step": "PANEL_BUILD",
+  "sign_again": true,
+  "made": "fit_12-30_2015_turned.txt",
+  "state": {
+   "arsenal": {
+    "oracle_side": "defender"
+   },
+   "request": {
+    "defender": {
+     "engine": "claude",
+     "profile": "oracle"
+    },
+    "challenger": {
+     "engine": "claude",
+     "profile": "plain"
+    }
+   }
+  }
+ },
+ "stop": "ENFORCERS",
+ "values": {}
+}
