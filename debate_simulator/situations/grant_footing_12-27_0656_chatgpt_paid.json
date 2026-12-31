@@ -1,6 +1,6 @@
 {
   "name": "grant_footing_12-27_0656_chatgpt_paid",
-  "about": "Terra 6.1 is asked once about a grant that its own keystone statement leaves without footing, on f51b633c5 (Wall 22012, 22022, 22028). To be sent once, after W4 PASS and AG PASS, never again.",
+  "about": "SENT ONCE at 2026-12-31T06:49:26.531Z on the marks of Wall 22041 and 22042, NEVER SEND AGAIN; answer whole in reports/grant_footing/12-27_0656. Terra 6.1 is asked once about a grant that its own keystone statement leaves without footing, on f51b633c5 (Wall 22012, 22022, 22028). To be sent once, after W4 PASS and AG PASS, never again.",
   "engine": "f51b633c5",
   "start": {
     "material": "start_2026-12-27_0656.json.gz",
