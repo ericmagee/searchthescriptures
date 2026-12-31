@@ -30,6 +30,9 @@ const BASE_ENV: Record<string, string> = {
   FOUR_LAYERS_REQUIRED_ENABLED: '',
   [DEFENDER_CIRCULAR_LIST_MARKERS_SWITCH]: '',
   [CHALLENGER_CIRCULAR_LIST_MARKERS_SWITCH]: '',
+  // The list marks alone are tried here; sentences in another order have their own test file (phase366).
+  CIRCULAR_REASON_SENTENCES_DEFENDER_ENABLED: '',
+  CIRCULAR_REASON_SENTENCES_CHALLENGER_ENABLED: '',
 };
 
 async function withEnv<T>(vars: Record<string, string>, fn: () => T | Promise<T>): Promise<T> {

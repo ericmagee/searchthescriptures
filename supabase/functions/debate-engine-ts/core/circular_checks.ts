@@ -198,6 +198,25 @@ export function checkAt(obj: Record<string, unknown>, place: string): Record<str
  */
 const LINE_LIST_MARK_RE = /^[ \t]*(?:\*{0,2}(?:[-\u2013\u2014\u2022*]|\(\d{1,3}\)|\d{1,3}[.)])\*{0,2})[ \t]+/gm;
 const stripListMarks = (s: string): string => String(s || '').replace(LINE_LIST_MARK_RE, '');
+export const DEFENDER_CIRCULAR_REASON_SENTENCES_SWITCH = 'CIRCULAR_REASON_SENTENCES_DEFENDER_ENABLED';
+export const CHALLENGER_CIRCULAR_REASON_SENTENCES_SWITCH = 'CIRCULAR_REASON_SENTENCES_CHALLENGER_ENABLED';
+const reasonSentencesOnFor = (side: CircularSide | null | undefined): boolean =>
+  side === 'DEFENDER' ? on(DEFENDER_CIRCULAR_REASON_SENTENCES_SWITCH) : side === 'CHALLENGER' ? on(CHALLENGER_CIRCULAR_REASON_SENTENCES_SWITCH) : false;
+/** The sentences of a text, each line its own, without list marks, round tags and layer tags. */
+const sentencesOf = (s: string): string[] =>
+  stripListMarks(s.replace(/\[L[1-4]\]/gi, '\n').replace(/\[?\b(?:CR|DR)[1-4]\b\]?\s*:?/g, ' '))
+    .split(/(?<=[.!?]["'\u2019\u201D*)\]]*)\s+|\n+/)
+    .map(x => plain(x))
+    .filter(Boolean);
+/**
+ * Each sentence of the quoted reason stands whole in this one block, in whatever order the reader wrote them (Wall 22195, 1 b). A part of a
+ * sentence, a changed word, or a sentence of another block is not found.
+ */
+const everySentenceStandsIn = (reason: string, block: string): boolean => {
+  const laid = new Set(sentencesOf(block));
+  const said = sentencesOf(reason);
+  return said.length > 1 && said.every(x => wordsIn(x) > 2 && laid.has(x));
+};
 const sideFromLeadingTag = (s: string): CircularSide | null => {
   const m = /^\s*\[?\b(CR|DR)[1-4]\b\]?/i.exec(String(s || ''));
   if (!m) return null;
@@ -258,22 +277,30 @@ export function whyChecksRefuse(
   if (CHECK_KEYS.some(k => !layersAreValid(c[k].layers))) return 'CLASS1_CHECK_WITHOUT_LAYERS';
   const reason = untagged(withoutActLabels(c.reason_quoted.words), strip);
   const rawReason = strip ? untagged(withoutActLabels(c.reason_quoted.words), false) : reason;
-  if (
-    !reason ||
-    !where.some(
-      w =>
-        plain(withoutActLabels(w), strip).includes(reason) ||
-        (strip && Boolean(rawReason) && plain(withoutActLabels(w), false).includes(rawReason)),
-    )
-  ) {
-    return 'CLASS1_REASON_NOT_FOUND';
-  }
+  const inOneRun = where.some(
+    w =>
+      plain(withoutActLabels(w), strip).includes(reason) ||
+      (strip && Boolean(rawReason) && plain(withoutActLabels(w), false).includes(rawReason)),
+  );
+  const said = withoutActLabels(c.reason_quoted.words);
+  const inSentences = reason && !inOneRun && reasonSentencesOnFor(side ?? sideFromLeadingTag(c.reason_quoted.words)) ? where.filter(w => everySentenceStandsIn(said, withoutActLabels(w))) : [];
+  if (!reason || (!inOneRun && inSentences.length === 0)) return 'CLASS1_REASON_NOT_FOUND';
+  // A piece of three words or fewer is no reason, unless it is a whole sentence of that block (Wall 22209, 4).
+  if (inOneRun && wordsIn(reason) < 4 && reasonSentencesOnFor(side ?? sideFromLeadingTag(c.reason_quoted.words)) && !where.some(w => sentencesOf(withoutActLabels(w)).includes(sentencesOf(said).join(' ')))) return 'CLASS1_REASON_NOT_FOUND';
   const line = plain(withoutActLabels(quote), strip);
   // The charged line with a word or two beside it is still that line (Wall 21266 B, pin 2 b).
   if (reason === line || (declaredActEnabled() && wordsIn(` ${reason} `.replace(` ${line} `, ' ')) < 3)) return 'CLASS1_REASON_IS_THE_LINE';
+  if (inSentences.length > 0) {
+    // The charged line is taken out sentence by sentence before the rest is measured, so that its own sentences in another order are still that line (Wall 22200, 2).
+    const own = new Set(sentencesOf(withoutActLabels(quote)));
+    const rest = sentencesOf(said).filter(x => !own.has(x) && !` ${line} `.includes(` ${x} `)).join(' ');
+    if (wordsIn(` ${rest} `.replace(` ${line} `, ' ')) < 3) return 'CLASS1_REASON_IS_THE_LINE';
+  }
   if (c.kind_of_step.kind !== 'FURTHER FACT') {
     const words = untagged(c.kind_of_step.answer_words || '', strip);
     if (!words || !` ${reason} `.includes(` ${words} `)) return 'CLASS1_ANSWER_WORDS_NOT_IN_REASON';
+    // Where the sentences stand in another order, words that run from one into the next were never laid so.
+    if (inSentences.length > 0 && !inSentences.some(w => ` ${plain(withoutActLabels(w), strip)} `.includes(` ${words} `))) return 'CLASS1_ANSWER_WORDS_NOT_IN_REASON';
     // That side's yes or no is a sentence of its own, never a word of a row or what stands under [L1] to [L3] (pin 2 c).
     if (declaredActEnabled() && (wordsIn(words) < 3 || rowsIn(where, strip).some(r => ` ${r} `.includes(` ${words} `)))) return 'CLASS1_ANSWER_WORDS_ARE_NO_ANSWER';
   }
