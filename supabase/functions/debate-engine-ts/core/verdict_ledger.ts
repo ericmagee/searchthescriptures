@@ -14,7 +14,7 @@ import { defenderLinksWithMissedPress, pressesOnDefenderLinks } from './missed_p
 import { defenderMissesWithoutGround } from './miss_ground_defender.ts';
 import { breakRowsOn, missGroundReadFor, missGroundText, groundKept, withBreakRows, withMissGround, type GroundNotShown } from './miss_ground_field.ts';
 import { pressReasonReturns } from './press_reason.ts';
-import { checksOfPress } from './stands_shown.ts';
+import { checksOfPress, standsVetoGoesWithCheck } from './stands_shown.ts';
 import { footingLinkReturns, footingNotShownCounts, footingNotShownMark, footingsNotShownNow } from './footing_link_page.ts';
 import type { FootingNotShown } from './footing_shown.ts';
 import { isOpenGrade, isUnfinishedGrade, type SeatCountRules } from './count_rules.ts';
@@ -8320,6 +8320,16 @@ export function applyReconsiderationAndOversight(
         applied++;
       }
     }
+  }
+
+  // A veto of a press that STANDS goes to the judge beside the veto of the check it rests on, in the one return; alone it stays unsent (Wall 22201, 3).
+  const vetoedChecks = pendingOversightFindings.filter(f => f.kind === 'answer_check' && f.verdict === 'VETO').map(f => f.item_id);
+  for (const ov of findingsToJudgeOnly && vetoedChecks.length > 0 ? oversight || [] : []) {
+    if (ov.seat !== seat || ov.verdict !== 'VETO' || !hasFourValidLayers(ov.layers) || !statementText(ov.reason)) continue;
+    const c = next.collisions.find(x => x.id.toUpperCase() === String(ov.item_id || '').trim().toUpperCase());
+    if (c?.grade !== 'STANDS' || pendingOversightFindings.some(f => f.item_id === c.id)) continue;
+    if (!standsVetoGoesWithCheck(validationCtx?.checklist, c.id, collisionSideForCheck(c, validationCtx?.checklist), vetoedChecks, sameVerse)) continue;
+    pendingOversightFindings.push({ seat, item_id: c.id, kind: 'collision', current_grade: c.grade, verdict: 'VETO', reason: ov.reason || '', layers: ov.layers });
   }
 
   markQuotesNotFound(next.answer_checks, validationCtx?.rounds);

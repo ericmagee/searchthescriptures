@@ -9565,7 +9565,9 @@ export async function stagePanelOversightAnswers(
       const answersShown = checkReturn ? [...(answersMap[j.seat] || []), ...displayAnswers] : displayAnswers;
       answersMap[j.seat] = answersShown;
       if (!checkReturn && changedCheckReturnsEnabled()) {
-        const answeredIds = new Set(findings.map(f => f.item_id.trim().toUpperCase()));
+        // A press that STANDS and went out beside its check, but got no answer, may still come back for that check, as before.
+        const said = new Set(parsedAnswers.map(a => a.item_id.trim().toUpperCase()));
+        const answeredIds = new Set(findings.map(f => f.item_id.trim().toUpperCase()).filter((id, i) => findings[i].kind !== 'collision' || findings[i].current_grade !== 'STANDS' || said.has(id)));
         const back = pressesOfChangedChecks(j.seat, j.verdict_ledger, applied.ledger, cp.canonical_checklist, answeredIds);
         if (back.length > 0) returnsMap[j.seat] = back;
       }

@@ -210,6 +210,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'CIRCULAR_REASON_SENTENCES_DEFENDER_ENABLED',
   // The same for a charge on the Challenger.
   'CIRCULAR_REASON_SENTENCES_CHALLENGER_ENABLED',
+  // Final Oversight's veto of a press on a Defender link that STANDS goes to the judge beside its veto of the answer check of that link and verse (Wall 22201, 3).
+  'STANDS_VETO_WITH_CHECK_DEFENDER_ENABLED',
+  // The same for a press on a Challenger link.
+  'STANDS_VETO_WITH_CHECK_CHALLENGER_ENABLED',
 ];
 
 /**

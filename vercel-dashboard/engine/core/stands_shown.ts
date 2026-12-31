@@ -83,13 +83,25 @@ export const isWithoutWords = (line: unknown): boolean => Object.values(OF).some
 const up = (s: unknown): string => String(s ?? '').trim().toUpperCase();
 /** The answer checks of one press: that side, that link, a verse of the press. Nothing while the seat is off. */
 export function checksOfPress(checklist: Pick<CanonicalChecklist, 'collisions' | 'pressed_verses'> | null | undefined, id: unknown, side: Side | null, sameVerse: (a: string, b: string) => boolean): string[] {
+  return side && standsShownOn(side) ? checksAtPress(checklist, id, side, sameVerse) : [];
+}
+function checksAtPress(checklist: Pick<CanonicalChecklist, 'collisions' | 'pressed_verses'> | null | undefined, id: unknown, side: Side, sameVerse: (a: string, b: string) => boolean): string[] {
   const c = checklist?.collisions?.find(x => up(x.id) === up(id));
-  if (!c || !side || !standsShownOn(side)) return [];
+  if (!c) return [];
   const link = up(side === 'DEFENDER' ? c.def_link : c.chal_link);
   return (checklist?.pressed_verses || [])
     .filter(v => v.side === side && up(v.target_link) === link && [c.verse, ...(c.verses || [])].some(w => sameVerse(w, v.verse)))
     .map(v => up(v.id));
 }
+const VETO_WITH_CHECK = { DEFENDER: 'STANDS_VETO_WITH_CHECK_DEFENDER_ENABLED', CHALLENGER: 'STANDS_VETO_WITH_CHECK_CHALLENGER_ENABLED' } as const;
+/** The seat's setting: a veto of a "STANDS" goes to the judge where an answer check of that link at a verse of that press is vetoed too (Wall 22201, 3). */
+export const standsVetoGoesWithCheck = (
+  checklist: Pick<CanonicalChecklist, 'collisions' | 'pressed_verses'> | null | undefined, id: unknown, side: Side | null, vetoedChecks: readonly string[], sameVerse: (a: string, b: string) => boolean,
+): boolean => {
+  if (!side || (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[VETO_WITH_CHECK[side]] !== 'true') return false;
+  const vetoed = new Set(vetoedChecks.map(up));
+  return checksAtPress(checklist, id, side, sameVerse).some(v => vetoed.has(v));
+};
 const NO_GRADE_WANTED = 'This return asks for no particular grade.';
 /** The return line of a "STANDS" names the checks that a changed press rests on, so that a reply on them is taken. */
 export const withCheckToo = (side: Side, line: string, ids: readonly string[] | undefined): string =>
