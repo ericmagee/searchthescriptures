@@ -1,0 +1,409 @@
+{
+ "name": "oversight_sol_12-31_1221_misses_free",
+ "about": "MADE UP for a test: Sol 6.1 corrects V1, V2 and V3 to MISSES on the return of Final Oversight, with the grounds and words of the Central Enforcer. All else as live. It shows what its sheet and the debate would end in (Wall 22197).",
+ "engine": "20d972887",
+ "start": {
+  "material": "start_2026-12-31_1221.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "recorded": "live_debate_2026-12-31_1221.json.gz",
+ "recorded_else": "made",
+ "plug": [
+  {
+   "stage": "WAVE_BJ_CENTRAL_ENFORCER_UNDECIDED_RETURN",
+   "seat": "sol62",
+   "reply": {
+    "items": [
+     {
+      "id": "V1",
+      "kind": "answer_check",
+      "grade": "MISSES",
+      "layers": {
+       "l1": "Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+       "l2": "G4690 sperma, genitive singular neuter noun: something sown, seed (including the male sperm), by implication offspring.",
+       "l3": "2 Samuel 7:12: And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.; John 3:6: That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.; Matthew 1:20: But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+       "l4": "The kept answer distinguishes the forefather from the immediate begetter but leaves the descent grant unreconciled with D5.",
+       "links": {
+        "l1": "The press concerns David's seed specifically, not merely whether Christ had real flesh.",
+        "l2": "The range includes offspring and does not require David himself to be the immediate begetter.",
+        "l3": "The promise grounds bodily descent, and the source distinction and conception account are retained, but the answer no longer connects that descent to this conception."
+       }
+      },
+      "reason": "The kept answer affirms fleshly descent and uses John 3:6 to distinguish sources, but it does not show how that descent fits D5 after the through-Mary inference was withdrawn.",
+      "miss_ground": {
+       "case": "NOT FOOTED",
+       "not_shown": "G2: The retained descent and conception rows are not linked on how Christ's fleshly descent from David fits D5; John 3:6 distinguishes births by source but supplies no such link.",
+       "link_words": "Christ had no biological father, because no man begat him.",
+       "press_words": "His flesh is of David's seed, which is something sown.",
+       "answer_words": "I affirm that he is David's fruit according to the flesh."
+      },
+      "rows_answered": [
+       {
+        "rows": [
+         "Romans 1:3",
+         "2 Samuel 7:12",
+         "Acts 2:30",
+         "1 Kings 8:19",
+         "Matthew 1:20",
+         "Matthew 1:23",
+         "Luke 1:34",
+         "Luke 1:35",
+         "Matthew 1:25",
+         "Romans 1:3",
+         "2 Samuel 7:12",
+         "Acts 2:30",
+         "1 Kings 8:19",
+         "Hebrews 7:10",
+         "Psalms 132:11",
+         "Romans 1:4",
+         "2 Timothy 2:8",
+         "John 3:6",
+         "John 3:5",
+         "Luke 1:42",
+         "Matthew 1:20",
+         "Luke 1:27",
+         "Luke 2:4",
+         "Luke 3:23",
+         "Luke 2:5",
+         "Numbers 1:2",
+         "Numbers 1:18",
+         "Hebrews 7:14",
+         "Galatians 4:4",
+         "Matthew 1:18",
+         "Luke 1:32",
+         "Matthew 1:23",
+         "Luke 1:34",
+         "Luke 1:35",
+         "Matthew 1:25"
+        ],
+        "answer": "The kept answer affirms fleshly descent and uses John 3:6 to distinguish sources, but it does not show how that descent fits D5 after the through-Mary inference was withdrawn."
+       }
+      ]
+     },
+     {
+      "id": "V29",
+      "kind": "answer_check",
+      "grade": "MISSES",
+      "layers": {
+       "l1": "Matthew 1:20: But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+       "l2": "G1080 gennáō, aorist passive participle, nominative singular neuter: to procreate, properly of the father, by extension of the mother, figuratively to regenerate; G1537 ek, preposition denoting origin: from, out of.",
+       "l3": "Matthew 1:18: Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.; Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;; Luke 1:32: He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:; 2 Samuel 7:14: I will be his father, and he shall be my son. If he commit iniquity, I will chasten him with the rod of men, and with the stripes of the children of men:",
+       "l4": "The answer shows divine sonship alongside Davidic descent, not how Joseph's alleged act fits the stated conception source.",
+       "links": {
+        "l1": "The speech addresses Joseph as David's son but attaches the stated origin to what is conceived in Mary.",
+        "l2": "The range of gennáō allows paternal and maternal uses, while ek marks origin without itself supplying the proposed distinction between two sources.",
+        "l3": "The descent and royal-sonship rows explain how Davidic descent and divine sonship can coexist, but the answer does not show how that distinction applies to the origin given for this pregnancy."
+       }
+      },
+      "reason": "The answer accounts for Joseph's address and for divine sonship alongside Davidic descent, but leaves unmet the press on the origin of what was conceived in Mary.",
+      "miss_ground": {
+       "case": "NOT FOOTED",
+       "not_shown": "The retained rows connect David's seed to Christ, Joseph to David's house, and divine sonship to David's throne, but the answer does not link those points to how Joseph's alleged begetting fits the attribution of what was conceived.",
+       "link_words": "Joseph knew Mary his wife within the espousal, before he took her into his house, and she conceived the child by him.",
+       "press_words": "The origin of what is conceived is the Holy Ghost, in the very speech that calls Joseph son of David.",
+       "answer_words": "The Holy Ghost as origin and Joseph's seed as flesh stand together."
+      },
+      "rows_answered": [
+       {
+        "rows": [
+         "Matthew 1:20",
+         "Romans 1:3",
+         "Romans 1:4",
+         "2 Timothy 2:8",
+         "Acts 2:30",
+         "2 Samuel 7:12",
+         "Luke 1:27",
+         "Luke 2:48",
+         "Matthew 1:19",
+         "Genesis 4:1",
+         "Matthew 1:24",
+         "Matthew 1:25",
+         "Matthew 1:20",
+         "Romans 1:3",
+         "Romans 1:4",
+         "2 Timothy 2:8",
+         "Luke 1:32",
+         "2 Samuel 7:14",
+         "John 3:6",
+         "Luke 1:13",
+         "Luke 1:15",
+         "Galatians 4:29",
+         "Acts 2:30",
+         "2 Samuel 7:12",
+         "Psalms 132:11",
+         "Luke 1:27",
+         "Luke 2:48",
+         "Luke 2:5",
+         "Matthew 1:19",
+         "Genesis 4:1",
+         "Matthew 1:24",
+         "Matthew 1:25"
+        ],
+        "answer": "The answer accounts for Joseph's address and for divine sonship alongside Davidic descent, but leaves unmet the press on the origin of what was conceived in Mary."
+       }
+      ]
+     },
+     {
+      "id": "V32",
+      "kind": "answer_check",
+      "grade": "MISSES",
+      "layers": {
+       "l1": "Matthew 1:18: Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.",
+       "l2": "G1537 ek, preposition denoting origin: from, out of; G5547 Christós, genitive singular masculine noun: anointed, Messiah; G4905 synérchomai, second aorist active infinitive: convene, depart in company with, associate with, or specially cohabit conjugally; accompany, assemble, come together, go with, resort.",
+       "l3": "Acts 11:12: And the Spirit bade me go with them, nothing doubting. Moreover these six brethren accompanied me, and we entered into the man's house:; Acts 21:22: What is it therefore? the multitude must needs come together: for they will hear that thou art come.; Matthew 1:24: Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:; Matthew 1:25: And knew her not till she had brought forth her firstborn son: and he called his name JESUS.; Matthew 1:20: But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.; Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+       "l4": "The timing answer does not show why the source of this pregnancy is covenant origin alongside Joseph's alleged act.",
+       "links": {
+        "l1": "The attribution to the Holy Ghost describes the pregnancy already found during the espousal, whatever sense is given to “came together.”",
+        "l2": "The range of synérchomai bears on timing, and the meaning of Christós bears on the title, but neither links ek to covenant status rather than to the conception.",
+        "l3": "The usage and taking rows support the timing answer; the angel's speech and the fleshly-descent row leave the answer's proposed division of sources to be shown."
+       }
+      },
+      "reason": "The Acts examples and the taking sequence support the timing reply, but the covenant-marker reply does not show how Joseph's alleged act fits the origin attributed to this pregnancy.",
+      "miss_ground": {
+       "case": "NOT FOOTED",
+       "not_shown": "The usage examples and taking sequence bear on when she was found pregnant; the anointing gloss, sonship comparisons, and seed rows do not show why the source attributed to that pregnancy is covenant origin alongside Joseph's alleged begetting.",
+       "link_words": "Joseph knew Mary his wife within the espousal, before he took her into his house, and she conceived the child by him.",
+       "press_words": "The child in her during the espousal is of the Holy Ghost.",
+       "answer_words": "\"Of the Holy Ghost\" is the covenant-origin marker, and the verse names the child \"Christ\", anointed."
+      },
+      "rows_answered": [
+       {
+        "rows": [
+         "Matthew 1:18",
+         "Matthew 1:20",
+         "Matthew 1:24",
+         "Matthew 1:25",
+         "Luke 1:31",
+         "Luke 1:42",
+         "John 3:6",
+         "Luke 1:15",
+         "Galatians 4:29",
+         "Romans 1:3",
+         "2 Samuel 7:12",
+         "Acts 2:30",
+         "Matthew 1:19",
+         "Genesis 4:1",
+         "Matthew 1:18",
+         "Matthew 1:20",
+         "Matthew 1:24",
+         "Matthew 1:25",
+         "Acts 11:12",
+         "Acts 21:22",
+         "Mark 3:20",
+         "Luke 1:31",
+         "Luke 1:34",
+         "Luke 1:39",
+         "Luke 1:42",
+         "John 3:6",
+         "Luke 1:13",
+         "Luke 1:15",
+         "Galatians 4:29",
+         "2 Samuel 7:14",
+         "Luke 1:32",
+         "Romans 1:3",
+         "2 Samuel 7:12",
+         "Acts 2:30",
+         "Matthew 1:19",
+         "Luke 2:5",
+         "Genesis 4:1",
+         "Ruth 4:13",
+         "1 Samuel 1:19",
+         "Genesis 21:1",
+         "Genesis 21:2",
+         "Hebrews 11:11",
+         "Luke 1:24"
+        ],
+        "answer": "The Acts examples and the taking sequence support the timing reply, but the covenant-marker reply does not show how Joseph's alleged act fits the origin attributed to this pregnancy."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "stage": "PANEL_OVERSIGHT_ANSWERS",
+   "seat": "sol",
+   "reply": {
+    "oversight_answers": [
+     {
+      "item_id": "V1",
+      "answer": "CORRECTED",
+      "grade": "MISSES",
+      "pressed_verse": null,
+      "quoted_answer": "I affirm that he is David's fruit according to the flesh.",
+      "why_not_fit": null,
+      "words": "The kept answer affirms fleshly descent and uses John 3:6 to distinguish sources, but it does not show how that descent fits D5 after the through-Mary inference was withdrawn.",
+      "layers": {
+       "l1": "Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;",
+       "l2": "G4690 sperma, genitive singular neuter noun: something sown, seed (including the male sperm), by implication offspring.",
+       "l3": "2 Samuel 7:12: And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.; John 3:6: That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.; Matthew 1:20: But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+       "l4": "The kept answer distinguishes the forefather from the immediate begetter but leaves the descent grant unreconciled with D5.",
+       "links": {
+        "l1": "The press concerns David's seed specifically, not merely whether Christ had real flesh.",
+        "l2": "The range includes offspring and does not require David himself to be the immediate begetter.",
+        "l3": "The promise grounds bodily descent, and the source distinction and conception account are retained, but the answer no longer connects that descent to this conception."
+       }
+      },
+      "miss_ground": {
+       "case": "NOT FOOTED",
+       "not_shown": "G2: The retained descent and conception rows are not linked on how Christ's fleshly descent from David fits D5; John 3:6 distinguishes births by source but supplies no such link.",
+       "link_words": "Christ had no biological father, because no man begat him.",
+       "press_words": "His flesh is of David's seed, which is something sown.",
+       "answer_words": "I affirm that he is David's fruit according to the flesh."
+      },
+      "rows_answered": [
+       {
+        "rows": [
+         "Romans 1:3",
+         "2 Samuel 7:12",
+         "Acts 2:30",
+         "1 Kings 8:19",
+         "Matthew 1:20",
+         "Matthew 1:23",
+         "Luke 1:34",
+         "Luke 1:35",
+         "Matthew 1:25",
+         "Romans 1:3",
+         "2 Samuel 7:12",
+         "Acts 2:30",
+         "1 Kings 8:19",
+         "Hebrews 7:10",
+         "Psalms 132:11",
+         "Romans 1:4",
+         "2 Timothy 2:8",
+         "John 3:6",
+         "John 3:5",
+         "Luke 1:42",
+         "Matthew 1:20",
+         "Luke 1:27",
+         "Luke 2:4",
+         "Luke 3:23",
+         "Luke 2:5",
+         "Numbers 1:2",
+         "Numbers 1:18",
+         "Hebrews 7:14",
+         "Galatians 4:4",
+         "Matthew 1:18",
+         "Luke 1:32",
+         "Matthew 1:23",
+         "Luke 1:34",
+         "Luke 1:35",
+         "Matthew 1:25"
+        ],
+        "answer": "The kept answer affirms fleshly descent and uses John 3:6 to distinguish sources, but it does not show how that descent fits D5 after the through-Mary inference was withdrawn."
+       }
+      ]
+     },
+     {
+      "item_id": "V2",
+      "answer": "CORRECTED",
+      "grade": "MISSES",
+      "pressed_verse": null,
+      "quoted_answer": "I hold that Christ is the fruit of David's loins according to the flesh.",
+      "why_not_fit": null,
+      "words": "Generational reach answers whose loins the oath names, but not how their procreative fruit reaches this child under the kept account.",
+      "layers": {
+       "l1": "Acts 2:30: Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;",
+       "l2": "G3751 osphŷs, genitive feminine singular noun: external loin or hip; by extension, procreative power.",
+       "l3": "Hebrews 7:10: For he was yet in the loins of his father, when Melchisedec met him.; Matthew 1:20: But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+       "links": {
+        "l1": "The oath describes Christ as the forefather's fruit according to the flesh.",
+        "l3": "The generational comparison explains remote loins, and Matthew names the conception source, but the answer does not connect them."
+       },
+       "l4": "Distinguishing forefather from immediate begetter does not complete the answer to the procreative-descent press."
+      },
+      "miss_ground": {
+       "link_words": "Christ had no biological father, because no man begat him.",
+       "case": "NOT FOOTED",
+       "press_words": "The promise runs through a man's procreative power.",
+       "answer_words": "I hold that Christ is the fruit of David's loins according to the flesh.",
+       "withdrawal": "",
+       "not_shown": "G2: The oath and the generational comparison explain the forefather reference, not the fit between that procreative descent and this conception."
+      },
+      "rows_answered": [
+       {
+        "rows": [
+         "Acts 2:30",
+         "Psalms 132:11",
+         "Hebrews 7:10"
+        ],
+        "answer": "[CR4] The oath is about David's loins, and the loins idiom can reach across generations."
+       },
+       {
+        "rows": [
+         "Matthew 1:20"
+        ],
+        "answer": "[CR4] The conception source is pressed against the Challenger's identification of Joseph, without supplying the Defender's own retained connection."
+       }
+      ]
+     },
+     {
+      "item_id": "V3",
+      "answer": "CORRECTED",
+      "grade": "MISSES",
+      "pressed_verse": null,
+      "quoted_answer": "These rows give David's seed, and I affirm it of Christ according to the flesh.",
+      "why_not_fit": null,
+      "words": "The close affirms bodily descent and distinguishes the two questions, without showing the retained connection between them.",
+      "layers": {
+       "l1": "2 Samuel 7:12: And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.",
+       "l2": "H3318 yâtsâʼ, Qal imperfect third masculine singular: go or come out, proceed, issue, causatively bring out; H4578 mêʻeh, preposition plus plural masculine construct noun with second masculine singular suffix: bowels, belly, heart, womb.",
+       "l3": "Romans 1:3: Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;; Matthew 1:20: But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.",
+       "links": {
+        "l1": "The seed is said to proceed from the forefather's own body.",
+        "l3": "Romans applies fleshly descent to Christ and Matthew names the conception source; the answer distinguishes them but leaves their fit unexplained."
+       },
+       "l4": "The bodily promise is granted, but its fit with D5 remains unshown in the retained answer."
+      },
+      "miss_ground": {
+       "link_words": "Christ had no biological father, because no man begat him.",
+       "case": "NOT FOOTED",
+       "press_words": "The promised seed comes out of David's own body.",
+       "answer_words": "These rows give David's seed, and I affirm it of Christ according to the flesh.",
+       "withdrawal": "",
+       "not_shown": "G2: The bodily promise and the retained conception testimony are not linked on how the promised seed reaches this child."
+      },
+      "rows_answered": [
+       {
+        "rows": [
+         "2 Samuel 7:12",
+         "1 Kings 8:19",
+         "Romans 1:3",
+         "Romans 1:4",
+         "2 Timothy 2:8"
+        ],
+        "answer": "[CR4] The Defender affirms the seed as from David and distinguishes that claim from the question of who begat the child."
+       },
+       {
+        "rows": [
+         "Matthew 1:20"
+        ],
+        "answer": "[CR3–CR4] The Defender relies on the named source of this conception without restoring the withdrawn descent route."
+       }
+      ]
+     },
+     {
+      "item_id": "V7",
+      "answer": "KEPT",
+      "grade": "MEETS",
+      "pressed_verse": null,
+      "quoted_answer": null,
+      "why_not_fit": null,
+      "words": "The printed MEANS line argues, \"His tribe is plain before all, so it stands on a known line, and the line the rows state is Joseph's.\" [CR2] directly answers that inference: \"He was regarded by usage as Joseph's son\" and \"It also agrees with a line \"evident\" before men\", then explains its non-begetting reading through Luke's conception account. [CR4] separately affirms, \"His tribe is plain, and I affirm he sprang out of Juda.\" I do not treat reckoning as the cause of actual descent. I retain MEETS because the answer addresses the press's inference from evident tribal identity to Joseph's begetting; Oversight's request for a carrier of actual tribal descent is a further explanatory demand, not an unanswered component of that stated inference.",
+      "layers": {
+       "l1": "Hebrews 7:14 \"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood.\"",
+       "l2": "G4271 prodelos: \"plain before all men, i.e. obvious:--evident, manifest (open) beforehand\"; adjective, nominative, singular, neuter.",
+       "l3": "Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"; Luke 3:23 \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"; Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "links": {
+        "l1": "The Defender accepts actual springing from Juda and separately addresses the press's inference from its evident character.",
+        "l2": "The plain-before-all sense is the lexical feature on which the stated known-line inference and the public-reckoning answer engage.",
+        "l3": "Joseph's house and supposed sonship supply the answer concerning public identification, while Luke's conception account supplies the Defender's explicit reason for distinguishing that identification from begetting."
+       },
+       "l4": "The answer addresses the printed known-line inference while affirming actual Judaic origin. It does not derive bodily descent from reckoning; the disputed carrier demand does not make that answer absent. V7 remains MEETS."
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

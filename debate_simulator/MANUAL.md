@@ -197,6 +197,7 @@ node --experimental-strip-types --no-warnings sim.mts situations/first_panel.jso
 | `check.mts [part of a name]` | proves the simulator true: it plays two live debates (12-26 08:49 on 41b6c6bc0, 12-27 06:56 on a66f18d1f) with the replies they stored, and sets 89 pages beside the live ones, letter for letter |
 | `add_words.mts <rows> <name>` | adds verses and words to the simulator's own data (part 4, a debate written by hand) |
 | `bullet_cases.mts <commit>` | a second: the reason of a reader that stands in the round as a list (dash, number), on both seats, with the near cases that must stay refused |
+| `reason_cases.mts <commit>` | the reason a reader quotes for a circular line, made of several sentences of one block (Run 93, BUG-TS93-2), both seats |
 | `python3 -I trace_breaks.py` | a second: every break that a judge wrote in the stored live debates, the grade at each later step, and the words of the Central Enforcer and Final Oversight |
 | `bash first_call_many.sh <situation> <commit> <from> <to>` | **PAID**: the first call of one judge asked again on the same page, each answer kept once; it shows whether a rule is applied steadily. Print the price with `--plan` first. An answer stored earlier counts when its page is the same letter for letter |
 | `old_rules.mts <material> --plan\|--pay <run name>` | **PAID with --pay**: the judges' rules of 12-18 put to Terra 6.1 on a later stored debate |

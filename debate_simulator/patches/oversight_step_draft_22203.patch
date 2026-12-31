@@ -1,0 +1,13 @@
+--- a/supabase/functions/debate-engine-ts/prompts/panel_prompts.ts
++++ b/supabase/functions/debate-engine-ts/prompts/panel_prompts.ts
+@@ -2415,8 +2415,9 @@
+     if (answerCheckConditionEnabled()) body = body.replace('on at least two of the lower layers shown.', at => `${at.slice(0, -1)}${MEETS_EXCEPTED}.`);
+     body = body.replace('\nWrite ONLY what is owed above', at => ['', ...checkConditionLines(checkStatementIs('words'))].join('\n') + at);
+   }
+-  body = body.replace('\nWrite ONLY what is owed above', at => ['', ...undecidedFindingLines(findings), ...findingRuleLines(sides)].join('\n') + at);
++  body = body.replace('\nWrite ONLY what is owed above', at => ['', ...undecidedFindingLines(findings), ...findingRuleLines(sides), ...(sides?.checks || []).map(s => (s === 'CHALLENGER' ? 'Challenger' : 'Defender')).map(n => `Before the grade, write in \`step\` one sentence: the step of the ${n} link that the press speaks to, taken from the words of the press and of the link. Then quote in \`words\` the words of the ${n}, laid and still held, that show that step. Layers that show another step do not count for it. This return asks for no particular grade.`)].join('\n') + at);
+   body = withFindingFields(body, sides);
++  if ((sides?.checks || []).length > 0) body = body.replace('{"oversight_answers":[{"item_id":"...",', at => `${at}"step":"<on an answer check, one sentence, else null>",`);
+   if (decisionStatementsEnabled()) {
+     body = withResultRuleAgain(body)
+       .replace(/\}\]\}\s*$/, () => `}],${RESULT_STATEMENT_FORM}}`);
