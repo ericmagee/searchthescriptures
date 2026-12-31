@@ -33,6 +33,8 @@ const THE_ACT =
 /** A text that bears both builds. */
 const STEP_AND_ACT = `${WITHDRAWN_STEP}; ${THE_ACT}`;
 
+/** The note on a Close without an X line (words: WALL-21932 B, 21946). HE HAS NOT YET READ THESE WORDS: his yes, with its date and time, takes the place of this line before the text goes live. */
+const CLOSE_NOTE = 'WAITS FOR THE OPERATOR (WALL-21936 D)';
 /** The seat files, whole. */
 export const PROMPT_SUMS: LockedText[] = [
   { file: CHALLENGER, name: 'CHALLENGER_STANDING_PAGE', sha256: 'ccd4a1428bbf4b9f4163c3300cda76547d801afe15288fb52b77947ce6db9498', order: TWO_BROKEN_LINKS },
@@ -56,6 +58,7 @@ export const PROMPT_SUMS: LockedText[] = [
   { file: 'prompts/oracle_challenger_added_texts.ts', name: 'ADDED_TEXTS', sha256: '029081fabf39097713fdcf5108f2fd08b141b052f866fe0306af1cc9b965f152', order: WITHDRAWN_STEP },
   { file: 'prompts/oracle_challenger_added_texts.ts', name: 'ROUNDS_WITHOUT_DD2', sha256: '4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945', order: SAME_PROCESS },
   { file: 'prompts/oracle_challenger_added_texts.ts', name: 'OPEN_ENTRIES_WITH_CURE_LINE', sha256: '8037b811c59c3442b2475bad6670bc76698f1b12ee49e7db4a5378384f806f3f', order: WITHDRAWN_STEP },
+  { file: 'prompts/oracle_challenger_added_texts.ts', name: 'CONTRADICTIONS_CHECK', sha256: 'c822a5e3a195ba73343fb5af5f7750aa27590a471f7ae58fcc7b762e72898996', order: CLOSE_NOTE },
   { file: 'prompts/oracle_defender_added_texts.ts', name: 'ADDED_TEXTS', sha256: 'd121792e61a024c558b51267423792df474c0a273e075282af0598d2d497e79b', order: WITHDRAWN_STEP },
   { file: 'prompts/oracle_defender_added_texts.ts', name: 'ROUNDS_WITHOUT_DD2', sha256: '44858467ac795629ea5139b3d16c8623acda30c4bf6bf4d866dae80528c3db8a', order: SAME_PROCESS },
   { file: 'prompts/plain_challenger_added_texts.ts', name: 'ADDED_TEXTS', sha256: '8cafbc6d0ee1acbfd99deb2d8a8fa88dba750255ef9c175a45f38eb59fdd2035', order: WITHDRAWN_STEP },

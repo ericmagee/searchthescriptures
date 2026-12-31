@@ -194,6 +194,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'GRANT_FOOTING_CHALLENGER_ENABLED',
   // A returned Close of either Challenger replaces the first only where it keeps its length, grants section, C blocks and X lines (Wall 21939 (b)).
   'CLOSE_RETURN_GUARD_CHALLENGER_ENABLED',
+  // The Oracle's Close as Challenger goes back once where it enters no X line and the Defender withdrew, narrowed or cured (Wall 21932 B).
+  'CLOSE_CONTRADICTIONS_CHALLENGER_ENABLED',
 ];
 
 /**

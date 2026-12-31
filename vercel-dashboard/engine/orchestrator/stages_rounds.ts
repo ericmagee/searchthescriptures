@@ -91,6 +91,7 @@ import {
   type L2TagAuditItem,
 } from '../core/round_audit.ts';
 import { namesTheOracle, numbersOfMarkedReplies, withoutMarkLines } from '../core/marked_replies.ts';
+import { closeContradictionsNote, closeContradictionsOn } from '../core/close_contradictions_challenger.ts';
 import { closeReturnGuardOn, lostInReturnedClose } from '../core/close_return_guard.ts';
 import { addedTextsOf, cureLineChallengerEnabled, ownText, roundTextsOf, setIn, standingPageWithRules } from '../core/debater_added_texts.ts';
 import { runAssumeCheckBuild } from '../handlers/assume_check_build.ts';
@@ -3060,6 +3061,7 @@ export async function stageSingleRound(
   // P0-5: C3G (PRESS CHECK) & C4G (OPPONENT'S GRANTS CHECK)
   const c3g = roundKey === 'C3' && !isTruncated ? checkC3Presses(finalText, presses) : { pass: true, missing: [], unanswered: [], ok: [], conceded: [] };
   const c4g = roundKey === 'C4' && !isTruncated ? checkC4Grants(finalText, grants, cp.rounds) : { pass: true, section: true, missing: [], misquoted: [], ok: [] };
+  const c4x = roundKey === 'C4' && !isTruncated && isOracle && closeContradictionsOn() ? closeContradictionsNote(finalText, grants) : null;
 
   if ((spec.hasGateB || oracleNamed) && !isTruncated) {
     // Wave K (`WALL-14925 P1` + `WALL-14956 N5`) + Wave X (`BUG-TS20-1`): promote `matt12425_joined_missing`
@@ -3128,10 +3130,11 @@ export async function stageSingleRound(
       ...gate.reasons,
       ...(!c3g.pass ? ['C3G'] : []),
       ...(!c4g.pass ? ['C4G'] : []),
+      ...(c4x ? ['C4X'] : []),
     ];
     laySuppressed = gate.lay_only_suppressed;
 
-    if (gate.resend || !c3g.pass || !c4g.pass) {
+    if (gate.resend || !c3g.pass || !c4g.pass || c4x) {
       const retryNoteParts: string[] = [];
       if (oracleNamed) retryNoteParts.push(ownText(own, 'NOTE_NAME'));
       if (gate.reasons.includes('BAR')) {
@@ -3212,6 +3215,7 @@ export async function stageSingleRound(
             (wanted.length ? `:\n${wanted.join('\n')}` : '.'),
         );
       }
+      if (c4x) retryNoteParts.push(c4x);
       retryNoteParts.push([own.REISSUE_ROUND_1, own.REISSUE_ROUND_2, own.REISSUE_ROUND_3, own.REISSUE_ROUND_4][Number(roundKey[1]) - 1]);
       const retryUserMsg = {
         role: 'user',
