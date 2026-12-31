@@ -458,6 +458,8 @@ With `"switches": {"KEYSTONE_FROZEN_ENABLED": "true"}` a whole debate is played 
 
 ### The Dashboard step with the words of a live debate
 
+**The order of the live site.** Live, the last Dashboard reading starts beside the summary, before the check of the quotations has ended. A start at `BAD_TESTIMONY_DASHBOARD` already holds that check, so a step that reads it can pass here and fail live; the run prints a warning. For such a step start at `SYNTHESIS`. See `split_fact_check_there` beside `split_fact_from_last_close`.
+
 `"recorded_dashboard": true`, with a start at `BAD_TESTIMONY_DASHBOARD`, plays the step after Round 4 with the replies its readers gave in the debate of the material: the two admins, and the two readers of the facts and of the keystone lines. No model is called. The run prints the facts as sorted, the links entered as conceded and the entries with their counts. See `dashboard_12-25` and `dashboard_12-27`. To ask what one reply decided, plug another in its place, as `dashboard_12-25_fact_sorted_other` does. A refusal stored before 12-29 lacks the two fields the live form asks for since 9d4a8ef13 (`together`, `unreached`); the simulator fills them from that refusal's own layers and the charged line, so that a stored refusal stays a refusal. Its decision and reason are not touched.
 
 ### A step taken back, and the forfeit check
