@@ -200,6 +200,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'CLOSE_RETURN_GUARD_CHALLENGER_ENABLED',
   // The Oracle's Close as Challenger goes back once where it enters no X line and the Defender withdrew, narrowed or cured (Wall 21932 B).
   'CLOSE_CONTRADICTIONS_CHALLENGER_ENABLED',
+  // Strip line-leading list markers when matching circular reason_quoted and changed_because lines on the Defender (BUG-TS91-5).
+  'CIRCULAR_LIST_MARKERS_DEFENDER_ENABLED',
+  // The same for circular reason_quoted and changed_because lines on the Challenger (BUG-TS91-5).
+  'CIRCULAR_LIST_MARKERS_CHALLENGER_ENABLED',
 ];
 
 /**
