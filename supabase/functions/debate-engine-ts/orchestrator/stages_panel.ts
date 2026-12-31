@@ -22,7 +22,7 @@ import {
   type AuditReaderSaid,
   type AuditReaderTag,
 } from '../core/audit_account.ts';
-import { displayModelName } from '../core/model_display_names.ts';
+import { API_MODEL_DISPLAY_NAMES, displayModelName, displaySeatName } from '../core/model_display_names.ts';
 import { answerCheckConditionEnabled, checkConditionLines, checkStatementIs, needsNoLayers, QUOTE_NOT_FOUND, quoteStandsInRounds } from '../core/answer_check_condition.ts';
 import { answerBesideAnotherGrade, answerBesideGradeLine, approvedKey, concedeRepairsEnabled, linkIdOf } from '../core/concede_repairs.ts';
 import { reasonIsCircular } from '../core/break_words.ts';
@@ -1554,6 +1554,120 @@ function extractOversightDecisionsFromObj(obj: Record<string, unknown> | null): 
       };
     })
     .filter(x => Boolean(x.seat) && Boolean(x.item_id));
+}
+
+const SEAT_VENDOR_PREFIX_TOKENS = new Set([
+  'openai',
+  'anthropic',
+  'meta',
+  'google',
+  'xai',
+  'alibaba',
+  'zhipu',
+  'moonshot',
+  'amazon',
+  'gpt',
+  'claude',
+  'muse',
+  'judge',
+  'seat',
+]);
+
+const SEAT_MODIFIER_ONLY_TOKENS = new Set([
+  'flash',
+  'max',
+  'legal',
+  'flashx',
+  'pro',
+  'mini',
+  'lite',
+]);
+
+function seatTokensOf(s: string): string[] {
+  return String(s || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9.]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .map(t => t.replace(/^\.+|\.+$/g, ''))
+    .filter(Boolean);
+}
+
+/**
+ * BUG-TS91-3: resolves a Final Oversight `violation_reviews[i].seat` label (internal key,
+ * display name like `"Terra 6.1"`, shortened label like `"Terra"` / `"Spark"` / `"Sol"`,
+ * vendor-prefixed label like `"GPT-6.1 Terra"`, or API model slug) to the unique matching
+ * internal seat key present in `violMap`.
+ *
+ * Returns `null` when unknown, version-mismatched, contradictory, modifier-only, or ambiguous
+ * across multiple seats in `violMap` so no judge record is ever mutated on a guess.
+ */
+export function resolveOversightViolationSeatKey(
+  rawSeat: string,
+  violMap: Readonly<Record<string, unknown>>,
+  seatApiModels?: Readonly<Record<string, string | undefined>>,
+): string | null {
+  const trimmed = String(rawSeat || '').trim();
+  if (!trimmed) return null;
+  const candidateKeys = Object.keys(violMap);
+  if (candidateKeys.length === 0) return null;
+
+  // Tier 1: exact internal seat key present in violMap.
+  if (Object.prototype.hasOwnProperty.call(violMap, trimmed)) return trimmed;
+
+  const rawNorm = seatTokensOf(trimmed).join(' ');
+  if (!rawNorm) return null;
+  const rawSlug = (trimmed.split('/').pop() || '').trim().toLowerCase();
+  const apiSlugDisplay = Object.prototype.hasOwnProperty.call(API_MODEL_DISPLAY_NAMES, rawSlug)
+    ? seatTokensOf(API_MODEL_DISPLAY_NAMES[rawSlug]).join(' ')
+    : '';
+
+  // Tier 2: unique exact match on normalized display name or API model slug.
+  const exactDisplayMatches: string[] = [];
+  for (const k of candidateKeys) {
+    const apiModel = seatApiModels?.[k];
+    const forms = new Set<string>();
+    const addForm = (v: string | null | undefined) => {
+      const n = seatTokensOf(String(v || '')).join(' ');
+      if (n) forms.add(n);
+    };
+    addForm(displaySeatName(k, apiModel));
+    addForm(displaySeatName(k));
+    if (apiModel) {
+      addForm(apiModel);
+      addForm(apiModel.split('/').pop());
+      addForm(displayModelName(apiModel));
+    }
+    if (forms.has(rawNorm) || (apiSlugDisplay && forms.has(apiSlugDisplay))) {
+      exactDisplayMatches.push(k);
+    }
+  }
+  if (exactDisplayMatches.length === 1) return exactDisplayMatches[0];
+  if (exactDisplayMatches.length > 1) return null;
+
+  // Tier 3: unique token-level match for shortened display names ("Terra", "Spark", "Sol",
+  // "Qwen", "Grok", "Neon") or vendor-prefixed names ("GPT-6.1 Terra", "Meta Muse Spark").
+  const rawTokens = seatTokensOf(trimmed);
+  const meaningfulInput = rawTokens.filter(t => !SEAT_VENDOR_PREFIX_TOKENS.has(t));
+  const inputAlpha = meaningfulInput.filter(t => /[a-z]{2,}/.test(t) && !SEAT_MODIFIER_ONLY_TOKENS.has(t));
+  if (inputAlpha.length === 0) return null;
+
+  const tokenMatches: string[] = [];
+  for (const k of candidateKeys) {
+    const apiModel = seatApiModels?.[k];
+    const candTokens = new Set<string>([
+      ...seatTokensOf(k),
+      ...seatTokensOf(displaySeatName(k, apiModel)),
+      ...seatTokensOf(displaySeatName(k)),
+      ...seatTokensOf(apiModel || ''),
+      ...seatTokensOf(apiModel ? displayModelName(apiModel) : ''),
+    ]);
+    if (meaningfulInput.every(t => candTokens.has(t))) {
+      tokenMatches.push(k);
+    }
+  }
+  return tokenMatches.length === 1 ? tokenMatches[0] : null;
 }
 
 function isLegacyMockJudgeReply(rawText: string): boolean {
@@ -8740,6 +8854,21 @@ async function runWaveBjOversightPhaseForOutcomes(
         }
         if (dashCfg.violationStatementsEnabled && parsedOvObj && Array.isArray(parsedOvObj.violation_reviews)) {
           // B-8b: require explicit `'UPHELD'` or `'NOT UPHELD'` -- NEVER coerce blank/malformed strings to `'UPHELD'`.
+          const violMap: Record<string, Phase2ViolationStatement[]> = {
+            ...(nextDash.phase2_judge_violations || {}),
+          };
+          const seatApiModels: Record<string, string | undefined> = {};
+          for (const j of outcomes) {
+            if (j.seat && j.api_model) seatApiModels[j.seat] = j.api_model;
+            if (
+              !j.removed &&
+              !Array.isArray(violMap[j.seat]) &&
+              Array.isArray(j.phase2_violations) &&
+              j.phase2_violations.length > 0
+            ) {
+              violMap[j.seat] = j.phase2_violations;
+            }
+          }
           const reviews: Phase2OversightViolationReview[] = [];
           for (let vi = 0; vi < parsedOvObj.violation_reviews.length; vi++) {
             if (ovDroppedViolIdxs.has(vi)) continue;
@@ -8748,9 +8877,10 @@ async function runWaveBjOversightPhaseForOutcomes(
             const r = x as Record<string, unknown>;
             const rawV = String(r.verdict || '').trim().toUpperCase().replace(/_/g, ' ');
             if (rawV !== 'UPHELD' && rawV !== 'NOT UPHELD') continue;
-            const seat = String(r.seat || '').trim();
+            const rawSeat = String(r.seat || '').trim();
             const num = Number(r.num);
-            if (!seat || !Number.isInteger(num) || num <= 0) continue;
+            if (!rawSeat || !Number.isInteger(num) || num <= 0) continue;
+            const seat = resolveOversightViolationSeatKey(rawSeat, violMap, seatApiModels) ?? rawSeat;
             const revLayers = parseLayersRecord(r.layers);
             reviews.push({
               seat,
@@ -8762,9 +8892,6 @@ async function runWaveBjOversightPhaseForOutcomes(
           }
           nextDash.phase2_oversight_violation_reviews = reviews;
           // Apply V4 verdicts ONLY to reading-based (`P6_DUAL_READER`) violations; code-proved NEVER touched.
-          const violMap: Record<string, Phase2ViolationStatement[]> = {
-            ...(nextDash.phase2_judge_violations || {}),
-          };
           for (const rev of reviews) {
             const seatList = violMap[rev.seat];
             if (!Array.isArray(seatList)) continue;
