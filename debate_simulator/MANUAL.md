@@ -430,6 +430,8 @@ Use a model only as the last step of “Data first, a model only when needed”,
 
 **The price comes first.** Before the first paid call the run is played once for free, and every call to a model is printed with its price. If the sum passes the budget, nothing is sent. `--plan` prints that and stops. `about` counts the text that a model has already read in its page before at the lower price of repeated text; `at most` counts everything at full price and the longest reply allowed. The size of a page is taken as 2.3 characters for one token at the judges and 1.6 at Claude, a little less than the live debates measured; at Claude the page is priced as written into the one-hour cache, as live. A judge that is sent back asks for calls which the plan cannot foresee, so a run can end at its budget before the sheet is whole: the replies paid for stay in `paid.jsonl`.
 
+**What a call cost.** Each line of `paid.jsonl` holds two prices. `most` is the highest price the call could have reached, worked out before it was sent. `paid` is the price of the reply that came back. Name `paid` when you tell what a run cost. Files made before 22:54 CST on 30 December 2026 hold `most` only; the price paid for those stands in the last lines of the printout of the run (`model cost`). A call that failed holds no `paid`, and the budget counts it at `most`.
+
 **A judge must sign the rules it is tested on.** The material holds the agreement a judge signed on the version of that debate. Where the version played has other words in the agreement, put `"sign_again": true` under `start`: every judge and enforcer then signs the agreement of the version played before anything else, and the run prints whether the words are the same.
 
 ### Layer 4 in the made replies
