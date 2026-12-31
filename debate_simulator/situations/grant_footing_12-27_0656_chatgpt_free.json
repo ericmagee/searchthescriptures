@@ -1,0 +1,12 @@
+{
+ "name": "grant_footing_12-27_0656_chatgpt_free",
+ "about": "FREE WALK for the rule on a grant without footing (Wall 22012): the stored replies of the debate of 2026-12-27_0656, laid word for word. It shows which returns the sheet of chatgpt gets. No model is asked.",
+ "engine": "cf7d7d543",
+ "start": {
+  "material": "start_2026-12-27_0656.json.gz",
+  "step": "PANEL_BUILD"
+ },
+ "stop": "ENFORCERS",
+ "recorded": "live_debate_2026-12-27_0656.json.gz",
+ "recorded_else": "made"
+}
