@@ -206,6 +206,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'CIRCULAR_LIST_MARKERS_CHALLENGER_ENABLED',
   // A judge whose first sheet could not be read gets, on the first one that can, the one return of every other judge (Wall 22195, 1 a).
   'FIRST_READABLE_SHEET_RETURN_ENABLED',
+  // A judge's reply to a return, mended in its closing marks alone, is taken where it answers every item that was asked for (Wall 22227, 1).
+  'RETURN_MENDED_BY_ITEMS_ASKED_ENABLED',
   // A circular charge on the Defender whose quoted reason is several sentences of the one block stands in any order of them (Wall 22195, 1 b).
   'CIRCULAR_REASON_SENTENCES_DEFENDER_ENABLED',
   // The same for a charge on the Challenger.
