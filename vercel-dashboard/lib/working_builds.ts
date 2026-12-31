@@ -226,6 +226,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'FAILED_LINK_SHOWN_CHALLENGER_ENABLED',
   // The stored sentence of Reconsideration is marked older once Final Oversight has brought a later one (Wall 22199 F 3).
   'OLDER_RESULT_STATEMENT_MARKED_ENABLED',
+  // An answer of the Defender that the two readers name again after Round 4 stays filed under the round in which it was made (22199 F 1, Wall 22253).
+  'CURE_ROUND_KEPT_DEFENDER_ENABLED',
+  // The same for an answer of the Challenger.
+  'CURE_ROUND_KEPT_CHALLENGER_ENABLED',
 ];
 
 /**

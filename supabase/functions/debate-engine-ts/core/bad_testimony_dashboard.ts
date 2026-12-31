@@ -112,6 +112,7 @@ import {
   type DebateExitInterviewSummary,
   type JudgeExitInterviewRecord,
 } from './exit_interview.ts';
+import { earlierCureRound } from './cure_round_kept.ts';
 import {
   challengerPremiseMapForRounds,
   extractCanonicalChecklist,
@@ -9675,6 +9676,7 @@ export function applyP5ResponseUpdates(
         e.response_quote = g.response_quote || l.response_quote;
         e.response_carries = g.carries || l.carries;
       }
+      e.response_round = earlierCureRound(orig, roundTag, e.response_quote, rounds, normalizeOverlapText) ?? e.response_round;
     }
 
     keepRefused();
