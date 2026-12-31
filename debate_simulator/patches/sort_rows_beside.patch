@@ -1,0 +1,10 @@
+--- a/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts
++++ b/supabase/functions/debate-engine-ts/orchestrator/stages_dashboard.ts
+@@ -5409,6 +5409,7 @@
+       addedCosts,
+       warnings,
+       stepDeadlineMs: effectiveDeadlineMs,
++      beforeQuotationCheck: !cp.grounding_full,
+     }));
+ 
+   const order7Keystone: Partial<Record<BadTestimonySide, Order7KeystoneSideState>> = {};
