@@ -184,6 +184,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'ROW_SHOWN_DEFENDER_ENABLED',
   // The same for a Challenger point and grade, from its own file.
   'ROW_SHOWN_CHALLENGER_ENABLED',
+  // A YES of the same-fault test on a point that names no fault raises no failed Defender link (Wall 21881).
+  'SAME_MEASURE_NEEDS_FAULT_DEFENDER_ENABLED',
+  // The same for a failed Challenger link, from its own file.
+  'SAME_MEASURE_NEEDS_FAULT_CHALLENGER_ENABLED',
 ];
 
 /**

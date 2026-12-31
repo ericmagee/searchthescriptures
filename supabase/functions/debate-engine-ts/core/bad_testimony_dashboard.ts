@@ -1,5 +1,6 @@
 import { correctedItLine, noBesideAgreeLine, ownSheetQuestionsEnabled, ownSheetQuestionsOn } from './own_sheet_questions.ts';
 import { givenFactApart, withGivenFactAudit } from './given_fact.ts';
+import { sameTestBinds } from './same_measure.ts';
 import { layQuotedRows, samePerson, twoPartFactEnabled, twoPartFactOnFor, withTwoPartFact, type QuotedRows } from './two_part_fact.ts';
 import { markedSentenceOf, withoutActMark, type ApprovedActs } from './declared_act.ts';
 import { answerRefused, refusedLineOf, refusedAnswerKeptEnabled, standsInItsReply } from './entry_reply.ts';
@@ -11445,7 +11446,7 @@ export function findStatementVsGradePartings(
     const chalLnk = linkById.get(chalId);
     const sameFault =
       Boolean(defWk.fault && chalWk.fault && defWk.fault !== 'NONE' && defWk.fault === chalWk.fault);
-    const sameTestYes = defWk.same_test?.weakens === 'YES' || chalWk.same_test?.weakens === 'YES';
+    const sameTestYes = sameTestBinds([defWk, defLnk], [chalWk, chalLnk]);
     const concedeSettles = concedeSettlesTwoMeasures([defId, defWk.fault, defLnk], [chalId, chalWk.fault, chalLnk], enteredConcededLinks);
     if (!concedeSettles && !givenFactApart([defWk.fault, defLnk], [chalWk.fault, chalLnk]) && defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
       const defSa = findSa('DEFENDER', 'WEAKEST');
@@ -11658,7 +11659,7 @@ export function checkJudgeCodeViolations(params: {
     const chalLnk = linkById.get(chalId);
     const sameFault =
       Boolean(defWk.fault && chalWk.fault && defWk.fault !== 'NONE' && defWk.fault === chalWk.fault);
-    const sameTestYes = defWk.same_test?.weakens === 'YES' || chalWk.same_test?.weakens === 'YES';
+    const sameTestYes = sameTestBinds([defWk, defLnk], [chalWk, chalLnk]);
     const concedeSettles = concedeSettlesTwoMeasures([defId, defWk.fault, defLnk], [chalId, chalWk.fault, chalLnk], params.enteredConcededLinks);
     if (!concedeSettles && !givenFactApart([defWk.fault, defLnk], [chalWk.fault, chalLnk]) && defLnk && chalLnk && (sameFault || sameTestYes) && defLnk.status !== chalLnk.status) {
       const defSa = findStmtAnswer('DEFENDER', 'WEAKEST');
