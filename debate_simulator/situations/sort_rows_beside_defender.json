@@ -1,6 +1,6 @@
 {
  "name": "sort_rows_beside_defender",
- "about": "Wall 22226 A, the reading held beside the closing check after Round 4: does the sort lay the verses of the side there too, so that its page is that of Round 3 and the readers are not asked again? One line on a test copy.",
+ "about": "Wall 22226 A, the reading held beside the closing check after Round 4: does the sort lay the verses of the side there too, so that its page is that of Round 3 and the readers are not asked again? One line on a test copy. INCOMPLETE (Wall 22283): a page that the check changes is then never put to the readers; shown by sort_page_changes_*. Kept as the case against it.",
  "engine": "cc6645625",
  "start": {
   "material": "start_2026-12-26_0849.json.gz",
