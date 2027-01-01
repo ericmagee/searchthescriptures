@@ -247,7 +247,13 @@ function renderOdv1(){
 }
 function loadOdv1List(prefix){return rpc('odv1_debates').then(function(rows){var h=(prefix||'');if(rows&&rows.length){h+='<div class="h2">Recent Any vs Any debates</div><div class="card">'+rows.map(function(r){var d=odCT(r.created_at),pd=odPanelDisp(r)||'?',ps=odOutcomeSplit(r.judges,r.panel_split,r),dss=isDualSelfSupported(r);return '<div class="item od-item" onclick="odOpen(\''+r.id+'\')"><div class="g"><span class="ttl">'+esc(r.topic||'')+'</span><span class="sub">'+esc(odSide(r.defender_engine,r.defender_profile,r.defender_model))+' defends &middot; '+esc(odSide(r.challenger_engine,r.challenger_profile,r.challenger_model))+' challenges &middot; '+esc(d)+(r.runtime_sec>0?' &middot; '+esc(odDur(r.runtime_sec)):'')+(r.note?' &middot; '+esc(r.note):'')+'</span>'+((r.judges&&r.judges.length)?'<span class="sub">Judges: '+odJLine(r.judges,r)+'</span>':'')+'<span class="sub" style="white-space:normal">Panel and judges: '+esc(odVSideT(r))+'</span><div class="od-tags"><span class="tag '+odTagCls(pd)+'">Panel: '+esc(pd)+(ps?' ('+esc(ps)+')':'')+'</span>'+(dss?'<span class="tag t-red">ALARM: 0 vs 0 (0 FAILED vs 0 FAILED)</span>':'')+'</div></div><span class="chev">&rsaquo;</span></div>';}).join('')+'</div>';}else{h+=empty();}listHTML(h);return rows;}).catch(fail);}
 function launchOdv1(){
- var topic=odVal('odtopic').trim();if(topic.length<6){showErr('Give a fuller topic.');return;}clrErr();
+ var topic=odVal('odtopic').trim();if(topic.length<6){showErr('Give a fuller topic.');return;}
+ /* The longest topic a debate can start with (Wall 22265, 3). 500 is the limit the database writes for a debate topic
+    (debate_queue, topic_length). Measured 12-31: the read of the record for the Oracle takes 4 to 6 seconds at 500 characters and
+    more than its limit of 8 seconds at 937 and at 1,000, and then the debate fails. Characters are counted as the database counts them. */
+ var most=500,size=Array.from(topic).length;
+ if(size>most){showErr('The topic is too long. It has '+size.toLocaleString('en-US')+' characters, and a debate topic can have at most '+most+'. No debate was started. Your topic is still in the box. Please shorten it and press Launch debate again.');return;}
+ clrErr();
  var a={p_topic:topic,p_def_engine:odVal('oddeng'),p_def_profile:odVal('oddprof'),p_ch_engine:odVal('odceng'),p_ch_profile:odVal('odcprof')};
  if(a.p_def_profile==='oracle'&&a.p_ch_profile==='oracle'){showErr('Only one side can be The Oracle.');return;}
  if(a.p_def_profile!=='oracle'&&a.p_ch_profile!=='oracle'){showErr('One side must be The Oracle.');return;}
