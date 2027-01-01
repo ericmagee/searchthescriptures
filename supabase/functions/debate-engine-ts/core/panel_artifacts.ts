@@ -276,7 +276,7 @@ function roundCitesRef(roundText: string, ref: string): boolean {
   return false;
 }
 
-function extractPremiseChunks(roundText: string, side: 'DEFENDER' | 'CHALLENGER'): string[] {
+export function extractPremiseChunks(roundText: string, side: 'DEFENDER' | 'CHALLENGER'): string[] {
   const t = String(roundText || '');
   const lister = side === 'CHALLENGER' ? 'DEFENDER' : 'CHALLENGER';
   const i = findPressListHeadingIndex(t, lister, 'last');

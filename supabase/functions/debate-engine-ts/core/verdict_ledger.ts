@@ -1873,6 +1873,36 @@ function extractNamedLinksFromPremiseHeader(
  * 3. Fall back to `C<premise>` if it exists and is NOT the keystone, else the last link that is NOT
  *    the keystone, with an audit note.
  */
+/**
+ * Step 1 of `resolveChallengerUnlabeledPremiseTarget` (shared by `WALL-22347` `[CR3]` ask-once):
+ * reads the declared Challenger link named in words outside quoted text (e.g. `props C3`, `(C1, C3)`,
+ * `challenger's LINK 4`), ignoring Defender-scoped mentions (`defender's`, `my`, `our`, `against`).
+ */
+export function findExplicitChallengerLinkInPremiseHeader(
+  premiseHeader: string,
+  chalIdSet: ReadonlySet<string>,
+): string | null {
+  const hdr = String(premiseHeader || '').trim();
+  if (!hdr) return null;
+  const unquotedHdr = hdr.replace(/["\u201C][^"\u201C\u201D]*["\u201D]/g, ' ');
+  const namedPropPatterns: RegExp[] = [
+    /\b(?:(?:which\s+)?props?|propping|aims?\s+at|targets?|on)\s+(?:LINK\s+)?(C\d+|CK)\b/gi,
+    /\b(C\d+|CK)\b/gi,
+    /\b(?:(?:which\s+)?props?|propping|aims?\s+at|targets?|challenger(?:'s|\u2019s)?)\s+(?:challenger(?:'s|\u2019s)?\s+)?LINK\s+(\d{1,2})\b/gi,
+  ];
+  for (const re of namedPropPatterns) {
+    for (const m of unquotedHdr.matchAll(re)) {
+      const idx = m.index ?? 0;
+      const before = unquotedHdr.slice(Math.max(0, idx - 24), idx).toLowerCase();
+      if (/\b(?:defender(?:'s|\u2019s)?|my|our|against)\s*$/.test(before)) continue;
+      const raw = String(m[1] || '').toUpperCase();
+      const cand = /^\d+$/.test(raw) ? `C${raw}` : raw;
+      if (chalIdSet.has(cand)) return cand;
+    }
+  }
+  return null;
+}
+
 function resolveChallengerUnlabeledPremiseTarget(
   premise: number,
   premiseHeader: string,
@@ -1896,22 +1926,8 @@ function resolveChallengerUnlabeledPremiseTarget(
 
   // Step 1: read the link the premise names in words (outside quoted Challenger text).
   // Restrict bare `LINK <n>` to Challenger-propping wording and never match Defender's Link <n>.
-  const unquotedHdr = hdr.replace(/["\u201C][^"\u201C\u201D]*["\u201D]/g, ' ');
-  const namedPropPatterns: RegExp[] = [
-    /\b(?:(?:which\s+)?props?|propping|aims?\s+at|targets?|on)\s+(?:LINK\s+)?(C\d+|CK)\b/gi,
-    /\b(C\d+|CK)\b/gi,
-    /\b(?:(?:which\s+)?props?|propping|aims?\s+at|targets?|challenger(?:'s|\u2019s)?)\s+(?:challenger(?:'s|\u2019s)?\s+)?LINK\s+(\d{1,2})\b/gi,
-  ];
-  for (const re of namedPropPatterns) {
-    for (const m of unquotedHdr.matchAll(re)) {
-      const idx = m.index ?? 0;
-      const before = unquotedHdr.slice(Math.max(0, idx - 24), idx).toLowerCase();
-      if (/\b(?:defender(?:'s|\u2019s)?|my|our|against)\s*$/.test(before)) continue;
-      const raw = String(m[1] || '').toUpperCase();
-      const cand = /^\d+$/.test(raw) ? `C${raw}` : raw;
-      if (chalIdSet.has(cand)) return { targetId: cand };
-    }
-  }
+  const explicitStep1 = findExplicitChallengerLinkInPremiseHeader(hdr, chalIdSet);
+  if (explicitStep1) return { targetId: explicitStep1 };
 
   // Step 2: match the premise's quoted line (and header/verse refs) against the chain.
   const quotedRuns = [...hdr.matchAll(/["\u201C]([^"\u201C\u201D]{8,})["\u201D]/g)]

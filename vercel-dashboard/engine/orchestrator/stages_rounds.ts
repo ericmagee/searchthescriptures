@@ -1,5 +1,5 @@
 import { checkSentAgain, checkSentPage, type OracleRound, type RoundMatter, type StandingMatter } from '../core/prompt_lock.ts';
-import { nullKeystones } from '../core/frozen_keystone.ts';
+import { frozenKeystoneEnabled, nullKeystones } from '../core/frozen_keystone.ts';
 import {
   challengerDeclaredChainPageBlock,
   challengerLinkMap,
@@ -42,9 +42,14 @@ import { parseEs2Replies, type EnforcerItemMeta } from '../core/enforcer_parse.t
 import {
   buildPressedWitnessLedger,
   extractMeansHeaderQuote,
+  extractPremiseChunks,
   matchExpandedGrantPhrase,
   matchMeansHoldGrant,
 } from '../core/panel_artifacts.ts';
+import {
+  findExplicitChallengerLinkInPremiseHeader,
+  parseDeclaredChainSection,
+} from '../core/verdict_ledger.ts';
 import {
   findPressListHeadingIndex,
   hasPressedWithEntries,
@@ -1647,7 +1652,7 @@ const BARE_CONCEDE_HEADING_RE =
 
 function parsePremiseVerseListBlock(pressingText: string, lister: PressListLister): string {
   const txt = String(pressingText || '');
-  const idx = findPressListHeadingIndex(txt, lister, 'last');
+  const idx = findPressListHeadingIndex(txt, lister, 'first');
   if (idx < 0) return '';
   const tail = txt.slice(idx);
   const lines = tail.split(/\r?\n/).slice(1);
@@ -3101,6 +3106,16 @@ export async function stageSingleRound(
           buildPressedWitnessLedger({ DR2: '', CR3: finalText }).entries.length === 0
         ? 'DEFENDER'
         : null;
+  // WALL-22341 #4 / WALL-22347: where an entry of Defender's [CR3] press list names no declared
+  // Challenger link (neither at its head nor by C<number> outside quotes), return the round once.
+  // PRESS_LIST_UNREAD always goes first; Challenger's [DR2] path is untouched.
+  const cr3UnlinkedEntries: number[] =
+    roundKey === 'D3' &&
+    !isTruncated &&
+    !pressListUnread &&
+    cr3UnlinkedPressAskOnceOn()
+      ? findUnlinkedCr3PremiseEntries({ ...cp.rounds, CR3: finalText })
+      : [];
 
   if ((spec.hasGateB || oracleNamed) && !isTruncated) {
     // Wave K (`WALL-14925 P1` + `WALL-14956 N5`) + Wave X (`BUG-TS20-1`): promote `matt12425_joined_missing`
@@ -3171,10 +3186,11 @@ export async function stageSingleRound(
       ...(!c4g.pass ? ['C4G'] : []),
       ...(c4x ? ['C4X'] : []),
       ...(pressListUnread ? ['PRESS_LIST_UNREAD'] : []),
+      ...(cr3UnlinkedEntries.length > 0 ? ['CR3_UNLINKED_PRESS'] : []),
     ];
     laySuppressed = gate.lay_only_suppressed;
 
-    if (gate.resend || !c3g.pass || !c4g.pass || c4x || pressListUnread) {
+    if (gate.resend || !c3g.pass || !c4g.pass || c4x || pressListUnread || cr3UnlinkedEntries.length > 0) {
       const retryNoteParts: string[] = [];
       if (oracleNamed) retryNoteParts.push(ownText(own, 'NOTE_NAME'));
       if (gate.reasons.includes('BAR')) {
@@ -3257,6 +3273,7 @@ export async function stageSingleRound(
       }
       if (c4x) retryNoteParts.push(c4x);
       if (pressListUnread) retryNoteParts.push(pressListUnreadReturnNote(pressListUnread));
+      if (cr3UnlinkedEntries.length > 0) retryNoteParts.push(cr3UnlinkedPressReturnNote(cr3UnlinkedEntries));
       retryNoteParts.push([own.REISSUE_ROUND_1, own.REISSUE_ROUND_2, own.REISSUE_ROUND_3, own.REISSUE_ROUND_4][Number(roundKey[1]) - 1]);
       const retryUserMsg = {
         role: 'user',
@@ -3358,6 +3375,135 @@ export async function stageSingleRound(
     pending_round_retry: null,
     stage_cursor: spec.nextStage,
   };
+}
+
+export function cr3UnlinkedPressAskOnceOn(env?: Record<string, string | undefined>): boolean {
+  const src = env ?? (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  return /^(?:1|true|yes|on)$/i.test(String(src?.CR3_UNLINKED_PRESS_ASK_ONCE_ENABLED ?? '').trim());
+}
+
+/**
+ * WALL-22341 #4 / WALL-22347: returns the ascending list of numbered entries in Defender's [CR3]
+ * press list that carry proven pressed verses yet name no declared Challenger link (neither at
+ * their head via `LINK <n>:` / `LINK C<n>:` / `LINK CK:` / `LINK none:` / bare `C<n>` / `CK`,
+ * nor by a declared `C<number>` / `CK` / `challenger's LINK <n>` outside quotes).
+ * Returns `[]` whenever [DR1] declares no Challenger chain (`chalLinks.length === 0`).
+ */
+export function findUnlinkedCr3PremiseEntries(
+  rounds: Record<string, string | null | undefined>,
+): number[] {
+  const dr1 = String(rounds.DR1 || '');
+  const cr3 = String(rounds.CR3 || '');
+  if (!dr1.trim() || !cr3.trim()) return [];
+  const dr1Chain = parseDeclaredChainSection(dr1, 'C', 'CHALLENGER');
+  if (dr1Chain.links.length === 0) return [];
+
+  const chalIdSet = new Set(dr1Chain.links.map(l => l.id.toUpperCase()));
+  const laterRounds = ['CR2', 'DR2', 'CR3', 'DR3', 'CR4', 'DR4']
+    .map(k => String(rounds[k] || ''))
+    .filter(t => t.trim());
+  const frozen =
+    frozenKeystoneEnabled() &&
+    (laterRounds.length === 0 || laterRounds.some(t => /\bMY\s+KEYSTONE,?\s+AS\s+DECLARED\b/i.test(t)));
+  if (dr1Chain.trailingConclusion && !frozen) {
+    chalIdSet.add('CK');
+  }
+
+  const pwl = buildPressedWitnessLedger(rounds);
+  const chalProven = pwl.entries.filter(
+    e =>
+      e.side === 'CHALLENGER' &&
+      (e.status === 'PROVEN' || e.status === 'PROVEN BY REFERENCE') &&
+      !e.over_cap,
+  );
+  if (chalProven.length === 0) return [];
+
+  const seenPremise = new Set<number>();
+  const unnamed: number[] = [];
+  for (const e of chalProven) {
+    if (seenPremise.has(e.premise)) continue;
+    seenPremise.add(e.premise);
+    const linkRawUp = String(e.link_raw || '').trim().toUpperCase();
+    if (linkRawUp) continue;
+    if (findExplicitChallengerLinkInPremiseHeader(e.premise_header || '', chalIdSet)) continue;
+    unnamed.push(e.premise);
+  }
+  return unnamed.sort((a, b) => a - b);
+}
+
+/** Exact letter-for-letter return words of WALL-22347 2(a) (singular and plural). */
+export function cr3UnlinkedPressReturnNote(entryNums: number[]): string {
+  const nums = [...new Set(entryNums)].sort((a, b) => a - b);
+  const head =
+    nums.length === 1
+      ? `Entry ${nums[0]} names no link.`
+      : `Entries ${nums.join(', ')} name no link.`;
+  return (
+    `${head} After its number, begin each entry with LINK C<number>: for the Challenger's link it presses, ` +
+    `or LINK none: when it presses no link. Change nothing else in the list.`
+  );
+}
+
+function measureCr3PressList(
+  cr3Text: string,
+  baseRounds: Record<string, string | null | undefined>,
+): {
+  rawEntries: number;
+  distinctPremises: number;
+  distinctProvenPremises: number;
+  totalVerses: number;
+  provenVerses: number;
+} {
+  const rawEntries = extractPremiseChunks(cr3Text, 'CHALLENGER').length;
+  const pwl = buildPressedWitnessLedger({ ...baseRounds, CR3: cr3Text });
+  const chalAll = pwl.entries.filter(e => e.side === 'CHALLENGER' && !e.over_cap);
+  const chalProven = chalAll.filter(e => e.status === 'PROVEN' || e.status === 'PROVEN BY REFERENCE');
+  return {
+    rawEntries,
+    distinctPremises: new Set(chalAll.map(e => e.premise)).size,
+    distinctProvenPremises: new Set(chalProven.map(e => e.premise)).size,
+    totalVerses: chalAll.length,
+    provenVerses: chalProven.length,
+  };
+}
+
+/**
+ * WALL-22336 B 2 / WALL-22347 2(b): a returned [CR3] press list with fewer entries or fewer
+ * pressed verses than the first is not taken; the original press list stands whole, while any
+ * co-occurring mended Defender `LINK 1..N` blocks above it in `ROUND_D3B` are preserved.
+ */
+export function guardCr3PressListNotShrunk(
+  firstText: string,
+  retryText: string,
+  baseRounds: Record<string, string | null | undefined>,
+): { text: string; preserved: boolean; reason: string | null } {
+  const first = String(firstText || '');
+  const retry = String(retryText || '');
+  const f = measureCr3PressList(first, baseRounds);
+  const r = measureCr3PressList(retry, baseRounds);
+  const shrunk =
+    r.rawEntries < f.rawEntries ||
+    r.distinctPremises < f.distinctPremises ||
+    r.distinctProvenPremises < f.distinctProvenPremises ||
+    r.totalVerses < f.totalVerses ||
+    r.provenVerses < f.provenVerses;
+  if (!shrunk) {
+    return { text: retry, preserved: false, reason: null };
+  }
+  const firstChalIdx = findPressListHeadingIndex(first, 'DEFENDER', 'first');
+  const retryChalIdx = findPressListHeadingIndex(retry, 'DEFENDER', 'first');
+  const reason =
+    `ROUND_D3B press list shrank (entries ${r.rawEntries}/${f.rawEntries}, ` +
+    `premises ${r.distinctPremises}/${f.distinctPremises}, ` +
+    `verses ${r.totalVerses}/${f.totalVerses}, proven ${r.provenVerses}/${f.provenVerses}); ` +
+    `keeping first press list`;
+  if (firstChalIdx >= 0 && retryChalIdx >= 0) {
+    const retryPrefix = retry.slice(0, retryChalIdx).trim();
+    const firstPressList = first.slice(firstChalIdx).trim();
+    const merged = retryPrefix ? `${retryPrefix}\n\n${firstPressList}` : firstPressList;
+    return { text: merged, preserved: true, reason };
+  }
+  return { text: first, preserved: true, reason };
 }
 
 export interface RetryRoundGuardResult {
@@ -3583,8 +3729,20 @@ export async function stageSingleRoundRetry(
   if (guarded.preserved && guarded.reason) {
     console.warn(`[debate-engine-ts] ${guarded.reason}`);
   }
+  let retryTextAfterGuards = guarded.text;
+  if (
+    roundKey === 'D3' &&
+    cr3UnlinkedPressAskOnceOn() &&
+    pending.resend_reasons.includes('CR3_UNLINKED_PRESS')
+  ) {
+    const pressGuard = guardCr3PressListNotShrunk(pending.first_text, retryTextAfterGuards, cp.rounds);
+    if (pressGuard.preserved && pressGuard.reason) {
+      console.warn(`[debate-engine-ts] ${pressGuard.reason}`);
+    }
+    retryTextAfterGuards = pressGuard.text;
+  }
   const ownText = (t: string): string => (cp.arsenal?.oracle_side === pending.side ? withoutMarkLines(t) : t);
-  let finalText = ownText(guarded.text);
+  let finalText = ownText(retryTextAfterGuards);
   const callCosts = [
     ...cp.call_costs,
     toCallCostEntry(`ROUND_${roundKey}B`, seatCfg.seat, seatCfg.api_model, retryRes),
