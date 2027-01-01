@@ -145,7 +145,11 @@ export function findPressListHeadingIndex(
     }
     offset += rawLine.length + 1;
   }
-  return found;
+  if (found >= 0) return found;
+  // WALL-22322 A 3 / WALL-22324 #1: where the shape finds no heading on that side, ask today's live
+  // reader on the same text for that side so nothing live reads today can ever be lost.
+  const fallbackRe = lister === 'DEFENDER' ? LEGACY_CR3_RE : lister === 'CHALLENGER' ? LEGACY_DR2_RE : LEGACY_ANY_RE;
+  return legacyFindIndex(s, fallbackRe, mode);
 }
 
 /** Returns `text` sliced from the press-list heading onward, or `''` if absent. */

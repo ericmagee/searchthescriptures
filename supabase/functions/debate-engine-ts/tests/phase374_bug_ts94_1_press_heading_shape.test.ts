@@ -497,3 +497,76 @@ test('T8 Rule 1 boundary callers: recon_shown linkBlocks stops cleanly before ty
     assert.ok(!cr3Block!.text.includes('Matthew 1:25'), 'D2 block stopped before typo CHALLENGER press list');
   });
 });
+
+test('T9 WALL-22322 A 1 & A 3: monotonic fallback keeps every heading live reads today (numbers/extra words) on BOTH [DR2] and [CR3] with 0 return and 0 stop', async () => {
+  const dr2LiveHeadings = [
+    '## 3. UNSUPPORTED-L4 PREMISES',
+    '## UNSUPPORTED-L4 PREMISES AGAINST THE DEFENDER',
+    '## UNSUPPORTED-L4 PREMISES: six are pressed',
+    '## MY UNSUPPORTED-L4 PREMISES',
+  ];
+  const cr3LiveHeadings = [
+    "## 3. CHALLENGER'S UNSUPPORTED-L4 PREMISES",
+    "## CHALLENGER'S UNSUPPORTED-L4 PREMISES AGAINST THE CHALLENGER",
+    "## CHALLENGER'S UNSUPPORTED-L4 PREMISES: six are pressed",
+    "## MY CHALLENGER'S UNSUPPORTED-L4 PREMISES",
+  ];
+  const goodDr2 = makeDr2('## UNSUPPORTED-L4 PREMISES');
+  const goodCr3 = makeCr3("## CHALLENGER'S UNSUPPORTED-L4 PREMISES");
+
+  for (const h of dr2LiveHeadings) {
+    const dr2 = makeDr2(h);
+    const rounds = { CR1, DR1, CR2: 'Def R2.', DR2: dr2, CR3: goodCr3 };
+    let offCols = 0, offPvs = 0;
+    await withEnv(BOTH_OFF, () => {
+      const cl = extractCanonicalChecklist(rounds);
+      offCols = cl.collisions.filter(c => c.target_side === 'DEFENDER').length;
+      offPvs = cl.pressed_verses.filter(v => v.side === 'DEFENDER').length;
+    });
+    assert.equal(offCols, 2, `OFF cols for ${h}`);
+    assert.equal(offPvs, 3, `OFF pvs for ${h}`);
+
+    await withEnv(BOTH_ON, async () => {
+      const cl = extractCanonicalChecklist(rounds);
+      assert.equal(cl.collisions.filter(c => c.target_side === 'DEFENDER').length, offCols, `ON cols for ${h}`);
+      assert.equal(cl.pressed_verses.filter(v => v.side === 'DEFENDER').length, offPvs, `ON pvs for ${h}`);
+      // 0 return on ROUND_C2 and 0 stop on stagePanelBuild
+      const asked: any[] = [];
+      const cp = makeBaseCp({ CR1, DR1, CR2: 'Def R2.' });
+      cp.stage_cursor = 'ROUND_C2';
+      const after = await stageSingleRound(cp, makeTransports(dr2, dr2, asked), 'C2');
+      assert.equal(after.stage_cursor, 'MID_DEBATE_GRANTS_R2', `0 return for ${h}`);
+      assert.equal(after.pending_round_retry, null, `no pending retry for ${h}`);
+      const built = stagePanelBuild(makeBaseCp(rounds));
+      assert.equal(built.canonical_checklist?.collisions.filter(c => c.target_side === 'DEFENDER').length, 2, `stagePanelBuild passes for ${h}`);
+    });
+  }
+
+  for (const h of cr3LiveHeadings) {
+    const cr3 = makeCr3(h);
+    const rounds = { CR1, DR1, CR2: 'Def R2.', DR2: goodDr2, CR3: cr3 };
+    let offCols = 0, offPvs = 0;
+    await withEnv(BOTH_OFF, () => {
+      const cl = extractCanonicalChecklist(rounds);
+      offCols = cl.collisions.filter(c => c.target_side === 'CHALLENGER').length;
+      offPvs = cl.pressed_verses.filter(v => v.side === 'CHALLENGER').length;
+    });
+    assert.equal(offCols, 2, `OFF cols for ${h}`);
+    assert.equal(offPvs, 3, `OFF pvs for ${h}`);
+
+    await withEnv(BOTH_ON, async () => {
+      const cl = extractCanonicalChecklist(rounds);
+      assert.equal(cl.collisions.filter(c => c.target_side === 'CHALLENGER').length, offCols, `ON cols for ${h}`);
+      assert.equal(cl.pressed_verses.filter(v => v.side === 'CHALLENGER').length, offPvs, `ON pvs for ${h}`);
+      // 0 return on ROUND_D3 and 0 stop on stagePanelBuild
+      const asked: any[] = [];
+      const cp = makeBaseCp({ CR1, DR1, CR2: 'Def R2.', DR2: goodDr2 });
+      cp.stage_cursor = 'ROUND_D3';
+      const after = await stageSingleRound(cp, makeTransports(cr3, cr3, asked), 'D3');
+      assert.equal(after.stage_cursor, 'ROUND_C3', `0 return for ${h}`);
+      assert.equal(after.pending_round_retry, null, `no pending retry for ${h}`);
+      const built = stagePanelBuild(makeBaseCp(rounds));
+      assert.equal(built.canonical_checklist?.collisions.filter(c => c.target_side === 'CHALLENGER').length, 2, `stagePanelBuild passes for ${h}`);
+    });
+  }
+});
