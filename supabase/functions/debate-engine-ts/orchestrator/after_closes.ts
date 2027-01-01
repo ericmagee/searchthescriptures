@@ -4,6 +4,7 @@
  */
 import { resolveBadTestimonyDashboardConfig } from '../core/bad_testimony_dashboard.ts';
 import { added, changesOf, lastReadingAfterCloseEnabled, withChanges } from '../core/side_by_side.ts';
+import { rowsFromRoundsAlone } from '../core/two_part_fact.ts';
 import { withdrawnStepEnabled } from '../core/withdrawn_step.ts';
 import type { DebateCheckpoint, OrchestratorTransports, StageId } from './types.ts';
 import { sideBySide, toItsEnd, watchCalls, withPaid } from './watched_calls.ts';
@@ -27,7 +28,9 @@ const READING: StageId = 'BAD_TESTIMONY_DASHBOARD';
 /** The reading of the steps taken back has a step of its own: behind the reading of Round 4 it ran out of time (Wall 21580). */
 const beginsAStep = (cp: DebateCheckpoint): boolean =>
   cp.stage_cursor === 'BAD_TESTIMONY_DASHBOARD_STEP2' &&
-  (withdrawnStepEnabled() || Boolean(cp.bad_testimony_dashboard?.order7_beside?.order7Sort.quoted_rows_missing_sides?.length)) &&
+  (withdrawnStepEnabled() ||
+    Boolean(cp.bad_testimony_dashboard?.order7_beside?.order7Sort.quoted_rows_missing_sides?.length) ||
+    rowsFromRoundsAlone(cp.bad_testimony_dashboard?.order7_beside?.order7Sort.facts || [])) &&
   cp.bad_testimony_dashboard?.phase2_pending_step?.after_round === 4;
 
 /**

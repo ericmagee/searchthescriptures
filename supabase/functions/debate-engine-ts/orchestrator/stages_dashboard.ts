@@ -1,5 +1,5 @@
 import { approvedActsOf, withDeclaredActsIn } from '../core/declared_act.ts';
-import { QUOTED_ROWS_UNAVAILABLE_WHY, refsQuotedBy, refsQuotedInRounds, round3SortRowsOnFor, standsIn, versesWithoutMarks, takeSplits, twoPartFactOnFor, type QuotedRows } from '../core/two_part_fact.ts';
+import { QUOTED_ROWS_UNAVAILABLE_WHY, refsQuotedBy, refsQuotedInRounds, round3SortRowsOnFor, rowsFromRoundsAlone, standsIn, versesWithoutMarks, takeSplits, twoPartFactOnFor, type QuotedRows } from '../core/two_part_fact.ts';
 import {
   WHOLE_ROUNDS_SYSTEM,
   changesToSendBack,
@@ -4160,14 +4160,15 @@ export async function stagePhase2ReadingsStep2(
     const held = prevDash.order7_beside;
     const heldNeedsQuotedCheck = Boolean(
       held &&
-        cappedCp.grounding_full &&
-        (held.order7Sort.quoted_rows_missing_sides?.some(s => twoPartFactOnFor(s)) ||
-          held.order7Sort.facts.some(
-            f =>
-              twoPartFactOnFor(f.side) &&
-              (f.terra_c?.split_refused?.why === QUOTED_ROWS_UNAVAILABLE_WHY ||
-                f.terra_d?.split_refused?.why === QUOTED_ROWS_UNAVAILABLE_WHY),
-          )),
+        (rowsFromRoundsAlone(held.order7Sort.facts) ||
+          (cappedCp.grounding_full &&
+            (held.order7Sort.quoted_rows_missing_sides?.some(s => twoPartFactOnFor(s)) ||
+              held.order7Sort.facts.some(
+                f =>
+                  twoPartFactOnFor(f.side) &&
+                  (f.terra_c?.split_refused?.why === QUOTED_ROWS_UNAVAILABLE_WHY ||
+                    f.terra_d?.split_refused?.why === QUOTED_ROWS_UNAVAILABLE_WHY),
+              )))),
     );
     const [o7, stepsTakenBack] = await Promise.all([
       held
@@ -5196,7 +5197,8 @@ async function recheckHeldOrder7WithGrounding(
   const heldDirectLineByKey = new Map<string, Order7FactSortRecord>();
   if (held.order7Sort.status === 'COMPLETED') {
     for (const hf of held.order7Sort.facts) {
-      if (hf.agreed_line && !hf.terra_c?.split_refused && !hf.terra_d?.split_refused) {
+      // A split taken on the verses of the rounds alone follows the second look; any other LINE stays.
+      if (hf.agreed_line && !hf.terra_c?.split_refused && !hf.terra_d?.split_refused && !hf.terra_c?.split && !hf.terra_d?.split) {
         heldDirectLineByKey.set(`${hf.side}\0${hf.fact}`, hf);
       }
     }
@@ -5409,6 +5411,8 @@ async function readOrder7LinesAfterRound4(params: Order7AfterRound4Params): Prom
       addedCosts,
       warnings,
       stepDeadlineMs: effectiveDeadlineMs,
+      // Only the reading beside the closing check; one that stands at its own place waits for that check, as before.
+      beforeQuotationCheck: !params.entryReadingRun && !cp.grounding_full,
     }));
 
   const order7Keystone: Partial<Record<BadTestimonySide, Order7KeystoneSideState>> = {};

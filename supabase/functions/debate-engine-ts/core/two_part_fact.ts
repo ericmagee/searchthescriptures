@@ -21,6 +21,10 @@ export const ROUND3_SORT_ROWS_SWITCH: Record<BadTestimonySide, string> = {
 };
 export const round3SortRowsOnFor = (side: BadTestimonySide, env: EnvMap = envNow()): boolean => isOn(env[ROUND3_SORT_ROWS_SWITCH[side]]);
 
+/** A sort made before the check of the quotations may hold verses taken from the rounds of a side alone. It is looked at again after the place of that check: the same page asks nobody, a changed page is asked once more, and where the check never came no split is taken, as before (Walls 22279 B, 22282). */
+export const rowsFromRoundsAlone = (facts: ReadonlyArray<{ side: BadTestimonySide }>, env: EnvMap = envNow()): boolean =>
+  facts.some(f => twoPartFactOnFor(f.side, env) && round3SortRowsOnFor(f.side, env));
+
 export const twoPartFactEnabled = (env: EnvMap = envNow()): boolean => twoPartFactOnFor('DEFENDER', env) || twoPartFactOnFor('CHALLENGER', env);
 
 /** W1's words, version 2 (Wall 21598 B, with A 1, A 3 and A 4 of 21594), and STATED by one row or several (Wall 21604 B), and the fact on no one person (Wall 21606 A). */

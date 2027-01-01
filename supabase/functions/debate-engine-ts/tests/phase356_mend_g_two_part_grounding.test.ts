@@ -16,7 +16,7 @@ import {
   resolveBadTestimonyDashboardConfig,
   type BadTestimonySide,
 } from '../core/bad_testimony_dashboard.ts';
-import { QUOTED_ROWS_LABEL, QUOTED_ROWS_UNAVAILABLE_WHY, TWO_PART_FACT_SWITCH } from '../core/two_part_fact.ts';
+import { QUOTED_ROWS_LABEL, QUOTED_ROWS_UNAVAILABLE_WHY, ROUND3_SORT_ROWS_SWITCH, TWO_PART_FACT_SWITCH } from '../core/two_part_fact.ts';
 import { deriveSeatOutcome } from '../core/verdict_ledger.ts';
 import { runScorePanel } from '../handlers/score_panel.ts';
 import { stageAfterCloses } from '../orchestrator/after_closes.ts';
@@ -40,6 +40,9 @@ const KJV: Record<string, string> = {
 };
 
 const ENV_KEYS = [
+  // These cases are the sort that had no verses before the check; with the two settings on, see phase373.
+  ROUND3_SORT_ROWS_SWITCH.DEFENDER,
+  ROUND3_SORT_ROWS_SWITCH.CHALLENGER,
   TWO_PART_FACT_SWITCH.DEFENDER,
   TWO_PART_FACT_SWITCH.CHALLENGER,
   'KEYSTONE_BESIDE_READINGS_ENABLED',
@@ -50,7 +53,8 @@ const ENV_KEYS = [
   'WITHDRAWN_STEP_CHALLENGER_ENABLED',
 ];
 
-async function withEnv<T>(vars: Record<string, string | undefined>, fn: () => T | Promise<T>): Promise<T> {
+async function withEnv<T>(given: Record<string, string | undefined>, fn: () => T | Promise<T>): Promise<T> {
+  const vars = { [ROUND3_SORT_ROWS_SWITCH.DEFENDER]: 'false', [ROUND3_SORT_ROWS_SWITCH.CHALLENGER]: 'false', ...given };
   const prev = ENV_KEYS.map(k => [k, process.env[k]] as const);
   for (const k of ENV_KEYS) {
     if (k in vars) {
