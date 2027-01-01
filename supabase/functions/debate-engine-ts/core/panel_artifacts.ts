@@ -13,6 +13,7 @@
  */
 
 import { stripCloseRoundOpponentGrantQuotes } from './round_audit.ts';
+import { findPressListHeadingIndex, isPressListHeadingLine } from './press_list_heading.ts';
 
 export interface PressedWitnessLedgerEntry {
   side: 'DEFENDER' | 'CHALLENGER';
@@ -277,14 +278,8 @@ function roundCitesRef(roundText: string, ref: string): boolean {
 
 function extractPremiseChunks(roundText: string, side: 'DEFENDER' | 'CHALLENGER'): string[] {
   const t = String(roundText || '');
-  const hx =
-    side === 'CHALLENGER'
-      ? /CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi
-      : /UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi;
-  let i = -1;
-  for (const m of t.matchAll(hx)) {
-    if (m.index != null) i = m.index;
-  }
+  const lister = side === 'CHALLENGER' ? 'DEFENDER' : 'CHALLENGER';
+  const i = findPressListHeadingIndex(t, lister, 'last');
   if (i < 0) return [];
   let tail = t.slice(i);
   const stop = tail.search(/\n[ \t]*(?:PREMISE COUNT\s*:|---[ \t]*\n)/i);
@@ -786,9 +781,10 @@ export function buildGrantsLists(
           /\bNARROWED\s+TO\b|:\s*CONCEDED\b/i.test(clean);
         const isOwnStructuralHeading =
           !isQuotedOrOpponentRef &&
-          /^(?:DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS|UNSUPPORTED-?\[?L4\]?\s*PREMISES)\b/i.test(
+          (/^(?:DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS|UNSUPPORTED-?\[?L4\]?\s*PREMISES)\b/i.test(
             clean,
-          );
+          ) ||
+            isPressListHeadingLine(clean, { lister: 'ANY' }));
         if (/^#{1,6}\s+/.test(trimmed) || /^-{3,}$/.test(clean)) {
           activeMeansQuote = null;
           meansHadOwnSentence = false;
@@ -803,7 +799,10 @@ export function buildGrantsLists(
           inExcludedSection = false;
         }
         if (inExcludedSection) continue;
-        if (/^(?:LINK\s+\d+|UNSUPPORTED-?\[?L4\]?|DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS)\b/i.test(headingStripped)) {
+        if (
+          /^(?:LINK\s+\d+|UNSUPPORTED-?\[?L4\]?|DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS)\b/i.test(headingStripped) ||
+          isPressListHeadingLine(headingStripped, { lister: 'ANY' })
+        ) {
           activeMeansQuote = null;
           meansHadOwnSentence = false;
         }
@@ -835,6 +834,7 @@ export function buildGrantsLists(
           /^(?:UNSUPPORTED-?\[?L4\]?|PRESSED WITH|GAPS LEFT OPEN|DECLARED CHAIN|GAP\s*:|SUPPORTS\s*:)/i.test(
             headingStripped,
           ) ||
+          isPressListHeadingLine(headingStripped, { lister: 'ANY' }) ||
           /^G(?:\d+|\+)\s*\[\s*(?:CR|DR)[1-4]\s*\]/i.test(headingStripped)
         ) {
           continue;
@@ -857,6 +857,7 @@ export function buildGrantsLists(
           (/^(?:UNSUPPORTED-?\[?L4\]?|PRESSED WITH|GAPS LEFT OPEN|DECLARED CHAIN|GAP\s*:|SUPPORTS\s*:)/i.test(
             workLine,
           ) ||
+            isPressListHeadingLine(workLine, { lister: 'ANY' }) ||
             /^G(?:\d+|\+)\s*\[\s*(?:CR|DR)[1-4]\s*\]/i.test(workLine) ||
             (oppTagRe.test(workLine) && /^\s*(?:\[L[1-4]\]\s*)?\[\s*(?:CR|DR)[1-4]\s*\]/i.test(workLine)))
         ) {
@@ -1070,13 +1071,9 @@ export function buildCountListNote(
   dr1: string | null | undefined,
   dr2: string | null | undefined,
 ): string {
-  const H = /UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi;
   const mx = (t: string | null | undefined): number => {
     const s = String(t || '');
-    let i = -1;
-    for (const m of s.matchAll(H)) {
-      if (m.index != null) i = m.index;
-    }
+    const i = findPressListHeadingIndex(s, 'CHALLENGER', 'last');
     if (i < 0) return 0;
     let x = 0;
     for (const m of s.slice(i).matchAll(/^[ \t>#*_-]*(\d{1,2})[.)]\s/gm)) {

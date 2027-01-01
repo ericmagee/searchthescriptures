@@ -1,4 +1,5 @@
 import { grantFootingOn, notOnThePoint } from '../core/grant_footing.ts';
+import { hasPressedWithEntries, pressListHeadingOn, pressListUnreadStopMessage } from '../core/press_list_heading.ts';
 import { grantFootingLeft, pressesOnKeystone } from '../core/grant_footing_returns.ts';
 import { standsGroundsLeft } from '../core/stands_grounds.ts';
 import { pressReasonLeft } from '../core/press_reason.ts';
@@ -11253,6 +11254,22 @@ async function cureSingleSeat(
  */
 export function stagePanelBuild(cp: DebateCheckpoint): DebateCheckpoint {
   if (!cp.seats) throw new Error('PANEL_BUILD: seats not resolved');
+  // BUG-TS94-1 (Wall 22319, 2): never pass a debate to judges as NOT CHALLENGED when a press round
+  // carries PRESSED WITH entries yet the press-list reader found 0 presses for that side.
+  if (
+    pressListHeadingOn('CHALLENGER') &&
+    hasPressedWithEntries(cp.rounds.DR2) &&
+    buildPressedWitnessLedger({ DR2: cp.rounds.DR2, CR3: '' }).entries.length === 0
+  ) {
+    throw new Error(pressListUnreadStopMessage('CHALLENGER'));
+  }
+  if (
+    pressListHeadingOn('DEFENDER') &&
+    hasPressedWithEntries(cp.rounds.CR3) &&
+    buildPressedWitnessLedger({ DR2: '', CR3: cp.rounds.CR3 }).entries.length === 0
+  ) {
+    throw new Error(pressListUnreadStopMessage('DEFENDER'));
+  }
   const checklist = checklistWithNullKeystones(cp.canonical_checklist || extractCanonicalChecklist(cp.rounds), nullKeystones(cp));
   const unlinkedLogs: EnforcerLogEntry[] = [];
   const unlinkedNotes: string[] = [];

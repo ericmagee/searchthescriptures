@@ -1,4 +1,5 @@
 import { extractQuotedL4Prefix, isInlineProseL4Mention, trimQuotedL4Segment } from './enforcer_parse.ts';
+import { findPressListHeadingIndex, slicePressListSection } from './press_list_heading.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from './prompt_rules.ts';
 import { wnOff390 } from './text_utils.ts';
 
@@ -624,18 +625,10 @@ export function b7HasRemainingMissesPress(
 }
 
 export function b7EntryFor(R: DebateRoundsMap | null | undefined, sd: 'D' | 'C', n: number): string | null {
-  const lastAfter = (t: string | undefined, re: RegExp): string => {
-    const str = String(t || '');
-    let idx = -1;
-    for (const m of str.matchAll(re)) {
-      if (m.index !== undefined) idx = m.index;
-    }
-    return idx < 0 ? '' : str.slice(idx);
-  };
   const txt =
     sd === 'D'
-      ? lastAfter(R?.DR2, /UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi)
-      : lastAfter(R?.CR3, /CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi);
+      ? slicePressListSection(R?.DR2, 'CHALLENGER', 'last')
+      : slicePressListSection(R?.CR3, 'DEFENDER', 'last');
   if (!txt) return null;
   const parts = txt.split(/\n(?=\s*(?:\*\*)?\s*\d{1,2}[.)]\s*(?:\*\*)?\s)/);
   for (const p of parts) {
@@ -5411,17 +5404,9 @@ export function evaluateCureReplySubstance(
       const premRound = side === 'CHALLENGER' ? rounds.CR3 || '' : rounds.DR2 || '';
       const slicePremSection = (txt: string, isChal: boolean): string => {
         if (!txt) return '';
-        const primaryRe = isChal
-          ? /CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi
-          : /UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi;
-        let idx = -1;
-        for (const m of txt.matchAll(primaryRe)) {
-          if (m.index !== undefined) idx = m.index;
-        }
+        let idx = findPressListHeadingIndex(txt, isChal ? 'DEFENDER' : 'CHALLENGER', 'last');
         if (idx < 0 && isChal) {
-          for (const m of txt.matchAll(/UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi)) {
-            if (m.index !== undefined) idx = m.index;
-          }
+          idx = findPressListHeadingIndex(txt, 'CHALLENGER', 'last');
         }
         return idx >= 0 ? txt.slice(idx) : txt;
       };

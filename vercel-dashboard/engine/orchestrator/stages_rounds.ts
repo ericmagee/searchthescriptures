@@ -40,10 +40,20 @@ import {
 } from '../core/cure.ts';
 import { parseEs2Replies, type EnforcerItemMeta } from '../core/enforcer_parse.ts';
 import {
+  buildPressedWitnessLedger,
   extractMeansHeaderQuote,
   matchExpandedGrantPhrase,
   matchMeansHoldGrant,
 } from '../core/panel_artifacts.ts';
+import {
+  findPressListHeadingIndex,
+  hasPressedWithEntries,
+  isPressListHeadingLine,
+  pressListHeadingOn,
+  pressListUnreadReturnNote,
+  pressListUnreadStopMessage,
+  type PressListLister,
+} from '../core/press_list_heading.ts';
 import {
   checkCloseEnforcerLinks,
   checkEnforcerLine,
@@ -764,7 +774,13 @@ export function extractVersesForStrongTag(
         if (headingStopRe.test(bl)) break;
         continue;
       }
-      if (headingStopRe.test(bl) || l3LineRe.test(bl) || l4LineRe.test(bl) || l2BlockBreakRe.test(bl)) break;
+      if (
+        headingStopRe.test(bl) ||
+        l3LineRe.test(bl) ||
+        l4LineRe.test(bl) ||
+        l2BlockBreakRe.test(bl) ||
+        isPressListHeadingLine(bl, { lister: 'ANY' })
+      ) break;
       if (l2LineRe.test(bl)) {
         if (!sawL1) {
           untaggedProseRun = 0;
@@ -1292,7 +1308,7 @@ export function stripGrantLabelsForStrongs(text: string): string {
       return ln;
     }
     if (inGrantsSection) {
-      if (oppGrantsEndRe.test(ln) && !oppGrantsStartRe.test(ln)) {
+      if ((oppGrantsEndRe.test(ln) || isPressListHeadingLine(ln, { lister: 'ANY' })) && !oppGrantsStartRe.test(ln)) {
         inGrantsSection = false;
       } else {
         return '';
@@ -1629,9 +1645,9 @@ const GRANT_SENTENCE_RE =
 const BARE_CONCEDE_HEADING_RE =
   /^(?:#{1,6}\s+)?(?:\d+[.)]\s*)?What\s+(?:I|we)\s+(?:grant|concede|withdraw|drop|narrow)(?:\s*\([^)\n]{1,40}\))?\s*:?\s*$/i;
 
-function parsePremiseVerseListBlock(pressingText: string, headingRe: RegExp): string {
+function parsePremiseVerseListBlock(pressingText: string, lister: PressListLister): string {
   const txt = String(pressingText || '');
-  const idx = txt.search(headingRe);
+  const idx = findPressListHeadingIndex(txt, lister, 'last');
   if (idx < 0) return '';
   const tail = txt.slice(idx);
   const lines = tail.split(/\r?\n/).slice(1);
@@ -1684,7 +1700,7 @@ function buildCitedRoundsBlock(roundPairs: Array<[string, string | undefined]>, 
 
 export function harvestPressesWithMeans(cr3Text: string): HarvestedPressItem[] {
   const out: HarvestedPressItem[] = [];
-  const idx = String(cr3Text || '').search(/CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i);
+  const idx = findPressListHeadingIndex(cr3Text, 'DEFENDER', 'last');
   if (idx < 0) return out;
   const tail = String(cr3Text || '').slice(idx);
   let curLink = '1';
@@ -1928,13 +1944,20 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
         inSkipSection = true;
         inAnswersSection = false;
         continue;
-      } else if (inSkipSection && !isQuotedOrOpponentRef && OWN_STRUCTURAL_HEADING_RE.test(clean)) {
+      } else if (
+        inSkipSection &&
+        !isQuotedOrOpponentRef &&
+        (OWN_STRUCTURAL_HEADING_RE.test(clean) || isPressListHeadingLine(clean, { lister: 'ANY' }))
+      ) {
         inSkipSection = false;
       } else if (ANSWERS_SECTION_RE.test(clean)) {
         inAnswersSection = true;
       }
       if (inSkipSection) continue;
-      if (/^(?:LINK\s+\d+|UNSUPPORTED-?\[?L4\]?|DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS)\b/i.test(clean)) {
+      if (
+        /^(?:LINK\s+\d+|UNSUPPORTED-?\[?L4\]?|DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS)\b/i.test(clean) ||
+        isPressListHeadingLine(clean, { lister: 'ANY' })
+      ) {
         activeMeansQuote = null;
         meansHadOwnSentence = false;
       }
@@ -2343,7 +2366,7 @@ export function extractCr3DefenderAuditBlock(cr3Text: string, cr1Text = ''): str
   const raw = String(cr3Text || '');
   if (!raw.trim()) return '';
   // Isolate Defender's LINK answers section (before CHALLENGER'S UNSUPPORTED-L4 PREMISES).
-  const chalIdx = raw.search(/CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i);
+  const chalIdx = findPressListHeadingIndex(raw, 'DEFENDER', 'first');
   const defSection = chalIdx >= 0 ? raw.slice(0, chalIdx) : raw;
   const dLinks = parseDeclaredLinks(String(cr1Text || ''), 'D');
   const dByNum = new Map<number, string>(dLinks.map(l => [l.n, l.text]));
@@ -2449,7 +2472,7 @@ export function computeRoundPromptExtras(
   let grants: HarvestedGrantItem[] = [];
 
   if (roundKey === 'D3') {
-    extras.pv = parsePremiseVerseListBlock(rounds.DR2 || '', /UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i);
+    extras.pv = parsePremiseVerseListBlock(rounds.DR2 || '', 'CHALLENGER');
     extras.cv = buildCitedRoundsBlock(
       [
         ['round 1', rounds.DR1],
@@ -2458,7 +2481,7 @@ export function computeRoundPromptExtras(
       'THE CHALLENGER',
     );
   } else if (roundKey === 'C3') {
-    extras.pv = parsePremiseVerseListBlock(rounds.CR3 || '', /CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i);
+    extras.pv = parsePremiseVerseListBlock(rounds.CR3 || '', 'DEFENDER');
     extras.cv = buildCitedRoundsBlock(
       [
         ['round 1', rounds.CR1],
@@ -3062,6 +3085,22 @@ export async function stageSingleRound(
   const c3g = roundKey === 'C3' && !isTruncated ? checkC3Presses(finalText, presses) : { pass: true, missing: [], unanswered: [], ok: [], conceded: [] };
   const c4g = roundKey === 'C4' && !isTruncated ? checkC4Grants(finalText, grants, cp.rounds) : { pass: true, section: true, missing: [], misquoted: [], ok: [] };
   const c4x = roundKey === 'C4' && !isTruncated && isOracle && closeContradictionsOn() ? closeContradictionsNote(finalText, grants) : null;
+  // BUG-TS94-1 (Wall 22319, 2): when [DR2] (C2) or [CR3] (D3) carries PRESSED WITH entries while
+  // the press-list reader finds 0 presses, return once to that debater naming the required heading.
+  const pressListUnread: PressListLister | null =
+    !isTruncated &&
+    roundKey === 'C2' &&
+    pressListHeadingOn('CHALLENGER') &&
+    hasPressedWithEntries(finalText) &&
+    buildPressedWitnessLedger({ DR2: finalText, CR3: '' }).entries.length === 0
+      ? 'CHALLENGER'
+      : !isTruncated &&
+          roundKey === 'D3' &&
+          pressListHeadingOn('DEFENDER') &&
+          hasPressedWithEntries(finalText) &&
+          buildPressedWitnessLedger({ DR2: '', CR3: finalText }).entries.length === 0
+        ? 'DEFENDER'
+        : null;
 
   if ((spec.hasGateB || oracleNamed) && !isTruncated) {
     // Wave K (`WALL-14925 P1` + `WALL-14956 N5`) + Wave X (`BUG-TS20-1`): promote `matt12425_joined_missing`
@@ -3131,10 +3170,11 @@ export async function stageSingleRound(
       ...(!c3g.pass ? ['C3G'] : []),
       ...(!c4g.pass ? ['C4G'] : []),
       ...(c4x ? ['C4X'] : []),
+      ...(pressListUnread ? ['PRESS_LIST_UNREAD'] : []),
     ];
     laySuppressed = gate.lay_only_suppressed;
 
-    if (gate.resend || !c3g.pass || !c4g.pass || c4x) {
+    if (gate.resend || !c3g.pass || !c4g.pass || c4x || pressListUnread) {
       const retryNoteParts: string[] = [];
       if (oracleNamed) retryNoteParts.push(ownText(own, 'NOTE_NAME'));
       if (gate.reasons.includes('BAR')) {
@@ -3216,6 +3256,7 @@ export async function stageSingleRound(
         );
       }
       if (c4x) retryNoteParts.push(c4x);
+      if (pressListUnread) retryNoteParts.push(pressListUnreadReturnNote(pressListUnread));
       retryNoteParts.push([own.REISSUE_ROUND_1, own.REISSUE_ROUND_2, own.REISSUE_ROUND_3, own.REISSUE_ROUND_4][Number(roundKey[1]) - 1]);
       const retryUserMsg = {
         role: 'user',
@@ -3329,8 +3370,6 @@ export interface RetryRoundGuardResult {
 
 const LINK_BLOCK_HEAD_RE =
   /^\s*(?:#+\s*)?(?:\*\*)?(?:(?:DEFENDER|CHALLENGER)\s+)?LINK\s+(\d+)\b/gim;
-const CHAL_UNSUP_HEAD_RE = /CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i;
-const C2_UNSUP_HEAD_RE = /(?:^|\n)[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*|__)?UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES\b/i;
 const ANSWERS_PRESSES_HEAD_RE = /(?:^|\n)[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*|__)?ANSWERS?\s+TO\s+(?:THE\s+)?PRESSES\b/i;
 
 function countDistinctLinkBlocks(text: string): number {
@@ -3371,12 +3410,13 @@ export function guardRetryRoundReplacement(
   }
 
   if (roundKey === 'D3') {
-    const firstHasChal = CHAL_UNSUP_HEAD_RE.test(first);
-    const retryHasChal = CHAL_UNSUP_HEAD_RE.test(retry);
+    const firstChalIdx = findPressListHeadingIndex(first, 'DEFENDER', 'first');
+    const retryChalIdx = findPressListHeadingIndex(retry, 'DEFENDER', 'first');
+    const firstHasChal = firstChalIdx >= 0;
+    const retryHasChal = retryChalIdx >= 0;
 
     if (firstLinks >= 1 && retryLinks === 0 && retryHasChal) {
-      const chalIdx = first.search(CHAL_UNSUP_HEAD_RE);
-      const preservedLinkPrefix = (chalIdx > 0 ? first.slice(0, chalIdx) : first).trim();
+      const preservedLinkPrefix = (firstChalIdx > 0 ? first.slice(0, firstChalIdx) : first).trim();
       return {
         text: `${preservedLinkPrefix}\n\n${retry.trim()}`,
         preserved: true,
@@ -3397,8 +3437,7 @@ export function guardRetryRoundReplacement(
     }
 
     if (firstHasChal && !retryHasChal) {
-      const chalIdx = first.search(CHAL_UNSUP_HEAD_RE);
-      const preservedChal = chalIdx >= 0 ? first.slice(chalIdx).trim() : '';
+      const preservedChal = firstChalIdx >= 0 ? first.slice(firstChalIdx).trim() : '';
       if (preservedChal) {
         return {
           text: `${retry.trim()}\n\n${preservedChal}`,
@@ -3411,11 +3450,10 @@ export function guardRetryRoundReplacement(
     }
   } else if (roundKey === 'C2') {
     // Wave Y v2 (`GAP-RETRY-1`): preserve Challenger Round 2 `UNSUPPORTED-L4 PREMISES` if a `C2B` retry drops it.
-    const firstHasUnsup = C2_UNSUP_HEAD_RE.test(first);
-    const retryHasUnsup = C2_UNSUP_HEAD_RE.test(retry);
-    if (firstHasUnsup && !retryHasUnsup) {
-      const unsupIdx = first.search(C2_UNSUP_HEAD_RE);
-      const preservedUnsup = unsupIdx >= 0 ? first.slice(unsupIdx).trim() : '';
+    const firstUnsupIdx = findPressListHeadingIndex(first, 'CHALLENGER', 'first');
+    const retryUnsupIdx = findPressListHeadingIndex(retry, 'CHALLENGER', 'first');
+    if (firstUnsupIdx >= 0 && retryUnsupIdx < 0) {
+      const preservedUnsup = first.slice(firstUnsupIdx).trim();
       if (preservedUnsup) {
         return {
           text: `${retry.trim()}\n\n${preservedUnsup}`,
@@ -3560,6 +3598,25 @@ export async function stageSingleRoundRetry(
         finalText = finalText.replace(h.sentence, BAR_MARK);
       }
     }
+  }
+
+  // BUG-TS94-1 (Wall 22319, 2): if after the single return [DR2] or [CR3] STILL holds PRESSED WITH
+  // entries while the press-list reader finds 0 presses, stop the debate before later rounds and judges.
+  if (
+    roundKey === 'C2' &&
+    pressListHeadingOn('CHALLENGER') &&
+    hasPressedWithEntries(finalText) &&
+    buildPressedWitnessLedger({ DR2: finalText, CR3: '' }).entries.length === 0
+  ) {
+    throw new Error(pressListUnreadStopMessage('CHALLENGER'));
+  }
+  if (
+    roundKey === 'D3' &&
+    pressListHeadingOn('DEFENDER') &&
+    hasPressedWithEntries(finalText) &&
+    buildPressedWitnessLedger({ DR2: '', CR3: finalText }).entries.length === 0
+  ) {
+    throw new Error(pressListUnreadStopMessage('DEFENDER'));
   }
 
   const hist = cp.conversation_history || { defender: [], challenger: [] };
@@ -4269,7 +4326,7 @@ export function splitForfeitSentences(text: string): string[] {
         /^[-*\u2022>"'\u201c]/.test(trimmed) ||
         /\[\s*(?:CR|DR)[1-4]\s*\]/i.test(clean) ||
         /\bNARROWED\s+TO\b|:\s*CONCEDED\b/i.test(clean);
-      if (!isQuotedOrOpponentRef && ownHeadingRe.test(clean)) {
+      if (!isQuotedOrOpponentRef && (ownHeadingRe.test(clean) || isPressListHeadingLine(clean, { lister: 'ANY' }))) {
         inExcludedSection = false;
       } else {
         continue;
@@ -5250,7 +5307,7 @@ export function auditChallengerCloseC4P(rounds: DebateCheckpoint['rounds']): {
 
   const newPressLines: string[] = [];
   for (const ln of dr4Raw.split(/\r?\n/)) {
-    if (/(?:UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES|PRESSED\s+WITH\s*:)/i.test(ln)) {
+    if (/(?:UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES|PRESSED\s+WITH\s*:)/i.test(ln) || isPressListHeadingLine(ln, { lister: 'ANY' })) {
       newPressLines.push(ln.trim().slice(0, 140));
     }
   }
@@ -6334,7 +6391,10 @@ export function scanAndVerifyCitations(
     LBH.lastIndex = 0;
     while ((x = LBH.exec(t)) !== null && x.index < pos) h = x;
     if (!h) return { link: null, load_bearing: false };
-    if (/(?:^|\n)[ \t>#*_]*(?:[A-Z]+['\u2019]S[ \t]+)?UNSUPPORTED[- ]L4[ \t]+PREMISES/i.test(t.slice(0, pos))) {
+    if (
+      /(?:^|\n)[ \t>#*_]*(?:[A-Z]+['\u2019]S[ \t]+)?UNSUPPORTED[- ]L4[ \t]+PREMISES/i.test(t.slice(0, pos)) ||
+      findPressListHeadingIndex(t.slice(0, pos), 'ANY', 'first') >= 0
+    ) {
       return { link: null, load_bearing: false };
     }
     const link = Number(h[1]);
@@ -7932,7 +7992,11 @@ export function harvestCloseEnforcerCandidates(
       } else if (CEC_SKIP_SECTION_RE.test(clean)) {
         inSkipSection = true;
         continue;
-      } else if (inSkipSection && !isQuotedOrOppRef && CEC_OWN_STRUCTURAL_HEADING_RE.test(clean)) {
+      } else if (
+        inSkipSection &&
+        !isQuotedOrOppRef &&
+        (CEC_OWN_STRUCTURAL_HEADING_RE.test(clean) || isPressListHeadingLine(clean, { lister: 'ANY' }))
+      ) {
         inSkipSection = false;
       }
       if (inSkipSection) continue;
@@ -8836,7 +8900,8 @@ export function extractSynthesisGiveGroundClaimsWithMeta(
           /\bNARROWED\s+TO\b|:\s*CONCEDED\b/i.test(c);
         const isOwnStructHeading =
           !isQuotedOrOppRef &&
-          /^(?:DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS|UNSUPPORTED-?\[?L4\]?\s*PREMISES)\b/i.test(c);
+          (/^(?:DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS|UNSUPPORTED-?\[?L4\]?\s*PREMISES)\b/i.test(c) ||
+            isPressListHeadingLine(c, { lister: 'ANY' }));
         if (/^#{1,6}\s+/.test(trimmed) || /^[-*_]{3,}$/.test(trimmed)) {
           activeMeansQuote = null;
           meansHadOwnSentence = false;
@@ -8853,7 +8918,8 @@ export function extractSynthesisGiveGroundClaimsWithMeta(
         if (inExcludedSection) continue;
         if (isSynOpponentGrantQuoteLine(headingStripped)) continue;
         if (
-          /^(?:LINK\s+\d+|UNSUPPORTED-?\[?L4\]?|DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS)\b/i.test(c)
+          /^(?:LINK\s+\d+|UNSUPPORTED-?\[?L4\]?|DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS)\b/i.test(c) ||
+          isPressListHeadingLine(c, { lister: 'ANY' })
         ) {
           activeMeansQuote = null;
           meansHadOwnSentence = false;
@@ -9081,7 +9147,8 @@ export function extractSynthesisGiveGroundClaimsWithMeta(
             /\bNARROWED\s+TO\b|:\s*CONCEDED\b/i.test(c);
           const isOwnStructHeading =
             !isQuotedOrOppRef &&
-            /^(?:DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS|UNSUPPORTED-?\[?L4\]?\s*PREMISES)\b/i.test(c);
+            (/^(?:DECLARED\s+CHAIN|CLOSING\s+SYNTHESIS|UNSUPPORTED-?\[?L4\]?\s*PREMISES)\b/i.test(c) ||
+              isPressListHeadingLine(c, { lister: 'ANY' }));
           if (/^#{1,6}\s+/.test(trimmed) || /^[-*_]{3,}$/.test(trimmed)) {
             inExcludedSection = isExcludedHeading;
             continue;

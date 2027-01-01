@@ -1,5 +1,6 @@
 import { ContractError } from '../core/contracts.ts';
 import { splitPressedWithBody } from '../core/panel_artifacts.ts';
+import { findPressListHeadingIndex } from '../core/press_list_heading.ts';
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from '../core/prompt_rules.ts';
 
 const VP4_STOP = new Set([
@@ -139,8 +140,8 @@ export function vp4Block(t: unknown, k: number, n?: number | null): string {
   if (!h || h.index == null) return '';
   const nx = H.find(x => x.index != null && x.index > h.index!);
   let e = nx && nx.index != null ? nx.index : s.length;
-  const u = s.slice(h.index).search(/UNSUPPORTED-L4 PREMISES/i);
-  if (u >= 0 && h.index + u < e) e = s.lastIndexOf('\n', h.index + u);
+  const u = findPressListHeadingIndex(s.slice(h.index), 'ANY', 'first');
+  if (u > 0 && h.index + u < e) e = s.lastIndexOf('\n', h.index + u);
   return s.slice(h.index, e).trim();
 }
 
@@ -175,13 +176,19 @@ function createVp4Parser() {
     const t = String(raw || '');
     const cached = cache.get(t);
     if (cached) return cached;
-    const i = t.search(/UNSUPPORTED-L4 PREMISES/i);
+    const i = findPressListHeadingIndex(t, 'ANY', 'last');
     if (i < 0) {
       const z: Vp4RoundParsed = { all: [], assumesList: [], bySide: {} };
       cache.set(t, z);
       return z;
     }
-    let body = t.slice(t.indexOf('\n', i) + 1);
+    const nl = t.indexOf('\n', i);
+    if (nl < 0) {
+      const z: Vp4RoundParsed = { all: [], assumesList: [], bySide: {} };
+      cache.set(t, z);
+      return z;
+    }
+    let body = t.slice(nl + 1);
     const e = body.search(/\n[ \t]*(?:#{1,3}\s(?![ \t]*\**[ \t]*\d+[.)])|---[ \t]*\n|\*\*[A-Z][A-Z\x27 -]{4,}\*\*)/);
     if (e >= 0) body = body.slice(0, e);
     const all: Vp4AllItem[] = [];
@@ -257,9 +264,11 @@ function createVp4Parser() {
 
   const vp525R2 = (t2Raw: unknown, t3: unknown, have: Set<number>) => {
     const t2 = String(t2Raw || '');
-    const i = t2.search(/UNSUPPORTED-L4 PREMISES/i);
+    const i = findPressListHeadingIndex(t2, 'ANY', 'last');
     if (i < 0) return [];
-    let body = t2.slice(t2.indexOf('\n', i) + 1);
+    const nl = t2.indexOf('\n', i);
+    if (nl < 0) return [];
+    let body = t2.slice(nl + 1);
     const e = body.search(/\n[ \t]*(?:#{1,3}\s(?![ \t]*\**[ \t]*\d+[.)])|---[ \t]*\n|\*\*[A-Z][A-Z\x27 -]{4,}\*\*)/);
     if (e >= 0) body = body.slice(0, e);
     const B3 = vp4All(t3).filter(p => p.q);
@@ -476,14 +485,8 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
         const RD: Record<'DEFENDER' | 'CHALLENGER', unknown> = { DEFENDER: F.gr2, CHALLENGER: F.cr3 };
         for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
           const t = String(RD[side] || '');
-          const hx =
-            side === 'CHALLENGER'
-              ? /CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi
-              : /UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi;
-          let i = -1;
-          for (const m of t.matchAll(hx)) {
-            if (m.index != null) i = m.index;
-          }
+          const lister = side === 'CHALLENGER' ? 'DEFENDER' : 'CHALLENGER';
+          const i = findPressListHeadingIndex(t, lister, 'last');
           if (i < 0) continue;
           const its = t
             .slice(i)

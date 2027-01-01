@@ -1,4 +1,5 @@
 import { ContractError } from './contracts.ts';
+import { findPressListHeadingIndex, isPressListHeadingLine } from './press_list_heading.ts';
 
 /**
  * Live Rev 41 held-record cap (`Init with Guards` `RC_CAP = 49`).
@@ -642,7 +643,10 @@ export function countChallengerPressedDLinks(
     for (const raw of tail) {
       const t = raw.replace(/[*_`]+/g, '').trim();
       if (!t) continue;
-      if (/^(?:#{1,6}\s+|---+|UNSUPPORTED|CHALLENGER|OPPONENT|PREMISE\s+COUNT|GAPS\b)/i.test(t)) break;
+      if (
+        /^(?:#{1,6}\s+|---+|UNSUPPORTED|CHALLENGER|OPPONENT|PREMISE\s+COUNT|GAPS\b)/i.test(t) ||
+        isPressListHeadingLine(t, { lister: 'ANY' })
+      ) break;
       const m = t.match(/^(?:D\s*)?(\d{1,2})\s*[.):\-]/i);
       if (m) {
         const n = Number(m[1]);
@@ -656,7 +660,7 @@ export function countChallengerPressedDLinks(
   }
 
   const dr2 = String(challengerR2 || '');
-  const premIdx = dr2.search(/(?:^|\n)\s*(?:#{1,6}\s*)?(?:\*\*|__)?UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES\b/i);
+  const premIdx = findPressListHeadingIndex(dr2, 'CHALLENGER', 'last');
   const pressedNums = new Set<number>();
   if (premIdx >= 0) {
     const premTail = dr2.slice(premIdx).split(/\r?\n/);
@@ -1739,7 +1743,7 @@ export function parsePlyAnswerBlocks(ownText: unknown): PlyAnswerBlock[] {
       });
       continue;
     }
-    if (stopRe.test(raw)) {
+    if (stopRe.test(raw) || isPressListHeadingLine(raw, { lister: 'ANY' })) {
       flushStack();
       continue;
     }
@@ -2391,10 +2395,7 @@ export function checkCr3PremiseOverreach(
   opts?: { allowBareHeading?: boolean },
 ): Cr3OverreachFinding[] {
   const raw = String(cr3Text || '').replace(/\r\n/g, '\n');
-  const secRe = opts?.allowBareHeading
-    ? /(?:^|\n)[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*|__)?(?:CHALLENGER['\u2019]S[ \t]+)?UNSUPPORTED[- ]?\[?L4\]?[ \t]+PREMISES\b/i
-    : /(?:^|\n)[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*|__)?CHALLENGER['\u2019]S[ \t]+UNSUPPORTED[- ]?\[?L4\]?[ \t]+PREMISES\b/i;
-  const secIdx = raw.search(secRe);
+  const secIdx = findPressListHeadingIndex(raw, opts?.allowBareHeading ? 'ANY' : 'DEFENDER', 'last');
   if (secIdx < 0) return [];
   const sec = raw.slice(secIdx);
   const lines = sec.split('\n');
@@ -2728,7 +2729,7 @@ export function checkSight32LukeSpan(
   // (e.g. Run 15 `engine_r3.txt` `## LINK 3: SUPPORTED` L96 + `## LINK 3 [premise 4]: SUPPORTED` L152)
   // so `checkSight32LukeSpan` sees the full Link 3 span across both sub-blocks.
   for (const ln of rawLines) {
-    if (premStopRe.test(ln)) {
+    if (premStopRe.test(ln) || isPressListHeadingLine(ln, { lister: 'DEFENDER' })) {
       curLink = null;
       break;
     }
@@ -2883,7 +2884,7 @@ export function checkMatt12425JoinedSentence(ownText: unknown): Matt12425JoinedF
       }
     };
     for (const ln of lines) {
-      if (premStopRe.test(ln)) {
+      if (premStopRe.test(ln) || isPressListHeadingLine(ln, { lister: 'ANY' })) {
         flushLink();
         curHead = '';
         curBuf = [];
@@ -2956,7 +2957,7 @@ export function checkG4905ConjugalL4Answer(ownText: unknown): G4905ConjugalL4Fin
       continue;
     }
     if (inOppGrants) {
-      if (oppGrantsEndRe.test(ln) && !oppGrantsStartRe.test(ln)) {
+      if ((oppGrantsEndRe.test(ln) || isPressListHeadingLine(ln, { lister: 'ANY' })) && !oppGrantsStartRe.test(ln)) {
         inOppGrants = false;
       } else {
         continue;
@@ -3121,7 +3122,7 @@ export function auditLayerFormTelemetry(roundText: unknown): LayerFormTelemetryR
       continue;
     }
 
-    if (otherLayerOrHeadRe.test(ln) || /^\s*\d+[.)]\s+/.test(ln)) {
+    if (otherLayerOrHeadRe.test(ln) || isPressListHeadingLine(ln, { lister: 'ANY' }) || /^\s*\d+[.)]\s+/.test(ln)) {
       prevWasL1 = false;
     }
   }

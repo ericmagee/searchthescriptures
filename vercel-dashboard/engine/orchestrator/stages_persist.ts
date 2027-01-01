@@ -1,4 +1,5 @@
 import { frozenKeystoneEnabled, reportWordsFrozen } from '../core/frozen_keystone_words.ts';
+import { findPressListHeadingIndex } from '../core/press_list_heading.ts';
 import { givenFactReport } from '../core/given_fact.ts';
 import { nullKeystones } from '../core/frozen_keystone.ts';
 import {
@@ -1575,13 +1576,13 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
     );
   }
   // (b) LIST NOT READ / LINK ROUND FORFEITED (ASK 626 -- BOTH Challenger DR2 and Defender CR3 + PREMISE COUNT: 0)
-  for (const [who, txt, headRe] of [
-    ['CHALLENGER', cp.rounds.DR2 || '', /UNSUPPORTED-L4\s+PREMISES/i],
-    ['DEFENDER', cp.rounds.CR3 || '', /CHALLENGER.{0,2}S\s+UNSUPPORTED-L4\s+PREMISES/i],
+  for (const [who, txt] of [
+    ['CHALLENGER', cp.rounds.DR2 || ''],
+    ['DEFENDER', cp.rounds.CR3 || ''],
   ] as const) {
     if (!txt) continue;
     const opp = who === 'CHALLENGER' ? 'defender' : 'challenger';
-    const hIdx = txt.search(headRe);
+    const hIdx = findPressListHeadingIndex(txt, who, 'last');
     if (hIdx < 0) {
       auditLines.push(
         `LINK ROUND FORFEITED: ${who} -- no premises were listed against the ${opp} (list heading absent); the ${opp} link round carries no information.`,

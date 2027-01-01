@@ -13,6 +13,7 @@
  */
 
 import { challengerKeystoneHeld, evaluateOption1ChainSurvival } from './contracts.ts';
+import { isPressListHeadingLine } from './press_list_heading.ts';
 import { displaySeatName } from './model_display_names.ts';
 import { isNonBreakingEnforcerLine, undecidedPressesFinalEnabled } from './undecided_presses.ts';
 import {
@@ -9657,8 +9658,9 @@ function collectLaidVersesForLinkInRounds(
     for (const rawLine of String(roundText).split(/\r?\n/)) {
       const cleanLine = rawLine.replace(/^\s*(?:#+\s*|[*_`>\-\u2022]+\s*)+/, '').trim();
       const isHeadingLine =
-        /^\s*(?:#{1,4}\s+|\*\*|LINK\s+\d+|ANSWER\s*:|[DC]\d+\s*[:.)])/i.test(rawLine) &&
-        anyBlockHeadRe.test(cleanLine);
+        (/^\s*(?:#{1,4}\s+|\*\*|LINK\s+\d+|ANSWER\s*:|[DC]\d+\s*[:.)])/i.test(rawLine) &&
+          anyBlockHeadRe.test(cleanLine)) ||
+        isPressListHeadingLine(rawLine, { lister: 'ANY' });
       if (isHeadingLine) {
         if (inTarget) flushBlock();
         if (targetHeadRe.test(cleanLine)) {
@@ -9771,11 +9773,12 @@ function collectLaidVersesAndMetaInRounds(
       const lineRefs = extractAllCanonicalKjvRefs(cleanLine).map(r => canonKjvRefStr(r).toLowerCase());
       const matchesTarget = lineRefs.some(k => targetKeySet.has(k));
       const isAnswerOrSectionHead =
-        /^\s*(?:#{1,4}\s+|\*\*|ANSWER\s*:|LINK\s+\d+|[-*\u2022]\s+)/i.test(rawLine) &&
-        (anyBlockHeadRe.test(cleanLine) ||
-          /^\s*#{1,4}\s+/.test(rawLine) ||
-          (/^\s*(?:[-*\u2022]\s+|\*\*)/.test(rawLine) &&
-            /^(?:ANSWER\s*:|(?:[1-3]\s?)?[A-Z][a-z]+\.?\s+\d{1,3}:\d{1,3}\b)/i.test(cleanLine)));
+        (/^\s*(?:#{1,4}\s+|\*\*|ANSWER\s*:|LINK\s+\d+|[-*\u2022]\s+)/i.test(rawLine) &&
+          (anyBlockHeadRe.test(cleanLine) ||
+            /^\s*#{1,4}\s+/.test(rawLine) ||
+            (/^\s*(?:[-*\u2022]\s+|\*\*)/.test(rawLine) &&
+              /^(?:ANSWER\s*:|(?:[1-3]\s?)?[A-Z][a-z]+\.?\s+\d{1,3}:\d{1,3}\b)/i.test(cleanLine)))) ||
+        isPressListHeadingLine(rawLine, { lister: 'ANY' });
       const isDirectL1TargetHead =
         !inTarget && /^\s*[*_`>\-\u2022]*\s*\[L1\]/i.test(rawLine) && matchesTarget;
       if (isAnswerOrSectionHead) {

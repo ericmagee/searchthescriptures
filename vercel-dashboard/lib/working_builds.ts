@@ -234,6 +234,10 @@ export const WORKING_BUILDS: readonly string[] = [
   'OUTER_SINGLE_QUOTE_STRIP_DEFENDER_ENABLED',
   // The same for Challenger quotes in stands_shown and miss_ground.
   'OUTER_SINGLE_QUOTE_STRIP_CHALLENGER_ENABLED',
+  // The press-list heading in [DR2] is read by shape (a line with a word near UNSUPPORTED, then L4, then PREMISES); an unread list with PRESSED WITH entries returns once and stops before the judges if still unread (BUG-TS94-1, Wall 22319).
+  'PRESS_HEADING_SHAPE_CHALLENGER_ENABLED',
+  // The same for Defender's press-list heading in [CR3] (CHALLENGER'S UNSUPPORTED-L4 PREMISES).
+  'PRESS_HEADING_SHAPE_DEFENDER_ENABLED',
 ];
 
 /**

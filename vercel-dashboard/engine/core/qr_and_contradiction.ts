@@ -21,6 +21,7 @@ export type QrSide = 'defender' | 'challenger';
 export type QrForm = 'MEANING' | 'FIT' | 'AGREE';
 
 import { CHAPTER2_LAYER4_RULE_VERBATIM } from './prompt_rules.ts';
+import { isPressListHeadingLine } from './press_list_heading.ts';
 import { challengerDeclaredChainPageBlock, challengerLinkMap, type ChallengerLinkMap } from './challenger_chain.ts';
 import { buildCloseEnforcerMessages, closeEnforcerLayoutForSeat } from '../prompts/intake_prompts.ts';
 
@@ -454,7 +455,8 @@ function cecStopR4(l: string): boolean {
     /^\s*-{3,}\s*$/.test(l) ||
     /^\s*(?:#{1,6}\s*|[*_]+|[>*_-]+\s*)*(?:ANSWER\s*:|ANSWERS?\s+TO\b|GAPS\s+LEFT\s+OPEN\b|GAPS\b|UNSUPPORTED(?:[-\s]*\[?L4\]?)?\s+PREMISES\b|CLOSING\s+STATEMENT\b)/i.test(
       l,
-    )
+    ) ||
+    isPressListHeadingLine(l, { lister: 'ANY' })
   );
 }
 
@@ -484,7 +486,8 @@ function cecR3Owner(idx: number, L: string[]): number | null {
     if (
       /^\s*(?:#{1,6}\s*|[*_]+|[>*_-]+\s*)*(?:(?:CHALLENGER|DEFENDER)(?:['\u2019]?S)?\s+)?(?:UNSUPPORTED(?:[-\s]*\[?L4\]?)?\s+PREMISES\b|GAPS\s+LEFT\s+OPEN\b|ANSWERS?\s+TO\b|CLOSING\s+STATEMENT\b)/i.test(
         L[j],
-      )
+      ) ||
+      isPressListHeadingLine(L[j], { lister: 'ANY' })
     ) {
       return null;
     }
@@ -522,7 +525,8 @@ function cecR1Owner(sd: DebateSide, idx: number, L: string[]): number | null {
       /^\s*#{1,6}\s+(?!LINK\b|[CD]?\d+\b)/i.test(L[j]) ||
       /^\s*(?:[*_#>-]+\s*)*(?:PRESSES?|ANSWERS?|GAPS|UNSUPPORTED(?:[-\s]*\[?L4\]?)?\s+PREMISES|CHALLENGE)\b/i.test(
         L[j],
-      )
+      ) ||
+      isPressListHeadingLine(L[j], { lister: 'ANY' })
     ) {
       return null;
     }
@@ -641,7 +645,8 @@ function cecR1Chain(raw: string): Array<[string[], string[]]> {
     if (
       /^(?:#{1,6}\s*|[*_]+)?(?:PRESS(?:ES)?|UNSUPPORTED|CHALLENGE|GAPS|ROUND\s+\d|ANSWER\s+TO\s+DEFENDER|---)/i.test(
         l,
-      )
+      ) ||
+      isPressListHeadingLine(l, { lister: 'ANY' })
     ) {
       break;
     }

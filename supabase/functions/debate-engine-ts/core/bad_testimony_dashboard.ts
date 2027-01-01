@@ -1,4 +1,5 @@
 import { correctedItLine, noBesideAgreeLine, ownSheetQuestionsEnabled, ownSheetQuestionsOn } from './own_sheet_questions.ts';
+import { isPressListHeadingLine } from './press_list_heading.ts';
 import { givenFactApart, withGivenFactAudit } from './given_fact.ts';
 import { sameTestBinds } from './same_measure.ts';
 import { layQuotedRows, samePerson, twoPartFactEnabled, twoPartFactOnFor, withTwoPartFact, type QuotedRows } from './two_part_fact.ts';
@@ -7622,7 +7623,9 @@ function parseLinkHeaderLine(
   }
 
   const isNonLinkHeading =
-    NON_OWN_LINK_SECTION_RE.test(plain) || /^(?:result|conclusion)\b/i.test(plain);
+    NON_OWN_LINK_SECTION_RE.test(plain) ||
+    /^(?:result|conclusion)\b/i.test(plain) ||
+    isPressListHeadingLine(rawLine, { lister: 'ANY' });
 
   const isLinkLinePrefix =
     isMdHeading ||

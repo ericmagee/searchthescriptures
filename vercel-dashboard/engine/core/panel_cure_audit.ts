@@ -12,6 +12,7 @@
  */
 
 import { undecidedPressesFinalEnabled } from './undecided_presses.ts';
+import { findPressListHeadingIndex } from './press_list_heading.ts';
 import {
   ANSWER_CHECK_CATCHALL_RE,
   b7Scan,
@@ -583,22 +584,15 @@ export function parsePremiseToLinkMap(
   const map = new Map<number, number>();
   const txt = String(roundText || '');
   if (!txt) return map;
-  let startIdx = -1;
-  let usedHeadingAnchor = false;
-  const headingMatch = txt.match(
-    /^\s*(?:#{1,6}\s*)?(?:\*\*)?\s*(?:(?:CHALLENGER(?:'S|\u2019S)?|DEFENDER(?:'S|\u2019S)?)\s+)?UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES\b/im,
+  let startIdx = findPressListHeadingIndex(
+    txt,
+    expectedPrefix === 'C' ? 'DEFENDER' : expectedPrefix === 'D' ? 'CHALLENGER' : 'ANY',
+    'last',
   );
-  if (headingMatch && typeof headingMatch.index === 'number') {
-    startIdx = headingMatch.index;
-    usedHeadingAnchor = true;
-  } else {
-    for (const m of txt.matchAll(/UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi)) {
-      if (typeof m.index === 'number') {
-        startIdx = m.index;
-        usedHeadingAnchor = true;
-      }
-    }
+  if (startIdx < 0 && expectedPrefix === 'C') {
+    startIdx = findPressListHeadingIndex(txt, 'ANY', 'last');
   }
+  let usedHeadingAnchor = startIdx >= 0;
   if (startIdx < 0) {
     const altHeading = txt.match(
       /^\s*(?:#{1,6}\s*)?(?:\*\*)?\s*(?:CHARGE\s+THE\s+ASSUMPTION|PREMISES\s+OF\s+THE\s+(?:CHALLENGER|DEFENDER)[^\n]*LACK\s+FOOTING)\b/im,
@@ -1088,7 +1082,7 @@ export function runDeterministicCureAudit(
           ).test(cl);
         });
         const cr3Raw = String(rounds.CR3 || '');
-        const cr3ChalIdx = cr3Raw.search(/CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i);
+        const cr3ChalIdx = findPressListHeadingIndex(cr3Raw, 'DEFENDER', 'first');
         const cr3DefSection = cr3ChalIdx >= 0 ? cr3Raw.slice(0, cr3ChalIdx) : cr3Raw;
         const cr4Raw = String(rounds.CR4 || '');
         const hasDefenderRounds = Boolean(cr3DefSection.trim() || cr4Raw.trim());

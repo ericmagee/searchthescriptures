@@ -8,6 +8,7 @@
  */
 
 import { checkVerseOnFor } from './check_verse.ts';
+import { findPressListHeadingIndex, isPressListHeadingLine } from './press_list_heading.ts';
 import { frozenKeystoneEnabled } from './frozen_keystone_words.ts';
 import { challengerLinksWithMissedPress, pressesOnChallengerLinks } from './missed_press_challenger.ts';
 import { type FailedBy, failedByOf, failedLinkMarks, failedLinkShownOn, resultByTheCountLine } from './failed_link_shown.ts';
@@ -1216,7 +1217,7 @@ export function stripOtherSideQuotesForAnswerMatch(text: string, side: LedgerSid
   return String(text ?? '')
     .split(/\r?\n/)
     .map(line => {
-      if (unsupportedL4HeadRe.test(line)) {
+      if (unsupportedL4HeadRe.test(line) || isPressListHeadingLine(line, { lister: 'ANY' })) {
         inUnsupportedL4Section = true;
         return line;
       }
@@ -1361,7 +1362,7 @@ function isNonHashSectionBreakLine(line: string): boolean {
   if (
     /^[*_`]*\s*(?:PRESSES\s*:|PRESSING\s+(?:THE\s+)?(?:DEFENDER|CHALLENGER|DECLARED)|UNSUPPORTED-?\[?L4\]?\s*PREMISES\b|THE\s+(?:DEFENDER|CHALLENGER)(?:'|\u2019)?S\s+UNSUPPORTED\b)/i.test(
       trimmed,
-    )
+    ) || isPressListHeadingLine(trimmed, { lister: 'ANY' })
   ) {
     return true;
   }
@@ -2057,7 +2058,7 @@ export function extractCanonicalChecklist(
     let currentPart: { headerTail: string; body: string[] } | null = null;
     for (const line of lines) {
       // Stop before trailing CHALLENGER'S UNSUPPORTED-L4 PREMISES if scanning CR3
-      if (prefix === 'D' && /CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i.test(line)) {
+      if (prefix === 'D' && findPressListHeadingIndex(line, 'DEFENDER', 'first') >= 0) {
         break;
       }
       if (/^\s*#{1,6}\s+ANSWERS\s+TO\s+THE\s+PRESSES\b/i.test(line)) {
@@ -4179,7 +4180,7 @@ export function hasChallengerCr3PremiseList(
   rounds: Record<string, string | null | undefined>,
   checklist?: CanonicalChecklist | null,
 ): boolean {
-  if (/CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i.test(String(rounds.CR3 || ''))) {
+  if (findPressListHeadingIndex(rounds.CR3, 'DEFENDER', 'first') >= 0) {
     return true;
   }
   return Boolean(checklist?.collisions?.some(c => c.target_side === 'CHALLENGER'));
@@ -4591,7 +4592,11 @@ function forEachOwnRoundLine(
       } else if (isExcludedHeading) {
         inExcludedSection = true;
         continue;
-      } else if (inExcludedSection && !isQuotedOrOpponentRef && ownStructuralHeadingRe.test(clean)) {
+      } else if (
+        inExcludedSection &&
+        !isQuotedOrOpponentRef &&
+        (ownStructuralHeadingRe.test(clean) || isPressListHeadingLine(clean, { lister: 'ANY' }))
+      ) {
         inExcludedSection = false;
       }
       if (inExcludedSection) continue;

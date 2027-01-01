@@ -4,6 +4,7 @@
  * It sets no grade. A quote that is missing is asked for once; after that the first grade stands. One rule for both sides.
  */
 import { extractAllCanonicalKjvRefs } from './panel_pipeline.ts';
+import { isPressListHeadingLine } from './press_list_heading.ts';
 import { extractMeansHeaderQuote } from './panel_artifacts.ts';
 import { challengerPremiseMapForRounds, findDr1KeystoneL4Block, hasDeclaredChallengerChain, ownLinkId, type CanonicalChecklist, type CanonicalPressedVerse, type LedgerSide } from './verdict_ledger.ts';
 import { TAKES_BACK_VERB } from './entry_reply.ts';
@@ -122,7 +123,13 @@ export function answerBlocks(rounds: Rounds, side: LedgerSide, verse: string, me
 function ownPart(section: string): string {
   const lines = section.trim().split('\n');
   const rank = lines[0].match(/^#+/)?.[0].length ?? 2;
-  const end = lines.findIndex((l, i) => i > 0 && ((l.match(/^#+(?=\s)/)?.[0].length ?? 9) <= rank || /^\W*(?:CHALLENGER|DEFENDER|OPPONENT)['\u2019]?S\s+UNSUPPORTED/i.test(l)));
+  const end = lines.findIndex(
+    (l, i) =>
+      i > 0 &&
+      ((l.match(/^#+(?=\s)/)?.[0].length ?? 9) <= rank ||
+        /^\W*(?:CHALLENGER|DEFENDER|OPPONENT)['\u2019]?S\s+UNSUPPORTED/i.test(l) ||
+        isPressListHeadingLine(l, { lister: 'ANY' })),
+  );
   return (end < 0 ? lines : lines.slice(0, end)).join('\n').trim();
 }
 
