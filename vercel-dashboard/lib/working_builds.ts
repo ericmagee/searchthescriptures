@@ -130,6 +130,8 @@ export const WORKING_BUILDS: readonly string[] = [
   'DECLARED_ACT_ENABLED',
   // The Oracle as Challenger reads how one entered line is narrowed without its link (Walls 21106 B, 21121).
   'CURE_LINE_CHALLENGER_ENABLED',
+  // The Oracle as Defender reads how one entered line is narrowed without its link (Wall 22380).
+  'CURE_LINE_DEFENDER_ENABLED',
   // A verse pressed on two links has an answer check for each press; a returned check stands under the id of its verse.
   'CHECKS_PER_PRESS_ENABLED',
   // A check that its judge changes returns the presses on its link once; a veto of a MEETS goes to its judge.

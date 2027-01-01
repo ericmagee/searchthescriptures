@@ -109,7 +109,7 @@ import {
 import { namesTheOracle, numbersOfMarkedReplies, withoutMarkLines } from '../core/marked_replies.ts';
 import { closeContradictionsNote, closeContradictionsOn } from '../core/close_contradictions_challenger.ts';
 import { closeReturnGuardOn, lostInReturnedClose } from '../core/close_return_guard.ts';
-import { addedTextsOf, cureLineChallengerEnabled, ownText, roundTextsOf, setIn, standingPageWithRules } from '../core/debater_added_texts.ts';
+import { addedTextsOf, cureLineChallengerEnabled, cureLineDefenderEnabled, ownText, roundTextsOf, setIn, standingPageWithRules } from '../core/debater_added_texts.ts';
 import { runAssumeCheckBuild } from '../handlers/assume_check_build.ts';
 import {
   injectDebaterPostureMessages,
@@ -2762,7 +2762,7 @@ function oracleMatterOf(
     },
     fatherTopic: resolveBioFatherTopicGate(cp).serve !== false,
     rule: isPhase2DebatersEntriesEffective(resolveBadTestimonyDashboardConfig(cp.request?.bad_testimony_dashboard)),
-    cureLine: round[0] === 'C' && cureLineChallengerEnabled(),
+    cureLine: round[0] === 'C' ? cureLineChallengerEnabled() : cureLineDefenderEnabled(),
   };
 }
 

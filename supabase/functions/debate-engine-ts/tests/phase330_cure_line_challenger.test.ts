@@ -80,7 +80,7 @@ test('P330-3 every other page of the four seats is the same, letter for letter',
     const round = `${side}${n}`;
     const [off, on] = [await sent(round, oracle, 'false'), await sent(round, oracle, 'true')];
     assert.deepEqual(on, off, `${round}, the Oracle as ${oracle}`);
-    assert.ok(!JSON.stringify(on).includes('THE ENTERED LINE'), round);
+    assert.ok(!JSON.stringify(on).includes(WORDS), round);
   }
 });
 

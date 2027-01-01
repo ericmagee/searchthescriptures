@@ -24,6 +24,9 @@ const SAME_PROCESS =
   '2026-12-29 13:57 CST: "And I want that for the defense, for the defender and for the challenger, same process"';
 const CURE_LINE =
   '2026-12-29 15:46 CST: "Yes, add it as written" (card: "Add this one sentence to the Challenger\'s page before you launch?", WALL-21198)';
+/** The two sentences on the Oracle's page as Defender. The operator read the exact words before his yes. */
+const CURE_LINE_DEFENDER =
+  '2027-01-01 12:13 CST: "Yes, as written" (card: "Add this to the Oracle\'s Defender page?", WALL-22380)';
 /** The lines on a step taken back (words: WALL-20403 to 20406, 21437). The operator read the exact words before his yes. */
 const WITHDRAWN_STEP =
   '2026-12-30 06:34 CST: "Yes, as written" (card: "Put the withdrawn step rule live with these exact words?", WALL-21558)';
@@ -62,6 +65,7 @@ export const PROMPT_SUMS: LockedText[] = [
   { file: 'prompts/oracle_challenger_added_texts.ts', name: 'CONTRADICTIONS_CHECK', sha256: 'c822a5e3a195ba73343fb5af5f7750aa27590a471f7ae58fcc7b762e72898996', order: CLOSE_NOTE },
   { file: 'prompts/oracle_defender_added_texts.ts', name: 'ADDED_TEXTS', sha256: 'd121792e61a024c558b51267423792df474c0a273e075282af0598d2d497e79b', order: WITHDRAWN_STEP },
   { file: 'prompts/oracle_defender_added_texts.ts', name: 'ROUNDS_WITHOUT_DD2', sha256: '44858467ac795629ea5139b3d16c8623acda30c4bf6bf4d866dae80528c3db8a', order: SAME_PROCESS },
+  { file: 'prompts/oracle_defender_added_texts.ts', name: 'OPEN_ENTRIES_WITH_CURE_LINE', sha256: '59e7653fff512e5e05eb36a0bf68d5aecb71e245543b059331e97d2600f5fe09', order: CURE_LINE_DEFENDER },
   { file: 'prompts/plain_challenger_added_texts.ts', name: 'ADDED_TEXTS', sha256: '8cafbc6d0ee1acbfd99deb2d8a8fa88dba750255ef9c175a45f38eb59fdd2035', order: WITHDRAWN_STEP },
   { file: 'prompts/plain_challenger_added_texts.ts', name: 'ROUNDS_WITHOUT_DD2', sha256: '35a41a31488fa4abd59667b956ff937dea63e76790958e3f444c82fe07800faa', order: SAME_PROCESS },
   { file: 'prompts/plain_defender_added_texts.ts', name: 'ADDED_TEXTS', sha256: '496762b80709a97a9a26fe83dd330d782da94af3ff59eecd90c24e8b3f078727', order: WITHDRAWN_STEP },
