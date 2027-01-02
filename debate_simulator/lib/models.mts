@@ -7,9 +7,9 @@ const KEYS: Array<[string, string[]]> = [['openai', ['OPENAI_API_KEY']], ['anthr
 const perToken = (fam: string) => fam === 'anthropic' ? 1.6 : 2.3;
 /** The live road writes every page for Claude into its one-hour cache, which costs more than plain text. */
 const inPrice = (fam: string, p: any) => fam === 'anthropic' ? Number(p.cache_write_1h_per_m || p.input_per_m) : Number(p.input_per_m);
-const LIMIT = 1.5; // dollars: the most a run may spend without the operator's leave, his words of 28 December, 03:45 CST. A situation that names no budget has $1.
+const LIMIT = 0.5; // dollars: the most a paid run may spend without the operator's approval, his words of 1 January 2027, 23:15 CST (before: 1.5).
 
-export function makeModels(engine: any, realFetch: typeof fetch, prices: any[], out: string, budget = 1) {
+export function makeModels(engine: any, realFetch: typeof fetch, prices: any[], out: string, budget = LIMIT) {
   const cap = Math.min(budget, LIMIT); let booked = 0, spent = 0; const T = engine.transports; const endpoints: any = {}; const hosts = new Set<string>();
   for (const [fam, names] of KEYS) { const key = names.map(n => process.env[n]).find(Boolean); if (key && T.DEFAULT_PROVIDER_URLS[fam]) { endpoints[fam] = { url: T.DEFAULT_PROVIDER_URLS[fam], apiKey: key }; hosts.add(new URL(T.DEFAULT_PROVIDER_URLS[fam]).host); } }
   const road = (async (u: any, o: any) => { const h = new URL(String(u?.url ?? u)).host; if (!hosts.has(h)) throw new Error(`SIMULATOR: ${h} is not a model provider; the road is closed`); return realFetch(u, o); }) as any;

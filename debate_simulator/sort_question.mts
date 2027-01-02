@@ -15,7 +15,7 @@ const CHANGES: Array<[string, string]> = [
 const words = (s: string) => built ? s : CHANGES.reduce((t, [a, b]) => { if (t.split(a).length !== 2) throw new Error(`does not stand once: ${a}`); return t.replace(a, () => b); }, s);
 const cases: any[] = JSON.parse(readFileSync(join(SIM_ROOT, 'reports/fact_sort/cases_2.json'), 'utf8')); const out = join(SIM_ROOT, 'runs', `sort_question_2__${engine.sha.slice(0, 9)}`); mkdirSync(out, { recursive: true });
 const paidFile = join(out, 'answers.jsonl'); if (pay && existsSync(paidFile)) throw new Error(`${paidFile} exists: this test was sent already. Nothing is sent twice.`);
-const models = makeModels(engine, realFetch, makeData(base, new Set()).prices, out, 1.5); let sum = 0, most = 0, calls = 0; const MAX = 6000;
+const models = makeModels(engine, realFetch, makeData(base, new Set()).prices, out, 0.5); let sum = 0, most = 0, calls = 0; const MAX = 6000;
 const one = async (c: any) => {
   const raw: any = {}; const notes: string[] = [];
   const transports = { llm: { call: async (req: any) => {
@@ -42,4 +42,4 @@ const one = async (c: any) => {
 };
 const queue = [...cases];
 await Promise.all(Array.from({ length: pay ? 4 : 1 }, async () => { for (let c; (c = queue.shift());) await one(c); }));
-say(pay ? `Cost $${models.spent().toFixed(4)}, ${calls} calls` : `${calls} calls, about $${sum.toFixed(3)}; booked at most $${most.toFixed(2)}, the stop is $1.50`);
+say(pay ? `Cost $${models.spent().toFixed(4)}, ${calls} calls` : `${calls} calls, about $${sum.toFixed(3)}; booked at most $${most.toFixed(2)}, the stop is $0.50`);

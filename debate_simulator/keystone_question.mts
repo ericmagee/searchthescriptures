@@ -17,7 +17,7 @@ made('a firm yes', 'D', 'Christ had a biological father, Joseph.', 'APPROVED', '
 const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : '';
 if (only) { made('inside: conclusion marked', 'C', 'Conclusion [L4]: Christ had no biological father.', 'APPROVED', ' Footing: [L1] Luke 1:35; [L3] Matthew 1:20'); made('inside: by my inference', 'D', 'By my inference [L4], Christ had a biological father, Joseph.', 'APPROVED', ' Footing: [L1] Luke 2:48; [L3] Acts 2:30'); }
 const asking = lines.filter(l => !only || l.name.includes(only));
-const stop = 1.5 - Number(process.env.SPENT_BEFORE || 0); // dollars spent before under the same release are taken off
+const stop = 0.5 - Number(process.env.SPENT_BEFORE || 0); // dollars spent before under the same release are taken off
 const out = join(SIM_ROOT, 'runs', `keystone_question__${engine.sha.slice(0, 9)}`); mkdirSync(out, { recursive: true }); const paidFile = join(out, 'answers.jsonl'); if (pay && existsSync(paidFile)) throw new Error(`${paidFile} exists: this test was sent already. Nothing is sent twice.`);
 const data = makeData(base, new Set()); const models = makeModels(engine, realFetch, data.prices, out, stop); let sum = 0, need = 0, right = 0;
 for (const l of asking) {

@@ -15,7 +15,7 @@ own.forEach((m, i) => { const b = win.messages[i].content; let k = 0; while (k <
 const cp = material.startsWith('win_') ? win.cp : { ...base, flags: win.cp.flags, seats: seatOf(base), posture_exchanges: { chatgpt: signed }, qr_result: null };
 const messages = material.startsWith('win_') ? win.messages : pageOf(cp); const out = join(SIM_ROOT, 'runs', `old_rules_${run}`); mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'page.txt'), messages.map(m => `===== ${m.role}\n${m.content}`).join('\n\n')); console.log(`page: ${messages.map(m => m.content.length).join(', ')} characters`);
-const live: any = await loadEngine('ca86d894d'); const models = makeModels(live, globalThis.fetch, makeData(base, new Set()).prices, out, 0.75);
+const live: any = await loadEngine('ca86d894d'); const models = makeModels(live, globalThis.fetch, makeData(base, new Set()).prices, out, 0.5);
 const j = win.cp.seats.judges.find((x: any) => x.seat === 'chatgpt'); const req = { stage: 'OLD_RULES_JUDGING', seat: 'chatgpt', fam: j.fam, model: j.api_model, messages, max_tokens: j.max_tokens, timeout_ms: 660000, reasoning_effort: j.reasoning_effort, seatConfig: j };
 const slot = { max_tokens: 32000, expect_tokens: 14000 }; const q = models.quote(req, slot); console.log(`about $${q.about.toFixed(3)}, at most $${q.most.toFixed(3)}; seat ${JSON.stringify(Object.fromEntries(Object.entries(j).filter(([k]) => !/jfl/.test(k)))).slice(0, 500)}`);
 if (mode === '--pay') { if (existsSync(join(out, 'reply.txt'))) throw new Error('this run was sent already'); const r = await models.call(req, slot); writeFileSync(join(out, 'reply.txt'), r.text);

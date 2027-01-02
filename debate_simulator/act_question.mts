@@ -9,7 +9,7 @@ const engine: any = await loadEngine(commit, { KEYSTONE_FROZEN_ENABLED: 'true' }
 // [debate, link]: the side that answers yes (the Oracle in all three), then the side that answers no.
 const LINES: Array<[string, string]> = [['2026-12-28_1901', 'D5'], ['2026-12-28_2124', 'C3'], ['2026-12-28_2124', 'C2'], ['2026-12-29_1731', 'D2'], ['2026-12-28_1901', 'C2'], ['2026-12-28_2124', 'D4']];
 const MAX = 8000; // the longest reply; the six are far shorter
-const stop = 0.9 - Number(process.env.SPENT_BEFORE || 0);
+const stop = 0.5 - Number(process.env.SPENT_BEFORE || 0);
 const out = join(SIM_ROOT, 'runs', `act_question__${engine.sha.slice(0, 9)}`); mkdirSync(out, { recursive: true }); const paidFile = join(out, 'answers.jsonl'); if (pay && existsSync(paidFile)) throw new Error(`${paidFile} exists: this test was sent already. Nothing is sent twice.`);
 let models: any, sum = 0, most = 0;
 for (const [when, link] of LINES) {
