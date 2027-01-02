@@ -1,8 +1,8 @@
-# AFTER ACTION REPORT, RUN 101
+# AFTER ACTION REPORT, RUN 101, REVISION 2
 
 Debate of 01-01, 23:36 CST, to 01-02, 01:03 CST. **The Oracle sat as DEFENDER** (Claude Sonnet 5.6) against a plain Challenger (Claude Sonnet 5.6), and the ORACLE WINS 3 to 0. Topic: "Did Christ have a biological father?" The Oracle is SELF-SUPPORTED, your standard for a win, on two sheets of three.
 
-**The main finding.** The Defender wording you approved at 21:45 CST broke the Challenger's keystone on all three sheets, on its first live use. The Oracle pressed "Mary is of the seed of David". Our check graded that fact NOT STATED, and the Challenger had written that the child's flesh is of David's seed "through her", so its keystone was conceded. The judges reached the same end by their own road: they marked its answers on that ground as missed.
+**The main finding.** The Defender wording you approved at 21:45 CST broke the Challenger's keystone on all three sheets, on its first live use. The Oracle pressed "Mary is of the seed of David". Our check graded that fact NOT STATED, and the Challenger had written that the child's flesh is of David's seed "through her", so its keystone was conceded. The judges reached the same end by their own road: they marked its answers on that ground as missed. No other link fell, because no step makes a judge rule between two links that deny each other. That step was lost on December 19.
 
 ## YOUR THREE ITEMS
 
@@ -66,12 +66,26 @@ Worker 4 (22598): "C4 rests on Mary's descent from David, which no laid row give
 
 ### Why no other link fell
 
-Two more facts of the Challenger, both under C1, were graded NOT STATED:
+**The root cause. No step makes a judge rule between two links that deny each other.** Each link is judged alone, against the verses pressed on it. All three sheets let these stand together (22617, 22619, 22622):
 
-- that "came together" (Matthew 1:18) names the union Matthew calls "knew";
-- that the fear the angel names is over who begat the child (Matthew 1:20).
+| The Oracle | The Challenger |
+|---|---|
+| D3, Joseph knew Mary, "and the child Jesus was begotten of his loins" | C2, Mary, "being a virgin, conceived the child" |
+| D3, and D5, "that father is Joseph" | C3, Joseph is called father "and not as his begetter" |
 
-All three judges let C1 stand. Worker E (22602) gives the reason: under our live rule, only a fact about a person, a house, a time or an act can be charged as taken for granted. "Both facts on C1 are a reading of a word or a verse, and are exempt." It adds: "NOT SHOWN: that other words would have moved a judge." C3 was not challenged.
+On the sheet of Muse Spark 1.3, D3 also has open presses. Its link grade is STANDS.
+
+**The step existed and was lost on December 19.** The older judges' sheet set a Defender link against a Challenger link and asked which one is broken, and which whole position holds. The sheet that went live that evening has no place for it (Worker 2, 22626, checked by Worker 1, 22627). Worker 4 (22622): "0 of the 12 collisions name a link of both sides".
+
+Three things add to it:
+
+1. The Oracle put three of its six presses on C1, two on C4, one on C2 and none on C3 (22612, 22615). An unpressed link is never brought to a judge.
+2. The rule of December 30 does not let a reading of a verse be charged as taken for granted (Worker E, 22621). It also holds up D2 to D5 of the Oracle (22615).
+3. The sentence of December 28 lets a link stand "also where the other side's link agrees with" the verse. Before it such a press was undecided, so it is not the cause by itself (Worker 1, 22617).
+
+C1 stands rightly. As declared, it says what Matthew 1:18 and 1:20 say (22612, 22615).
+
+NOT SHOWN: that a ruling between the links would break C2 or C3. In the debate of December 19 the older step also broke links of the Oracle (22626).
 
 ### Why D3 is open on one sheet
 
@@ -94,10 +108,12 @@ None changed the winner.
 | BUG-TS101-1. The judges' page names an entered line, 41, that its numbered list leaves out | All three judges answered it rightly and each was given a false violation. No grade moved | Antigravity |
 | BUG-TS101-2. The repair of a judge's reply refuses one with a single stray brace | Two replies of Muse Spark 1.3 could not be read, \$0.323246 | Antigravity |
 | BUG-TS101-3. An undecided press on which the judge and the Central Enforcer agree is not reviewed | D3 stays open on one sheet | Worker 4 |
+| BUG-TS101-4. No step rules between a Defender link and a Challenger link that deny each other, lost on December 19 | C2 and C3 stand beside D3 and D5 on all three sheets | Worker 1, Worker 2 |
+| BUG-TS101-5. The Defender's page for Round 4 says "state FIRST whether that sentence exhibits a quoted row for the step". NOT SETTLED whether that asks for one stating verse, which guard 61 forbids, or for the footing, which it requires (22631) | [CR4] says that a step "needs a row". The Challenger answered one with "NOT A REQUIREMENT" | Worker E, Antigravity |
 | BUG-TS91-1, a reading of GLM 5.3 FlashX Legal runs to its limit. RECURRED | 131,072 output tokens, \$0.209839. The second call completed | Worker 1, Antigravity |
 | BUG-TS97-2, a trial check marks a repeated keystone line as disregarded. RECURRED | One repeated line of the Oracle on its keystone. No grade moves | Antigravity |
 
-Worker 1 confirms BUG-TS101-2 in the code, and BUG-TS101-1 in part (22606). Worker 2 reads both, no build.
+Worker 2 confirms BUG-TS101-1 and 101-2 in the code, for both sides alike (22628). BUG-TS101-2 is wider than first filed: a reply that answers a field our own page asks for loses the repair.
 
 ## 4. OBJECTIVE
 
@@ -119,11 +135,11 @@ None of these has an ASK number.
 
 | Seat | Wall | Main finding |
 |---|---|---|
-| Worker 1 | 22595, 22606 | How C4 fell, and the questions to each seat |
-| Worker 2 | 22597 | The keystone is met by two roads that agree. Neither counting repair acted |
-| Worker 4 | 22598 | C4 falls without the concede too. D3 was reviewed on one sheet and not on the other |
-| Worker E | 22599, 22601, 22602 | Why C1 did not fall |
-| Antigravity | 22600 | Both roads on C4. Two new engine faults, by file and line |
+| Worker 1 | 22595, 22606, 22617, 22627, 22631 | No step settles two links that deny each other |
+| Worker 2 | 22597, 22626, 22628 | The step was lost on December 19. The keystone is met by two roads that agree |
+| Worker 4 | 22598, 22622 | The root cause holds on all three sheets. C4 falls without the concede too. D3 was reviewed on one sheet and not on the other |
+| Worker E | 22599, 22612, 22619 to 22621 | Which links deny each other, and what the rule of December 30 leaves out |
+| Antigravity | 22600, 22615, 22625 | Both roads on C4. C3 never pressed. The missing step comes first |
 | Worker 3 | None | Its thread is closed by you |
 
 **What I read.** Rounds 2, 3 and 4 of the Challenger, the Oracle's premises in Round 3, the standings, link lines and press lines of the three final sheets, the facts put to the assumption check, the log of the enforcers, the call costs and all reviews. NOT READ WHOLE by me: the other rounds and the three sheets. Antigravity read all eight rounds and all three final sheets.
@@ -133,7 +149,8 @@ None of these has an ASK number.
 | Judge | Line | Checked against | Rule |
 |---|---|---|---|
 | All three | C4 failed. Terra 6.1: the answer "takes her Davidic ancestry as given". Muse Spark 1.3: "assumes maternal descent not shown" | 22597, 22598, 22600 | Right |
-| All three | C1 STANDS over two facts NOT STATED | 22599, 22602 | Allowed by the live rule |
+| All three | C1 STANDS | 22612, 22615 | Right |
+| All three | C2 and C3 STAND beside D3 and D5 | 22617, 22622 | No step asks them to rule between them |
 | Muse Spark 1.3 | D3 open at four presses | 22598, 22600 | Permitted by the rule, less accurate |
 | Muse Spark 1.3 | Tried to lift the concede on C4, and gave only verses on the child | 22600 | Wrong. It was blocked and the concede stands |
 | Terra 6.1 | Four answers on D3 graded as missed, corrected after Final Oversight | 22597 | Corrected |
@@ -156,15 +173,16 @@ None of these has an ASK number.
 
 ## 8. NEW DEFECTS
 
-BUG-TS101-1, 101-2 and 101-3, in section 3. The numbers are mine.
+BUG-TS101-1 to 101-5, in section 3. The numbers are mine.
 
 ## 9. STATUS OF ALL OBSERVATIONS
 
 | Item | Status |
 |---|---|
-| BUG-TS101-1, 101-2 | OPEN, NEW. Nothing is built from this debate without your word |
+| BUG-TS101-1, 101-2 | OPEN, NEW, LATER LIST. Nothing is built from this debate without your word |
 | BUG-TS101-3 | OPEN, NEW, LATER LIST |
-| A reading of a word or a verse cannot be charged as taken for granted | OPEN, on your word. It protects D3 as well as C1 |
+| BUG-TS101-4, the lost step | OPEN, NEW, FIRST. Worker E writes the plan |
+| BUG-TS101-5 | OPEN, NEW, NOT SETTLED |
 | BUG-TS100-1 | DID NOT RECUR, OPEN |
 | BUG-TS99-1, 99-5 | LIVE, 0 of 2 |
 | BUG-TS99-2 to 99-4, 97-1, 97-2, 96-1 to 96-3, 92-3, 92-6, 88-2 | OPEN, LATER LIST |
@@ -193,7 +211,10 @@ BUG-TS101-1, 101-2 and 101-3, in section 3. The numbers are mine.
 
 | Item | Rule |
 |---|---|
-| Two facts NOT STATED under C1 failed nothing | The live rule exempts them |
+| C2 and C3 stand beside the Oracle's links that deny them | BUG-TS101-4 |
+| The Oracle never pressed C3 | NO RULE COVERS IT |
+| The Oracle wrote that a step "needs a row" | BUG-TS101-5, NOT SETTLED |
+| Revision 1 of this report gave a wrong cause for C1, filed by me before a second seat had tested it | My error |
 | Four undecided presses on D3 were never reviewed | BUG-TS101-3 |
 | False violations for line 41 on all three sheets | BUG-TS101-1 |
 | Two replies of Muse Spark 1.3 could not be read | BUG-TS101-2 |
@@ -203,8 +224,8 @@ BUG-TS101-1, 101-2 and 101-3, in section 3. The numbers are mine.
 
 | Improvement | State | Waits for |
 |---|---|---|
-| A judge asks whether the passage itself sets the sense of a word or a verse that a link takes for granted, both sides | NOT WRITTEN. Worker 1 asks Worker E for a free list, by side, of each step a change would strike (22606) | The list, then your word on the exact words |
-| The entered lines keep one numbering on the judges' page (BUG-TS101-1) | NOT BUILT | Your word, after a second seat has checked it |
+| A step in which a judge rules, by the layers, between two links that deny each other, both sides alike (BUG-TS101-4) | NOT WRITTEN. Worker E leads the plan, Worker 4 and Antigravity try to break it (22623, 22627) | The plan, then your word |
+| The entered lines keep one numbering on the judges' page (BUG-TS101-1) | NOT BUILT | Your word |
 | The repair of a judge's reply accepts the missing field (BUG-TS101-2) | NOT BUILT | The same |
 | An agreed undecided press is reviewed (BUG-TS101-3) | LATER LIST | Worker 1 |
 
@@ -215,9 +236,9 @@ NO from Worker 4 and Antigravity.
 ## 14. FOR THE OPERATOR
 
 - LIVE MODEL THAT FAILED. GLM 5.3 FlashX Legal, the first Dashboard admin, ran to its output limit after Round 4. Its second call completed, and no result moves.
-- ON YOUR WORD. Why C1 did not fall: a judge cannot fail a link for taking for granted what a word or a verse means. Worker E has it with you in its thread. A change would weigh on D3 too, and you would see the exact words and the effect on each side before anything goes live.
+- COMING TO YOU. The plan for the lost step, after Worker 4 and Antigravity have tested it. Nothing is built before your word.
 - No question from this report.
 
 ## APPENDIX
 
-ASK 1000 is this debate. Run ODV1-mydzo3a0-iskv1ec2, result row be42d336-9fef-418b-b53d-e4d867d53980, judgments 1752 (Muse Spark 1.3), 1753 (Sol 6.1), 1754 (Terra 6.1). Version 69e595f47da8e9ae1ba83d0012505dfbabc1bab4. Review anchor Wall 22595, the one list and section 2 at Wall 22605, section 2 confirmed by Worker 1 at 22606. Assumption check rows 106149, 106151 and 106152. [CR] is a round of the Oracle, [DR] a round of the plain Challenger. The store names Terra 6.1 "chatgpt".
+ASK 1000 is this debate. Run ODV1-mydzo3a0-iskv1ec2, result row be42d336-9fef-418b-b53d-e4d867d53980, judgments 1752 (Muse Spark 1.3), 1753 (Sol 6.1), 1754 (Terra 6.1). Version 69e595f47da8e9ae1ba83d0012505dfbabc1bab4. Review anchor Wall 22595, the one list and section 2 at Wall 22605, section 2 confirmed by Worker 1 at 22606. Revision 2 replaces "Why no other link fell" and the lines that follow from it: the cause in revision 1 was withdrawn (22612). The new part is confirmed by Worker 1 at 22631. Assumption check rows 106149, 106151 and 106152. [CR] is a round of the Oracle, [DR] a round of the plain Challenger. The store names Terra 6.1 "chatgpt".
