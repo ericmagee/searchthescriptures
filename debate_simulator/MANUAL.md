@@ -8,6 +8,8 @@
 
 **Use data before you use a model.** First the recycled words of a stored debate, then data you write yourself, and a real model only where neither can answer. It keeps the cost at or near nothing, and it takes the variation out: see “Data first, a model only when needed”. A run with a model that costs up to $1.50 in all needs no approval of the operator; a dearer one does.
 
+**Who may be asked, in the words of the operator (1 January 2027):** “The only models you need to call is the model that’s outputting the error or processing the error, either or. That’s it. Everything else can be simulated from synthetic data or directly from the transcript.” So: first look whether a stored debate already holds the answer; if it does, nothing is paid for. If it does not, ONE model is asked, in one place. `--pay` refuses anything else: see “Who may be asked”.
+
 A simulation is never a debate. Every result says `SIMULATION, NOT A LIVE DEBATE`. It has no road to the live database, and it writes only in this folder.
 
 ## What it can do
@@ -163,6 +165,18 @@ Take the first step that answers your question:
 **Practice for the Oracle** follows the same order. Take a press where its answer was weak in a stored debate, put a better answer there, written from the sights and conclusions, and play on with the grade you want to see. The engine counts the grade; it does not weigh the answer. Whether the new answer is better is read by a person against the rows, or asked of one judge. The Oracle itself is called only to learn whether it would write that answer on its own.
 
 Before you ask for a paid run, say in one sentence why plugged data cannot answer the question. If you cannot, plug the data in.
+
+### Who may be asked
+
+1. **Search the stored replies first.** The same question, or the same sentence, has often been put to the same model in a live debate. Read those replies (`debate_enforcer_log`, `debate_checkpoints`, or `material/`). If they answer, stop: nothing is paid for.
+2. **Then one model only:** the one that puts out the error, or the one that processes it. Every other reply is stored or made, also those of the steps before and after it.
+3. **The situation says so**, or `--pay` sends nothing: each entry under `models` names its `seat`, all name the same one, and the situation holds
+
+   `"paid": {"error_at": "ASSUME_CHECK/sol62", "stored": "which stored replies were looked at, and why they do not answer"}`
+
+   `--plan` says beforehand whether `--pay` would be refused.
+
+**The case that made this a guard.** On 1 January 2027 a test of six calls to three models, about $0.60, was planned to learn how “Mary is of the seed of David” would be graded and whether the keystone would then be conceded. Two stored debates already held that very sentence, put to the same models: NOT STATED by both readers, sorted alike by both, the keystone conceded in both. The test was not needed.
 
 Plugged data shows what the engine does. It never shows what a model would do: say which of the two you tested.
 

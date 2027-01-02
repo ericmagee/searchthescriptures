@@ -21,6 +21,14 @@ if (S.models?.length && process.env.HTTPS_PROXY && !process.env.NODE_USE_ENV_PRO
 // Before the first paid call the whole run is played once for free and priced. If it does not fit the budget, nothing is sent.
 const planning = process.argv.includes('--plan');
 // A situation that asks a paid model is sent only where the command says --pay. A loop over the folder once sent two of them unseen (28 December, 11 calls, $0.64).
+// ONE MODEL ONLY: the one that puts out the error, or the one that processes it (the operator, 1 January 2027). All else is stored or made.
+const onePaid = (() => { if (!S.models?.length) return ''; const seats = [...new Set(S.models.map((m: any) => m.seat || ''))]; const p = S.paid || {};
+  if (seats.includes('')) return 'each entry under "models" must name its "seat"';
+  if (seats.length > 1) return `it asks ${seats.length} models (${seats.join(', ')}); only the one that puts out the error or processes it may be asked, the rest is plugged in`;
+  if (!String(p.error_at || '').includes(String(seats[0]))) return `"paid": {"error_at": "<stage>/${seats[0]}"} must name the model where the error is`;
+  if (String(p.stored || '').trim().length < 40) return '"paid": {"stored": "..."} must say which stored replies were looked at and why they do not answer the question'; return ''; })();
+if (onePaid && process.argv.includes('--pay')) { process.stderr.write(`SIMULATOR: ${name}: NOT SENT. ${onePaid}. See “Who may be asked” in MANUAL.md.\n`); process.exit(3); }
+if (onePaid && planning) process.stdout.write(`--pay WOULD BE REFUSED: ${onePaid}.\n`);
 if (S.models?.length && !planning && !process.argv.includes('--pay')) { process.stderr.write(`SIMULATOR: ${name} asks a paid model (${S.models.map((m: any) => m.model || m.stage).join(', ')}). Nothing is sent. Add --plan for the price, or --pay to send it.\n`); process.exit(3); }
 if (S.models?.length && !planning) { const r = spawnSync(process.execPath, [...process.execArgv, ...process.argv.slice(1), '--plan', '--quiet'], { encoding: 'utf8', maxBuffer: 1 << 28 }); process.stdout.write(r.stdout); if (r.status !== 0) { process.stderr.write(String(r.stderr || r.error || 'the plan was cut short').slice(-600)); process.exit(r.status || 3); } }
 const realFetch = globalThis.fetch;
