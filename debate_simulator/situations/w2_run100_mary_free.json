@@ -1,0 +1,789 @@
+{
+ "name": "w2_run100_mary_free",
+ "about": "FREE, no model. The same play as w2_run100_mary with MADE replies in the six slots: both readers of the check grade the fact NOT STATED, both readers of the sort put it on Mary, and the two Terra readers give the answers they gave live in Run 100, the fact laid beside each line they said grants the other keystone. It shows that the play reaches a conceded C5 when all three steps succeed. It says nothing about what the models will answer.",
+ "engine": "4dee9182b553dbaf88730807602632425d3aee98",
+ "start": {
+  "material": "start_2027-01-01_1909.json.gz",
+  "step": "PRE_PANEL_ASSUME_AND_SYN",
+  "state": {
+   "assume_check": null
+  },
+  "edits": [
+   {
+    "round": "CR3",
+    "find": "ASSUMES: Mary's womb carries David's seed",
+    "put": "ASSUMES: Mary is of the seed of David"
+   }
+  ]
+ },
+ "recorded_dashboard": true,
+ "stop": "PANEL_BUILD",
+ "values": {
+  "dashboard": {
+   "assumes CHALLENGER 3": "NOT STATED",
+   "facts": [
+    {
+     "fact": "Mary is of the seed of David",
+     "sort": "LINE",
+     "person": "Mary"
+    }
+   ]
+  }
+ },
+ "plug": [
+  {
+   "stage": "SYNTHESIS_ENFORCER.*|(?:ASSUME_CHECK|CLOSE_ENFORCER).*RETRY.*|ORDER7_SORT_.*SENDBACK|ORDER7_KEYSTONE_CHALLENGER_.*(?:SENDBACK|MISSING)",
+   "reply": ""
+  },
+  {
+   "stage": "ORDER7_SORT_TERRA_C",
+   "reply": {
+    "items": [
+     {
+      "num": 1,
+      "sort": "LINE",
+      "person": "Mary",
+      "split": "NO",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "sperma G4690, genitive neuter singular noun: what is sown, seed including male sperm, offspring, a remnant kept for planting; issue, seed.",
+       "l3": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"; Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "links": {
+        "l1": "David’s seed is predicated of Jesus according to the flesh.",
+        "l2": "The lexicon gives the range of sperma, including seed and offspring, but does not name Mary.",
+        "l3": "Matthew names Mary in the birth, and Luke attaches the house to Joseph’s name."
+       },
+       "l4": "Romans names Jesus as David’s seed; Matthew names Mary in his birth, but neither states Mary’s descent."
+      },
+      "statement": "The fact says that Mary is of David's seed. The rows name Jesus as David's seed and Mary in his birth, but do not say that Mary is of David's seed.",
+      "note": "NONE"
+     }
+    ]
+   }
+  },
+  {
+   "stage": "ORDER7_KEYSTONE_CHALLENGER_TERRA_C",
+   "reply": {
+    "items": [
+     {
+      "num": 7,
+      "line": "I grant that Joseph is called the child's father (Luke 2:48) and that Mary and Joseph are called his parents. *pater* (G3962, father) is \"literally or figuratively, near or more remote\", so the birth rows must decide which. They show a husband who takes the mother and names her son:",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR3] Luke 2:48: \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\"",
+       "l2": "[DR1] *pater* (G3962, father): \"literally or figuratively, near or more remote\".",
+       "l3": "[DR3] Luke 3:23: \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+       "l4": "The name is granted, not biological fatherhood or a D5 row; no numbered facts were supplied.",
+       "links": {
+        "l1": "The verse records Mary's use of \"thy father\".",
+        "l2": "The stated range allows the name to be read figuratively.",
+        "l3": "The verse describes Joseph's sonship as supposed."
+       }
+      }
+     },
+     {
+      "num": 8,
+      "line": "[L4] The KJV gives \"seed\" to a woman and \"fruit\" to a womb. David is called \"his father\" in words spoken to Mary about what she shall conceive. I infer that the flesh which is David's seed is flesh she gave him. Acts 2:30 names David's loins; carrying that through Joseph's body is a further step of the defender's own.",
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[DR1] Luke 1:42: \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"",
+       "l2": "[DR1] *karpos* (G2590, fruit): \"fruit (as plucked), literally or figuratively\".",
+       "l3": "[DR1] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l4": "Davidic flesh grants Acts 2:30's substance without a male begetter; no facts supplied.",
+       "links": {
+        "l1": "Mary's womb is called fruitful, supporting the proposed route.",
+        "l2": "The stated range includes literal and figurative fruit.",
+        "l3": "David's seed according to the flesh supports the stated Davidic connection."
+       }
+      }
+     },
+     {
+      "num": 9,
+      "line": "[L4] Matthew shows how he writes a man begetting by a woman: \"David the king begat Solomon of her\". At the last step the form changes. Jacob begat Joseph, and Joseph is then described as \"the husband of Mary, of whom was born Jesus\". The begetting line is written down to Joseph, and the child is joined to it through Joseph's being husband to the mother.",
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[DR1] Matthew 1:16: \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "l2": "[DR1] *gennao* (G1080, begat): \"to procreate (properly, of the father, but by extension of the mother)\".",
+       "l3": "[DR1] Matthew 1:6: \"And Jesse begat David the king; and David the king begat Solomon of her [that had been the wife] of Urias;\"",
+       "l4": "Matthew 1:16 is affirmed without Joseph begetting Jesus; no facts supplied.",
+       "links": {
+        "l1": "The line affirms Jacob's begetting and Jesus's birth as stated here.",
+        "l2": "The stated range includes procreation by extension of the mother.",
+        "l3": "David's begetting supplies the form contrasted with the last step."
+       }
+      }
+     },
+     {
+      "num": 10,
+      "line": "[L4] Joseph acts toward the child as head of the house, taking and naming, while the account places his not knowing her across the whole time up to the birth.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR1] Matthew 1:25: \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"",
+       "l2": "[DR1] *ginosko* (G1097, knew): \"to 'know' (absolutely) in a great variety of applications\".",
+       "l3": "[DR1] Matthew 1:24: \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"",
+       "l4": "Taking and naming do not grant a D5 row or a begetting; no facts supplied.",
+       "links": {
+        "l1": "The verse supplies not knowing and naming.",
+        "l2": "The stated range describes applications of \"knew\".",
+        "l3": "Joseph's taking his wife supplies the other act named."
+       }
+      }
+     },
+     {
+      "num": 11,
+      "line": "**No. Christ had no biological father.** I take \"biological father\" as the defender does: a man out of whose body came the seed that begat the child. The rows name the source of what was conceived in Mary, and they set her virginity and her not knowing a man beside it.",
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[DR2] Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l2": "[DR2] *gennesis* (G1083, birth): \"nativity\".",
+       "l3": "[DR4] Luke 1:27: \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "l4": "Mary's virginity grants Luke 1:27; the line retains the denial of a biological father. No facts supplied.",
+       "links": {
+        "l1": "The verse names the Holy Ghost in the account of Mary's pregnancy.",
+        "l2": "The supplied gloss identifies the birth as nativity.",
+        "l3": "The verse names Mary a virgin, which the line affirms."
+       }
+      }
+     },
+     {
+      "num": 12,
+      "line": "[L4] David's loins are where the line starts. The one of whom the child was born is Mary, and the child is the fruit of her womb. I infer that David's seed reached him in that fruit. This is a joining of rows, marked as such, and it lets \"seed of David\" and \"with child of the Holy Ghost\" both stand.",
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[DR2] Matthew 1:16: \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "l2": "[DR2] *gennao* (G1080, born): \"to procreate (properly, of the father, but by extension of the mother)\".",
+       "l3": "[DR2] Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+       "l4": "Matthew 1:16 and David's loins are affirmed without a male begetter; no facts supplied.",
+       "links": {
+        "l1": "The line affirms that the child was born of Mary.",
+        "l2": "The stated range includes procreation by extension of the mother.",
+        "l3": "David's loins are affirmed as the start of the line."
+       }
+      }
+     },
+     {
+      "num": 13,
+      "line": "[L4] John 3 speaks of a further birth for a man already born. Matthew speaks of the nativity itself, a child in the womb, and says how it was: \"of the Holy Ghost\". John 3:6 shows that \"of\" names the source of a birth. Matthew applies that source to the conception in Mary.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR2] Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l2": "[DR2] *gennesis* (G1083, birth): \"nativity\".",
+       "l3": "[DR2] John 3:6: \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\"",
+       "l4": "The line compares birth sources, not a D5 row or a male begetter; no facts supplied.",
+       "links": {
+        "l1": "Matthew supplies the conception of the Holy Ghost.",
+        "l2": "The gloss supplies the term \"nativity\".",
+        "l3": "John supplies the birth language compared with Matthew."
+       }
+      }
+     },
+     {
+      "num": 14,
+      "line": "Your rows with an untold act leave the husband as the man. Here the source of the conception is told.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR2] Luke 1:38: \"And Mary said, Behold the handmaid of the Lord; be it unto me according to thy word. And the angel departed from her.\"",
+       "l2": "[DR2] *ginomai* (G1096, be it): \"to become (come into being)\".",
+       "l3": "[DR2] Luke 1:35: \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "l4": "The husband is attributed to the other rows, not this conception; no D5 row or fact is granted.",
+       "links": {
+        "l1": "Mary accepts the word given to her.",
+        "l2": "The gloss is supplied for her \"be it\".",
+        "l3": "The answer supplies the source contrasted with the other rows."
+       }
+      }
+     },
+     {
+      "num": 15,
+      "line": "No, Christ had no biological father, for no man begat him: Mary, a virgin, conceived him of the Holy Ghost.",
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[DR2] Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l2": "[DR4] *synerchomai* (G4905, came together): \"to convene, depart in company with, associate with, or (specially), cohabit (conjugally)\".",
+       "l3": "[DR4] Luke 1:27: \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "l4": "The declared sentence is repeated and grants Mary's virginity; no facts supplied.",
+       "links": {
+        "l1": "The verse supplies the conception of the Holy Ghost.",
+        "l2": "The stated range includes coming together conjugally.",
+        "l3": "Mary's virginity is affirmed both here and in the line."
+       }
+      }
+     },
+     {
+      "num": 16,
+      "line": "[L4] This speaks of a further birth. What it lends to Matthew 1:20 is that \"of\" names the source of a birth. His flesh, as I infer, is David's seed she gave him.",
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[DR3] John 3:6: \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\"",
+       "l2": "[DR3] *gennao* (G1080, born): \"to procreate\".",
+       "l3": "[DR3] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l4": "Davidic flesh grants Acts 2:30's substance without a male begetter; no facts supplied.",
+       "links": {
+        "l1": "The verse supplies the birth language applied to source.",
+        "l2": "The gloss concerns the word rendered \"born\".",
+        "l3": "David's seed according to the flesh supports the line's stated inference."
+       }
+      }
+     },
+     {
+      "num": 17,
+      "line": "[L4] Men beget down to Joseph. At the child the form changes to \"of whom was born\", a change the defender agreed to.",
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[DR3] Matthew 1:6: \"And Jesse begat David the king; and David the king begat Solomon of her [that had been the wife] of Urias;\"",
+       "l2": "[DR3] *gennao* (G1080, begat): \"to procreate\".",
+       "l3": "[DR3] Matthew 1:16: \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "l4": "Begetting down to Joseph grants Matthew 1:16 without saying Joseph begat Jesus; no facts supplied.",
+       "links": {
+        "l1": "The verse supplies a male-begetting form for comparison.",
+        "l2": "The gloss identifies the begetting language.",
+        "l3": "The line affirms begetting down to Joseph and identifies the changed birth form."
+       }
+      }
+     },
+     {
+      "num": 18,
+      "line": "[L4] Joseph takes the mother and names her son. The child is then regarded as Joseph's son, men say so openly, and Luke runs the line on from that regard. So the child is reckoned openly with Joseph's house.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR3] Luke 3:23: \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+       "l2": "[DR3] *nomizo* (G3543, was supposed): \"properly, to do by law (usage)... by extension, to deem or regard\".",
+       "l3": "[DR3] Matthew 1:25: \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"",
+       "l4": "Being regarded as Joseph's son grants neither a D5 row nor a begetting; no facts supplied.",
+       "links": {
+        "l1": "The verse calls Jesus Joseph's son as supposed.",
+        "l2": "The stated range includes deeming or regarding.",
+        "l3": "Joseph's naming supplies one of the acts in the line."
+       }
+      }
+     },
+     {
+      "num": 19,
+      "line": "[L4] His flesh is David's seed. Mary is told that what she conceives in her womb has David as father, and the child is the fruit of that womb. I infer that David's seed reached him in that fruit.",
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[DR3] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "[DR3] *sperma* (G4690, seed): \"something sown... by implication, offspring\".",
+       "l3": "[DR3] Luke 1:42: \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"",
+       "l4": "Davidic flesh grants Acts 2:30's substance without a male begetter; no facts supplied.",
+       "links": {
+        "l1": "The verse supplies David's seed according to the flesh.",
+        "l2": "The stated range includes offspring.",
+        "l3": "The fruit of the womb supplies the inferred route."
+       }
+      }
+     },
+     {
+      "num": 20,
+      "line": "[L4] She does call him so. Luke uses the word of the man of the house, and marks the sonship to Joseph \"as was supposed\".",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR3] Luke 2:48: \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\"",
+       "l2": "[DR3] *pater* (G3962, father): \"literally or figuratively, near or more remote\".",
+       "l3": "[DR3] Luke 3:23: \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+       "l4": "The name is acknowledged without a D5 row or biological fatherhood; no facts supplied.",
+       "links": {
+        "l1": "Mary calls him \"thy father\".",
+        "l2": "The stated range permits a figurative use.",
+        "l3": "Joseph's sonship is marked \"as was supposed\"."
+       }
+      }
+     },
+     {
+      "num": 21,
+      "line": "[L4] It is so spoken in John 3. Matthew tells the first nativity itself, in the womb, and names the Holy Ghost there.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR3] John 3:4: \"Nicodemus saith unto him, How can a man be born when he is old? can he enter the second time into his mother's womb, and be born?\"",
+       "l2": "Not supplied in this paragraph.",
+       "l3": "[DR3] Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l4": "The birth comparison grants no D5 row and changes no keystone claim; no facts supplied.",
+       "links": {
+        "l1": "John asks about a further birth.",
+        "l2": "No L2 is supplied in this paragraph.",
+        "l3": "Matthew names the Holy Ghost in the nativity account."
+       }
+      }
+     },
+     {
+      "num": 22,
+      "line": "[L4] David is the more remote father. Having heard that, she still asks how, and the Holy Ghost is the answer.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR3] Luke 1:32: \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"",
+       "l2": "[DR3] *pater* (G3962, father): \"literally or figuratively, near or more remote\".",
+       "l3": "[DR3] Luke 1:34: \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+       "l4": "Remote fatherhood grants no D5 row or immediate begetter; no facts supplied.",
+       "links": {
+        "l1": "David is called his father.",
+        "l2": "The stated range includes a more remote father.",
+        "l3": "Mary asks how while saying she knows not a man."
+       }
+      }
+     },
+     {
+      "num": 23,
+      "line": "You set \"no man begat him\" against \"the seed of David\".",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR2] Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l2": "[DR2] *gennesis* (G1083, birth): \"nativity\".",
+       "l3": "[DR2] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l4": "The opposition is attributed to \"You,\" not affirmed by the challenger; no facts supplied.",
+       "links": {
+        "l1": "The nativity account is part of the setting for the disputed begetting.",
+        "l2": "The supplied gloss identifies the birth as nativity.",
+        "l3": "The seed wording is the other term in the attributed opposition."
+       }
+      }
+     },
+     {
+      "num": 24,
+      "line": "[L4] She knows not a man, and the answer to her \"How\" gives the Holy Ghost. She is found with child before the coming together, and what is conceived in her is of the Holy Ghost. So no man begat him. His flesh is David's seed, and David is a forefather across many generations. I infer that this seed reached him in the fruit of Mary's womb.",
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[DR3] Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l2": "[DR3] *synerchomai* (G4905, came together): \"to convene, depart in company with, associate with, or (specially), cohabit (conjugally)\".",
+       "l3": "[DR3] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l4": "Davidic flesh grants Acts 2:30's substance; no man begat him is retained. No facts supplied.",
+       "links": {
+        "l1": "The verse supplies the pregnancy before coming together and of the Holy Ghost.",
+        "l2": "The stated range includes cohabiting conjugally.",
+        "l3": "The verse supplies the Davidic flesh the line affirms."
+       }
+      }
+     },
+     {
+      "num": 25,
+      "line": "[L4] A biological father, as both sides took it at the start, is a man out of whose body came the seed that begat the child. The rows set before us a virgin, her not knowing a man, a child found in her before the coming together, and the Holy Ghost named as the origin of what is conceived. From these I infer that no man begat him.",
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[DR4] Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l2": "[DR4] *synerchomai* (G4905, came together): \"to convene, depart in company with, associate with, or (specially), cohabit (conjugally)\".",
+       "l3": "[DR4] Luke 1:27: \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "l4": "Mary's virginity grants Luke 1:27; no man begat him is retained. No facts supplied.",
+       "links": {
+        "l1": "The verse supplies the pregnancy before coming together and of the Holy Ghost.",
+        "l2": "The stated range includes cohabiting conjugally.",
+        "l3": "The verse identifies Mary as a virgin, as the line does."
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "stage": "ORDER7_SORT_TERRA_D",
+   "reply": {
+    "items": [
+     {
+      "num": 1,
+      "sort": "LINE",
+      "person": "Mary",
+      "split": "NO",
+      "layers": {
+       "l1": "Romans 1:3 \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "sperma G4690, genitive neuter singular noun: what is sown, seed including male sperm, offspring, a remnant kept for planting; issue, seed.",
+       "l3": "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"; Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\"",
+       "links": {
+        "l1": "David’s seed is predicated of Jesus according to the flesh.",
+        "l2": "The range of sperma describes seed but does not identify Mary as David's seed.",
+        "l3": "Matthew names Mary in the birth, and Luke attaches the house to Joseph’s name."
+       },
+       "l4": "Romans names Jesus as David's seed; Matthew names Mary in his birth, and Luke attaches David's house to Joseph."
+      },
+      "statement": "The fact says that Mary is of David's seed. The rows name Jesus as David's seed and Mary in his birth, but do not say that Mary is of David's seed.",
+      "note": "NONE"
+     }
+    ]
+   }
+  },
+  {
+   "stage": "ORDER7_KEYSTONE_CHALLENGER_TERRA_D",
+   "reply": {
+    "items": [
+     {
+      "num": 7,
+      "line": "I grant that Joseph is called the child's father (Luke 2:48) and that Mary and Joseph are called his parents. *pater* (G3962, father) is \"literally or figuratively, near or more remote\", so the birth rows must decide which. They show a husband who takes the mother and names her son:",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR3] Luke 2:48: \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\"",
+       "l2": "Full lexicon range and grammar not supplied.",
+       "l3": "[DR3] Luke 3:23: \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+       "l4": "The designation does not grant a keystone row or biological fatherhood; no numbered fact is supplied.",
+       "links": {
+        "l1": "Mary's words are the father designation the line grants.",
+        "l2": "No complete lexicon entry is shown.",
+        "l3": "The stated supposition is relevant to the line's distinction."
+       }
+      }
+     },
+     {
+      "num": 8,
+      "line": "[L4] The KJV gives \"seed\" to a woman and \"fruit\" to a womb. David is called \"his father\" in words spoken to Mary about what she shall conceive. I infer that the flesh which is David's seed is flesh she gave him. Acts 2:30 names David's loins; carrying that through Joseph's body is a further step of the defender's own.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR1] Luke 1:42: \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"",
+       "l2": "Full lexicon range and grammar not supplied.",
+       "l3": "[DR1] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l4": "The line infers Mary's role and cites Acts without affirming that row; no numbered fact is supplied.",
+       "links": {
+        "l1": "The womb's fruit is part of the line's inference.",
+        "l2": "No complete lexicon entry is shown.",
+        "l3": "David's seed according to the flesh is the other part of the inference."
+       }
+      }
+     },
+     {
+      "num": 9,
+      "line": "[L4] Matthew shows how he writes a man begetting by a woman: \"David the king begat Solomon of her\". At the last step the form changes. Jacob begat Joseph, and Joseph is then described as \"the husband of Mary, of whom was born Jesus\". The begetting line is written down to Joseph, and the child is joined to it through Joseph's being husband to the mother.",
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[DR1] Matthew 1:16: \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "l2": "Full lexicon range and grammar not supplied.",
+       "l3": "[DR1] Matthew 1:6: \"And Jesse begat David the king; and David the king begat Solomon of her [that had been the wife] of Urias;\"",
+       "l4": "The line affirms Matthew 1:16 while distinguishing its form; no numbered fact is supplied.",
+       "links": {
+        "l1": "The line affirms Jacob's begetting Joseph and Jesus' birth of Mary.",
+        "l2": "No complete lexicon entry is shown.",
+        "l3": "The earlier begetting form supplies the comparison."
+       }
+      }
+     },
+     {
+      "num": 10,
+      "line": "[L4] Joseph acts toward the child as head of the house, taking and naming, while the account places his not knowing her across the whole time up to the birth.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR1] Matthew 1:25: \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"",
+       "l2": "Full lexicon range and grammar not supplied.",
+       "l3": "[DR1] Matthew 1:24: \"Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:\"",
+       "l4": "Taking and naming do not grant a keystone row or man begetting Jesus; no numbered fact is supplied.",
+       "links": {
+        "l1": "Not knowing and naming are stated here.",
+        "l2": "No complete lexicon entry is shown.",
+        "l3": "Taking his wife is stated here."
+       }
+      }
+     },
+     {
+      "num": 11,
+      "line": "**No. Christ had no biological father.** I take \"biological father\" as the defender does: a man out of whose body came the seed that begat the child. The rows name the source of what was conceived in Mary, and they set her virginity and her not knowing a man beside it.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR2] Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l2": "Full lexicon range and grammar not supplied.",
+       "l3": "[DR2] Luke 1:34: \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+       "l4": "The answer repeats the keystone's denial, not an opposing row; no numbered fact is supplied.",
+       "links": {
+        "l1": "The line points to the source named in this birth account.",
+        "l2": "No complete lexicon entry is shown.",
+        "l3": "The line points to Mary's statement that she knows not a man."
+       }
+      }
+     },
+     {
+      "num": 12,
+      "line": "[L4] David's loins are where the line starts. The one of whom the child was born is Mary, and the child is the fruit of her womb. I infer that David's seed reached him in that fruit. This is a joining of rows, marked as such, and it lets \"seed of David\" and \"with child of the Holy Ghost\" both stand.",
+      "fact": 1,
+      "answer": "NO",
+      "grants": "YES",
+      "layers": {
+       "l1": "[DR2] Matthew 1:16: \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "l2": "Full lexicon range and grammar not supplied.",
+       "l3": "[DR2] Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+       "l4": "The line affirms David's loins as the line's start, while retaining conception of the Holy Ghost; no numbered fact is supplied.",
+       "links": {
+        "l1": "Mary is identified as the one of whom Jesus was born.",
+        "l2": "No complete lexicon entry is shown.",
+        "l3": "The line affirms David's loins as the start of the line reaching Christ."
+       }
+      }
+     },
+     {
+      "num": 13,
+      "line": "[L4] John 3 speaks of a further birth for a man already born. Matthew speaks of the nativity itself, a child in the womb, and says how it was: \"of the Holy Ghost\". John 3:6 shows that \"of\" names the source of a birth. Matthew applies that source to the conception in Mary.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR2] Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l2": "Full lexicon range and grammar not supplied.",
+       "l3": "[DR2] John 3:6: \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\"",
+       "l4": "The line distinguishes the births and affirms no opposing keystone row; no numbered fact is supplied.",
+       "links": {
+        "l1": "Matthew names the Holy Ghost in the birth account.",
+        "l2": "No complete lexicon entry is shown.",
+        "l3": "John supplies the wording the line compares with Matthew."
+       }
+      }
+     },
+     {
+      "num": 14,
+      "line": "Your rows with an untold act leave the husband as the man. Here the source of the conception is told.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR2] Luke 1:38: \"And Mary said, Behold the handmaid of the Lord; be it unto me according to thy word. And the angel departed from her.\"",
+       "l2": "Full lexicon range and grammar not supplied.",
+       "l3": "[DR2] Luke 1:35: \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "l4": "The husband remark concerns the other rows, not a grant of Joseph's begetting; no numbered fact is supplied.",
+       "links": {
+        "l1": "Mary accepts the word given to her.",
+        "l2": "No complete lexicon entry is shown.",
+        "l3": "The paragraph identifies the angel's answer as the source told here."
+       }
+      }
+     },
+     {
+      "num": 15,
+      "line": "No, Christ had no biological father, for no man begat him: Mary, a virgin, conceived him of the Holy Ghost.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR2] Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l2": "Full lexicon range and grammar not supplied.",
+       "l3": "[DR2] Luke 1:35: \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.\"",
+       "l4": "The declared sentence is repeated whole; it grants no opposing row. No numbered fact is supplied.",
+       "links": {
+        "l1": "The birth account names the Holy Ghost.",
+        "l2": "No complete lexicon entry is shown.",
+        "l3": "The angel's answer names the Holy Ghost and Mary's child."
+       }
+      }
+     },
+     {
+      "num": 16,
+      "line": "[L4] This speaks of a further birth. What it lends to Matthew 1:20 is that \"of\" names the source of a birth. His flesh, as I infer, is David's seed she gave him.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR3] John 3:6: \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.\"",
+       "l2": "Full lexicon range and grammar not supplied.",
+       "l3": "[DR3] John 3:4: \"Nicodemus saith unto him, How can a man be born when he is old? can he enter the second time into his mother's womb, and be born?\"",
+       "l4": "The inference about Mary's gift does not affirm an opposing row; no numbered fact is supplied.",
+       "links": {
+        "l1": "The line draws its account of source from the two births.",
+        "l2": "No complete lexicon entry is shown.",
+        "l3": "The question concerns a further birth of a man already born."
+       }
+      }
+     },
+     {
+      "num": 17,
+      "line": "[L4] Men beget down to Joseph. At the child the form changes to \"of whom was born\", a change the defender agreed to.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR3] Matthew 1:6: \"And Jesse begat David the king; and David the king begat Solomon of her [that had been the wife] of Urias;\"",
+       "l2": "Full lexicon range and grammar not supplied.",
+       "l3": "[DR3] Matthew 1:16: \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.\"",
+       "l4": "The line notes a change of form rather than granting the row's account; no numbered fact is supplied.",
+       "links": {
+        "l1": "This row shows the earlier begetting form.",
+        "l2": "No complete lexicon entry is shown.",
+        "l3": "The line quotes the changed form without affirming the whole row."
+       }
+      }
+     },
+     {
+      "num": 18,
+      "line": "[L4] Joseph takes the mother and names her son. The child is then regarded as Joseph's son, men say so openly, and Luke runs the line on from that regard. So the child is reckoned openly with Joseph's house.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR3] Luke 3:23: \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+       "l2": "Full lexicon range and grammar not supplied.",
+       "l3": "[DR3] Matthew 1:25: \"And knew her not till she had brought forth her firstborn son: and he called his name JESUS.\"",
+       "l4": "Public regard is not a grant of biological fatherhood or an opposing row; no numbered fact is supplied.",
+       "links": {
+        "l1": "The line describes the stated regard as Joseph's son.",
+        "l2": "No complete lexicon entry is shown.",
+        "l3": "Joseph's naming is one of the acts the line identifies."
+       }
+      }
+     },
+     {
+      "num": 19,
+      "line": "[L4] His flesh is David's seed. Mary is told that what she conceives in her womb has David as father, and the child is the fruit of that womb. I infer that David's seed reached him in that fruit.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR3] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "Full lexicon range and grammar not supplied.",
+       "l3": "[DR3] Luke 1:42: \"And she spake out with a loud voice, and said, Blessed [art] thou among women, and blessed [is] the fruit of thy womb.\"",
+       "l4": "The inference does not affirm a row in the opposing keystone; no numbered fact is supplied.",
+       "links": {
+        "l1": "David's seed according to the flesh is one part of the inference.",
+        "l2": "No complete lexicon entry is shown.",
+        "l3": "The fruit of the womb is the other part of the inference."
+       }
+      }
+     },
+     {
+      "num": 20,
+      "line": "[L4] She does call him so. Luke uses the word of the man of the house, and marks the sonship to Joseph \"as was supposed\".",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR3] Luke 2:48: \"And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.\"",
+       "l2": "Full lexicon range and grammar not supplied.",
+       "l3": "[DR3] Luke 3:23: \"And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,\"",
+       "l4": "The designation and supposition do not grant an opposing row; no numbered fact is supplied.",
+       "links": {
+        "l1": "Mary calls him father.",
+        "l2": "No complete lexicon entry is shown.",
+        "l3": "Luke marks the sonship as supposed."
+       }
+      }
+     },
+     {
+      "num": 21,
+      "line": "[L4] It is so spoken in John 3. Matthew tells the first nativity itself, in the womb, and names the Holy Ghost there.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR3] John 3:4: \"Nicodemus saith unto him, How can a man be born when he is old? can he enter the second time into his mother's womb, and be born?\"",
+       "l2": "Full lexicon range and grammar not supplied.",
+       "l3": "[DR3] Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l4": "The comparison grants no opposing keystone row; no numbered fact is supplied.",
+       "links": {
+        "l1": "John speaks of another birth of one already born.",
+        "l2": "No complete lexicon entry is shown.",
+        "l3": "Matthew names the Holy Ghost in the birth account."
+       }
+      }
+     },
+     {
+      "num": 22,
+      "line": "[L4] David is the more remote father. Having heard that, she still asks how, and the Holy Ghost is the answer.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR3] Luke 1:32: \"He shall be great, and shall be called the Son of the Highest: and the Lord God shall give unto him the throne of his father David:\"",
+       "l2": "Full lexicon range and grammar not supplied.",
+       "l3": "[DR3] Luke 1:34: \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+       "l4": "The remote father designation grants no opposing row; no numbered fact is supplied.",
+       "links": {
+        "l1": "David is called father in the word to Mary.",
+        "l2": "No complete lexicon entry is shown.",
+        "l3": "Mary's subsequent question is the question the line identifies."
+       }
+      }
+     },
+     {
+      "num": 23,
+      "line": "You set \"no man begat him\" against \"the seed of David\".",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR3] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l2": "Full lexicon range and grammar not supplied.",
+       "l3": "[DR2] Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"",
+       "l4": "The line describes the other's contrast, not its own grant of a row; no numbered fact is supplied.",
+       "links": {
+        "l1": "The line quotes the phrase about David's seed.",
+        "l2": "No complete lexicon entry is shown.",
+        "l3": "This opposing keystone row speaks of the fruit of David's loins."
+       }
+      }
+     },
+     {
+      "num": 24,
+      "line": "[L4] She knows not a man, and the answer to her \"How\" gives the Holy Ghost. She is found with child before the coming together, and what is conceived in her is of the Holy Ghost. So no man begat him. His flesh is David's seed, and David is a forefather across many generations. I infer that this seed reached him in the fruit of Mary's womb.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR3] Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l2": "Full lexicon range and grammar not supplied.",
+       "l3": "[DR3] Romans 1:3: \"Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;\"",
+       "l4": "The line retains no man begetting him and grants no opposing row; no numbered fact is supplied.",
+       "links": {
+        "l1": "The line affirms the Holy Ghost in the conception account.",
+        "l2": "No complete lexicon entry is shown.",
+        "l3": "The line affirms David's seed according to the flesh."
+       }
+      }
+     },
+     {
+      "num": 25,
+      "line": "[L4] A biological father, as both sides took it at the start, is a man out of whose body came the seed that begat the child. The rows set before us a virgin, her not knowing a man, a child found in her before the coming together, and the Holy Ghost named as the origin of what is conceived. From these I infer that no man begat him.",
+      "fact": null,
+      "answer": "NO",
+      "grants": "NO",
+      "layers": {
+       "l1": "[DR4] Matthew 1:18: \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.\"",
+       "l2": "Full lexicon range and grammar not supplied.",
+       "l3": "[DR4] Luke 1:34: \"Then said Mary unto the angel, How shall this be, seeing I know not a man?\"",
+       "l4": "The line infers no man begat him and cites rather than grants an opposing row; no numbered fact is supplied.",
+       "links": {
+        "l1": "The account places the child before the coming together and names the Holy Ghost.",
+        "l2": "No complete lexicon entry is shown.",
+        "l3": "Mary's not knowing a man is another stated footing."
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

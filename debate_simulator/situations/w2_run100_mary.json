@@ -1,0 +1,62 @@
+{
+ "name": "w2_run100_mary",
+ "about": "ASKS REAL MODELS. The debate of 1 January 2027, 19:09 CST (Run 100), stored rounds unchanged but one ASSUMES: premise 3 of [CR3] says \"Mary is of the seed of David\" in place of \"Mary's womb carries David's seed\" (the words of Wall 22540 A). Six calls, each once: the check of the facts by its two readers, the sort of the facts by its two readers, the keystone lines of the Challenger by the two Terra readers. Every other reply is the stored one or made. A second asking is answered by nothing, so a failed step is the result. Order: Wall 22555, 3 to 5; sent only on the operator's go.",
+ "engine": "4dee9182b553dbaf88730807602632425d3aee98",
+ "start": {
+  "material": "start_2027-01-01_1909.json.gz",
+  "step": "PRE_PANEL_ASSUME_AND_SYN",
+  "state": {
+   "assume_check": null
+  },
+  "edits": [
+   {
+    "round": "CR3",
+    "find": "ASSUMES: Mary's womb carries David's seed",
+    "put": "ASSUMES: Mary is of the seed of David"
+   }
+  ]
+ },
+ "recorded_dashboard": true,
+ "stop": "PANEL_BUILD",
+ "values": {
+  "dashboard": {
+   "assumes CHALLENGER 3": "NOT STATED",
+   "facts": [
+    {
+     "fact": "Mary is of the seed of David",
+     "sort": "LINE",
+     "person": "Mary"
+    }
+   ]
+  }
+ },
+ "models": [
+  {
+   "stage": "ASSUME_CHECK",
+   "seat": "sol62",
+   "max_tokens": 32000,
+   "expect_tokens": 20000
+  },
+  {
+   "stage": "ASSUME_CHECK",
+   "seat": "ember11",
+   "max_tokens": 64000,
+   "expect_tokens": 40000
+  },
+  {
+   "stage": "ORDER7_SORT_TERRA_[CD]",
+   "expect_tokens": 1600
+  },
+  {
+   "stage": "ORDER7_KEYSTONE_CHALLENGER_TERRA_[CD]",
+   "expect_tokens": 6000
+  }
+ ],
+ "budget_usd": 0.75,
+ "plug": [
+  {
+   "stage": "SYNTHESIS_ENFORCER.*|(?:ASSUME_CHECK|CLOSE_ENFORCER).*RETRY.*|ORDER7_SORT_.*SENDBACK|ORDER7_KEYSTONE_CHALLENGER_.*(?:SENDBACK|MISSING)",
+   "reply": ""
+  }
+ ]
+}
