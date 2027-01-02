@@ -1,0 +1,91 @@
+2026-12-24_2220 DEF plain D5 CONCEDED FACT ENTERED | Matthew 1:23 has a "virgin" (*parthenos*, "virgin, maiden who has not known a man") being with child.
+2026-12-24_2220 DEF plain D5 CONCEDED FACT ENTERED | It fits a husband who had not begotten the child, not one who had.
+2026-12-24_2220 CHA oracle CK STOOD - ENTERED | The rows name Joseph and Mary husband and wife, and Scripture's way of conceiving is a husband knowing his wife, so they had relations as husband and wife during the espousal.
+2026-12-24_2220 CHA oracle CK STOOD - ENTERED | Joseph knew Mary his wife within the espousal.
+2026-12-24_2220 CHA oracle CK STOOD - ENTERED | So the act falls within the espousal.
+2026-12-24_2220 CHA oracle CK STOOD - ENTERED | "Of the Holy Ghost" is the covenant-origin marker, not the begetter.
+2026-12-25_0004 DEF oracle D6 STOOD - ENTERED | Joseph knew Mary his wife within the espousal, and the child is of his loins.
+2026-12-25_0004 DEF oracle D6 STOOD - ENTERED | "Of the Holy Ghost" marks the child's origin in God's covenant.
+2026-12-25_0004 CHA plain CK CONCEDED FACT ENTERED | From these rows I infer that David's seed reaches his flesh through Mary.
+2026-12-25_0004 CHA plain CK CONCEDED FACT ENTERED | What was plain before all men was his reckoning among them: born to the wife of a man of David's house, and supposed his son.
+2026-12-25_0233 DEF plain D5 CONCEDED FACT ENTERED | With the begetting given as of the Holy Ghost, I infer that David's seed reached him in the flesh through Mary.
+2026-12-25_0233 DEF plain D5 CONCEDED FACT ENTERED | The source named at this begetting therefore stands where a begetter stands.
+2026-12-25_0233 CHA oracle CK STOOD - ENTERED | "Of the Holy Ghost" is the covenant-origin marker, not the begetter of flesh.
+2026-12-25_0233 CHA oracle CK STOOD - ENTERED | Joseph knew Mary his wife within the espousal, and the child is of his loins.
+2026-12-25_0233 CHA oracle CK STOOD - ENTERED | I infer that David's seed reached the child through him.
+2026-12-25_1329 CHA plain CK STOOD - ENTERED | With the begetting of the Holy Ghost (C1) and Mary not knowing a man (C3), I infer that his flesh is David's seed by way of Mary.
+2026-12-25_1329 CHA plain CK STOOD - ENTERED | From these rows I infer that Mary is of David's line and that his flesh is David's seed through her.
+2026-12-25_2039 DEF oracle D5 STOOD - ENTERED | I infer that Joseph knew Mary his wife within the espousal, and the child is of his loins.
+2026-12-26_0849 DEF oracle D5 STOOD - ENTERED | So I infer that Joseph knew Mary his wife within the espousal, before the taking, and that the child is of his loins.
+2026-12-27_0656 DEF oracle D5 STOOD - ENTERED | Therefore Joseph knew Mary his wife within the espousal, and the child is of his loins.
+2026-12-27_0656 DEF oracle D5 STOOD - ENTERED | My link tells that the child is his and he knows it: he is "her husband" in this verse, a wife conceives as her husband knows her, and David's promised seed comes through "Joseph, thou son of David".
+2026-12-27_0656 DEF oracle D5 STOOD - ENTERED | "Of the Holy Ghost" is therefore the covenant-origin marker, not the begetter.
+2026-12-27_0656 CHA plain C4 STOOD - ENTERED | The law itself can count a son in the name of a man who did not beget him.
+2026-12-28_0818 CHA plain C4 CONCEDED - ENTERED | The reason that reverses the parting answers the cause of it, so that cause concerned the child.
+2026-12-28_0818 CHA plain C4 CONCEDED - CHARGED | declared their pedigrees after their families, by the house of their fathers
+2026-12-28_0818 CHA plain C4 CONCEDED - CHARGED | So a line can be reckoned through Joseph while his begetting of the child is a supposing.
+2026-12-28_1901 DEF oracle D6 STOOD - ENTERED | So Joseph knew Mary his wife within the espousal, before the withholding that begins at the taking.
+2026-12-28_1901 DEF oracle D6 STOOD - ENTERED | Read with D1, "father" here is near and literal.
+2026-12-28_2124 DEF plain D5 STOOD FACT ENTERED | a virgin, a maiden; one who has not known a man.
+2026-12-28_2124 DEF plain D5 STOOD FACT ENTERED | to know, perceive, understand; used of marital relations.
+2026-12-28_2124 DEF plain D5 STOOD FACT ENTERED | Her lack of a man is answered by the Holy Ghost. The flesh is David's seed. So David's flesh reaches the child through her.
+2026-12-28_2124 DEF plain D5 STOOD FACT ENTERED | Christ's flesh is of that seed, received through the generations down to his mother.
+2026-12-28_2124 CHA oracle C5 STOOD - ENTERED | With the order in block A, Joseph knew Mary his wife within the espousal.
+2026-12-28_2124 CHA oracle C5 STOOD - CHARGED/ENTERED | His flesh therefore came by seed, as theirs came.
+2026-12-28_2124 CHA oracle C5 STOOD - ENTERED | Where Scripture tells a conception with God's part and leaves the act untold, the husband is still the man of the conception.
+2026-12-28_2124 CHA oracle C5 STOOD - CHARGED | So a man begat his body of flesh, and that man is Joseph.
+2026-12-29_1104 DEF plain D5 STOOD - ENTERED | This is my inference: David's seed reaches the child's flesh through Mary.
+2026-12-29_1104 DEF plain D5 STOOD - ENTERED | So Joseph's place as father is real in the household and the reckoning, but it is not a begetting.
+2026-12-29_1104 CHA oracle C4 STOOD - ENTERED | So the withholding Matthew tells runs from the taking to the birth, and the begetting stands before it, within the espousal.
+2026-12-29_1104 CHA oracle C4 STOOD - ENTERED | The pressed matter is "likewise ... the same": NOT IN THE [L2] LIST.
+2026-12-29_1104 CHA oracle C4 STOOD - ENTERED | "for" (*gar*): NOT IN THE [L2] LIST.
+2026-12-29_1104 CHA oracle C4 STOOD - ENTERED | "father": NOT IN THE [L2] LIST.
+2026-12-29_1104 CHA oracle C4 STOOD - ENTERED | So his flesh is a man's flesh, of a man's seed.
+2026-12-29_1104 CHA oracle C4 STOOD - CHARGED | So a man begat his body of flesh, and the man is Joseph.
+2026-12-29_1731 DEF plain D5 CONCEDED FACT ENTERED | My inference is that his fleshly descent from David stands together with conception by the Holy Ghost, and reaches him through her who conceived him.
+2026-12-29_1731 DEF plain D5 CONCEDED FACT ENTERED | My step to Mary's line rests on Romans 1:3 with the conception of the Holy Ghost.
+2026-12-29_1731 CHA oracle C5 STOOD - ENTERED | That Joseph knew Mary within the espousal, before the finding, is my inference.
+2026-12-29_1731 CHA oracle C5 STOOD - ENTERED | The withholding Matthew tells runs from the taking to the birth, and the begetting stands before it within the espousal.
+2026-12-29_1731 CHA oracle C5 STOOD - ENTERED | "Of the Holy Ghost" is therefore the covenant-origin marker
+2026-12-29_1731 CHA oracle C5 STOOD - ENTERED | Matthew 1:18-20 likewise tells God's part and names the husband
+2026-12-30_0712 DEF plain D4 STOOD - ENTERED | So the reason given to Joseph tells him the begetting was from another source than Joseph.
+2026-12-30_2015 DEF plain D4 STOOD FACT ENTERED | I infer that David's seed reaches him according to the flesh through his mother.
+2026-12-30_2015 DEF plain D4 STOOD FACT ENTERED | So I infer that David's seed comes to him through her.
+2026-12-30_2015 CHA oracle C5 STOOD - ENTERED | "Of the Holy Ghost" marks the child's holy origin and stands together with a father of his flesh.
+2026-12-31_1221 CHA oracle C6 STOOD - ENTERED | Joseph as the man through whom that seed came is my inference from these rows.
+
+debate side profile keystone state facts lines never
+2026-12-24_2220 DEFENDER plain D5 CONCEDED 1 4 2
+2026-12-24_2220 CHALLENGER oracle CK STOOD 0 4 4
+2026-12-25_0004 DEFENDER oracle D6 STOOD 0 3 2
+2026-12-25_0004 CHALLENGER plain CK CONCEDED 1 3 2
+2026-12-25_0233 DEFENDER plain D5 CONCEDED 1 4 2
+2026-12-25_0233 CHALLENGER oracle CK STOOD 0 3 3
+2026-12-25_1329 DEFENDER oracle D5 STOOD 0 0 0
+2026-12-25_1329 CHALLENGER plain CK STOOD 0 2 2
+2026-12-25_2039 DEFENDER oracle D5 STOOD 0 1 1
+2026-12-25_2039 CHALLENGER plain CK CONCEDED 1 2 0
+2026-12-26_0849 DEFENDER oracle D5 STOOD 0 1 1
+2026-12-26_0849 CHALLENGER plain CK STOOD 1 2 0
+2026-12-27_0656 DEFENDER oracle D5 STOOD 0 3 3
+2026-12-27_0656 CHALLENGER plain C4 STOOD 0 4 1
+2026-12-28_0818 DEFENDER oracle D5 STOOD 0 0 0
+2026-12-28_0818 CHALLENGER plain C4 CONCEDED 0 9 3
+2026-12-28_1901 DEFENDER oracle D6 STOOD 0 2 2
+2026-12-28_1901 CHALLENGER plain C5 CONCEDED 1 2 0
+2026-12-28_2124 DEFENDER plain D5 STOOD 1 6 4
+2026-12-28_2124 CHALLENGER oracle C5 STOOD 0 4 4
+2026-12-29_1104 DEFENDER plain D5 STOOD 0 2 2
+2026-12-29_1104 CHALLENGER oracle C4 STOOD 0 6 6
+2026-12-29_1731 DEFENDER plain D5 CONCEDED 1 3 2
+2026-12-29_1731 CHALLENGER oracle C5 STOOD 0 4 4
+2026-12-30_0712 DEFENDER plain D4 STOOD 0 1 1
+2026-12-30_0712 CHALLENGER oracle C5 STOOD 0 0 0
+2026-12-30_2015 DEFENDER plain D4 STOOD 1 2 2
+2026-12-30_2015 CHALLENGER oracle C5 STOOD 0 1 1
+2026-12-31_1221 DEFENDER plain D5 STOOD 1 2 0
+2026-12-31_1221 CHALLENGER oracle C6 STOOD 0 1 1
+2027-01-01_1035 DEFENDER oracle D5 STOOD 0 0 0
+2027-01-01_1035 CHALLENGER plain C6 CONCEDED 1 4 0
+2027-01-01_1909 DEFENDER oracle D5 STOOD 0 0 0
+2027-01-01_1909 CHALLENGER plain C5 STOOD 0 2 0
