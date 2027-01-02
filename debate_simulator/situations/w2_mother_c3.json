@@ -1,6 +1,6 @@
 {
  "name": "w2_mother_c3",
- "about": "PAID, NOT RELEASED (Wall 22415 B). The plain Challenger of 01-01 10:35 answers Round 3 again after the new premise on the step by the mother.",
+ "about": "PAID, NOT RELEASED until W1 posts it (Wall 22466, 22475). GPT-6.2 Sol, in the place of Claude Sonnet 5.6 which debated, writes a new [DR3] on the live page of Run 97 with the new premise of Wall 22432.",
  "engine": "c93dfab86",
  "start": {
   "material": "start_2027-01-01_1035.json.gz",
@@ -19,11 +19,11 @@
  "models": [
   {
    "stage": "^ROUND_C3$",
-   "fam": "anthropic",
-   "model": "anthropic/claude-sonnet-5.6",
-   "max_tokens": 20000,
+   "fam": "openai",
+   "model": "openai/gpt-6.2-sol",
+   "max_tokens": 40000,
    "expect_tokens": 14000
   }
  ],
- "budget_usd": 0.72
+ "budget_usd": 0.58
 }

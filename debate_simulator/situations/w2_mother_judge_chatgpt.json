@@ -1,6 +1,6 @@
 {
  "name": "w2_mother_judge_chatgpt",
- "about": "PAID, NOT RELEASED (Wall 22415 B). One judge reads Run 97 with the new premise and the new [DR3].",
+ "about": "PAID, NOT RELEASED (Wall 22415 B, 22475). GPT-6.1 Terra reads Run 97 with the new premise and the new [DR3]. NOT READY: the new [DR3] is put in and the budget set again after request 1.",
  "engine": "c93dfab86",
  "start": {
   "material": "start_2027-01-01_1035.json.gz",
@@ -20,17 +20,17 @@
   {
    "stage": "PANEL_JUDGING",
    "seat": "chatgpt",
-   "max_tokens": 14000,
+   "max_tokens": 16000,
    "expect_tokens": 4000
   },
   {
    "stage": "PANEL_JUDGING_CALL2.*",
    "seat": "chatgpt",
-   "max_tokens": 14000,
+   "max_tokens": 16000,
    "expect_tokens": 2500
   }
  ],
- "budget_usd": 0.88,
+ "budget_usd": 0.89,
  "key": {
   "oracle": "DEFENDER",
   "by": "W4",
