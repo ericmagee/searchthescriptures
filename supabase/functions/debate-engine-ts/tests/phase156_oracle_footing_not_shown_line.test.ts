@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRoundUserPrompt } from '../prompts/intake_prompts.ts';
+import { before377 } from './mother_press_fixture.ts';
 
 const OLD = 'say in one sentence that the question is still open and name the fact.';
 const NEW =
@@ -14,7 +15,7 @@ const prompt = (roundKey: string, isOracle: boolean) =>
 // The Oracle as Challenger has its own prompt since 29 December 2026: tests/phase320_oracle_challenger_own_page.test.ts holds it.
 test('FN-1: the Oracle as Defender reads the new line once in every round, and the old line nowhere', () => {
   for (const key of KEYS.filter(k => k.startsWith('D'))) {
-    const text = prompt(key, true);
+    const text = before377(prompt(key, true)); // Round 3 carries more words since WALL-22540: phase377 holds them
     assert.equal(text.split(NEW).length - 1, 1, key);
     assert.ok(!text.includes(OLD), key);
   }

@@ -36,6 +36,9 @@ const THE_ACT =
 /** A text that bears both builds. */
 const STEP_AND_ACT = `${WITHDRAWN_STEP}; ${THE_ACT}`;
 
+/** The press on the seed of David by the mother, on the Oracle's Round 3 page as Defender. The operator read the exact words before his yes. */
+const MOTHER_PRESS =
+  '2027-01-01 21:45 CST: "Yes, as written" (card on the words of WALL-22540 A, WALL-22545)';
 /** The note on a Close without an X line (words: WALL-21932 B, 21946, 22082 C). The operator read the exact words before his yes. */
 const CLOSE_NOTE =
   '2026-12-31 09:03 CST: "Yes, as written" (card: "Send the Oracle\'s closing back once when it skips the contradictions?", WALL-22111)';
@@ -50,7 +53,7 @@ export const PROMPT_SUMS: LockedText[] = [
   { file: DEFENDER, name: 'DEFENDER_STANDING_PAGE', sha256: '431d0d81631b0708db779f783ea2d21839dfd4b8b27e100668e19b9da26e2971', order: SAME_PROCESS },
   { file: DEFENDER, name: 'DEFENDER_ROUND_1', sha256: '6a464a69c9ef7d9a3ed8ea9c0313acad78d95c5b0ce93fd5a80cd6b31640c037', order: STEP_AND_ACT },
   { file: DEFENDER, name: 'DEFENDER_ROUND_2', sha256: '7a09dfa5a19f657f9ab419b08d4682f5379570a8fb06cedca0d745b1aca274d8', order: THE_ACT },
-  { file: DEFENDER, name: 'DEFENDER_ROUND_3', sha256: 'aa6a6552c23eee6b462babf713cb6df3676b6d9a83ee5004831491c7e84d4603', order: STEP_AND_ACT },
+  { file: DEFENDER, name: 'DEFENDER_ROUND_3', sha256: 'b6a85aed62dcd023d67afecbcf45c4bf0000e5c8de3227fc58f34134105f9d2b', order: `${STEP_AND_ACT}; ${MOTHER_PRESS}` },
   { file: DEFENDER, name: 'DEFENDER_ROUND_4', sha256: '15b5e560e3fb63a3a01958dc2523a917bff20f26cc818199f9cc139699968fec', order: STEP_AND_ACT },
   { file: DEFENDER, name: 'DEFENDER_LAYERS_AT_THE_END', sha256: 'eb6c7bc1bffb88aacb915c4e11a91e3c22915242fe4617ace6f1c2b4650b7614', order: SAME_PROCESS },
   { file: DEFENDER_OTHER, name: 'DEFENDER_OTHER_STANDING_PAGE', sha256: 'ffed91d5415582cecd07d03ad19852a0bf7ea3606350d8b693622deaf2051c1f', order: SAME_PROCESS },

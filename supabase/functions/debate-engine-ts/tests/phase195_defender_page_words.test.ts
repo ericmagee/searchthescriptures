@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import * as P from '../prompts/intake_prompts.ts';
 import { before10 } from './part10_fixture.ts';
+import { before377 } from './mother_press_fixture.ts';
 import { extractVerseRefsFromTexts, verseListRefsOf } from '../orchestrator/stages_rounds.ts';
 
 const md5 = (t: string): string => createHash('md5').update(t).digest('hex');
@@ -33,8 +34,9 @@ const DRAFT2 = [
 const beforeDraft2 = (t: string): string => DRAFT2.reduce((s, w) => s.replace(w, ''), t);
 const PART9 = [P.ORACLE_DEF_WITH_CHILD_BY, P.ORACLE_DEF_GODS_PART_TOLD, P.ORACLE_DEF_OF_WHOM_WAS_BORN, P.ORACLE_DEF_WHOSE_HOUSE, P.ORACLE_DEF_EIGHT_REPLIES].map(p => `\n\n${p}`).join('');
 const ROUNDS = ['D1', 'D2', 'D3', 'D4', 'C1', 'C2', 'C3', 'C4'];
+/** Round 3 of the Oracle as Defender carries more words since WALL-22540: phase377 holds them. */
 const page = (k: string, isOracle: boolean, father = true): string =>
-  P.buildRoundUserPrompt({ roundKey: k, topic: 'Did Christ have a biological father?', rounds: {}, isOracle, isBioFatherTopic: father, dpos: 'd', cpos: 'c', extras: {} } as any);
+  before377(P.buildRoundUserPrompt({ roundKey: k, topic: 'Did Christ have a biological father?', rounds: {}, isOracle, isBioFatherTopic: father, dpos: 'd', cpos: 'c', extras: {} } as any));
 const system = (d: string, c: string, father = true) =>
   P.buildInitSystemPrompts({ topic: 'T', defenderProfile: d, challengerProfile: c, guardsText: 'GUARDS', isBioFatherTopic: father } as any);
 /** The md5 of each page at b3c428f80, before the parts: round, Oracle's seat, topic of the biological father. */
