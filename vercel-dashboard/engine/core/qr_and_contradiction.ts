@@ -1625,9 +1625,10 @@ export function recordJudgeContradictionResults(
 
   // pkgJC2 rev 2 + Wave AA (`BUG-TS23-8a`): require 2-of-2 independent confirmations when two copies ran.
   // Match across copies when BOTH copies confirm the same side AND EITHER (1) same non-NEW candidate ID
-  // (e.g. `J1` where Copy 1 said LINK 6 and Copy 2 said LINK 5), (2) overlapping normalized EARLIER+CLOSING
-  // quote pair, OR (3) same `(side, link)`. When copies agree on candidate/quote pair with different link
-  // numbers, resolve deterministically via closing-block owner (`cecR4Owner`), else Copy 1's link.
+  // (e.g. `J1` where Copy 1 said LINK 6 and Copy 2 said LINK 5), OR (2) overlapping normalized EARLIER+CLOSING
+  // quote pair. The same link alone is not enough (WALL-22521, his yes 2027-01-01 22:09 CST). When copies agree on
+  // candidate/quote pair with different link numbers, resolve deterministically via closing-block owner (`cecR4Owner`),
+  // else Copy 1's link.
   const quotePairOverlaps = (a: CloseContradictionRow, b: CloseContradictionRow): boolean => {
     const ae = cecNormalize(a.earlier_q);
     const be = cecNormalize(b.earlier_q);
@@ -1645,9 +1646,7 @@ export function recordJudgeContradictionResults(
           y.copy !== x.copy &&
           y.status === 'CONFIRMED' &&
           y.side === x.side &&
-          ((!/^NEW\b/i.test(x.id) && y.id === x.id) ||
-            quotePairOverlaps(x, y) ||
-            y.link === x.link),
+          ((!/^NEW\b/i.test(x.id) && y.id === x.id) || quotePairOverlaps(x, y)),
       );
       if (partner) {
         if (partner.link != null && x.link != null && partner.link !== x.link && x.side && x.closing_round) {

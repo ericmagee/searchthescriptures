@@ -143,7 +143,7 @@ test('GF-5 a grant in `answer_words` stands with its number or its round before 
     only(on ? side : other(side));
     const whole = `${rounds.CR2}`;
     assert.equal(answerWordsStand(GRANT, whole, rounds, side), true);
-    for (const w of [`G1 "${GRANT}"`, `G1 [CR2]: ${GRANT}`, `[DR2] "${GRANT}"`]) assert.equal(answerWordsStand(w, whole, rounds, side), on, w);
+    for (const w of [`G1 "${GRANT}"`, `G1 [CR2]: ${GRANT}`, `[DR2] "${GRANT}"`]) assert.equal(answerWordsStand(w, whole, rounds, side), on || w.startsWith('['), w); // a round label alone is taken off by every word check since WALL-22521
     assert.equal(answerWordsStand('G1 "I grant that he is of the seed of Levi"', whole, rounds, side), false);
   }
 });

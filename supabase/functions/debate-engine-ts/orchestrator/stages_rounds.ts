@@ -11620,7 +11620,7 @@ export async function stagePrePanelCloseChal(
 
   // Wave AA (`BUG-TS23-8a`): match Copy 1 & Copy 2 consensus when BOTH copies confirm `same side`
   // AND EITHER (1) same non-NEW candidate ID (`X1` where Copy 1 said LINK 6 and Copy 2 said LINK 5),
-  // (2) overlapping normalized EARLIER + CLOSING quote pair, OR (3) same `(side, link)`.
+  // OR (2) overlapping normalized EARLIER + CLOSING quote pair. The same link alone is not enough (WALL-22521, his yes 2027-01-01 22:09 CST).
   const closeQuotePairOverlaps = (a: ParsedCloseConLine, b: ParsedCloseConLine): boolean => {
     const ae = foldQ(a.earlier_q);
     const be = foldQ(b.earlier_q);
@@ -11642,9 +11642,7 @@ export async function stagePrePanelCloseChal(
           !r2.four_layer_held &&
           r2.status === 'CONFIRMED' &&
           r2.side === r1.side &&
-          ((!/^NEW\b/i.test(r1.id) && r2.id === r1.id) ||
-            closeQuotePairOverlaps(r1, r2) ||
-            r2.link === r1.link),
+          ((!/^NEW\b/i.test(r1.id) && r2.id === r1.id) || closeQuotePairOverlaps(r1, r2)),
       );
       if (match2) {
         matchedCopy1Rows.add(r1);

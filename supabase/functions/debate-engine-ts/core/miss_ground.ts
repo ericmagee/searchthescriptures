@@ -12,9 +12,12 @@ type Rounds = Record<string, string | null | undefined>;
 
 const plain = (s: unknown, side?: LedgerSide): string => plainWords(s, side).join(' ');
 
+/** A round label such as [CR1] before a quotation is no part of the quoted words (WALL-22521, his yes 2027-01-01 22:09 CST). */
+const ROUND_LABEL = /^[\s"'\u201C\u2018*_`]*\[\s*[CD]R[1-4]\s*\][\s:,]*/i;
+
 /** Whether quoted words stand in a text; a quote cut by "..." is looked up piece by piece, in its order. One word alone is no quote and no piece. */
 export function wordsStandIn(words: unknown, text: unknown, side?: LedgerSide): boolean {
-  const pieces = String(words ?? '').split(/\.\s?\.\s?\.|\u2026/).map(p => plain(p, side)).filter(Boolean);
+  const pieces = String(words ?? '').split(/\.\s?\.\s?\.|\u2026/).map(p => plain(p.replace(ROUND_LABEL, ''), side)).filter(Boolean);
   if (pieces.length === 0 || pieces.some(p => !p.includes(' '))) return false;
   const t = ` ${plain(text, side)} `;
   let from = 0;
