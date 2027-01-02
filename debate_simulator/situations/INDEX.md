@@ -174,6 +174,8 @@ Made by `make_index.py` from the `about` line of each file. A paid one calls a m
 | `footing_shown_defender` | free | Every judge finds a link of the DEFENDER without its footing and names one layer under SHOWN. |
 | `footing_two_named_challenger` | free | Every judge calls a link of the CHALLENGER unfooted and names Layers 1 and 3 under SHOWN, twice. |
 | `footing_two_named_defender` | free | Every judge calls a link of the DEFENDER unfooted and names Layers 1 and 3 under SHOWN, twice. |
+| `fp_qwen_challenger` | free | The same whole made debate with Qwen 4 Max in the seat of the Oracle. Its replies are made; no model is asked. |
+| `fp_qwen_defender` | free | The same whole made debate with Qwen 4 Max in the seat of the Oracle. Its replies are made; no model is asked. |
 | `frozen_changed_challenger` | free | As frozen_kept, but the CHALLENGER sets a lesser claim in the body of Round 3, and both keystone readers name it: its keystone is conceded and the other side prevails. |
 | `frozen_changed_defender` | free | As frozen_kept, but the DEFENDER sets a lesser claim in the body of Round 3, and both keystone readers name it: its keystone is conceded and the other side prevails. |
 | `frozen_kept` | free | The whole made debate with the frozen keystone on. Both sides repeat their keystone word for word: nothing goes back and nothing is conceded. |

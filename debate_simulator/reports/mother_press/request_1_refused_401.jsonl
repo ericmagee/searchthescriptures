@@ -1,0 +1,1 @@
+{"at":"2027-01-01T22:04:46.967Z","stage":"ROUND_C3","seat":"claude_synthesis","fam":"anthropic","model":"anthropic/claude-sonnet-5.6","most":0.709472,"ms":90,"error":"Provider anthropic/anthropic/claude-sonnet-5.6 HTTP 401: {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011CicTKh4j3z2KamWdTt1Cs\"}"}
