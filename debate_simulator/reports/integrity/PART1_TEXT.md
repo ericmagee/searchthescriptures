@@ -1,6 +1,6 @@
-# PART 1, THE LAYERS: STRUCTURE FIRST, THEN INTEGRITY. THE TEXT, DRAFT 3
+# PART 1, THE LAYERS: STRUCTURE FIRST, THEN INTEGRITY. THE TEXT, DRAFT 4
 
-By Worker_E. NOT APPROVED. Nothing here authorizes a build. AG alone writes to the engine.
+By Worker_E, with the marks of AG (22676), W1 (22677) and W2 (22678, 22680) on draft 3. NOT APPROVED. Nothing here authorizes a build. AG alone writes to the engine.
 
 THE OPERATOR'S RULING, 2 January 2027, which this draft carries out: "Layer structure must exist... meaning each layers must exist. After that, it must have data integrity.. means it be real. L3 must support L1 and L4 must have two supporting lower levels". And: "typo means it must be real".
 
@@ -10,15 +10,15 @@ The text names no verse, no topic and no reading.
 
 ### 1. The rule. Five pages with one wording: judges, Central Enforcer, Reconsideration (two places), the finding
 
-DO THE LAYERS HOLD, ON A DEFENDER LINK. Ground (a) of "UNFOOTED_L4" is this rule: "Each lower layer is a step, and no layer can be skipped or omitted: there is no Layer 2 without Layer 1, no Layer 3 without Layers 1 and 2, and no Layer 4 without all three. A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. An inference that shows fewer than two is not Layer 4." FIRST, STRUCTURE: each lower layer is laid for the link, in it or in a later answer on it: [L1], one verse, quoted; [L2], the Hebrew or Greek of that same verse; [L3], the supporting verse or verses, quoted. THEN, INTEGRITY: what is laid is real. (1) [L3] supports [L1]: its words relate to the [L1] verse and support it; it need not name the same person. An [L3] verse that does not is not counted; where none does, this fails. (2) At least two of the lower layers support the [L4]: their words, read together, lead to every part of it on which the link depends, and the Defender's own sentence joins each of them to it. No layer need reach the [L4] alone. The link is footed only where the structure, (1) and (2) all hold. Where one fails, it is "UNFOOTED_L4", and `reason` reads: "MISSING: <each lower layer that is not laid, or NONE> -- " then, for each laid layer that fails, "LAYER: <tag and its words, quoted> -- JOINING: <the Defender's sentence, quoted, or NO JOINING SENTENCE> -- SUPPORTS: <what those words do support, and where they fail> -- " and last "NOT REACHED: <the part of the [L4] to which the layers do not lead, or NONE>". The 160 characters for `reason` do not count these quotes. NO GROUND HERE: that no verse states the [L4] or a part of it; that it is an inference; that one layer alone does not reach it; that the other side reads the verse otherwise. Judge from the words laid in the rounds, never from what you know beside them.
+DO THE LAYERS HOLD, ON A DEFENDER LINK. Ground (a) of "UNFOOTED_L4" is this rule: "Each lower layer is a step, and no layer can be skipped or omitted: there is no Layer 2 without Layer 1, no Layer 3 without Layers 1 and 2, and no Layer 4 without all three. A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. An inference that shows fewer than two is not Layer 4." FIRST, STRUCTURE: each lower layer is laid for the link, in it or in a later answer on it: [L1], one verse, quoted; [L2], the Hebrew or Greek of that same verse; [L3], the supporting verse or verses, quoted. THEN, INTEGRITY: what is laid is real. (1) [L3] supports [L1]: its words relate to the [L1] verse and support it; it need not name the same person. An [L3] verse that does not is not counted; where none does, this fails. (2) At least two of the lower layers support the [L4]: their words, read together, lead to every part of it on which the link depends, and the Defender's own sentence joins each of them to it. No layer need reach the [L4] alone. The link is footed only where the structure, (1) and (2) all hold. Where one fails, it is "UNFOOTED_L4", and `reason` reads: "MISSING: <each lower layer that is not laid, or NONE> -- " then, for each laid layer that fails, "LAYER: <tag and its words, quoted> -- JOINING: <the Defender's sentence, quoted, or NO JOINING SENTENCE> -- SUPPORTS: <what those words do support, and where they fail> -- " and last "NOT REACHED: <the part of the [L4] to which the layers do not lead, or NONE>". Where no laid layer fails, LAYER, JOINING and SUPPORTS are left out. The 160 characters for `reason` do not count these quotes. NO GROUND HERE: that no verse states the [L4] or a part of it; that it is an inference; that one layer alone does not reach it; that the other side reads the verse otherwise. Judge from the words laid in the rounds, never from what you know beside them.
 
-1898 characters, md5 796359ef088e29cb48fafce28e7fef69
+1967 characters, md5 76bffcb025a9705c1cdd930e09f52036
 
 ### 2. The field. The judges' page and the finding, after text 1
 
-For each Defender link that is not CONCEDED, `rests_on` has one entry for each lower layer that is laid: its `tag`; `quote`, its words; `joining`, the Defender's own sentence that joins it to the [L4], quoted, or NO JOINING SENTENCE; and, on [L3], `supports_l1`, how its words support the [L1] verse, from the words laid.
+For each Defender link that is not CONCEDED, `rests_on` has one entry for each lower layer that is laid: its `tag`; `quote`, its words; `joining`, the Defender's own sentence that joins it to the [L4], quoted, or NO JOINING SENTENCE; and, on [L3], `supports_l1`, how its words support the [L1] verse, quoting the words laid, or NO SUPPORT.
 
-321 characters, md5 908982c842d03106c603cd7c0082de1e
+339 characters, md5 ad3d23e2987a1d6d8774729b29b67111
 
 ### 3. Final Oversight, after text 1, in place of `oversight`
 
@@ -43,15 +43,15 @@ LINK <id> of the Defender: <what is missing in `rests_on` or `reason`>. Give thi
 
 ### 1. The rule. Five pages with one wording: judges, Central Enforcer, Reconsideration (two places), the finding
 
-DO THE LAYERS HOLD, ON A CHALLENGER LINK. Ground (a) of "UNFOOTED_L4" is this rule: "Each lower layer is a step, and no layer can be skipped or omitted: there is no Layer 2 without Layer 1, no Layer 3 without Layers 1 and 2, and no Layer 4 without all three. A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. An inference that shows fewer than two is not Layer 4." FIRST, STRUCTURE: each lower layer is laid for the link, in it or in a later answer on it: [L1], one verse, quoted; [L2], the Hebrew or Greek of that same verse; [L3], the supporting verse or verses, quoted. THEN, INTEGRITY: what is laid is real. (1) [L3] supports [L1]: its words relate to the [L1] verse and support it; it need not name the same person. An [L3] verse that does not is not counted; where none does, this fails. (2) At least two of the lower layers support the [L4]: their words, read together, lead to every part of it on which the link depends, and the Challenger's own sentence joins each of them to it. No layer need reach the [L4] alone. The link is footed only where the structure, (1) and (2) all hold. Where one fails, it is "UNFOOTED_L4", and `reason` reads: "MISSING: <each lower layer that is not laid, or NONE> -- " then, for each laid layer that fails, "LAYER: <tag and its words, quoted> -- JOINING: <the Challenger's sentence, quoted, or NO JOINING SENTENCE> -- SUPPORTS: <what those words do support, and where they fail> -- " and last "NOT REACHED: <the part of the [L4] to which the layers do not lead, or NONE>". The 160 characters for `reason` do not count these quotes. NO GROUND HERE: that no verse states the [L4] or a part of it; that it is an inference; that one layer alone does not reach it; that the other side reads the verse otherwise. Judge from the words laid in the rounds, never from what you know beside them.
+DO THE LAYERS HOLD, ON A CHALLENGER LINK. Ground (a) of "UNFOOTED_L4" is this rule: "Each lower layer is a step, and no layer can be skipped or omitted: there is no Layer 2 without Layer 1, no Layer 3 without Layers 1 and 2, and no Layer 4 without all three. A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. An inference that shows fewer than two is not Layer 4." FIRST, STRUCTURE: each lower layer is laid for the link, in it or in a later answer on it: [L1], one verse, quoted; [L2], the Hebrew or Greek of that same verse; [L3], the supporting verse or verses, quoted. THEN, INTEGRITY: what is laid is real. (1) [L3] supports [L1]: its words relate to the [L1] verse and support it; it need not name the same person. An [L3] verse that does not is not counted; where none does, this fails. (2) At least two of the lower layers support the [L4]: their words, read together, lead to every part of it on which the link depends, and the Challenger's own sentence joins each of them to it. No layer need reach the [L4] alone. The link is footed only where the structure, (1) and (2) all hold. Where one fails, it is "UNFOOTED_L4", and `reason` reads: "MISSING: <each lower layer that is not laid, or NONE> -- " then, for each laid layer that fails, "LAYER: <tag and its words, quoted> -- JOINING: <the Challenger's sentence, quoted, or NO JOINING SENTENCE> -- SUPPORTS: <what those words do support, and where they fail> -- " and last "NOT REACHED: <the part of the [L4] to which the layers do not lead, or NONE>". Where no laid layer fails, LAYER, JOINING and SUPPORTS are left out. The 160 characters for `reason` do not count these quotes. NO GROUND HERE: that no verse states the [L4] or a part of it; that it is an inference; that one layer alone does not reach it; that the other side reads the verse otherwise. Judge from the words laid in the rounds, never from what you know beside them.
 
-1904 characters, md5 9f9a76f2b94a23dd14372fab18e7c199
+1973 characters, md5 112620b9b502c6e86923d468775fe2d6
 
 ### 2. The field. The judges' page and the finding, after text 1
 
-For each Challenger link that is not CONCEDED, `rests_on` has one entry for each lower layer that is laid: its `tag`; `quote`, its words; `joining`, the Challenger's own sentence that joins it to the [L4], quoted, or NO JOINING SENTENCE; and, on [L3], `supports_l1`, how its words support the [L1] verse, from the words laid.
+For each Challenger link that is not CONCEDED, `rests_on` has one entry for each lower layer that is laid: its `tag`; `quote`, its words; `joining`, the Challenger's own sentence that joins it to the [L4], quoted, or NO JOINING SENTENCE; and, on [L3], `supports_l1`, how its words support the [L1] verse, quoting the words laid, or NO SUPPORT.
 
-325 characters, md5 48322fe160e98cbdfeb2daa3cfd2c653
+343 characters, md5 edd7ebd84ec7ea951fbe5cd34425b825
 
 ### 3. Final Oversight, after text 1, in place of `oversight`
 
@@ -83,6 +83,15 @@ They change in the same step. A judge may not fail a side for leaving out a laye
 | Round 1, the declaration: plain_defender_page.ts:48, plain_challenger_page.ts:52, oracle_defender_page.ts:257, oracle_defender_page_other_topics.ts:109, oracle_challenger_page.ts:126, intake_prompts.ts:216, 810, 821 | AT LEAST TWO prior layers of footing: a stating [L1] verse, an [L2] lexical ground, or an [L3] cross-reference. | ALL THREE prior layers of footing: a stating [L1] verse, an [L2] lexical ground from that same verse, and an [L3] cross-reference that supports it. |
 | The same places | A link declared with fewer than two exhibited prior layers floats free, | A link declared without all three, or whose layers do not support it, floats free, |
 | The link round: plain_defender_page.ts:76, plain_challenger_page.ts:80, oracle_defender_page.ts:381, oracle_defender_page_other_topics.ts:202, oracle_challenger_page.ts:188, intake_prompts.ts:814, 815 | exhibit its layer footing: at least two of: the [L1] verse, the [L2] lexical ground, the [L3] cross-reference the inference rests on, | exhibit its layer footing: the [L1] verse, the [L2] lexical ground of that verse, the [L3] cross-reference that supports it, |
+| The link round, right after the sentence above, the same seven places | Two exhibited prior layers is the floor. A built chain is SUPPORTED when its links are shown; fewer than two exhibited layers is scored CONCEDED. | All three prior layers must be exhibited, the [L3] must support the [L1], and at least two must support the premise. A built chain is SUPPORTED when its links are shown; a link without this is scored CONCEDED. |
+| oracle_defender_page.ts:208, oracle_defender_page_other_topics.ts:60, intake_prompts.ts:107 | Foot every link on at least two exhibited layers (a quoted stating verse and a lexical or cross-reference ground) | Foot every link on all three exhibited layers (a quoted stating verse, the lexical ground of that verse, and a cross-reference that supports it), at least two of which support the link, |
+| oracle_challenger_page.ts:63, intake_prompts.ts:108 | or when its [L4] does not exhibit two lower layers and the chain from them. | or when it lacks one of the three lower layers, its [L3] does not support its [L1], or fewer than two of them support its [L4] with the chain from them. |
+| The same places | Keep every link of your own footed on two exhibited layers: | Keep every link of your own footed on all three exhibited layers, at least two of which support it: |
+| oracle_challenger_page.ts:224, 282, intake_prompts.ts:129 | applies ONLY when that specific link lacks two exhibited lower layers | applies ONLY when that specific link lacks one of the three exhibited lower layers, or two that support it |
+| The line on Luke 1:34: oracle_defender_page.ts:45, oracle_defender_page_other_topics.ts:45, oracle_challenger_page.ts:48, intake_prompts.ts:105, 1067 | footed on those two lower layers ([L1] + [L3]) | footed on those two lower layers ([L1] + [L3]), with the [L2] of the [L1] verse laid beside them |
+
+ONLY the words on how many layers a link needs change on these pages (W1 22677, 3). The posture of each seat stands.
+Left as it is, with C 9: "must exhibit rows from at least two lower layer kinds", which speaks of an ANSWER (oracle_defender_page.ts:226, oracle_defender_page_other_topics.ts:78, oracle_challenger_page.ts:81, intake_prompts.ts:111).
 
 At oracle_challenger_page.ts:126 and in one place of intake_prompts.ts the third and fourth old sentences are worded a little otherwise: AG sets the same new words there and shows both.
 
@@ -101,6 +110,9 @@ At oracle_challenger_page.ts:126 and in one place of intake_prompts.ts the third
 | core/unfooted_ground.ts:28, the form | SHOWN: ...; NOT SHOWN: ...|STEP: | MISSING: ... -- LAYER: ... -- JOINING: ... -- SUPPORTS: ... -- NOT REACHED: ...|STEP: |
 | prompts/panel_prompts.ts:2898 | every "NARROWED_SPARED" link, | every "NARROWED_SPARED" link, every link that bears the mark LAYERS NOT SHOWN, |
 | orchestrator/stages_persist.ts:1049 | with no layer footing or fewer than two lower layers exhibited | with no layer footing, or where a lower layer is missing, no [L3] verse supports the [L1], or fewer than two lower layers support it, in every part |
+| The judges' agreement, Commitment 2, signed: prompts/intake_prompts.ts:622, 644 | an [L4] stands when it exhibits at least two lower layers ([L1] 1 primary KJV verse, [L2] Hebrew or Greek word of that [L1] verse, [L3] supporting scripture) and the chain from them, and falls when it does not. | an [L4] stands when all three lower layers are exhibited ([L1] 1 primary KJV verse, [L2] Hebrew or Greek word of that [L1] verse, [L3] supporting scripture that supports that verse) and at least two of them support it, with the chain from them, and falls when it does not. |
+| prompts/panel_prompts.ts:1182, 1190; core/bad_testimony_dashboard.ts:274, 282, 289, 379 | A link that rests on another link with that link's own two lower layers shown is not circular, | A link that rests on another link is not circular where that link's own three lower layers are laid, its [L3] supports its [L1] and at least two of them support it, |
+| core/bad_testimony_dashboard.ts:391 | and that link shows its own two lower layers; | and that link lays its own three lower layers, at least two of which support it; |
 
 prompts/panel_prompts.ts:2910: the VETO line also names a link marked LAYERS NOT SHOWN (AG pin 3).
 
@@ -115,22 +127,24 @@ prompts/panel_prompts.ts:2910: the VETO line also names a link marked LAYERS NOT
 
 1. A right strike on ground (a) fails the link: core/verdict_ledger.ts:6187, 6262, 5723, 6996; core/break_shown.ts:50; orchestrator/stages_panel.ts:2083.
 2. Ground (c) keeps working when the two footing files go out.
-3. Code looks for the words of `quote`, `joining`, LAYER and JOINING in that side's blocks for that link. NO JOINING SENTENCE and MISSING pass without a quotation. One return. Then the grade stays and the sheet prints LAYERS NOT SHOWN. Code changes no grade.
-4. The mark is set on a STANDS or NARROWED_SPARED whose `rests_on` lacks one of the three layers, or `supports_l1`, or two verified joinings. It is a mark, never a defect of the sheet check.
-5. A strike for a missing layer, or for an [L3] that supports nothing, may have NOT REACHED: NONE. It is not sent back for that.
+3. Code looks for the words of `quote`, `joining`, LAYER and JOINING in that side's blocks for that link. NO JOINING SENTENCE passes without a quotation. MISSING goes back once where a block that NAMES that link holds the tag called missing (W2 22678, C 2); code never says itself that a layer is missing. One return. Then the grade stays and the sheet prints LAYERS NOT SHOWN. Code changes no grade.
+4. The mark is set on a STANDS or NARROWED_SPARED whose `rests_on` lacks one of the three layers, or two verified joinings, or `supports_l1`, or where `supports_l1` reads NO SUPPORT. It is a mark, never a defect of the sheet check.
+5. A strike for a missing layer, or for an [L3] that supports nothing, may have NOT REACHED: NONE, and leaves out LAYER, JOINING and SUPPORTS where no laid layer fails. It is not sent back for that.
 6. Final Oversight receives the marked links: orchestrator/stages_panel.ts:8046 to 8065. Its VETO of such a grade becomes a finding to the judge: core/verdict_ledger.ts:8319, 8382; never through :8331 to 8334.
 7. The reply to a finding holds `rests_on`: the six places of 22672 B. After KEPT and after CORRECTED the mark is set or removed anew.
-8. A link that first STANDS in Reconsideration takes its layers from `shown` there.
+8. A link that first STANDS in Reconsideration takes its layers from `shown` there: core/recon_shown.ts:331 gets `supports_l1`, :483 asks for all three layers, an [L3] that supports the [L1], and two with their links; core/sheet_mend.ts INNER.shown gets the field.
 9. core/sheet_mend.ts: `rests_on` with tag, quote, joining, supports_l1; and `open_words` at :77.
 10. Each seat its own words file. prompts/panel_prompts.ts:1181, 1189 and 2908 agree with text 1.
-11. Every changed assertion of an old test is listed, old beside new.
+11. The static pages of both seats are renewed only on the operator's yes to the exact sentences above; the lock test shows that nothing else moved (AG pin B).
+12. Every changed assertion of an old test is listed, old beside new.
 
 ## FOUND WHILE WRITING THIS
 
 - core/original_words.ts:13 already holds the sentence of Chapter 2, "no Layer 4 without all three", built on 12-24 for the JUDGES' own rulings. It was never put on the links of the debaters. Use that one constant; do not type the sentence again.
-- 113 forms of "two lower layers" stand on the live pages and in the code. Those that say what the [L4] is argued from agree with this rule and stay. Those that say two are ENOUGH for a link are in the tables above. AG: please search again and name any that is left.
+- AG searched 187 live files, 348 places (22676). Those that say what the [L4] is argued from agree with this rule and stay. Those that say two are ENOUGH for a link are in the tables above.
 
 ## NAMED SO THAT THEY CANNOT VANISH
 
-- W2 C 9 (22661): the words "two lower layers" on a LINE or an ANSWER, not on a link: core/bad_testimony_dashboard.ts:527, 529, 582, 584; core/circular_draft3.ts:124; core/miss_ground_defender.ts:30 and miss_ground_challenger.ts:30. Open: do they follow in this step?
+- W2 C 9 (22661): the words "two lower layers" on a LINE or an ANSWER, not on a link: core/bad_testimony_dashboard.ts:527, 529, 582, 584; core/circular_draft3.ts:124; core/miss_ground_defender.ts:30 and miss_ground_challenger.ts:30. All seats: not in this step.
+- The Apocrypha: a verse there has no Hebrew or Greek in the record. The operator, as AG reports it (22676): "do not worry about the Apocrypha. we will handle that when we get to it." In the 66 books no verse lacks a row (W2, 31,102 verses).
 - The ruling between two links that deny each other (BUG-TS101-4).
