@@ -45,7 +45,7 @@ Today: a judge who names two layers under SHOWN and still fails the link is told
 | core/recon_shown.ts:34 | Where two or more are shown, each with its link, ground (a) does not stand. | Where the step keeps the rule on the layers, ground (a) does not stand. |
 | core/bad_testimony_dashboard.ts:339; core/given_fact.ts:62 | UNFOOTED, it shows fewer than two lower layers; | UNFOOTED, a lower layer is blank or not real, or fewer than two support it; |
 | core/given_fact.ts:70 | Such an [L4] is named UNFOOTED only where it shows fewer than two lower layers. | Such an [L4] is named UNFOOTED only where a lower layer is blank or not real, or fewer than two support it. |
-| Commitment 2 of the judges' agreement: prompts/intake_prompts.ts:622, 644 | an [L4] stands when it exhibits at least two lower layers ( | an [L4] stands when its three lower layers are laid and real and at least two of them support it ( |
+| Commitment 2 of the judges' agreement: prompts/intake_prompts.ts:622, 644 | an [L4] stands when it exhibits at least two lower layers ( | an [L4] stands when it exhibits all three lower layers, each of them real, at least two of which support it ( |
 
 ## 4. FOUR SENTENCES ON THE DEBATERS' PAGES, EACH SEAT ITS OWN FILE
 
