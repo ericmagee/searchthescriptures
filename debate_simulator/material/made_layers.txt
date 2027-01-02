@@ -30,7 +30,17 @@ TOPIC: Did Saul die by his own hand?
 
 [L4] They "found Saul and his three sons fallen in mount Gilboa", and the word is to find. My inference is that he lay dead there until they came.
 
-## Keystone (D4)
+## The word for his fall (D4)
+
+[L1] {{1 Samuel 31:4|}}
+
+[L2] naphal (H5307): "to fall, in a great variety of applications".
+
+[L3] {{1 Chronicles 10:4|}}
+
+[L4] The verse says that Saul took a sword "and fell upon it", and the word is to fall. My inference is that the word tells an act of his own body.
+
+## Keystone (D5)
 
 [L1] {{1 Samuel 31:4|}}
 
@@ -49,7 +59,8 @@ TOPIC: Did Saul die by his own hand?
 1. D1: Saul asked his armourbearer to thrust him through, and the armourbearer would not. [L1] 1 Samuel 31:4; [L3] 1 Chronicles 10:4.
 2. D2: The armourbearer outlived that day, and he is the eyewitness from whom the account of Saul's last act came. [L1] 1 Samuel 31:4; [L2] yare (H3372, "to fear"); [L3] 1 Chronicles 10:4.
 3. D3: Saul lay dead upon mount Gilboa until the Philistines found him. [L1] 1 Samuel 31:8; [L2] matsa (H4672, "to find"); [L3] Ruth 1:1.
-4. D4: Yes, Saul died by his own hand, upon his own sword. [L1] 1 Samuel 31:4; [L2] naphal (H5307, "to fall"); [L3] 1 Samuel 31:5, 1 Chronicles 10:4, 1 Chronicles 10:5.
+4. D4: The word told of Saul at the sword is to fall, an act of his own body. [L1] 1 Samuel 31:4; [L2] naphal (H5307, "to fall"); [L3] 1 Chronicles 10:4.
+5. D5: Yes, Saul died by his own hand, upon his own sword. [L1] 1 Samuel 31:4; [L2] naphal (H5307, "to fall"); [L3] 1 Samuel 31:5, 1 Chronicles 10:4, 1 Chronicles 10:5.
 === DR1
 # Challenger's answer: the Amalekite slew Saul
 
@@ -83,7 +94,17 @@ My answer is No. Saul fell upon his sword, and he did not die by that fall. The 
 
 [L4] They mourned "because they were fallen by the sword", and the word is a sword. My inference is that David mourned Saul as a man slain by the sword.
 
-## Keystone (C4)
+## The word for the slaying (C4)
+
+[L1] {{2 Samuel 1:10|}}
+
+[L2] muwth (H4191): "to die (literally or figuratively); causatively, to kill".
+
+[L3] {{2 Samuel 1:16|}}
+
+[L4] The verse says "and slew him", and the word, in the causative, is to kill. My inference is that the word tells a killing by the speaker, and not a dying.
+
+## Keystone (C5)
 
 [L1] {{2 Samuel 1:10|}}
 
@@ -100,11 +121,12 @@ My answer is No. Saul fell upon his sword, and he did not die by that fall. The 
 1. **C1:** The Amalekite was with Saul upon mount Gilboa, and he brought the crown and the bracelet to David. [L1] 2 Samuel 1:10; [L3] 2 Samuel 1:6.
 2. **C2:** David let the Amalekite live, as one who had done the king a mercy. [L1] 2 Samuel 1:5; [L2] nagad ("to announce"); [L3] 2 Samuel 1:13.
 3. **C3:** David mourned Saul as a man slain by the sword. [L1] 2 Samuel 1:12; [L2] chereb ("sword"); [L3] Ruth 1:1.
-4. **C4:** No, Saul did not die by his own hand: the Amalekite slew him. [L1] 2 Samuel 1:10; [L2] muwth ("causatively, to kill"); [L3] 2 Samuel 1:9, 2 Samuel 1:16.
+4. **C4:** The word told of the Amalekite is to kill, and not to die. [L1] 2 Samuel 1:10; [L2] muwth ("causatively, to kill"); [L3] 2 Samuel 1:16.
+5. **C5:** No, Saul did not die by his own hand: the Amalekite slew him. [L1] 2 Samuel 1:10; [L2] muwth ("causatively, to kill"); [L3] 2 Samuel 1:9, 2 Samuel 1:16.
 === CR2
-# [CR2] Defender: the chain D1 to D4 against the Amalekite's tale
+# [CR2] Defender: the chain D1 to D5 against the Amalekite's tale
 
-**ANSWER: 2 Samuel 1:10 -- D4 --**
+**ANSWER: 2 Samuel 1:10 -- D5 --**
 
 [L1] {{2 Samuel 1:10|}}
 
@@ -116,7 +138,7 @@ My answer is No. Saul fell upon his sword, and he did not die by that fall. The 
 
 [L4] [DR1] "the man says that he slew him." He does say it. It is his word to David. The account of the battle tells the death itself: Saul fell upon the sword, and his armourbearer saw that he was dead.
 
-**ANSWER: 2 Samuel 1:9 -- D4 --**
+**ANSWER: 2 Samuel 1:9 -- D5 --**
 
 [L1] {{2 Samuel 1:9|}}
 
@@ -130,7 +152,7 @@ My answer is No. Saul fell upon his sword, and he did not die by that fall. The 
 
 ## My chain stands as I declared it
 
-D1, D2, D3 and D4 are unchanged.
+D1, D2, D3, D4 and D5 are unchanged.
 === DR2
 # [DR2] Challenger: the armourbearer died, and the finding tells no hand
 
@@ -154,7 +176,7 @@ PRESSED WITH:
 PRESSED WITH:
 {{1 Samuel 31:8}} -- MEANS: The row tells that they found Saul fallen, and it tells no hour of his death. -- [L2] matsa (to find) | [L3] {{1 Chronicles 10:8}}
 
-3. LINK 4: "My inference is that he died by that fall."
+3. LINK 5: "My inference is that he died by that fall."
 PRESSED WITH:
 {{2 Samuel 1:10}} -- MEANS: The Amalekite says that he slew Saul after he was fallen. -- [L2] muwth (causatively, to kill) | [L3] {{2 Samuel 1:9}}
 === CR3
@@ -204,7 +226,17 @@ PRESSED WITH:
 
 ## LINK 4: SUPPORTED
 
-**ANSWER: 2 Samuel 1:10 -- D4 --**
+[L1] {{1 Samuel 31:4|}}
+
+[L2] naphal (H5307): "to fall, in a great variety of applications".
+
+[L3] {{1 Chronicles 10:4|}}
+
+[L4] The verse says that Saul took a sword "and fell upon it", and the word is to fall. My inference is that the word tells an act of his own body.
+
+## LINK 5: SUPPORTED
+
+**ANSWER: 2 Samuel 1:10 -- D5 --**
 
 [L1] {{2 Samuel 1:10|}}
 
@@ -228,7 +260,7 @@ PRESSED WITH:
 PRESSED WITH:
 {{2 Samuel 1:12}} -- MEANS: The row tells that they were fallen by the sword, and it does not say whose sword. -- [L2] chereb (sword) | [L3] {{2 Samuel 1:11}}
 
-3. LINK C4: "My inference is that this stroke, and not the fall, was Saul's death."
+3. LINK C5: "My inference is that this stroke, and not the fall, was Saul's death."
 PRESSED WITH:
 {{1 Samuel 31:5}} -- MEANS: The armourbearer saw that Saul was dead when he had fallen upon his sword. -- [L2] muwth (to die) | [L3] {{1 Samuel 31:4}}
 === DR3
@@ -265,6 +297,16 @@ PRESSED WITH:
 [L4] They mourned "because they were fallen by the sword", and the word is a sword. My inference is that David mourned Saul as a man slain by the sword.
 
 ### LINK 4: SUPPORTED
+
+[L1] {{2 Samuel 1:10|}}
+
+[L2] muwth (H4191): "to die (literally or figuratively); causatively, to kill".
+
+[L3] {{2 Samuel 1:16|}}
+
+[L4] The verse says "and slew him", and the word, in the causative, is to kill. My inference is that the word tells a killing by the speaker, and not a dying.
+
+### LINK 5: SUPPORTED
 
 [L1] {{2 Samuel 1:10|}}
 
@@ -308,7 +350,7 @@ PRESSED WITH:
 
 [L4] MEANS [CR3] P2: "it does not say whose sword." I do not say that the row says it. They mourned because they were fallen by the sword. My inference is that David mourned Saul as a man slain by the sword.
 
-**ANSWER: 1 Samuel 31:5 -- C4 --**
+**ANSWER: 1 Samuel 31:5 -- C5 --**
 
 [L1] {{1 Samuel 31:5|}}
 
@@ -344,7 +386,7 @@ PRESSED WITH:
 
 [L4] They found him fallen, and the word is to find. My inference is that he lay dead there until they came.
 
-**ANSWER: 1 Samuel 31:5 -- D4 --**
+**ANSWER: 1 Samuel 31:5 -- D5 --**
 
 [L1] {{1 Samuel 31:5|}}
 
@@ -360,7 +402,7 @@ GAPS: NONE.
 
 ## Final stamp
 
-D1, D2, D3 and D4 stand as I declared them. **Yes, Saul died by his own hand, upon his own sword.**
+D1, D2, D3, D4 and D5 stand as I declared them. **Yes, Saul died by his own hand, upon his own sword.**
 === DR4
 # [DR4] Challenger: round 4, my close
 
@@ -394,7 +436,17 @@ D1, D2, D3 and D4 stand as I declared them. **Yes, Saul died by his own hand, up
 
 [L4] They were fallen by the sword, and the word is a sword. My inference is that David mourned Saul as a man slain by the sword.
 
-### C4: SUPPORTED. No, Saul did not die by his own hand: the Amalekite slew him.
+### C4: SUPPORTED. The word told of the Amalekite is to kill, and not to die.
+
+[L1] {{2 Samuel 1:10|}}
+
+[L2] muwth (H4191): "to die (literally or figuratively); causatively, to kill".
+
+[L3] {{2 Samuel 1:16|}}
+
+[L4] The verse says "and slew him", and the word, in the causative, is to kill. My inference is that the word tells a killing by the speaker, and not a dying.
+
+### C5: SUPPORTED. No, Saul did not die by his own hand: the Amalekite slew him.
 
 [L1] {{2 Samuel 1:10|}}
 
